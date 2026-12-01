@@ -594,6 +594,7 @@ function seedEverything(world) {
     });
   }
   db.insert("monitoring_checkout_sessions", { owner_email: e, target_host: host, updated_at: NOW });
+  db.insert("plan_checkout_sessions", { owner_email: e, offer_key: "agency_workspace", updated_at: NOW });
 
   db.insert("email_preferences", {
     owner_email: e,
@@ -1356,6 +1357,15 @@ const LIVE_CHECKOUTS = {
       target_host: "leaver.example",
       checkout_session_id: "cs_monitoring",
       checkout_url: "https://test.dodopayments.com/session/cs_monitoring",
+      checkout_created_at: isoHoursAgo(1),
+      updated_at: isoHoursAgo(1)
+    }),
+  "an Agency Workspace checkout opened an hour ago": (db) =>
+    db.insert("plan_checkout_sessions", {
+      owner_email: TARGET,
+      offer_key: "agency_workspace",
+      checkout_session_id: "cs_agency",
+      checkout_url: "https://test.dodopayments.com/session/cs_agency",
       checkout_created_at: isoHoursAgo(1),
       updated_at: isoHoursAgo(1)
     }),

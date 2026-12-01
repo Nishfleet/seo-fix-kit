@@ -17,6 +17,8 @@ import {
   dodoCheckoutConfigStatus,
   dodoCountryFromRequest,
   dodoMonitoringCheckoutConfigStatus,
+  dodoAgencyCheckoutConfigStatus,
+  dodoAgencyProductId,
   dodoMonitoringProductId,
   dodoProductId,
   dodoProductMatches,
@@ -51,7 +53,12 @@ import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { billingFixRequestResponse, fixRequestResponse } from "../lib/serializers.js";
 import { cleanQueueStatus } from "../../shared/repair-queue.js";
 import { selectFixPackRepair } from "../../shared/fix-pack-repair-selection.js";
-import { OFFER_KEYS, PAID_MONITOR_LIMIT, repairSprintEligibilityFromProposals } from "../../shared/offers.js";
+import {
+  OFFER_KEYS,
+  PAID_AGENCY_LIMITS,
+  PAID_MONITOR_LIMIT,
+  repairSprintEligibilityFromProposals
+} from "../../shared/offers.js";
 import {
   cleanText,
   cleanReportDomain,
@@ -98,6 +105,37 @@ const MONITORING_OFFER = {
   offerKey: OFFER_KEYS.MONITORING,
   description: "Weekly proof monitoring, report deltas, and change alerts for verified sites."
 };
+
+const AGENCY_OFFER = {
+  name: "Agency Workspace",
+  productKey: "seofixkit_agency_workspace",
+  offerKey: OFFER_KEYS.AGENCY_WORKSPACE,
+  description: "Branded client reports, report domains, the audit widget, team seats and fix files for every report."
+};
+
+const SUBSCRIPTION_PLANS = {
+  [MONITORING_OFFER.productKey]: {
+    ...MONITORING_OFFER,
+    productId: dodoMonitoringProductId,
+    limits: () => ({ monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }),
+    notConfiguredReason: "monitoring_product_not_configured"
+  },
+  [AGENCY_OFFER.productKey]: {
+    ...AGENCY_OFFER,
+    productId: dodoAgencyProductId,
+    limits: () => ({ ...PAID_AGENCY_LIMITS }),
+    notConfiguredReason: "agency_product_not_configured"
+  }
+};
+
+const MONITORING_PLAN = SUBSCRIPTION_PLANS[MONITORING_OFFER.productKey];
+
+/** @param {{ metadataProductKey?: string }} [subscription] */
+function subscriptionPlanFor(subscription = {}) {
+  return Object.hasOwn(SUBSCRIPTION_PLANS, subscription.metadataProductKey || "")
+    ? SUBSCRIPTION_PLANS[subscription.metadataProductKey]
+    : null;
+}
 
 const REPAIR_SPRINT_OFFER = {
   name: "Repair Sprint",
@@ -801,6 +839,157 @@ async function requestMonitoringCheckout(request, env) {
     .run();
 
   return checkoutResponse(checkout.checkoutUrl);
+}
+
+async function requestAgencyCheckout(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  if (!env.WAITLIST_DB) return json({ error: "Billing is not set up on this server." }, 503);
+  const plan = SUBSCRIPTION_PLANS[AGENCY_OFFER.productKey];
+  const config = dodoAgencyCheckoutConfigStatus(env);
+  if (!config.checkoutReady) {
+    return jsonNoStore(
+      {
+        error: "Agency Workspace checkout is not open yet. You have not been charged.",
+        code: "AGENCY_CHECKOUT_NOT_CONFIGURED",
+        missing: dodoConfigMissing(config),
+        offer: AGENCY_OFFER
+      },
+      503
+    );
+  }
+  const limited = await checkoutQuotaResponse(env, access, "agency");
+  if (limited) return limited;
+  const schema = await monitoringEntitlementSchemaStatus(env);
+  if (!schema.ok) {
+    return jsonNoStore(
+      {
+        error: "Billing storage is being updated. Try again in a few minutes.",
+        code: "PLAN_ENTITLEMENT_SCHEMA_MISSING"
+      },
+      503
+    );
+  }
+  const active = await findPlanEntitlement(env, access.ownerEmail, "", { offerKey: plan.offerKey });
+  if (active?.status === "active") {
+    return jsonNoStore({
+      ok: true,
+      mode: "active",
+      checkoutAvailable: false,
+      message: "Agency Workspace is already on for this workspace.",
+      offer: AGENCY_OFFER
+    });
+  }
+  const checkoutResponse = (checkoutUrl) =>
+    jsonNoStore({
+      ok: true,
+      mode: "checkout",
+      checkoutUrl,
+      checkoutAvailable: true,
+      message: "Checkout opens on Dodo Payments. Agency Workspace starts once Dodo confirms your payment.",
+      offer: AGENCY_OFFER
+    });
+  const lock = await claimPlanCheckout(env, access.ownerEmail, plan.offerKey);
+  if (lock.cachedUrl) return checkoutResponse(lock.cachedUrl);
+  if (!lock.claimed) {
+    return jsonNoStore(
+      { error: "Checkout is already being opened. Wait a few seconds and try again.", code: "CHECKOUT_IN_PROGRESS" },
+      409
+    );
+  }
+  let checkout;
+  try {
+    checkout = await createDodoPlanCheckout(request, env, access, plan);
+  } catch (error) {
+    await releasePlanCheckoutLock(env, access.ownerEmail, plan.offerKey);
+    return jsonNoStore(
+      {
+        error: error?.message || "Dodo checkout could not be created.",
+        code: error?.code || "DODO_PLAN_CHECKOUT_ERROR",
+        offer: AGENCY_OFFER
+      },
+      503
+    );
+  }
+  const createdAt = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE plan_checkout_sessions
+     SET checkout_session_id = ?, checkout_url = ?, checkout_created_at = ?, lock_until = NULL, updated_at = ?
+     WHERE owner_email = ? AND offer_key = ?`
+  )
+    .bind(checkout.checkoutSessionId, checkout.checkoutUrl, createdAt, createdAt, access.ownerEmail, plan.offerKey)
+    .run();
+  return checkoutResponse(checkout.checkoutUrl);
+}
+
+async function planCheckoutRow(env, ownerEmail, offerKey) {
+  return env.WAITLIST_DB.prepare("SELECT * FROM plan_checkout_sessions WHERE owner_email = ? AND offer_key = ? LIMIT 1")
+    .bind(ownerEmail, offerKey)
+    .first();
+}
+
+function freshPlanCheckoutUrl(row) {
+  if (!row?.checkout_url || !row.checkout_created_at) return "";
+  return row.checkout_created_at > isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60) ? row.checkout_url : "";
+}
+
+async function releasePlanCheckoutLock(env, ownerEmail, offerKey) {
+  await env.WAITLIST_DB.prepare(
+    "UPDATE plan_checkout_sessions SET lock_until = NULL WHERE owner_email = ? AND offer_key = ?"
+  )
+    .bind(ownerEmail, offerKey)
+    .run();
+}
+
+async function claimPlanCheckout(env, ownerEmail, offerKey) {
+  const cachedUrl = freshPlanCheckoutUrl(await planCheckoutRow(env, ownerEmail, offerKey));
+  if (cachedUrl) return { claimed: false, cachedUrl };
+  const now = new Date().toISOString();
+  const result = await env.WAITLIST_DB.prepare(
+    `INSERT INTO plan_checkout_sessions (owner_email, offer_key, lock_until, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(owner_email, offer_key) DO UPDATE SET
+       lock_until = excluded.lock_until,
+       updated_at = excluded.updated_at
+     WHERE plan_checkout_sessions.lock_until IS NULL OR plan_checkout_sessions.lock_until <= ?`
+  )
+    .bind(ownerEmail, offerKey, isoSecondsFromNow(CHECKOUT_LOCK_SECONDS), now, now)
+    .run();
+  return { claimed: Number(result?.meta?.changes || 0) === 1, cachedUrl: "" };
+}
+
+async function createDodoPlanCheckout(request, env, access, plan) {
+  const returnUrl = new URL(request.url);
+  returnUrl.pathname = "/beta/billing";
+  returnUrl.search = "";
+  returnUrl.searchParams.set("checkout", `${plan.offerKey}-return`);
+  const body = {
+    product_cart: [{ product_id: plan.productId(env), quantity: 1 }],
+    return_url: returnUrl.toString(),
+    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
+    feature_flags: { allow_discount_code: false },
+    customer: { email: access.ownerEmail },
+    metadata: { product_key: plan.productKey, offer_key: plan.offerKey, owner_email: access.ownerEmail }
+  };
+  const country = dodoCountryFromRequest(request);
+  if (country) body.billing_address = { country };
+  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${dodoApiKey(env)}` },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    throw Object.assign(new Error(payload?.message || "Dodo checkout could not be created."), {
+      status: response.status,
+      code: payload?.code || ""
+    });
+  }
+  const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
+  const checkoutUrl = safeDodoCheckoutUrl(rawCheckoutUrl, env);
+  if (!checkoutUrl) {
+    throw Object.assign(new Error("Dodo did not return a valid checkout URL."), { code: "DODO_CHECKOUT_URL_INVALID" });
+  }
+  return { checkoutUrl, checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || "" };
 }
 
 function freshMonitoringCheckoutUrl(row, targetHost) {
@@ -2795,14 +2984,16 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
   }
 
   const identity = dodoSubscriptionIdentityStatus(env, eventType, subscription);
+  const plan = subscriptionPlanFor(subscription) || MONITORING_PLAN;
   if (!identity.ok) {
     if (shouldRevokeMonitoringOnProductIdentityFailure(identity.reason)) {
       const ownerEmail =
         identity.ownerEmail || normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
       if (ownerEmail) {
         const now = new Date().toISOString();
-        const result = await revokeMonitoringEntitlement(env, subscription, ownerEmail, identity.reason, now);
+        const result = await revokePlanEntitlement(env, subscription, ownerEmail, identity.reason, now, plan);
         await logOfferEntitlementEvent(env, {
+          offerKey: plan.offerKey,
           ownerEmail,
           entitlementId: result.entitlementId || "",
           event: "subscription_product_identity_rejected",
@@ -2815,7 +3006,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
           status: "processed",
           ignored: true,
           reason: identity.reason,
-          offerKey: OFFER_KEYS.MONITORING,
+          offerKey: plan.offerKey,
           entitlementId: result.entitlementId || "",
           entitlementStatus: result.toStatus || identity.reason
         };
@@ -2836,6 +3027,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
   const nextStatus = monitoringSubscriptionNextStatus(eventType, subscription.status);
   if (nextStatus === "unchanged") {
     await logOfferEntitlementEvent(env, {
+      offerKey: plan.offerKey,
       ownerEmail: identity.ownerEmail,
       entitlementId: "",
       event: "subscription_unchanged",
@@ -2853,15 +3045,16 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
       status: "processed",
       ignored: true,
       reason: subscription.status ? `subscription_${subscription.status}` : "subscription_status_missing",
-      offerKey: OFFER_KEYS.MONITORING
+      offerKey: plan.offerKey
     };
   }
   const result =
     nextStatus === "active"
-      ? await upsertMonitoringEntitlement(env, subscription, identity.ownerEmail, now)
-      : await revokeMonitoringEntitlement(env, subscription, identity.ownerEmail, nextStatus, now);
+      ? await upsertPlanEntitlement(env, subscription, identity.ownerEmail, now, plan)
+      : await revokePlanEntitlement(env, subscription, identity.ownerEmail, nextStatus, now, plan);
 
   await logOfferEntitlementEvent(env, {
+    offerKey: plan.offerKey,
     ownerEmail: identity.ownerEmail,
     entitlementId: result.entitlementId || "",
     event: result.ignored
@@ -2875,7 +3068,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
       eventType,
       webhookId,
       subscriptionId: subscription.subscriptionId || "",
-      productId: dodoMonitoringProductId(env),
+      productId: plan.productId(env),
       targetHost: subscription.metadataTargetHost || "",
       subscriptionStatus: subscription.status || ""
     }
@@ -2888,7 +3081,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
       ignored: true,
       reason: "duplicate_subscription_needs_cancel",
       errorText: `duplicate_subscription_needs_cancel: ${subscription.subscriptionId} (active ${result.activeSubscriptionId || "?"})`,
-      offerKey: OFFER_KEYS.MONITORING,
+      offerKey: plan.offerKey,
       entitlementId: result.entitlementId || "",
       entitlementStatus: result.toStatus || "active",
       adminAlert: {
@@ -2904,7 +3097,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     status: "processed",
     ignored: Boolean(result.ignored),
     reason: result.reason || "",
-    offerKey: OFFER_KEYS.MONITORING,
+    offerKey: plan.offerKey,
     entitlementId: result.entitlementId || "",
     entitlementStatus: result.toStatus || nextStatus
   };
@@ -2917,18 +3110,19 @@ function shouldRevokeMonitoringOnProductIdentityFailure(reason = "") {
 function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}) {
   const ownerEmail = normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
   if (!ownerEmail) return { ok: false, reason: "missing_owner_email", ownerEmail: "" };
-  if (subscription.metadataProductKey !== MONITORING_OFFER.productKey) {
+  const plan = subscriptionPlanFor(subscription);
+  if (!plan) {
     return {
       ok: false,
       reason: subscription.metadataProductKey ? "product_key_mismatch" : "missing_product_key",
       ownerEmail
     };
   }
-  if (subscription.metadataOfferKey && subscription.metadataOfferKey !== OFFER_KEYS.MONITORING) {
+  if (subscription.metadataOfferKey && subscription.metadataOfferKey !== plan.offerKey) {
     return { ok: false, reason: "offer_key_mismatch", ownerEmail };
   }
-  const expectedProductId = dodoMonitoringProductId(env);
-  if (!expectedProductId) return { ok: false, reason: "monitoring_product_not_configured", ownerEmail };
+  const expectedProductId = plan.productId(env);
+  if (!expectedProductId) return { ok: false, reason: plan.notConfiguredReason, ownerEmail };
   if (!dodoProductMatches(subscription, expectedProductId)) {
     return {
       ok: false,
@@ -2966,15 +3160,13 @@ function monitoringSubscriptionNextStatus(eventType, subscriptionStatus = "") {
   return "unchanged";
 }
 
-async function upsertMonitoringEntitlement(env, subscription, ownerEmail, now) {
-  const existing = await findMonitoringEntitlement(env, ownerEmail, subscription.subscriptionId, {
+async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = MONITORING_PLAN) {
+  const existing = await findPlanEntitlement(env, ownerEmail, subscription.subscriptionId, {
     subscriptionFirst: true,
-    subscriptionOnly: true
+    subscriptionOnly: true,
+    offerKey: plan.offerKey
   });
-  const limits = {
-    monitoredSites: PAID_MONITOR_LIMIT,
-    cadenceDays: 7
-  };
+  const limits = plan.limits();
   if (existing?.id) {
     if (existing.revoked_at && !recoverableMonitoringStatus(existing.status)) {
       return {
@@ -3000,7 +3192,7 @@ async function upsertMonitoringEntitlement(env, subscription, ownerEmail, now) {
        WHERE id = ?`
     )
       .bind(
-        dodoMonitoringProductId(env),
+        plan.productId(env),
         subscription.subscriptionId || existing.subscription_id || "",
         JSON.stringify(limits),
         subscription.currentPeriodStart || "",
@@ -3012,7 +3204,7 @@ async function upsertMonitoringEntitlement(env, subscription, ownerEmail, now) {
     return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: "active" };
   }
 
-  const active = await findMonitoringEntitlement(env, ownerEmail);
+  const active = await findPlanEntitlement(env, ownerEmail, "", { offerKey: plan.offerKey });
   if (active?.id) {
     if (active.subscription_id && active.subscription_id !== subscription.subscriptionId) {
       return {
@@ -3039,7 +3231,7 @@ async function upsertMonitoringEntitlement(env, subscription, ownerEmail, now) {
        WHERE id = ?`
     )
       .bind(
-        dodoMonitoringProductId(env),
+        plan.productId(env),
         subscription.subscriptionId,
         JSON.stringify(limits),
         subscription.currentPeriodStart || "",
@@ -3061,8 +3253,8 @@ async function upsertMonitoringEntitlement(env, subscription, ownerEmail, now) {
     .bind(
       id,
       ownerEmail,
-      OFFER_KEYS.MONITORING,
-      dodoMonitoringProductId(env),
+      plan.offerKey,
+      plan.productId(env),
       subscription.subscriptionId || "",
       JSON.stringify(limits),
       subscription.currentPeriodStart || "",
@@ -3078,10 +3270,11 @@ function recoverableMonitoringStatus(status = "") {
   return new Set(["failed", "on_hold", "paused"]).has(String(status || "").toLowerCase());
 }
 
-async function revokeMonitoringEntitlement(env, subscription, ownerEmail, nextStatus, now) {
-  const existing = await findMonitoringEntitlement(env, ownerEmail, subscription.subscriptionId, {
+async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, now, plan = MONITORING_PLAN) {
+  const existing = await findPlanEntitlement(env, ownerEmail, subscription.subscriptionId, {
     subscriptionFirst: true,
-    requireSubscriptionMatch: Boolean(subscription.subscriptionId)
+    requireSubscriptionMatch: Boolean(subscription.subscriptionId),
+    offerKey: plan.offerKey
   });
   if (!existing?.id) {
     return { entitlementId: "", fromStatus: "", toStatus: nextStatus || "inactive" };
@@ -3099,7 +3292,8 @@ async function revokeMonitoringEntitlement(env, subscription, ownerEmail, nextSt
   return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: nextStatus || "inactive" };
 }
 
-async function findMonitoringEntitlement(env, ownerEmail, subscriptionId = "", options = {}) {
+async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", options = {}) {
+  const offerKey = options.offerKey || OFFER_KEYS.MONITORING;
   if (options.subscriptionFirst && subscriptionId) {
     const bySubscription = await env.WAITLIST_DB.prepare(
       `SELECT *
@@ -3110,7 +3304,7 @@ async function findMonitoringEntitlement(env, ownerEmail, subscriptionId = "", o
        ORDER BY updated_at DESC
        LIMIT 1`
     )
-      .bind(subscriptionId, OFFER_KEYS.MONITORING)
+      .bind(subscriptionId, offerKey)
       .first();
     if (bySubscription?.id && bySubscription.owner_email === ownerEmail) return bySubscription;
     if (options.requireSubscriptionMatch || options.subscriptionOnly) return null;
@@ -3124,7 +3318,7 @@ async function findMonitoringEntitlement(env, ownerEmail, subscriptionId = "", o
      ORDER BY updated_at DESC
      LIMIT 1`
   )
-    .bind(ownerEmail, OFFER_KEYS.MONITORING)
+    .bind(ownerEmail, offerKey)
     .first();
   if (active?.id) return active;
   if (subscriptionId) {
@@ -3137,7 +3331,7 @@ async function findMonitoringEntitlement(env, ownerEmail, subscriptionId = "", o
        ORDER BY updated_at DESC
        LIMIT 1`
     )
-      .bind(subscriptionId, OFFER_KEYS.MONITORING)
+      .bind(subscriptionId, offerKey)
       .first();
     if (bySubscription?.id && bySubscription.owner_email === ownerEmail) return bySubscription;
   }
@@ -3146,7 +3340,15 @@ async function findMonitoringEntitlement(env, ownerEmail, subscriptionId = "", o
 
 async function logOfferEntitlementEvent(
   env,
-  { entitlementId = "", ownerEmail, event, fromStatus = "", toStatus = "", detail = {} }
+  {
+    entitlementId = "",
+    ownerEmail,
+    event,
+    fromStatus = "",
+    toStatus = "",
+    detail = {},
+    offerKey = OFFER_KEYS.MONITORING
+  }
 ) {
   if (!env.WAITLIST_DB || !ownerEmail || !event) return;
   await env.WAITLIST_DB.prepare(
@@ -3158,7 +3360,7 @@ async function logOfferEntitlementEvent(
       crypto.randomUUID(),
       entitlementId,
       ownerEmail,
-      OFFER_KEYS.MONITORING,
+      offerKey,
       cleanText(event, 80),
       cleanText(fromStatus, 40),
       cleanText(toStatus, 40),
@@ -3779,6 +3981,7 @@ async function reportForNotification(env, reportId) {
 }
 
 export {
+  AGENCY_OFFER,
   CHECKOUT_URL_TTL_HOURS,
   FIX_PACK_DUE_DAYS,
   FIX_PACK_NEXT_UPDATE_DAYS,
@@ -3795,7 +3998,7 @@ export {
   dodoSubscriptionIdentityStatus,
   fetchDodoJson,
   findFixRequestForPayment,
-  findMonitoringEntitlement,
+  findPlanEntitlement as findMonitoringEntitlement,
   fixRequestNotificationRecipients,
   formatMinorCurrency,
   getBillingSummary,
@@ -3825,6 +4028,7 @@ export {
   processDodoSubscriptionWebhook,
   reportForNotification,
   requestFixPack,
+  requestAgencyCheckout,
   requestMonitoringCheckout,
   requestRepairSprintCheckout,
   reserveDodoWebhookEvent,

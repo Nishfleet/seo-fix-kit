@@ -37,7 +37,8 @@ It is not trying to replace Ahrefs or Semrush keyword and backlink databases. Th
 - Private repair proof receipts after fixed rerun proof, connecting the original issue, approved/applied change, and same-host rerun report without claiming SEOFixKit published or guaranteed the repair.
 - Account-level repair agent feed that ranks open repairs, drafted actions awaiting approval, applied repairs needing rerun proof, and monitor regressions across recent reports.
 - Repair proposal records seeded when a saved report is viewed, owner-approvable before purchase, and attached to a fix request when checkout starts, with execution modes, delivery state, final rerun proof references, and protected retention for paid proof.
-- Server-owned offer catalog and entitlement scaffolding for Proof Monitoring, Repair Sprint, SEO/GEO Repair Agent, and Agency Workspace. Proof Monitoring has a config-gated Dodo subscription checkout path; Repair Sprint has a config-gated Dodo one-time checkout path for approved proposal queues; Repair Agent checkout and paid Agency Workspace checkout are not live yet.
+- Server-owned offer catalog and entitlement scaffolding for Proof Monitoring, Repair Sprint, SEO/GEO Repair Agent, and Agency Workspace. Proof Monitoring has a config-gated Dodo subscription checkout path; Repair Sprint has a config-gated Dodo one-time checkout path for approved proposal queues; Agency Workspace has a config-gated Dodo subscription checkout path (`DODO_SEOFIXKIT_PRODUCT_AGENCY_ID`) whose entitlement unlocks branded reports, report domains, the audit widget and fix files on every report; Repair Agent checkout is not live yet.
+- Teaser reports, off until `SEOFIXKIT_TEASER_REPORTS=true`: an account without a plan or a Fix Pack for that report sees the real score, problem counts by severity and by area (indexing, speed, search snippets and so on) and how much fixing them could raise the score, but not the problem titles, pages, evidence or fixes. The lock is applied on the server to the report API, the `/v1` report endpoints, the repair queue, shares, PDFs, audit emails and the free page check. Proof Monitoring (Pro) or Agency Workspace unlock every report; a Fix Pack unlocks its own report.
 - Founder-friendly React interface.
 - Cloudflare Worker target using Workers Static Assets and Browser Run.
 - Locked private-beta homepage with `/api/waitlist` and `/api/access/request` backed by D1.
@@ -313,6 +314,7 @@ Cloudflare vars in `cloudflare.config.ts` hold the public Dodo brand/product ide
 - `DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID`
 - `DODO_SEOFIXKIT_PRODUCT_MONITORING_ID`
 - `DODO_SEOFIXKIT_PRODUCT_REPAIR_SPRINT_ID` (added to `cloudflare.config.ts` when the Repair Sprint product is wired; Repair Sprint checkout stays gated until then)
+- `DODO_SEOFIXKIT_PRODUCT_AGENCY_ID` (the Agency Workspace subscription product; `/api/beta/agency-checkout` stays closed until it is set)
 - `DODO_SEOFIXKIT_ENVIRONMENT`
 - `DODO_SEOFIXKIT_ADAPTIVE_CURRENCY_FEES_INCLUSIVE`
 

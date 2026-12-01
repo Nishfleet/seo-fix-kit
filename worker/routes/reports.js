@@ -7,6 +7,8 @@ import { buildRemediationBrief } from "../../shared/remediation-brief.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
+import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
+import { teaseReport } from "../../shared/report-teaser.js";
 import { deleteReportRowsWithBlobs, ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
 import { fixRequestResponse, repairProposalResponse } from "../lib/serializers.js";
 import { cleanText, isSafeReportId, isSafeUuid, normalizeEmail, parseJson } from "../lib/text.js";
@@ -547,6 +549,9 @@ async function getSavedReport(request, env) {
     report.retention = { ...report.retention, expiresAt: "", preserved: true };
   }
 
+  const fullAccess = await hasFullReportAccess(env, access, id);
+  if (!fullAccess && (wantsBrief || wantsRemediationBrief)) return planRequiredResponse();
+
   if (wantsBrief) {
     return new Response(report.repairBrief || "# SEO Fix Kit repair brief\n", {
       headers: {
@@ -576,6 +581,18 @@ async function getSavedReport(request, env) {
     if (fixRequest.final_report_id) {
       report.fixRequest.finalReportPath = `/beta/reports/${encodeURIComponent(fixRequest.final_report_id)}`;
     }
+  }
+  if (!fullAccess) {
+    return jsonNoStore(
+      teaseReport(
+        { ...report, id },
+        {
+          reportUrl: report.reportUrl,
+          fixRequest: report.fixRequest || null,
+          unlockMessage: PLAN_REQUIRED_MESSAGE
+        }
+      )
+    );
   }
   try {
     await seedRepairProposalsForReport(env, report, row, access.ownerEmail);

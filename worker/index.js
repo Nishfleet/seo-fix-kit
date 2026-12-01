@@ -37,7 +37,8 @@ import {
 import { json, secureHeaders, withPrivateHeaders, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
-import { createAdminSession, revokeAdminSession } from "./lib/auth.js";
+import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
+import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import {
   aboutHtml,
@@ -142,6 +143,7 @@ import {
   getPublicFixPackPricing,
   handleDodoWebhook,
   requestFixPack,
+  requestAgencyCheckout,
   requestMonitoringCheckout,
   requestRepairSprintCheckout
 } from "./routes/billing.js";
@@ -262,6 +264,7 @@ app.post("/api/sites/verify", route(verifySiteClaim));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
+app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
 app.get("/api/pricing-preview", route(getFixPackPricingPreview));
 app.get("/api/public-pricing", route(getPublicFixPackPricing));
@@ -298,6 +301,26 @@ app.post("/api/audit/schedules", route(createAuditSchedule));
 app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
 app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
+
+const requireFullReport = async (c, next) => {
+  if (!teaserReportsOn(c.env)) return next();
+  const access = await betaAccessStatus(c.req.raw, c.env);
+  if (!access.ok) return next();
+  if (await hasFullReportAccess(c.env, access, c.req.param("id") || "")) return next();
+  return planRequiredResponse();
+};
+for (const path of [
+  "/api/reports/:id/shares",
+  "/api/reports/:id/share",
+  "/api/reports/:id/client.pdf",
+  "/api/reports/:id/collaboration",
+  "/api/reports/:id/repair-queue",
+  "/api/reports/:id/repair-actions",
+  "/api/reports/:id/repair-actions/*",
+  "/api/reports/:id/repair-proposals/*"
+]) {
+  app.use(path, requireFullReport);
+}
 
 app.delete("/api/report-shares/:id", route(revokeReportShare));
 app.get("/api/reports/:id/shares", route(listReportShares));
