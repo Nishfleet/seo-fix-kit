@@ -28,6 +28,23 @@ import {
 } from "./routes/badges.js";
 import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
 import {
+  applyCmsFixes,
+  deleteFixConnection,
+  downloadWordPressPlugin,
+  finishShopifyConnection,
+  finishWebflowConnection,
+  finishWordPressConnection,
+  getCmsFixes,
+  listFixConnections,
+  previewCmsFixes,
+  rollbackCmsFix,
+  shopifyWebhook,
+  startShopifyConnection,
+  startWebflowConnection,
+  startWordPressConnection,
+  verifyCmsFix
+} from "./routes/cms-fixes.js";
+import {
   createAuditWidget,
   getAuditWidget,
   revokeAuditWidget,
@@ -221,6 +238,7 @@ app.use("*", async (c, next) => {
     JSON_BODY_METHODS.has(c.req.method) &&
     (pathname.startsWith("/api/") || pathname.startsWith("/v1/") || pathname.startsWith("/admin/")) &&
     pathname !== "/api/webhooks/dodo" &&
+    pathname !== "/api/webhooks/shopify" &&
     (c.req.header("content-type") || "").toLowerCase().includes("application/json")
   ) {
     const text = await c.req.raw.clone().text();
@@ -369,6 +387,22 @@ app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
 app.get("/api/reports/:id/fix-kit.zip", badgeRoute(downloadFixKit));
 app.post("/api/reports/:id/badge", badgeRoute(createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(revokeScoreBadge));
+const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
+app.get("/api/fix-connections", route(listFixConnections));
+app.delete("/api/fix-connections/:id", paramRoute(deleteFixConnection));
+app.post("/api/fix-connections/wordpress/start", route(startWordPressConnection));
+app.get("/api/fix-connections/wordpress/callback", route(finishWordPressConnection));
+app.post("/api/fix-connections/shopify/start", route(startShopifyConnection));
+app.get("/api/fix-connections/shopify/callback", route(finishShopifyConnection));
+app.post("/api/fix-connections/webflow/start", route(startWebflowConnection));
+app.get("/api/fix-connections/webflow/callback", route(finishWebflowConnection));
+app.post("/api/webhooks/shopify", route(shopifyWebhook));
+app.get("/downloads/seo-fix-kit-connector.zip", route(downloadWordPressPlugin));
+app.get("/api/reports/:id/cms-fixes", paramRoute(getCmsFixes));
+app.post("/api/reports/:id/cms-fixes/preview", paramRoute(previewCmsFixes));
+app.post("/api/reports/:id/cms-fixes/apply", paramRoute(applyCmsFixes));
+app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(rollbackCmsFix));
+app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(verifyCmsFix));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(serveScoreCard));
 app.get("/score/:id", badgeRoute(showScorePage));

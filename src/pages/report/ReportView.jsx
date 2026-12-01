@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
@@ -27,6 +27,8 @@ import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./Rep
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreGain } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
+
+const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 
 export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage = "" }) {
   const issues = useMemo(() => (report.findings || []).filter((finding) => finding.severity !== "good"), [report]);
@@ -174,6 +176,12 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
       )}
 
       {report.fixRequest && <FixKitDownload reportId={report.id} />}
+
+      {report.fixRequest && (
+        <Suspense fallback={null}>
+          <CmsFixPanel reportId={report.id} />
+        </Suspense>
+      )}
 
       <section className="app-stats report-stats" aria-label="Audit summary">
         <Metric label="Critical" tone="critical" value={report.summary?.critical || 0} />

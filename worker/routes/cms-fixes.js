@@ -1,0 +1,819 @@
+import { clampPageLimit } from "../../shared/audit-engine.js";
+import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
+import { comparableHost, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
+import {
+  SHOPIFY_SCOPES,
+  normalizeShopDomain,
+  shopifyEmbedActivationUrl,
+  shopifyOAuthHmacMessage,
+  shopifyShopInfo
+} from "../../shared/fix-apply/shopify.js";
+import { WEBFLOW_SCOPES, webflowJson, webflowSiteHosts } from "../../shared/fix-apply/webflow.js";
+import {
+  WORDPRESS_APP_ID,
+  restRootFromLinkHeader,
+  revokeWordPressAppPassword,
+  wordpressCurrentUser,
+  wordpressSiteInfo
+} from "../../shared/fix-apply/wordpress.js";
+import {
+  WORDPRESS_PLUGIN_PHP,
+  WORDPRESS_PLUGIN_README,
+  WORDPRESS_PLUGIN_SLUG
+} from "../../shared/fix-apply/wordpress-plugin.js";
+import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
+import { publicUrlStatus } from "../../shared/url-safety.js";
+import { zipFiles } from "../../shared/zip.js";
+import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import {
+  adapterFor,
+  customerSiteRequest,
+  deleteConnectionRow,
+  listConnections,
+  loadConnection,
+  providerAvailability,
+  saveConnection,
+  touchConnection,
+  vendorRequest
+} from "../lib/fix-connections.js";
+import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
+import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
+import { ownerReportRow } from "../lib/report-data.js";
+import { hmacSha256Base64, hmacSha256Hex, signState, timingSafeEqualText, verifyState } from "../lib/secret-box.js";
+import { parseJson } from "../lib/text.js";
+import { body, parseJsonBody, text, z } from "../lib/validation.js";
+import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audits.js";
+import { reportFixesUnlocked } from "./fix-kit.js";
+
+const PROVIDER_LABELS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
+const LOCKED = {
+  error: "Applying fixes in your CMS comes with the Fix Pack for this report.",
+  code: "CMS_FIXES_LOCKED"
+};
+
+const OpSchema = z.object({
+  pageUrl: z.string().max(2048),
+  key: z.string().max(40),
+  value: z.string().max(20000).nullable(),
+  issueIds: z.array(z.string().max(160)).max(50).optional()
+});
+const PreviewBody = body({ connectionId: text(64), ops: z.array(OpSchema).max(100).optional() });
+const ApplyBody = body({
+  connectionId: text(64),
+  ops: z.array(OpSchema).min(1).max(100),
+  expectedBefore: z.record(z.string(), z.string().nullable()).optional(),
+  publish: z.boolean().optional(),
+  publishAll: z.boolean().optional()
+});
+const StartBody = body({ reportId: text(120), siteUrl: text(500), shop: text(200) });
+
+function appOrigin(request) {
+  return new URL(request.url).origin;
+}
+
+const STATE_COOKIE = "sfk_cms_connect";
+
+function redirectTo(location) {
+  const headers = secureHeaders({
+    location,
+    "cache-control": "no-store",
+    "set-cookie": `${STATE_COOKIE}=; Path=/api/fix-connections; Max-Age=0; HttpOnly; Secure; SameSite=Lax`
+  });
+  headers.set("referrer-policy", "no-referrer");
+  return new Response(null, { status: 302, headers });
+}
+
+async function connectStart(env, payload, authorizeUrl, extra = {}) {
+  const nonce = crypto.randomUUID();
+  const state = await signState(env, { ...payload, n: nonce });
+  const response = jsonNoStore({ ok: true, authorizeUrl: authorizeUrl(state), ...extra });
+  response.headers.append(
+    "set-cookie",
+    `${STATE_COOKIE}=${nonce}; Path=/api/fix-connections; Max-Age=900; HttpOnly; Secure; SameSite=Lax`
+  );
+  return response;
+}
+
+function reportPath(reportId, query) {
+  return `/beta/reports/${encodeURIComponent(reportId || "")}?${new URLSearchParams(query)}`;
+}
+
+async function session(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return { response: betaAccessResponse(access) };
+  if (!env.WAITLIST_DB) return { response: json({ error: "Storage is not set up on this server." }, 503) };
+  return { access };
+}
+
+async function reportContext(request, env, reportId) {
+  const base = await session(request, env);
+  if (base.response) return base;
+  const row = await ownerReportRow(env, reportId, base.access);
+  const report = row ? parseJson(row.report_json, null) : null;
+  if (!report) return { response: json({ error: "Report not found." }, 404) };
+  const siteHost = comparableHost(report.url || row.url || row.target_host || "");
+  return { access: base.access, report, row, reportId, siteHost };
+}
+
+async function unlockedReportContext(request, env, reportId) {
+  const context = await reportContext(request, env, reportId);
+  if (context.response) return context;
+  if (!(await reportFixesUnlocked(env, context.access, reportId))) return { response: jsonNoStore(LOCKED, 402) };
+  return context;
+}
+
+async function repairItems(env, context) {
+  const { items } = await ensureRepairQueueRows(env, context.access, context.reportId, context.report);
+  return items || [];
+}
+
+async function connectionForReport(env, context, connectionId) {
+  const connection = await loadConnection(env, context.access.ownerEmail, connectionId);
+  if (!connection) return { response: jsonNoStore({ error: "Connect your CMS first." }, 404) };
+  if (connection.siteHost !== context.siteHost) {
+    return {
+      response: jsonNoStore(
+        { error: `That connection is for ${connection.siteHost}, but this report is for ${context.siteHost}.` },
+        409
+      )
+    };
+  }
+  const adapter = adapterFor(connection.provider);
+  if (!adapter) return { response: jsonNoStore({ error: "Unknown CMS." }, 400) };
+  return { connection, adapter };
+}
+
+function publicApplication(row = {}) {
+  const changes = parseJson(row.changes_json, []);
+  return {
+    id: row.id,
+    provider: row.provider,
+    status: row.status,
+    published: Boolean(row.published),
+    changes: changes.map((change) => ({
+      pageUrl: change.pageUrl,
+      key: change.key,
+      before: change.before,
+      after: change.after,
+      requested: change.requested,
+      issueIds: change.issueIds || [],
+      target: { label: change.target?.label || "", adminUrl: change.target?.adminUrl || "" }
+    })),
+    result: parseJson(row.result_json, null),
+    verify: parseJson(row.verify_json, null),
+    rerunJobId: row.rerun_job_id || "",
+    error: row.error || "",
+    createdAt: row.created_at,
+    appliedAt: row.applied_at || "",
+    rolledBackAt: row.rolled_back_at || "",
+    verifiedAt: row.verified_at || ""
+  };
+}
+
+async function loadApplication(env, context, applicationId) {
+  return env.WAITLIST_DB.prepare(
+    `SELECT * FROM fix_applications WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
+  )
+    .bind(String(applicationId || ""), context.reportId, context.access.ownerEmail)
+    .first();
+}
+
+async function setQueueStatus(env, context, issueIds, status) {
+  const ids = [...new Set(issueIds.filter(Boolean))];
+  if (!ids.length) return;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE repair_queue_items SET status = ?, action_mode = 'cms_draft', updated_at = ?, updated_by_email = ?
+     WHERE report_id = ? AND owner_email = ? AND issue_id IN (${ids.map(() => "?").join(", ")})`
+  )
+    .bind(
+      status,
+      new Date().toISOString(),
+      context.access.ownerEmail,
+      context.reportId,
+      context.access.ownerEmail,
+      ...ids
+    )
+    .run();
+}
+
+function cmsError(error) {
+  return jsonNoStore({ error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` }, 502);
+}
+
+export async function listFixConnections(request, env) {
+  const base = await session(request, env);
+  if (base.response) return base.response;
+  return jsonNoStore({
+    ok: true,
+    providers: providerAvailability(env),
+    connections: await listConnections(env, base.access.ownerEmail)
+  });
+}
+
+export async function deleteFixConnection(request, env, params) {
+  const base = await session(request, env);
+  if (base.response) return base.response;
+  let connection;
+  try {
+    connection = await loadConnection(env, base.access.ownerEmail, params.id);
+  } catch {
+    connection = null;
+  }
+  const revoked = connection ? await revokeAccess(env, connection) : false;
+  const deleted = await deleteConnectionRow(env, base.access.ownerEmail, params.id);
+  if (!deleted) return jsonNoStore({ error: "Connection not found." }, 404);
+  return jsonNoStore({ ok: true, revoked });
+}
+
+async function revokeAccess(env, connection) {
+  try {
+    if (connection.provider === "wordpress")
+      return (await revokeWordPressAppPassword(customerSiteRequest, connection)) > 0;
+    if (connection.provider === "shopify") {
+      const response = await vendorRequest(`https://${connection.meta.shop}/admin/api_permissions/current.json`, {
+        method: "DELETE",
+        headers: { "x-shopify-access-token": connection.credentials.accessToken }
+      });
+      return response.ok;
+    }
+    if (connection.provider === "webflow") {
+      const response = await vendorRequest("https://webflow.com/oauth/revoke_authorization", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          client_id: env.WEBFLOW_CLIENT_ID,
+          client_secret: env.WEBFLOW_CLIENT_SECRET,
+          access_token: connection.credentials.accessToken
+        })
+      });
+      return response.ok;
+    }
+  } catch (error) {
+    console.error("CMS access revoke failed", {
+      provider: connection.provider,
+      error: error?.message || String(error)
+    });
+  }
+  return false;
+}
+
+async function startContext(request, env, provider) {
+  if (!providerAvailability(env)[provider]) {
+    return {
+      response: jsonNoStore({ error: `${PROVIDER_LABELS[provider]} connections are not switched on yet.` }, 503)
+    };
+  }
+  const parsed = await parseJsonBody(request, StartBody);
+  if (parsed.error) return { response: jsonNoStore(parsed.error, 400) };
+  const context = await unlockedReportContext(request, env, parsed.data.reportId);
+  if (context.response) return context;
+  return { ...context, body: parsed.data };
+}
+
+export async function startWordPressConnection(request, env) {
+  const context = await startContext(request, env, "wordpress");
+  if (context.response) return context.response;
+  const siteStatus = publicUrlStatus(context.body.siteUrl || context.report.url || "");
+  if (!siteStatus.ok) return jsonNoStore({ error: "Enter your WordPress site address." }, 400);
+  const siteUrl = new URL(siteStatus.url);
+  if (siteUrl.protocol !== "https:") {
+    return jsonNoStore({ error: "WordPress only allows app connections over https. Use your https address." }, 400);
+  }
+  if (comparableHost(siteUrl.href) !== context.siteHost) {
+    return jsonNoStore(
+      { error: `This report is for ${context.siteHost}. Connect the WordPress site at that address.` },
+      400
+    );
+  }
+  let restRoot;
+  let info;
+  try {
+    const home = await customerSiteRequest(siteUrl.origin + "/", { method: "HEAD" }, { followRedirects: true });
+    restRoot = restRootFromLinkHeader(home.headers.get("link") || "", siteUrl.origin);
+    if (comparableHost(restRoot) !== context.siteHost || !restRoot.startsWith("https://")) {
+      restRoot = new URL("/wp-json/", siteUrl.origin).href;
+    }
+    info = await wordpressSiteInfo((url, init) => customerSiteRequest(url, init, { followRedirects: true }), restRoot);
+  } catch {
+    return jsonNoStore(
+      { error: "We could not find the WordPress REST API on this site. Is it a WordPress site with the REST API on?" },
+      400
+    );
+  }
+  if (!info.authorizeUrl || comparableHost(info.authorizeUrl) !== context.siteHost) {
+    return jsonNoStore(
+      {
+        error:
+          "Application Passwords are turned off on this WordPress site (often by a security plugin). Turn them on, then try again.",
+        code: "WP_APP_PASSWORDS_OFF"
+      },
+      400
+    );
+  }
+  return connectStart(
+    env,
+    { o: context.access.ownerEmail, p: "wordpress", r: context.reportId, h: context.siteHost, root: restRoot },
+    (state) => {
+      const callback = `${appOrigin(request)}/api/fix-connections/wordpress/callback?state=${encodeURIComponent(state)}`;
+      const authorize = new URL(info.authorizeUrl);
+      authorize.searchParams.set("app_name", "SEO Fix Kit");
+      authorize.searchParams.set("app_id", WORDPRESS_APP_ID);
+      authorize.searchParams.set("success_url", callback);
+      authorize.searchParams.set("reject_url", `${callback}&rejected=1`);
+      return authorize.href;
+    },
+    { pluginInstalled: info.pluginInstalled }
+  );
+}
+
+async function callbackState(request, env, provider) {
+  const url = new URL(request.url);
+  const state = await verifyState(env, url.searchParams.get("state") || "");
+  if (!state || state.p !== provider)
+    return { response: json({ error: "This connection link expired. Start again." }, 400) };
+  if (!env.WAITLIST_DB) return { response: json({ error: "Storage is not set up on this server." }, 503) };
+  if (!timingSafeEqualText(cookieValue(request, STATE_COOKIE), state.n || "")) {
+    return { response: json({ error: "Finish connecting in the same browser you started in." }, 403) };
+  }
+  return { url, state };
+}
+
+export async function finishWordPressConnection(request, env) {
+  const context = await callbackState(request, env, "wordpress");
+  if (context.response) return context.response;
+  const { url, state } = context;
+  if (url.searchParams.get("rejected") || url.searchParams.get("success") === "false") {
+    return redirectTo(reportPath(state.r, { cms_error: "WordPress access was not approved." }));
+  }
+  const siteUrl = url.searchParams.get("site_url") || "";
+  const userLogin = url.searchParams.get("user_login") || "";
+  const appPassword = url.searchParams.get("password") || "";
+  if (!userLogin || !appPassword || comparableHost(siteUrl) !== state.h) {
+    return redirectTo(reportPath(state.r, { cms_error: "WordPress did not send back a usable login." }));
+  }
+  const connection = {
+    id: "pending",
+    meta: { restRoot: state.root },
+    credentials: { userLogin, appPassword }
+  };
+  let user;
+  let info;
+  try {
+    user = await wordpressCurrentUser(customerSiteRequest, connection);
+    info = await wordpressSiteInfo(customerSiteRequest, state.root);
+  } catch {
+    return redirectTo(reportPath(state.r, { cms_error: "WordPress rejected the new app password." }));
+  }
+  const caps = user?.capabilities || {};
+  if (!caps.edit_posts && !caps.edit_pages) {
+    return redirectTo(reportPath(state.r, { cms_error: "That WordPress user cannot edit posts or pages." }));
+  }
+  await saveConnection(env, {
+    ownerEmail: state.o,
+    provider: "wordpress",
+    siteHost: state.h,
+    accountLabel: `${info.name || state.h} (${userLogin})`,
+    meta: { restRoot: state.root, pluginInstalled: info.pluginInstalled },
+    credentials: { userLogin, appPassword }
+  });
+  return redirectTo(reportPath(state.r, { cms: "wordpress" }));
+}
+
+export async function startShopifyConnection(request, env) {
+  const context = await startContext(request, env, "shopify");
+  if (context.response) return context.response;
+  const shop = normalizeShopDomain(context.body.shop || "");
+  if (!shop) return jsonNoStore({ error: "Enter your store's .myshopify.com address." }, 400);
+  return connectStart(
+    env,
+    { o: context.access.ownerEmail, p: "shopify", r: context.reportId, h: context.siteHost, shop },
+    (state) => {
+      const authorize = new URL(`https://${shop}/admin/oauth/authorize`);
+      authorize.searchParams.set("client_id", env.SHOPIFY_API_KEY);
+      authorize.searchParams.set("scope", SHOPIFY_SCOPES.join(","));
+      authorize.searchParams.set("redirect_uri", `${appOrigin(request)}/api/fix-connections/shopify/callback`);
+      authorize.searchParams.set("state", state);
+      return authorize.href;
+    }
+  );
+}
+
+export async function finishShopifyConnection(request, env) {
+  const context = await callbackState(request, env, "shopify");
+  if (context.response) return context.response;
+  const { url, state } = context;
+  const shop = normalizeShopDomain(url.searchParams.get("shop") || "");
+  const expected = await hmacSha256Hex(env.SHOPIFY_API_SECRET, shopifyOAuthHmacMessage(url.search));
+  if (!shop || shop !== state.shop || !timingSafeEqualText(expected, url.searchParams.get("hmac") || "")) {
+    return json({ error: "Shopify's reply failed its signature check." }, 400);
+  }
+  let token;
+  try {
+    const response = await vendorRequest(`https://${shop}/admin/oauth/access_token`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        client_id: env.SHOPIFY_API_KEY,
+        client_secret: env.SHOPIFY_API_SECRET,
+        code: url.searchParams.get("code") || ""
+      })
+    });
+    token = await response.json();
+    if (!response.ok || !token?.access_token) throw new Error("no token");
+  } catch {
+    return redirectTo(reportPath(state.r, { cms_error: "Shopify did not issue an access token." }));
+  }
+  const granted = String(token.scope || "").split(",");
+  const missing = SHOPIFY_SCOPES.filter(
+    (scope) => !granted.includes(scope) && !granted.includes(scope.replace("read_", "write_"))
+  );
+  const connection = { meta: { shop }, credentials: { accessToken: token.access_token } };
+  let info;
+  try {
+    info = await shopifyShopInfo(vendorRequest, connection);
+  } catch {
+    return redirectTo(
+      reportPath(state.r, { cms_error: "Shopify accepted the connection but the store could not be read." })
+    );
+  }
+  if (comparableHost(info.primaryHost) !== state.h && comparableHost(shop) !== state.h) {
+    return redirectTo(
+      reportPath(state.r, {
+        cms_error: `That store's domain is ${info.primaryHost}, but this report is for ${state.h}.`
+      })
+    );
+  }
+  await saveConnection(env, {
+    ownerEmail: state.o,
+    provider: "shopify",
+    siteHost: state.h,
+    accountLabel: info.name || shop,
+    meta: { shop, missingScopes: missing },
+    credentials: { accessToken: token.access_token }
+  });
+  return redirectTo(reportPath(state.r, { cms: "shopify" }));
+}
+
+export async function startWebflowConnection(request, env) {
+  const context = await startContext(request, env, "webflow");
+  if (context.response) return context.response;
+  return connectStart(
+    env,
+    { o: context.access.ownerEmail, p: "webflow", r: context.reportId, h: context.siteHost },
+    (state) => {
+      const authorize = new URL("https://webflow.com/oauth/authorize");
+      authorize.searchParams.set("client_id", env.WEBFLOW_CLIENT_ID);
+      authorize.searchParams.set("response_type", "code");
+      authorize.searchParams.set("scope", WEBFLOW_SCOPES.join(" "));
+      authorize.searchParams.set("redirect_uri", `${appOrigin(request)}/api/fix-connections/webflow/callback`);
+      authorize.searchParams.set("state", state);
+      return authorize.href;
+    }
+  );
+}
+
+export async function finishWebflowConnection(request, env) {
+  const context = await callbackState(request, env, "webflow");
+  if (context.response) return context.response;
+  const { url, state } = context;
+  if (url.searchParams.get("error")) {
+    return redirectTo(reportPath(state.r, { cms_error: "Webflow access was not approved." }));
+  }
+  let token;
+  try {
+    const response = await vendorRequest("https://api.webflow.com/oauth/access_token", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        client_id: env.WEBFLOW_CLIENT_ID,
+        client_secret: env.WEBFLOW_CLIENT_SECRET,
+        code: url.searchParams.get("code") || "",
+        grant_type: "authorization_code",
+        redirect_uri: `${appOrigin(request)}/api/fix-connections/webflow/callback`
+      })
+    });
+    token = await response.json();
+    if (!response.ok || !token?.access_token) throw new Error("no token");
+  } catch {
+    return redirectTo(reportPath(state.r, { cms_error: "Webflow did not issue an access token." }));
+  }
+  const connection = { credentials: { accessToken: token.access_token } };
+  let sites;
+  try {
+    sites = (await webflowJson(vendorRequest, connection, "GET", "/sites"))?.sites || [];
+  } catch {
+    return redirectTo(
+      reportPath(state.r, { cms_error: "Webflow accepted the connection but its sites could not be read." })
+    );
+  }
+  const site = sites.find((candidate) => webflowSiteHosts(candidate).includes(state.h));
+  if (!site) {
+    return redirectTo(
+      reportPath(state.r, { cms_error: `None of the Webflow sites you approved is published at ${state.h}.` })
+    );
+  }
+  await saveConnection(env, {
+    ownerEmail: state.o,
+    provider: "webflow",
+    siteHost: state.h,
+    accountLabel: site.displayName || site.shortName || state.h,
+    meta: { siteId: site.id, shortName: site.shortName || "" },
+    credentials: { accessToken: token.access_token }
+  });
+  return redirectTo(reportPath(state.r, { cms: "webflow" }));
+}
+
+export async function shopifyWebhook(request, env) {
+  if (!env.SHOPIFY_API_SECRET || !env.WAITLIST_DB) return json({ error: "Not configured." }, 503);
+  const raw = await request.text();
+  const expected = await hmacSha256Base64(env.SHOPIFY_API_SECRET, raw);
+  if (!timingSafeEqualText(expected, request.headers.get("x-shopify-hmac-sha256") || "")) {
+    return json({ error: "Bad signature." }, 401);
+  }
+  const topic = request.headers.get("x-shopify-topic") || "";
+  const shop = normalizeShopDomain(request.headers.get("x-shopify-shop-domain") || "");
+  if (shop && (topic === "app/uninstalled" || topic === "shop/redact")) {
+    await env.WAITLIST_DB.prepare(
+      `DELETE FROM fix_connections WHERE provider = 'shopify' AND json_extract(meta_json, '$.shop') = ?`
+    )
+      .bind(shop)
+      .run();
+  }
+  return json({ ok: true });
+}
+
+export function downloadWordPressPlugin() {
+  const folder = WORDPRESS_PLUGIN_SLUG;
+  const archive = zipFiles([
+    { path: `${folder}/${folder}.php`, content: WORDPRESS_PLUGIN_PHP },
+    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README }
+  ]);
+  return new Response(archive, {
+    headers: secureHeaders({
+      "content-type": "application/zip",
+      "content-disposition": `attachment; filename="${folder}.zip"`,
+      "cache-control": "public, max-age=3600"
+    })
+  });
+}
+
+export async function getCmsFixes(request, env, params) {
+  const context = await reportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const unlocked = await reportFixesUnlocked(env, context.access, params.id);
+  const connections = (await listConnections(env, context.access.ownerEmail)).filter(
+    (connection) => connection.siteHost === context.siteHost
+  );
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM fix_applications WHERE report_id = ? AND owner_email = ? ORDER BY created_at DESC LIMIT 20`
+  )
+    .bind(params.id, context.access.ownerEmail)
+    .all();
+  const applications = [];
+  for (const row of rows.results || []) applications.push(await withRerun(env, context, publicApplication(row)));
+  const candidates = unlocked ? opsFromRepairItems(await repairItems(env, context)) : [];
+  return jsonNoStore({
+    ok: true,
+    unlocked,
+    siteHost: context.siteHost,
+    providers: providerAvailability(env),
+    connections,
+    candidateCount: candidates.length,
+    candidates,
+    applications
+  });
+}
+
+async function withRerun(env, context, application) {
+  if (!application.rerunJobId) return application;
+  const job = await env.WAITLIST_DB.prepare(
+    `SELECT status, report_id FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`
+  )
+    .bind(application.rerunJobId, context.access.ownerEmail)
+    .first();
+  if (!job) return application;
+  const rerun = { status: job.status, reportId: job.report_id || "", issues: [] };
+  if (job.status === "completed" && job.report_id) {
+    const row = await ownerReportRow(env, job.report_id, context.access);
+    const rerunReport = row ? parseJson(row.report_json, null) : null;
+    if (rerunReport) {
+      const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))];
+      rerun.issues = issueIds.map((issueId) => {
+        const issue = repairProofIssueForAction(context.report, { issue_id: issueId });
+        return { issueId, title: issue.title || issueId, fixed: rerunReportProvesIssue(rerunReport, issue, "fixed") };
+      });
+    }
+  }
+  return { ...application, rerun };
+}
+
+export async function previewCmsFixes(request, env, params) {
+  const context = await unlockedReportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const parsed = await parseJsonBody(request, PreviewBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const resolved = await connectionForReport(env, context, parsed.data.connectionId);
+  if (resolved.response) return resolved.response;
+  const ops = parsed.data.ops || opsFromRepairItems(await repairItems(env, context));
+  let preview;
+  try {
+    preview = await previewFixes(resolved.adapter, resolved.connection, ops);
+  } catch (error) {
+    return cmsError(error);
+  }
+  await refreshWordPressMeta(env, resolved.connection, preview);
+  return jsonNoStore({
+    ok: true,
+    provider: resolved.connection.provider,
+    rows: preview.rows.map((row) => ({ ...row, target: { label: row.target.label, adminUrl: row.target.adminUrl } })),
+    unsupported: preview.unsupported,
+    embedActivationUrl:
+      resolved.connection.provider === "shopify" && env.SHOPIFY_API_KEY
+        ? shopifyEmbedActivationUrl(resolved.connection.meta.shop, env.SHOPIFY_API_KEY)
+        : ""
+  });
+}
+
+async function refreshWordPressMeta(env, connection, preview) {
+  if (connection.provider !== "wordpress") return;
+  const seoPlugin = preview.rows.find((row) => row.target?.seoPlugin !== undefined)?.target?.seoPlugin;
+  const pluginInstalled =
+    preview.rows.length > 0 || !preview.unsupported.some((item) => /Connector plugin/.test(item.reason));
+  if (pluginInstalled !== connection.meta.pluginInstalled || (seoPlugin ?? "") !== (connection.meta.seoPlugin ?? "")) {
+    await touchConnection(env, connection.id, { ...connection.meta, pluginInstalled, seoPlugin: seoPlugin ?? "" });
+  }
+}
+
+export async function applyCmsFixes(request, env, params) {
+  const context = await unlockedReportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const parsed = await parseJsonBody(request, ApplyBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const resolved = await connectionForReport(env, context, parsed.data.connectionId);
+  if (resolved.response) return resolved.response;
+  const { connection, adapter } = resolved;
+  const applicationId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  let snapshotSaved = false;
+  let result;
+  try {
+    result = await applyFixes(adapter, connection, parsed.data.ops, {
+      expectedBefore: parsed.data.expectedBefore,
+      publish: Boolean(parsed.data.publish),
+      publishAll: Boolean(parsed.data.publishAll),
+      saveSnapshot: async (changes) => {
+        await env.WAITLIST_DB.prepare(
+          `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status, changes_json, published, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'applying', ?, ?, ?, ?)`
+        )
+          .bind(
+            applicationId,
+            context.access.ownerEmail,
+            context.reportId,
+            connection.id,
+            connection.provider,
+            connection.siteHost,
+            JSON.stringify(changes),
+            parsed.data.publish ? 1 : 0,
+            now,
+            now
+          )
+          .run();
+        snapshotSaved = true;
+      }
+    });
+  } catch (error) {
+    if (snapshotSaved)
+      await finishApplication(env, applicationId, "failed", { error: String(error?.message || error) });
+    return cmsError(error);
+  }
+  await touchConnection(env, connection.id);
+  if (!result.ok) {
+    if (snapshotSaved) {
+      await finishApplication(env, applicationId, result.rolledBack ? "rolled_back" : "failed", {
+        error: result.error,
+        result: { restoreErrors: result.restoreErrors || [] },
+        changes: result.changes || null
+      });
+    }
+    return jsonNoStore(
+      {
+        error: result.error,
+        code: result.code,
+        conflicts: result.conflicts,
+        unsupported: result.unsupported,
+        rolledBack: result.rolledBack
+      },
+      result.status || 400
+    );
+  }
+  if (result.noop) return jsonNoStore({ ok: true, noop: true, message: "Every field already has that value." });
+  await finishApplication(env, applicationId, "applied", {
+    result: { afterApply: result.afterApply },
+    appliedAt: now,
+    changes: result.changes
+  });
+  await setQueueStatus(
+    env,
+    context,
+    result.changes.flatMap((change) => change.issueIds),
+    "applied"
+  );
+  const row = await loadApplication(env, context, applicationId);
+  return jsonNoStore({ ok: true, application: publicApplication(row) }, 201);
+}
+
+async function finishApplication(
+  env,
+  id,
+  status,
+  { error = "", result = null, appliedAt = null, rolledBackAt = null, changes = null } = {}
+) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE fix_applications SET status = ?, error = ?, result_json = COALESCE(?, result_json), applied_at = COALESCE(?, applied_at),
+       rolled_back_at = COALESCE(?, rolled_back_at), changes_json = COALESCE(?, changes_json), updated_at = ? WHERE id = ?`
+  )
+    .bind(
+      status,
+      error || null,
+      result ? JSON.stringify(result) : null,
+      appliedAt,
+      rolledBackAt,
+      changes ? JSON.stringify(changes) : null,
+      new Date().toISOString(),
+      id
+    )
+    .run();
+}
+
+export async function rollbackCmsFix(request, env, params) {
+  const context = await unlockedReportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const row = await loadApplication(env, context, params.applicationId);
+  if (!row) return jsonNoStore({ error: "Change not found." }, 404);
+  if (row.status === "rolled_back") return jsonNoStore({ ok: true, application: publicApplication(row) });
+  const resolved = await connectionForReport(env, context, row.connection_id);
+  if (resolved.response) return resolved.response;
+  let result;
+  try {
+    result = await rollbackFixes(resolved.adapter, resolved.connection, parseJson(row.changes_json, []), {
+      publish: Boolean(row.published)
+    });
+  } catch (error) {
+    return cmsError(error);
+  }
+  const status = result.ok ? "rolled_back" : "partially_rolled_back";
+  await finishApplication(env, row.id, status, {
+    error: result.changedSince.length
+      ? `${result.changedSince.length} field(s) were edited in your CMS after we applied them, so we left those as they are.`
+      : result.failed[0]?.error || "",
+    result: {
+      restored: result.restored.length,
+      alreadyRestored: result.alreadyRestored.length,
+      changedSince: result.changedSince.map(({ pageUrl, key, current }) => ({ pageUrl, key, current })),
+      failed: result.failed.map(({ pageUrl, key, error }) => ({ pageUrl, key, error }))
+    },
+    rolledBackAt: new Date().toISOString()
+  });
+  const restoredIssues = [...result.restored, ...result.alreadyRestored].flatMap((change) => change.issueIds || []);
+  await setQueueStatus(env, context, restoredIssues, "open");
+  return jsonNoStore({ ok: result.ok, application: publicApplication(await loadApplication(env, context, row.id)) });
+}
+
+export async function verifyCmsFix(request, env, params, ctx) {
+  const context = await unlockedReportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const row = await loadApplication(env, context, params.applicationId);
+  if (!row) return jsonNoStore({ error: "Change not found." }, 404);
+  if (row.status !== "applied") return jsonNoStore({ error: "Only applied changes can be verified." }, 409);
+  const changes = parseJson(row.changes_json, []);
+  const verify = await verifyLive(async (pageUrl) => {
+    const url = new URL(pageUrl);
+    url.searchParams.set("sfk_verify", String(Date.now()));
+    const response = await customerSiteRequest(
+      url.href,
+      { headers: { accept: "text/html", "cache-control": "no-cache", "user-agent": "SEOFixKitVerifier/1.0" } },
+      { followRedirects: true }
+    );
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.text()).slice(0, 2_000_000);
+  }, changes);
+  let rerunJobId = row.rerun_job_id || "";
+  if (!rerunJobId) {
+    const targetUrl = context.report.url || context.row.url;
+    const maxPages = clampPageLimit((context.report.pageSummaries || []).length || 10);
+    const job =
+      (await activeAuditJobForTarget(env, context.access, targetUrl, [], [], {}, [], 0, maxPages)) ||
+      (await createAuditJob(env, context.access, targetUrl, maxPages));
+    if (job.status === "queued" && !job.started_at) await enqueueAuditJob(env, ctx, job.id, appOrigin(request));
+    rerunJobId = job.id;
+  }
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE fix_applications SET verify_json = ?, verified_at = ?, rerun_job_id = ?, updated_at = ? WHERE id = ?`
+  )
+    .bind(JSON.stringify({ ...verify, checkedAt: now }), now, rerunJobId, now, row.id)
+    .run();
+  const application = await withRerun(env, context, publicApplication(await loadApplication(env, context, row.id)));
+  return jsonNoStore({ ok: true, application });
+}

@@ -16,6 +16,11 @@ interface EnvVars {
 interface EnvSecrets {
   DODO_SEOFIXKIT_API_KEY?: string;
   DODO_SEOFIXKIT_WEBHOOK_SECRET?: string;
+  FIX_APPLY_ENCRYPTION_KEY?: string;
+  SHOPIFY_API_KEY?: string;
+  SHOPIFY_API_SECRET?: string;
+  WEBFLOW_CLIENT_ID?: string;
+  WEBFLOW_CLIENT_SECRET?: string;
   DODO_SEOFIXKIT_WEBHOOK_KEY?: string;
 }
 

@@ -1,0 +1,24 @@
+{%- liquid
+  assign data = blank
+  case request.page_type
+    when 'product'
+      assign data = product.metafields.seofixkit.json_ld.value
+    when 'collection'
+      assign data = collection.metafields.seofixkit.json_ld.value
+    when 'page'
+      assign data = page.metafields.seofixkit.json_ld.value
+    when 'article'
+      assign data = article.metafields.seofixkit.json_ld.value
+  endcase
+-%}
+{%- if data != blank -%}
+  <script type="application/ld+json">{{ data }}</script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "SEO Fix Kit structured data",
+  "target": "head",
+  "settings": []
+}
+{% endschema %}

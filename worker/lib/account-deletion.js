@@ -168,6 +168,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM repair_queue_items WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e),
     run(`DELETE FROM issue_collaboration WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e),
     shareLinks,
+    run(`DELETE FROM fix_applications WHERE owner_email = ?`, e),
+    run(`DELETE FROM fix_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM report_branding WHERE owner_email = ?`, e),
     run(`DELETE FROM report_domains WHERE owner_email = ?`, e),
     run(`DELETE FROM score_badges WHERE owner_email = ?`, e),

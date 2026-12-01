@@ -495,3 +495,33 @@ export async function loadFixKit(reportId) {
 export function fixKitDownloadUrl(reportId) {
   return `/api/reports/${encodeURIComponent(reportId)}/fix-kit.zip`;
 }
+
+export async function loadCmsFixes(reportId) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/cms-fixes`, {
+    fallbackError: "Your CMS connection didn’t load. Try again."
+  });
+}
+
+export async function startCmsConnection(provider, body) {
+  return apiFetch(`/api/fix-connections/${provider}/start`, {
+    method: "POST",
+    body,
+    fallbackError: "The connection didn’t start. Try again."
+  });
+}
+
+export async function disconnectCms(connectionId) {
+  return apiFetch(`/api/fix-connections/${encodeURIComponent(connectionId)}`, {
+    method: "DELETE",
+    body: {},
+    fallbackError: "The connection wasn’t removed. Try again."
+  });
+}
+
+export async function cmsFixAction(reportId, action, body = {}) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/cms-fixes/${action}`, {
+    method: "POST",
+    body,
+    fallbackError: "Your CMS didn’t answer. Nothing was changed. Try again."
+  });
+}
