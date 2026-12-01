@@ -73,6 +73,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
   const billing = billingQuery.data || null;
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
+  const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
+  const [agencyCheckoutMessage, setAgencyCheckoutMessage] = useState("");
+  const agencyOffer = (billing?.offers || []).find((offer) => offer.key === "agency_workspace") || null;
+  const agencyActive = agencyOffer?.entitlementStatus === "active";
 
   const requests = billing?.requests || [];
   const payments = billing?.payments || [];
@@ -110,6 +114,27 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
       const outcome = monitoringCheckoutErrorOutcome(error);
       setMonitoringCheckoutStatus(outcome.status);
       setMonitoringCheckoutMessage(outcome.message);
+    }
+  }
+
+  async function startAgencyCheckout() {
+    setAgencyCheckoutStatus("submitting");
+    setAgencyCheckoutMessage("");
+    try {
+      const { response, payload } = await apiRequest("/api/beta/agency-checkout", {
+        method: "POST",
+        credentials: "include",
+        headers: { accept: "application/json" },
+        body: {}
+      });
+      if (!response.ok)
+        throw new Error(apiErrorMessage(payload, "Agency Workspace checkout is unavailable.", ["error"]));
+      setAgencyCheckoutStatus("success");
+      setAgencyCheckoutMessage(payload.message || "");
+      if (payload.checkoutUrl) window.location.href = payload.checkoutUrl;
+    } catch (error) {
+      setAgencyCheckoutStatus("error");
+      setAgencyCheckoutMessage(error.message);
     }
   }
 
@@ -161,6 +186,30 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
               </div>
             )}
           </section>
+
+          {(agencyOffer?.checkoutLive || agencyActive) && (
+            <section className="app-card" aria-labelledby="agency-title">
+              <div className="app-card-head">
+                <h2 id="agency-title">Agency Workspace</h2>
+                {agencyActive && <Badge tone="good">Active</Badge>}
+              </div>
+              <p className="app-card-text">{agencyOffer.description}</p>
+              {!agencyActive && (
+                <div>
+                  <button
+                    className="app-button"
+                    disabled={agencyCheckoutStatus === "submitting"}
+                    onClick={startAgencyCheckout}
+                    type="button"
+                  >
+                    {agencyCheckoutStatus === "submitting" ? "Opening checkout…" : "Start Agency Workspace"}
+                  </button>
+                  <StatusMessage tone={agencyCheckoutStatus}>{agencyCheckoutMessage}</StatusMessage>
+                  <p className="app-footnote">You see the price on the Dodo checkout before you pay.</p>
+                </div>
+              )}
+            </section>
+          )}
 
           <section className="app-card" aria-labelledby="fixpack-title">
             <div className="app-card-head">

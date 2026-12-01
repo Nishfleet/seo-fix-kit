@@ -144,6 +144,12 @@ export function PageProof({ page }) {
   );
 }
 
+function indexableLabel(page) {
+  if (page.indexable === true) return "Yes";
+  if (page.indexable === false) return `No: ${page.indexabilityReasons?.[0] || "blocked"}`;
+  return "–";
+}
+
 export function PageSummaryTable({ pages }) {
   if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
   return (
@@ -152,6 +158,8 @@ export function PageSummaryTable({ pages }) {
         <div className="page-table-row page-table-head" role="row">
           <span>Page</span>
           <span>Score</span>
+          <span>Indexable</span>
+          <span>Link score</span>
           <span>Issues</span>
           <span>H1</span>
           <span>Words</span>
@@ -164,6 +172,8 @@ export function PageSummaryTable({ pages }) {
           <div className="page-table-row" role="row" key={page.url}>
             <span title={page.url}>{page.path || new URL(page.url).pathname || "/"}</span>
             <strong>{page.score}</strong>
+            <span className="page-indexable">{indexableLabel(page)}</span>
+            <span>{page.linkScore ?? "–"}</span>
             <span>{page.critical + page.warnings + page.notices}</span>
             <span>{page.h1 || "missing"}</span>
             <span>{page.wordCount}</span>
@@ -185,6 +195,14 @@ export function PageSummaryTable({ pages }) {
               <strong>{page.score}/100</strong>
             </div>
             <dl>
+              <div>
+                <dt>Indexable</dt>
+                <dd>{indexableLabel(page)}</dd>
+              </div>
+              <div>
+                <dt>Link score</dt>
+                <dd>{page.linkScore ?? "–"}</dd>
+              </div>
               <div>
                 <dt>Issues</dt>
                 <dd>{page.critical + page.warnings + page.notices}</dd>

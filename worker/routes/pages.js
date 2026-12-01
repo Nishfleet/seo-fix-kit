@@ -1,4 +1,5 @@
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
+import { earlyBirdOffer } from "../../shared/early-bird.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../../shared/shopify-audit-sample.js";
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
@@ -563,7 +564,13 @@ function planFeatureLines(plan, index) {
   }).map((feature) => planFeatureLine(feature, plan.key));
 }
 
-function pricingHtml(origin) {
+function earlyBirdLine(offer) {
+  if (!offer) return "";
+  return `<p class="plan-early"><span class="plan-early-badge">Early bird: save ${offer.savePercent}%</span> Regular price <s>${escapeHtml(offer.regularPrice)}</s>. Offer ends ${escapeHtml(offer.endsLabel)}.</p>`;
+}
+
+function pricingHtml(origin, env = {}, now = new Date()) {
+  const earlyBird = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now);
   const cards = PRICING_PLANS.map((plan, index) => {
     const previous = PRICING_PLANS[index - 1];
     return `
@@ -571,6 +578,7 @@ function pricingHtml(origin) {
           ${plan.featured ? `<p class="plan-badge">Start here</p>` : ""}
           <h2>${escapeHtml(plan.name)}</h2>
           <p class="plan-price"><strong>${escapeHtml(plan.price)}</strong><span>${escapeHtml(plan.cadence)}</span></p>
+          ${plan.key === "fixpack" ? earlyBirdLine(earlyBird) : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
           <p class="plan-includes">${previous ? `Everything in ${escapeHtml(previous.name)}, plus:` : "Includes:"}</p>
@@ -632,6 +640,9 @@ function pricingHtml(origin) {
       .plan-price strong { color: var(--ink); font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
       .plan-price span { color: var(--ink-muted); font-size: 14px; }
       .plan-summary { margin: 0; min-height: 78px; }
+      .plan-early { color: var(--ink-soft); font-size: 14px; line-height: 1.5; margin: 0; }
+      .plan-early-badge { background: var(--accent); border-radius: 999px; color: var(--accent-ink); display: inline-block; font-size: 13px; font-weight: 700; margin: 0 6px 4px 0; padding: 3px 10px; }
+      .plan-early s { color: var(--ink-muted); }
       .plan .btn { width: 100%; }
       .plan-includes { border-top: 1px solid var(--line); color: var(--ink); font-size: 14px; font-weight: 600; margin: 4px 0 0; padding-top: 20px; }
       .plan ul { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }

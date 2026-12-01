@@ -72,17 +72,7 @@ const pageEvaluateGlobals = {
 
 export default [
   {
-    ignores: [
-      "dist/**",
-      ".cloudflare/**",
-      "node_modules/**",
-      "public/**",
-      "docs/**",
-      "specs/**",
-      "migrations/**",
-      "prototype-context/**",
-      ".claude/**"
-    ]
+    ignores: ["dist/**", ".cloudflare/**", "node_modules/**", "public/**", "docs/**", "migrations/**", ".claude/**"]
   },
   js.configs.recommended,
   {

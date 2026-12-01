@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { CRAWLER_RANGE_SOURCES } from "../shared/log-file-analysis.js";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -76,6 +77,11 @@ globalThis.fetch = async (input, options = {}) => {
       session_id: `cs_e2e_${dodoSessions}`
     });
   }
+  if (Object.values(CRAWLER_RANGE_SOURCES).includes(url)) {
+    return Response.json({
+      prefixes: url === CRAWLER_RANGE_SOURCES.googlebot ? [{ ipv4Prefix: "66.249.64.0/19" }] : []
+    });
+  }
   const google = fakeGoogle(url, options);
   if (google) return google;
   return realFetch(input, options);
@@ -146,6 +152,7 @@ const env = {
   WAITLIST_DB: createTestD1(),
   ASSETS,
   SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
+  SEOFIXKIT_TEASER_REPORTS: process.env.SEOFIXKIT_TEASER_REPORTS || "",
   EMAIL: {
     async send(message) {
       sentEmails.push({ ...message, sentAt: Date.now() });

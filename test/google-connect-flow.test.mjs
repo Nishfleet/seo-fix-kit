@@ -349,7 +349,11 @@ test("an audit of a connected site pulls Search Console queries, pages and GA4 c
     google.calls.length = 0;
     const audit = capturingAudit();
     const jobId = seedJob(db);
-    await processAuditJob(env, jobId, { appOrigin: ORIGIN, runAudit: audit.runAudit });
+    await processAuditJob(env, jobId, {
+      appOrigin: ORIGIN,
+      privateAddressResolver: async () => false,
+      runAudit: audit.runAudit
+    });
 
     const [options] = audit.seen;
     assert.deepEqual(
@@ -398,6 +402,7 @@ test("an audit of a connected site pulls Search Console queries, pages and GA4 c
     google.calls.length = 0;
     await processAuditJob(env, seedJob(db, "22222222-2222-4222-8222-222222222222"), {
       appOrigin: ORIGIN,
+      privateAddressResolver: async () => false,
       runAudit: audit.runAudit
     });
     assert.equal(
@@ -420,7 +425,11 @@ test("imported CSV rows win over Search Console rows, and unpaid or other sites 
     db.sqlite
       .prepare("UPDATE audit_jobs SET keyword_rows_json = ? WHERE id = ?")
       .run(JSON.stringify([{ query: "from csv", pageUrl: "https://example.com/", clicks: 1 }]), csvJob);
-    await processAuditJob(env, csvJob, { appOrigin: ORIGIN, runAudit: audit.runAudit });
+    await processAuditJob(env, csvJob, {
+      appOrigin: ORIGIN,
+      privateAddressResolver: async () => false,
+      runAudit: audit.runAudit
+    });
     assert.deepEqual(
       audit.seen[0].keywordRows.map((row) => row.query),
       ["from csv"]
@@ -428,7 +437,11 @@ test("imported CSV rows win over Search Console rows, and unpaid or other sites 
     assert.equal(audit.seen[0].searchPerformance.status, "ready", "GA4 and page data still rank the plan");
 
     const otherSite = seedJob(db, "33333333-3333-4333-8333-333333333333", "https://nomatch.org/");
-    await processAuditJob(env, otherSite, { appOrigin: ORIGIN, runAudit: audit.runAudit });
+    await processAuditJob(env, otherSite, {
+      appOrigin: ORIGIN,
+      privateAddressResolver: async () => false,
+      runAudit: audit.runAudit
+    });
     assert.equal(audit.seen[1].searchPerformance, null);
     const savedReport = db.rows("SELECT report_json FROM audit_reports ORDER BY created_at DESC LIMIT 1");
     assert.ok(savedReport.length);
@@ -437,6 +450,7 @@ test("imported CSV rows win over Search Console rows, and unpaid or other sites 
     google.calls.length = 0;
     await processAuditJob(env, seedJob(db, "44444444-4444-4444-8444-444444444444"), {
       appOrigin: ORIGIN,
+      privateAddressResolver: async () => false,
       runAudit: audit.runAudit
     });
     assert.equal(audit.seen[2].searchPerformance, null);
@@ -459,7 +473,11 @@ test("a revoked Google grant marks the connection for reconnect and the audit st
   try {
     const audit = capturingAudit();
     const jobId = seedJob(db);
-    await processAuditJob(env, jobId, { appOrigin: ORIGIN, runAudit: audit.runAudit });
+    await processAuditJob(env, jobId, {
+      appOrigin: ORIGIN,
+      privateAddressResolver: async () => false,
+      runAudit: audit.runAudit
+    });
     assert.equal(audit.seen[0].searchPerformance, null);
     assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", jobId)[0].status, "completed");
     const [row] = db.rows("SELECT status, last_error FROM google_connections");
@@ -530,7 +548,11 @@ test("disconnecting revokes the token at Google and deletes every stored row", a
   const google = fakeGoogle();
   try {
     await connect(env, session);
-    await processAuditJob(env, seedJob(db), { appOrigin: ORIGIN, runAudit: capturingAudit().runAudit });
+    await processAuditJob(env, seedJob(db), {
+      appOrigin: ORIGIN,
+      privateAddressResolver: async () => false,
+      runAudit: capturingAudit().runAudit
+    });
     assert.equal(db.rows("SELECT * FROM google_site_links").length, 1);
     const response = await call(env, "/api/google", { method: "DELETE", session });
     assert.deepEqual(await response.json(), { ok: true, revokedAtGoogle: true });
