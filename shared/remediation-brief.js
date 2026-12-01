@@ -1,3 +1,5 @@
+import { hostname } from "./url.js";
+
 const SEVERITY_RANK = {
   critical: 0,
   warning: 1,
@@ -24,7 +26,7 @@ export function buildRemediationBrief(report = {}) {
     generatedAt: new Date().toISOString(),
     reportId: report.id || "",
     url: report.url || "",
-    host: safeHost(report.url),
+    host: hostname(report.url),
     mode: priorityQueue.length ? "owner_review_required" : "monitoring",
     summary: {
       score: Number(report.score || 0),
@@ -143,12 +145,4 @@ function nextActions(priorityQueue = [], delta = {}) {
   if (delta.status === "ready")
     actions.push("Review what got fixed, what's new and what's still open before starting more work.");
   return actions;
-}
-
-function safeHost(value = "") {
-  try {
-    return new URL(value).hostname;
-  } catch {
-    return "";
-  }
 }
