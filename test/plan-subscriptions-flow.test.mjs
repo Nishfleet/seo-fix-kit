@@ -5,6 +5,7 @@ import test from "node:test";
 import { extractDodoSubscription } from "../shared/dodo.js";
 import { processDodoSubscriptionWebhook } from "../worker/routes/billing.js";
 import { app } from "../worker/index.js";
+import { processAuditJob } from "../worker/routes/audits.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -305,4 +306,55 @@ test("the early-bird saving runs 30 days from launch against the real later pric
   );
   assert.doesNotMatch(pricingHtml(ORIGIN, env, new Date("2027-01-10")), /Early bird/);
   assert.doesNotMatch(pricingHtml(ORIGIN, {}, new Date("2026-12-20")), /Early bird/);
+});
+
+test("a teaser-mode audit webhook carries the locked summary, not the findings", async (t) => {
+  const db = createTestD1();
+  const session = signIn(db);
+  const report = JSON.parse(fs.readFileSync(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8"));
+  const posts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    if (href.startsWith("https://cloudflare-dns.com/"))
+      return Response.json({ Answer: [{ type: 1, data: "54.1.2.3" }] });
+    posts.push({ url: href, body: String(init.body || "") });
+    return new Response("ok");
+  };
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  const env = { WAITLIST_DB: db, SEOFIXKIT_API_WEBHOOK_SECRET: "test-webhook-seed", ...TEASER };
+  const added = await call(db, "/api/developer/webhooks", session, env, {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.7" },
+    body: JSON.stringify({ url: "https://hooks.acme-widgets.example/seo" })
+  });
+  assert.equal(added.status, 200);
+  db.insert("audit_jobs", {
+    id: "11111111-1111-4111-8111-111111111111",
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    access_mode: "self-serve",
+    target_url: report.url,
+    target_host: new URL(report.url).hostname,
+    max_pages: 2,
+    status: "queued",
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+  await processAuditJob(env, "11111111-1111-4111-8111-111111111111", {
+    appOrigin: ORIGIN,
+    runAudit: async () => report
+  });
+  const delivered = posts.filter((post) => post.url === "https://hooks.acme-widgets.example/seo");
+  assert.equal(delivered.length, 1);
+  const payload = JSON.parse(delivered[0].body);
+  assert.equal(payload.event, "audit.completed");
+  assert.equal(payload.data.report.teaser, true);
+  for (const finding of report.findings) {
+    for (const field of ["title", "evidence", "fix", "snippet", "why"]) {
+      if (finding[field]) assert.equal(delivered[0].body.includes(finding[field]), false, `webhook leaks ${field}`);
+    }
+  }
 });
