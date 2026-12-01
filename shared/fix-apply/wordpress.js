@@ -42,7 +42,8 @@ async function wpJson(request, connection, method, route, query = {}, body = und
     const message = data?.message || `HTTP ${response.status}`;
     const error = new Error(
       String(message)
-        .replace(/<[^>]+>/g, "")
+        .replace(/<[^>]*>/g, "")
+        .replace(/[<>]/g, "")
         .slice(0, 300)
     );
     error.status = response.status;

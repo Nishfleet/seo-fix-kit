@@ -289,6 +289,9 @@ test("property: no op can point at another site or set a cross-site canonical", 
   );
   assert.equal(validateOp({ pageUrl: `${SITE}/a`, key: "og:image", value: "javascript:alert(1)" }).ok, false);
   assert.equal(validateOp({ pageUrl: `${SITE}/a`, key: "jsonLd", value: "{not json" }).ok, false);
+  for (const nasty of ["<<script>script>alert(1)<</script>/script>", "<scr<script>ipt>x", "a <b>c</b> d"]) {
+    assert.doesNotMatch(validateOp({ pageUrl: `${SITE}/a`, key: "title", value: nasty }).op?.value || "", /[<>]/);
+  }
 });
 
 test("repair items become ops, and a placeholder share image is never written", () => {

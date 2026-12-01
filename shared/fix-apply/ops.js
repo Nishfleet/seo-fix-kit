@@ -37,7 +37,8 @@ function attributes(tag = "") {
 function stripTags(value = "") {
   return String(value)
     .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<\/?[a-z!][^>]*>/gi, "");
+    .replace(/<\/?[a-z!][^>]*>/gi, "")
+    .replace(/[<>]/g, "");
 }
 
 function cleanValue(value = "") {
