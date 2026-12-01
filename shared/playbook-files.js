@@ -94,7 +94,10 @@ export function competitorLabel(host = "") {
 /** @param {string[][]} rows */
 function table(rows) {
   const [head, ...body] = rows;
-  const cell = (value) => String(value ?? "").replace(/\|/g, "\\|");
+  const cell = (value) =>
+    String(value ?? "")
+      .replace(/\\/g, "\\\\")
+      .replace(/\|/g, "\\|");
   return [
     `| ${head.map(cell).join(" | ")} |`,
     `| ${head.map(() => "---").join(" | ")} |`,
