@@ -179,13 +179,10 @@ export function claimNextLargeRenderedCrawlBatch(job = {}, batches = [], now = n
   if (!["queued", "running", "retrying"].includes(job.status || "queued")) {
     return { ok: false, error: "Large crawl job is not runnable." };
   }
-  const batch = (batches || [])
-    .sort((a, b) => Number(a.batchIndex || 0) - Number(b.batchIndex || 0))
-    .find(
-      (item) =>
-        item.status === "queued" ||
-        (item.status === "failed" && Number(item.retryCount || 0) < LARGE_RENDERED_CRAWL_MAX_RETRIES)
-    );
+  const ordered = (batches || []).sort((a, b) => Number(a.batchIndex || 0) - Number(b.batchIndex || 0));
+  const batch =
+    ordered.find((item) => item.status === "queued") ||
+    ordered.find((item) => item.status === "failed" && Number(item.retryCount || 0) < LARGE_RENDERED_CRAWL_MAX_RETRIES);
   if (!batch) return { ok: false, error: "No runnable batch is available." };
   return {
     ok: true,

@@ -1039,14 +1039,17 @@ async function runPrivateDemoAudit(request, env) {
   return jsonNoStore(saved);
 }
 
-async function auditUrl(inputUrl, env, options = {}) {
-  const engine = createAuditEngine({
+function workerAuditEngine(env) {
+  return createAuditEngine({
     launchBrowser: () => puppeteer.launch(env.BROWSER),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
     privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname)
   });
-  return engine.auditUrl(inputUrl, options);
+}
+
+async function auditUrl(inputUrl, env, options = {}) {
+  return workerAuditEngine(env).auditUrl(inputUrl, options);
 }
 
 async function auditQuotaStatus(request, env, access, targetUrl) {
@@ -1148,6 +1151,7 @@ export {
   activeAuditJobForTarget,
   auditQuotaStatus,
   auditUrl,
+  workerAuditEngine,
   createAuditJob,
   createAuditSchedule,
   deleteAuditSchedule,

@@ -24,6 +24,7 @@ import { buildKeywordRankAudit } from "./keyword-rank-audit.js";
 import {
   LARGE_RENDERED_CRAWL_BATCH_SIZE,
   LARGE_RENDERED_CRAWL_TARGET_PAGES,
+  createLargeRenderedCrawlJob,
   largeRenderedCrawlMergeReadiness,
   retryLargeRenderedCrawlFailures
 } from "./large-rendered-crawl.js";
@@ -49,7 +50,7 @@ import { sha256Hex } from "../worker/lib/security.js";
 import { siteVerificationText } from "../worker/lib/serializers.js";
 import { clampScheduleInterval } from "../worker/lib/text.js";
 import { auditUrl as workerAuditUrl } from "../worker/routes/audits.js";
-import { runDueLargeRenderedCrawlWorkers } from "../worker/routes/large-crawls.js";
+import { insertLargeRenderedCrawl, runDueLargeRenderedCrawlWorkers } from "../worker/routes/large-crawls.js";
 import { llmsText, homeMarkdown } from "../worker/routes/pages.js";
 import { buildPublicCheckResponse } from "../worker/routes/public-check.js";
 import { createFakeClock } from "../test/support/fake-clock.mjs";
@@ -704,32 +705,49 @@ test("README anonymous one-page check claim matches the Worker, page, and rate l
   );
 });
 
-test("README large-crawl daily rate matches the scheduled worker defaults", async () => {
-  assert.match(liveSection, /roughly 1,000 pages\/day/i);
+test("README large-crawl rate matches the scheduled worker defaults", async () => {
+  assert.match(liveSection, /at most 2,000 pages per 15-minute worker tick across all jobs/i);
+  assert.match(liveSection, /up to three crawls side by side/i);
   assert.ok(hasSchedule("*/15 * * * *"), "scheduled worker runs every 15 minutes");
   const db = createTestD1();
   const now = new Date().toISOString();
-  for (const id of ["crawl-a", "crawl-b"]) {
-    db.insert("large_crawl_jobs", {
-      id,
-      owner_email: OWNER,
-      target_url: "https://large.example/",
-      target_host: "large.example",
-      status: "queued",
-      created_at: now,
-      updated_at: now
+  for (const job of ["a", "b", "c", "d"]) {
+    let counter = 0;
+    const created = createLargeRenderedCrawlJob({
+      ownerEmail: OWNER,
+      targetUrl: `https://${job}.example/`,
+      targetPages: 2000,
+      inventoryUrls: Array.from({ length: 1500 }, (_, index) => `https://${job}.example/p${index}`),
+      now,
+      idFactory: (prefix) => `${prefix}-${job}-${++counter}`
     });
+    await insertLargeRenderedCrawl({ WAITLIST_DB: db }, created);
   }
-  await runDueLargeRenderedCrawlWorkers({ WAITLIST_DB: db, BROWSER: recordingBrowserBinding() });
-  const heartbeats = db.rows("SELECT crawl_job_id, concurrency FROM large_crawl_worker_heartbeats");
-  assert.equal(heartbeats.length, 1, "default is one batch per tick");
-  assert.equal(heartbeats[0].concurrency, 10, "default is ten URLs per batch");
-  const ticksPerDay = (24 * 60) / 15;
-  const pagesPerDay = ticksPerDay * heartbeats.length * heartbeats[0].concurrency;
-  assert.ok(
-    pagesPerDay >= 900 && pagesPerDay <= 1000,
-    `default caps render ${pagesPerDay} pages/day, matching 'roughly 1,000'`
+  const launches = [];
+  await runDueLargeRenderedCrawlWorkers(
+    { WAITLIST_DB: db, BROWSER: recordingBrowserBinding() },
+    {
+      sleep: async () => {},
+      openRenderSession: async (settings) => {
+        launches.push(settings.tabs);
+        return {
+          concurrency: settings.tabs,
+          renderPage: async (url) => ({ url, finalUrl: url, status: 200, isHtml: true, rendered: { title: "T" } }),
+          close: async () => {}
+        };
+      }
+    }
   );
+  assert.deepEqual(launches, [4, 4, 4], "three crawls, one browser each, four tabs by default");
+  const proofs = db.rows("SELECT crawl_job_id, COUNT(*) AS n FROM large_crawl_url_proofs GROUP BY crawl_job_id");
+  assert.equal(proofs.length, 3, "a fourth crawl waits for the next tick");
+  assert.equal(
+    proofs.reduce((sum, row) => sum + row.n, 0),
+    2000,
+    "the tick stops at 2,000 pages"
+  );
+  assert.equal(((24 * 60) / 15) * 2000, 192000, "about 190,000 pages/day at most");
+  assert.match(liveSection, /roughly 190,000 pages\/day/i);
 });
 
 test("README keyword-volume claim keeps a storage path without a live provider", () => {
