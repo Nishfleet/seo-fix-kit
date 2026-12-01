@@ -1,4 +1,4 @@
-import { FIELD_KEYS } from "./ops.js";
+import { FIELD_KEYS, stripTags } from "./ops.js";
 
 export const WORDPRESS_APP_ID = "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42";
 export const WORDPRESS_PLUGIN_NAMESPACE = "seofixkit/v1";
@@ -40,12 +40,7 @@ async function wpJson(request, connection, method, route, query = {}, body = und
   }
   if (!response.ok) {
     const message = data?.message || `HTTP ${response.status}`;
-    const error = new Error(
-      String(message)
-        .replace(/<[^>]*>/g, "")
-        .replace(/[<>]/g, "")
-        .slice(0, 300)
-    );
+    const error = new Error(stripTags(message).slice(0, 300));
     error.status = response.status;
     error.code = data?.code || "";
     throw error;

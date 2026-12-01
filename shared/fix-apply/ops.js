@@ -34,11 +34,21 @@ function attributes(tag = "") {
   return attrs;
 }
 
-function stripTags(value = "") {
-  return String(value)
-    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<\/?[a-z!][^>]*>/gi, "")
-    .replace(/[<>]/g, "");
+export function stripTags(value = "") {
+  const text = String(value);
+  let out = "";
+  let inTag = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (inTag) {
+      if (character === ">") inTag = false;
+    } else if (character === "<") {
+      inTag = /[a-zA-Z/!]/.test(text[index + 1] || "");
+    } else if (character !== ">") {
+      out += character;
+    }
+  }
+  return out;
 }
 
 function cleanValue(value = "") {

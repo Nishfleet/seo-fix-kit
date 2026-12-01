@@ -50,7 +50,7 @@ function randomValue(rand, key, pageUrl) {
   if (key === "og:image") return `${SITE}/img/${rand.int(100)}.png`;
   if (key === "jsonLd")
     return JSON.stringify({ "@context": "https://schema.org", "@type": "WebPage", name: randomText(rand) });
-  return randomText(rand);
+  return `v ${randomText(rand)}`;
 }
 
 function fakeCms(initial = {}, options = {}) {
@@ -292,6 +292,7 @@ test("property: no op can point at another site or set a cross-site canonical", 
   for (const nasty of ["<<script>script>alert(1)<</script>/script>", "<scr<script>ipt>x", "a <b>c</b> d"]) {
     assert.doesNotMatch(validateOp({ pageUrl: `${SITE}/a`, key: "title", value: nasty }).op?.value || "", /[<>]/);
   }
+  assert.equal(validateOp({ pageUrl: `${SITE}/a`, key: "title", value: "Mugs < $5 > cups" }).op.value, "Mugs $5 cups");
 });
 
 test("repair items become ops, and a placeholder share image is never written", () => {
