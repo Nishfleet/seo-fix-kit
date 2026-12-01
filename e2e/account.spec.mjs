@@ -1,3 +1,4 @@
+import { buildKeywordVolumes, summarizeSeries } from "../shared/keyword-volume.js";
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const SECTIONS = ["Overview", "Reports", "Sites", "AI visibility", "Alerts & API", "Billing"];
@@ -538,6 +539,54 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await page.goto("/beta/sites");
   await card.getByRole("button", { name: "Disconnect and revoke access" }).click();
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
+});
+
+test("a paid report shows monthly Google searches with ranges and confidence", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "volumes");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const series = (count, peak) =>
+    Array.from({ length: 24 }, (_, index) => ({
+      year: 2025 + Math.floor(index / 12),
+      month: (index % 12) + 1,
+      count: (index % 12) + 1 === peak ? count * 2 : count
+    }));
+  const bing = new Map([
+    ["widget pricing", summarizeSeries(series(900, 11))],
+    ["buy widgets online", summarizeSeries(series(300, 3))]
+  ]);
+  const keywordVolumes = buildKeywordVolumes({
+    market: "US",
+    keywords: ["widget pricing", "buy widgets online", "acme widgets"],
+    bing,
+    searchConsoleRows: [
+      { query: "acme widgets", impressions: 2600, position: 1.2, source: "search-console-api" },
+      { query: "widget pricing", impressions: 0, position: 0, source: "search-console-api" }
+    ],
+    providers: ["bing"]
+  });
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, keywordVolumes } })).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", { name: "Monthly Google searches for your keywords" });
+  await expect(panel).toContainText("widget pricing");
+  await expect(panel).toContainText("high confidence");
+  await expect(panel).toContainText("low confidence");
+  await expect(panel).toContainText("Peaks in November");
+  await panel.screenshot({ path: testInfo.outputPath("keyword-volumes.png") });
+  if (isMobile) {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow, "no horizontal scroll on a phone").toBe(false);
+  }
 });
 
 test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources", async ({

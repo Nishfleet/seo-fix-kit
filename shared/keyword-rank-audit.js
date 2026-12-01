@@ -1,6 +1,7 @@
 import { isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, positiveNumber, splitDelimitedLine } from "./text.js";
 import { bareHost, withoutHash } from "./url.js";
+import { normalizeKeyword, volumeIndex, volumeLabel } from "./keyword-volume.js";
 
 const MAX_KEYWORD_ROWS = 250;
 const LOW_CTR_THRESHOLD = 0.02;
@@ -161,7 +162,8 @@ export function buildKeywordRankAudit(report = {}, input = [], options = {}) {
   }
 
   const pageMap = renderedPageMap(report.pages || []);
-  const rows = parsed.rows.map((row) => enrichKeywordRow(row, pageMap));
+  const volumes = volumeIndex(options.volumes);
+  const rows = parsed.rows.map((row) => withVolume(enrichKeywordRow(row, pageMap), volumes));
   const checks = buildKeywordChecks(rows);
   const repairOpportunities = keywordRepairOpportunities(checks);
   const summary = keywordSummary(rows, checks, repairOpportunities);
@@ -304,6 +306,27 @@ function enrichKeywordRow(row, pageMap) {
   };
 }
 
+function withVolume(row, volumes) {
+  const volume = volumes.get(normalizeKeyword(row.query));
+  if (!volume) return row;
+  return {
+    ...row,
+    searchVolume: volume.monthly,
+    searchVolumeLow: volume.low,
+    searchVolumeHigh: volume.high,
+    searchVolumeConfidence: volume.confidence
+  };
+}
+
+function volumeSort(left, right) {
+  return positiveNumber(right.searchVolume) - positiveNumber(left.searchVolume) || opportunitySort(left, right);
+}
+
+function volumeProof(row) {
+  if (!row.searchVolume) return "";
+  return ` Estimated Google searches: ${volumeLabel({ monthly: row.searchVolume, low: row.searchVolumeLow, high: row.searchVolumeHigh, confidence: row.searchVolumeConfidence })}.`;
+}
+
 function buildKeywordChecks(rows) {
   const lowCtrRows = rows
     .filter(
@@ -319,7 +342,7 @@ function buildKeywordChecks(rows) {
     .filter(
       (row) => row.impressions >= 50 && row.position > PAGE_TWO_MIN_POSITION && row.position <= PAGE_TWO_MAX_POSITION
     )
-    .sort(opportunitySort);
+    .sort(volumeSort);
   const zeroClickRows = rows
     .filter(
       (row) =>
@@ -399,7 +422,7 @@ function keywordRepairOpportunities(checks) {
     addRepair({
       severity: "notice",
       title: "Page-two keywords are close to traffic",
-      proof: `${checks.pageTwoRows.length} keyword rows sit in positions 11-20, led by "${row.query}" at position ${formatPosition(row.position)} with ${formatCount(row.impressions)} impressions.`,
+      proof: `${checks.pageTwoRows.length} keyword rows sit in positions 11-20, led by "${row.query}" at position ${formatPosition(row.position)} with ${formatCount(row.impressions)} impressions.${volumeProof(row)}`,
       fix: "Improve the matching page: cover the subtopics it misses, add internal links to it from related hub pages, and use the search phrase in the title and H1.",
       acceptance: "Fresh keyword data shows these queries in the top 10 or getting clearly more clicks."
     });

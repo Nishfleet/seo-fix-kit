@@ -184,7 +184,7 @@ function addKeywordRefresh(audit = {}, add) {
       title: "Draft a free-tool or checklist idea from near-traffic queries",
       pageUrl: pageTwo.pageUrl || "",
       pageLabel: pageTwo.pageLabel || "",
-      proof: `"${pageTwo.query}" has ${formatCount(pageTwo.impressions)} impressions at position ${formatPosition(pageTwo.position)} with ${formatCount(pageTwo.clicks)} clicks.`,
+      proof: `"${pageTwo.query}" has ${formatCount(pageTwo.impressions)} impressions at position ${formatPosition(pageTwo.position)} with ${formatCount(pageTwo.clicks)} clicks.${pageTwo.searchVolume ? ` About ${formatCount(pageTwo.searchVolume)} Google searches a month (estimate, ${pageTwo.searchVolumeConfidence} confidence).` : ""}`,
       suggestedAction: "Draft a simple checklist, calculator, template or comparison that answers the search directly.",
       draftBrief: {
         summary: `Create a small useful asset for "${pageTwo.query}" and link it from the matched page.`,

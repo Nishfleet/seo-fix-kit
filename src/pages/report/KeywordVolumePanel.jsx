@@ -1,0 +1,34 @@
+import { calibrationSourceLabel } from "../../../shared/keyword-volume.js";
+import { formatCount } from "../../lib/format.js";
+import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+
+export default function KeywordVolumePanel({ volumes }) {
+  const calibration = volumes.calibration || {};
+  const { multiplier, low, high } = calibration;
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="keyword-volume-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Search volume · {volumes.market}</p>
+        <h2 id="keyword-volume-title">Monthly Google searches for your keywords</h2>
+        <p>
+          {volumes.note} Google-to-Bing ratio: {multiplier}x ({low}x-{high}x), from{" "}
+          {calibrationSourceLabel(calibration)}.
+        </p>
+      </div>
+      <div className="keyword-rank-grid">
+        {(volumes.keywords || []).slice(0, 12).map((row) => (
+          <KeywordRankRow
+            key={`volume-${row.keyword}`}
+            label={`${row.confidence} confidence`}
+            title={row.keyword}
+            detail={`~${formatCount(row.monthly)} a month (${formatCount(row.low)}-${formatCount(row.high)})`}
+            proof={
+              row.seasonality ? `Peaks in ${row.seasonality.peakMonth}, lowest in ${row.seasonality.lowMonth}.` : ""
+            }
+            tone="is-live"
+          />
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -17,6 +17,7 @@ import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-int
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
+import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
@@ -307,8 +308,10 @@ export function createAuditEngine({
       report.repairPlan = repairPlan;
     }
 
+    if (options.keywordVolumes?.status === "ready") report.keywordVolumes = options.keywordVolumes;
     const keywordRankAudit = buildKeywordRankAudit(report, options.keywordRows || options.keywordRankRows || [], {
-      allowPrivate: allowLocalAudits && options.allowPrivateKeywordRows === true
+      allowPrivate: allowLocalAudits && options.allowPrivateKeywordRows === true,
+      volumes: report.keywordVolumes
     });
     if (keywordRankAudit.status === "ready") {
       report.keywordRankAudit = keywordRankAudit;
@@ -379,6 +382,7 @@ export function createAuditEngine({
       backlinkAudit: report.backlinkAudit,
       localSeoAudit: report.localSeoAudit,
       keywordRankAudit: report.keywordRankAudit,
+      keywordVolumes: report.keywordVolumes,
       platformSeoAudit: report.platformSeoAudit,
       aiAnswerReadiness: report.aiAnswerReadiness,
       growthOpportunities: report.growthOpportunities,
@@ -2483,6 +2487,7 @@ function buildRepairBrief({
   backlinkAudit,
   localSeoAudit,
   keywordRankAudit,
+  keywordVolumes,
   searchPerformance,
   platformSeoAudit,
   aiAnswerReadiness,
@@ -2573,6 +2578,7 @@ function buildRepairBrief({
   lines.push(...localSeoAuditBriefLines(localSeoAudit));
   lines.push(...searchPerformanceBriefLines(searchPerformance));
   lines.push(...keywordRankAuditBriefLines(keywordRankAudit));
+  lines.push(...keywordVolumeBriefLines(keywordVolumes));
   lines.push(...platformSeoAuditBriefLines(platformSeoAudit));
   lines.push(...aiAnswerReadinessBriefLines(aiAnswerReadiness));
   lines.push(...growthOpportunitiesBriefLines(growthOpportunities));

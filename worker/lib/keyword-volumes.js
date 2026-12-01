@@ -1,0 +1,441 @@
+import {
+  KEYWORD_MARKETS,
+  KEYWORD_VOLUME_CAPS,
+  buildKeywordVolumes,
+  marketFor,
+  pickVolumeKeywords,
+  summarizeSeries
+} from "../../shared/keyword-volume.js";
+import { hostKey } from "../../shared/search-data.js";
+import { cleanText } from "../../shared/text.js";
+import { hasPaidFixPack } from "./paid-features.js";
+import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
+import { parseJson } from "./text.js";
+
+const TIMEOUT_MS = 30_000;
+const CACHE_DAYS = 30;
+const POOLED_DAYS = 180;
+const DAY_MS = 86_400_000;
+const BING_DEVICES = ["Computers", "Smartphones", "Tablets"];
+const BING_URL = "https://adinsight.api.bingads.microsoft.com/AdInsight/v13/HistoricalSearchCount/Query";
+const BING_SCOPE = "https://ads.microsoft.com/msads.manage offline_access";
+const GOOGLE_ADS_VERSION = "v26";
+const GOOGLE_ADS_BATCH = 1000;
+const MONTH_ENUM = [
+  "JANUARY",
+  "FEBRUARY",
+  "MARCH",
+  "APRIL",
+  "MAY",
+  "JUNE",
+  "JULY",
+  "AUGUST",
+  "SEPTEMBER",
+  "OCTOBER",
+  "NOVEMBER",
+  "DECEMBER"
+];
+
+export const KEYWORD_VOLUME_PROVIDERS = Object.freeze({
+  bing: {
+    label: "Microsoft Advertising Ad Insight",
+    secrets: [
+      "MSADS_DEVELOPER_TOKEN",
+      "MSADS_CLIENT_ID",
+      "MSADS_REFRESH_TOKEN",
+      "MSADS_CUSTOMER_ID",
+      "MSADS_ACCOUNT_ID"
+    ]
+  },
+  google_ads: {
+    label: "Google Ads Keyword Planner",
+    flag: "KEYWORD_PLANNER_ENABLED",
+    secrets: [
+      "GOOGLE_ADS_DEVELOPER_TOKEN",
+      "GOOGLE_ADS_CUSTOMER_ID",
+      "GOOGLE_ADS_CLIENT_ID",
+      "GOOGLE_ADS_CLIENT_SECRET",
+      "GOOGLE_ADS_REFRESH_TOKEN"
+    ]
+  }
+});
+
+class VolumeError extends Error {
+  constructor(message, status = 0) {
+    super(message);
+    this.name = "VolumeError";
+    this.status = status;
+  }
+}
+
+/** @param {Partial<Env>} env @param {keyof typeof KEYWORD_VOLUME_PROVIDERS} key */
+export function providerOn(env, key) {
+  const provider = KEYWORD_VOLUME_PROVIDERS[key];
+  if (provider.flag && String(env?.[provider.flag] || "").toLowerCase() !== "true") return false;
+  return provider.secrets.every((name) => String(env?.[name] || "").trim());
+}
+
+/** @param {Partial<Env>} env */
+export function keywordVolumeProviders(env) {
+  return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
+}
+
+/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] */
+export async function keywordVolumeCap(env, ownerEmail, accessMode = "") {
+  if (accessMode === "founder-override") return KEYWORD_VOLUME_CAPS.founder;
+  if (!env.WAITLIST_DB || !ownerEmail) return 0;
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT offer_key FROM offer_entitlements
+     WHERE owner_email = ? AND offer_key IN ('agency_workspace', 'proof_monitoring')
+       AND status = 'active' AND revoked_at IS NULL`
+  )
+    .bind(ownerEmail)
+    .all();
+  const plans = (rows.results || []).map((row) => KEYWORD_VOLUME_CAPS[row.offer_key] || 0);
+  if (plans.length) return Math.max(...plans);
+  return (await hasPaidFixPack(env, ownerEmail)) ? KEYWORD_VOLUME_CAPS.fix_pack : 0;
+}
+
+/** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
+
+async function requestJson(fetcher, url, init) {
+  let response;
+  try {
+    response = await fetcher(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (error) {
+    throw new VolumeError(error?.name === "TimeoutError" ? "did not answer in 30 seconds" : "could not be reached");
+  }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) {
+    const detail = cleanText(
+      payload?.error_description ||
+        payload?.error?.message ||
+        payload?.Errors?.[0]?.Message ||
+        payload?.OperationErrors?.[0]?.Message ||
+        payload?.Message ||
+        "",
+      160
+    );
+    throw new VolumeError(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`, response.status);
+  }
+  return payload;
+}
+
+const accessTokens = new Map();
+
+async function microsoftAccessToken(env, fetcher, now) {
+  const cached = accessTokens.get("bing");
+  if (cached && cached.expiresAt > now + 60_000) return cached.token;
+  const stored = await storedRefreshToken(env);
+  let payload;
+  try {
+    payload = await microsoftTokenRequest(env, fetcher, stored || env.MSADS_REFRESH_TOKEN);
+  } catch (error) {
+    if (!stored || error?.status !== 400) throw error;
+    payload = await microsoftTokenRequest(env, fetcher, env.MSADS_REFRESH_TOKEN);
+  }
+  if (!payload.access_token) throw new VolumeError("Microsoft sign-in returned no access token");
+  if (payload.refresh_token && payload.refresh_token !== stored) await saveRefreshToken(env, payload.refresh_token);
+  accessTokens.set("bing", { token: payload.access_token, expiresAt: now + Number(payload.expires_in || 3600) * 1000 });
+  return payload.access_token;
+}
+
+function microsoftTokenRequest(env, fetcher, refreshToken) {
+  const form = new URLSearchParams({
+    client_id: env.MSADS_CLIENT_ID,
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+    scope: BING_SCOPE
+  });
+  if (env.MSADS_CLIENT_SECRET) form.set("client_secret", env.MSADS_CLIENT_SECRET);
+  const tenant = encodeURIComponent(cleanText(env.MSADS_TENANT || "common", 60));
+  return requestJson(fetcher, `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: form.toString()
+  });
+}
+
+async function storedRefreshToken(env) {
+  if (!secretBoxConfigured(env)) return "";
+  const row = await env.WAITLIST_DB.prepare(`SELECT sealed FROM keyword_volume_tokens WHERE provider = 'bing' LIMIT 1`)
+    .first()
+    .catch(() => null);
+  if (!row?.sealed) return "";
+  try {
+    const value = await openJson(env, row.sealed, "keyword-volume-token:bing");
+    return value?.seed === env.MSADS_REFRESH_TOKEN ? String(value.token || "") : "";
+  } catch {
+    return "";
+  }
+}
+
+async function saveRefreshToken(env, token) {
+  if (!secretBoxConfigured(env)) return;
+  const sealed = await sealJson(env, { token, seed: env.MSADS_REFRESH_TOKEN }, "keyword-volume-token:bing");
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO keyword_volume_tokens (provider, sealed, updated_at) VALUES ('bing', ?, ?)
+     ON CONFLICT(provider) DO UPDATE SET sealed = excluded.sealed, updated_at = excluded.updated_at`
+  )
+    .bind(sealed, new Date().toISOString())
+    .run();
+}
+
+function dayParts(date) {
+  return { Day: date.getUTCDate(), Month: date.getUTCMonth() + 1, Year: date.getUTCFullYear() };
+}
+
+/** @param {number} now */
+export function bingDateRange(now) {
+  const today = new Date(now);
+  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
+  const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 23, 1));
+  return { StartDate: dayParts(start), EndDate: dayParts(end) };
+}
+
+/** @param {Record<string, any>} payload @returns {Map<string, { year: number, month: number, count: number }[]>} */
+export function parseBingCounts(payload) {
+  const out = new Map();
+  for (const item of payload?.KeywordSearchCounts || []) {
+    if (!item?.Keyword) continue;
+    const months = new Map();
+    for (const device of item.SearchCountsByAttributes || []) {
+      for (const count of device?.HistoricalSearchCounts || []) {
+        const date = count?.DayMonthAndYear;
+        if (!date?.Year || !date?.Month) continue;
+        const key = `${date.Year}-${date.Month}`;
+        const row = months.get(key) || { year: Number(date.Year), month: Number(date.Month), count: 0 };
+        row.count += Math.max(0, Number(count.SearchCount) || 0);
+        months.set(key, row);
+      }
+    }
+    out.set(String(item.Keyword).toLowerCase(), [...months.values()]);
+  }
+  return out;
+}
+
+async function fetchBing(env, market, keywords, fetcher, now) {
+  const token = await microsoftAccessToken(env, fetcher, now);
+  const payload = await requestJson(fetcher, BING_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+      DeveloperToken: env.MSADS_DEVELOPER_TOKEN,
+      CustomerId: env.MSADS_CUSTOMER_ID,
+      CustomerAccountId: env.MSADS_ACCOUNT_ID
+    },
+    body: JSON.stringify({
+      Keywords: keywords,
+      Language: KEYWORD_MARKETS[market].language,
+      PublisherCountries: [market],
+      ...bingDateRange(now),
+      TimePeriodRollup: "Monthly",
+      Devices: BING_DEVICES
+    })
+  });
+  return parseBingCounts(payload);
+}
+
+/** @param {Record<string, any>} payload @returns {Map<string, { year: number, month: number, count: number }[]>} */
+export function parseGoogleAdsMetrics(payload) {
+  const out = new Map();
+  for (const result of payload?.results || []) {
+    const months = (result?.keywordMetrics?.monthlySearchVolumes || [])
+      .map((row) => ({
+        year: Number(row?.year),
+        month: MONTH_ENUM.indexOf(String(row?.month || "")) + 1,
+        count: Number(row?.monthlySearches) || 0
+      }))
+      .filter((row) => row.year && row.month);
+    if (!months.length) continue;
+    for (const text of [result.text, ...(result.closeVariants || [])]) {
+      const key = String(text || "").toLowerCase();
+      if (key && !out.has(key)) out.set(key, months);
+    }
+  }
+  return out;
+}
+
+async function fetchGoogleAds(env, market, keywords, fetcher) {
+  const token = await requestJson(fetcher, "https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.GOOGLE_ADS_CLIENT_ID,
+      client_secret: env.GOOGLE_ADS_CLIENT_SECRET,
+      refresh_token: env.GOOGLE_ADS_REFRESH_TOKEN,
+      grant_type: "refresh_token"
+    }).toString()
+  });
+  const version = /^v\d+$/.test(String(env.GOOGLE_ADS_API_VERSION || ""))
+    ? env.GOOGLE_ADS_API_VERSION
+    : GOOGLE_ADS_VERSION;
+  const customer = String(env.GOOGLE_ADS_CUSTOMER_ID).replace(/\D/g, "");
+  const login = String(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || "").replace(/\D/g, "");
+  const out = new Map();
+  for (let index = 0; index < keywords.length; index += GOOGLE_ADS_BATCH) {
+    const payload = await requestJson(
+      fetcher,
+      `https://googleads.googleapis.com/${version}/customers/${customer}:generateKeywordHistoricalMetrics`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token.access_token}`,
+          "developer-token": env.GOOGLE_ADS_DEVELOPER_TOKEN,
+          ...(login ? { "login-customer-id": login } : {})
+        },
+        body: JSON.stringify({
+          keywords: keywords.slice(index, index + GOOGLE_ADS_BATCH),
+          language: `languageConstants/${KEYWORD_MARKETS[market].googleLanguage}`,
+          geoTargetConstants: [`geoTargetConstants/${KEYWORD_MARKETS[market].googleGeo}`],
+          keywordPlanNetwork: "GOOGLE_SEARCH"
+        })
+      }
+    );
+    for (const [key, months] of parseGoogleAdsMetrics(payload)) out.set(key, months);
+  }
+  return out;
+}
+
+const FETCHERS = { bing: fetchBing, google_ads: fetchGoogleAds };
+
+async function cachedSeries(env, provider, market, keywords, nowIso) {
+  const fresh = new Date(Date.parse(nowIso) - CACHE_DAYS * DAY_MS).toISOString();
+  const hits = new Map();
+  for (let index = 0; index < keywords.length; index += 90) {
+    const batch = keywords.slice(index, index + 90);
+    const rows = await env.WAITLIST_DB.prepare(
+      `SELECT keyword, payload_json FROM keyword_volume_cache
+       WHERE provider = ? AND market = ? AND fetched_at >= ? AND keyword IN (${batch.map(() => "?").join(", ")})`
+    )
+      .bind(provider, market, fresh, ...batch)
+      .all();
+    for (const row of rows.results || []) hits.set(row.keyword, parseJson(row.payload_json, []));
+  }
+  return hits;
+}
+
+async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
+  const statements = keywords.map((keyword) =>
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO keyword_volume_cache (provider, market, keyword, payload_json, fetched_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(provider, market, keyword) DO UPDATE SET payload_json = excluded.payload_json, fetched_at = excluded.fetched_at`
+    ).bind(provider, market, keyword, JSON.stringify(fetched.get(keyword) || []), nowIso)
+  );
+  for (let index = 0; index < statements.length; index += 50) {
+    await env.WAITLIST_DB.batch(statements.slice(index, index + 50));
+  }
+  await env.WAITLIST_DB.prepare(`DELETE FROM keyword_volume_cache WHERE fetched_at < ?`)
+    .bind(new Date(Date.parse(nowIso) - 2 * CACHE_DAYS * DAY_MS).toISOString())
+    .run();
+}
+
+async function providerVolumes(env, provider, market, keywords, fetcher, now) {
+  const nowIso = new Date(now).toISOString();
+  const series = await cachedSeries(env, provider, market, keywords, nowIso);
+  const missing = keywords.filter((keyword) => !series.has(keyword));
+  if (missing.length) {
+    const fetched = await FETCHERS[provider](env, market, missing, fetcher, now);
+    await cacheSeries(env, provider, market, missing, fetched, nowIso);
+    for (const keyword of missing) series.set(keyword, fetched.get(keyword) || []);
+  }
+  const summaries = new Map();
+  for (const [keyword, months] of series) {
+    const summary = summarizeSeries(months);
+    if (summary && summary.monthly > 0) summaries.set(keyword, summary);
+  }
+  return summaries;
+}
+
+async function hostHash(host) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`keyword-volume:${host}`));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function pooledLogRatios(env, market, host, nowIso) {
+  const since = new Date(Date.parse(nowIso) - POOLED_DAYS * DAY_MS).toISOString();
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT log_ratio FROM keyword_volume_calibration WHERE market = ? AND host_hash != ? AND updated_at >= ? LIMIT 500`
+  )
+    .bind(market, await hostHash(host), since)
+    .all();
+  return (rows.results || []).map((row) => Number(row.log_ratio));
+}
+
+async function saveSiteCalibration(env, market, host, volumes, nowIso) {
+  if (volumes.siteLogRatioMedian === null || !volumes.calibration.samples) return;
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO keyword_volume_calibration (market, host_hash, log_ratio, samples, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(market, host_hash) DO UPDATE SET
+       log_ratio = excluded.log_ratio, samples = excluded.samples, updated_at = excluded.updated_at`
+  )
+    .bind(market, await hostHash(host), volumes.siteLogRatioMedian, volumes.calibration.samples, nowIso)
+    .run();
+}
+
+/** @param {Env} env
+ * @param {{ owner_email?: string, access_mode?: string, target_url?: string }} job
+ * @param {{ keywordRows: Record<string, unknown>[], searchConsoleRows: Record<string, unknown>[], fetcher?: Fetcher, now?: number }} input
+ */
+export async function keywordVolumesForAudit(
+  env,
+  job,
+  { keywordRows, searchConsoleRows, fetcher = vendorFetch, now = Date.now() }
+) {
+  const providers = keywordVolumeProviders(env);
+  if (!providers.length || !env.WAITLIST_DB) return null;
+  let host;
+  try {
+    host = hostKey(new URL(String(job?.target_url || "")).hostname);
+  } catch {
+    return null;
+  }
+  const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
+  if (!host || !rows.length) return null;
+  try {
+    const cap = await keywordVolumeCap(env, String(job.owner_email || ""), String(job.access_mode || ""));
+    const keywords = pickVolumeKeywords(rows, cap);
+    if (!keywords.length) return null;
+    const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
+    const nowIso = new Date(now).toISOString();
+    const warnings = [];
+    const results = {};
+    for (const provider of providers) {
+      if (provider === "google_ads" && !KEYWORD_MARKETS[market].googleGeo) continue;
+      try {
+        results[provider] = await providerVolumes(env, provider, market, keywords, fetcher, now);
+      } catch (error) {
+        warnings.push(
+          `${KEYWORD_VOLUME_PROVIDERS[provider].label} search volumes could not be read: ${cleanText(error?.message || "error", 200)}.`
+        );
+      }
+    }
+    if (!results.bing && !results.google_ads) return { status: "skipped", warnings };
+    const volumes = buildKeywordVolumes({
+      market,
+      keywords,
+      bing: results.bing,
+      googleAds: results.google_ads,
+      searchConsoleRows,
+      pooledLogRatios: await pooledLogRatios(env, market, host, nowIso),
+      cap,
+      providers: Object.keys(results),
+      warnings
+    });
+    await saveSiteCalibration(env, market, host, volumes, nowIso);
+    return volumes;
+  } catch (error) {
+    return {
+      status: "skipped",
+      warnings: [`Search volumes could not be read: ${cleanText(error?.message || "error", 200)}.`]
+    };
+  }
+}
+
+/** @type {Fetcher} */
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts above, never a user-supplied URL
+  return fetch(input, init);
+}

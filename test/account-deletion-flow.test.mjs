@@ -25,6 +25,12 @@ const DELETION_TABLE_EXEMPTIONS = new Map([
     "audit_report_blob_deletion_failures",
     "the queue of report files a deletion could not purge, owned by worker/lib/report-data.js; the deletion purges the stale rows that name the owner's blob keys and leaves the rows this run just queued"
   ],
+  [
+    "keyword_volume_cache",
+    "search phrases and their public search counts, with no owner or site, pruned after 60 days"
+  ],
+  ["keyword_volume_calibration", "a market, a SHA-256 of a site host and one Google-to-Bing ratio; no owner email"],
+  ["keyword_volume_tokens", "the operator's own Microsoft Advertising sign-in, not a customer's"],
   ["ops_digest_runs", "internal digest bookkeeping holds no customer email"]
 ]);
 

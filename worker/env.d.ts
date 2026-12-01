@@ -42,6 +42,23 @@ interface EnvSecrets {
   AI_VISIBILITY_ANTHROPIC_MODEL?: string;
   AI_VISIBILITY_PERPLEXITY_MODEL?: string;
   AI_VISIBILITY_GEMINI_MODEL?: string;
+  // Keyword search volumes (worker/lib/keyword-volumes.js, docs/keyword-volumes.md).
+  MSADS_DEVELOPER_TOKEN?: string;
+  MSADS_CLIENT_ID?: string;
+  MSADS_CLIENT_SECRET?: string;
+  MSADS_REFRESH_TOKEN?: string;
+  MSADS_CUSTOMER_ID?: string;
+  MSADS_ACCOUNT_ID?: string;
+  MSADS_TENANT?: string;
+  KEYWORD_VOLUME_COUNTRY?: string;
+  KEYWORD_PLANNER_ENABLED?: string;
+  GOOGLE_ADS_DEVELOPER_TOKEN?: string;
+  GOOGLE_ADS_CUSTOMER_ID?: string;
+  GOOGLE_ADS_LOGIN_CUSTOMER_ID?: string;
+  GOOGLE_ADS_CLIENT_ID?: string;
+  GOOGLE_ADS_CLIENT_SECRET?: string;
+  GOOGLE_ADS_REFRESH_TOKEN?: string;
+  GOOGLE_ADS_API_VERSION?: string;
 }
 
 interface Env extends EnvVars, EnvSecrets {

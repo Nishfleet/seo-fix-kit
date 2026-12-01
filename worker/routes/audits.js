@@ -40,6 +40,7 @@ import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { searchDataForAudit } from "../lib/google.js";
+import { keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -875,6 +876,10 @@ async function processAuditJob(env, jobId, context = {}) {
     }
     const importedKeywordRows = parseJson(row.keyword_rows_json, []);
     const searchData = await searchDataForAudit(env, row);
+    const keywordVolumes = await keywordVolumesForAudit(env, row, {
+      keywordRows: importedKeywordRows,
+      searchConsoleRows: searchData.keywordRows
+    });
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       maxPages: clampPageLimit(row.max_pages || 10),
       appOrigin: context.appOrigin || "https://seofixkit.com",
@@ -883,9 +888,11 @@ async function processAuditJob(env, jobId, context = {}) {
       localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
       keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
       searchPerformance: searchData.searchPerformance,
+      keywordVolumes,
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
-    if (searchData.warnings.length && Array.isArray(report?.warnings)) report.warnings.push(...searchData.warnings);
+    const dataWarnings = [...searchData.warnings, ...(keywordVolumes?.warnings || [])];
+    if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
       .bind(jobId)
       .first();

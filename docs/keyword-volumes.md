@@ -1,0 +1,111 @@
+# Keyword search volumes
+
+Paid audits show an estimated monthly Google search count for the site's
+keywords (its Search Console queries, or the rows the owner pasted). No data
+subscription: Bing's numbers are free, and the site's own Search Console turns
+them into Google estimates. No Google scraping.
+
+## How an estimate is made
+
+1. **Bing** (`worker/lib/keyword-volumes.js`): Microsoft Advertising Ad Insight
+   `HistoricalSearchCount/Query` returns exact monthly searches on the Microsoft
+   network for the last 24 complete months, all devices. One call covers every
+   keyword in an audit. Answers are cached for 30 days per market.
+2. **Calibration** (`shared/keyword-volume.js`): for queries where the site
+   ranks in the top 3 with at least 20 impressions, Search Console impressions
+   are close to Google searches. Each such query gives a Google-to-Bing ratio.
+   The site's median ratio is blended with a fallback by n / (n + 3) samples:
+   - the median ratio across other sites in the same market (5+ sites, last
+     180 days, stored as a hash of the host), or
+   - a rough per-country prior (US 7x, GB 9x, IN 25x and so on), shown as a
+     rough estimate with a x/÷2.5 range.
+3. **Estimate** = Bing monthly × ratio, with a range from the spread of the
+   ratios (never narrower than ±25%). Expect 20 to 50% error. Labels:
+
+   | Basis | Confidence |
+   | --- | --- |
+   | Google Ads Keyword Planner | high |
+   | The site's own Search Console (top 3) | high |
+   | Bing × ratio from 5+ of the site's queries | medium |
+   | Bing × fewer site queries, pooled or prior ratio | low |
+
+4. **Seasonality** comes from Bing's 24 months (peak and low month,
+   year-over-year change). The Google Trends API (alpha) has no public request
+   format yet; once access is granted it can feed the same monthly series.
+
+Market: the site's country domain (`.co.uk` is GB, `.de` is DE), else
+`KEYWORD_VOLUME_COUNTRY` (default `US`). 23 markets are supported.
+
+Volumes reorder page-two keywords (biggest search volume first), add the
+estimate to that repair item and the growth brief, add a "Search volume" panel
+to the report and a section to the repair brief. Teaser reports show none of it.
+
+## Who gets it
+
+Paid only, capped per audit: Fix Pack 50 keywords, Pro 150, Agency Workspace
+250, founder 250. Nothing is called until the keys below are set.
+
+## Switching it on: Microsoft Advertising (required, free)
+
+1. Sign up at <https://ads.microsoft.com> (no campaign or spend needed). Note
+   the **Account ID** and **Customer ID** (Settings, Accounts & billing; or the
+   `aid` and `cid` values in the URL).
+2. Get a **developer token**: <https://developers.ads.microsoft.com/Account>,
+   sign in with the same user, "Request token". It is free and usually instant
+   for a single-user token.
+3. Register an app in Microsoft Entra (<https://entra.microsoft.com>, App
+   registrations, New registration): name "SEO Fix Kit volumes", supported
+   account types "Accounts in any organizational directory and personal
+   Microsoft accounts". Under Authentication, add the platform "Mobile and
+   desktop applications" with the redirect URI
+   `https://login.microsoftonline.com/common/oauth2/nativeclient`, and set
+   "Allow public client flows" to Yes. No client secret is needed. Note the
+   **Application (client) ID**.
+4. Get a refresh token once, signed in as the Microsoft Advertising user. Open
+   in a browser:
+   ```
+   https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=<CLIENT_ID>&response_type=code&redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient&response_mode=query&scope=https%3A%2F%2Fads.microsoft.com%2Fmsads.manage%20offline_access
+   ```
+   Copy the `code` from the address you land on, then within a few minutes:
+   ```sh
+   curl -s https://login.microsoftonline.com/common/oauth2/v2.0/token \
+     -d client_id=<CLIENT_ID> \
+     -d grant_type=authorization_code -d code=<CODE> \
+     -d redirect_uri=https://login.microsoftonline.com/common/oauth2/nativeclient \
+     -d scope="https://ads.microsoft.com/msads.manage offline_access"
+   ```
+   Keep the `refresh_token` from the answer.
+5. Set the Worker secrets:
+   ```sh
+   npx cf workers secrets update MSADS_DEVELOPER_TOKEN --worker seo-fix-kit --text <developer token>
+   npx cf workers secrets update MSADS_CLIENT_ID --worker seo-fix-kit --text <application id>
+   npx cf workers secrets update MSADS_REFRESH_TOKEN --worker seo-fix-kit --text <refresh token>
+   npx cf workers secrets update MSADS_CUSTOMER_ID --worker seo-fix-kit --text <customer id>
+   npx cf workers secrets update MSADS_ACCOUNT_ID --worker seo-fix-kit --text <account id>
+   ```
+   Optional: `KEYWORD_VOLUME_COUNTRY` (default `US`) for sites on `.com`;
+   `MSADS_CLIENT_SECRET` only if you registered a Web app with a secret
+   instead; `MSADS_TENANT` if the app is single-tenant.
+
+Microsoft replaces the refresh token on every use. The newest one is kept in
+D1, sealed with `FIX_APPLY_ENCRYPTION_KEY` (already set for CMS fixes); without
+that key the seed secret is used each time and expires after 90 days. Setting
+a new `MSADS_REFRESH_TOKEN` replaces the saved one.
+
+## Later: Google Ads Keyword Planner (optional)
+
+Exact-ish Google numbers replace the estimate when this is on. It needs a
+Google Ads manager account and a developer token with **Basic or Standard
+access** (the Test access token returns no real data); Google reviews the
+application. Then set `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CUSTOMER_ID`,
+`GOOGLE_ADS_LOGIN_CUSTOMER_ID` (the manager account, if any),
+`GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`
+(scope `https://www.googleapis.com/auth/adwords`) and finally
+`KEYWORD_PLANNER_ENABLED=true`. `GOOGLE_ADS_API_VERSION` defaults to `v26`;
+raise it when Google sunsets that version.
+
+## Later: Google Trends API (alpha, optional)
+
+Apply at <https://developers.google.com/search/apis/trends>. The request
+format is shared only with accepted testers, so there is no client yet; Bing's
+monthly history covers seasonality until then.
