@@ -38,7 +38,7 @@ export function stripHash(value = "") {
   const url = parseUrl(value);
   if (!url) return String(value || "");
   url.hash = "";
-  if (url.pathname !== "/" && url.pathname.endsWith("/")) url.pathname = url.pathname.slice(0, -1);
+  url.pathname = url.pathname.replace(/\/+$/, "") || "/";
   return url.href;
 }
 
