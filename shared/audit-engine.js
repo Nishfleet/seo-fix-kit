@@ -64,7 +64,8 @@ export function createAuditEngine({
   pagespeedDisabled = false,
   appOrigin = "",
   allowLocalAudits = false,
-  privateAddressResolver = null
+  privateAddressResolver = null,
+  clock = SYSTEM_CLOCK
 } = {}) {
   if (typeof launchBrowser !== "function") {
     throw new Error("createAuditEngine requires a launchBrowser() adapter.");
@@ -74,7 +75,7 @@ export function createAuditEngine({
     allowLocalAudits || typeof privateAddressResolver !== "function" ? null : privateAddressResolver;
 
   async function auditUrl(inputUrl, options = {}) {
-    const startedAt = Date.now();
+    const startedAt = clock.now();
     const startUrl = normalizeUrl(inputUrl);
     const origin = new URL(startUrl).origin;
     let crawlOrigin = origin;
@@ -166,7 +167,7 @@ export function createAuditEngine({
       url: startUrl,
       origin,
       scannedAt: new Date(startedAt).toISOString(),
-      durationMs: Date.now() - startedAt,
+      durationMs: clock.now() - startedAt,
       score,
       summary,
       crawlDepth: crawlDepthSummary(maxPages),
@@ -326,7 +327,7 @@ export function createAuditEngine({
     const staticFacts = extractStaticFacts(staticFetch.body || "", finalUrl, staticFetch);
     const rendered =
       isHtml && safeToRender
-        ? await extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard })
+        ? await extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock })
         : staticFacts;
     const shouldValidateResources = isHtml && consumeResourceValidationBudget(options.resourceValidationBudget);
     const resources = shouldValidateResources ? await validatePageResources(rendered) : emptyResourceChecks();
@@ -614,7 +615,7 @@ export function createAuditEngine({
 
   async function fetchText(url) {
     try {
-      const started = Date.now();
+      const started = clock.now();
       const status = urlGuard(url);
       if (!status.ok) {
         return {
@@ -625,7 +626,7 @@ export function createAuditEngine({
           body: "",
           headers: {},
           redirectChain: [],
-          responseTimeMs: Date.now() - started,
+          responseTimeMs: clock.now() - started,
           contentLength: 0,
           error: status.error
         };
@@ -653,7 +654,7 @@ export function createAuditEngine({
         body,
         headers: headersToObject(response.headers),
         redirectChain,
-        responseTimeMs: Date.now() - started,
+        responseTimeMs: clock.now() - started,
         contentLength: Number(response.headers.get("content-length")) || byteLength(body)
       };
     } catch (error) {
@@ -710,8 +711,9 @@ function consumeResourceValidationBudget(budget) {
 }
 
 async function extractRenderedFacts(browser, url, options = {}) {
+  const clock = options.clock || SYSTEM_CLOCK;
   const page = await browser.newPage();
-  const started = Date.now();
+  const started = clock.now();
 
   try {
     await installRenderRequestGuard(page, options);
@@ -732,10 +734,10 @@ async function extractRenderedFacts(browser, url, options = {}) {
         waitUntil: "domcontentloaded",
         timeout: navigationTimeoutMs
       });
-      await wait(1500);
+      await clock.sleep(1500);
     }
 
-    await wait(350);
+    await clock.sleep(350);
 
     const facts = await page.evaluate(() => {
       const absolute = (value) => {
@@ -928,7 +930,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
       ...facts,
       status: response?.status() || null,
       loadSettled,
-      loadDurationMs: Date.now() - started
+      loadDurationMs: clock.now() - started
     };
   } finally {
     await page.close();
@@ -3107,9 +3109,10 @@ function trimSentence(value, max) {
   return `${cleaned.slice(0, max - 1).trim()}...`;
 }
 
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const SYSTEM_CLOCK = Object.freeze({
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+});
 
 export const ROOT_PUBLIC_PATHS = [
   "/",

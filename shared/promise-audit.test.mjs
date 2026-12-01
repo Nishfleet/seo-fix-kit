@@ -52,6 +52,7 @@ import { auditUrl as workerAuditUrl } from "../worker/routes/audits.js";
 import { runDueLargeRenderedCrawlWorkers } from "../worker/routes/large-crawls.js";
 import { llmsText, homeMarkdown } from "../worker/routes/pages.js";
 import { buildPublicCheckResponse } from "../worker/routes/public-check.js";
+import { createFakeClock } from "../test/support/fake-clock.mjs";
 
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 const liveSection = readme.split("## What is live in this repo")[1]?.split("## Run locally")[0] || "";
@@ -374,6 +375,7 @@ function fixtureBrowser() {
 let fixtureAuditPromise = null;
 function fixtureAudit() {
   fixtureAuditPromise ||= createAuditEngine({
+    clock: createFakeClock(),
     launchBrowser: async () => fixtureBrowser(),
     fetchImpl: fixtureFetch
   }).auditUrl(`${SHOP}/`, {
