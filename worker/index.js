@@ -28,6 +28,14 @@ import {
 } from "./routes/badges.js";
 import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
 import {
+  createFixPullRequest,
+  disconnectGitHub,
+  finishGitHubConnect,
+  getGitHubConnection,
+  listFixPullRequests,
+  startGitHubConnect
+} from "./routes/github.js";
+import {
   createAuditWidget,
   getAuditWidget,
   revokeAuditWidget,
@@ -367,6 +375,12 @@ const badgeRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), 
 app.get("/api/reports/:id/badge", badgeRoute(getScoreBadgeForReport));
 app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
 app.get("/api/reports/:id/fix-kit.zip", badgeRoute(downloadFixKit));
+app.get("/api/reports/:id/github-pr", badgeRoute(listFixPullRequests));
+app.post("/api/reports/:id/github-pr", badgeRoute(createFixPullRequest));
+app.get("/api/github", route(getGitHubConnection));
+app.post("/api/github/connect", route(startGitHubConnect));
+app.get("/api/github/callback", route(finishGitHubConnect));
+app.delete("/api/github", route(disconnectGitHub));
 app.post("/api/reports/:id/badge", badgeRoute(createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(revokeScoreBadge));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(serveBadgeSvg));

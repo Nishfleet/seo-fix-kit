@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queries.js";
 import { fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
+import { GitHubPullRequest } from "./GitHubPullRequest.jsx";
 
 function plural(count, one, many) {
   return `${count} ${count === 1 ? one : many}`;
@@ -64,6 +65,7 @@ export function FixKitDownload({ reportId }) {
       <a className="app-button" download href={fixKitDownloadUrl(reportId)}>
         Download fix files (.zip)
       </a>
+      <GitHubPullRequest reportId={reportId} />
     </section>
   );
 }

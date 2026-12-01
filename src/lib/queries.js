@@ -24,5 +24,7 @@ export const queryKeys = {
   clientTools: (id) => ["report", id, "client-tools"],
   scoreBadge: (id) => ["report", id, "score-badge"],
   fixKit: (id) => ["report", id, "fix-kit"],
+  fixPullRequests: (id) => ["report", id, "github-pr"],
+  github: ["github"],
   auditWidget: ["audit-widget"]
 };

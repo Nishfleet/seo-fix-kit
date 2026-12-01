@@ -7,7 +7,7 @@ import { parseJson } from "../lib/text.js";
 
 export const FIX_KIT_UNLOCKED_STATUSES = ["paid", "in_progress", "delivered"];
 
-async function fixKitContext(request, env, params) {
+export async function fixKitContext(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   if (!env.WAITLIST_DB) return { response: json({ error: "Reports are not set up on this server." }, 503) };
@@ -22,7 +22,7 @@ async function fixKitContext(request, env, params) {
   )
     .bind(params.id, access.ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES)
     .first();
-  return { report, unlocked: Boolean(paid) || access.accessMode === "founder-override" };
+  return { access, report, unlocked: Boolean(paid) || access.accessMode === "founder-override" };
 }
 
 export async function getFixKit(request, env, params) {
