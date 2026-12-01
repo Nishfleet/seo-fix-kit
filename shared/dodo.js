@@ -40,7 +40,8 @@ export const DODO_SUBSCRIPTION_ACTIVE_EVENTS = new Set([
   "subscription.active",
   "subscription.plan_changed",
   "subscription.updated",
-  "subscription.renewed"
+  "subscription.renewed",
+  "subscription.unpaused"
 ]);
 
 export const DODO_SUBSCRIPTION_INACTIVE_EVENTS = new Set([
@@ -52,10 +53,34 @@ export const DODO_SUBSCRIPTION_INACTIVE_EVENTS = new Set([
   "subscription.paused"
 ]);
 
+export const DODO_SUBSCRIPTION_GRACE_EVENTS = new Set(["subscription.past_due"]);
+
+export const DODO_SUBSCRIPTION_NEUTRAL_EVENTS = new Set(["subscription.update_payment_method"]);
+
 export const DODO_SUBSCRIPTION_EVENTS = new Set([
   ...DODO_SUBSCRIPTION_ACTIVE_EVENTS,
-  ...DODO_SUBSCRIPTION_INACTIVE_EVENTS
+  ...DODO_SUBSCRIPTION_INACTIVE_EVENTS,
+  ...DODO_SUBSCRIPTION_GRACE_EVENTS,
+  ...DODO_SUBSCRIPTION_NEUTRAL_EVENTS
 ]);
+
+/** @param {unknown} eventType */
+export function isDodoSubscriptionEvent(eventType) {
+  return typeof eventType === "string" && eventType.startsWith("subscription.");
+}
+
+/** @param {unknown} eventType
+ * @returns {"active" | "inactive" | "grace" | "neutral" | "unknown" | ""} "" when it is not a subscription event
+ */
+export function dodoSubscriptionEventKind(eventType) {
+  if (!isDodoSubscriptionEvent(eventType)) return "";
+  const type = /** @type {string} */ (eventType);
+  if (DODO_SUBSCRIPTION_ACTIVE_EVENTS.has(type)) return "active";
+  if (DODO_SUBSCRIPTION_INACTIVE_EVENTS.has(type)) return "inactive";
+  if (DODO_SUBSCRIPTION_GRACE_EVENTS.has(type)) return "grace";
+  if (DODO_SUBSCRIPTION_NEUTRAL_EVENTS.has(type)) return "neutral";
+  return "unknown";
+}
 
 export const PAID_STATUSES = new Set(["succeeded", "paid", "completed"]);
 

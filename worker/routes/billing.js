@@ -7,8 +7,9 @@ import {
   DODO_REFUND_FAILURE_EVENTS,
   DODO_REFUND_SUCCESS_EVENTS,
   DODO_SUBSCRIPTION_ACTIVE_EVENTS,
-  DODO_SUBSCRIPTION_EVENTS,
   DODO_SUBSCRIPTION_INACTIVE_EVENTS,
+  dodoSubscriptionEventKind,
+  isDodoSubscriptionEvent,
   PAID_STATUSES,
   dodoAdaptiveCurrencyFeesInclusive,
   dodoApiKey,
@@ -2199,7 +2200,7 @@ async function handleDodoWebhook(request, env, ctx) {
   }
 
   const eventType = String(event?.type || "");
-  const isSubscriptionEvent = DODO_SUBSCRIPTION_EVENTS.has(eventType);
+  const isSubscriptionEvent = isDodoSubscriptionEvent(eventType);
   const payment = isSubscriptionEvent ? {} : extractDodoPayment(event?.data || {});
   const subscription = isSubscriptionEvent ? extractDodoSubscription(event?.data || {}) : null;
   const webhookIdentity = isSubscriptionEvent
@@ -2869,8 +2870,40 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     return { ok: false, ignored: true, status: "ignored", reason: "missing_subscription_id" };
   }
 
-  const identity = dodoSubscriptionIdentityStatus(env, eventType, subscription);
   const plan = subscriptionPlanFor(subscription) || MONITORING_PLAN;
+  const kind = dodoSubscriptionEventKind(eventType);
+  if (kind !== "active" && kind !== "inactive") {
+    const reason =
+      kind === "grace"
+        ? "subscription_past_due_grace"
+        : kind === "neutral"
+          ? `subscription_${eventType.slice("subscription.".length)}`
+          : "unsupported_subscription_event";
+    await logOfferEntitlementEvent(env, {
+      offerKey: plan.offerKey,
+      ownerEmail: normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || ""),
+      entitlementId: "",
+      event: kind === "unknown" ? "subscription_event_ignored" : "subscription_unchanged",
+      fromStatus: "",
+      toStatus: "unchanged",
+      detail: {
+        eventType,
+        webhookId,
+        reason,
+        subscriptionId: subscription.subscriptionId || "",
+        subscriptionStatus: subscription.status || ""
+      }
+    });
+    return {
+      ok: true,
+      status: kind === "unknown" ? "ignored" : "processed",
+      ignored: true,
+      reason,
+      offerKey: plan.offerKey
+    };
+  }
+
+  const identity = dodoSubscriptionIdentityStatus(env, eventType, subscription);
   if (!identity.ok) {
     if (shouldRevokeMonitoringOnProductIdentityFailure(identity.reason)) {
       const ownerEmail =
@@ -3027,7 +3060,8 @@ function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}) {
   if (expectedBusinessId && subscription.businessId !== expectedBusinessId) {
     return { ok: false, reason: "business_mismatch", ownerEmail };
   }
-  if (!DODO_SUBSCRIPTION_EVENTS.has(eventType)) {
+  const kind = dodoSubscriptionEventKind(eventType);
+  if (kind !== "active" && kind !== "inactive") {
     return { ok: false, reason: "unsupported_subscription_event", ownerEmail };
   }
   return { ok: true, ownerEmail };

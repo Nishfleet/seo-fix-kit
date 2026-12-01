@@ -14,7 +14,18 @@ import {
   seedRepairProposalsForFixRequest
 } from "./billing.js";
 import { getSavedReport, seedRepairProposalsForReport, updateRepairProposalApproval } from "./reports.js";
-import { extractDodoPayment, extractDodoSubscription } from "../../shared/dodo.js";
+import fc from "fast-check";
+import {
+  DODO_SUBSCRIPTION_ACTIVE_EVENTS,
+  DODO_SUBSCRIPTION_EVENTS,
+  DODO_SUBSCRIPTION_GRACE_EVENTS,
+  DODO_SUBSCRIPTION_INACTIVE_EVENTS,
+  DODO_SUBSCRIPTION_NEUTRAL_EVENTS,
+  dodoSubscriptionEventKind,
+  extractDodoPayment,
+  extractDodoSubscription,
+  isDodoSubscriptionEvent
+} from "../../shared/dodo.js";
 import { sha256Hex } from "../lib/security.js";
 
 test("Fix Pack checkout carries selected repair metadata to Dodo", async () => {
@@ -4612,4 +4623,148 @@ test("a Fix Pack notification never goes to a deleted account's pseudonym", () =
     { type: "owner", email: "leaver@example.com" },
     { type: "admin", email: "admin@example.com" }
   ]);
+});
+
+test("property: dodoSubscriptionEventKind partitions every event type", () => {
+  const known = [
+    ...DODO_SUBSCRIPTION_ACTIVE_EVENTS,
+    ...DODO_SUBSCRIPTION_INACTIVE_EVENTS,
+    ...DODO_SUBSCRIPTION_GRACE_EVENTS,
+    ...DODO_SUBSCRIPTION_NEUTRAL_EVENTS
+  ];
+  assert.equal(new Set(known).size, known.length, "no event type sits in two groups");
+  assert.equal(DODO_SUBSCRIPTION_EVENTS.size, known.length);
+  for (const type of [
+    "subscription.active",
+    "subscription.on_hold",
+    "subscription.renewed",
+    "subscription.paused",
+    "subscription.plan_changed",
+    "subscription.cancelled",
+    "subscription.failed",
+    "subscription.expired",
+    "subscription.updated",
+    "subscription.past_due",
+    "subscription.unpaused",
+    "subscription.update_payment_method",
+    "subscription.canceled"
+  ]) {
+    assert.ok(DODO_SUBSCRIPTION_EVENTS.has(type), `${type} is handled by name`);
+  }
+  fc.assert(
+    fc.property(fc.string(), (suffix) => {
+      const type = `subscription.${suffix}`;
+      const kind = dodoSubscriptionEventKind(type);
+      assert.equal(isDodoSubscriptionEvent(type), true);
+      assert.equal(kind, DODO_SUBSCRIPTION_EVENTS.has(type) ? kind : "unknown");
+      assert.notEqual(kind, "");
+    }),
+    { numRuns: 500 }
+  );
+  fc.assert(
+    fc.property(
+      fc.string().filter((type) => !type.startsWith("subscription.")),
+      (type) => {
+        assert.equal(isDodoSubscriptionEvent(type), false);
+        assert.equal(dodoSubscriptionEventKind(type), "");
+      }
+    ),
+    { numRuns: 500 }
+  );
+  for (const notText of [undefined, null, 42, {}, ["subscription.active"]]) {
+    assert.equal(dodoSubscriptionEventKind(notText), "");
+  }
+});
+
+const subscriptionEventTypeArb = fc.oneof(
+  fc.constantFrom(
+    "subscription.past_due",
+    "subscription.update_payment_method",
+    "subscription.trial_ending",
+    "subscription.scheduled_change"
+  ),
+  fc.string({ maxLength: 24 }).map((suffix) => `subscription.${suffix}`)
+);
+const subscriptionStatusArb = fc.constantFrom(
+  "active",
+  "past_due",
+  "on_hold",
+  "cancelled",
+  "paused",
+  "expired",
+  "failed",
+  "",
+  "weird"
+);
+
+test("property: any signed subscription.* webhook is recorded as a subscription and never errors", async () => {
+  let n = 0;
+  await fc.assert(
+    fc.asyncProperty(
+      subscriptionEventTypeArb,
+      subscriptionStatusArb,
+      fc.boolean(),
+      async (type, status, startActive) => {
+        n += 1;
+        const env = await fakeBillingEnv();
+        const id = `sub-prop-${n}`;
+        if (startActive) {
+          const active = extractDodoSubscription(subscriptionEventData({ id, status: "active" }));
+          await processDodoSubscriptionWebhook(env, "subscription.active", active, `wh_prop_active_${n}`);
+        }
+        const before = env.entitlements.map((row) => ({ status: row.status, revoked_at: row.revoked_at }));
+        const response = await handleDodoWebhook(
+          signedDodoWebhookRequest({ type, data: subscriptionEventData({ id, status }) }, `wh_prop_${n}`, env),
+          env,
+          null
+        );
+        assert.equal(response.status, 200, type);
+        const row = env.dodoWebhookEvents.at(-1);
+        assert.equal(row.event_type, type);
+        assert.equal(row.payment_id, id, "keyed by the subscription id, not parsed as a payment");
+        assert.notEqual(row.status, "error", `${type} landed as ${row.status}: ${row.error}`);
+        const kind = dodoSubscriptionEventKind(type);
+        if (kind !== "active" && kind !== "inactive") {
+          assert.equal(row.status, kind === "unknown" ? "ignored" : "processed");
+          assert.deepEqual(
+            env.entitlements.map((r) => ({ status: r.status, revoked_at: r.revoked_at })),
+            before,
+            `${type} must not change access`
+          );
+        }
+        assert.equal(env.fixRequests.length, 0);
+      }
+    ),
+    { numRuns: 120 }
+  );
+});
+
+test("past_due keeps Pro through Dodo's retries, unpaused gives it back after a pause", async () => {
+  const env = await fakeBillingEnv();
+  const sub = (status) => extractDodoSubscription(subscriptionEventData({ id: "sub-dunning-1", status }));
+  await processDodoSubscriptionWebhook(env, "subscription.active", sub("active"), "wh_dun_1");
+
+  const pastDue = await processDodoSubscriptionWebhook(env, "subscription.past_due", sub("past_due"), "wh_dun_2");
+  assert.equal(pastDue.reason, "subscription_past_due_grace");
+  assert.equal(env.entitlements[0].status, "active");
+  assert.equal(env.entitlements[0].revoked_at, null);
+
+  await processDodoSubscriptionWebhook(env, "subscription.on_hold", sub("on_hold"), "wh_dun_3");
+  assert.equal(env.entitlements[0].status, "on_hold", "the hold after failed retries still revokes");
+
+  await processDodoSubscriptionWebhook(env, "subscription.paused", sub("paused"), "wh_dun_4");
+  const unpaused = await processDodoSubscriptionWebhook(env, "subscription.unpaused", sub("active"), "wh_dun_5");
+  assert.equal(unpaused.entitlementStatus, "active");
+  assert.equal(env.entitlements[0].status, "active");
+  assert.equal(env.entitlements[0].revoked_at, null);
+
+  const card = await processDodoSubscriptionWebhook(
+    env,
+    "subscription.update_payment_method",
+    sub("cancelled"),
+    "wh_dun_6"
+  );
+  assert.equal(card.status, "processed");
+  assert.equal(env.entitlements[0].status, "active", "a card update never revokes, whatever status it carries");
+  assert.equal(env.entitlements.length, 1);
 });
