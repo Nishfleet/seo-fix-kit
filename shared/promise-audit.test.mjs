@@ -768,9 +768,9 @@ test("README keyword-volume claim keeps a storage path without a live provider",
 test("README offer-catalog claim matches config-gated monitoring and paused checkouts", () => {
   assert.match(
     liveSection,
-    /Server-owned offer catalog and entitlement scaffolding for Proof Monitoring, Repair Sprint, SEO\/GEO Repair Agent, and Agency Workspace/i
+    /Server-owned offer catalog and entitlement scaffolding for Pro, Repair Sprint, SEO\/GEO Repair Agent, and Agency Workspace/i
   );
-  assert.match(liveSection, /Proof Monitoring has a config-gated Dodo subscription checkout path/i);
+  assert.match(liveSection, /Pro has a config-gated Dodo subscription checkout path/i);
   assert.match(
     liveSection,
     /Repair Sprint has a config-gated Dodo one-time checkout path for approved proposal queues/i
@@ -784,17 +784,17 @@ test("README offer-catalog claim matches config-gated monitoring and paused chec
   );
   const byName = (offers) => Object.fromEntries(offers.map((offer) => [offer.name, offer]));
   const unconfigured = byName(offerCatalog());
-  for (const name of ["Proof Monitoring", "Repair Sprint", "SEO/GEO Repair Agent", "Agency Workspace"]) {
+  for (const name of ["Pro", "Repair Sprint", "SEO/GEO Repair Agent", "Agency Workspace"]) {
     assert.ok(unconfigured[name], `offer catalog names ${name}`);
   }
-  assert.equal(unconfigured["Proof Monitoring"].statusLabel, "Config gated");
+  assert.equal(unconfigured["Pro"].statusLabel, "Config gated");
   assert.equal(unconfigured["Repair Sprint"].statusLabel, "Config gated");
-  assert.equal(unconfigured["Proof Monitoring"].checkoutLive, false);
+  assert.equal(unconfigured["Pro"].checkoutLive, false);
   assert.equal(unconfigured["Repair Sprint"].checkoutConfigured, false);
   const configured = byName(
     offerCatalog({ fixPackCheckoutReady: true, monitoringCheckoutReady: true, repairSprintCheckoutReady: true })
   );
-  assert.equal(configured["Proof Monitoring"].checkoutLive, true, "monitoring checkout opens once configured");
+  assert.equal(configured["Pro"].checkoutLive, true, "monitoring checkout opens once configured");
   assert.equal(
     configured["Repair Sprint"].checkoutConfigured,
     true,
@@ -2386,12 +2386,12 @@ test("README repair-proof-receipt claim keeps original-issue, approved/applied-c
 test("README offer-catalog claim keeps scaffolding for every listed offer", () => {
   assert.match(
     liveSection,
-    /Server-owned offer catalog and entitlement scaffolding for Proof Monitoring, Repair Sprint, SEO\/GEO Repair Agent, and Agency Workspace/i
+    /Server-owned offer catalog and entitlement scaffolding for Pro, Repair Sprint, SEO\/GEO Repair Agent, and Agency Workspace/i
   );
   const offers = offerCatalog({
     entitlements: [{ offer_key: "agency_workspace", status: "active", source: "admin" }]
   });
-  for (const name of ["Proof Monitoring", "Repair Sprint", "SEO/GEO Repair Agent", "Agency Workspace"]) {
+  for (const name of ["Pro", "Repair Sprint", "SEO/GEO Repair Agent", "Agency Workspace"]) {
     const offer = offers.find((item) => item.name === name);
     assert.ok(offer, `offer catalog lists ${name}`);
     assert.ok(offer.entitlementStatus, `${name} carries entitlement state`);
@@ -2473,11 +2473,7 @@ test("README pricing page claim hides plans that are not set up and keeps the no
     /Public `\/demo`, `\/methodology`, `\/pricing`, and `\/proof` pages showing the proof loop, limits, plans and prices, and a real before\/after repair receipt/i
   );
   const pricing = visibleText(await publicPage("/pricing"));
-  assert.doesNotMatch(
-    pricing,
-    /Choose Proof Monitoring|Choose Agency Workspace/,
-    "no plan is offered without its Dodo product"
-  );
-  assert.doesNotMatch(pricing, /\$49-\$99\/mo/, "Proof Monitoring shows no price while it is not on sale");
+  assert.doesNotMatch(pricing, /Choose Pro|Choose Agency Workspace/, "no plan is offered without its Dodo product");
+  assert.doesNotMatch(pricing, /\$49-\$99\/mo/, "Pro shows no price while it is not on sale");
   assert.match(pricing, /No ranking or traffic guarantee/, "pricing keeps the no-ranking promise");
 });

@@ -102,7 +102,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
         body: {}
       });
       if (!response.ok && payload.checkoutAvailable !== false) {
-        throw new Error(apiErrorMessage(payload, "Proof Monitoring checkout is unavailable.", ["error", "message"]));
+        throw new Error(apiErrorMessage(payload, "Pro checkout is unavailable.", ["error", "message"]));
       }
       const outcome = monitoringCheckoutOutcome(payload);
       setMonitoringCheckoutStatus(outcome.status === "redirecting" ? "success" : outcome.status);
@@ -162,13 +162,11 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
           <section className="app-card" aria-labelledby="plan-title">
             <div className="app-card-head">
               <h2 id="plan-title">Your plan</h2>
-              <Badge tone={monitoringActive ? "good" : "info"}>
-                {monitoringActive ? "Proof Monitoring" : "Free beta"}
-              </Badge>
+              <Badge tone={monitoringActive ? "good" : "info"}>{monitoringActive ? "Pro" : "Free beta"}</Badge>
             </div>
             <p className="app-card-text">
               {monitoringActive
-                ? "Proof Monitoring is on. Your verified sites are rerun every week."
+                ? "Pro is on. Your verified sites are rerun every week."
                 : "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack."}
             </p>
             {monitoring.checkoutReady && !monitoringActive && (
@@ -179,7 +177,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
                   onClick={startMonitoringCheckout}
                   type="button"
                 >
-                  {monitoringCheckoutStatus === "submitting" ? "Opening checkout…" : "Start Proof Monitoring"}
+                  {monitoringCheckoutStatus === "submitting" ? "Opening checkout…" : "Get Pro"}
                 </button>
                 <StatusMessage tone={monitoringCheckoutStatus}>{monitoringCheckoutMessage}</StatusMessage>
                 <p className="app-footnote">{monitoring.message || monitoringOffer.description}</p>

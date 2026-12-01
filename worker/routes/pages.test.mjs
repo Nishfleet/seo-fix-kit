@@ -240,7 +240,7 @@ test("public proof pages expose methodology and pricing without overclaims", () 
   assert.match(packages, /Dodo Payments handles checkout as merchant of record/);
   assert.doesNotMatch(packages, /free during the beta/i, "teaser mode never calls the audit free during the beta");
   assert.doesNotMatch(packages, /Most popular/);
-  for (const plan of ["Free audit", "Fix Pack", "Proof Monitoring", "Agency Workspace"]) {
+  for (const plan of ["Free audit", "Fix Pack", "Pro", "Agency Workspace"]) {
     const card = (packages.match(
       new RegExp(`<article class="plan[^"]*">[\\s\\S]*?<h2>${plan}</h2>[\\s\\S]*?</article>`)
     ) || [])[0];
@@ -322,8 +322,8 @@ test("machine-readable public surfaces list proof pages and limits", () => {
     );
   }
   assert.match(llms, /Does not provide live AI-engine visibility tracking/);
-  assert.match(llms, /Proof Monitoring checkout is config-gated/);
-  assert.match(llms, /Does not claim paid Proof Monitoring is active/);
+  assert.match(llms, /Pro checkout is config-gated/);
+  assert.match(llms, /Does not claim paid Pro is active/);
   assert.match(llms, /Repair Sprint checkout is config-gated/);
   assert.match(llms, /Does not claim Repair Sprint checkout is active/);
   assert.match(llms, /Does not auto-publish growth content/);

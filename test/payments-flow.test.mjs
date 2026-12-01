@@ -650,7 +650,7 @@ test("billing summary lists the owner's paid Fix Pack", async () => {
   assert.equal(anonymous.status, 401);
 });
 
-test("Proof Monitoring: checkout, activation once, cancellation, and billing summary", async () => {
+test("Pro: checkout, activation once, cancellation, and billing summary", async () => {
   const world = createWorld();
   const token = await arrangeOwnerSession(world.db);
   arrangeVerifiedSite(world.db);
@@ -759,7 +759,7 @@ test("subscription webhook for a different product grants nothing", async () => 
   assert.equal(world.db.rows("SELECT id FROM offer_entitlements WHERE revoked_at IS NULL").length, 0);
 });
 
-test("Proof Monitoring checkout requires a verified site", async () => {
+test("Pro checkout requires a verified site", async () => {
   const world = createWorld();
   const token = await arrangeOwnerSession(world.db);
 
@@ -774,7 +774,7 @@ test("Proof Monitoring checkout requires a verified site", async () => {
   assert.equal(dodoCheckoutCalls(calls).length, 0);
 });
 
-test("Proof Monitoring checkout fails closed without a Dodo call when the product id is missing", async () => {
+test("Pro checkout fails closed without a Dodo call when the product id is missing", async () => {
   const world = createWorld({ DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: undefined });
   const token = await arrangeOwnerSession(world.db);
   arrangeVerifiedSite(world.db);

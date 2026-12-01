@@ -110,13 +110,13 @@ test("Fix Pack checkout failures return a retryable error state", () => {
   );
 });
 
-test("Proof Monitoring checkout only enables when subscription checkout is ready", () => {
+test("Pro checkout only enables when subscription checkout is ready", () => {
   assert.equal(monitoringCheckoutDisabled({ checkoutReady: false, status: "idle" }), true);
   assert.equal(monitoringCheckoutDisabled({ checkoutReady: true, status: "idle" }), false);
   assert.equal(monitoringCheckoutDisabled({ checkoutReady: true, status: "submitting" }), true);
 });
 
-test("Proof Monitoring checkout outcome redirects only when a safe URL exists", () => {
+test("Pro checkout outcome redirects only when a safe URL exists", () => {
   const checkout = monitoringCheckoutOutcome({
     ok: true,
     mode: "checkout",
@@ -145,7 +145,7 @@ test("Proof Monitoring checkout outcome redirects only when a safe URL exists", 
   const unavailable = monitoringCheckoutOutcome({
     ok: false,
     checkoutAvailable: false,
-    message: "Proof Monitoring checkout is paused."
+    message: "Pro checkout is paused."
   });
   assert.equal(unavailable.status, "unavailable");
   assert.equal(unavailable.checkoutUrl, "");
@@ -155,7 +155,7 @@ test("Proof Monitoring checkout outcome redirects only when a safe URL exists", 
   assert.equal(thrown.message, "Dodo monitoring checkout failed.");
 });
 
-test("Repair Sprint checkout failures speak as Repair Sprint, not Proof Monitoring", () => {
+test("Repair Sprint checkout failures speak as Repair Sprint, not Pro", () => {
   const unavailable = monitoringCheckoutOutcome(
     { ok: false, checkoutAvailable: false },
     { offerName: "Repair Sprint" }
@@ -168,9 +168,9 @@ test("Repair Sprint checkout failures speak as Repair Sprint, not Proof Monitori
 
   assert.equal(
     monitoringCheckoutOutcome({ ok: false, checkoutAvailable: false }).message,
-    "Proof Monitoring checkout is unavailable."
+    "Pro checkout is unavailable."
   );
-  assert.equal(monitoringCheckoutErrorOutcome(new Error("")).message, "Proof Monitoring checkout is unavailable.");
+  assert.equal(monitoringCheckoutErrorOutcome(new Error("")).message, "Pro checkout is unavailable.");
 });
 
 test("Dodo checkout URL helper accepts only HTTPS provider URLs", () => {

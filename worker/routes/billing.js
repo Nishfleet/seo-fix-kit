@@ -101,7 +101,7 @@ const FIX_PACK_OFFER = {
 };
 
 const MONITORING_OFFER = {
-  name: "Proof Monitoring",
+  name: "Pro",
   productKey: "seofixkit_proof_monitoring",
   offerKey: OFFER_KEYS.MONITORING,
   description: "Weekly proof monitoring, report deltas, and change alerts for verified sites."
@@ -1253,14 +1253,14 @@ function billingSubscriptionState(monitoring = {}, config = {}) {
   if (monitoring.status === "active") {
     return {
       status: "active",
-      label: "Proof Monitoring active",
+      label: "Pro active",
       message: "Weekly monitoring is on for this workspace."
     };
   }
   if (config.checkoutReady) {
     return {
       status: "available",
-      label: "Proof Monitoring available",
+      label: "Pro available",
       message:
         "Paid monitoring is available for verified sites. It starts once Dodo Payments confirms your subscription."
     };

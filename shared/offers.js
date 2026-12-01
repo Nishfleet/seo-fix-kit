@@ -55,7 +55,7 @@ const OFFER_CATALOG = [
   },
   {
     key: OFFER_KEYS.MONITORING,
-    name: "Proof Monitoring",
+    name: "Pro",
     type: "subscription",
     stage: "beta_gated",
     statusLabel: "Config gated",
