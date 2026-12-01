@@ -234,6 +234,31 @@ function seedEverything(world) {
     created_at: NOW,
     updated_at: NOW
   });
+  db.insert("ai_visibility_sites", {
+    id: "aiv-site-leaver",
+    owner_email: e,
+    target_host: host,
+    brand_json: JSON.stringify({ name: "Leaver" }),
+    next_run_at: LATER,
+    created_at: NOW,
+    updated_at: NOW
+  });
+  db.insert("ai_visibility_runs", {
+    id: "aiv-run-leaver",
+    site_id: "aiv-site-leaver",
+    owner_email: e,
+    plan_json: "{}",
+    total: 1,
+    started_at: NOW
+  });
+  db.insert("ai_visibility_samples", {
+    run_id: "aiv-run-leaver",
+    item_index: 0,
+    site_id: "aiv-site-leaver",
+    provider: "openai",
+    prompt: `Is ${host} any good?`,
+    created_at: NOW
+  });
   db.insert("audit_jobs", {
     id: "11111111-1111-4111-8111-111111111111",
     owner_email: e,

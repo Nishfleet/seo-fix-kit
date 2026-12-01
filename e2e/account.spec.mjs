@@ -1,6 +1,6 @@
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
-const SECTIONS = ["Overview", "Reports", "Sites", "Alerts & API", "Billing"];
+const SECTIONS = ["Overview", "Reports", "Sites", "AI visibility", "Alerts & API", "Billing"];
 
 async function openAppNav(page, isMobile) {
   const nav = page.getByRole("navigation", { name: "App" });
@@ -538,4 +538,45 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await page.goto("/beta/sites");
   await card.getByRole("button", { name: "Disconnect and revoke access" }).click();
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
+});
+
+test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "ai-visibility");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  await page.goto("/beta/ai-visibility");
+  await expect(page.getByRole("heading", { name: "See what AI answers say about you" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("ai-visibility-locked.png"), fullPage: true });
+
+  await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email } });
+  await page.reload();
+  await page.getByLabel("Your site").fill("acme-widgets.example");
+  await page.getByLabel(/Competitors/).fill("globex.com, initech.io");
+  await page.getByRole("button", { name: "Start tracking" }).click();
+  const card = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
+  await expect(card.getByText("First check starts within 15 minutes.")).toBeVisible();
+
+  for (let tick = 0; tick < 4; tick += 1) await request.post("/__e2e/ai-visibility/tick");
+  await page.reload();
+  await expect(card.getByText("Answers that name you")).toBeVisible();
+  await expect(card.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
+  await expect(card.getByText(/Get covered on g2\.com/)).toBeVisible();
+  await card.getByRole("button", { name: "Show every question and answer" }).click();
+  await expect(card.getByRole("table", { name: "Each question, per engine" })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath(`ai-visibility-${isMobile ? "phone" : "desktop"}.png`),
+    fullPage: true
+  });
+
+  await expect(card.getByRole("button", { name: "Checked today" })).toBeDisabled();
 });

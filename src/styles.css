@@ -5462,3 +5462,146 @@ a.app-table-row:hover {
   padding: 0;
   text-decoration: underline;
 }
+
+.aiv-engines {
+  margin: 0 0 16px;
+}
+
+.aiv-form {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+}
+
+.aiv-form label {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aiv-form button {
+  justify-self: start;
+  margin-top: 8px;
+}
+
+.aiv-host {
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.aiv-metrics {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0;
+}
+
+.aiv-metrics strong,
+.aiv-metrics span {
+  display: block;
+}
+
+.aiv-metrics strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aiv-metrics span,
+.aiv-sov li > span:last-child,
+.aiv-sources span,
+.aiv-grid small {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.aiv-sov {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.aiv-sov li {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(80px, 160px) minmax(0, 1fr) auto;
+}
+
+.aiv-sov li[data-brand] {
+  font-weight: 650;
+}
+
+.aiv-bar {
+  background: rgba(251, 248, 239, 0.08);
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+}
+
+.aiv-bar span {
+  background: var(--ink-soft);
+  display: block;
+  height: 100%;
+}
+
+.aiv-sov li[data-brand] .aiv-bar span {
+  background: var(--accent);
+}
+
+.aiv-recs ol {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.aiv-recs p,
+.aiv-answer p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 2px 0 0;
+}
+
+.aiv-table-wrap {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
+.aiv-grid th[scope="row"] {
+  max-width: 280px;
+  white-space: normal;
+}
+
+.aiv-grid td small {
+  display: block;
+  margin-top: 4px;
+  white-space: normal;
+}
+
+.aiv-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  list-style: none;
+  padding: 0;
+}
+
+.aiv-answer summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+@media (max-width: 640px) {
+  .aiv-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aiv-sov li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

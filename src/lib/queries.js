@@ -29,5 +29,7 @@ export const queryKeys = {
   googleProperties: ["google", "properties"],
   fixPullRequests: (id) => ["report", id, "github-pr"],
   github: ["github"],
-  cmsFixes: (id) => ["report", id, "cms-fixes"]
+  cmsFixes: (id) => ["report", id, "cms-fixes"],
+  aiVisibility: ["ai-visibility"],
+  aiVisibilitySite: (id) => ["ai-visibility", id]
 };

@@ -1,0 +1,211 @@
+import { cleanText } from "../../shared/text.js";
+import { AI_VISIBILITY_LIMITS } from "../../shared/ai-visibility.js";
+
+const TIMEOUT_MS = 60_000;
+const SYSTEM_HINT =
+  "Answer the question the way you would for a buyer researching options. Name specific companies or products where relevant and cite your sources.";
+
+export const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini"];
+
+/** @typedef {{ text: string, citations: { url: string, title: string }[] }} EngineAnswer */
+/** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
+
+class EngineError extends Error {
+  constructor(message, status = 0) {
+    super(message);
+    this.name = "EngineError";
+    this.status = status;
+  }
+}
+
+async function postJson(fetcher, url, headers, body) {
+  const response = await fetcher(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) {
+    const detail = cleanText(payload?.error?.message || payload?.status_message || "", 160);
+    throw new EngineError(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`, response.status);
+  }
+  return payload;
+}
+
+function citation(url, title = "") {
+  const clean = cleanText(url, 500);
+  return /^https?:\/\//i.test(clean) ? { url: clean, title: cleanText(title, 160) } : null;
+}
+
+function uniqueCitations(list) {
+  const seen = new Set();
+  return list
+    .filter((item) => item && !seen.has(item.url) && seen.add(item.url))
+    .slice(0, AI_VISIBILITY_LIMITS.citations);
+}
+
+export function parseOpenAi(payload) {
+  const parts = [];
+  const citations = [];
+  for (const item of payload?.output || []) {
+    if (item?.type !== "message") continue;
+    for (const content of item.content || []) {
+      if (content?.type !== "output_text") continue;
+      parts.push(String(content.text || ""));
+      for (const note of content.annotations || []) {
+        if (note?.type === "url_citation") citations.push(citation(note.url, note.title));
+      }
+    }
+  }
+  return { text: parts.join("\n"), citations: uniqueCitations(citations) };
+}
+
+export function parseAnthropic(payload) {
+  const parts = [];
+  const citations = [];
+  for (const block of payload?.content || []) {
+    if (block?.type === "text") {
+      parts.push(String(block.text || ""));
+      for (const note of block.citations || []) citations.push(citation(note.url, note.title));
+    }
+  }
+  return { text: parts.join(""), citations: uniqueCitations(citations) };
+}
+
+export function parsePerplexity(payload) {
+  const text = String(payload?.choices?.[0]?.message?.content || "");
+  const results = (payload?.search_results || []).map((row) => citation(row?.url, row?.title));
+  const urls = (payload?.citations || []).map((url) => citation(url));
+  return { text, citations: uniqueCitations([...results, ...urls]) };
+}
+
+export function parseGemini(payload) {
+  const candidate = payload?.candidates?.[0];
+  const text = (candidate?.content?.parts || []).map((part) => String(part?.text || "")).join("");
+  const citations = (candidate?.groundingMetadata?.groundingChunks || []).map((chunk) =>
+    citation(chunk?.web?.uri, chunk?.web?.title)
+  );
+  return { text, citations: uniqueCitations(citations) };
+}
+
+const ENGINES = {
+  openai: {
+    keys: ["AI_VISIBILITY_OPENAI_API_KEY"],
+    modelVar: "AI_VISIBILITY_OPENAI_MODEL",
+    defaultModel: "gpt-5-mini",
+    async ask(env, model, prompt, fetcher) {
+      const payload = await postJson(
+        fetcher,
+        "https://api.openai.com/v1/responses",
+        { authorization: `Bearer ${env.AI_VISIBILITY_OPENAI_API_KEY}` },
+        { model, instructions: SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }], store: false }
+      );
+      return parseOpenAi(payload);
+    }
+  },
+  anthropic: {
+    keys: ["AI_VISIBILITY_ANTHROPIC_API_KEY"],
+    modelVar: "AI_VISIBILITY_ANTHROPIC_MODEL",
+    defaultModel: "claude-opus-5-5",
+    async ask(env, model, prompt, fetcher) {
+      const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
+      const payload = await postJson(
+        fetcher,
+        "https://api.anthropic.com/v1/messages",
+        {
+          "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01",
+          ...(fallbacks ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
+        },
+        {
+          model,
+          max_tokens: 4096,
+          system: SYSTEM_HINT,
+          ...(/^claude-haiku-4/.test(model) ? {} : { output_config: { effort: "low" } }),
+          ...(fallbacks ? { fallbacks: "default" } : {}),
+          tools: [
+            {
+              type: /^claude-haiku/.test(model) ? "web_search_20250305" : "web_search_20260209",
+              name: "web_search",
+              max_uses: 3
+            }
+          ],
+          messages: [{ role: "user", content: prompt }]
+        }
+      );
+      if (payload.stop_reason === "refusal") throw new EngineError("The model declined to answer.");
+      return parseAnthropic(payload);
+    }
+  },
+  perplexity: {
+    keys: ["AI_VISIBILITY_PERPLEXITY_API_KEY"],
+    modelVar: "AI_VISIBILITY_PERPLEXITY_MODEL",
+    defaultModel: "sonar",
+    async ask(env, model, prompt, fetcher) {
+      const payload = await postJson(
+        fetcher,
+        "https://api.perplexity.ai/chat/completions",
+        { authorization: `Bearer ${env.AI_VISIBILITY_PERPLEXITY_API_KEY}` },
+        {
+          model,
+          messages: [
+            { role: "system", content: SYSTEM_HINT },
+            { role: "user", content: prompt }
+          ]
+        }
+      );
+      return parsePerplexity(payload);
+    }
+  },
+  gemini: {
+    keys: ["AI_VISIBILITY_GEMINI_API_KEY"],
+    modelVar: "AI_VISIBILITY_GEMINI_MODEL",
+    defaultModel: "gemini-2.5-flash",
+    async ask(env, model, prompt, fetcher) {
+      const payload = await postJson(
+        fetcher,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { "x-goog-api-key": env.AI_VISIBILITY_GEMINI_API_KEY },
+        {
+          systemInstruction: { parts: [{ text: SYSTEM_HINT }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }]
+        }
+      );
+      return parseGemini(payload);
+    }
+  }
+};
+
+function engineOn(env, key) {
+  return ENGINES[key].keys.every((name) => String(env?.[name] || "").trim());
+}
+
+export function configuredEngines(env) {
+  return ENGINE_KEYS.filter((key) => engineOn(env, key)).map((key) => ({
+    key,
+    model: cleanText(env?.[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
+  }));
+}
+
+export function engineStatus(env) {
+  return ENGINE_KEYS.map((key) => ({
+    key,
+    on: engineOn(env, key),
+    secrets: ENGINES[key].keys,
+    model: cleanText(env?.[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
+  }));
+}
+
+export function askEngine(env, engine, prompt, fetcher = vendorFetch) {
+  const definition = ENGINES[engine.key];
+  if (!definition) return Promise.reject(new EngineError(`Unknown engine ${engine.key}`));
+  return definition.ask(env, engine.model, prompt, fetcher);
+}
+
+/** @type {Fetcher} */
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts above, never a user-supplied URL
+  return fetch(input, init);
+}
