@@ -1,3 +1,4 @@
+import { stripRawTextBlocks } from "./html.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 
 const MAX_CITATION_ROWS = 30;
@@ -667,9 +668,7 @@ function normalizeSearchText(value = "") {
 }
 
 function stripTags(value = "") {
-  return String(value)
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, " ")
+  return stripRawTextBlocks(String(value), ["script", "style"], " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .slice(0, MAX_CITATION_TEXT_BYTES);

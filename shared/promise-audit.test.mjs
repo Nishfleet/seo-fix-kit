@@ -878,7 +878,9 @@ test("README site-claim promise matches verified-host flow and apex/www folding"
     async (url) =>
       String(url) === "https://example.com/.well-known/seofixkit.txt"
         ? new Response(fileText, { status: 200 })
-        : new Response("", { status: 404 }),
+        : String(url).includes("cloudflare-dns.com")
+          ? Response.json({ Answer: [] })
+          : new Response("", { status: 404 }),
     () => beta.call("/api/sites/verify", { method: "POST", body: { host: "example.com" } })
   );
   assert.equal((await fileVerify.json()).verified, true, "HTTPS file verification verifies the claim");
