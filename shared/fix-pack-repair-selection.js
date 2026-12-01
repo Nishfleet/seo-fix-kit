@@ -1,4 +1,5 @@
 import { cleanQueueStatus } from "./repair-queue.js";
+import { cleanText } from "./text.js";
 
 function selectFixPackRepair(items = [], body = {}) {
   const activeItems = items.filter((item) => item.id && !["fixed", "ignored"].includes(cleanQueueStatus(item.status)));
@@ -40,14 +41,6 @@ function selectFixPackRepair(items = [], body = {}) {
     },
     conflict: false
   };
-}
-
-function cleanText(input, maxLength) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
 }
 
 export { selectFixPackRepair };

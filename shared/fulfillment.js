@@ -1,6 +1,7 @@
 import { emailButton } from "./email-layout.js";
 import { escapeHtml } from "./html.js";
 import { OFFER_KEYS } from "./offers.js";
+import { hostname } from "./url.js";
 
 export const FIX_REQUEST_STATUSES = new Set([
   "new",
@@ -133,7 +134,7 @@ const FIX_PACK_SCOPE =
 export function buildPaymentNotificationEmail({ appOrigin, fixRequest, report, payment, offerKey, recipientType }) {
   const offer = paymentNotificationOffer(offerKey);
   const reportUrl = `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
-  const target = fixRequest.target_host || safeHost(fixRequest.target_url);
+  const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
   const subject =
     recipientType === "admin" ? `Paid: ${offer.name} for ${target}` : `Payment received: ${offer.name} for ${target}`;
   const amount = payment?.amount && payment?.currency ? formatMoneyMinorUnits(payment.currency, payment.amount) : "";
@@ -212,7 +213,7 @@ export function buildStatusNotificationEmail({
   const finalReportUrl = fixRequest.final_report_id
     ? `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.final_report_id)}`
     : "";
-  const target = fixRequest.target_host || safeHost(fixRequest.target_url);
+  const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
   const customerNote = cleanEmailLine(fixRequest.customer_note || "");
   const subject =
     normalizedStatus === "delivered"
@@ -344,14 +345,6 @@ export function normalizeEmail(input) {
   if (email.length > 254) return "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "";
   return email;
-}
-
-function safeHost(value) {
-  try {
-    return new URL(value).hostname;
-  } catch {
-    return "site";
-  }
 }
 
 function senderEmail(value) {

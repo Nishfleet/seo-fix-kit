@@ -1,3 +1,6 @@
+import { positiveNumber } from "./text.js";
+import { parseUrl, safeOrigin } from "./url.js";
+
 const MAX_RESOURCE_ROWS = 50;
 const SLOW_RESOURCE_MS = 1000;
 const HEAVY_RESOURCE_BYTES = 250 * 1024;
@@ -202,7 +205,7 @@ export function formatWaterfallBytes(bytes = 0) {
 function normalizeResource(resource = {}, pageOrigin = "") {
   const name = String(resource.name || resource.url || "").trim();
   if (!name) return null;
-  const url = safeUrl(name);
+  const url = parseUrl(name);
   const host = url?.hostname || "";
   const type = classifyResource(resource.initiatorType, url?.pathname || name);
   const sizeBytes =
@@ -382,27 +385,6 @@ function resourceLabelFromUrl(url, fallback = "") {
   if (!url) return fallback.slice(0, 120);
   const path = url.pathname.split("/").filter(Boolean).pop() || url.hostname;
   return path.slice(0, 120);
-}
-
-function safeUrl(value) {
-  try {
-    return new URL(value);
-  } catch {
-    return null;
-  }
-}
-
-function safeOrigin(value) {
-  try {
-    return new URL(value).origin;
-  } catch {
-    return "";
-  }
-}
-
-function positiveNumber(value) {
-  const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
 function rounded(value) {

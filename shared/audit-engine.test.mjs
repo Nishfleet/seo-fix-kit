@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  createAuditEngine,
+  createAuditEngine as createSystemClockAuditEngine,
   isSameOriginInfraFailure,
   isThrottledResource,
   normalizeUrl,
@@ -15,6 +15,10 @@ import { buildCrawlInventory } from "./crawl-inventory.js";
 import { buildLocalSeoAudit } from "./local-seo-audit.js";
 import { buildResourceWaterfall, resourceWaterfallFindings } from "./resource-waterfall.js";
 import { fetchPublicUrl } from "./url-safety.js";
+import { createFakeClock } from "../test/support/fake-clock.mjs";
+
+const clock = createFakeClock();
+const createAuditEngine = (options) => createSystemClockAuditEngine({ clock, ...options });
 
 test("resource waterfall honors explicit non-blocking browser status", () => {
   const waterfall = buildResourceWaterfall({
@@ -854,11 +858,11 @@ function fakeBrowser(finalUrl, overrides = {}, hooks = {}) {
           const gotoCall = (hooks.gotoCalls || 0) + 1;
           hooks.gotoCalls = gotoCall;
           if (hooks.gotoTimeoutMs && gotoCall === 1) {
-            await new Promise((resolve) => setTimeout(resolve, hooks.gotoTimeoutMs));
+            await clock.sleep(hooks.gotoTimeoutMs);
             throw new Error(`Navigation timeout of ${hooks.gotoTimeoutMs} ms exceeded`);
           }
           if (hooks.gotoSettleMs && gotoCall === 1) {
-            await new Promise((resolve) => setTimeout(resolve, hooks.gotoSettleMs));
+            await clock.sleep(hooks.gotoSettleMs);
           }
           if (routeHandler) {
             for (const requestUrl of hooks.requestUrls || []) {
@@ -1449,7 +1453,7 @@ test("publicAuditUrlStatus keeps every audit target a public, dotted host", () =
 });
 
 test("never-idle fallback does not become a slow-load repair finding", async () => {
-  const hooks = { gotoTimeoutMs: 2600 };
+  const hooks = { gotoTimeoutMs: 4100 };
   const engine = createAuditEngine({
     launchBrowser: async () => fakeBrowser("https://public.example/", {}, hooks),
     fetchImpl: async () =>

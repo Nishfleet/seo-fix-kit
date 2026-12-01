@@ -1,6 +1,7 @@
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
+import { slug } from "./text.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -10,22 +11,13 @@ function hasFinding(report, pattern) {
   return (report.findings || []).some((finding) => pattern.test(finding.title || ""));
 }
 
-function slug(value, fallback = "page") {
-  const cleaned = String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  return cleaned || fallback;
-}
-
 function pageSlug(url, origin) {
   try {
     const parsed = new URL(url);
     if (origin && parsed.origin === origin && parsed.pathname === "/" && !parsed.search) return "home";
-    return slug(`${parsed.pathname}${parsed.search}`, "home");
+    return slug(`${parsed.pathname}${parsed.search}`, "home", 60);
   } catch {
-    return slug(url);
+    return slug(url, "page", 60);
   }
 }
 
@@ -298,5 +290,5 @@ function reportHostname(report) {
 }
 
 export function fixKitFilename(report = {}) {
-  return `seo-fix-kit-${slug(reportHostname(report), "site")}.zip`;
+  return `seo-fix-kit-${slug(reportHostname(report), "site", 60)}.zip`;
 }

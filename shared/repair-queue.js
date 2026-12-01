@@ -1,4 +1,5 @@
 import { issuePatternKey } from "./audit-engine.js";
+import { cleanText, severityRank, slug } from "./text.js";
 
 const QUEUE_STATUSES = new Set([
   "open",
@@ -300,7 +301,7 @@ function repairPlanKey(item = {}) {
 }
 
 function fallbackIssueId(item = {}, index = 0, prefix = "issue") {
-  return `${prefix}-${index + 1}-${slug(issuePatternKey(item.title || item.fix || "repair"))}`.slice(0, 120);
+  return `${prefix}-${index + 1}-${slug(issuePatternKey(item.title || item.fix || "repair"), "repair")}`.slice(0, 120);
 }
 
 function groupActionsByIssue(rows = []) {
@@ -389,30 +390,8 @@ function cleanSeverity(value) {
   return ["critical", "warning", "notice", "good"].includes(severity) ? severity : "notice";
 }
 
-function cleanText(input, maxLength) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
-}
-
 function cleanId(input) {
   return cleanText(input, 160).replace(/[^a-z0-9._:-]/gi, "-");
-}
-
-function slug(input) {
-  return (
-    String(input || "repair")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || "repair"
-  );
-}
-
-function severityRank(severity) {
-  return { critical: 0, warning: 1, notice: 2, good: 3 }[severity] ?? 4;
 }
 
 export {

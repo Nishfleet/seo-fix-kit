@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
-import { after, before, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { auditUrl } from "../server/audit/engine.js";
 
 const LISTENER_HOST = "127.0.0.1";
@@ -677,37 +677,39 @@ const FIXTURES = [
   }
 ];
 
-for (const fixture of FIXTURES) {
-  const options = { todo: fixture.knownBug || undefined };
+describe("benchmark fixtures", { concurrency: true }, () => {
+  for (const fixture of FIXTURES) {
+    const options = { todo: fixture.knownBug || undefined };
 
-  test(`benchmark fixture: ${fixture.name}`, options, async () => {
-    const allowedAddresses = fixture.allowedAddresses(running[fixture.site].origin);
-    const report = await auditFixture(fixture);
-    assert.ok(report && Array.isArray(report.findings), "the check returned a report with findings");
+    test(`benchmark fixture: ${fixture.name}`, options, async () => {
+      const allowedAddresses = fixture.allowedAddresses(running[fixture.site].origin);
+      const report = await auditFixture(fixture);
+      assert.ok(report && Array.isArray(report.findings), "the check returned a report with findings");
 
-    for (const fault of fixture.faults) {
-      assertFaultReported(report, fault);
-    }
-    for (const fault of fixture.repairPlanFaults || []) {
-      assertRepairPlanReported(report, fault.title, fault.describe);
-    }
-    assertNonFaultsQuiet(report, fixture);
-    assertSuggestionHygiene(report, fixture, allowedAddresses);
+      for (const fault of fixture.faults) {
+        assertFaultReported(report, fault);
+      }
+      for (const fault of fixture.repairPlanFaults || []) {
+        assertRepairPlanReported(report, fault.title, fault.describe);
+      }
+      assertNonFaultsQuiet(report, fixture);
+      assertSuggestionHygiene(report, fixture, allowedAddresses);
 
-    if (fixture.expectNoIssues) {
-      const issues = reportIssues(report);
-      assert.deepEqual(
-        issues.map((finding) => finding.title),
-        [],
-        `a page marked expectNoIssues must get no findings; the check reported: ${issues
-          .map((f) => f.title)
-          .join(" | ")}`
-      );
-      assert.deepEqual(
-        (report.repairPlan || []).map((item) => item.title || ""),
-        [],
-        "a page marked expectNoIssues must get no repair suggestions"
-      );
-    }
-  });
-}
+      if (fixture.expectNoIssues) {
+        const issues = reportIssues(report);
+        assert.deepEqual(
+          issues.map((finding) => finding.title),
+          [],
+          `a page marked expectNoIssues must get no findings; the check reported: ${issues
+            .map((f) => f.title)
+            .join(" | ")}`
+        );
+        assert.deepEqual(
+          (report.repairPlan || []).map((item) => item.title || ""),
+          [],
+          "a page marked expectNoIssues must get no repair suggestions"
+        );
+      }
+    });
+  }
+});
