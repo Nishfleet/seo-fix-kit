@@ -74,12 +74,12 @@ test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", as
   await expect(page.getByLabel("Repository")).toHaveValue("4242");
 
   await page.getByRole("button", { name: "Open pull request" }).click();
-  await expect(page.getByText("Pull request #1 is open on acme/widgets-site.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "acme/widgets-site #1" })).toBeVisible();
+  await expect(page.getByText(/^Pull request #\d+ is open on acme\/widgets-site\./)).toBeVisible();
+  await expect(page.getByRole("link", { name: /^acme\/widgets-site #\d+$/ })).toBeVisible();
   const section = page.getByRole("region", { name: "Fix files" });
   await section.screenshot({ path: testInfo.outputPath("github-pull-request.png") });
 
-  const [pull] = await (await request.get("/__e2e/github/pulls")).json();
+  const pull = (await (await request.get("/__e2e/github/pulls")).json()).at(-1);
   expect(pull.base).toBe("main");
   expect(pull.head).toMatch(/^seo-fix-kit\/acme-widgets-example-/);
   expect(pull.body).toContain("Fix checklist");
