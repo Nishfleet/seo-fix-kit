@@ -60,6 +60,18 @@ async function requestIpHash(request) {
   return (await sha256Hex(ip)).slice(0, 32);
 }
 
+/** @param {unknown} host
+ * @returns {Promise<string>}
+ */
+async function quotaTargetKey(host) {
+  const normalized = String(host || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.+$/, "");
+  return (await sha256Hex(normalized)).slice(0, 32);
+}
+
 /** @param {unknown} value
  * @returns {Promise<string>}
  */
@@ -119,6 +131,7 @@ export {
   checkQuotaSet,
   constantTimeEqual,
   csvCell,
+  quotaTargetKey,
   hmacSha256Hex,
   randomToken,
   requestIpHash,

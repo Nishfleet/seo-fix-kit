@@ -1,3 +1,6 @@
+import { cleanText } from "./text.js";
+import { pathLabel } from "./url.js";
+
 const MAX_CONTENT_PAIR_CHECKS = 250;
 const DUPLICATE_CONTENT_THRESHOLD = 0.82;
 const DEEP_PAGE_THRESHOLD = 3;
@@ -496,15 +499,6 @@ function canonicalKey(value = "") {
   }
 }
 
-function pathLabel(value = "") {
-  try {
-    const url = new URL(value);
-    return url.pathname === "/" ? "home" : url.pathname;
-  } catch {
-    return value || "page";
-  }
-}
-
 function normalizeText(value = "") {
   return String(value || "")
     .toLowerCase()
@@ -512,13 +506,6 @@ function normalizeText(value = "") {
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function cleanText(value = "", maxLength = 500) {
-  return String(value || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
 }
 
 function jaccard(left = new Set(), right = new Set()) {

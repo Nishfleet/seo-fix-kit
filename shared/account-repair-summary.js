@@ -1,3 +1,5 @@
+import { hostname } from "./url.js";
+
 function repairAccountSummaryFromItems(contexts = [], schedules = []) {
   const monitoredReportIds = new Set((schedules || []).map((schedule) => schedule.lastReportId).filter(Boolean));
   const queueItems = [];
@@ -71,7 +73,7 @@ function accountRepairItemResponse(item = {}, report = {}) {
     kind: "repair_queue",
     reportId: report.id,
     reportPath: report.reportPath,
-    targetHost: report.targetHost || safeHostname(report.url),
+    targetHost: report.targetHost || hostname(report.url),
     issueId: item.issueId,
     title: item.title,
     severity: item.severity,
@@ -146,7 +148,7 @@ function monitorRegressionItem(report = {}, response = {}, monitoredReportIds = 
   if (newIssues <= 0 && criticalDelta <= 0 && warningDelta <= 0) return null;
   const issue = (delta.newIssues || [])[0] || (delta.persistentIssues || [])[0] || {};
   const severity = issue.severity || (criticalDelta > 0 ? "critical" : "warning");
-  const targetHost = response.targetHost || safeHostname(response.url);
+  const targetHost = response.targetHost || hostname(response.url);
   return {
     id: `monitor-regression:${reportId}`,
     kind: "monitor_regression",
@@ -200,14 +202,6 @@ function isActionableRepairItem(item = {}) {
 
 function severityRank(severity) {
   return { critical: 0, warning: 1, notice: 2 }[severity] ?? 3;
-}
-
-function safeHostname(value) {
-  try {
-    return new URL(value).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
 }
 
 export { repairAccountSummaryFromItems };

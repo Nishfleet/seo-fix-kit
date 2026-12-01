@@ -1,16 +1,5 @@
 import { z } from "zod";
-
-/** @param {unknown} input
- * @param {number} maxLength
- * @returns {string}
- */
-function cleanText(input, maxLength) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
-}
+import { cleanText } from "../../shared/text.js";
 
 /** @param {number} maxLength
  * @returns {import("zod").ZodType<string>}

@@ -391,3 +391,38 @@ test("an owner deletes their account from Billing and their reports go with it",
   await page.goto("/beta/reports");
   await expect(page.getByText("No reports yet.")).toBeVisible();
 });
+
+test("a report owner uploads a server log and sees what Googlebot crawled", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "logs");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: /Pages/ }).click();
+  const panel = page.getByRole("region", { name: "See what Googlebot and AI crawlers actually request" });
+  const googlebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+  const log = [
+    `66.249.66.1 - - [20/Nov/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 512 "-" "${googlebot}"`,
+    `66.249.66.1 - - [21/Nov/2026:10:00:00 +0000] "GET /old-page HTTP/1.1" 404 128 "-" "${googlebot}"`,
+    `203.0.113.9 - - [22/Nov/2026:10:00:00 +0000] "GET /pricing HTTP/1.1" 200 512 "-" "${googlebot}"`,
+    `198.51.100.4 - - [28/Nov/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 512 "-" "Mozilla/5.0 Safari"`
+  ].join("\n");
+  await panel.getByLabel("Upload an access log").setInputFiles({
+    name: "access.log",
+    mimeType: "text/plain",
+    buffer: Buffer.from(log)
+  });
+
+  await expect(panel.getByText("Googlebot gets errors on URLs it crawls")).toBeVisible();
+  await expect(panel.getByText("Googlebot did not crawl pages from your audit")).toBeVisible();
+  await expect(panel.getByText("Fake Googlebot traffic")).toBeVisible();
+  const row = panel.getByRole("table", { name: "Crawlers in this log" }).getByRole("row", { name: /Googlebot/ });
+  await expect(row.getByRole("cell").first()).toHaveText("2");
+  await expect(row.getByRole("cell").last()).toHaveText("1");
+  await panel.screenshot({ path: testInfo.outputPath("log-analysis.png") });
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
-import { after, before, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { auditUrl } from "../server/audit/engine.js";
 
 const LISTENER_HOST = "127.0.0.1";
@@ -492,6 +492,7 @@ const FIXTURES = [
       /^Missing or weak title on/,
       /^Missing H1 on/,
       /^No rendered internal links on/,
+      /^Title and H1 name different topics on/,
       /^Robots.txt not found$/,
       /^Sitemap not found$/
     ],
@@ -518,9 +519,7 @@ const FIXTURES = [
       /^Sitemap not found$/,
       /^Robots.txt does not list your sitemap$/
     ],
-    allowedAddresses: (origin) => [`${origin}/trailing-slash/`, `${origin}/sitemap.xml`],
-    knownBug:
-      "expected failure today, known check bug (#407-#409, the 2026-11-12 free-check comparison): the crawl queue rewrites /trailing-slash/ to the non-slash twin before auditing, so the suggested canonical tag names a wrong address that was never the one checked"
+    allowedAddresses: (origin) => [`${origin}/trailing-slash/`, `${origin}/sitemap.xml`]
   },
   {
     name: "inline-script-data",
@@ -598,8 +597,7 @@ const FIXTURES = [
       `${origin}/store`,
       `${origin}/sitemap.xml`
     ],
-    knownBug:
-      "expected failure today, known check bug (#407-#409, the 2026-11-12 free-check comparison): on the benchmark's second site any made-up address answered 200 and the check reported nothing, so a soft-404 address is indistinguishable from a real page"
+    knownBug: null
   },
   {
     name: "redirecting-internal-link",
@@ -677,37 +675,39 @@ const FIXTURES = [
   }
 ];
 
-for (const fixture of FIXTURES) {
-  const options = { todo: fixture.knownBug || undefined };
+describe("benchmark fixtures", { concurrency: true }, () => {
+  for (const fixture of FIXTURES) {
+    const options = { todo: fixture.knownBug || undefined };
 
-  test(`benchmark fixture: ${fixture.name}`, options, async () => {
-    const allowedAddresses = fixture.allowedAddresses(running[fixture.site].origin);
-    const report = await auditFixture(fixture);
-    assert.ok(report && Array.isArray(report.findings), "the check returned a report with findings");
+    test(`benchmark fixture: ${fixture.name}`, options, async () => {
+      const allowedAddresses = fixture.allowedAddresses(running[fixture.site].origin);
+      const report = await auditFixture(fixture);
+      assert.ok(report && Array.isArray(report.findings), "the check returned a report with findings");
 
-    for (const fault of fixture.faults) {
-      assertFaultReported(report, fault);
-    }
-    for (const fault of fixture.repairPlanFaults || []) {
-      assertRepairPlanReported(report, fault.title, fault.describe);
-    }
-    assertNonFaultsQuiet(report, fixture);
-    assertSuggestionHygiene(report, fixture, allowedAddresses);
+      for (const fault of fixture.faults) {
+        assertFaultReported(report, fault);
+      }
+      for (const fault of fixture.repairPlanFaults || []) {
+        assertRepairPlanReported(report, fault.title, fault.describe);
+      }
+      assertNonFaultsQuiet(report, fixture);
+      assertSuggestionHygiene(report, fixture, allowedAddresses);
 
-    if (fixture.expectNoIssues) {
-      const issues = reportIssues(report);
-      assert.deepEqual(
-        issues.map((finding) => finding.title),
-        [],
-        `a page marked expectNoIssues must get no findings; the check reported: ${issues
-          .map((f) => f.title)
-          .join(" | ")}`
-      );
-      assert.deepEqual(
-        (report.repairPlan || []).map((item) => item.title || ""),
-        [],
-        "a page marked expectNoIssues must get no repair suggestions"
-      );
-    }
-  });
-}
+      if (fixture.expectNoIssues) {
+        const issues = reportIssues(report);
+        assert.deepEqual(
+          issues.map((finding) => finding.title),
+          [],
+          `a page marked expectNoIssues must get no findings; the check reported: ${issues
+            .map((f) => f.title)
+            .join(" | ")}`
+        );
+        assert.deepEqual(
+          (report.repairPlan || []).map((item) => item.title || ""),
+          [],
+          "a page marked expectNoIssues must get no repair suggestions"
+        );
+      }
+    });
+  }
+});

@@ -1,10 +1,4 @@
-function hostOf(value = "") {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
+import { bareHost } from "./url.js";
 
 function pageKey(value = "") {
   try {
@@ -32,7 +26,7 @@ export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = 
   const bestPageByHost = new Map();
   const latestByHost = new Map();
   for (const [key, rows] of byPage) {
-    const host = hostOf(rows[0].url);
+    const host = bareHost(rows[0].url);
     const current = bestPageByHost.get(host);
     const latest = rows.reduce((max, row) => (row.createdAt > max ? row.createdAt : max), "");
     if (latest > (latestByHost.get(host) || "")) latestByHost.set(host, latest);
@@ -48,7 +42,7 @@ export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = 
   const nextCheckByHost = new Map();
   for (const schedule of schedules) {
     if (schedule.status && schedule.status !== "active") continue;
-    const host = hostOf(schedule.targetUrl || schedule.target_url);
+    const host = bareHost(schedule.targetUrl || schedule.target_url);
     const next = schedule.nextRunAt || schedule.next_run_at || "";
     if (host && next && (!nextCheckByHost.has(host) || next < nextCheckByHost.get(host))) {
       nextCheckByHost.set(host, next);

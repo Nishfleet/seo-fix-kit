@@ -1,12 +1,15 @@
 import { CRAWLRAVEN_ENTERPRISE_CRAWL_PAGES, CRAWLRAVEN_PUBLIC_CRAWL_PAGES } from "./crawl-depth.js";
 import { fetchPublicUrl } from "./url-safety.js";
+import { cleanText } from "./text.js";
+import { absoluteUrl, parseUrl, stripHash } from "./url.js";
+import { normalizeHttpUrl } from "./url-safety.js";
 
 const DEFAULT_MAX_SITEMAPS = 500;
 const FETCH_TIMEOUT_MS = 7000;
 const MAX_SITEMAP_BYTES = 5_000_000;
 
 export async function buildCrawlInventory(startUrl = "", options = {}) {
-  const start = safeUrl(startUrl);
+  const start = parseUrl(startUrl);
   if (!start) return skippedInventory("Invalid start URL.");
 
   const maxUrls = clampPositive(options.maxUrls || CRAWLRAVEN_PUBLIC_CRAWL_PAGES, CRAWLRAVEN_PUBLIC_CRAWL_PAGES);
@@ -236,28 +239,6 @@ function decodeXml(value = "") {
     .replace(/&amp;/g, "&");
 }
 
-function absoluteUrl(value = "", baseUrl = "") {
-  try {
-    return new URL(value, baseUrl).href;
-  } catch {
-    return "";
-  }
-}
-
-function normalizeHttpUrl(input = "") {
-  try {
-    const trimmed = String(input || "").trim();
-    if (!trimmed) return "";
-    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-    const url = new URL(withProtocol);
-    if (!["http:", "https:"].includes(url.protocol)) return "";
-    url.hash = "";
-    return url.href;
-  } catch {
-    return "";
-  }
-}
-
 function sameHost(left = "", right = "") {
   return normalizedHost(left) === normalizedHost(right);
 }
@@ -268,32 +249,6 @@ function normalizedHost(value = "") {
   } catch {
     return "";
   }
-}
-
-function stripHash(value = "") {
-  try {
-    const url = new URL(value);
-    url.hash = "";
-    return url.href.replace(/\/$/, url.pathname === "/" ? "/" : "");
-  } catch {
-    return String(value || "");
-  }
-}
-
-function safeUrl(value = "") {
-  try {
-    return new URL(value);
-  } catch {
-    return null;
-  }
-}
-
-function cleanText(input = "", max = 200) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
 }
 
 function clampPositive(value, max) {

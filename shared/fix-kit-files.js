@@ -1,6 +1,8 @@
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
+import { slug } from "./text.js";
+import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
@@ -9,27 +11,19 @@ function hasFinding(report, pattern) {
   return (report.findings || []).some((finding) => pattern.test(finding.title || ""));
 }
 
-function slug(value, fallback = "page") {
-  const cleaned = String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  return cleaned || fallback;
-}
-
 function pageSlug(url, origin) {
   try {
     const parsed = new URL(url);
     if (origin && parsed.origin === origin && parsed.pathname === "/" && !parsed.search) return "home";
-    return slug(`${parsed.pathname}${parsed.search}`, "home");
+    return slug(`${parsed.pathname}${parsed.search}`, "home", 60);
   } catch {
-    return slug(url);
+    return slug(url, "page", 60);
   }
 }
 
 function csvCell(value) {
-  const text = String(value ?? "").replace(/\r?\n/g, " ");
+  const raw = String(value ?? "").replace(/\r?\n/g, " ");
+  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -70,10 +64,48 @@ function indexablePages(report = {}) {
     (report.findings || []).filter((finding) => /noindex/i.test(finding.title || "")).map((finding) => finding.pageUrl)
   );
   return (report.pageSummaries || [])
+    .filter((page) => page.indexable !== false)
     .filter((page) => page.status >= 200 && page.status < 300)
     .filter((page) => !page.finalUrl || page.finalUrl === page.url)
     .filter((page) => !noindexed.has(page.url))
     .map((page) => page.url);
+}
+
+function pagesCsvRows(report = {}) {
+  const summaries = report.pageSummaries || [];
+  if (!summaries.length) return [];
+  return [
+    [
+      "URL",
+      "Final URL",
+      "Status",
+      "Indexable",
+      "Why not indexable",
+      "Internal link score",
+      "Inbound internal links",
+      "Title",
+      "H1",
+      "Words",
+      "Critical",
+      "Warnings",
+      "Notices"
+    ],
+    ...summaries.map((page) => [
+      page.url,
+      page.finalUrl || page.url,
+      page.status ?? "",
+      page.indexable === true ? "Yes" : page.indexable === false ? "No" : "",
+      (page.indexabilityReasons || []).join("; "),
+      page.linkScore ?? "",
+      page.inlinks ?? "",
+      page.title || "",
+      page.h1 || "",
+      page.wordCount ?? "",
+      page.critical ?? 0,
+      page.warnings ?? 0,
+      page.notices ?? 0
+    ])
+  ];
 }
 
 function brokenLinks(report = {}) {
@@ -195,7 +227,11 @@ function readme(report, files, groups) {
     "robots-additions.txt": "Lines to add to your robots.txt so search and AI answer crawlers can read the site.",
     "sitemap.xml": "Every indexable page the audit found. Upload it to your site root if you have no sitemap.",
     "llms.txt": "A starter llms.txt for AI tools. Check the summary, then upload it to your site root.",
-    "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect."
+    "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect.",
+    "internal-links.csv":
+      "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
+    "pages.csv":
+      "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems."
   };
   const lines = [
     `# SEO Fix Kit files for ${report.url || report.origin}`,
@@ -212,6 +248,12 @@ function readme(report, files, groups) {
   if (codeFiles.length) {
     lines.push(
       `- **code/** (${codeFiles.length} files): ready-to-paste code for each page (head tags and page elements), one file per page.`
+    );
+  }
+  const playbook = files.find((file) => file.path === GROWTH_PLAYBOOK_PATH);
+  if (playbook) {
+    lines.push(
+      `- **${GROWTH_PLAYBOOK_PATH}**: growth work after the fixes, written from this audit's pages and data: ${playbook.sections.join(", ")}.`
     );
   }
   lines.push(
@@ -259,7 +301,20 @@ export function buildFixKitFiles(report = {}) {
   const broken = brokenLinks(report);
   if (broken.length)
     files.push({ path: "broken-links.csv", content: csv([["Page", "Broken link", "Error"], ...broken]) });
+  const linkRows = (report.findings || []).flatMap((finding) => finding.linkSuggestions || []);
+  if (linkRows.length)
+    files.push({
+      path: "internal-links.csv",
+      content: csv([
+        ["Source page", "Link text", "Target page", "Target link score"],
+        ...linkRows.map((row) => [row.source, row.anchor, row.target, row.targetLinkScore])
+      ])
+    });
+  const pageRows = pagesCsvRows(report);
+  if (pageRows.length) files.push({ path: "pages.csv", content: csv(pageRows) });
   files.push(...headSnippetFiles(report));
+  const playbook = buildGrowthPlaybook(report);
+  if (playbook) files.push(playbook);
   files.unshift({ path: "README.md", content: readme(report, files, groups) });
   return files;
 }
@@ -274,7 +329,9 @@ export function fixKitManifest(report = {}) {
     codeFiles,
     brokenLinks: brokenFile ? brokenFile.content.trim().split("\n").length - 1 : 0,
     sitemapPages: indexablePages(report).length,
-    files: files.filter((file) => !file.path.startsWith("code/")).map((file) => file.path)
+    files: files
+      .filter((file) => !file.path.startsWith("code/") && file.path !== GROWTH_PLAYBOOK_PATH)
+      .map((file) => file.path)
   };
 }
 
@@ -287,5 +344,5 @@ function reportHostname(report) {
 }
 
 export function fixKitFilename(report = {}) {
-  return `seo-fix-kit-${slug(reportHostname(report), "site")}.zip`;
+  return `seo-fix-kit-${slug(reportHostname(report), "site", 60)}.zip`;
 }

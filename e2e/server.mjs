@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { CRAWLER_RANGE_SOURCES } from "../shared/log-file-analysis.js";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -73,6 +74,11 @@ globalThis.fetch = async (input, options = {}) => {
     return Response.json({
       checkout_url: `${DODO_API}/session/cs_e2e_${dodoSessions}`,
       session_id: `cs_e2e_${dodoSessions}`
+    });
+  }
+  if (Object.values(CRAWLER_RANGE_SOURCES).includes(url)) {
+    return Response.json({
+      prefixes: url === CRAWLER_RANGE_SOURCES.googlebot ? [{ ipv4Prefix: "66.249.64.0/19" }] : []
     });
   }
   return realFetch(input, options);

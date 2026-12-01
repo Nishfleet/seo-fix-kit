@@ -19,7 +19,7 @@ import { runD1BatchChunks } from "../lib/db.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
-import { checkQuotaSet, requestIpHash, sha256Hex, workerLargeCrawlId } from "../lib/security.js";
+import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
 import { apiAuditResponse, apiReportResponse, auditJobResponse, auditScheduleResponse } from "../lib/serializers.js";
@@ -869,7 +869,7 @@ async function processAuditJob(env, jobId, context = {}) {
   if (!row?.id) return;
 
   try {
-    if (await resolvesToPrivateAddress(new URL(row.target_url).hostname)) {
+    if (await (context.privateAddressResolver || resolvesToPrivateAddress)(new URL(row.target_url).hostname)) {
       throw new Error("This URL points at a private or internal address and cannot be audited.");
     }
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
@@ -1043,14 +1043,17 @@ async function runPrivateDemoAudit(request, env) {
   return jsonNoStore(saved);
 }
 
-async function auditUrl(inputUrl, env, options = {}) {
-  const engine = createAuditEngine({
+function workerAuditEngine(env) {
+  return createAuditEngine({
     launchBrowser: () => puppeteer.launch(env.BROWSER),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
     privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname)
   });
-  return engine.auditUrl(inputUrl, options);
+}
+
+async function auditUrl(inputUrl, env, options = {}) {
+  return workerAuditEngine(env).auditUrl(inputUrl, options);
 }
 
 async function auditQuotaStatus(request, env, access, targetUrl) {
@@ -1062,9 +1065,8 @@ async function auditQuotaStatus(request, env, access, targetUrl) {
   const hour = hourWindow(now);
   const day = dayWindow(now);
   const ipHash = await requestIpHash(request);
-  const targetHost = new URL(targetUrl).hostname.toLowerCase();
   const sessionKey = access.sessionHash.slice(0, 24);
-  const targetKey = (await sha256Hex(targetHost)).slice(0, 32);
+  const targetKey = await quotaTargetKey(new URL(targetUrl).hostname);
 
   return checkQuotaSet(env, [
     {
@@ -1153,6 +1155,7 @@ export {
   activeAuditJobForTarget,
   auditQuotaStatus,
   auditUrl,
+  workerAuditEngine,
   createAuditJob,
   createAuditSchedule,
   deleteAuditSchedule,

@@ -1,0 +1,415 @@
+export const MAX_LOG_BYTES = 25_000_000;
+export const MAX_LOG_LINES = 500_000;
+const TOP_LIMIT = 20;
+const DAY_MS = 86_400_000;
+
+export const CRAWLERS = [
+  { name: "Googlebot", pattern: /Googlebot(?!-Image|-Video|-News)\//i, ranges: "googlebot", search: true },
+  { name: "Bingbot", pattern: /bingbot\//i, ranges: "bingbot", search: true },
+  { name: "OAI-SearchBot", pattern: /OAI-SearchBot/i, ranges: "oai-searchbot", answers: true },
+  { name: "ChatGPT-User", pattern: /ChatGPT-User/i, ranges: "chatgpt-user", answers: true },
+  { name: "GPTBot", pattern: /GPTBot/i, ranges: "gptbot" },
+  { name: "PerplexityBot", pattern: /PerplexityBot/i, ranges: "perplexitybot", answers: true },
+  { name: "Perplexity-User", pattern: /Perplexity-User/i, answers: true },
+  { name: "Claude-SearchBot", pattern: /Claude-SearchBot/i, answers: true },
+  { name: "Claude-User", pattern: /Claude-User/i, answers: true },
+  { name: "ClaudeBot", pattern: /ClaudeBot/i },
+  { name: "Applebot", pattern: /Applebot\//i },
+  { name: "DuckDuckBot", pattern: /DuckDuckBot/i },
+  { name: "YandexBot", pattern: /YandexBot/i },
+  { name: "Baiduspider", pattern: /Baiduspider/i },
+  { name: "Amazonbot", pattern: /Amazonbot/i },
+  { name: "Bytespider", pattern: /Bytespider/i },
+  { name: "CCBot", pattern: /CCBot/i }
+];
+
+export const CRAWLER_RANGE_SOURCES = {
+  googlebot: "https://developers.google.com/static/search/apis/ipranges/googlebot.json",
+  bingbot: "https://www.bing.com/toolbox/bingbot.json",
+  "oai-searchbot": "https://openai.com/searchbot.json",
+  "chatgpt-user": "https://openai.com/chatgpt-user.json",
+  gptbot: "https://openai.com/gptbot.json",
+  perplexitybot: "https://www.perplexity.ai/perplexitybot.json"
+};
+
+export function classifyCrawler(userAgent = "") {
+  return CRAWLERS.find((crawler) => crawler.pattern.test(userAgent)) || null;
+}
+
+const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+
+function clfTime(value = "") {
+  const match = value.match(/^(\d{2})\/(\w{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})$/);
+  if (!match || !(match[2] in MONTHS)) return "";
+  const [, day, month, year, hour, minute, second, sign, offsetHours, offsetMinutes] = match;
+  const offset = (Number(offsetHours) * 60 + Number(offsetMinutes)) * (sign === "+" ? 1 : -1);
+  const ms =
+    Date.UTC(Number(year), MONTHS[month], Number(day), Number(hour), Number(minute), Number(second)) - offset * 60_000;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+}
+
+function isoTime(value) {
+  if (value === undefined || value === null || value === "") return "";
+  const number = Number(value);
+  let ms;
+  if (Number.isFinite(number))
+    ms = number > 1e17 ? number / 1e6 : number > 1e14 ? number / 1e3 : number > 1e11 ? number : number * 1000;
+  else ms = Date.parse(String(value));
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+}
+
+function requestPath(value = "") {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (raw.startsWith("/")) return raw;
+  try {
+    const url = new URL(raw);
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return "";
+  }
+}
+
+const CLF = /^(\S+) \S+ \S+ \[([^\]]+)\] "(?:([A-Z]+) )?(\S+)(?: [^"]*)?" (\d{3}) \S+(?: "[^"]*" "((?:[^"\\]|\\.)*)")?/;
+
+function pick(object, keys) {
+  for (const key of keys)
+    if (object[key] !== undefined && object[key] !== null && object[key] !== "") return object[key];
+  return undefined;
+}
+
+export function parseLogLine(line = "") {
+  const text = String(line).trim();
+  if (!text) return null;
+  if (text.startsWith("{")) {
+    let entry;
+    try {
+      entry = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    if (!entry || typeof entry !== "object") return null;
+    const path = requestPath(
+      pick(entry, ["ClientRequestURI", "ClientRequestPath", "request_uri", "path", "uri", "url"])
+    );
+    const status = Number(pick(entry, ["EdgeResponseStatus", "OriginResponseStatus", "status", "status_code"]));
+    if (!path || !(status >= 100 && status < 600)) return null;
+    return {
+      ip: String(pick(entry, ["ClientIP", "remote_addr", "client_ip", "ip"]) || ""),
+      time: isoTime(pick(entry, ["EdgeStartTimestamp", "timestamp", "time", "@timestamp"])),
+      method: String(pick(entry, ["ClientRequestMethod", "method", "request_method"]) || "GET").toUpperCase(),
+      path,
+      status,
+      userAgent: String(pick(entry, ["ClientRequestUserAgent", "user_agent", "http_user_agent", "userAgent"]) || "")
+    };
+  }
+  const match = text.match(CLF);
+  if (!match) return null;
+  const path = requestPath(match[4]);
+  if (!path) return null;
+  return {
+    ip: match[1],
+    time: clfTime(match[2]),
+    method: (match[3] || "GET").toUpperCase(),
+    path,
+    status: Number(match[5]),
+    userAgent: (match[6] || "").replace(/\\(.)/g, "$1")
+  };
+}
+
+function ipv4ToBigInt(ip) {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  let value = 0n;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return null;
+    value = (value << 8n) | BigInt(Number(part));
+  }
+  return value;
+}
+
+function ipv6ToBigInt(ip) {
+  let text = ip.toLowerCase();
+  const v4 = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (v4) {
+    const tail = ipv4ToBigInt(v4[1]);
+    if (tail === null) return null;
+    text = `${text.slice(0, -v4[1].length)}${(tail >> 16n).toString(16)}:${(tail & 0xffffn).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
+  const groups = [...head, ...new Array(halves.length === 2 ? missing : 0).fill("0"), ...tail];
+  let value = 0n;
+  for (const group of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+    value = (value << 16n) | BigInt(parseInt(group, 16));
+  }
+  return value;
+}
+
+export function parseIp(ip = "") {
+  const text = String(ip)
+    .trim()
+    .replace(/^\[|\]$/g, "");
+  if (text.includes(":")) {
+    const value = ipv6ToBigInt(text);
+    return value === null ? null : { version: 6, value };
+  }
+  const value = ipv4ToBigInt(text);
+  return value === null ? null : { version: 4, value };
+}
+
+export function parseCidr(cidr = "") {
+  const [address, bitsText] = String(cidr).trim().split("/");
+  const ip = parseIp(address);
+  if (!ip) return null;
+  const width = ip.version === 4 ? 32 : 128;
+  const bits = bitsText === undefined ? width : Number(bitsText);
+  if (!Number.isInteger(bits) || bits < 0 || bits > width) return null;
+  const shift = BigInt(width - bits);
+  return { version: ip.version, network: (ip.value >> shift) << shift, shift };
+}
+
+export function ipInRanges(ip, ranges = []) {
+  const parsed = parseIp(ip);
+  if (!parsed) return false;
+  return ranges.some(
+    (range) =>
+      range && range.version === parsed.version && (parsed.value >> range.shift) << range.shift === range.network
+  );
+}
+
+export function rangesFromPublishedJson(json = {}) {
+  return (Array.isArray(json?.prefixes) ? json.prefixes : [])
+    .map((prefix) => parseCidr(prefix?.ipv4Prefix || prefix?.ipv6Prefix || ""))
+    .filter(Boolean);
+}
+
+function statusClass(status) {
+  return `${Math.floor(status / 100)}xx`;
+}
+
+function auditedPaths(report = {}) {
+  const origin = (() => {
+    try {
+      return new URL(report.url || report.origin).origin;
+    } catch {
+      return "";
+    }
+  })();
+  return (report.pageSummaries || [])
+    .filter((page) => page.indexable !== false && page.status >= 200 && page.status < 300)
+    .map((page) => {
+      try {
+        const url = new URL(page.finalUrl || page.url);
+        return url.origin === origin ? `${url.pathname}${url.search}` : "";
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean);
+}
+
+function topEntries(map, limit = TOP_LIMIT) {
+  return [...map.entries()].sort((a, b) => b[1].hits - a[1].hits || (a[0] < b[0] ? -1 : 1)).slice(0, limit);
+}
+
+export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MAX_LOG_LINES } = {}) {
+  const lines = String(text).split(/\r?\n/);
+  const bots = new Map();
+  const googlePaths = new Map();
+  let linesRead = 0;
+  let linesParsed = 0;
+  let truncated = false;
+  let from = "";
+  let to = "";
+
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    if (linesRead >= maxLines) {
+      truncated = true;
+      break;
+    }
+    linesRead += 1;
+    const entry = parseLogLine(line);
+    if (!entry) continue;
+    linesParsed += 1;
+    if (entry.time) {
+      if (!from || entry.time < from) from = entry.time;
+      if (!to || entry.time > to) to = entry.time;
+    }
+    const crawler = classifyCrawler(entry.userAgent);
+    if (!crawler) continue;
+    const published = crawler.ranges ? ranges[crawler.ranges] : null;
+    const verification = published?.length ? (ipInRanges(entry.ip, published) ? "verified" : "spoofed") : "unchecked";
+    if (!bots.has(crawler.name)) {
+      bots.set(crawler.name, {
+        name: crawler.name,
+        hits: 0,
+        verified: 0,
+        spoofed: 0,
+        unchecked: 0,
+        statuses: { "1xx": 0, "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0 },
+        paths: new Set(),
+        answers: Boolean(crawler.answers),
+        search: Boolean(crawler.search)
+      });
+    }
+    const bot = bots.get(crawler.name);
+    bot[verification] += 1;
+    if (verification === "spoofed") continue;
+    bot.hits += 1;
+    bot.statuses[statusClass(entry.status)] += 1;
+    bot.paths.add(entry.path);
+    if (crawler.name === "Googlebot") {
+      const current = googlePaths.get(entry.path) || { hits: 0, lastSeen: "", status: entry.status };
+      current.hits += 1;
+      if (entry.time && entry.time >= current.lastSeen) {
+        current.lastSeen = entry.time;
+        current.status = entry.status;
+      }
+      googlePaths.set(entry.path, current);
+    }
+  }
+
+  const google = bots.get("Googlebot");
+  const audited = auditedPaths(report);
+  const notCrawled = audited.filter((path) => !googlePaths.has(path));
+  const errorPaths = [...googlePaths.entries()].filter(([, value]) => value.status >= 400);
+  const redirectPaths = [...googlePaths.entries()].filter(([, value]) => value.status >= 300 && value.status < 400);
+  const paramHits = [...googlePaths.entries()]
+    .filter(([path]) => path.includes("?"))
+    .reduce((sum, [, value]) => sum + value.hits, 0);
+  const windowDays = from && to ? Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS)) : 0;
+
+  const summary = {
+    linesRead,
+    linesParsed,
+    truncated,
+    from,
+    to,
+    windowDays,
+    googlebotHits: google?.hits || 0,
+    googlebotUrls: googlePaths.size,
+    spoofedGooglebotHits: google?.spoofed || 0,
+    auditedPagesNotCrawled: notCrawled.length,
+    auditedPages: audited.length
+  };
+
+  return {
+    status: linesParsed ? "ready" : "empty",
+    summary,
+    bots: [...bots.values()]
+      .map(({ paths, ...bot }) => ({ ...bot, uniqueUrls: paths.size }))
+      .sort((a, b) => b.hits + b.spoofed - (a.hits + a.spoofed) || (a.name < b.name ? -1 : 1)),
+    googlebot: {
+      topUrls: topEntries(googlePaths).map(([path, value]) => ({ path, ...value })),
+      errorUrls: errorPaths
+        .sort((a, b) => b[1].hits - a[1].hits)
+        .slice(0, TOP_LIMIT)
+        .map(([path, value]) => ({ path, ...value })),
+      notCrawled: notCrawled.slice(0, TOP_LIMIT)
+    },
+    findings: logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots })
+  };
+}
+
+function list(items, limit = 5) {
+  const shown = items.slice(0, limit).join(", ");
+  return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
+}
+
+function share(part, whole) {
+  return whole ? Math.round((part / whole) * 100) : 0;
+}
+
+function logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots }) {
+  const findings = [];
+  const hits = google?.hits || 0;
+  if (errorPaths.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Googlebot gets errors on URLs it crawls",
+      why: "Every crawl spent on a broken URL is one not spent on a page you want found, and repeated server errors make Google slow down crawling the whole site.",
+      evidence: `${errorPaths.length} URL${errorPaths.length === 1 ? "" : "s"} last answered Googlebot with an error: ${list(
+        errorPaths.map(([path, value]) => `${path} (${value.status}, ${value.hits} hit${value.hits === 1 ? "" : "s"})`)
+      )}.`,
+      fix: "Fix pages that should work. For pages that are gone, return 404 or 410, or 301 them to the closest live page, and remove links to them.",
+      acceptance: "A fresh log shows Googlebot getting 200 or a deliberate 404/410 on every URL it requests."
+    });
+  }
+  const redirectHits = redirectPaths.reduce((sum, [, value]) => sum + value.hits, 0);
+  if (hits >= 20 && share(redirectHits, hits) >= 10) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Googlebot spends crawls on redirects",
+      why: "Redirects cost Google an extra request each time. Links, sitemaps and canonicals that point straight at the final URL save that crawl budget.",
+      evidence: `${share(redirectHits, hits)}% of Googlebot requests (${redirectHits} of ${hits}) got a redirect, for example ${list(
+        redirectPaths.map(([path]) => path),
+        3
+      )}.`,
+      fix: "Update internal links, the sitemap and canonical tags to the final URLs.",
+      acceptance: "Under 10% of Googlebot requests get a redirect in a fresh log."
+    });
+  }
+  if (hits >= 20 && share(paramHits, hits) >= 20) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Googlebot spends crawls on parameter URLs",
+      why: "Filter, sort and tracking parameters create endless URL variations that use up crawl budget without adding pages worth indexing.",
+      evidence: `${share(paramHits, hits)}% of Googlebot requests (${paramHits} of ${hits}) were for URLs with a query string.`,
+      fix: "Stop linking to parameter variations, canonicalise them to the clean URL, and block pure tracking or sort parameters in robots.txt if they never change content.",
+      acceptance: "Under 20% of Googlebot requests are for parameter URLs in a fresh log."
+    });
+  }
+  if (notCrawled.length && hits) {
+    findings.push({
+      type: "issue",
+      severity: windowDays >= 7 ? "warning" : "notice",
+      title: "Googlebot did not crawl pages from your audit",
+      why: "A page Google hasn't crawled recently can't be updated in search. Pages missed for a week or more usually lack internal links or a sitemap entry.",
+      evidence: `In ${windowDays || "under 1"} day${windowDays === 1 ? "" : "s"} of logs, Googlebot never requested ${notCrawled.length} indexable page${
+        notCrawled.length === 1 ? "" : "s"
+      } the audit found: ${list(notCrawled)}.`,
+      fix: "Link to these pages from pages Googlebot does crawl, list them in the sitemap, and request indexing in Search Console for the most important ones.",
+      acceptance: "A fresh log over at least 7 days shows Googlebot requesting each of these pages."
+    });
+  }
+  if (google?.spoofed) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Fake Googlebot traffic",
+      why: "Scrapers pretend to be Googlebot to get past blocks. They don't help your rankings, and letting them through costs bandwidth.",
+      evidence: `${google.spoofed} request${google.spoofed === 1 ? "" : "s"} claimed to be Googlebot from IP addresses outside Google's published Googlebot ranges. They are left out of every other number here.`,
+      fix: "Have your firewall or CDN verify Googlebot by IP (Cloudflare's verified bots list does this) before trusting the user agent.",
+      acceptance: "Requests with a Googlebot user agent come only from Google's published ranges."
+    });
+  }
+  const answerBots = [...bots.values()].filter((bot) => bot.answers && bot.hits > 0);
+  const answerErrors = answerBots.filter((bot) => bot.statuses["4xx"] + bot.statuses["5xx"] > bot.hits / 2);
+  if (answerErrors.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "AI answer crawlers are being refused",
+      why: "ChatGPT, Perplexity and Claude can only cite pages their crawlers can fetch. Most of their requests here failed, often because a firewall rule blocks them.",
+      evidence: answerErrors
+        .map(
+          (bot) => `${bot.name}: ${bot.statuses["4xx"] + bot.statuses["5xx"]} of ${bot.hits} requests got 4xx or 5xx`
+        )
+        .join("; ")
+        .concat("."),
+      fix: "Allow these crawlers in your firewall or CDN bot settings. If you only want to block AI training, block GPTBot and ClaudeBot instead.",
+      acceptance: "A fresh log shows answer crawlers getting 200 on your public pages."
+    });
+  }
+  return findings;
+}

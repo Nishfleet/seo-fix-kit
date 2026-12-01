@@ -82,6 +82,7 @@ import {
   saveReportCollaboration,
   updateRepairProposalApproval
 } from "./routes/reports.js";
+import { analyzeReportLogs } from "./routes/log-analysis.js";
 import {
   createRepairAction,
   getRepairActionImplementationPack,
@@ -314,6 +315,7 @@ for (const path of [
   "/api/reports/:id/share",
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
+  "/api/reports/:id/log-analysis",
   "/api/reports/:id/repair-queue",
   "/api/reports/:id/repair-actions",
   "/api/reports/:id/repair-actions/*",
@@ -331,6 +333,7 @@ app.patch("/api/reports/:id/collaboration", route(saveReportCollaboration));
 app.get("/api/reports/:id/repair-queue", route(getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(createRepairAction));
+app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
 app.get("/api/reports/:id/repair-actions/:actionId/implementation.md", route(getRepairActionImplementationPack));
 app.get("/api/reports/:id/repair-actions/:actionId/proof.md", route(getRepairActionProofReceipt));
 app.patch("/api/reports/:id/repair-actions/:actionId", route(updateRepairAction));

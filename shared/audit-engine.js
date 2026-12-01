@@ -1,5 +1,13 @@
-import { distinctFixes, issuePatternKey } from "./fix-patterns.js";
-import { escapeHtml } from "./html.js";
+import {
+  distinctFixes,
+  issuePatternKey,
+  scoreBreakdown,
+  scoreFindings,
+  scoreFindingKey,
+  scoreFromPenalty,
+  severityPenalty
+} from "./fix-patterns.js";
+import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
@@ -18,8 +26,21 @@ import {
   resourceWaterfallBriefLines,
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
+import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { describeBlocked, robotsAccess } from "./robots-access.js";
+import {
+  hostVariantProbes,
+  indexabilityOf,
+  indexabilitySummary,
+  internalLinkScores,
+  pageRuleFindings,
+  robotsRules,
+  siteRuleFindings,
+  structuredDataProblems
+} from "./site-audit-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
+import { severityRank } from "./text.js";
+import { safeOrigin, withoutHash } from "./url.js";
 
 const DOCS = {
   javascript: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
@@ -31,6 +52,8 @@ const DOCS = {
   linkBestPractices: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
 };
 const MAX_HTML_BYTES = 1_000_000;
+const SITEMAP_PROBE_LIMIT = 10;
+const PAGESPEED_EXTRA_PAGES = 2;
 const RESOURCE_LIMITS = {
   linksPerPage: 50,
   imagesPerPage: 25,
@@ -40,6 +63,12 @@ const RESOURCE_LIMITS = {
   largeImageBytes: 500_000,
   slowRenderMs: 4000
 };
+const RENDER_TABS = 6;
+const MAX_RENDER_TABS = 8;
+const DNS_CACHE_TTL_MS = 10_000;
+const NETWORK_IDLE_WAIT_MS = 5000;
+const DOM_QUIET_MS = 150;
+const DOM_QUIET_MAX_MS = 1500;
 const PERFORMANCE_LIMITS = {
   poorScore: 50,
   needsImprovementScore: 75,
@@ -62,83 +91,82 @@ export function createAuditEngine({
   pagespeedDisabled = false,
   appOrigin = "",
   allowLocalAudits = false,
-  privateAddressResolver = null
+  privateAddressResolver = null,
+  clock = SYSTEM_CLOCK
 } = {}) {
   if (typeof launchBrowser !== "function") {
     throw new Error("createAuditEngine requires a launchBrowser() adapter.");
   }
   const urlGuard = allowLocalAudits ? localAuditUrlStatus : publicAuditUrlStatus;
-  const privateDnsGuard =
+  const freshDnsGuard =
     allowLocalAudits || typeof privateAddressResolver !== "function" ? null : privateAddressResolver;
+  const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, DNS_CACHE_TTL_MS) : null;
 
-  async function auditUrl(inputUrl, options = {}) {
-    const startedAt = Date.now();
+  async function auditUrl(inputUrl, options = {}, shared = {}) {
+    const startedAt = clock.now();
     const startUrl = normalizeUrl(inputUrl);
     const origin = new URL(startUrl).origin;
-    let crawlOrigin = origin;
     const maxPages = clampPageLimit(options.maxPages || 10);
 
-    const robots =
-      origin === (options.appOrigin || appOrigin)
-        ? {
-            ok: true,
-            status: 200,
-            url: `${origin}/robots.txt`,
-            body: `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`
-          }
-        : await fetchText(`${origin}/robots.txt`);
-    const sitemap =
-      origin === (options.appOrigin || appOrigin)
-        ? { ok: true, status: 200, url: `${origin}/sitemap.xml`, body: rootSitemap(origin) }
-        : await fetchText(`${origin}/sitemap.xml`);
-    const llmsTxt = await fetchText(`${origin}/llms.txt`);
-    let browser;
+    const isAppOrigin = origin === (options.appOrigin || appOrigin);
+    const robotsPending = isAppOrigin
+      ? Promise.resolve({
+          ok: true,
+          status: 200,
+          url: `${origin}/robots.txt`,
+          body: `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`
+        })
+      : fetchText(`${origin}/robots.txt`);
+    const sitemapPending = isAppOrigin
+      ? Promise.resolve({ ok: true, status: 200, url: `${origin}/sitemap.xml`, body: rootSitemap(origin) })
+      : fetchText(`${origin}/sitemap.xml`);
+    const llmsPending = fetchText(`${origin}/llms.txt`);
+    const notFoundProbeUrl = `${origin}/seo-fix-kit-missing-page-${startedAt.toString(36)}`;
+    const notFoundProbePending = isAppOrigin ? Promise.resolve(null) : fetchText(notFoundProbeUrl);
+
+    let tabs = shared.tabs;
+    let browser = null;
+    if (!tabs) {
+      browser = await launchAuditBrowser();
+      tabs = createTabPool(browser, RENDER_TABS);
+    }
+
+    const pageSpeedPending = startPageSpeedInsights(startUrl, {
+      pageSpeed: options.pageSpeed,
+      pageSpeedApiKey: pagespeedApiKey,
+      pageSpeedFetcher: options.pageSpeedFetcher,
+      disabled: pagespeedDisabled
+    });
+    const competitorsPending = auditCompetitorUrls(startUrl, options, tabs);
+    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs);
+    const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
+      browser ? browser.close().catch(() => {}) : undefined
+    );
+    let pages;
     try {
-      browser = await launchBrowser();
+      pages = await crawlPending;
     } catch (error) {
-      const busyError = new Error(
-        "Audit capacity is busy right now. Your audit stays queued and retries automatically."
-      );
-      busyError.code = "BROWSER_BUSY";
-      busyError.cause = error;
-      throw busyError;
+      await browserReleased;
+      throw error;
     }
-    const pages = [];
-    const queue = [startUrl];
-    const visited = new Set();
-    const resourceValidationBudget = { remainingPages: maxPages > 50 ? 10 : maxPages };
+    const [robots, sitemap, llmsTxt, notFoundProbe] = await Promise.all([
+      robotsPending,
+      sitemapPending,
+      llmsPending,
+      notFoundProbePending
+    ]);
 
-    try {
-      while (queue.length && pages.length < maxPages) {
-        const nextUrl = stripHash(queue.shift());
-        if (visited.has(nextUrl)) continue;
-        visited.add(nextUrl);
+    const crawlRobotsRules = robotsRules(robots);
+    const linkScores = internalLinkScores(pages);
+    pages.forEach((page, position) => {
+      page.indexability = indexabilityOf(page, crawlRobotsRules);
+      page.linkScore = linkScores[position].score;
+      page.inlinks = linkScores[position].inlinks;
+    });
 
-        const page = await inspectPage(nextUrl, browser, { resourceValidationBudget });
-        if (!page.isHtml) continue;
-        pages.push(page);
-        if (pages.length === 1 && page.rendered?.finalUrl) {
-          crawlOrigin = new URL(page.rendered.finalUrl).origin;
-        }
+    const performance = await collectPerformanceInsights(pages[0], pageSpeedPending);
 
-        for (const link of page.rendered.internalLinks) {
-          const href = stripHash(link.href);
-          if (!href.startsWith(crawlOrigin)) continue;
-          if (
-            isLikelyHtmlUrl(href) &&
-            !visited.has(href) &&
-            !queue.includes(href) &&
-            queue.length + pages.length < maxPages
-          ) {
-            queue.push(href);
-          }
-        }
-      }
-    } finally {
-      await browser.close();
-    }
-
-    const performance = await collectPerformanceInsights(startUrl, pages[0], {
+    const pagePerformance = await collectTopPagePerformance(startUrl, pages, {
       pageSpeed: options.pageSpeed,
       pageSpeedApiKey: pagespeedApiKey,
       pageSpeedFetcher: options.pageSpeedFetcher,
@@ -152,7 +180,11 @@ export function createAuditEngine({
       robots,
       sitemap,
       performance,
-      declaredImages
+      declaredImages,
+      pagePerformance,
+      notFoundProbe,
+      notFoundProbeUrl,
+      currentYear: new Date(startedAt).getUTCFullYear()
     });
     let score = scoreFindings(findings);
     let pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -164,13 +196,20 @@ export function createAuditEngine({
       url: startUrl,
       origin,
       scannedAt: new Date(startedAt).toISOString(),
-      durationMs: Date.now() - startedAt,
+      durationMs: clock.now() - startedAt,
       score,
       summary,
       crawlDepth: crawlDepthSummary(maxPages),
       warnings: [],
       docs: DOCS,
       performance,
+      pagePerformance: [...pagePerformance].map(([url, result]) => ({
+        url,
+        performanceScore: result.performanceScore,
+        category: result.category,
+        labMetrics: result.labMetrics,
+        fieldData: result.fieldData
+      })),
       pages,
       pageSummaries,
       findings,
@@ -181,16 +220,54 @@ export function createAuditEngine({
       fixPack
     };
 
-    report.crawlInventory = await buildCrawlInventory(startUrl, {
-      robots,
-      sitemap,
-      pages,
-      maxUrls: options.crawlInventoryMaxUrls,
-      maxSitemaps: options.crawlInventoryMaxSitemaps,
-      allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
-      fetcher: fetchImpl,
-      privateAddressResolver: privateDnsGuard
-    });
+    const [crawlInventory, backlinkAudit, localSeoAudit] = await Promise.all([
+      buildCrawlInventory(startUrl, {
+        robots,
+        sitemap,
+        pages,
+        maxUrls: options.crawlInventoryMaxUrls,
+        maxSitemaps: options.crawlInventoryMaxSitemaps,
+        allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
+        fetcher: fetchImpl,
+        privateAddressResolver: privateDnsGuard,
+        includeUrls: true
+      }),
+      buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
+        allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
+        fetcher: fetchImpl,
+        privateAddressResolver: privateDnsGuard
+      }),
+      buildLocalSeoAudit(report, options.localSeo || options.localSeoInput || {}, {
+        allowPrivate: allowLocalAudits && options.allowPrivateLocalSeo === true,
+        fetcher: fetchImpl,
+        privateAddressResolver: privateDnsGuard
+      })
+    ]);
+    report.crawlInventory = crawlInventory;
+    const sitemapUrls = (report.crawlInventory.urls || []).map((item) => item.url);
+    delete report.crawlInventory.urls;
+
+    const siteProbes =
+      options.skipSiteProbes || origin === (options.appOrigin || appOrigin)
+        ? { sitemapProbes: [], hostVariants: [] }
+        : await probeSite(startUrl, pages, sitemapUrls);
+    const siteFindings = siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes });
+    if (siteFindings.length) {
+      findings = [
+        ...findings,
+        ...siteFindings.map((finding, position) => ({
+          id: `${finding.type}-${findings.length + position + 1}`,
+          confidence: "verified",
+          ...finding
+        }))
+      ];
+      score = scoreFindings(findings);
+      pageSummaries = buildPageSummaries(pages, findings, startUrl);
+      summary = summarize(findings, pages, maxPages);
+      repairPlan = buildRepairPlan(findings);
+      Object.assign(report, { findings, score, pageSummaries, summary, repairPlan });
+    }
+    report.indexability = indexabilitySummary(pages);
 
     const renderedCrawlScale = buildRenderedCrawlScalePlan(report, report.crawlInventory, {
       renderedCrawlTarget: options.renderedCrawlTarget || options.crawlScaleTarget
@@ -208,7 +285,8 @@ export function createAuditEngine({
       report.repairPlan = repairPlan;
     }
 
-    const competitorReports = await auditCompetitorUrls(startUrl, options);
+    const competitorReports = await competitorsPending;
+    await browserReleased;
     if (competitorReports.reports.length) {
       report.competitorBenchmark = buildCompetitorBenchmark(report, competitorReports.reports);
     }
@@ -216,22 +294,12 @@ export function createAuditEngine({
       report.warnings.push(...competitorReports.warnings);
     }
 
-    const backlinkAudit = await buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
-      allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
-      fetcher: fetchImpl,
-      privateAddressResolver: privateDnsGuard
-    });
     if (backlinkAudit.status === "ready") {
       report.backlinkAudit = backlinkAudit;
       repairPlan = mergeRepairPlans(repairPlan, backlinkAudit.repairOpportunities);
       report.repairPlan = repairPlan;
     }
 
-    const localSeoAudit = await buildLocalSeoAudit(report, options.localSeo || options.localSeoInput || {}, {
-      allowPrivate: allowLocalAudits && options.allowPrivateLocalSeo === true,
-      fetcher: fetchImpl,
-      privateAddressResolver: privateDnsGuard
-    });
     if (localSeoAudit.status === "ready") {
       report.localSeoAudit = localSeoAudit;
       repairPlan = mergeRepairPlans(repairPlan, localSeoAudit.repairOpportunities);
@@ -313,31 +381,133 @@ export function createAuditEngine({
     return report;
   }
 
-  async function inspectPage(url, browser, options = {}) {
+  async function launchAuditBrowser() {
+    try {
+      return await launchBrowser();
+    } catch (error) {
+      const busyError = new Error(
+        "Audit capacity is busy right now. Your audit stays queued and retries automatically."
+      );
+      busyError.code = "BROWSER_BUSY";
+      busyError.cause = error;
+      throw busyError;
+    }
+  }
+
+  async function openRenderSession({ tabs: tabCount = RENDER_TABS } = {}) {
+    const browser = await launchAuditBrowser();
+    const tabs = createTabPool(browser, Math.min(Math.max(Math.trunc(tabCount) || 1, 1), MAX_RENDER_TABS));
+    return {
+      concurrency: tabs.size,
+      async renderPage(inputUrl) {
+        const page = await inspectPage(withoutHash(normalizeUrl(inputUrl)), tabs);
+        if (!page.isHtml) throw new Error("No rendered page proof was returned.");
+        return page;
+      },
+      close: () => browser.close().catch(() => {})
+    };
+  }
+
+  async function crawlSite(startUrl, origin, maxPages, tabs) {
+    let crawlOrigin = origin;
+    const pages = [];
+    const queue = [startUrl];
+    const queued = new Set([crawlKey(startUrl)]);
+    const visited = new Set();
+    const loading = new Map();
+    const lookahead = tabs.size * 2;
+    const resourceValidationBudget = { remainingPages: maxPages > 50 ? 10 : maxPages };
+    const validations = [];
+    let head = 0;
+
+    const load = (url) => {
+      const pending = inspectPage(url, tabs);
+      pending.catch(() => {});
+      loading.set(crawlKey(url), pending);
+      return pending;
+    };
+    const loadAhead = () => {
+      for (let index = head; index < queue.length && loading.size < lookahead; index += 1) {
+        const url = withoutHash(queue[index]);
+        const key = crawlKey(url);
+        if (!visited.has(key) && !loading.has(key)) load(url);
+      }
+    };
+
+    while (head < queue.length && pages.length < maxPages) {
+      const nextUrl = withoutHash(queue[head]);
+      const nextKey = crawlKey(nextUrl);
+      head += 1;
+      if (visited.has(nextKey)) continue;
+      visited.add(nextKey);
+
+      const pending = loading.get(nextKey) || load(nextUrl);
+      loading.delete(nextKey);
+      loadAhead();
+      const page = await pending;
+      if (!page.isHtml) continue;
+      pages.push(page);
+      if (consumeResourceValidationBudget(resourceValidationBudget)) {
+        const validation = validatePageResources(page.rendered).then((resources) => {
+          page.linkChecks = resources.links;
+          page.imageChecks = resources.images;
+          page.canonicalCheck = resources.canonical;
+        });
+        validation.catch(() => {});
+        validations.push(validation);
+      }
+      if (pages.length === 1 && page.rendered?.finalUrl) {
+        crawlOrigin = new URL(page.rendered.finalUrl).origin;
+      }
+
+      for (const link of page.rendered.internalLinks) {
+        const href = withoutHash(link.href);
+        const hrefKey = crawlKey(href);
+        if (!href.startsWith(crawlOrigin)) continue;
+        if (
+          isLikelyHtmlUrl(href) &&
+          !visited.has(hrefKey) &&
+          !queued.has(hrefKey) &&
+          queue.length - head + pages.length < maxPages
+        ) {
+          queue.push(href);
+          queued.add(hrefKey);
+        }
+      }
+      loadAhead();
+    }
+
+    await Promise.all(validations);
+    return pages;
+  }
+
+  async function inspectPage(url, tabs) {
     const staticFetch = await fetchText(url);
     const isHtml = isHtmlResponse(staticFetch, url);
     const finalUrl = staticFetch.url || url;
     const finalUrlCheck = urlGuard(finalUrl);
     const renderPrivateDnsBlocked =
-      finalUrlCheck.ok && privateDnsGuard ? await privateDnsGuard(new URL(finalUrl).hostname) : false;
+      finalUrlCheck.ok && freshDnsGuard ? await freshDnsGuard(new URL(finalUrl).hostname) : false;
     const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
     const staticFacts = extractStaticFacts(staticFetch.body || "", finalUrl, staticFetch);
     const rendered =
       isHtml && safeToRender
-        ? await extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard })
+        ? await tabs.run((browser) => extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock }))
         : staticFacts;
-    const shouldValidateResources = isHtml && consumeResourceValidationBudget(options.resourceValidationBudget);
-    const resources = shouldValidateResources ? await validatePageResources(rendered) : emptyResourceChecks();
+    const resources = emptyResourceChecks();
     const resourceWaterfall = buildResourceWaterfall({
       url,
       finalUrl,
       rendered
     });
+    const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
+    delete staticFacts.schemaJson;
+    delete rendered.schemaJson;
 
     return {
       url,
       finalUrl,
-      redirected: stripHash(finalUrl) !== stripHash(url),
+      redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderSkippedReason:
         isHtml && !safeToRender
           ? renderPrivateDnsBlocked
@@ -357,42 +527,92 @@ export function createAuditEngine({
       linkChecks: resources.links,
       imageChecks: resources.images,
       canonicalCheck: resources.canonical,
-      resourceWaterfall
+      resourceWaterfall,
+      schemaProblems
     };
   }
 
-  async function auditCompetitorUrls(startUrl, options = {}) {
+  async function probeSite(startUrl, pages, sitemapUrls = []) {
+    const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
+    const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, SITEMAP_PROBE_LIMIT);
+    const variants = hostVariantProbes(startUrl);
+    const [sitemapResults, variantResults] = await Promise.all([
+      Promise.all(uncrawled.map((url) => fetchText(url))),
+      Promise.all(variants.map((variant) => fetchText(variant.url)))
+    ]);
+    const factsFor = (result, url) =>
+      isHtmlResponse(result, url) ? extractStaticFacts(result.body || "", result.url || url, result) : {};
+    const sitemapProbes = sitemapResults.map((result, position) => {
+      const url = uncrawled[position];
+      const facts = factsFor(result, url);
+      return {
+        url,
+        finalUrl: result.url || url,
+        status: result.status,
+        redirected: crawlKey(result.url || url) !== crawlKey(url),
+        headers: result.headers || {},
+        static: facts,
+        rendered: facts
+      };
+    });
+    const hostVariants = variantResults.map((result, position) => ({
+      ...variants[position],
+      result: {
+        status: result.status,
+        url: result.url,
+        canonical: factsFor(result, variants[position].url).canonical || ""
+      }
+    }));
+    return { sitemapProbes, hostVariants };
+  }
+
+  async function auditCompetitorUrls(startUrl, options = {}, tabs) {
     if (options.skipCompetitors) return { reports: [], warnings: [] };
     const urls = normalizeCompetitorUrlsList(options.competitorUrls || options.competitors || [], startUrl, urlGuard);
+    const settled = await Promise.allSettled(
+      urls.map((competitorUrl) =>
+        auditUrl(
+          competitorUrl,
+          {
+            maxPages: Math.min(clampPageLimit(options.competitorMaxPages || 1), 3),
+            pageSpeed: options.competitorPageSpeed === true,
+            skipCompetitors: true,
+            skipSiteProbes: true,
+            crawlInventoryMaxUrls: 1,
+            crawlInventoryMaxSitemaps: 1,
+            renderedCrawlTarget: 0
+          },
+          { tabs }
+        )
+      )
+    );
     const reports = [];
     const warnings = [];
-
-    for (const competitorUrl of urls) {
-      try {
-        const report = await auditUrl(competitorUrl, {
-          maxPages: Math.min(clampPageLimit(options.competitorMaxPages || 1), 3),
-          pageSpeed: options.competitorPageSpeed === true,
-          skipCompetitors: true,
-          crawlInventoryMaxUrls: 1,
-          crawlInventoryMaxSitemaps: 1,
-          renderedCrawlTarget: 0
-        });
-        reports.push(report);
-      } catch (error) {
-        warnings.push({
-          title: "Competitor benchmark unavailable",
-          body: `Could not benchmark ${competitorUrl}.`,
-          detail: error?.message || "The competitor snapshot failed."
-        });
+    settled.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        reports.push(result.value);
+        return;
       }
-    }
-
+      warnings.push({
+        title: "Competitor benchmark unavailable",
+        body: `Could not benchmark ${urls[index]}.`,
+        detail: result.reason?.message || "The competitor snapshot failed."
+      });
+    });
     return { reports, warnings };
   }
 
-  async function collectPerformanceInsights(startUrl, homePage, options = {}) {
+  function startPageSpeedInsights(startUrl, options = {}) {
+    if (!shouldRunPageSpeed(startUrl, options)) return null;
+    return fetchPageSpeedInsights(startUrl, options).then(
+      (raw) => ({ raw }),
+      (error) => ({ error })
+    );
+  }
+
+  async function collectPerformanceInsights(homePage, pageSpeedPending) {
     const fallback = buildRenderedPerformanceSummary(homePage);
-    if (!shouldRunPageSpeed(startUrl, options)) {
+    if (!pageSpeedPending) {
       return {
         status: "skipped",
         source: "rendered-lab",
@@ -402,7 +622,8 @@ export function createAuditEngine({
     }
 
     try {
-      const raw = await fetchPageSpeedInsights(startUrl, options);
+      const { raw, error } = await pageSpeedPending;
+      if (error) throw error;
       return {
         ...fallback,
         ...parsePageSpeedResult(raw),
@@ -418,6 +639,26 @@ export function createAuditEngine({
         ...fallback
       };
     }
+  }
+
+  async function collectTopPagePerformance(startUrl, pages, options = {}) {
+    const results = new Map();
+    if (!shouldRunPageSpeed(startUrl, options)) return results;
+    const candidates = pages
+      .slice(1)
+      .filter((page) => page.indexability?.indexable)
+      .sort((a, b) => (b.linkScore || 0) - (a.linkScore || 0))
+      .slice(0, PAGESPEED_EXTRA_PAGES);
+    const settled = await Promise.allSettled(
+      candidates.map(async (page) =>
+        parsePageSpeedResult(await fetchPageSpeedInsights(page.finalUrl || page.url, options))
+      )
+    );
+    settled.forEach((outcome, position) => {
+      if (outcome.status === "fulfilled")
+        results.set(candidates[position].url, { ...outcome.value, status: "success" });
+    });
+    return results;
   }
 
   async function fetchPageSpeedInsights(url, options = {}) {
@@ -485,7 +726,10 @@ export function createAuditEngine({
   }
 
   async function checkResource(resource) {
-    const result = await fetchResourceResult(resource.url);
+    return withResult(resource, await fetchResourceResult(resource.url));
+  }
+
+  function withResult(resource, result) {
     return {
       ...resource,
       ...result,
@@ -503,11 +747,25 @@ export function createAuditEngine({
     const results = [];
     const seen = new Set();
     const probedOrigins = new Set();
+    const fetched = new Map();
+    const fetchOnce = (url) => {
+      if (!fetched.has(url)) fetched.set(url, fetchResourceResult(url));
+      return fetched.get(url);
+    };
+    for (const page of pages) {
+      const rendered = page.rendered || {};
+      for (const url of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
+        if (url) fetchOnce(url);
+      }
+    }
 
     const checkCandidate = async (page, candidate) => {
       if (!candidate.url || seen.has(candidate.url)) return null;
       seen.add(candidate.url);
-      const checked = await checkResource({ url: candidate.url, label: candidate.key, kind: "image" });
+      const checked = withResult(
+        { url: candidate.url, label: candidate.key, kind: "image" },
+        await fetchOnce(candidate.url)
+      );
       const contentType = String(checked.contentType || "").toLowerCase();
       const isImage =
         contentType.includes("image/") ||
@@ -612,7 +870,7 @@ export function createAuditEngine({
 
   async function fetchText(url) {
     try {
-      const started = Date.now();
+      const started = clock.now();
       const status = urlGuard(url);
       if (!status.ok) {
         return {
@@ -623,7 +881,7 @@ export function createAuditEngine({
           body: "",
           headers: {},
           redirectChain: [],
-          responseTimeMs: Date.now() - started,
+          responseTimeMs: clock.now() - started,
           contentLength: 0,
           error: status.error
         };
@@ -651,7 +909,7 @@ export function createAuditEngine({
         body,
         headers: headersToObject(response.headers),
         redirectChain,
-        responseTimeMs: Date.now() - started,
+        responseTimeMs: clock.now() - started,
         contentLength: Number(response.headers.get("content-length")) || byteLength(body)
       };
     } catch (error) {
@@ -670,7 +928,7 @@ export function createAuditEngine({
     }
   }
 
-  return { auditUrl };
+  return { auditUrl, openRenderSession };
 }
 
 function discoveryFileSummary(file = {}) {
@@ -700,6 +958,43 @@ function localAuditUrlStatus(value) {
   return publicAuditUrlStatus(value);
 }
 
+function createTabPool(browser, size) {
+  let active = 0;
+  const waiting = [];
+  return {
+    size,
+    async run(task) {
+      if (active < size) active += 1;
+      else await new Promise((resolve) => waiting.push(resolve));
+      try {
+        return await task(browser);
+      } finally {
+        const next = waiting.shift();
+        if (next) next();
+        else active -= 1;
+      }
+    }
+  };
+}
+
+function cachedHostCheck(check, ttlMs) {
+  const answers = new Map();
+  return (hostname) => {
+    const key = String(hostname || "").toLowerCase();
+    const now = Date.now();
+    const cached = answers.get(key);
+    if (cached && cached.expiresAt > now) return cached.answer;
+    const answer = Promise.resolve()
+      .then(() => check(hostname))
+      .catch((error) => {
+        answers.delete(key);
+        throw error;
+      });
+    answers.set(key, { answer, expiresAt: now + ttlMs });
+    return answer;
+  };
+}
+
 function consumeResourceValidationBudget(budget) {
   if (!budget) return true;
   if (Number(budget.remainingPages || 0) <= 0) return false;
@@ -708,8 +1003,9 @@ function consumeResourceValidationBudget(budget) {
 }
 
 async function extractRenderedFacts(browser, url, options = {}) {
+  const clock = options.clock || SYSTEM_CLOCK;
   const page = await browser.newPage();
-  const started = Date.now();
+  const started = clock.now();
 
   try {
     await installRenderRequestGuard(page, options);
@@ -720,9 +1016,10 @@ async function extractRenderedFacts(browser, url, options = {}) {
     let response;
     try {
       response = await page.goto(url, {
-        waitUntil: "networkidle0",
+        waitUntil: "load",
         timeout: navigationTimeoutMs
       });
+      loadSettled = await waitForNetworkIdle(page, NETWORK_IDLE_WAIT_MS);
     } catch (navigationError) {
       if (!/timeout/i.test(String(navigationError?.message || ""))) throw navigationError;
       loadSettled = false;
@@ -730,10 +1027,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
         waitUntil: "domcontentloaded",
         timeout: navigationTimeoutMs
       });
-      await wait(1500);
     }
-
-    await wait(350);
+    await waitForDomQuiet(page);
 
     const facts = await page.evaluate(() => {
       const absolute = (value) => {
@@ -755,7 +1050,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
         .map((node) => ({
           text: text(node),
           href: absolute(node.getAttribute("href")),
-          rawHref: node.getAttribute("href")
+          rawHref: node.getAttribute("href"),
+          rel: node.getAttribute("rel") || ""
         }))
         .filter((link) => link.href && link.href.startsWith("http"));
       const images = [...document.querySelectorAll("img")].map((node) => {
@@ -767,7 +1063,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
           role: node.getAttribute("role") || "",
           ariaHidden: node.getAttribute("aria-hidden") === "true",
           width: node.getAttribute("width") || null,
-          height: node.getAttribute("height") || null
+          height: node.getAttribute("height") || null,
+          loading: (node.getAttribute("loading") || "").toLowerCase(),
+          fetchpriority: (node.getAttribute("fetchpriority") || "").toLowerCase()
         };
       });
       const scripts = [...document.querySelectorAll("script[src]")].map((node) => ({
@@ -795,7 +1093,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
             "review",
             "offers",
             "aggregateRating",
-            "breadcrumb"
+            "breadcrumb",
+            "video"
           ]) {
             const child = item[key];
             if (Array.isArray(child)) child.forEach(visit);
@@ -823,6 +1122,159 @@ async function extractRenderedFacts(browser, url, options = {}) {
           };
         }
       });
+      const inHead = (node) => Boolean(node.closest("head"));
+      const outsideSvg = (node) => !node.closest("svg");
+      const canonicalNodes = [...document.querySelectorAll('link[rel~="canonical" i]')];
+      const titleNodes = [...document.querySelectorAll("title")].filter(outsideSvg);
+      const descriptionNodes = [...document.querySelectorAll('meta[name="description" i]')];
+      const robotsNodes = [...document.querySelectorAll('meta[name="robots" i]')];
+      const headTags = {
+        canonicals: canonicalNodes.filter(inHead).map((node) => absolute(node.getAttribute("href"))),
+        title: titleNodes.filter(inHead).length,
+        description: descriptionNodes.filter(inHead).length,
+        robots: robotsNodes.filter(inHead).length,
+        inBody: [
+          ...canonicalNodes.filter((node) => !inHead(node)).map(() => "canonical link"),
+          ...robotsNodes.filter((node) => !inHead(node)).map(() => "robots meta"),
+          ...descriptionNodes.filter((node) => !inHead(node)).map(() => "meta description"),
+          ...titleNodes.filter((node) => !inHead(node)).map(() => "title")
+        ]
+      };
+      const metaRefresh = document.querySelector('meta[http-equiv="refresh" i]')?.getAttribute("content") || "";
+      const schemaJson = [...document.querySelectorAll('script[type="application/ld+json"]')]
+        .slice(0, 20)
+        .map((node) => (node.textContent || "").slice(0, 50_000));
+      const accessibleName = (node) =>
+        (
+          node.getAttribute("aria-label") ||
+          (node.getAttribute("aria-labelledby") || "")
+            .split(/\s+/)
+            .map((id) => (id && document.getElementById(id) ? text(document.getElementById(id)) : ""))
+            .join(" ") ||
+          text(node) ||
+          [...node.querySelectorAll("img[alt], svg title")]
+            .map((item) => item.getAttribute("alt") || text(item))
+            .join(" ") ||
+          node.getAttribute("title") ||
+          ""
+        ).trim();
+      const visible = (node) => {
+        const style = getComputedStyle(node);
+        if (style.display === "none" || style.visibility === "hidden" || node.closest("[hidden], [aria-hidden=true]"))
+          return false;
+        const box = node.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      };
+      const describe = (node) => (node.outerHTML || "").replace(/\s+/g, " ").slice(0, 120);
+      const labelledIds = new Set(
+        [...document.querySelectorAll("label[for]")]
+          .filter((label) => text(label))
+          .map((label) => label.getAttribute("for"))
+      );
+      const controlLabel = (node) =>
+        accessibleName(node) ||
+        (node.id && labelledIds.has(node.id) ? "label" : "") ||
+        (node.closest("label") ? text(node.closest("label")) : "") ||
+        node.getAttribute("placeholder") ||
+        "";
+      const unlabeledControls = [
+        ...document.querySelectorAll(
+          "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), select, textarea"
+        )
+      ]
+        .filter(visible)
+        .filter((node) => !controlLabel(node))
+        .map(describe);
+      const unnamedButtons = [
+        ...document.querySelectorAll(
+          'button, [role="button"], input[type=submit], input[type=button], input[type=reset]'
+        )
+      ]
+        .filter(visible)
+        .filter((node) => !accessibleName(node) && !(node.getAttribute("value") || "").trim())
+        .map(describe);
+      const unnamedLinks = [...document.querySelectorAll("a[href]")]
+        .filter(visible)
+        .filter((node) => !accessibleName(node))
+        .map(describe);
+      const emptyHeadings = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")]
+        .filter(visible)
+        .filter((node) => !accessibleName(node))
+        .map(describe);
+      const untitledFrames = [...document.querySelectorAll("iframe")]
+        .filter(visible)
+        .filter((node) => !accessibleName(node))
+        .map(describe);
+      const positiveTabindex = [...document.querySelectorAll("[tabindex]")]
+        .filter((node) => Number(node.getAttribute("tabindex")) > 0)
+        .map(describe);
+      const viewportContent = (metaByName("viewport") || "").toLowerCase();
+      const maxScale = Number((viewportContent.match(/maximum-scale\s*=\s*([\d.]+)/) || [])[1]);
+      const zoomBlocked =
+        /user-scalable\s*=\s*(no|0)\b/.test(viewportContent) || (Number.isFinite(maxScale) && maxScale < 2);
+      const parseColor = (value) => {
+        const match = String(value).match(/rgba?\(([^)]+)\)/);
+        if (!match) return null;
+        const parts = match[1]
+          .split(/[\s,/]+/)
+          .filter(Boolean)
+          .map(Number);
+        return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+      };
+      const luminance = ({ r, g, b }) => {
+        const channel = (value) => {
+          const v = value / 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      };
+      const backgroundOf = (node) => {
+        for (let current = node; current; current = current.parentElement) {
+          const style = getComputedStyle(current);
+          if (style.backgroundImage && style.backgroundImage !== "none") return null;
+          const color = parseColor(style.backgroundColor);
+          if (color && color.a === 1) return color;
+          if (color && color.a > 0) return null;
+        }
+        return { r: 255, g: 255, b: 255, a: 1 };
+      };
+      const lowContrast = [];
+      let contrastChecked = 0;
+      for (const node of document.body ? document.body.querySelectorAll("*") : []) {
+        if (contrastChecked >= 400 || lowContrast.length >= 20) break;
+        const ownText = [...node.childNodes]
+          .filter((child) => child.nodeType === 3)
+          .map((child) => child.textContent)
+          .join("")
+          .trim();
+        if (!ownText || !visible(node) || node.closest("svg, [disabled], [aria-disabled=true]")) continue;
+        contrastChecked += 1;
+        const style = getComputedStyle(node);
+        if (Number(style.opacity) < 1) continue;
+        const foreground = parseColor(style.color);
+        const background = backgroundOf(node);
+        if (!foreground || foreground.a !== 1 || !background) continue;
+        const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+        const ratio = (light + 0.05) / (dark + 0.05);
+        const size = parseFloat(style.fontSize) || 16;
+        const bold = Number(style.fontWeight) >= 700;
+        const needed = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
+        if (ratio < needed) {
+          lowContrast.push({ text: ownText.slice(0, 60), ratio: Math.round(ratio * 100) / 100, needed });
+        }
+      }
+      const sample = (list) => ({ count: list.length, examples: list.slice(0, 5) });
+      const accessibility = {
+        unlabeledControls: sample(unlabeledControls),
+        unnamedButtons: sample(unnamedButtons),
+        unnamedLinks: sample(unnamedLinks),
+        emptyHeadings: sample(emptyHeadings),
+        untitledFrames: sample(untitledFrames),
+        positiveTabindex: sample(positiveTabindex),
+        lowContrast: sample(lowContrast),
+        zoomBlocked,
+        contrastChecked
+      };
       const bodyText = text(document.body);
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
@@ -912,13 +1364,22 @@ async function extractRenderedFacts(browser, url, options = {}) {
         schemaErrors: schemaResults
           .filter((item) => item.error || item.missingContext)
           .map((item) => item.error || `JSON-LD block ${item.index} is missing @context.`),
+        headTags,
+        metaRefresh,
+        schemaJson,
+        accessibility,
         navigationTiming,
         resourceTimings,
         resourceTimingsTotal: allResourceTimings.length,
         wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
         bodyText: bodyText.slice(0, 6000),
         bodySample: bodyText.slice(0, 280),
-        leadText: leadText.slice(0, 600)
+        leadText: leadText.slice(0, 600),
+        tableCount: document.querySelectorAll("table").length,
+        videoEmbeds: [...document.querySelectorAll("iframe[src]")]
+          .map((node) => absolute(node.getAttribute("src")))
+          .filter(Boolean)
+          .slice(0, 20)
       };
     });
 
@@ -926,11 +1387,46 @@ async function extractRenderedFacts(browser, url, options = {}) {
       ...facts,
       status: response?.status() || null,
       loadSettled,
-      loadDurationMs: Date.now() - started
+      loadDurationMs: clock.now() - started
     };
   } finally {
     await page.close();
   }
+}
+
+async function waitForNetworkIdle(page, timeoutMs) {
+  if (typeof page.waitForNetworkIdle !== "function") return true;
+  try {
+    await page.waitForNetworkIdle({ idleTime: 500, timeout: timeoutMs });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForDomQuiet(page) {
+  await page
+    .evaluate(
+      ({ quietMs, maxMs }) =>
+        new Promise((resolve) => {
+          let quiet;
+          const done = () => {
+            observer.disconnect();
+            clearTimeout(quiet);
+            clearTimeout(cap);
+            resolve(true);
+          };
+          const observer = new window.MutationObserver(() => {
+            clearTimeout(quiet);
+            quiet = setTimeout(done, quietMs);
+          });
+          observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+          quiet = setTimeout(done, quietMs);
+          const cap = setTimeout(done, maxMs);
+        }),
+      { quietMs: DOM_QUIET_MS, maxMs: DOM_QUIET_MAX_MS }
+    )
+    .catch(() => false);
 }
 
 async function installRenderRequestGuard(page, options = {}) {
@@ -995,13 +1491,8 @@ async function abortInterceptedRequest(target) {
 function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
-  const staticMarkup = html
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, "")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, "");
-  const withoutScripts = html
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, "")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, "")
-    .replace(/<noscript[\s\S]*?<\/noscript\b[^>]*>/gi, "");
+  const staticMarkup = stripRawTextBlocks(html, ["script", "style"]);
+  const withoutScripts = stripRawTextBlocks(html);
   const body = withoutScripts.match(/<body[\s\S]*?<\/body>/i)?.[0] || withoutScripts;
   const bodyText = decodeEntities(stripTags(body)).replace(/\s+/g, " ").trim();
   const contentMarkup = (body.match(/<main\b[\s\S]*?<\/main>/i)?.[0] || body).replace(
@@ -1016,7 +1507,8 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     .map((match) => ({
       href: absolute(match[1], base.href),
       rawHref: match[1],
-      text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim()
+      text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim(),
+      rel: attr(match[0], "rel") || ""
     }))
     .filter((link) => link.href?.startsWith("http"));
   const images = [...staticMarkup.matchAll(/<img\b[^>]*>/gi)].map((match) => {
@@ -1028,7 +1520,9 @@ function extractStaticFacts(html, url, fetchResult = {}) {
       role: attr(match[0], "role") || "",
       ariaHidden: attr(match[0], "aria-hidden") === "true",
       width: attr(match[0], "width") || null,
-      height: attr(match[0], "height") || null
+      height: attr(match[0], "height") || null,
+      loading: (attr(match[0], "loading") || "").toLowerCase(),
+      fetchpriority: (attr(match[0], "fetchpriority") || "").toLowerCase()
     };
   });
   const scripts = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map((match) => ({
@@ -1058,7 +1552,8 @@ function extractStaticFacts(html, url, fetchResult = {}) {
         "review",
         "offers",
         "aggregateRating",
-        "breadcrumb"
+        "breadcrumb",
+        "video"
       ]) {
         const child = item[key];
         if (Array.isArray(child)) child.forEach(visit);
@@ -1077,7 +1572,7 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     });
   }
   const schemaResults = [
-    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)
+    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)
   ].map((match, index) => {
     try {
       const parsed = JSON.parse(match[1] || "{}");
@@ -1095,6 +1590,27 @@ function extractStaticFacts(html, url, fetchResult = {}) {
       };
     }
   });
+
+  const afterHead = staticMarkup.slice(staticMarkup.search(/<\/head>/i) + 1 || 0);
+  const bodyMarkup = /<\/head>/i.test(staticMarkup) ? afterHead : "";
+  const tagsIn = (markup, pattern) => [...markup.matchAll(pattern)].map((match) => match[0]);
+  const canonicalPattern = /<link\b(?=[^>]*rel=["']?[^"'>]*\bcanonical\b)[^>]*>/gi;
+  const descriptionPattern = /<meta\b(?=[^>]*name=["']?description\b)[^>]*>/gi;
+  const robotsPattern = /<meta\b(?=[^>]*name=["']?robots\b)[^>]*>/gi;
+  const headTags = {
+    canonicals: tagsIn(head, canonicalPattern).map((tag) => absolute(attr(tag, "href"), base.href)),
+    title: tagsIn(head, /<title\b/gi).length,
+    description: tagsIn(head, descriptionPattern).length,
+    robots: tagsIn(head, robotsPattern).length,
+    inBody: [
+      ...tagsIn(bodyMarkup, canonicalPattern).map(() => "canonical link"),
+      ...tagsIn(bodyMarkup, robotsPattern).map(() => "robots meta"),
+      ...tagsIn(bodyMarkup, descriptionPattern).map(() => "meta description")
+    ]
+  };
+  const schemaJson = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+    .slice(0, 20)
+    .map((match) => (match[1] || "").slice(0, 50_000));
 
   return {
     source: "static-html",
@@ -1144,6 +1660,9 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     },
     favicon: absolute(linkRel(head, "icon"), base.href),
     appleTouchIcon: absolute(linkRel(head, "apple-touch-icon"), base.href),
+    headTags,
+    metaRefresh: meta(head, "http-equiv", "refresh") || "",
+    schemaJson,
     schemaTypes: schemaResults.flatMap((item) => item.types || []),
     schemaErrors: schemaResults
       .filter((item) => item.error || item.missingContext)
@@ -1151,11 +1670,27 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
     bodyText: bodyText.slice(0, 6000),
     bodySample: bodyText.slice(0, 280),
-    leadText: leadText.slice(0, 600)
+    leadText: leadText.slice(0, 600),
+    tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
+    videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
+      .map((match) => absolute(attr(match[0], "src"), base.href))
+      .filter(Boolean)
+      .slice(0, 20)
   };
 }
 
-function buildFindings({ pages, startUrl, robots, sitemap, performance, declaredImages = [] }) {
+function buildFindings({
+  pages,
+  startUrl,
+  robots,
+  sitemap,
+  performance,
+  declaredImages = [],
+  pagePerformance = new Map(),
+  notFoundProbe = null,
+  notFoundProbeUrl = "",
+  currentYear
+}) {
   const findings = [];
   let activePage = null;
   const add = (finding) => {
@@ -1209,6 +1744,8 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
 
     if (page === pages[0]) {
       addPerformanceFindings(add, performance, label);
+    } else if (pagePerformance.has(page.url)) {
+      addPerformanceFindings(add, pagePerformance.get(page.url), label);
     }
 
     for (const finding of resourceWaterfallFindings(page.resourceWaterfall, label, DOCS.coreWebVitals)) {
@@ -1286,7 +1823,7 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
       });
     }
 
-    if (page.redirected || stripHash(rendered.finalUrl || page.finalUrl || page.url) !== stripHash(page.url)) {
+    if (page.redirected || crawlKey(rendered.finalUrl || page.finalUrl || page.url) !== crawlKey(page.url)) {
       add({
         type: "issue",
         severity: "notice",
@@ -1621,7 +2158,7 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
         evidence: "No rendered rel=canonical tag found.",
         fix: "Add a canonical tag with this page's preferred URL.",
         source: DOCS.javascript,
-        snippet: `<link rel="canonical" href="${page.url}" />`
+        snippet: `<link rel="canonical" href="${finalUrl}" />`
       });
     }
 
@@ -1672,6 +2209,8 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
         snippet: "<!doctype html>"
       });
     }
+
+    for (const finding of pageRuleFindings(page, label)) add(finding);
 
     const robotsHeader = headerValue(page.headers, "x-robots-tag");
     if ((rendered.robots || "").toLowerCase().includes("noindex")) {
@@ -1775,6 +2314,10 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
         fix: 'Describe each meaningful image in a few words. Give purely decorative images alt="".',
         confidence: "needs-review"
       });
+    }
+
+    for (const finding of pageContentFindings(page, { label, currentYear })) {
+      add(finding);
     }
 
     if (!rendered.schemaTypes.length || rendered.schemaTypes.every((type) => type === "invalid-json")) {
@@ -1883,6 +2426,9 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
     });
   }
 
+  const softNotFound = softNotFoundFinding(notFoundProbe, notFoundProbeUrl);
+  if (softNotFound) add(softNotFound);
+
   return findings;
 }
 
@@ -1901,8 +2447,8 @@ function buildRepairPlan(findings) {
       confidence: finding.confidence || "verified",
       source: finding.source || null,
       snippet: finding.snippet || null,
-      estimatedEffort: estimatedEffort(finding),
-      workType: workType(finding),
+      estimatedEffort: finding.estimatedEffort || finding.effort || estimatedEffort(finding),
+      workType: finding.workType || workType(finding),
       acceptance: finding.acceptance || acceptanceCheck(finding)
     }));
 }
@@ -2048,7 +2594,7 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
     {
       title: "Canonical tag",
       body: "Use this when the page has one preferred public URL.",
-      snippet: `<link rel="canonical" href="${page.url}" />`
+      snippet: `<link rel="canonical" href="${page.rendered?.finalUrl || page.finalUrl || page.url}" />`
     },
     {
       title: "Basic WebSite schema",
@@ -2056,10 +2602,6 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
       snippet: buildSchemaSnippet(origin, page.rendered)
     }
   ].filter(dedupeFix);
-}
-
-function severityRank(severity) {
-  return { critical: 0, warning: 1, notice: 2, good: 3 }[severity] ?? 4;
 }
 
 function acceptanceCheck(finding) {
@@ -2344,6 +2886,25 @@ function buildRenderedPerformanceSummary(homePage) {
   };
 }
 
+export const FIELD_VITALS = [
+  ["largestContentfulPaint", "LCP", 2500, 4000, "ms"],
+  ["interactionToNextPaint", "INP", 200, 500, "ms"],
+  ["cumulativeLayoutShift", "CLS", 0.1, 0.25, "ratio"]
+];
+
+export function fieldVitalsVerdict(fieldData = {}) {
+  const failing = [];
+  let poor = false;
+  for (const [key, name, good, bad, unit] of FIELD_VITALS) {
+    const metric = fieldData?.metrics?.[key];
+    if (!metric || !Number.isFinite(metric.percentile) || metric.percentile <= good) continue;
+    if (metric.percentile > bad) poor = true;
+    const shown = unit === "ratio" ? metric.percentile.toFixed(2) : `${Math.round(metric.percentile)}ms`;
+    failing.push(`${name} ${shown} (good is ${unit === "ratio" ? good : `${good}ms`} or less)`);
+  }
+  return { failing, poor, originLevel: Boolean(fieldData?.originFallback) };
+}
+
 function addPerformanceFindings(add, performance = {}, label) {
   if (!performance || performance.status === "skipped") return;
   if (performance.status === "unavailable") {
@@ -2363,6 +2924,22 @@ function addPerformanceFindings(add, performance = {}, label) {
       fix: "Work through the PageSpeed items in this report, then rerun until the mobile score is 75 or higher.",
       source: DOCS.coreWebVitals,
       confidence: "needs-review"
+    });
+  }
+
+  const field = fieldVitalsVerdict(performance.fieldData);
+  if (field.failing.length) {
+    add({
+      type: "performance",
+      severity: field.poor ? "critical" : "warning",
+      title: `Core Web Vitals fail for real visitors on ${label}`,
+      why: "Google judges page experience on real Chrome users at the 75th percentile, not on lab tests. These numbers are what Google sees.",
+      evidence: `Chrome UX Report${field.originLevel ? " (whole-site data, this page has too few visits of its own)" : ""}: ${field.failing.join("; ")}.`,
+      fix: "Fix the slowest metric first: LCP by speeding up the hero image and server response, INP by breaking up long JavaScript tasks, CLS by reserving space for images, ads and embeds.",
+      acceptance:
+        "PageSpeed Insights shows Core Web Vitals assessment: Passed for real users (this takes up to 28 days of new data).",
+      source: DOCS.coreWebVitals,
+      confidence: "verified"
     });
   }
 
@@ -2467,14 +3044,6 @@ function isHttpResourceUrl(value = "") {
     return ["http:", "https:"].includes(new URL(value).protocol);
   } catch {
     return false;
-  }
-}
-
-function safeOrigin(value = "") {
-  try {
-    return new URL(value).origin || "";
-  } catch {
-    return "";
   }
 }
 
@@ -2763,7 +3332,11 @@ function buildPageSummaries(pages, findings, startUrl) {
       schemaTypes: facts.schemaTypes || [],
       staticWordCount: staticFacts.wordCount || 0,
       staticH1: staticFacts.h1s?.[0] || "",
-      staticInternalLinks: staticFacts.internalLinks?.length || 0
+      staticInternalLinks: staticFacts.internalLinks?.length || 0,
+      indexable: page.indexability ? page.indexability.indexable : null,
+      indexabilityReasons: page.indexability?.reasons.map((reason) => reason.label) || [],
+      linkScore: page.linkScore ?? null,
+      inlinks: page.inlinks ?? null
     };
   });
 }
@@ -2782,66 +3355,30 @@ function summarize(findings, pages, maxPages = pages.length) {
   };
 }
 
-function scoreFindings(findings) {
-  const { penalty } = scoreBreakdown(findings);
-  return Math.max(0, Math.min(100, Math.round(100 - penalty)));
-}
-
-function scoreBreakdown(findings = []) {
+export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
   const groups = new Map();
   for (const finding of findings) {
     if (!finding || finding.severity === "good") continue;
     const key = scoreFindingKey(finding);
-    const group = groups.get(key) || { key, critical: 0, warning: 0, notice: 0 };
-    if (finding.severity === "critical") group.critical += 1;
-    if (finding.severity === "warning") group.warning += 1;
-    if (finding.severity === "notice") group.notice += 1;
+    const group = groups.get(key) || { count: 0, penalty: 0, critical: 0, warning: 0, notice: 0 };
+    group.count += 1;
+    if (["critical", "warning", "notice"].includes(finding.severity)) group[finding.severity] += 1;
     groups.set(key, group);
   }
-
-  let penalty = 0;
-  const repeated = [];
   for (const group of groups.values()) {
-    const groupPenalty =
+    group.penalty =
       severityPenalty(group.critical, "critical") +
       severityPenalty(group.warning, "warning") +
       severityPenalty(group.notice, "notice");
-    penalty += groupPenalty;
-    const count = group.critical + group.warning + group.notice;
-    if (count > 1) {
-      repeated.push({
-        key: group.key,
-        count,
-        penalty: Number(groupPenalty.toFixed(2))
-      });
-    }
   }
-
-  return {
-    method: "deduped-template-penalty-v1",
-    penalty: Number(penalty.toFixed(2)),
-    repeated
-  };
-}
-
-function severityPenalty(count, severity) {
-  if (!count) return 0;
-  const first = { critical: 12, warning: 5, notice: 1 }[severity] || 0;
-  const repeat = { critical: 4, warning: 1.5, notice: 0.25 }[severity] || 0;
-  const cap = { critical: 28, warning: 10, notice: 3 }[severity] || first;
-  return Math.min(cap, first + Math.max(0, count - 1) * repeat);
-}
-
-export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
   const gains = new Map();
   return plan.map((item) => {
     const key = issuePatternKey(item.title);
     if (!gains.has(key)) {
-      const group = findings.filter((finding) => finding.severity !== "good" && scoreFindingKey(finding) === key);
-      gains.set(key, {
-        count: group.length,
-        gain: group.length ? scoreFindings(findings.filter((finding) => !group.includes(finding))) - score : 0
-      });
+      let penalty = 0;
+      for (const [otherKey, group] of groups) if (otherKey !== key) penalty += group.penalty;
+      const count = groups.get(key)?.count || 0;
+      gains.set(key, { count, gain: count ? scoreFromPenalty(penalty) - score : 0 });
     }
     const { count, gain } = gains.get(key);
     return count ? { ...item, scoreGain: gain, sameIssueCount: count } : item;
@@ -2853,10 +3390,6 @@ export function projectedScore(plan = [], findings = [], score = scoreFindings(f
   const keys = new Set(top.map((item) => issuePatternKey(item.title)));
   const after = scoreFindings(findings.filter((finding) => !keys.has(scoreFindingKey(finding))));
   return after > score ? { fixes: top.length, from: score, to: after } : null;
-}
-
-function scoreFindingKey(finding) {
-  return issuePatternKey(finding.title || "Unknown issue");
 }
 
 function headingHierarchyIssue(headings = []) {
@@ -3063,15 +3596,14 @@ export function publicAuditUrlStatus(value) {
   return { ok: true };
 }
 
-function stripHash(value) {
-  const url = new URL(value);
-  url.hash = "";
-  return url.href.replace(/\/$/, url.pathname === "/" ? "/" : "");
+function crawlKey(value) {
+  const href = withoutHash(value);
+  return new URL(href).pathname === "/" ? href : href.replace(/\/$/, "");
 }
 
 function pathLabel(url, startUrl) {
   const parsed = new URL(url);
-  if (stripHash(url) === stripHash(startUrl)) return "home";
+  if (crawlKey(url) === crawlKey(startUrl)) return "home";
   return parsed.pathname || "page";
 }
 
@@ -3123,9 +3655,10 @@ function trimSentence(value, max) {
   return `${cleaned.slice(0, max - 1).trim()}...`;
 }
 
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const SYSTEM_CLOCK = Object.freeze({
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+});
 
 export const ROOT_PUBLIC_PATHS = [
   "/",
@@ -3146,7 +3679,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-11-13T16:35:01Z",
+  "/": "2026-12-01T05:38:49Z",
   "/demo": "2026-11-12T19:37:52Z",
   "/check": "2026-11-12T19:37:52Z",
   "/methodology": "2026-11-12T19:37:52Z",

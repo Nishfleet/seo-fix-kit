@@ -1957,19 +1957,61 @@ async function previewDodoFixPackPricing(request, env, access) {
   };
 }
 
-async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, access, selectedRepair = null) {
+async function createDodoCheckout(request, env, { productId, returnPath, returnParams, email, metadata, label }) {
   const returnUrl = new URL(request.url);
-  returnUrl.pathname = `/beta/reports/${reportRow.id}`;
+  returnUrl.pathname = returnPath;
   returnUrl.search = "";
-  returnUrl.searchParams.set("checkout", "return");
-  returnUrl.searchParams.set("fixRequestId", fixRequest.id);
+  for (const [key, value] of Object.entries(returnParams)) returnUrl.searchParams.set(key, value);
 
+  /** @type {Record<string, unknown>} */
   const body = {
-    product_cart: [{ product_id: dodoProductId(env), quantity: 1 }],
+    product_cart: [{ product_id: productId, quantity: 1 }],
     return_url: returnUrl.toString(),
     adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
     feature_flags: { allow_discount_code: false },
-    customer: { email: access.ownerEmail },
+    customer: { email },
+    metadata
+  };
+  const country = dodoCountryFromRequest(request);
+  if (country) body.billing_address = { country };
+
+  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${dodoApiKey(env)}`
+    },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    const message =
+      payload?.code === "MERCHANT_NOT_LIVE"
+        ? "Dodo live payments are not enabled for this merchant yet."
+        : payload?.message || `Dodo ${label}checkout could not be created.`;
+    return Promise.reject(Object.assign(new Error(message), { status: response.status, code: payload?.code || "" }));
+  }
+
+  const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
+  const checkoutUrl = safeDodoCheckoutUrl(rawCheckoutUrl, env);
+  if (!checkoutUrl) {
+    throw Object.assign(
+      new Error(rawCheckoutUrl ? "Dodo returned an invalid checkout URL." : "Dodo did not return a checkout URL."),
+      { code: "DODO_CHECKOUT_URL_INVALID" }
+    );
+  }
+  return {
+    checkoutUrl,
+    checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || ""
+  };
+}
+
+function createDodoFixPackCheckout(request, env, reportRow, fixRequest, access, selectedRepair = null) {
+  return createDodoCheckout(request, env, {
+    productId: dodoProductId(env),
+    returnPath: `/beta/reports/${reportRow.id}`,
+    returnParams: { checkout: "return", fixRequestId: fixRequest.id },
+    email: access.ownerEmail,
+    label: "",
     metadata: {
       product_key: FIX_PACK_OFFER.productKey,
       fix_request_id: fixRequest.id,
@@ -1981,112 +2023,16 @@ async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, ac
       repair_title: cleanText(selectedRepair?.title || "", 120),
       repair_status: selectedRepair?.status || ""
     }
-  };
-  const country = dodoCountryFromRequest(request);
-  if (country) body.billing_address = { country };
-
-  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${dodoApiKey(env)}`
-    },
-    body: JSON.stringify(body)
   });
-  if (!response.ok) {
-    const message =
-      payload?.code === "MERCHANT_NOT_LIVE"
-        ? "Dodo live payments are not enabled for this merchant yet."
-        : payload?.message || "Dodo checkout could not be created.";
-    return Promise.reject(Object.assign(new Error(message), { status: response.status, code: payload?.code || "" }));
-  }
-
-  const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
-  const checkoutUrl = safeDodoCheckoutUrl(rawCheckoutUrl, env);
-  if (!checkoutUrl) {
-    throw Object.assign(
-      new Error(rawCheckoutUrl ? "Dodo returned an invalid checkout URL." : "Dodo did not return a checkout URL."),
-      {
-        code: "DODO_CHECKOUT_URL_INVALID"
-      }
-    );
-  }
-  return {
-    checkoutUrl,
-    checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || ""
-  };
 }
 
-async function createDodoMonitoringCheckout(request, env, access, context) {
-  const returnUrl = new URL(request.url);
-  returnUrl.pathname = "/beta/billing";
-  returnUrl.search = "";
-  returnUrl.searchParams.set("checkout", "monitoring-return");
-  returnUrl.searchParams.set("host", context.targetHost || "");
-
-  const body = {
-    product_cart: [{ product_id: dodoMonitoringProductId(env), quantity: 1 }],
-    return_url: returnUrl.toString(),
-    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-    feature_flags: { allow_discount_code: false },
-    customer: { email: access.ownerEmail },
-    metadata: {
-      product_key: MONITORING_OFFER.productKey,
-      offer_key: OFFER_KEYS.MONITORING,
-      owner_email: access.ownerEmail,
-      target_host: context.targetHost || "",
-      site_claim_id: context.siteClaimId || "",
-      audit_schedule_id: context.auditScheduleId || ""
-    }
-  };
-  const country = dodoCountryFromRequest(request);
-  if (country) body.billing_address = { country };
-
-  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${dodoApiKey(env)}`
-    },
-    body: JSON.stringify(body)
-  });
-  if (!response.ok) {
-    const message =
-      payload?.code === "MERCHANT_NOT_LIVE"
-        ? "Dodo live payments are not enabled for this merchant yet."
-        : payload?.message || "Dodo monitoring checkout could not be created.";
-    return Promise.reject(Object.assign(new Error(message), { status: response.status, code: payload?.code || "" }));
-  }
-
-  const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
-  const checkoutUrl = safeDodoCheckoutUrl(rawCheckoutUrl, env);
-  if (!checkoutUrl) {
-    throw Object.assign(
-      new Error(rawCheckoutUrl ? "Dodo returned an invalid checkout URL." : "Dodo did not return a checkout URL."),
-      {
-        code: "DODO_CHECKOUT_URL_INVALID"
-      }
-    );
-  }
-  return {
-    checkoutUrl,
-    checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || ""
-  };
-}
-
-async function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, access, sprintTarget = {}) {
-  const returnUrl = new URL(request.url);
-  returnUrl.pathname = `/beta/reports/${reportRow.id}`;
-  returnUrl.search = "";
-  returnUrl.searchParams.set("checkout", "repair-sprint-return");
-  returnUrl.searchParams.set("fixRequestId", fixRequest.id);
-
-  const body = {
-    product_cart: [{ product_id: dodoRepairSprintProductId(env), quantity: 1 }],
-    return_url: returnUrl.toString(),
-    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-    feature_flags: { allow_discount_code: false },
-    customer: { email: access.ownerEmail },
+function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, access, sprintTarget = {}) {
+  return createDodoCheckout(request, env, {
+    productId: dodoRepairSprintProductId(env),
+    returnPath: `/beta/reports/${reportRow.id}`,
+    returnParams: { checkout: "repair-sprint-return", fixRequestId: fixRequest.id },
+    email: access.ownerEmail,
+    label: "Repair Sprint ",
     metadata: {
       product_key: REPAIR_SPRINT_OFFER.productKey,
       offer_key: OFFER_KEYS.REPAIR_SPRINT,
@@ -2097,40 +2043,25 @@ async function createDodoRepairSprintCheckout(request, env, reportRow, fixReques
       approved_proposal_count: String(sprintTarget.approved || 0),
       executable_proposal_count: String(sprintTarget.executable || 0)
     }
-  };
-  const country = dodoCountryFromRequest(request);
-  if (country) body.billing_address = { country };
-
-  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${dodoApiKey(env)}`
-    },
-    body: JSON.stringify(body)
   });
-  if (!response.ok) {
-    const message =
-      payload?.code === "MERCHANT_NOT_LIVE"
-        ? "Dodo live payments are not enabled for this merchant yet."
-        : payload?.message || "Dodo Repair Sprint checkout could not be created.";
-    return Promise.reject(Object.assign(new Error(message), { status: response.status, code: payload?.code || "" }));
-  }
+}
 
-  const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
-  const checkoutUrl = safeDodoCheckoutUrl(rawCheckoutUrl, env);
-  if (!checkoutUrl) {
-    throw Object.assign(
-      new Error(rawCheckoutUrl ? "Dodo returned an invalid checkout URL." : "Dodo did not return a checkout URL."),
-      {
-        code: "DODO_CHECKOUT_URL_INVALID"
-      }
-    );
-  }
-  return {
-    checkoutUrl,
-    checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || ""
-  };
+function createDodoMonitoringCheckout(request, env, access, context) {
+  return createDodoCheckout(request, env, {
+    productId: dodoMonitoringProductId(env),
+    returnPath: "/beta/billing",
+    returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
+    email: access.ownerEmail,
+    label: "monitoring ",
+    metadata: {
+      product_key: MONITORING_OFFER.productKey,
+      offer_key: OFFER_KEYS.MONITORING,
+      owner_email: access.ownerEmail,
+      target_host: context.targetHost || "",
+      site_claim_id: context.siteClaimId || "",
+      audit_schedule_id: context.auditScheduleId || ""
+    }
+  });
 }
 
 async function monitoringEntitlementSchemaStatus(env) {
@@ -3625,15 +3556,22 @@ async function notifyPaymentSucceeded(env, fixRequest, payment, options = {}) {
 
   for (const recipient of recipients) {
     results.push(
-      await sendFixPackPaymentEmail({
+      await sendFixRequestEmail({
         env,
-        appOrigin,
         fixRequest,
-        report,
-        payment,
-        offerKey,
+        event: "payment_succeeded",
+        tag: offerKey === OFFER_KEYS.REPAIR_SPRINT ? "repair-sprint-payment" : "fix-pack-payment",
         recipientType: recipient.type,
-        recipientEmail: recipient.email
+        recipientEmail: recipient.email,
+        buildEmail: () =>
+          buildPaymentNotificationEmail({
+            appOrigin,
+            fixRequest,
+            report,
+            payment,
+            offerKey,
+            recipientType: recipient.type
+          })
       })
     );
   }
@@ -3655,65 +3593,32 @@ async function notifyPaymentSucceeded(env, fixRequest, payment, options = {}) {
     .run();
 }
 
-async function sendFixPackPaymentEmail({
-  env,
-  appOrigin,
-  fixRequest,
-  report,
-  payment,
-  offerKey = OFFER_KEYS.FIX_PACK,
-  recipientType,
-  recipientEmail
-}) {
-  const event = "payment_succeeded";
+async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType, recipientEmail, buildEmail }) {
   if (await hasSentFixRequestNotification(env, fixRequest.id, event, recipientType)) {
     return { recipientType, status: "duplicate" };
   }
-  if (!recipientEmail) {
-    await logFixRequestNotification(env, {
+  /** @param {string} status @param {Record<string, unknown>} [extra] */
+  const log = (status, extra = {}) =>
+    logFixRequestNotification(env, {
       fixRequestId: fixRequest.id,
       event,
       recipientType,
-      recipientEmail: "",
-      status: "skipped",
+      recipientEmail: recipientEmail || "",
+      status,
       provider: EMAIL_PROVIDER,
-      error: "missing_recipient"
+      ...extra
     });
+  if (!recipientEmail) {
+    await log("skipped", { error: "missing_recipient" });
     return { recipientType, status: "skipped", error: "missing_recipient" };
   }
-
   if (!isEmailConfigured(env)) {
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "skipped",
-      provider: EMAIL_PROVIDER,
-      error: "missing_email_config"
-    });
+    await log("skipped", { error: "missing_email_config" });
     return { recipientType, status: "skipped", error: "missing_email_config" };
   }
-
-  const email = buildPaymentNotificationEmail({
-    appOrigin,
-    fixRequest,
-    report,
-    payment,
-    offerKey,
-    recipientType
-  });
-  const tag = offerKey === OFFER_KEYS.REPAIR_SPRINT ? "repair-sprint-payment" : "fix-pack-payment";
+  const email = buildEmail();
   if (shouldSkipOwnedInternalEmail(env, { to: recipientEmail, tag })) {
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "skipped",
-      provider: EMAIL_PROVIDER,
-      error: "owned_internal_email"
-    });
+    await log("skipped", { error: "owned_internal_email" });
     return { recipientType, status: "skipped", reason: "owned_internal_email" };
   }
   try {
@@ -3726,27 +3631,11 @@ async function sendFixPackPaymentEmail({
       tag
     });
     const providerMessageId = payload.messageId;
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "sent",
-      provider: EMAIL_PROVIDER,
-      providerMessageId
-    });
+    await log("sent", { providerMessageId });
     return { recipientType, status: "sent", providerMessageId };
   } catch (error) {
     const message = String(error?.message || "Email send failed.").slice(0, 1000);
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "error",
-      provider: EMAIL_PROVIDER,
-      error: message
-    });
+    await log("error", { error: message });
     return { recipientType, status: "error", error: message };
   }
 }
@@ -3769,16 +3658,22 @@ async function notifyFixRequestStatus(env, fixRequest, status) {
 
   for (const recipient of recipients) {
     results.push(
-      await sendFixPackStatusEmail({
+      await sendFixRequestEmail({
         env,
-        appOrigin,
         fixRequest,
-        report,
-        status,
         event,
-        beforeAfter,
+        tag: event === "delivery_ready" ? "fix-pack-delivery" : "fix-pack-status",
         recipientType: recipient.type,
-        recipientEmail: recipient.email
+        recipientEmail: recipient.email,
+        buildEmail: () =>
+          buildStatusNotificationEmail({
+            appOrigin,
+            fixRequest,
+            report,
+            status,
+            beforeAfter,
+            recipientType: recipient.type
+          })
       })
     );
   }
@@ -3811,102 +3706,6 @@ async function notifyFixRequestStatus(env, fixRequest, status) {
     )
       .bind(now, errors, now, fixRequest.id)
       .run();
-  }
-}
-
-async function sendFixPackStatusEmail({
-  env,
-  appOrigin,
-  fixRequest,
-  report,
-  status,
-  event,
-  beforeAfter,
-  recipientType,
-  recipientEmail
-}) {
-  if (await hasSentFixRequestNotification(env, fixRequest.id, event, recipientType)) {
-    return { recipientType, status: "duplicate" };
-  }
-  if (!recipientEmail) {
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail: "",
-      status: "skipped",
-      provider: EMAIL_PROVIDER,
-      error: "missing_recipient"
-    });
-    return { recipientType, status: "skipped", error: "missing_recipient" };
-  }
-
-  if (!isEmailConfigured(env)) {
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "skipped",
-      provider: EMAIL_PROVIDER,
-      error: "missing_email_config"
-    });
-    return { recipientType, status: "skipped", error: "missing_email_config" };
-  }
-
-  const email = buildStatusNotificationEmail({
-    appOrigin,
-    fixRequest,
-    report,
-    status,
-    beforeAfter,
-    recipientType
-  });
-  const tag = event === "delivery_ready" ? "fix-pack-delivery" : "fix-pack-status";
-  if (shouldSkipOwnedInternalEmail(env, { to: recipientEmail, tag })) {
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "skipped",
-      provider: EMAIL_PROVIDER,
-      error: "owned_internal_email"
-    });
-    return { recipientType, status: "skipped", reason: "owned_internal_email" };
-  }
-  try {
-    const payload = await sendWorkerEmail(env, {
-      to: recipientEmail,
-      subject: email.subject,
-      text: email.text,
-      html: email.html,
-      preheader: email.preheader,
-      tag
-    });
-    const providerMessageId = payload.messageId;
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "sent",
-      provider: EMAIL_PROVIDER,
-      providerMessageId
-    });
-    return { recipientType, status: "sent", providerMessageId };
-  } catch (error) {
-    const message = String(error?.message || "Email send failed.").slice(0, 1000);
-    await logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail,
-      status: "error",
-      provider: EMAIL_PROVIDER,
-      error: message
-    });
-    return { recipientType, status: "error", error: message };
   }
 }
 
@@ -4033,8 +3832,6 @@ export {
   requestRepairSprintCheckout,
   reserveDodoWebhookEvent,
   safeDodoCheckoutUrl,
-  sendFixPackPaymentEmail,
-  sendFixPackStatusEmail,
   seedRepairProposalsForFixRequest,
   textValue,
   validateFinalReportForFixRequest

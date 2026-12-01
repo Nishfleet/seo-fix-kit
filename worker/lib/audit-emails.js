@@ -5,6 +5,7 @@ import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { normalizeEmail, randomHex } from "./text.js";
+import { plural, signed } from "../../shared/text.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 const INK = "#0b0f0d";
@@ -128,15 +129,6 @@ function lockedAreaLines(report = {}) {
 
 function openIssueCount(report = {}) {
   return (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
-}
-
-function plural(count, one, many = `${one}s`) {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-function signed(value) {
-  const number = Number(value || 0);
-  return number > 0 ? `+${number}` : String(number);
 }
 
 function uniqueTitles(issues = [], limit = 3) {
