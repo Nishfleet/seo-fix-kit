@@ -19,6 +19,16 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { describeBlocked, robotsAccess } from "./robots-access.js";
+import {
+  hostVariantProbes,
+  indexabilityOf,
+  indexabilitySummary,
+  internalLinkScores,
+  pageRuleFindings,
+  robotsRules,
+  siteRuleFindings,
+  structuredDataProblems
+} from "./site-audit-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 
 const DOCS = {
@@ -31,6 +41,7 @@ const DOCS = {
   linkBestPractices: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
 };
 const MAX_HTML_BYTES = 1_000_000;
+const SITEMAP_PROBE_LIMIT = 10;
 const RESOURCE_LIMITS = {
   linksPerPage: 50,
   imagesPerPage: 25,
@@ -138,6 +149,14 @@ export function createAuditEngine({
       await browser.close();
     }
 
+    const crawlRobotsRules = robotsRules(robots);
+    const linkScores = internalLinkScores(pages);
+    pages.forEach((page, position) => {
+      page.indexability = indexabilityOf(page, crawlRobotsRules);
+      page.linkScore = linkScores[position].score;
+      page.inlinks = linkScores[position].inlinks;
+    });
+
     const performance = await collectPerformanceInsights(startUrl, pages[0], {
       pageSpeed: options.pageSpeed,
       pageSpeedApiKey: pagespeedApiKey,
@@ -189,8 +208,33 @@ export function createAuditEngine({
       maxSitemaps: options.crawlInventoryMaxSitemaps,
       allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
       fetcher: fetchImpl,
-      privateAddressResolver: privateDnsGuard
+      privateAddressResolver: privateDnsGuard,
+      includeUrls: true
     });
+    const sitemapUrls = (report.crawlInventory.urls || []).map((item) => item.url);
+    delete report.crawlInventory.urls;
+
+    const siteProbes =
+      options.skipSiteProbes || origin === (options.appOrigin || appOrigin)
+        ? { sitemapProbes: [], hostVariants: [] }
+        : await probeSite(startUrl, pages, sitemapUrls);
+    const siteFindings = siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes });
+    if (siteFindings.length) {
+      findings = [
+        ...findings,
+        ...siteFindings.map((finding, position) => ({
+          id: `${finding.type}-${findings.length + position + 1}`,
+          confidence: "verified",
+          ...finding
+        }))
+      ];
+      score = scoreFindings(findings);
+      pageSummaries = buildPageSummaries(pages, findings, startUrl);
+      summary = summarize(findings, pages, maxPages);
+      repairPlan = buildRepairPlan(findings);
+      Object.assign(report, { findings, score, pageSummaries, summary, repairPlan });
+    }
+    report.indexability = indexabilitySummary(pages);
 
     const renderedCrawlScale = buildRenderedCrawlScalePlan(report, report.crawlInventory, {
       renderedCrawlTarget: options.renderedCrawlTarget || options.crawlScaleTarget
@@ -333,6 +377,9 @@ export function createAuditEngine({
       finalUrl,
       rendered
     });
+    const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
+    delete staticFacts.schemaJson;
+    delete rendered.schemaJson;
 
     return {
       url,
@@ -357,8 +404,43 @@ export function createAuditEngine({
       linkChecks: resources.links,
       imageChecks: resources.images,
       canonicalCheck: resources.canonical,
-      resourceWaterfall
+      resourceWaterfall,
+      schemaProblems
     };
+  }
+
+  async function probeSite(startUrl, pages, sitemapUrls = []) {
+    const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(stripHash)));
+    const uncrawled = sitemapUrls.filter((url) => !crawled.has(stripHash(url))).slice(0, SITEMAP_PROBE_LIMIT);
+    const variants = hostVariantProbes(startUrl);
+    const [sitemapResults, variantResults] = await Promise.all([
+      Promise.all(uncrawled.map((url) => fetchText(url))),
+      Promise.all(variants.map((variant) => fetchText(variant.url)))
+    ]);
+    const factsFor = (result, url) =>
+      isHtmlResponse(result, url) ? extractStaticFacts(result.body || "", result.url || url, result) : {};
+    const sitemapProbes = sitemapResults.map((result, position) => {
+      const url = uncrawled[position];
+      const facts = factsFor(result, url);
+      return {
+        url,
+        finalUrl: result.url || url,
+        status: result.status,
+        redirected: stripHash(result.url || url) !== stripHash(url),
+        headers: result.headers || {},
+        static: facts,
+        rendered: facts
+      };
+    });
+    const hostVariants = variantResults.map((result, position) => ({
+      ...variants[position],
+      result: {
+        status: result.status,
+        url: result.url,
+        canonical: factsFor(result, variants[position].url).canonical || ""
+      }
+    }));
+    return { sitemapProbes, hostVariants };
   }
 
   async function auditCompetitorUrls(startUrl, options = {}) {
@@ -373,6 +455,7 @@ export function createAuditEngine({
           maxPages: Math.min(clampPageLimit(options.competitorMaxPages || 1), 3),
           pageSpeed: options.competitorPageSpeed === true,
           skipCompetitors: true,
+          skipSiteProbes: true,
           crawlInventoryMaxUrls: 1,
           crawlInventoryMaxSitemaps: 1,
           renderedCrawlTarget: 0
@@ -755,7 +838,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
         .map((node) => ({
           text: text(node),
           href: absolute(node.getAttribute("href")),
-          rawHref: node.getAttribute("href")
+          rawHref: node.getAttribute("href"),
+          rel: node.getAttribute("rel") || ""
         }))
         .filter((link) => link.href && link.href.startsWith("http"));
       const images = [...document.querySelectorAll("img")].map((node) => {
@@ -823,6 +907,28 @@ async function extractRenderedFacts(browser, url, options = {}) {
           };
         }
       });
+      const inHead = (node) => Boolean(node.closest("head"));
+      const outsideSvg = (node) => !node.closest("svg");
+      const canonicalNodes = [...document.querySelectorAll('link[rel~="canonical" i]')];
+      const titleNodes = [...document.querySelectorAll("title")].filter(outsideSvg);
+      const descriptionNodes = [...document.querySelectorAll('meta[name="description" i]')];
+      const robotsNodes = [...document.querySelectorAll('meta[name="robots" i]')];
+      const headTags = {
+        canonicals: canonicalNodes.filter(inHead).map((node) => absolute(node.getAttribute("href"))),
+        title: titleNodes.filter(inHead).length,
+        description: descriptionNodes.filter(inHead).length,
+        robots: robotsNodes.filter(inHead).length,
+        inBody: [
+          ...canonicalNodes.filter((node) => !inHead(node)).map(() => "canonical link"),
+          ...robotsNodes.filter((node) => !inHead(node)).map(() => "robots meta"),
+          ...descriptionNodes.filter((node) => !inHead(node)).map(() => "meta description"),
+          ...titleNodes.filter((node) => !inHead(node)).map(() => "title")
+        ]
+      };
+      const metaRefresh = document.querySelector('meta[http-equiv="refresh" i]')?.getAttribute("content") || "";
+      const schemaJson = [...document.querySelectorAll('script[type="application/ld+json"]')]
+        .slice(0, 20)
+        .map((node) => (node.textContent || "").slice(0, 50_000));
       const bodyText = text(document.body);
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
@@ -912,6 +1018,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
         schemaErrors: schemaResults
           .filter((item) => item.error || item.missingContext)
           .map((item) => item.error || `JSON-LD block ${item.index} is missing @context.`),
+        headTags,
+        metaRefresh,
+        schemaJson,
         navigationTiming,
         resourceTimings,
         resourceTimingsTotal: allResourceTimings.length,
@@ -1016,7 +1125,8 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     .map((match) => ({
       href: absolute(match[1], base.href),
       rawHref: match[1],
-      text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim()
+      text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim(),
+      rel: attr(match[0], "rel") || ""
     }))
     .filter((link) => link.href?.startsWith("http"));
   const images = [...staticMarkup.matchAll(/<img\b[^>]*>/gi)].map((match) => {
@@ -1096,6 +1206,27 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     }
   });
 
+  const afterHead = staticMarkup.slice(staticMarkup.search(/<\/head>/i) + 1 || 0);
+  const bodyMarkup = /<\/head>/i.test(staticMarkup) ? afterHead : "";
+  const tagsIn = (markup, pattern) => [...markup.matchAll(pattern)].map((match) => match[0]);
+  const canonicalPattern = /<link\b(?=[^>]*rel=["']?[^"'>]*\bcanonical\b)[^>]*>/gi;
+  const descriptionPattern = /<meta\b(?=[^>]*name=["']?description\b)[^>]*>/gi;
+  const robotsPattern = /<meta\b(?=[^>]*name=["']?robots\b)[^>]*>/gi;
+  const headTags = {
+    canonicals: tagsIn(head, canonicalPattern).map((tag) => absolute(attr(tag, "href"), base.href)),
+    title: tagsIn(head, /<title\b/gi).length,
+    description: tagsIn(head, descriptionPattern).length,
+    robots: tagsIn(head, robotsPattern).length,
+    inBody: [
+      ...tagsIn(bodyMarkup, canonicalPattern).map(() => "canonical link"),
+      ...tagsIn(bodyMarkup, robotsPattern).map(() => "robots meta"),
+      ...tagsIn(bodyMarkup, descriptionPattern).map(() => "meta description")
+    ]
+  };
+  const schemaJson = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+    .slice(0, 20)
+    .map((match) => (match[1] || "").slice(0, 50_000));
+
   return {
     source: "static-html",
     finalUrl: url,
@@ -1144,6 +1275,9 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     },
     favicon: absolute(linkRel(head, "icon"), base.href),
     appleTouchIcon: absolute(linkRel(head, "apple-touch-icon"), base.href),
+    headTags,
+    metaRefresh: meta(head, "http-equiv", "refresh") || "",
+    schemaJson,
     schemaTypes: schemaResults.flatMap((item) => item.types || []),
     schemaErrors: schemaResults
       .filter((item) => item.error || item.missingContext)
@@ -1673,6 +1807,8 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
       });
     }
 
+    for (const finding of pageRuleFindings(page, label)) add(finding);
+
     const robotsHeader = headerValue(page.headers, "x-robots-tag");
     if ((rendered.robots || "").toLowerCase().includes("noindex")) {
       add({
@@ -1901,8 +2037,8 @@ function buildRepairPlan(findings) {
       confidence: finding.confidence || "verified",
       source: finding.source || null,
       snippet: finding.snippet || null,
-      estimatedEffort: estimatedEffort(finding),
-      workType: workType(finding),
+      estimatedEffort: finding.effort || estimatedEffort(finding),
+      workType: finding.workType || workType(finding),
       acceptance: finding.acceptance || acceptanceCheck(finding)
     }));
 }
@@ -2763,7 +2899,11 @@ function buildPageSummaries(pages, findings, startUrl) {
       schemaTypes: facts.schemaTypes || [],
       staticWordCount: staticFacts.wordCount || 0,
       staticH1: staticFacts.h1s?.[0] || "",
-      staticInternalLinks: staticFacts.internalLinks?.length || 0
+      staticInternalLinks: staticFacts.internalLinks?.length || 0,
+      indexable: page.indexability ? page.indexability.indexable : null,
+      indexabilityReasons: page.indexability?.reasons.map((reason) => reason.label) || [],
+      linkScore: page.linkScore ?? null,
+      inlinks: page.inlinks ?? null
     };
   });
 }

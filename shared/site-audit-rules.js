@@ -1,0 +1,727 @@
+import robotsParser from "robots-parser";
+
+export const URL_LENGTH_LIMIT = 115;
+const EXAMPLE_LIMIT = 5;
+const GOOGLEBOT = "Googlebot";
+const SCHEMA_DOCS = "https://developers.google.com/search/docs/appearance/structured-data";
+
+export function comparableUrl(value = "") {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+export function robotsRules(robots = {}) {
+  if (!robots?.ok || typeof robots.body !== "string" || !robots.url) return null;
+  try {
+    return robotsParser(robots.url, robots.body);
+  } catch {
+    return null;
+  }
+}
+
+export function robotsAllows(rules, url) {
+  if (!rules) return true;
+  return rules.isAllowed(url, GOOGLEBOT) !== false;
+}
+
+function hasNoindex(value = "") {
+  return /\b(noindex|none)\b/i.test(String(value || ""));
+}
+
+function headerValue(headers = {}, name) {
+  const key = Object.keys(headers || {}).find((item) => item.toLowerCase() === name);
+  return key ? String(headers[key] || "") : "";
+}
+
+export function indexabilityOf(page = {}, rules = null) {
+  const rendered = page.rendered || {};
+  const staticFacts = page.static || {};
+  const finalUrl = rendered.finalUrl || page.finalUrl || page.url || "";
+  const reasons = [];
+  const status = Number(page.status ?? rendered.status ?? 0);
+  if (!(status >= 200 && status < 300)) {
+    reasons.push({ code: "status", label: status ? `Returns HTTP ${status}` : "No response" });
+  }
+  if (page.redirected) {
+    reasons.push({ code: "redirect", label: `Redirects to ${finalUrl}` });
+  }
+  const robotsHeader = headerValue(page.headers, "x-robots-tag");
+  if (hasNoindex(staticFacts.robots) || hasNoindex(rendered.robots)) {
+    reasons.push({ code: "noindex", label: "Robots meta tag says noindex" });
+  } else if (hasNoindex(robotsHeader)) {
+    reasons.push({ code: "noindex", label: "X-Robots-Tag header says noindex" });
+  }
+  const canonical = comparableUrl(rendered.canonical || staticFacts.canonical || "");
+  if (canonical && canonical !== comparableUrl(finalUrl)) {
+    reasons.push({ code: "canonicalised", label: `Canonical points to ${canonical}` });
+  }
+  if (finalUrl && !robotsAllows(rules, finalUrl)) {
+    reasons.push({ code: "robots", label: "Blocked for Googlebot by robots.txt" });
+  }
+  return { indexable: reasons.length === 0, reasons };
+}
+
+function pageAliases(page = {}) {
+  return [page.url, page.finalUrl, page.rendered?.finalUrl].map(comparableUrl).filter(Boolean);
+}
+
+function isNofollow(link = {}) {
+  return /\bnofollow\b/i.test(String(link.rel || ""));
+}
+
+export function linkGraph(pages = []) {
+  const index = new Map();
+  pages.forEach((page, position) => {
+    for (const alias of pageAliases(page)) if (!index.has(alias)) index.set(alias, position);
+  });
+  const edges = pages.map((page, source) => {
+    const targets = new Set();
+    for (const link of page.rendered?.internalLinks || []) {
+      if (isNofollow(link)) continue;
+      const target = index.get(comparableUrl(link.href));
+      if (target !== undefined && target !== source) targets.add(target);
+    }
+    return [...targets].sort((a, b) => a - b);
+  });
+  return { size: pages.length, edges };
+}
+
+export function pageRank(
+  { size = 0, edges = [] } = {},
+  { damping = 0.85, tolerance = 1e-12, maxIterations = 200 } = {}
+) {
+  if (!size) return [];
+  let rank = new Array(size).fill(1 / size);
+  for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+    const next = new Array(size).fill(0);
+    let dangling = 0;
+    for (let source = 0; source < size; source += 1) {
+      const targets = edges[source] || [];
+      if (!targets.length) {
+        dangling += rank[source];
+        continue;
+      }
+      const share = rank[source] / targets.length;
+      for (const target of targets) next[target] += share;
+    }
+    let delta = 0;
+    for (let node = 0; node < size; node += 1) {
+      next[node] = (1 - damping) / size + damping * (next[node] + dangling / size);
+      delta += Math.abs(next[node] - rank[node]);
+    }
+    rank = next;
+    if (delta < tolerance) break;
+  }
+  return rank;
+}
+
+export function internalLinkScores(pages = []) {
+  const graph = linkGraph(pages);
+  const rank = pageRank(graph);
+  const max = Math.max(0, ...rank);
+  const inlinks = new Array(graph.size).fill(0);
+  graph.edges.forEach((targets) => targets.forEach((target) => (inlinks[target] += 1)));
+  return rank.map((value, position) => ({
+    url: pages[position].url,
+    score: max > 0 ? Math.round((100 * value) / max) : 0,
+    inlinks: inlinks[position]
+  }));
+}
+
+export function urlHygieneProblems(value = "") {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return [];
+  }
+  const path = url.pathname;
+  const problems = [];
+  if (/[A-Z]/.test(path.replace(/%[0-9a-f]{2}/gi, ""))) problems.push("uppercase");
+  if (path.includes("_")) problems.push("underscore");
+  if (/%20|\+/.test(path)) problems.push("space");
+  if (path.includes("//")) problems.push("double-slash");
+  if (/%[89a-f][0-9a-f]/i.test(path)) problems.push("non-ascii");
+  if (url.href.length > URL_LENGTH_LIMIT) problems.push("too-long");
+  return problems;
+}
+
+const URL_PROBLEM_LABELS = {
+  uppercase: "uppercase letters",
+  underscore: "underscores instead of hyphens",
+  space: "encoded spaces",
+  "double-slash": "double slashes",
+  "non-ascii": "non-ASCII characters",
+  "too-long": `more than ${URL_LENGTH_LIMIT} characters`
+};
+
+function present(value) {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  if (Array.isArray(value)) return value.some(present);
+  return true;
+}
+
+function asList(value) {
+  if (Array.isArray(value)) return value;
+  return value === undefined || value === null ? [] : [value];
+}
+
+function typesOf(node) {
+  return asList(node?.["@type"]).map(String);
+}
+
+function missingFields(node, fields) {
+  return fields.filter((field) => !present(node[field]));
+}
+
+function missingOneOf(node, groups = []) {
+  return groups.filter((group) => !group.some((field) => present(node[field]))).map((group) => group.join(" or "));
+}
+
+const SOFTWARE_RULE = {
+  doc: "software-app",
+  required: ["name", "offers"],
+  oneOf: [["aggregateRating", "review"]]
+};
+
+export const RICH_RESULT_RULES = {
+  Product: { doc: "product-snippet", required: ["name"], oneOf: [["offers", "review", "aggregateRating"]] },
+  Offer: { doc: "product-snippet", required: [], oneOf: [["price", "priceSpecification"]] },
+  AggregateOffer: { doc: "product-snippet", required: ["lowPrice", "priceCurrency"] },
+  BreadcrumbList: { doc: "breadcrumb", required: ["itemListElement"] },
+  FAQPage: { doc: "faqpage", required: ["mainEntity"] },
+  Question: { doc: "faqpage", required: ["name", "acceptedAnswer"], onlyUnder: ["FAQPage"] },
+  Event: { doc: "event", required: ["name", "startDate", "location"] },
+  Recipe: { doc: "recipe", required: ["name", "image"] },
+  JobPosting: { doc: "job-posting", required: ["title", "description", "datePosted", "hiringOrganization"] },
+  VideoObject: { doc: "video", required: ["name", "thumbnailUrl", "uploadDate"] },
+  LocalBusiness: { doc: "local-business", required: ["name", "address"] },
+  SoftwareApplication: SOFTWARE_RULE,
+  MobileApplication: SOFTWARE_RULE,
+  WebApplication: SOFTWARE_RULE,
+  Review: { doc: "review-snippet", required: ["author", "reviewRating"], topLevel: ["itemReviewed"] },
+  AggregateRating: {
+    doc: "review-snippet",
+    required: ["ratingValue"],
+    oneOf: [["ratingCount", "reviewCount"]],
+    topLevel: ["itemReviewed"]
+  },
+  Course: { doc: "course", required: ["name", "description"] },
+  Dataset: { doc: "dataset", required: ["name", "description"] }
+};
+
+function extraProblems(type, node) {
+  if (type === "BreadcrumbList") {
+    const items = asList(node.itemListElement);
+    return items.flatMap((item, position) => {
+      const missing = [];
+      if (!present(item?.position)) missing.push(`itemListElement[${position}].position`);
+      if (!present(item?.name) && !present(item?.item?.name)) missing.push(`itemListElement[${position}].name`);
+      if (position < items.length - 1 && !present(item?.item)) missing.push(`itemListElement[${position}].item`);
+      return missing;
+    });
+  }
+  if (type === "Question") {
+    const answer = asList(node.acceptedAnswer)[0];
+    return answer && !present(answer.text) ? ["acceptedAnswer.text"] : [];
+  }
+  if (type === "JobPosting") {
+    const remote = asList(node.jobLocationType).some((value) => String(value).toUpperCase() === "TELECOMMUTE");
+    return !remote && !present(node.jobLocation) ? ["jobLocation"] : [];
+  }
+  if (RICH_RESULT_RULES[type] === SOFTWARE_RULE) {
+    const offer = asList(node.offers)[0];
+    return offer && typeof offer === "object" && !present(offer.price) ? ["offers.price"] : [];
+  }
+  return [];
+}
+
+export function structuredDataProblems(jsonTexts = []) {
+  const problems = [];
+  const seen = new Set();
+  const visit = (node, ancestors) => {
+    if (Array.isArray(node)) {
+      node.forEach((item) => visit(item, ancestors));
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    const types = typesOf(node);
+    for (const type of types) {
+      const rule = RICH_RESULT_RULES[type];
+      if (!rule) continue;
+      if (rule.onlyUnder && !rule.onlyUnder.some((parent) => ancestors.includes(parent))) continue;
+      const missing = [
+        ...missingFields(node, rule.required || []),
+        ...missingOneOf(node, rule.oneOf),
+        ...(ancestors.length ? [] : missingFields(node, rule.topLevel || [])),
+        ...extraProblems(type, node)
+      ];
+      if (!missing.length) continue;
+      const key = `${type}|${missing.join(",")}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      problems.push({ type, missing, doc: `${SCHEMA_DOCS}/${rule.doc}` });
+    }
+    const nextAncestors = types.length ? [...ancestors, ...types] : ancestors;
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "@context" || key === "@type") continue;
+      visit(value, key === "@graph" ? ancestors : nextAncestors);
+    }
+  };
+  for (const text of jsonTexts) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      continue;
+    }
+    visit(parsed, []);
+  }
+  return problems;
+}
+
+function cleanTitle(value = "") {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function renderChanges(staticFacts = {}, rendered = {}) {
+  if (rendered.source !== "rendered-dom" || staticFacts.source !== "static-html") return [];
+  const changes = [];
+  const before = comparableUrl(staticFacts.canonical || "");
+  const after = comparableUrl(rendered.canonical || "");
+  if (before && before !== after) changes.push({ field: "canonical", before, after: after || "(removed)" });
+  if (hasNoindex(staticFacts.robots) && !hasNoindex(rendered.robots)) {
+    changes.push({ field: "noindex", before: staticFacts.robots, after: rendered.robots || "(removed)" });
+  }
+  const titleBefore = cleanTitle(staticFacts.title);
+  const titleAfter = cleanTitle(rendered.title);
+  if (titleBefore && titleBefore !== titleAfter)
+    changes.push({ field: "title", before: titleBefore, after: titleAfter });
+  return changes;
+}
+
+export function headTagProblems(tags = {}) {
+  const duplicates = [];
+  const canonicals = [...new Set((tags.canonicals || []).map(comparableUrl).filter(Boolean))];
+  if ((tags.canonicals || []).length > 1) {
+    duplicates.push(
+      canonicals.length > 1
+        ? `${tags.canonicals.length} canonical tags with different URLs (${canonicals.join(", ")})`
+        : `${tags.canonicals.length} canonical tags`
+    );
+  }
+  if ((tags.title || 0) > 1) duplicates.push(`${tags.title} title tags`);
+  if ((tags.description || 0) > 1) duplicates.push(`${tags.description} meta descriptions`);
+  if ((tags.robots || 0) > 1) duplicates.push(`${tags.robots} robots meta tags`);
+  return { duplicates, conflictingCanonicals: canonicals.length > 1, inBody: [...new Set(tags.inBody || [])] };
+}
+
+export function metaRefreshTarget(content = "", base = "") {
+  const match = String(content || "").match(/url\s*=\s*['"]?([^'";]+)/i);
+  if (!match) return "";
+  try {
+    return new URL(match[1].trim(), base).href;
+  } catch {
+    return match[1].trim();
+  }
+}
+
+function examples(items = [], limit = EXAMPLE_LIMIT) {
+  const shown = items.slice(0, limit).join(", ");
+  return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
+}
+
+export function pageRuleFindings(page = {}, label = page.url) {
+  const findings = [];
+  const rendered = page.rendered || {};
+  const staticFacts = page.static || {};
+  const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
+
+  for (const change of renderChanges(staticFacts, rendered)) {
+    if (change.field === "canonical") {
+      findings.push({
+        type: "issue",
+        severity: "warning",
+        title: `Canonical changed by JavaScript on ${label}`,
+        why: "Google reads the canonical in the raw HTML first and may ignore one that JavaScript rewrites. AI crawlers that don't run JavaScript only ever see the raw one.",
+        evidence: `Raw HTML canonical: ${change.before}. After rendering: ${change.after}.`,
+        fix: "Put the final canonical URL in the server HTML and stop changing it in JavaScript.",
+        acceptance: "The raw HTML and the rendered page have the same canonical URL.",
+        effort: "15-45 min",
+        workType: "code"
+      });
+    } else if (change.field === "noindex") {
+      findings.push({
+        type: "issue",
+        severity: "critical",
+        title: `Noindex in raw HTML on ${label}`,
+        why: "Google stops at a noindex in the raw HTML and never runs the JavaScript that removes it, so the page stays out of search.",
+        evidence: `Raw HTML robots meta: "${change.before}". After rendering: ${change.after}.`,
+        fix: "Remove noindex from the server HTML. Don't rely on JavaScript to take it away.",
+        acceptance: "The raw HTML has no noindex robots meta tag.",
+        effort: "5-15 min",
+        workType: "code"
+      });
+    } else if (change.field === "title") {
+      findings.push({
+        type: "issue",
+        severity: "notice",
+        title: `Title changed by JavaScript on ${label}`,
+        why: "Google uses the rendered title, but link previews and AI crawlers that don't run JavaScript show the raw one.",
+        evidence: `Raw HTML title: "${change.before}". After rendering: "${change.after}".`,
+        fix: "Render the final title on the server so every crawler sees the same one.",
+        acceptance: "The raw HTML title matches the rendered title.",
+        effort: "15-45 min",
+        workType: "code"
+      });
+    }
+  }
+
+  const tags = headTagProblems(rendered.headTags || staticFacts.headTags || {});
+  if (tags.duplicates.length) {
+    findings.push({
+      type: "issue",
+      severity: tags.conflictingCanonicals ? "critical" : "warning",
+      title: `Duplicate head tags on ${label}`,
+      why: tags.conflictingCanonicals
+        ? "When a page declares more than one canonical URL, Google ignores all of them and picks one itself."
+        : "Duplicate head tags leave search engines to guess which one you meant.",
+      evidence: `Found ${tags.duplicates.join("; ")}.`,
+      fix: "Keep one of each tag in <head>. Check your CMS, SEO plugin and theme: two of them often add the same tag.",
+      acceptance:
+        "The rendered page has exactly one title, one meta description, one robots meta and one canonical tag.",
+      effort: "15-45 min",
+      workType: "code"
+    });
+  }
+  if (tags.inBody.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: `Head tags placed in the body on ${label}`,
+      why: "Google ignores a canonical tag outside <head>. A stray element in <head> ends it early, which pushes every tag after it into the body.",
+      evidence: `In <body>: ${tags.inBody.join(", ")}.`,
+      fix: "Move these tags into <head>, and remove any <div>, <img> or text inside <head> that closes it early.",
+      acceptance: "The rendered DOM has its canonical, robots meta, title and description inside <head>.",
+      effort: "15-45 min",
+      workType: "code"
+    });
+  }
+
+  const refresh = rendered.metaRefresh || staticFacts.metaRefresh || "";
+  if (refresh) {
+    const target = metaRefreshTarget(refresh, finalUrl);
+    findings.push({
+      type: "issue",
+      severity: target ? "warning" : "notice",
+      title: target ? `Meta refresh redirect on ${label}` : `Meta refresh on ${label}`,
+      why: target
+        ? "Google treats a meta refresh as a weaker redirect than a server redirect, and visitors see the old page flash first."
+        : "A page that reloads itself is confusing for visitors and screen readers.",
+      evidence: `<meta http-equiv="refresh" content="${refresh}">${target ? ` sends visitors to ${target}.` : ""}`,
+      fix: target ? `Replace it with a 301 redirect to ${target}.` : "Remove the meta refresh.",
+      acceptance: "The page has no meta refresh tag.",
+      effort: "15-30 min",
+      workType: "technical"
+    });
+  }
+
+  const nofollow = (rendered.internalLinks || []).filter(isNofollow);
+  if (nofollow.length) {
+    const targets = [...new Set(nofollow.map((link) => link.href))];
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `Nofollow on internal links on ${label}`,
+      why: "Nofollow tells Google not to follow or credit a link. On your own links it wastes internal link value and can hide pages.",
+      evidence: `${nofollow.length} internal link${nofollow.length === 1 ? "" : "s"} with rel="nofollow": ${examples(targets)}.`,
+      fix: 'Remove rel="nofollow" from links to your own pages. To keep a page out of search, use noindex on that page instead.',
+      acceptance: "Links between your own pages have no rel=nofollow.",
+      effort: "5-15 min",
+      workType: "code"
+    });
+  }
+
+  const schema = page.schemaProblems || [];
+  if (schema.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: `Structured data missing required properties on ${label}`,
+      why: "Google only shows rich results when every required property is present, so this markup earns nothing in search as it stands.",
+      evidence: schema.map((item) => `${item.type} is missing ${item.missing.join(", ")}`).join(". ") + ".",
+      fix: "Add the missing properties with values that match what the page shows. Leave out any you can't fill truthfully.",
+      acceptance: "Google's Rich Results Test shows no missing required properties for this page.",
+      source: schema[0].doc,
+      effort: "15-45 min",
+      workType: "code"
+    });
+  }
+
+  return findings;
+}
+
+function sitemapFinding(kind, urls) {
+  const table = {
+    redirect: {
+      title: "Sitemap lists URLs that redirect",
+      why: "A sitemap should list only final URLs. Redirects in it waste crawl visits and send mixed signals about which URL you want indexed.",
+      fix: "Replace each redirecting URL with the URL it redirects to."
+    },
+    status: {
+      title: "Sitemap lists URLs that return errors",
+      why: "Search engines lose trust in a sitemap that lists pages which fail to load.",
+      fix: "Remove these URLs from the sitemap, or fix the pages so they load."
+    },
+    noindex: {
+      title: "Sitemap lists noindex URLs",
+      why: "The sitemap asks for these pages to be indexed while the pages ask not to be. Google flags this contradiction in Search Console.",
+      fix: "Remove noindex from pages you want in search, or remove the URLs from the sitemap."
+    },
+    canonicalised: {
+      title: "Sitemap lists URLs whose canonical points elsewhere",
+      why: "A sitemap should list canonical URLs only. Listing the duplicate dilutes which version you want indexed.",
+      fix: "List the canonical URL instead of each of these."
+    },
+    robots: {
+      title: "Sitemap lists URLs that robots.txt blocks",
+      why: "Google can't crawl these pages, so listing them in the sitemap does nothing and shows as an error in Search Console.",
+      fix: "Remove these URLs from the sitemap, or allow them in robots.txt."
+    }
+  }[kind];
+  return {
+    type: "issue",
+    severity: kind === "redirect" || kind === "canonicalised" ? "notice" : "warning",
+    title: table.title,
+    why: table.why,
+    evidence: `${urls.length} sitemap URL${urls.length === 1 ? "" : "s"}: ${examples(urls)}.`,
+    fix: table.fix,
+    acceptance: "Every URL in the sitemap loads with HTTP 200, is indexable and is its own canonical.",
+    effort: "15-30 min",
+    workType: "technical"
+  };
+}
+
+export function siteRuleFindings({
+  pages = [],
+  robots = null,
+  sitemapUrls = [],
+  sitemapProbes = [],
+  hostVariants = []
+} = {}) {
+  const findings = [];
+  const rules = robotsRules(robots);
+  const sitemapSet = new Set(sitemapUrls.map(comparableUrl).filter(Boolean));
+
+  const byKind = { status: [], noindex: [], robots: [], redirect: [], canonicalised: [] };
+  const checked = new Set();
+  for (const page of [...pages, ...sitemapProbes]) {
+    const requested = comparableUrl(page.url);
+    if (!requested || !sitemapSet.has(requested) || checked.has(requested)) continue;
+    checked.add(requested);
+    const verdict = indexabilityOf(page, rules);
+    const reasonCodes = new Set(verdict.reasons.map((reason) => reason.code));
+    const primary = ["status", "redirect", "noindex", "robots", "canonicalised"].find((code) => reasonCodes.has(code));
+    if (primary) byKind[primary].push(page.url);
+  }
+  for (const kind of ["status", "noindex", "robots", "redirect", "canonicalised"]) {
+    if (byKind[kind].length) findings.push(sitemapFinding(kind, byKind[kind]));
+  }
+
+  if (rules) {
+    const blocked = new Set();
+    for (const page of pages) {
+      for (const link of page.rendered?.internalLinks || []) {
+        const target = comparableUrl(link.href);
+        if (target && !isNofollow(link) && !robotsAllows(rules, target)) blocked.add(target);
+      }
+    }
+    if (blocked.size) {
+      const urls = [...blocked].sort();
+      findings.push({
+        type: "issue",
+        severity: "notice",
+        title: "Pages link to URLs that robots.txt blocks",
+        why: "Google can still index a blocked URL it finds through links, but can't read it, so it may show in search with no description.",
+        evidence: `${urls.length} linked URL${urls.length === 1 ? "" : "s"} blocked for Googlebot: ${examples(urls)}.`,
+        fix: "If these pages should stay out of search, allow crawling and add noindex instead. If they are private, stop linking to them from public pages.",
+        acceptance: "No public page links to a URL that robots.txt blocks, or each blocked URL is meant to be private.",
+        effort: "15-30 min",
+        workType: "technical"
+      });
+    }
+  }
+
+  const hygiene = new Map();
+  const urlsToCheck = new Set();
+  for (const page of pages) {
+    urlsToCheck.add(comparableUrl(page.finalUrl || page.url));
+    for (const link of page.rendered?.internalLinks || []) urlsToCheck.add(comparableUrl(link.href));
+  }
+  for (const url of [...urlsToCheck].filter(Boolean).sort()) {
+    for (const problem of urlHygieneProblems(url)) {
+      if (!hygiene.has(problem)) hygiene.set(problem, []);
+      hygiene.get(problem).push(url);
+    }
+  }
+  if (hygiene.size) {
+    const parts = [...hygiene.entries()].map(
+      ([problem, urls]) => `${urls.length} with ${URL_PROBLEM_LABELS[problem]} (${examples(urls, 3)})`
+    );
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Internal URLs are hard to read or share",
+      why: "Google recommends short, lowercase, hyphenated URLs. Uppercase and underscores also create duplicate URLs when people type or link them differently.",
+      evidence: `${parts.join("; ")}.`,
+      fix: "Use lowercase, hyphen-separated paths for new pages. Only rename existing URLs if you also add 301 redirects from the old ones.",
+      acceptance:
+        "New and renamed URLs are lowercase, hyphenated and under 115 characters, with 301s from any old URLs.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/url-structure",
+      effort: "30-90 min",
+      workType: "technical"
+    });
+  }
+
+  findings.push(...hreflangFindings(pages, rules));
+  findings.push(...hostVariantFindings(hostVariants));
+  return findings;
+}
+
+function hreflangFindings(pages = [], rules = null) {
+  const byUrl = new Map();
+  for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
+  const missingReturn = [];
+  const notIndexable = [];
+  for (const page of pages) {
+    const self = comparableUrl(page.rendered?.finalUrl || page.finalUrl || page.url);
+    const selfAliases = new Set(pageAliases(page));
+    for (const entry of page.rendered?.hreflangs || []) {
+      const target = comparableUrl(entry.href);
+      if (!target || selfAliases.has(target)) continue;
+      const other = byUrl.get(target);
+      if (!other) continue;
+      const verdict = indexabilityOf(other, rules);
+      if (!verdict.indexable) {
+        notIndexable.push(`${self} → ${target} (${verdict.reasons[0].label})`);
+        continue;
+      }
+      const returns = (other.rendered?.hreflangs || []).some((item) => selfAliases.has(comparableUrl(item.href)));
+      if (!returns) missingReturn.push(`${target} does not link back to ${self}`);
+    }
+  }
+  const findings = [];
+  if (missingReturn.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Hreflang annotations are missing return links",
+      why: "Google ignores an hreflang pair unless both pages point to each other.",
+      evidence: `${missingReturn.length} one-way pair${missingReturn.length === 1 ? "" : "s"}: ${examples(missingReturn, 3)}.`,
+      fix: "Give every language version the same full set of hreflang tags, including one pointing to itself.",
+      acceptance: "Each page an hreflang tag points to has an hreflang tag pointing back.",
+      source: "https://developers.google.com/search/docs/specialty/international/localized-versions",
+      effort: "30-90 min",
+      workType: "technical"
+    });
+  }
+  if (notIndexable.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Hreflang points to pages that cannot be indexed",
+      why: "Hreflang should only point to canonical, indexable pages. Google drops the pair otherwise.",
+      evidence: `${notIndexable.length} target${notIndexable.length === 1 ? "" : "s"}: ${examples(notIndexable, 3)}.`,
+      fix: "Point each hreflang tag at the final, canonical, indexable URL of that language version.",
+      acceptance: "Every hreflang target loads with 200, has no noindex and is its own canonical.",
+      source: "https://developers.google.com/search/docs/specialty/international/localized-versions",
+      effort: "30-90 min",
+      workType: "technical"
+    });
+  }
+  return findings;
+}
+
+export function hostVariantFindings(variants = []) {
+  const findings = [];
+  for (const variant of variants) {
+    if (!variant?.result || variant.result.status === null || variant.result.status === undefined) continue;
+    const { result, kind, url, expectedOrigin } = variant;
+    if (!(result.status >= 200 && result.status < 300)) continue;
+    let finalOrigin;
+    try {
+      finalOrigin = new URL(result.url || url).origin;
+    } catch {
+      continue;
+    }
+    if (finalOrigin === expectedOrigin) continue;
+    const canonical = comparableUrl(result.canonical || "");
+    const canonicalOk = canonical && canonical.startsWith(`${expectedOrigin}/`);
+    const http = kind === "http";
+    findings.push({
+      type: "issue",
+      severity: canonicalOk ? "notice" : "warning",
+      title: http ? "HTTP version does not redirect to HTTPS" : "Both www and non-www versions load",
+      why: http
+        ? "Visitors and links that use http:// stay on an insecure page, and search engines see two copies of your site."
+        : "Search engines see two copies of every page and split links between them.",
+      evidence: `GET ${url} returned ${result.status} at ${finalOrigin} instead of redirecting to ${expectedOrigin}.${
+        canonicalOk ? ` Its canonical does point to ${canonical}, which helps but is weaker than a redirect.` : ""
+      }`,
+      fix: `Add a site-wide 301 redirect from ${finalOrigin} to ${expectedOrigin}, keeping the path and query.`,
+      acceptance: `${url} answers with a 301 to the same path on ${expectedOrigin}.`,
+      effort: "15-30 min",
+      workType: "technical"
+    });
+  }
+  return findings;
+}
+
+export function hostVariantProbes(startUrl = "") {
+  let start;
+  try {
+    start = new URL(startUrl);
+  } catch {
+    return [];
+  }
+  if (!/\./.test(start.hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(start.hostname) || start.hostname.includes(":")) {
+    return [];
+  }
+  const probes = [];
+  if (start.protocol === "https:") {
+    probes.push({ kind: "http", url: `http://${start.host}/`, expectedOrigin: start.origin });
+  }
+  const flipped = start.hostname.startsWith("www.") ? start.hostname.slice(4) : `www.${start.hostname}`;
+  if (flipped.includes(".")) {
+    probes.push({
+      kind: "www",
+      url: `${start.protocol}//${flipped}${start.port ? `:${start.port}` : ""}/`,
+      expectedOrigin: start.origin
+    });
+  }
+  return probes;
+}
+
+export function indexabilitySummary(pages = []) {
+  const byReason = {};
+  let indexable = 0;
+  for (const page of pages) {
+    const verdict = page.indexability;
+    if (!verdict) continue;
+    if (verdict.indexable) indexable += 1;
+    for (const reason of verdict.reasons) byReason[reason.code] = (byReason[reason.code] || 0) + 1;
+  }
+  return {
+    indexable,
+    nonIndexable: pages.filter((page) => page.indexability && !page.indexability.indexable).length,
+    byReason
+  };
+}
