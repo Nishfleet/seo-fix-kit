@@ -17,6 +17,7 @@ import { isSafeUuid, parseJson } from "../lib/text.js";
 const PLAN_MESSAGE = "AI visibility tracking comes with the Pro and Agency Workspace plans.";
 const RUN_NOW_COOLDOWN_HOURS = 24;
 const TREND_RUNS = 12;
+const DAY_MS = 86_400_000;
 
 async function signedIn(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -185,6 +186,12 @@ export async function createAiVisibilitySite(request, env) {
     : buildBuyerPrompts({ brand: settings.brand, competitors: settings.competitors, report });
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
+  const recent = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(*) AS n FROM ai_visibility_runs WHERE owner_email = ? AND started_at > ?`
+  )
+    .bind(access.ownerEmail, new Date(Date.parse(now) - DAY_MS).toISOString())
+    .first();
+  const firstRunAt = Number(recent?.n || 0) >= plan.siteLimit ? new Date(Date.parse(now) + DAY_MS).toISOString() : now;
   const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_sites
        (id, owner_email, access_mode, target_host, brand_json, competitors_json, prompts_json, status, cadence_days, next_run_at, created_at, updated_at)
@@ -199,7 +206,7 @@ export async function createAiVisibilitySite(request, env) {
       JSON.stringify(settings.competitors),
       JSON.stringify(prompts),
       AI_VISIBILITY_CADENCE_DAYS,
-      now,
+      firstRunAt,
       now,
       now
     )
@@ -280,9 +287,19 @@ export async function deleteAiVisibilitySite(request, env) {
   const row = await ownedSite(env, access, siteIdFrom(request));
   if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const db = env.WAITLIST_DB;
+  const now = new Date().toISOString();
   await db.batch([
     db.prepare(`DELETE FROM ai_visibility_samples WHERE site_id = ?`).bind(row.id),
-    db.prepare(`DELETE FROM ai_visibility_runs WHERE site_id = ?`).bind(row.id),
+    db
+      .prepare(`DELETE FROM ai_visibility_runs WHERE site_id = ? AND started_at <= ?`)
+      .bind(row.id, new Date(Date.parse(now) - DAY_MS).toISOString()),
+    db
+      .prepare(
+        `UPDATE ai_visibility_runs
+         SET status = 'done', plan_json = '{}', summary_json = NULL, finished_at = COALESCE(finished_at, ?)
+         WHERE site_id = ?`
+      )
+      .bind(now, row.id),
     db.prepare(`DELETE FROM ai_visibility_sites WHERE id = ?`).bind(row.id)
   ]);
   return jsonNoStore({ ok: true });

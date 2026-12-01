@@ -18,9 +18,7 @@ function scheduledTasks(env) {
       }
     ],
     ["runDueAuditSchedules", runDueAuditSchedules],
-    ["runUptimeChecks", runUptimeChecks],
-
-    ["runAiVisibility", runAiVisibility]
+    ["runUptimeChecks", runUptimeChecks]
   ];
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],
@@ -30,6 +28,7 @@ function scheduledTasks(env) {
   if (String(env.SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED || "").toLowerCase() === "true") {
     tasks.push(["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]);
   }
+  tasks.push(["runAiVisibility", runAiVisibility]);
   return tasks;
 }
 

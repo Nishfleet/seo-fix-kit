@@ -638,6 +638,45 @@ test("editing, pausing, the plan's site limit, cancelling the plan and deleting 
   assert.equal((await call(db, "GET", `/api/ai-visibility/sites/${ids[1]}`, session)).status, 402);
 
   assert.equal((await call(db, "DELETE", `/api/ai-visibility/sites/${ids[1]}`, session)).status, 200);
-  assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_visibility_runs WHERE site_id = '${ids[1]}'`)[0].n, 0);
   assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_visibility_samples WHERE site_id = '${ids[1]}'`)[0].n, 0);
+  assert.deepEqual(
+    db.rows(`SELECT status, plan_json, summary_json FROM ai_visibility_runs WHERE site_id = '${ids[1]}'`),
+    [{ status: "done", plan_json: "{}", summary_json: null }],
+    "a deleted site keeps only a contentless run stub, for the daily limit"
+  );
+  await runAiVisibility(env, { fetcher, now: new Date(Date.now() + 2 * DAY).toISOString() });
+  assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_visibility_runs WHERE site_id = '${ids[1]}'`)[0].n, 0);
+});
+
+test("deleting and re-adding sites cannot start more runs in a day than the plan's site limit", async () => {
+  const db = createTestD1();
+  const session = signIn(db);
+  subscribe(db);
+  const env = { WAITLIST_DB: db, ...ENGINES_ON };
+  const { calls, fetcher } = fakeEngines();
+  const ids = [];
+  for (const url of ["a.com", "b.com", "c.com"]) {
+    ids.push((await (await call(db, "POST", "/api/ai-visibility/sites", session, { url })).json()).site.id);
+  }
+  assert.equal((await runAiVisibility(env, { fetcher })).started, 3);
+  const firstWave = calls.length;
+  assert.equal((await call(db, "DELETE", `/api/ai-visibility/sites/${ids[0]}`, session)).status, 200);
+  const again = await (await call(db, "POST", "/api/ai-visibility/sites", session, { url: "a.com" })).json();
+  assert.ok(Date.parse(again.site.nextRunAt) > Date.now() + DAY - 60_000, "the re-added site waits a day");
+  assert.equal((await runAiVisibility(env, { fetcher })).started, 0);
+  assert.equal(calls.length, firstWave, "no engine calls from the re-added site today");
+});
+
+test("a cron tick stops claiming new samples once its time window is spent", async () => {
+  const db = createTestD1();
+  const session = signIn(db);
+  subscribe(db);
+  await call(db, "POST", "/api/ai-visibility/sites", session, { url: "a.com" });
+  const { calls, fetcher } = fakeEngines();
+  let tick = 0;
+  const clock = () => (tick++ === 0 ? 0 : 10 * 60_000);
+  const result = await runAiVisibility({ WAITLIST_DB: db, ...ENGINES_ON }, { fetcher, clock });
+  assert.equal(result.started, 1);
+  assert.equal(result.sampled, 0);
+  assert.equal(calls.length, 0);
 });

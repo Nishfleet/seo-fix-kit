@@ -18,6 +18,7 @@ const SAMPLE_CONCURRENCY = 6;
 const LOST_CLAIM_MINUTES = 30;
 const SAMPLE_RETENTION_DAYS = 180;
 const DAY_MS = 86_400_000;
+const SAMPLE_WINDOW_MS = 180_000;
 
 const OFFER_LIST = Object.keys(AI_VISIBILITY_OFFERS)
   .map((key) => `'${key}'`)
@@ -148,11 +149,12 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
   return error ? "error" : "ok";
 }
 
-async function sampleRuns(env, fetcher, now) {
+async function sampleRuns(env, fetcher, now, clock) {
   const db = env.WAITLIST_DB;
+  const stopAt = clock() + SAMPLE_WINDOW_MS;
   let budget = SAMPLES_PER_TICK;
   let sampled = 0;
-  while (budget > 0) {
+  while (budget > 0 && clock() < stopAt) {
     const runs = await db
       .prepare(
         `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id
@@ -244,15 +246,21 @@ export function sampleFromRow(row) {
 
 export async function runAiVisibility(
   env,
-  { fetcher, now = new Date().toISOString(), newId = () => crypto.randomUUID() } = {}
+  { fetcher, now = new Date().toISOString(), newId = () => crypto.randomUUID(), clock = Date.now } = {}
 ) {
   const engines = configuredEngines(env);
   if (!engines.length || !env.WAITLIST_DB) return { started: 0, sampled: 0, finished: 0 };
   const started = await startDueRuns(env, engines, now, newId);
-  const sampled = await sampleRuns(env, fetcher, now);
+  const sampled = await sampleRuns(env, fetcher, now, clock);
   const finished = await finishRuns(env, now);
   await env.WAITLIST_DB.prepare(`DELETE FROM ai_visibility_samples WHERE created_at < ?`)
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
+    .run();
+  await env.WAITLIST_DB.prepare(
+    `DELETE FROM ai_visibility_runs
+     WHERE started_at < ? AND NOT EXISTS (SELECT 1 FROM ai_visibility_sites s WHERE s.id = ai_visibility_runs.site_id)`
+  )
+    .bind(addDays(now, -1))
     .run();
   return { started, sampled, finished };
 }
