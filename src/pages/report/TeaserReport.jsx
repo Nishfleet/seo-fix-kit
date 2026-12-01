@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { Metric } from "../../components/Metric.jsx";
+import { fixPackCheckoutErrorOutcome, fixPackCheckoutOutcome } from "../../fix-pack-checkout.js";
+import { usePricingPreview } from "../../hooks/usePricingPreview.js";
+import { formatCount } from "../../lib/format.js";
+import { requestFixQuote } from "../../lib/requests.js";
+import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
+
+const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
+
+function plural(count, one, many = `${one}s`) {
+  return `${formatCount(count)} ${count === 1 ? one : many}`;
+}
+
+export function TeaserReport({ report }) {
+  const locked = report.locked || { total: 0, critical: 0, warning: 0, notice: 0, pages: 0, areas: [], locked: [] };
+  const [status, setStatus] = useState("idle");
+  const [message, setMessage] = useState("");
+  const pricing = usePricingPreview(locked.total > 0);
+  const host = report.url ? new URL(report.url).hostname : "your site";
+  const score = Number(report.score);
+  const scoreTone = score >= 90 ? "good" : score >= 70 ? "ok" : "bad";
+  const projected = report.projectedScore;
+  const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
+
+  async function unlock() {
+    setStatus("submitting");
+    setMessage("");
+    try {
+      const outcome = fixPackCheckoutOutcome(await requestFixQuote(report.id, null));
+      setStatus(outcome.status);
+      setMessage(outcome.message);
+      if (outcome.checkoutUrl) window.location.assign(outcome.checkoutUrl);
+    } catch (error) {
+      const outcome = fixPackCheckoutErrorOutcome(error);
+      setStatus(outcome.status);
+      setMessage(outcome.message);
+    }
+  }
+
+  return (
+    <div className="report-layout teaser-report">
+      <header className="report-header">
+        <div className="report-header-main">
+          <h1>{host}</h1>
+          <p className="report-header-meta">
+            <span>{plural(report.summary?.pagesScanned || 0, "page")} checked in a real browser</span>
+          </p>
+        </div>
+        <div
+          className={`score-ring ${scoreTone}`}
+          style={{ "--score": report.score }}
+          role="img"
+          aria-label={`SEO score ${report.score} out of 100`}
+        >
+          <strong>{report.score}</strong>
+          <span>/100</span>
+        </div>
+      </header>
+
+      {(checkoutParam === "return" || report.fixRequest) && (
+        <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutParam === "return"} />
+      )}
+
+      <section className="app-stats report-stats" aria-label="Audit summary">
+        <Metric label="Critical" tone="critical" value={locked.critical} />
+        <Metric label="Warnings" tone="warning" value={locked.warning} />
+        <Metric label="Notices" tone="notice" value={locked.notice} />
+        <Metric label="False alarms filtered" tone="good" value={report.summary?.guardedFalsePositives || 0} />
+      </section>
+
+      <section className="app-card teaser-card" aria-labelledby="teaser-title">
+        <div className="app-card-head">
+          <h2 id="teaser-title">
+            {locked.total
+              ? `We found ${plural(locked.total, "problem")} on ${host}`
+              : `We found no problems on ${host}`}
+          </h2>
+        </div>
+        {projected?.to > score && (
+          <p className="teaser-gain">
+            Fixing the top {plural(projected.fixes, "problem")} would take this score from {projected.from} to{" "}
+            <strong>{projected.to}</strong>.
+          </p>
+        )}
+        {locked.areas.length > 0 && (
+          <ul className="teaser-areas">
+            {locked.areas.map((row) => (
+              <li key={row.area}>
+                <strong>{row.area}</strong>
+                <span>
+                  {[
+                    row.critical && `${row.critical} critical`,
+                    row.warning && plural(row.warning, "warning"),
+                    row.notice && plural(row.notice, "notice")
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {locked.locked.length > 0 && (
+          <ol className="teaser-locked" aria-label="Locked problems">
+            {locked.locked.slice(0, 8).map((item) => (
+              <li key={item.id} className={item.severity}>
+                <span className="teaser-severity">{SEVERITY_LABELS[item.severity] || item.severity}</span>
+                <span className="teaser-blur" aria-hidden="true">
+                  ████████ ██████ ██ ████ ███████
+                </span>
+                <span className="teaser-area">{item.area}</span>
+                {item.scoreGain > 0 && <span className="teaser-points">+{item.scoreGain} pts</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+        {locked.locked.length > 8 && (
+          <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
+        )}
+      </section>
+
+      {locked.total > 0 && (
+        <aside className="paid-panel teaser-unlock">
+          <div>
+            <p className="beta-eyebrow">Unlock the fixes</p>
+            <h3>See every problem, the page it is on, the proof, and the fix ready to paste</h3>
+            <p>
+              Unlock this report with a Fix Pack
+              {pricing.status === "available" ? ` (${pricing.displayPrice}, one-time)` : ""}, or get a plan that unlocks
+              every report and checks your site every week. We don’t guarantee rankings or traffic.
+            </p>
+          </div>
+          <span className="checkout-action">
+            <button
+              className="action-link paid-action"
+              disabled={status === "submitting" || pricing.status !== "available"}
+              onClick={unlock}
+              type="button"
+            >
+              {status === "submitting" ? "Opening checkout…" : "Unlock this report"}
+            </button>
+            <a className="app-button-secondary" href="/beta/billing">
+              See plans
+            </a>
+            {message && <small className={`checkout-message ${status}`}>{message}</small>}
+            {pricing.status === "error" && <small className="checkout-message error">{pricing.message}</small>}
+          </span>
+        </aside>
+      )}
+    </div>
+  );
+}
