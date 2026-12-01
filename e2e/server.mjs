@@ -91,6 +91,14 @@ globalThis.fetch = async (input, options = {}) => {
       prefixes: url === CRAWLER_RANGE_SOURCES.googlebot ? [{ ipv4Prefix: "66.249.64.0/19" }] : []
     });
   }
+  if (url === "https://api.perplexity.ai/chat/completions") {
+    const content = [
+      "1. widget sizes for small kitchens",
+      "- widget warranty claims",
+      "**how long do widgets last**"
+    ].join("\n");
+    return Response.json({ choices: [{ message: { content } }], search_results: [] });
+  }
   const google = fakeGoogle(url, options);
   if (google) return google;
   const github = fakeGitHub(url, options);
@@ -369,6 +377,8 @@ const server = http.createServer(async (request, response) => {
         daysAgo = 0,
         reportDelta,
         searchPerformance,
+        aiAnswerReadiness,
+        pages,
         keywordVolumes
       } = JSON.parse((await readBody(request)).toString());
       const id = `acme-widgets-example-${createHash("sha256").update(`${ownerEmail}:${daysAgo}`).digest("hex").slice(0, 12)}`;
@@ -381,7 +391,9 @@ const server = http.createServer(async (request, response) => {
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
-        ...(reportDelta ? { reportDelta } : {})
+        ...(reportDelta ? { reportDelta } : {}),
+        ...(aiAnswerReadiness ? { aiAnswerReadiness } : {}),
+        ...(pages ? { pages } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       env.WAITLIST_DB.insert("audit_reports", {

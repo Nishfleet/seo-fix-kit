@@ -541,6 +541,94 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
 });
 
+test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked sections and article trust", async ({
+  page,
+  request
+}, testInfo) => {
+  const { buildAiAnswerReadiness } = await import("../shared/ai-answer-readiness.js");
+  const email = uniqueEmail(testInfo, "aeo");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const site = "https://acme-widgets.example";
+  const rendered = (path, extra = {}) => ({
+    url: `${site}${path}`,
+    finalUrl: `${site}${path}`,
+    status: 200,
+    static: { source: "static-html", wordCount: extra.raw ?? 400 },
+    rendered: {
+      finalUrl: `${site}${path}`,
+      title: "Acme Widgets | Acme",
+      h1s: ["Acme Widgets"],
+      headings: [{ level: "h1", text: "Acme Widgets" }],
+      wordCount: 900,
+      bodyText: "Acme widgets ship in 2 days.",
+      canonical: `${site}${path}`,
+      internalLinks: [{ href: `${site}/`, text: "Home" }],
+      ...extra.rendered
+    }
+  });
+  const pages = [
+    rendered("/", { raw: 20 }),
+    rendered("/blog/widget-sizes", {
+      rendered: {
+        title: "Widget sizes explained | Acme",
+        h1s: ["Widget sizes explained"],
+        bodyText:
+          "Widget sizes explained for small kitchens. According to a 2025 survey, 61% of buyers pick the wrong size. Research shows 40% return them."
+      }
+    })
+  ];
+  const aiAnswerReadiness = buildAiAnswerReadiness({
+    url: `${site}/`,
+    scannedAt: "2026-12-01T00:00:00Z",
+    crawlerAccess: {
+      ai: [],
+      blockedSearch: [],
+      blockedAnswerBots: [],
+      sections: [
+        {
+          path: "/blog/widget-sizes",
+          url: `${site}/blog/widget-sizes`,
+          blocked: [{ agent: "OAI-SearchBot", product: "ChatGPT search", purpose: "answers", rule: "Disallow: /blog/" }]
+        }
+      ]
+    },
+    pages
+  });
+
+  const { id } = await (
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, aiAnswerReadiness, pages } })
+  ).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.locator(".ai-readiness-panel");
+  await expect(panel.getByText("Readable without JS")).toBeVisible();
+  await expect(panel.getByText("1/2", { exact: true })).toBeVisible();
+  await expect(panel.getByText(/page text needs JavaScript, so AI crawlers see an empty page/).first()).toBeVisible();
+  await expect(panel.getByText(/robots\.txt blocks crawlers on key sections/).first()).toBeVisible();
+  await expect(panel.getByText(/articles have no named author/).first()).toBeVisible();
+  await panel.screenshot({ path: testInfo.outputPath("ai-answers-panel.png") });
+
+  const fanOut = page.getByRole("region", { name: "What AI searches before it answers" });
+  await expect(fanOut.getByText(/come with the Fix Pack/)).toBeVisible();
+  await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
+  await page.reload();
+  await page.getByRole("tab", { name: "Insights" }).click();
+  await fanOut.getByRole("button", { name: "Find the follow-up searches" }).click();
+  const blog = fanOut.getByRole("article", { name: "Follow-up searches for /blog/widget-sizes" });
+  await expect(blog.getByRole("listitem").filter({ hasText: "widget sizes for small kitchens" })).toContainText(
+    "Answered"
+  );
+  await expect(blog.getByRole("listitem").filter({ hasText: "widget warranty claims" })).toContainText("Missing");
+  await expect(fanOut.getByRole("button", { name: "Check again" })).toBeDisabled();
+  await fanOut.screenshot({ path: testInfo.outputPath("fan-out-panel.png") });
+});
+
 test("a paid report shows monthly Google searches with ranges and confidence", async ({
   page,
   request,

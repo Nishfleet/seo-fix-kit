@@ -257,6 +257,14 @@ function seedEverything(world) {
     total: 1,
     started_at: NOW
   });
+  db.insert("report_fan_outs", {
+    report_id: "fan-out-leaver",
+    owner_email: e,
+    status: "ready",
+    result_json: JSON.stringify({ pages: [{ seed: `${host} pricing` }] }),
+    created_at: NOW,
+    updated_at: NOW
+  });
   db.insert("ai_visibility_samples", {
     run_id: "aiv-run-leaver",
     item_index: 0,

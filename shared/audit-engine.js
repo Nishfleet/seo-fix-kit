@@ -29,7 +29,14 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
-import { describeBlocked, robotsAccess } from "./robots-access.js";
+import {
+  AI_PROBE_AGENTS,
+  contentSubdomains,
+  describeBlocked,
+  firewallBlocked,
+  robotsAccess,
+  sectionBlocks
+} from "./robots-access.js";
 import {
   hostVariantProbes,
   indexabilityOf,
@@ -55,6 +62,7 @@ const DOCS = {
 };
 const MAX_HTML_BYTES = 1_000_000;
 const SITEMAP_PROBE_LIMIT = 10;
+const blockedRow = ({ agent, product, purpose = "search", rule = "" }) => ({ agent, product, purpose, rule });
 const PAGESPEED_EXTRA_PAGES = 2;
 const RESOURCE_LIMITS = {
   linksPerPage: 50,
@@ -251,8 +259,9 @@ export function createAuditEngine({
 
     const siteProbes =
       options.skipSiteProbes || origin === (options.appOrigin || appOrigin)
-        ? { sitemapProbes: [], hostVariants: [] }
-        : await probeSite(startUrl, pages, sitemapUrls);
+        ? { sitemapProbes: [], hostVariants: [], aiReach: null }
+        : await probeSite(startUrl, pages, sitemapUrls, robots);
+    if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
     const siteFindings = siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes });
     if (siteFindings.length) {
       findings = [
@@ -543,13 +552,14 @@ export function createAuditEngine({
     };
   }
 
-  async function probeSite(startUrl, pages, sitemapUrls = []) {
+  async function probeSite(startUrl, pages, sitemapUrls = [], robots = null) {
     const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
     const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, SITEMAP_PROBE_LIMIT);
     const variants = hostVariantProbes(startUrl);
-    const [sitemapResults, variantResults] = await Promise.all([
+    const [sitemapResults, variantResults, aiReach] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
-      Promise.all(variants.map((variant) => fetchText(variant.url)))
+      Promise.all(variants.map((variant) => fetchText(variant.url))),
+      probeAiReach(startUrl, pages, sitemapUrls, robots)
     ]);
     const factsFor = (result, url) =>
       isHtmlResponse(result, url) ? extractStaticFacts(result.body || "", result.url || url, result) : {};
@@ -574,7 +584,40 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants };
+    return { sitemapProbes, hostVariants, aiReach };
+  }
+
+  async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
+    const home = pages[0];
+    const homeUrl = home?.finalUrl || home?.url || startUrl;
+    const sections = sectionBlocks(robots, [
+      ...pages.flatMap((page) => [page.finalUrl || page.url]),
+      ...(home?.rendered?.internalLinks || []).map((link) => link.href),
+      ...sitemapUrls
+    ]);
+    const hrefs = [...(home?.rendered?.links || []), ...(home?.static?.links || [])].map((link) => link.href);
+    const [subdomainRobots, probes] = await Promise.all([
+      Promise.all(contentSubdomains(startUrl, hrefs).map((origin) => fetchText(`${origin}/robots.txt`))),
+      Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent })))
+    ]);
+    const subdomains = subdomainRobots
+      .map((result) => {
+        const origin = new URL(result.url).origin;
+        const access = robotsAccess(result, `${origin}/`);
+        return access
+          ? { origin, blocked: [...access.blockedSearch, ...access.blockedAnswerBots].map(blockedRow) }
+          : null;
+      })
+      .filter((row) => row && row.blocked.length);
+    const baseline = { status: home?.status ?? home?.rendered?.status ?? null };
+    const firewall = probes
+      .map((probe, position) =>
+        firewallBlocked(baseline, probe)
+          ? { agent: AI_PROBE_AGENTS[position].agent, status: probe.status, url: homeUrl }
+          : null
+      )
+      .filter(Boolean);
+    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status };
   }
 
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
@@ -879,7 +922,7 @@ export function createAuditEngine({
     }
   }
 
-  async function fetchText(url) {
+  async function fetchText(url, { userAgent = "" } = {}) {
     try {
       const started = clock.now();
       const status = urlGuard(url);
@@ -901,7 +944,9 @@ export function createAuditEngine({
         fetchImpl,
         url,
         {
-          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)` },
+          headers: {
+            "user-agent": userAgent || `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)`
+          },
           signal: AbortSignal.timeout(15_000)
         },
         { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
@@ -1912,7 +1957,7 @@ function buildFindings({
         type: "guard",
         severity: "good",
         title: `False positive guarded on ${label}: rendered content is not thin`,
-        why: "Raw HTML has little text, but the loaded page has plenty.",
+        why: "Google runs the JavaScript, so the page is not thin for Google Search. Most AI crawlers read only the raw HTML; AI Answer Readiness covers that.",
         evidence: `${rendered.wordCount} rendered words found.`,
         fix: "No change needed.",
         source: DOCS.javascript
@@ -3695,7 +3740,7 @@ export const ROOT_PUBLIC_PATHS = [
 
 export const ROOT_PUBLIC_LASTMODS = {
   "/": "2026-12-01T16:10:43Z",
-  "/demo": "2026-12-01T16:05:48Z",
+  "/demo": "2026-12-01T16:27:36Z",
   "/check": "2026-12-01T16:05:48Z",
   "/methodology": "2026-12-01T16:05:48Z",
   "/pricing": "2026-12-01T16:08:07Z",

@@ -79,7 +79,7 @@ const BASE_DESCRIPTION =
 
 function jsOnlyBody() {
   const sections = [
-    "<h1>The whole page arrives only after JavaScript</h1>",
+    "<h1>Borrow tools from the Northglen Tool Library</h1>",
     `<p>${paragraph(18)}</p>`,
     "<h2>What is the quickest way to join?</h2>",
     "<p>Bring photo ID to any open session and a volunteer signs you up in minutes, then you borrow the same day.</p>",
@@ -482,7 +482,8 @@ const FIXTURES = [
     faults: [
       {
         describe: "the whole page's content exists only in JavaScript; the raw HTML body carries none of it",
-        expectIssue: true
+        title: /page text needs JavaScript, so AI crawlers see an empty page$/,
+        evidence: /words in the raw HTML/
       }
     ],
     nonFaults: [
@@ -497,8 +498,7 @@ const FIXTURES = [
       /^Sitemap not found$/
     ],
     allowedAddresses: (origin) => [`${origin}/js-only`, `${origin}/sitemap.xml`],
-    knownBug:
-      "expected failure today, known check bug (#407-#409, the 2026-11-12 free-check comparison): the check returns only good guards (title/H1/links/thin all 'exist after render', nothing to fix) and never reports that the page's core content is missing from the raw HTML"
+    knownBug: null
   },
   {
     name: "trailing-slash-address",

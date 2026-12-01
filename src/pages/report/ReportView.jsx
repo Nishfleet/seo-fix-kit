@@ -9,7 +9,6 @@ import { Metric } from "../../components/Metric.jsx";
 import { findingAnchor, formatCount } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief } from "../../lib/requests.js";
-import { AiAnswerReadinessPanel, GrowthOpportunitiesPanel, GeoReadinessPanel } from "./AiReadinessPanels.jsx";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
 import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } from "./CrawlPanels.jsx";
 import { FindingItem, PageProof, PageSummaryTable } from "./FindingItems.jsx";
@@ -35,6 +34,13 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
+
+const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
+const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
+const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
+const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
+
+const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
 export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage = "" }) {
   const issues = useMemo(() => {
@@ -103,6 +109,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />
     ),
     aiAnswerReadiness?.status === "ready" && <AiAnswerReadinessPanel key="ai" audit={aiAnswerReadiness} />,
+    aiAnswerReadiness?.status === "ready" && report.id && (
+      <Suspense key="fan-out" fallback={null}>
+        <FanOutPanel reportId={report.id} />
+      </Suspense>
+    ),
     growthOpportunities?.status === "ready" && <GrowthOpportunitiesPanel key="growth" growth={growthOpportunities} />,
     geoReadiness?.status === "ready" && <GeoReadinessPanel key="geo" audit={geoReadiness} />,
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
@@ -385,7 +396,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
 
             {insightPanels.length > 0 && (
               <div className="report-tab-panel" hidden={active !== "insights"} {...tabPanelProps("insights")}>
-                {insightPanels}
+                <Suspense fallback={null}>{insightPanels}</Suspense>
               </div>
             )}
 

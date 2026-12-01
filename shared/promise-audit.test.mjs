@@ -853,7 +853,26 @@ test("README AI readiness derivation signals match the checks that compute them"
     /AI Answer Readiness \/ SEO-GEO readiness checks derived from rendered content depth, helpful schema, canonical\/internal-link clarity, question-led structure, sitemap context/i
   );
   const { checks } = (await fixtureAudit()).aiAnswerReadiness;
-  for (const check of ["contentDepth", "structuredData", "sourceClarity", "answerStructure", "discoveryFiles"]) {
+  assert.match(
+    liveSection,
+    /text that needs JavaScript .* superlative claims .* answer-first leads, Search Console queries a page ranks for but never answers .* one brand name .* article bylines, dates, staleness and sources, plan prices that disagree .* Offer schema .* CDN or firewall blocks/i
+  );
+  for (const check of [
+    "contentDepth",
+    "structuredData",
+    "sourceClarity",
+    "answerStructure",
+    "discoveryFiles",
+    "jsDependence",
+    "factDensity",
+    "answerFirst",
+    "queryCoverage",
+    "entityConsistency",
+    "trustSignals",
+    "sitemapDates",
+    "priceConsistency",
+    "offerSchema"
+  ]) {
     assert.ok(checks[check], `${check} readiness check is computed`);
   }
 });

@@ -649,3 +649,16 @@ export async function removeAiVisibilitySite(id) {
     fallbackError: "The site wasn’t removed. Try again."
   });
 }
+
+export async function fetchFanOut(reportId) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/fan-out`, {
+    fallbackError: "The AI follow-up searches didn’t load."
+  });
+}
+
+export async function runFanOut(reportId) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/fan-out`, {
+    method: "POST",
+    fallbackError: "The AI follow-up searches didn’t run. Try again."
+  });
+}
