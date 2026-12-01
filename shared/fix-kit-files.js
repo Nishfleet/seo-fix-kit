@@ -22,7 +22,8 @@ function pageSlug(url, origin) {
 }
 
 function csvCell(value) {
-  const text = String(value ?? "").replace(/\r?\n/g, " ");
+  const raw = String(value ?? "").replace(/\r?\n/g, " ");
+  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -63,10 +64,48 @@ function indexablePages(report = {}) {
     (report.findings || []).filter((finding) => /noindex/i.test(finding.title || "")).map((finding) => finding.pageUrl)
   );
   return (report.pageSummaries || [])
+    .filter((page) => page.indexable !== false)
     .filter((page) => page.status >= 200 && page.status < 300)
     .filter((page) => !page.finalUrl || page.finalUrl === page.url)
     .filter((page) => !noindexed.has(page.url))
     .map((page) => page.url);
+}
+
+function pagesCsvRows(report = {}) {
+  const summaries = report.pageSummaries || [];
+  if (!summaries.length) return [];
+  return [
+    [
+      "URL",
+      "Final URL",
+      "Status",
+      "Indexable",
+      "Why not indexable",
+      "Internal link score",
+      "Inbound internal links",
+      "Title",
+      "H1",
+      "Words",
+      "Critical",
+      "Warnings",
+      "Notices"
+    ],
+    ...summaries.map((page) => [
+      page.url,
+      page.finalUrl || page.url,
+      page.status ?? "",
+      page.indexable === true ? "Yes" : page.indexable === false ? "No" : "",
+      (page.indexabilityReasons || []).join("; "),
+      page.linkScore ?? "",
+      page.inlinks ?? "",
+      page.title || "",
+      page.h1 || "",
+      page.wordCount ?? "",
+      page.critical ?? 0,
+      page.warnings ?? 0,
+      page.notices ?? 0
+    ])
+  ];
 }
 
 function brokenLinks(report = {}) {
@@ -188,7 +227,11 @@ function readme(report, files, groups) {
     "robots-additions.txt": "Lines to add to your robots.txt so search and AI answer crawlers can read the site.",
     "sitemap.xml": "Every indexable page the audit found. Upload it to your site root if you have no sitemap.",
     "llms.txt": "A starter llms.txt for AI tools. Check the summary, then upload it to your site root.",
-    "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect."
+    "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect.",
+    "internal-links.csv":
+      "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
+    "pages.csv":
+      "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems."
   };
   const lines = [
     `# SEO Fix Kit files for ${report.url || report.origin}`,
@@ -258,6 +301,17 @@ export function buildFixKitFiles(report = {}) {
   const broken = brokenLinks(report);
   if (broken.length)
     files.push({ path: "broken-links.csv", content: csv([["Page", "Broken link", "Error"], ...broken]) });
+  const linkRows = (report.findings || []).flatMap((finding) => finding.linkSuggestions || []);
+  if (linkRows.length)
+    files.push({
+      path: "internal-links.csv",
+      content: csv([
+        ["Source page", "Link text", "Target page", "Target link score"],
+        ...linkRows.map((row) => [row.source, row.anchor, row.target, row.targetLinkScore])
+      ])
+    });
+  const pageRows = pagesCsvRows(report);
+  if (pageRows.length) files.push({ path: "pages.csv", content: csv(pageRows) });
   files.push(...headSnippetFiles(report));
   const playbook = buildGrowthPlaybook(report);
   if (playbook) files.push(playbook);

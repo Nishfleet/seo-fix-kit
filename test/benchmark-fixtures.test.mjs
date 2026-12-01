@@ -519,9 +519,7 @@ const FIXTURES = [
       /^Sitemap not found$/,
       /^Robots.txt does not list your sitemap$/
     ],
-    allowedAddresses: (origin) => [`${origin}/trailing-slash/`, `${origin}/sitemap.xml`],
-    knownBug:
-      "expected failure today, known check bug (#407-#409, the 2026-11-12 free-check comparison): the crawl queue rewrites /trailing-slash/ to the non-slash twin before auditing, so the suggested canonical tag names a wrong address that was never the one checked"
+    allowedAddresses: (origin) => [`${origin}/trailing-slash/`, `${origin}/sitemap.xml`]
   },
   {
     name: "inline-script-data",

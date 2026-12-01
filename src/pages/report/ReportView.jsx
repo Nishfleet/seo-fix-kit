@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
@@ -27,6 +27,10 @@ import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./Rep
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreGain } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
+
+const LogAnalysisPanel = lazy(() =>
+  import("./LogAnalysisPanel.jsx").then((module) => ({ default: module.LogAnalysisPanel }))
+);
 
 export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage = "" }) {
   const issues = useMemo(() => (report.findings || []).filter((finding) => finding.severity !== "good"), [report]);
@@ -321,6 +325,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
               {report.performance && <PerformancePanel performance={report.performance} />}
               {["ready", "empty"].includes(resourceWaterfall?.status) && (
                 <ResourceWaterfallPanel waterfall={resourceWaterfall} />
+              )}
+              {report.id && (
+                <Suspense fallback={null}>
+                  <LogAnalysisPanel reportId={report.id} />
+                </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">
                 <div className="section-heading">
