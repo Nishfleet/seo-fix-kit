@@ -117,6 +117,14 @@ import {
 } from "./routes/reports.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import {
+  createAiVisibilitySite,
+  deleteAiVisibilitySite,
+  getAiVisibility,
+  getAiVisibilitySite,
+  runAiVisibilitySiteNow,
+  updateAiVisibilitySite
+} from "./routes/ai-visibility.js";
+import {
   createRepairAction,
   getRepairActionImplementationPack,
   getRepairActionProofReceipt,
@@ -334,6 +342,13 @@ app.get("/api/account/email-preferences", route(getEmailPreferences));
 app.post("/api/account/email-preferences", route(saveEmailPreferences));
 app.get("/email/unsubscribe/:token", route(showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(confirmUnsubscribe));
+
+app.get("/api/ai-visibility", route(getAiVisibility));
+app.post("/api/ai-visibility/sites", route(createAiVisibilitySite));
+app.get("/api/ai-visibility/sites/:id", route(getAiVisibilitySite));
+app.patch("/api/ai-visibility/sites/:id", route(updateAiVisibilitySite));
+app.post("/api/ai-visibility/sites/:id/run", route(runAiVisibilitySiteNow));
+app.delete("/api/ai-visibility/sites/:id", route(deleteAiVisibilitySite));
 
 app.post("/api/audit", route(runPrivateAudit));
 app.get("/api/audit/jobs/:id", route(getAuditJob));

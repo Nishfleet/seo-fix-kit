@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js";
@@ -38,10 +38,15 @@ import { BillingPortal } from "../billing/BillingPortal.jsx";
 import { ReportView } from "../report/ReportView.jsx";
 import { TeaserReport } from "../report/TeaserReport.jsx";
 
+const AiVisibilityPage = lazy(() =>
+  import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
+);
+
 const SECTION_TITLES = {
   overview: "Overview",
   reports: "Reports",
   sites: "Sites & monitoring",
+  aiVisibility: "AI visibility",
   developers: "Alerts & API",
   billing: "Billing",
   admin: "Ops"
@@ -666,6 +671,14 @@ export function BetaApp() {
         siteStatus={siteStatus}
         status={accountStatus}
       />
+    );
+  }
+
+  if (section === "aiVisibility") {
+    return shell(
+      <Suspense fallback={<LoadingAuditState message="Loading AI visibility…" />}>
+        <AiVisibilityPage />
+      </Suspense>
     );
   }
 

@@ -201,6 +201,12 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM score_history WHERE owner_email = ?`, e),
     run(`DELETE FROM audit_jobs WHERE owner_email = ?`, e),
     run(`DELETE FROM audit_schedules WHERE owner_email = ?`, e),
+    run(
+      `DELETE FROM ai_visibility_samples WHERE site_id IN (SELECT id FROM ai_visibility_sites WHERE owner_email = ?)`,
+      e
+    ),
+    run(`DELETE FROM ai_visibility_runs WHERE owner_email = ?`, e),
+    run(`DELETE FROM ai_visibility_sites WHERE owner_email = ?`, e),
 
     run(`DELETE FROM large_crawl_url_proofs WHERE crawl_job_id IN (${ownedCrawls})`, e),
     run(`DELETE FROM large_crawl_dead_letters WHERE crawl_job_id IN (${ownedCrawls})`, e),

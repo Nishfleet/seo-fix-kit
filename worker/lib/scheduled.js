@@ -5,6 +5,7 @@ import { failStaleRunningAuditJobs, resumeStaleQueuedAuditJobs, runDueAuditSched
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
+import { runAiVisibility } from "./ai-visibility.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -27,6 +28,7 @@ function scheduledTasks(env) {
   if (String(env.SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED || "").toLowerCase() === "true") {
     tasks.push(["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]);
   }
+  tasks.push(["runAiVisibility", runAiVisibility]);
   return tasks;
 }
 
