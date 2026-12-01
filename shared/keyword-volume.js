@@ -236,7 +236,7 @@ export function estimateFromGoogleAds(monthly) {
 export function roundVolume(value, mode = "nearest") {
   const number = positive(value);
   if (!number) return 0;
-  const step = number < 100 ? 1 : 10 ** (Math.floor(Math.log10(number)) - 1);
+  const step = number < 100 ? 1 : 10 ** (magnitude(number) - 1);
   const scaled = number / step;
   const whole = mode === "down" ? Math.floor(scaled) : mode === "up" ? Math.ceil(scaled) : Math.round(scaled);
   return whole * step;
@@ -343,6 +343,13 @@ export function calibrationSourceLabel(calibration) {
     default:
       return "a rough country average until Search Console data is connected";
   }
+}
+
+function magnitude(number) {
+  let exponent = Math.floor(Math.log10(number));
+  if (10 ** exponent > number) exponent -= 1;
+  else if (10 ** (exponent + 1) <= number) exponent += 1;
+  return exponent;
 }
 
 function spreadOf(sorted) {

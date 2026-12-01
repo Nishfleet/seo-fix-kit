@@ -41,6 +41,11 @@ test("rounding is monotonic in every mode and down <= nearest <= up", () => {
   );
 });
 
+test("rounding just under a power of ten never drops below a smaller value (fast-check counterexample)", () => {
+  assert.ok(roundVolume(999999999.9999979, "down") >= roundVolume(910000000, "down"));
+  assert.equal(roundVolume(999999999.9999979, "down"), 990000000);
+});
+
 test("rounding keeps two significant figures and stays within 10% of the value", () => {
   fc.assert(
     fc.property(fc.double({ min: 100, max: 1e9, noNaN: true }), (value) => {
