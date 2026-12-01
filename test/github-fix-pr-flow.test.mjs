@@ -161,11 +161,11 @@ test("site files land in the folder the site serves, and are kept back when the 
 
 test("the pull request text can't ping GitHub users or carry markup from a crawled page", () => {
   const report = fixture();
-  report.url = "https://acme-widgets.example/@octocat<script>";
+  report.url = "https://acme-widgets.example/@octocat<SCRIPT>";
   report.repairPlan[0].title = "Missing H1 @everyone <img src=x>";
   const plan = planFixPullRequest(report, { paths: [] });
   assert.doesNotMatch(plan.body, new RegExp("(^|[^\\u200b])@(octocat|everyone)"));
-  assert.doesNotMatch(plan.body, /<script>|<img/);
+  assert.equal(plan.body.includes("<"), false, "no angle bracket from crawled text survives, so no tag of any case");
 });
 
 test("branch names are valid git refs and differ per report and minute", () => {
