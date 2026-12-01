@@ -368,13 +368,15 @@ const server = http.createServer(async (request, response) => {
         score,
         daysAgo = 0,
         reportDelta,
-        searchPerformance
+        searchPerformance,
+        keywordVolumes
       } = JSON.parse((await readBody(request)).toString());
       const id = `acme-widgets-example-${createHash("sha256").update(`${ownerEmail}:${daysAgo}`).digest("hex").slice(0, 12)}`;
       const report = {
         ...REPORT_FIXTURE,
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
         ...(searchPerformance ? { searchPerformance } : {}),
+        ...(keywordVolumes ? { keywordVolumes } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
         id,
         reportPath: `/beta/reports/${id}`,

@@ -259,7 +259,7 @@ export function KeywordRankAuditPanel({ audit }) {
             label="Page 2"
             title={row.query}
             detail={`${row.pageLabel} · position ${formatPosition(row.position)}`}
-            proof={`${formatCount(row.impressions)} impressions on a query just off page 1.`}
+            proof={`${formatCount(row.impressions)} impressions on a query just off page 1.${row.searchVolume ? ` About ${formatCount(row.searchVolume)} Google searches a month.` : ""}`}
           />
         ))}
         {(checks.decliningRows || []).slice(0, 3).map((row) => (
@@ -303,9 +303,9 @@ export function KeywordRankAuditPanel({ audit }) {
   );
 }
 
-export function KeywordRankRow({ label, title, detail, proof }) {
+export function KeywordRankRow({ label, title, detail, proof, tone = "is-lost" }) {
   return (
-    <article className="keyword-rank-row is-lost">
+    <article className={`keyword-rank-row ${tone}`}>
       <div>
         <span>{label}</span>
         <strong>{title}</strong>
