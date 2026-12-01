@@ -1,0 +1,243 @@
+const STOP_WORDS = new Set(
+  (
+    "a an the and or but for nor with without your you our we us are was were be been is it its it's this that these those " +
+    "from into onto over under than then there here what why when who whom which how can could should would will shall may " +
+    "might must do does did done get got has have had not no yes all any each some more most best top new one use using " +
+    "about via per vs versus near me my i to of in on at by as if so up out off"
+  ).split(" ")
+);
+
+const SUPERLATIVE =
+  /\b(best(?![- ]practices?)|#1|no\.\s?1\b|number one|leading(?! to| up)|top[- ]rated|industry[- ]leading|market[- ]leading|trusted by (?:thousands|millions|hundreds|many|leading|top)|award[- ]winning|unmatched|unparalleled|unrivall?ed|premier|ultimate|world[- ]class|state[- ]of[- ]the[- ]art|best[- ]in[- ]class|most (?:powerful|advanced|trusted|reliable|popular|innovative)|second to none|like no other)\b/i;
+
+const CLAIM =
+  /(\d+(?:\.\d+)?\s?%|\b(?:study|studies|survey|research|according to|data shows?|report(?:ed|s)? that|statistics?)\b)/i;
+
+const SOCIAL_HOSTS =
+  /(^|\.)(twitter\.com|x\.com|facebook\.com|linkedin\.com|instagram\.com|youtube\.com|tiktok\.com|pinterest\.com|threads\.net|reddit\.com\/(?:r|u)\/[^/]+\/?$)/i;
+
+const MONTH_DATE =
+  /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2},?\s+(19|20)\d{2}\b|\b\d{1,2}\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(19|20)\d{2}\b|\b(19|20)\d{2}-\d{2}-\d{2}\b|\b(updated|published|posted|last (?:updated|reviewed))\b[^.]{0,24}\b(19|20)\d{2}\b/i;
+
+const BYLINE = /\b(?:Written by|Reviewed by|Author:?|By)\s+[A-Z][\p{L}'-]+(?:\s+[A-Z]\.?)?\s+[A-Z][\p{L}'-]+/u;
+
+const PLAN_PRICE = /([$€£])\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/\s*|per\s+)(mo|month|yr|year|user|seat)\b/gi;
+
+const ARTICLE_TYPES = new Set(["article", "blogposting", "newsarticle", "techarticle", "report", "scholarlyarticle"]);
+const ARTICLE_PATH = /^\/(blog|news|guides?|articles?|posts?|insights|resources|learn|journal|stories)\/[^/]+/i;
+const ENTITY_TYPES = new Set([
+  "organization",
+  "corporation",
+  "localbusiness",
+  "onlinestore",
+  "brand",
+  "website",
+  "professionalservice",
+  "store"
+]);
+const LEGAL_SUFFIX =
+  /\b(inc|llc|ltd|limited|gmbh|co|corp|corporation|company|plc|sa|ag|bv|pty|official site|\.com|\.io|\.ai|\.co)\b\.?/g;
+const TITLE_SPLIT = /\s+[|\-–—·•»:]\s+/;
+
+/** @param {unknown} word */
+function stem(word) {
+  const value = String(word);
+  if (value.length > 4 && value.endsWith("ies")) return `${value.slice(0, -3)}y`;
+  if (value.length > 3 && value.endsWith("s") && !value.endsWith("ss")) return value.slice(0, -1);
+  return value;
+}
+
+export function contentTokens(value) {
+  return [
+    ...new Set(
+      String(value ?? "")
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[̀-ͯ]/g, "")
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
+        .map(stem)
+    )
+  ];
+}
+
+/** @param {unknown} text */
+export function sentences(text) {
+  return String(text ?? "")
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.split(/\s+/).length >= 4);
+}
+
+export function unsupportedSuperlatives(text) {
+  return sentences(text).filter((sentence) => SUPERLATIVE.test(sentence) && !/\d/.test(sentence));
+}
+
+export function factCount(text) {
+  return (String(text ?? "").match(/\d[\d,.]*\s?(%|[a-z]{1,8}\b)?/gi) || []).length;
+}
+
+export function claimSentences(text) {
+  return sentences(text).filter((sentence) => CLAIM.test(sentence));
+}
+
+/** @param {{ href?: string }[]} links */
+export function sourceLinks(links = []) {
+  return links.filter((link) => {
+    try {
+      const url = new URL(String(link?.href || ""));
+      return /^https?:$/.test(url.protocol) && !SOCIAL_HOSTS.test(`${url.hostname}${url.pathname}`);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** @param {unknown} text */
+export function hasVisibleDate(text) {
+  return MONTH_DATE.test(String(text ?? ""));
+}
+
+/** @param {unknown} text */
+export function hasByline(text) {
+  return BYLINE.test(String(text ?? ""));
+}
+
+export function planPrices(text) {
+  const out = new Set();
+  for (const match of String(text ?? "").matchAll(PLAN_PRICE)) {
+    const amount = Number(match[2].replace(/,/g, ""));
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    const unit = /^(mo|month)$/i.test(match[3]) ? "mo" : /^(yr|year)$/i.test(match[3]) ? "yr" : "user";
+    out.add(`${match[1]}${amount}/${unit}`);
+  }
+  return [...out];
+}
+
+export function schemaNodes(jsonTexts = []) {
+  const nodes = [];
+  const visit = (value, depth) => {
+    if (!value || typeof value !== "object" || depth > 6 || nodes.length > 200) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const raw = value["@type"];
+    const types = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((type) => String(type).toLowerCase());
+    if (types.length) nodes.push({ types, node: value });
+    for (const child of Object.values(value)) if (child && typeof child === "object") visit(child, depth + 1);
+  };
+  for (const text of jsonTexts || []) {
+    visit(parseJson(text), 0);
+  }
+  return nodes;
+}
+
+/** @param {unknown} text */
+function parseJson(text) {
+  try {
+    return JSON.parse(String(text || ""));
+  } catch {
+    return null;
+  }
+}
+
+/** @param {{ types: string[], node: Record<string, any> }[]} nodes */
+export function articleMeta(nodes = []) {
+  const articles = nodes.filter((item) => item.types.some((type) => ARTICLE_TYPES.has(type)));
+  const dates = articles
+    .flatMap((item) => [item.node.dateModified, item.node.datePublished])
+    .map((value) => Date.parse(String(value || "")))
+    .filter(Number.isFinite);
+  const author = articles.some((item) => {
+    const value = item.node.author;
+    const list = Array.isArray(value) ? value : value ? [value] : [];
+    return list.some((entry) => (typeof entry === "string" ? entry.trim() : String(entry?.name || "").trim()));
+  });
+  return { isArticle: articles.length > 0, author, newestDate: dates.length ? Math.max(...dates) : null };
+}
+
+/** @param {string} path
+ * @param {string[]} types lowercased schema types */
+export function looksLikeArticle(path, types = []) {
+  return types.some((type) => ARTICLE_TYPES.has(type)) || ARTICLE_PATH.test(String(path || ""));
+}
+
+const SECTION_WORDS = new Set(
+  "blog news docs documentation help support guide guides resources home pricing plans features products services careers about contact learn academy".split(
+    " "
+  )
+);
+
+export function brandNames(page = {}) {
+  const schema = [];
+  for (const item of page.nodes || []) {
+    if (!item.types.some((type) => ENTITY_TYPES.has(type))) continue;
+    const name = typeof item.node.name === "string" ? item.node.name.trim() : "";
+    if (name && name.length <= 80) schema.push(name);
+  }
+  const parts = String(page.title || "")
+    .split(TITLE_SPLIT)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  let suffix = "";
+  if (!page.isHome && parts.length >= 2) {
+    const last = parts[parts.length - 1];
+    if (
+      last.length >= 2 &&
+      last.length <= 40 &&
+      last.split(/\s+/).length <= 4 &&
+      !SECTION_WORDS.has(last.toLowerCase())
+    )
+      suffix = last;
+  }
+  return { schema: [...new Set(schema)], suffix };
+}
+
+/** @param {unknown} name */
+export function brandKey(name) {
+  return String(name ?? "")
+    .toLowerCase()
+    .replace(LEGAL_SUFFIX, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, "")
+    .trim();
+}
+
+export function sameBrand(a, b) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 3) return false;
+  return a.includes(b) || b.includes(a);
+}
+
+export function brandGroups(pages = [], minPages = 2) {
+  /** @type {{ key: string, label: string, pages: Set<string>, counts: Map<string, number> }[]} */
+  const groups = [];
+  for (const page of pages) {
+    for (const name of page.names || []) {
+      const key = brandKey(name);
+      if (key.length < 2) continue;
+      let group = groups.find((item) => sameBrand(item.key, key));
+      if (!group) {
+        group = { key, label: name, pages: new Set(), counts: new Map() };
+        groups.push(group);
+      }
+      if (key.length < group.key.length) group.key = key;
+      group.pages.add(page.url);
+      group.counts.set(name, (group.counts.get(name) || 0) + 1);
+    }
+  }
+  return groups
+    .filter((group) => group.pages.size >= minPages)
+    .map((group) => ({
+      key: group.key,
+      label: [...group.counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
+      pages: [...group.pages]
+    }))
+    .sort((a, b) => b.pages.length - a.pages.length || a.key.localeCompare(b.key));
+}
+
+export function queryCoverage(query, pageTokens, ignore = new Set()) {
+  const words = contentTokens(query).filter((word) => !ignore.has(word));
+  if (!words.length) return 1;
+  return words.filter((word) => pageTokens.has(word)).length / words.length;
+}

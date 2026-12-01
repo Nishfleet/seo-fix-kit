@@ -9,14 +9,22 @@ export const AI_CRAWLERS = [
   { agent: "OAI-SearchBot", product: "ChatGPT search", purpose: "answers" },
   { agent: "ChatGPT-User", product: "ChatGPT", purpose: "answers" },
   { agent: "PerplexityBot", product: "Perplexity", purpose: "answers" },
+  { agent: "Perplexity-User", product: "Perplexity", purpose: "answers" },
   { agent: "Claude-SearchBot", product: "Claude search", purpose: "answers" },
   { agent: "Claude-User", product: "Claude", purpose: "answers" },
+  { agent: "DuckAssistBot", product: "DuckDuckGo AI answers", purpose: "answers" },
+  { agent: "MistralAI-User", product: "Mistral Le Chat", purpose: "answers" },
   { agent: "GPTBot", product: "OpenAI model training", purpose: "training" },
   { agent: "ClaudeBot", product: "Anthropic model training", purpose: "training" },
-  { agent: "Google-Extended", product: "Gemini training", purpose: "training" },
+  { agent: "Google-Extended", product: "Gemini training and grounding", purpose: "training" },
   { agent: "Applebot-Extended", product: "Apple Intelligence training", purpose: "training" },
+  { agent: "Meta-ExternalAgent", product: "Meta AI training", purpose: "training" },
+  { agent: "Amazonbot", product: "Amazon (Alexa and Rufus)", purpose: "training" },
   { agent: "CCBot", product: "Common Crawl", purpose: "training" }
 ];
+
+export const KEY_SECTION_PATTERN =
+  /^\/(blog|docs?|documentation|guides?|help|support|learn|resources|articles?|pricing|plans|compare|comparisons?|alternatives?|vs|features?|products?|solutions?)(\/|$)/i;
 
 export function robotsAccess(robots, pageUrl) {
   if (!robots?.ok || typeof robots.body !== "string") return null;
@@ -45,6 +53,105 @@ export function robotsAccess(robots, pageUrl) {
     blockedTrainingBots: ai.filter((bot) => bot.purpose === "training" && !bot.allowed)
   };
 }
+
+export function sectionBlocks(robots, urls = [], limit = 8) {
+  if (!robots?.ok || typeof robots.body !== "string") return [];
+  const robotsUrl = robots.url || "";
+  const origin = URL.canParse(robotsUrl) ? new URL(robotsUrl).origin : "";
+  if (!origin) return [];
+  const parser = robotsParser(robotsUrl, robots.body);
+  const bots = [
+    ...SEARCH_CRAWLERS.map((bot) => ({ ...bot, purpose: "search" })),
+    ...AI_CRAWLERS.filter((bot) => bot.purpose === "answers")
+  ];
+  const seen = new Set();
+  const out = [];
+  for (const raw of urls) {
+    let target;
+    try {
+      target = new URL(raw);
+    } catch {
+      continue;
+    }
+    if (target.origin !== origin) continue;
+    const section = target.pathname.match(KEY_SECTION_PATTERN)?.[1]?.toLowerCase();
+    if (!section || seen.has(section)) continue;
+    seen.add(section);
+    const probe = `${origin}${target.pathname}${target.search}`;
+    const blocked = bots
+      .filter((bot) => parser.isAllowed(probe, bot.agent) === false)
+      .map((bot) => {
+        const line = parser.getMatchingLineNumber(probe, bot.agent);
+        return {
+          agent: bot.agent,
+          product: bot.product,
+          purpose: bot.purpose,
+          rule: line > 0 ? robots.body.split(/\r?\n/)[line - 1].trim() : ""
+        };
+      });
+    if (blocked.length) out.push({ path: target.pathname, url: probe, blocked });
+    if (seen.size >= limit) break;
+  }
+  return out;
+}
+
+export function contentSubdomains(startUrl, hrefs = [], limit = 2) {
+  let site;
+  try {
+    site = new URL(startUrl).hostname.replace(/^www\./i, "").toLowerCase();
+  } catch {
+    return [];
+  }
+  const origins = new Set();
+  for (const href of hrefs) {
+    let url;
+    try {
+      url = new URL(href);
+    } catch {
+      continue;
+    }
+    const host = url.hostname.toLowerCase();
+    if (!/^https?:$/.test(url.protocol) || !host.endsWith(`.${site}`)) continue;
+    const label = host.slice(0, -site.length - 1);
+    if (!/^(docs|developers?|dev|blog|help|support|learn|kb|guides?)$/.test(label)) continue;
+    origins.add(url.origin);
+    if (origins.size >= limit) break;
+  }
+  return [...origins];
+}
+
+export function firewallBlocked(baseline, probe) {
+  const ok = (status) => Number(status) >= 200 && Number(status) < 400;
+  if (!ok(baseline?.status) || !probe || probe.status == null) return false;
+  if ([401, 403, 406, 429, 451, 503].includes(Number(probe.status))) return true;
+  const mitigated = String(probe.headers?.["cf-mitigated"] || "").toLowerCase();
+  if (mitigated === "challenge") return true;
+  const head = String(probe.body || "").slice(0, 4000);
+  return /<title>\s*(just a moment|attention required|access denied|verifying you are human)/i.test(head);
+}
+
+export const AI_PROBE_AGENTS = [
+  {
+    agent: "OAI-SearchBot",
+    userAgent:
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot"
+  },
+  {
+    agent: "ChatGPT-User",
+    userAgent:
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+  },
+  {
+    agent: "PerplexityBot",
+    userAgent:
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"
+  },
+  {
+    agent: "Claude-SearchBot",
+    userAgent:
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)"
+  }
+];
 
 export function describeBlocked(bots = []) {
   return bots.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` by "${bot.rule}"` : ""}`).join("; ");

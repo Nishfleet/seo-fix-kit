@@ -30,7 +30,7 @@ export const DEMO_PROOF = {
     {
       severity: "good",
       title: "False positive guarded on home: rendered content is not thin",
-      why: "Raw HTML has little text, but the loaded page has plenty.",
+      why: "Google runs the JavaScript, so the page is not thin for Google Search. Most AI crawlers read only the raw HTML; AI Answer Readiness covers that.",
       evidence: "277 rendered words found.",
       fix: "No change needed."
     }

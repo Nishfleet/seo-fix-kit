@@ -1,4 +1,40 @@
+import {
+  articleMeta,
+  brandGroups,
+  brandKey,
+  brandNames,
+  claimSentences,
+  contentTokens,
+  factCount,
+  hasByline,
+  hasVisibleDate,
+  looksLikeArticle,
+  planPrices,
+  queryCoverage,
+  sameBrand,
+  schemaNodes,
+  sourceLinks,
+  unsupportedSuperlatives
+} from "./aeo-signals.js";
+import { hasPriceText } from "./page-content-rules.js";
 import { cleanText } from "./text.js";
+
+export const AEO_LIMITS = Object.freeze({
+  jsMinRenderedWords: 150,
+  jsStaticShare: 0.4,
+  minUnsupportedClaims: 2,
+  articleMinWords: 400,
+  staleArticleDays: 730,
+  minClaimsNeedingSources: 2,
+  queryMinCoverage: 0.5,
+  queryRowsPerPage: 10,
+  minMissingQueries: 2,
+  sitemapMinUrls: 10,
+  sitemapMinLastmodShare: 0.5,
+  sitemapSameDateShare: 90,
+  leadMinPageWords: 250
+});
+const DAY_MS = 86_400_000;
 
 const HELPFUL_SCHEMA_TYPES = new Set([
   "article",
@@ -51,7 +87,8 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
     sourceClarity: sourceClarityCheck(pages),
     answerStructure: answerStructureCheck(pages),
     discoveryFiles: discoveryFilesCheck(report.crawlInventory || report.crawl_inventory, llmsTxt),
-    crawlerAccess: crawlerAccessCheck(options.crawlerAccess || report.crawlerAccess)
+    crawlerAccess: crawlerAccessCheck(options.crawlerAccess || report.crawlerAccess),
+    ...aeoChecks(pages, report, options)
   };
   const repairOpportunities = aiReadinessRepairOpportunities(checks, trafficIndex);
   const findings = repairOpportunities.map(repairToFinding);
@@ -60,7 +97,7 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
   return {
     status: "ready",
     source: "ai-answer-readiness-proof",
-    note: "AI Answer Readiness checks your pages' text, schema, canonical tags, internal links, sitemap, AI crawler access in robots.txt and optional llms.txt. It does not sample AI engines or monitor citations, and it does not measure AI visibility.",
+    note: "AI Answer Readiness checks your pages' text with and without JavaScript, facts, schema, authors and dates, brand consistency, canonical tags, internal links, sitemap dates, AI crawler access in robots.txt and your CDN, and optional llms.txt. It does not sample AI engines or monitor citations, and it does not measure AI visibility.",
     summary,
     checks,
     findings,
@@ -81,6 +118,7 @@ export function aiAnswerReadinessBriefLines(audit = {}) {
     `Pages with question-led structure: ${summary.pagesWithQuestionStructure || 0}`,
     `Optional llms.txt: ${summary.llmsTxtStatus || "unknown"}`,
     `AI crawlers allowed by robots.txt: ${summary.aiCrawlersAllowed ?? 0}/${summary.aiCrawlersChecked ?? 0}`,
+    `Pages whose text needs JavaScript: ${summary.jsDependentPages ?? 0}`,
     summary.trafficRanked
       ? `Order: by imported Search Console traffic (${summary.trafficRowsUsed || 0} rows). Problems on pages with more clicks and impressions come first.`
       : "Order: as found. Import Search Console data to put problems on your busiest pages first.",
@@ -138,14 +176,18 @@ function pageEvidenceRows(pages = []) {
       headings,
       bodyText: cleanText(
         rendered.bodyText || staticFacts.bodyText || rendered.bodySample || staticFacts.bodySample || "",
-        4000
+        6000
       ),
       wordCount: Number(rendered.wordCount || staticFacts.wordCount || 0),
       staticWordCount: Number(staticFacts.wordCount || 0),
       canonical: rendered.canonical || staticFacts.canonical || "",
       robots: rendered.robots || staticFacts.robots || "",
       internalLinks,
-      schemaTypes
+      schemaTypes,
+      staticSource: staticFacts.source || "",
+      leadText: cleanText(rendered.leadText || staticFacts.leadText || "", 600),
+      externalLinks: rendered.externalLinks || staticFacts.externalLinks || [],
+      nodes: schemaNodes(rendered.schemaJson || staticFacts.schemaJson || [])
     };
   });
 }
@@ -246,18 +288,301 @@ function discoveryFilesCheck(inventory = {}, llmsTxt = {}) {
 }
 
 function crawlerAccessCheck(access) {
-  if (!access?.ai) return { status: "unknown", checked: 0, allowed: 0, blocked: [] };
+  if (!access?.ai)
+    return { status: "unknown", checked: 0, allowed: 0, blocked: [], sections: [], subdomains: [], firewall: [] };
   const blocked = access.ai.filter((bot) => !bot.allowed);
   const searchBlocked = (access.blockedSearch || []).length > 0;
   const answersBlocked = (access.blockedAnswerBots || []).length > 0;
+  const sections = (access.sections || []).filter((row) => row?.blocked?.length);
+  const subdomains = (access.subdomains || []).filter((row) => row?.blocked?.length);
+  const firewall = access.firewall || [];
   return {
-    status: searchBlocked || answersBlocked ? "needs_repair" : "passed",
+    status:
+      searchBlocked || answersBlocked || sections.length || subdomains.length || firewall.length
+        ? "needs_repair"
+        : "passed",
     checked: access.ai.length,
     allowed: access.ai.length - blocked.length,
     searchBlocked,
     answersBlocked,
-    blocked: blocked.map(({ agent, product, purpose, rule }) => ({ agent, product, purpose, rule }))
+    blocked: blocked.map(({ agent, product, purpose, rule }) => ({ agent, product, purpose, rule })),
+    sections,
+    subdomains,
+    firewall,
+    firewallBaselineStatus: access.firewallBaselineStatus ?? null
   };
+}
+
+export function aeoChecks(pages = [], report = {}, options = {}) {
+  const indexable = pages.filter(isIndexable);
+  const now = Date.parse(options.now || report.scannedAt || "") || Date.now();
+  const queryRows =
+    options.keywordRows ||
+    options.keywordRankRows ||
+    report.keywordRankAudit?.rows ||
+    report.keyword_rank_audit?.rows ||
+    [];
+  return {
+    jsDependence: jsDependenceCheck(indexable),
+    factDensity: factDensityCheck(indexable),
+    answerFirst: answerFirstCheck(indexable, queryRows),
+    queryCoverage: queryCoverageCheck(indexable, queryRows, report.url || pages[0]?.url || ""),
+    entityConsistency: entityConsistencyCheck(indexable, report.url || pages[0]?.url || ""),
+    trustSignals: trustSignalsCheck(indexable, now),
+    sitemapDates: sitemapDatesCheck(report.crawlInventory || report.crawl_inventory),
+    priceConsistency: priceConsistencyCheck(indexable),
+    offerSchema: offerSchemaCheck(indexable)
+  };
+}
+
+function quotable(sentence = "") {
+  return cleanText(sentence, 160).replace(/[.!?]+$/, "");
+}
+
+function pathOf(url = "") {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return "/";
+  }
+}
+
+function isPricingPage(page) {
+  return /^\/(pricing|plans|prices)(\/|$)/i.test(pathOf(page.url));
+}
+
+function jsDependenceCheck(pages = []) {
+  const affected = pages
+    .filter(
+      (page) =>
+        page.staticSource === "static-html" &&
+        page.wordCount >= AEO_LIMITS.jsMinRenderedWords &&
+        page.staticWordCount < page.wordCount * AEO_LIMITS.jsStaticShare
+    )
+    .map((page) => ({ ...pageSummary(page), staticWordCount: page.staticWordCount }));
+  return { status: affected.length ? "needs_repair" : "passed", pages: affected.slice(0, 10), count: affected.length };
+}
+
+function factDensityCheck(pages = []) {
+  const affected = pages
+    .filter((page) => !looksLikeArticle(pathOf(page.url), page.schemaTypes))
+    .map((page) => ({ page, claims: unsupportedSuperlatives(page.bodyText) }))
+    .filter((row) => row.claims.length >= AEO_LIMITS.minUnsupportedClaims)
+    .map((row) => ({
+      ...pageSummary(row.page),
+      claims: row.claims.slice(0, 3).map(quotable),
+      claimCount: row.claims.length,
+      facts: factCount(row.page.bodyText)
+    }));
+  return { status: affected.length ? "needs_repair" : "passed", pages: affected.slice(0, 10), count: affected.length };
+}
+
+function answerFirstCheck(pages = [], queryRows = []) {
+  const topQuery = topQueriesByPage(queryRows, 1);
+  const affected = [];
+  for (const page of pages) {
+    if (!page.leadText || page.wordCount < AEO_LIMITS.leadMinPageWords) continue;
+    const lead = new Set(contentTokens(page.leadText));
+    const subject = contentTokens(page.h1s?.[0] || page.title);
+    const query = topQuery.get(normalizePageKey(page.url))?.[0]?.query || "";
+    const missesSubject = subject.length > 0 && !subject.some((word) => lead.has(word)) && !/\d/.test(page.leadText);
+    const missesQuery = Boolean(query) && queryCoverage(query, lead) === 0;
+    if (missesSubject || missesQuery) {
+      affected.push({ ...pageSummary(page), lead: cleanText(page.leadText, 160), query, missesSubject, missesQuery });
+    }
+  }
+  return { status: affected.length ? "needs_review" : "passed", pages: affected.slice(0, 10), count: affected.length };
+}
+
+function queryCoverageCheck(pages = [], queryRows = [], siteUrl = "") {
+  if (!queryRows.length) return { status: "skipped", pages: [], count: 0 };
+  const byPage = topQueriesByPage(queryRows, AEO_LIMITS.queryRowsPerPage);
+  const brand = new Set(contentTokens(hostLabel(siteUrl)));
+  const affected = [];
+  for (const page of pages) {
+    const rows = byPage.get(normalizePageKey(page.url)) || [];
+    if (!rows.length) continue;
+
+    if (page.bodyText.split(/\s+/).length + 20 < page.wordCount) continue;
+    const tokens = new Set(
+      contentTokens(`${page.title} ${page.description} ${page.headings.map((h) => h.text).join(" ")} ${page.bodyText}`)
+    );
+    const missing = rows.filter(
+      (row) =>
+        contentTokens(row.query).filter((word) => !brand.has(word)).length >= 2 &&
+        queryCoverage(row.query, tokens, brand) < AEO_LIMITS.queryMinCoverage
+    );
+    if (missing.length >= AEO_LIMITS.minMissingQueries) {
+      affected.push({
+        ...pageSummary(page),
+        missingQueries: missing.slice(0, 5).map((row) => row.query),
+        missingImpressions: missing.reduce((sum, row) => sum + row.impressions, 0)
+      });
+    }
+  }
+  affected.sort((a, b) => b.missingImpressions - a.missingImpressions);
+  return { status: affected.length ? "needs_repair" : "passed", pages: affected.slice(0, 10), count: affected.length };
+}
+
+function entityConsistencyCheck(pages = [], siteUrl = "") {
+  const named = pages.map((page) => ({ page, names: brandNames({ ...page, isHome: pathOf(page.url) === "/" }) }));
+  const schemaGroups = brandGroups(
+    named.map(({ page, names }) => ({ url: page.url, names: names.schema })),
+    1
+  );
+  const suffixGroups = brandGroups(
+    named.filter(({ names }) => names.suffix).map(({ page, names }) => ({ url: page.url, names: [names.suffix] })),
+    2
+  );
+  const host = brandKey(hostLabel(siteUrl));
+  const conflicts = [];
+  if (schemaGroups.length > 1) {
+    conflicts.push(
+      ...schemaGroups.map((group) => ({ source: "schema", name: group.label, pages: group.pages.length }))
+    );
+  }
+  const brand = schemaGroups[0]?.key || host;
+  const nonHome = named.filter(({ page }) => pathOf(page.url) !== "/").length;
+  const offBrand = suffixGroups.filter(
+    (group) =>
+      !sameBrand(group.key, brand) &&
+      !sameBrand(group.key, host) &&
+      group.pages.length >= 2 &&
+      group.pages.length * 4 >= nonHome
+  );
+  if (offBrand.length && brand) {
+    conflicts.push(...offBrand.map((group) => ({ source: "title", name: group.label, pages: group.pages.length })));
+  }
+  return {
+    status: conflicts.length ? "needs_review" : "passed",
+    brand: schemaGroups[0]?.label || "",
+    conflicts: conflicts.slice(0, 6),
+    affectedPages: uniquePages(
+      named
+        .filter(({ names }) => names.schema.length || names.suffix)
+        .filter(({ names }) =>
+          [...names.schema, names.suffix].some((name) =>
+            conflicts.some((conflict) => conflict.name === name && !sameBrand(brandKey(name), brand))
+          )
+        )
+        .map(({ page }) => pageSummary(page))
+    ).slice(0, 10)
+  };
+}
+
+function trustSignalsCheck(pages = [], now = Date.now()) {
+  const articles = pages
+    .filter(
+      (page) => page.wordCount >= AEO_LIMITS.articleMinWords && looksLikeArticle(pathOf(page.url), page.schemaTypes)
+    )
+    .map((page) => ({ page, meta: articleMeta(page.nodes) }));
+  const noAuthor = [];
+  const noDate = [];
+  const stale = [];
+  const noSources = [];
+  for (const { page, meta } of articles) {
+    const summary = pageSummary(page);
+    if (!meta.author && !hasByline(page.bodyText)) noAuthor.push(summary);
+    if (!meta.newestDate && !hasVisibleDate(page.bodyText)) noDate.push(summary);
+    if (meta.newestDate && now - meta.newestDate > AEO_LIMITS.staleArticleDays * DAY_MS) {
+      stale.push({ ...summary, lastDate: new Date(meta.newestDate).toISOString().slice(0, 10) });
+    }
+    const claims = claimSentences(page.bodyText);
+    if (claims.length >= AEO_LIMITS.minClaimsNeedingSources && !sourceLinks(page.externalLinks).length) {
+      noSources.push({ ...summary, claims: claims.slice(0, 2).map(quotable) });
+    }
+  }
+  const any = noAuthor.length || noDate.length || stale.length || noSources.length;
+  return {
+    status: any ? "needs_repair" : "passed",
+    articlesChecked: articles.length,
+    noAuthor: noAuthor.slice(0, 10),
+    noDate: noDate.slice(0, 10),
+    stale: stale.slice(0, 10),
+    noSources: noSources.slice(0, 10)
+  };
+}
+
+function sitemapDatesCheck(inventory = {}) {
+  const summary = inventory?.summary || {};
+  const urls = Number(summary.urlsDiscovered || 0);
+  const withDates = Number(summary.urlsWithLastmod || 0);
+  if (urls < AEO_LIMITS.sitemapMinUrls || summary.urlsWithLastmod === undefined) {
+    return { status: "skipped", urls, withDates };
+  }
+  const missing = withDates < urls * AEO_LIMITS.sitemapMinLastmodShare;
+  const sameDate =
+    !missing &&
+    withDates >= AEO_LIMITS.sitemapMinUrls &&
+    Number(summary.topLastmodShare || 0) >= AEO_LIMITS.sitemapSameDateShare;
+  return {
+    status: missing || sameDate ? "needs_repair" : "passed",
+    urls,
+    withDates,
+    missing,
+    sameDate,
+    topDate: summary.topLastmodDate || "",
+    topShare: Number(summary.topLastmodShare || 0)
+  };
+}
+
+function priceConsistencyCheck(pages = []) {
+  const pricing = pages.filter(isPricingPage);
+  const official = new Set(pricing.flatMap((page) => planPrices(page.bodyText)));
+  if (!official.size) return { status: "skipped", conflicts: [] };
+  const conflicts = pages
+    .filter((page) => !isPricingPage(page))
+    .map((page) => ({
+      ...pageSummary(page),
+      prices: planPrices(page.bodyText).filter((price) => !official.has(price))
+    }))
+    .filter((row) => row.prices.length);
+  return {
+    status: conflicts.length ? "needs_review" : "passed",
+    pricingPage: pricing[0] ? pageSummary(pricing[0]) : null,
+    official: [...official].slice(0, 8),
+    conflicts: conflicts.slice(0, 10)
+  };
+}
+
+function offerSchemaCheck(pages = []) {
+  const offerTypes = new Set(["product", "offer", "aggregateoffer", "softwareapplication", "service"]);
+  const missing = pages
+    .filter((page) => isPricingPage(page) && hasPriceText(page.bodyText))
+    .filter((page) => !page.schemaTypes.some((type) => offerTypes.has(type)))
+    .map(pageSummary);
+  return { status: missing.length ? "needs_review" : "passed", pages: missing.slice(0, 5) };
+}
+
+function hostLabel(url = "") {
+  try {
+    const parts = new URL(url).hostname.replace(/^www\./i, "").split(".");
+    return parts.length > 1 ? parts.slice(0, -1).join(" ") : parts[0];
+  } catch {
+    return "";
+  }
+}
+
+function topQueriesByPage(rows = [], limit = 10) {
+  /** @type {Map<string, { query: string, impressions: number, clicks: number }[]>} */
+  const byPage = new Map();
+  for (const row of rows || []) {
+    const key = normalizePageKey(row.pageUrl || row.page_url || row.page || row.url || "");
+    const query = cleanText(row.query || row.keyword || "", 200);
+    if (!key || !query) continue;
+    const list = byPage.get(key) || [];
+    list.push({ query, impressions: positiveMetric(row.impressions), clicks: positiveMetric(row.clicks) });
+    byPage.set(key, list);
+  }
+  for (const [key, list] of byPage) {
+    byPage.set(
+      key,
+      list
+        .sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks || a.query.localeCompare(b.query))
+        .slice(0, limit)
+    );
+  }
+  return byPage;
 }
 
 function aiReadinessRepairOpportunities(checks = {}, trafficIndex = emptyTrafficIndex()) {
@@ -391,7 +716,292 @@ function aiReadinessRepairOpportunities(checks = {}, trafficIndex = emptyTraffic
     });
   }
 
+  addAeoRepairs(checks, add);
+
   return prioritizeReadinessRepairs(items, trafficIndex);
+}
+
+const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const pageList = (pages = [], limit = 3) =>
+  pages
+    .slice(0, limit)
+    .map((page) => page.label)
+    .join(", ");
+
+function addAeoRepairs(checks = {}, add) {
+  const access = checks.crawlerAccess || {};
+  if (access.sections?.length) {
+    const rows = access.sections;
+    add({
+      issueId: "ai-answer-readiness-section-blocks",
+      severity: rows.some((row) => row.blocked.some((bot) => bot.purpose === "search")) ? "critical" : "warning",
+      title: "AI Answer Readiness: robots.txt blocks crawlers on key sections",
+      affectedPages: rows.map((row) => ({ url: row.url, label: row.path })),
+      proof: rows
+        .slice(0, 4)
+        .map(
+          (row) =>
+            `${row.path}: ${row.blocked.map((bot) => `${bot.agent}${bot.rule ? ` by "${bot.rule}"` : ""}`).join(", ")}`
+        )
+        .join("; "),
+      why: "The homepage can be open while /blog/, /docs/ or /pricing is closed. Those are the pages AI answers quote most, and a blocked crawler can't read them.",
+      fix: "Remove or narrow the Disallow rules that cover these sections for the crawlers listed. Keep training-only bots blocked if you prefer.",
+      snippet: rows
+        .flatMap((row) =>
+          row.blocked.map((bot) => `User-agent: ${bot.agent}\nAllow: ${row.path.replace(/[^/]*$/, "")}`)
+        )
+        .filter((line, index, list) => list.indexOf(line) === index)
+        .slice(0, 8)
+        .join("\n\n"),
+      acceptance: "The robots.txt tester shows each listed crawler allowed on each listed path.",
+      estimatedEffort: "5-15 min",
+      workType: "config"
+    });
+  }
+  if (access.subdomains?.length) {
+    add({
+      issueId: "ai-answer-readiness-subdomain-robots",
+      severity: "warning",
+      title: "AI Answer Readiness: docs or blog subdomain blocks AI crawlers",
+      affectedPages: access.subdomains.map((row) => ({ url: `${row.origin}/`, label: new URL(row.origin).hostname })),
+      proof: access.subdomains
+        .map((row) => `${row.origin}/robots.txt blocks ${row.blocked.map((bot) => bot.agent).join(", ")}`)
+        .join("; "),
+      why: "A subdomain has its own robots.txt. Docs and blog hosts are often left on a default that blocks every bot, so AI answers can't quote your most detailed pages.",
+      fix: "Edit the robots.txt on each subdomain so search and AI answer crawlers are allowed, matching your main site.",
+      snippet: "User-agent: *\nAllow: /",
+      acceptance:
+        "GET /robots.txt on each subdomain allows OAI-SearchBot, PerplexityBot, Claude-SearchBot, Googlebot and Bingbot.",
+      estimatedEffort: "5-15 min",
+      workType: "config"
+    });
+  }
+  if (access.firewall?.length) {
+    add({
+      issueId: "ai-answer-readiness-firewall",
+      severity: "warning",
+      confidence: "needs-review",
+      title: "AI Answer Readiness: CDN or firewall turns AI crawlers away",
+      affectedPages: [{ url: access.firewall[0].url, label: "home" }],
+      proof: `A normal request got ${access.firewallBaselineStatus ?? "a 2xx/3xx"}, but requests as ${access.firewall
+        .map((row) => `${row.agent} got ${row.status}`)
+        .join(", ")}. robots.txt allows them, so the block comes from the CDN or firewall.`,
+      why: "Bot protection (Cloudflare's AI bot setting, a WAF rule, rate limiting) can block AI crawlers that robots.txt welcomes, so AI answers can't read the site at all.",
+      fix: "In your CDN or firewall bot settings, allow verified AI search crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot). Our probe sends their user agent from our own IP, and CDNs verify real bots by IP, so check the CDN's bot log before changing anything.",
+      acceptance: "The CDN's bot or firewall log shows the listed crawlers served 200, not blocked or challenged.",
+      estimatedEffort: "15-30 min",
+      workType: "config"
+    });
+  }
+  const js = checks.jsDependence;
+  if (js?.count) {
+    const lead = js.pages[0];
+    add({
+      issueId: "ai-answer-readiness-js-content",
+      severity: "warning",
+      title: "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+      affectedPages: js.pages,
+      proof: `${plural(js.count, "page")} ${js.count === 1 ? "shows most of its" : "show most of their"} text only after JavaScript runs, led by ${lead.label}: ${lead.staticWordCount} words in the raw HTML, ${lead.wordCount} after rendering.`,
+      why: "Google renders JavaScript, but most AI crawlers (ChatGPT, Claude, Perplexity) read only the HTML your server sends. Text that appears later is invisible to them.",
+      fix: "Serve the page's text in the HTML: server-side rendering, static generation or prerendering for marketing, pricing and docs pages. Keep JavaScript for interactivity only.",
+      acceptance: `Fetching the page with JavaScript off (curl or view-source) shows at least ${Math.round(AEO_LIMITS.jsStaticShare * 100)}% of the rendered text.`,
+      estimatedEffort: "2-8 h",
+      workType: "technical"
+    });
+  }
+  const facts = checks.factDensity;
+  if (facts?.count) {
+    const lead = facts.pages[0];
+    add({
+      issueId: "ai-answer-readiness-fact-density",
+      severity: "notice",
+      confidence: "needs-review",
+      title: "AI Answer Readiness: claims with no facts behind them",
+      affectedPages: facts.pages,
+      proof: `${plural(facts.count, "page")} ${facts.count === 1 ? "makes" : "make"} claims like "best" or "leading" with no number in the sentence, led by ${lead.label}: "${lead.claims[0]}".`,
+      why: 'AI answers quote specific, checkable facts. "We are the leading platform" could sit on any competitor\'s page, so it gives them nothing to cite.',
+      fix: 'Replace each claim with the fact behind it: what it is, for whom, and a number ("fragrance-free, 15% vitamin C, tested on 120 people over 8 weeks"). Cut claims you can\'t back up.',
+      acceptance: `A rerun finds fewer than ${AEO_LIMITS.minUnsupportedClaims} superlative claims without a number on each listed page.`,
+      estimatedEffort: "30-90 min",
+      workType: "content"
+    });
+  }
+  const lead = checks.answerFirst;
+  if (lead?.count) {
+    const first = lead.pages[0];
+    add({
+      issueId: "ai-answer-readiness-answer-first",
+      severity: "notice",
+      confidence: "needs-review",
+      title: "AI Answer Readiness: first paragraph doesn't state the facts up front",
+      affectedPages: lead.pages,
+      proof: first.missesQuery
+        ? `On ${first.label}, the first paragraph shares no words with the top search query "${first.query}": "${first.lead}".`
+        : `On ${first.label}, the first paragraph never names the page's subject: "${first.lead}".`,
+      why: "AI answers and snippets lift the first lines under the heading. If they don't name the subject and a fact, something else gets quoted.",
+      fix: "Open with one or two sentences that answer the page's main question in the words people search: what it is, who it's for, and one concrete number.",
+      acceptance: "The first paragraph of each listed page names its subject (and its top query) and states a fact.",
+      estimatedEffort: "15-30 min",
+      workType: "content"
+    });
+  }
+  const coverage = checks.queryCoverage;
+  if (coverage?.count) {
+    const first = coverage.pages[0];
+    add({
+      issueId: "ai-answer-readiness-query-coverage",
+      severity: "warning",
+      title: "AI Answer Readiness: pages don't answer the questions people search",
+      affectedPages: coverage.pages,
+      proof: `${plural(coverage.count, "page")} ${coverage.count === 1 ? "ranks for searches it never answers" : "rank for searches they never answer"}. ${first.label} gets impressions for ${first.missingQueries
+        .slice(0, 3)
+        .map((query) => `"${query}"`)
+        .join(", ")} but doesn't use those words.`,
+      why: "AI search splits a question into related searches (fan-out) and quotes the pages that answer each one. These searches already reach you, so the page is a click away from being the answer.",
+      fix: "Add a short section for each search listed: a heading in the searcher's words and a direct answer in the first sentence. Keep the page focused; send off-topic searches to a better page.",
+      acceptance: `A rerun finds each listed search at least ${Math.round(AEO_LIMITS.queryMinCoverage * 100)}% covered by the page's words.`,
+      estimatedEffort: "45-120 min",
+      workType: "content"
+    });
+  }
+  const entity = checks.entityConsistency;
+  if (entity?.conflicts?.length) {
+    add({
+      issueId: "ai-answer-readiness-entity",
+      severity: "notice",
+      confidence: "needs-review",
+      title: "AI Answer Readiness: the site names itself more than one way",
+      affectedPages: entity.affectedPages,
+      proof: `Names in use: ${entity.conflicts
+        .map(
+          (conflict) =>
+            `"${conflict.name}" (${conflict.source === "schema" ? "schema" : "page titles"}, ${plural(conflict.pages, "page")})`
+        )
+        .join(", ")}.`,
+      why: "AI tools build one picture of who you are from every page. Two names, or an old name, splits that picture or ties you to the wrong company.",
+      fix: "Pick one brand name and one sentence for what you are, then use them in every title suffix, Organization schema name, About page and footer.",
+      acceptance: "Every page's title suffix and Organization or WebSite schema use the same brand name.",
+      estimatedEffort: "30-60 min",
+      workType: "content"
+    });
+  }
+  const trust = checks.trustSignals || {};
+  if (trust.noAuthor?.length) {
+    add({
+      issueId: "ai-answer-readiness-author",
+      severity: "notice",
+      title: "AI Answer Readiness: articles have no named author",
+      affectedPages: trust.noAuthor,
+      proof: `${plural(trust.noAuthor.length, "article")} ${trust.noAuthor.length === 1 ? "shows" : "show"} no byline and no schema author, including ${pageList(trust.noAuthor)}.`,
+      why: "A named author with real experience is a trust signal for search engines and AI answers. Anonymous articles look like they could be from anyone.",
+      fix: "Add a visible byline linked to an author page that says why this person knows the subject, and set author in the Article JSON-LD.",
+      snippet: '"author": { "@type": "Person", "name": "Full Name", "url": "https://example.com/authors/full-name" }',
+      acceptance: "Each listed article shows a byline and its Article schema has author.name.",
+      estimatedEffort: "15-45 min",
+      workType: "content"
+    });
+  }
+  if (trust.noDate?.length) {
+    add({
+      issueId: "ai-answer-readiness-dates",
+      severity: "notice",
+      title: "AI Answer Readiness: articles show no published or updated date",
+      affectedPages: trust.noDate,
+      proof: `${plural(trust.noDate.length, "article")} ${trust.noDate.length === 1 ? "has" : "have"} no visible date and no datePublished or dateModified, including ${pageList(trust.noDate)}.`,
+      why: "AI answers prefer current sources. Without a date, nothing tells them the page is still true.",
+      fix: "Show the published date and, when you change the facts, an updated date. Put the same dates in datePublished and dateModified.",
+      acceptance: "Each listed article shows a date and its Article schema has datePublished.",
+      estimatedEffort: "15-30 min",
+      workType: "code"
+    });
+  }
+  if (trust.stale?.length) {
+    add({
+      issueId: "ai-answer-readiness-stale",
+      severity: "notice",
+      confidence: "needs-review",
+      title: "AI Answer Readiness: articles not updated in over two years",
+      affectedPages: trust.stale,
+      proof: `${plural(trust.stale.length, "article")} ${trust.stale.length === 1 ? "was" : "were"} last dated over ${Math.round(AEO_LIMITS.staleArticleDays / 365)} years ago, including ${trust.stale
+        .slice(0, 3)
+        .map((page) => `${page.label} (${page.lastDate})`)
+        .join(", ")}.`,
+      why: "Old facts get quoted as current, or the page is passed over for a fresher source.",
+      fix: "Check the facts, prices and screenshots, update what changed, then update dateModified. Don't change the date without changing the content.",
+      acceptance: "Each listed article was reviewed and its dateModified reflects a real update.",
+      estimatedEffort: "30-90 min",
+      workType: "content"
+    });
+  }
+  if (trust.noSources?.length) {
+    const first = trust.noSources[0];
+    add({
+      issueId: "ai-answer-readiness-sources",
+      severity: "notice",
+      confidence: "needs-review",
+      title: "AI Answer Readiness: articles state statistics without sources",
+      affectedPages: trust.noSources,
+      proof: `${plural(trust.noSources.length, "article")} ${trust.noSources.length === 1 ? "cites" : "cite"} numbers or research with no outbound source link, led by ${first.label}: "${first.claims[0]}".`,
+      why: "A statistic with a source can be checked and cited. One without a source reads as made up.",
+      fix: "Link each statistic to the study, dataset or official page it came from. Cut the ones you can't source.",
+      acceptance: "Every statistic on the listed articles links to a source page that supports it.",
+      estimatedEffort: "30-60 min",
+      workType: "content"
+    });
+  }
+  const dates = checks.sitemapDates;
+  if (dates?.status === "needs_repair") {
+    add({
+      issueId: "ai-answer-readiness-sitemap-dates",
+      severity: "notice",
+      title: "AI Answer Readiness: sitemap dates can't be trusted",
+      affectedPages: [],
+      proof: dates.missing
+        ? `Only ${dates.withDates} of ${dates.urls} sitemap URLs have a lastmod date.`
+        : `${dates.topShare}% of dated sitemap URLs share one lastmod date (${dates.topDate}), so it shows when the sitemap was built, not when pages changed.`,
+      why: "Crawlers use lastmod to decide what to recrawl. Missing dates or one date everywhere makes freshness useless.",
+      fix: "Set each URL's lastmod to the date its content last changed. Most CMSs and sitemap plugins can do this from the page's updated date.",
+      acceptance: "Most sitemap URLs have a lastmod, and the dates differ the way real edits do.",
+      estimatedEffort: "15-60 min",
+      workType: "technical"
+    });
+  }
+  const prices = checks.priceConsistency;
+  if (prices?.conflicts?.length) {
+    add({
+      issueId: "ai-answer-readiness-price-conflict",
+      severity: "warning",
+      confidence: "needs-review",
+      title: "AI Answer Readiness: different prices on different pages",
+      affectedPages: prices.conflicts,
+      proof: `The pricing page lists ${prices.official.join(", ")}, but ${prices.conflicts
+        .slice(0, 3)
+        .map((row) => `${row.label} says ${row.prices.join(", ")}`)
+        .join("; ")}.`,
+      why: "AI answers quote whichever price they read. An old price on a feature page or blog post becomes the price buyers are told.",
+      fix: "Update or remove the old prices so every page matches the pricing page, or link to the pricing page instead of repeating the number.",
+      acceptance: "Every plan price on the site matches the pricing page.",
+      estimatedEffort: "15-45 min",
+      workType: "content"
+    });
+  }
+  const offer = checks.offerSchema;
+  if (offer?.pages?.length) {
+    add({
+      issueId: "ai-answer-readiness-offer-schema",
+      severity: "notice",
+      title: "AI Answer Readiness: pricing page has no Offer schema",
+      affectedPages: offer.pages,
+      proof: `${offer.pages[0].label} shows prices but has no Product, Service, SoftwareApplication or Offer JSON-LD.`,
+      why: "Offer schema states each price, currency and plan as data, so search engines and AI tools don't have to guess from the layout.",
+      fix: "Add JSON-LD with one Offer per plan, using the same names and prices the page shows.",
+      snippet:
+        '<script type="application/ld+json">\n{\n  "@context": "https://schema.org",\n  "@type": "Product",\n  "name": "Your product",\n  "offers": [\n    { "@type": "Offer", "name": "Starter", "price": "29", "priceCurrency": "USD" }\n  ]\n}\n</script>',
+      acceptance: "The pricing page's JSON-LD has an Offer for each plan with price and priceCurrency.",
+      estimatedEffort: "15-30 min",
+      workType: "code"
+    });
+  }
 }
 
 function repairToFinding(item = {}, index = 0) {
@@ -422,7 +1032,19 @@ function aiReadinessSummary(pages = [], checks = {}, repairs = [], trafficIndex 
     (checks.sourceClarity?.status === "needs_repair" ? 18 : 0) +
     (checks.answerStructure?.status === "needs_review" ? 10 : 0) +
     (checks.discoveryFiles?.llmsTxt && !checks.discoveryFiles.llmsTxt.ok ? 4 : 0) +
-    (checks.crawlerAccess?.searchBlocked ? 40 : checks.crawlerAccess?.answersBlocked ? 24 : 0);
+    (checks.crawlerAccess?.searchBlocked ? 40 : checks.crawlerAccess?.answersBlocked ? 24 : 0) +
+    (checks.crawlerAccess?.sections?.length ? 12 : 0) +
+    (checks.crawlerAccess?.subdomains?.length ? 8 : 0) +
+    (checks.crawlerAccess?.firewall?.length ? 12 : 0) +
+    (checks.jsDependence?.count ? 20 : 0) +
+    (checks.factDensity?.count ? 6 : 0) +
+    (checks.answerFirst?.count ? 6 : 0) +
+    (checks.queryCoverage?.count ? 8 : 0) +
+    (checks.entityConsistency?.conflicts?.length ? 6 : 0) +
+    (checks.trustSignals?.status === "needs_repair" ? 8 : 0) +
+    (checks.sitemapDates?.status === "needs_repair" ? 3 : 0) +
+    (checks.priceConsistency?.conflicts?.length ? 8 : 0) +
+    (checks.offerSchema?.pages?.length ? 3 : 0);
   const trafficRanked = Boolean(trafficIndex.rowCount);
   return {
     method: "proof-derived-readiness-v1",
@@ -442,6 +1064,8 @@ function aiReadinessSummary(pages = [], checks = {}, repairs = [], trafficIndex 
     llmsTxtStatus: checks.discoveryFiles?.llmsTxt?.ok ? "reachable" : "not_reachable",
     aiCrawlersChecked: checks.crawlerAccess?.checked || 0,
     aiCrawlersAllowed: checks.crawlerAccess?.allowed || 0,
+    jsDependentPages: checks.jsDependence?.count || 0,
+    articlesChecked: checks.trustSignals?.articlesChecked || 0,
     trafficRanked,
     trafficRowsUsed: trafficIndex.rowCount || 0,
     prioritization: trafficRanked ? "imported-search-console-traffic" : "proof-order"

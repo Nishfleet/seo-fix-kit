@@ -304,7 +304,8 @@ const server = http.createServer(async (request, response) => {
         score,
         daysAgo = 0,
         reportDelta,
-        searchPerformance
+        searchPerformance,
+        aiAnswerReadiness
       } = JSON.parse((await readBody(request)).toString());
       const id = `acme-widgets-example-${createHash("sha256").update(`${ownerEmail}:${daysAgo}`).digest("hex").slice(0, 12)}`;
       const report = {
@@ -315,7 +316,8 @@ const server = http.createServer(async (request, response) => {
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
-        ...(reportDelta ? { reportDelta } : {})
+        ...(reportDelta ? { reportDelta } : {}),
+        ...(aiAnswerReadiness ? { aiAnswerReadiness } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       env.WAITLIST_DB.insert("audit_reports", {

@@ -101,6 +101,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
     uncrawledInventoryUrls: Math.max(urls.length - renderedInventoryUrls, 0),
     truncated,
     offHostUrlsIgnored,
+    ...lastmodStats(urls),
     crawlRavenPublicPages: CRAWLRAVEN_PUBLIC_CRAWL_PAGES,
     crawlRavenEnterprisePages: CRAWLRAVEN_ENTERPRISE_CRAWL_PAGES
   };
@@ -266,5 +267,34 @@ function skippedInventory(reason) {
     sitemaps: [],
     sampleUrls: [],
     warnings: reason ? [reason] : []
+  };
+}
+
+export function lastmodStats(urls = []) {
+  const days = new Map();
+  let withLastmod = 0;
+  let newest = "";
+  for (const item of urls) {
+    const day = String(item?.lastmod || "")
+      .trim()
+      .slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) continue;
+    withLastmod += 1;
+    days.set(day, (days.get(day) || 0) + 1);
+    if (day > newest) newest = day;
+  }
+  let topDay = "";
+  let topCount = 0;
+  for (const [day, count] of days) {
+    if (count > topCount || (count === topCount && day > topDay)) {
+      topDay = day;
+      topCount = count;
+    }
+  }
+  return {
+    urlsWithLastmod: withLastmod,
+    newestLastmod: newest,
+    topLastmodDate: topDay,
+    topLastmodShare: withLastmod ? Math.round((topCount / withLastmod) * 100) : 0
   };
 }

@@ -1579,8 +1579,8 @@ test("robots.txt that blocks AI answer crawlers is reported with an allow snippe
   assert.match(finding.evidence, /PerplexityBot \(Perplexity\) by "Disallow: \/"/);
   assert.match(finding.evidence, /OAI-SearchBot/);
   assert.match(finding.snippet, /User-agent: PerplexityBot\nAllow: \//);
-  assert.equal(report.aiAnswerReadiness.summary.aiCrawlersChecked, 10);
-  assert.equal(report.aiAnswerReadiness.summary.aiCrawlersAllowed, 8);
+  assert.equal(report.aiAnswerReadiness.summary.aiCrawlersChecked, 15);
+  assert.equal(report.aiAnswerReadiness.summary.aiCrawlersAllowed, 13);
   assert.equal(
     report.findings.some((item) => /blocks search engines/.test(item.title)),
     false

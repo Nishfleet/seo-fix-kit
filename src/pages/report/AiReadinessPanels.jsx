@@ -2,11 +2,30 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { growthTypeLabel, geoCheckLabel } from "../../lib/labels.js";
 
+const AEO_REPAIRS = new Set([
+  "ai-answer-readiness-js-content",
+  "ai-answer-readiness-section-blocks",
+  "ai-answer-readiness-subdomain-robots",
+  "ai-answer-readiness-firewall",
+  "ai-answer-readiness-fact-density",
+  "ai-answer-readiness-answer-first",
+  "ai-answer-readiness-query-coverage",
+  "ai-answer-readiness-entity",
+  "ai-answer-readiness-author",
+  "ai-answer-readiness-dates",
+  "ai-answer-readiness-stale",
+  "ai-answer-readiness-sources",
+  "ai-answer-readiness-sitemap-dates",
+  "ai-answer-readiness-price-conflict",
+  "ai-answer-readiness-offer-schema"
+]);
+
 export function AiAnswerReadinessPanel({ audit }) {
   const summary = audit.summary || {};
   const checks = audit.checks || {};
   const repairs = audit.repairOpportunities || [];
   const highestPriority = repairs[0];
+  const aeoRepairs = repairs.slice(1).filter((item) => AEO_REPAIRS.has(item.issueId));
   const lowContentPages = checks.contentDepth?.lowContentPages || [];
   const schemaMissingPages = checks.structuredData?.missingPages || [];
   const sourcePages = [
@@ -24,16 +43,23 @@ export function AiAnswerReadinessPanel({ audit }) {
             : "No AI search readiness problems found"}
         </h2>
         <p>
-          Checks whether AI crawlers may read your site, and whether your pages have enough readable text, schema that
-          matches the page, a clear canonical URL, question-and-answer structure and an optional llms.txt file. If you
-          import Search Console rows, problems are ranked by their traffic. This does not track AI citations or sample
-          AI answers.
+          Checks whether AI crawlers may read your site (robots.txt, key sections, subdomains and your CDN), and whether
+          your pages show their text without JavaScript, state checkable facts up front, answer the searches that reach
+          them, name your brand one way, and give articles an author, a date and sources. If you import Search Console
+          rows, problems are ranked by their traffic. This does not track AI citations or sample AI answers.
         </p>
       </div>
 
       <div className="ai-readiness-metrics" aria-label="AI search readiness summary">
         <Metric label="Readiness" value={`${summary.readinessScore || 0}/100`} />
         <Metric label="Enough text" value={`${summary.pagesWithEnoughText || 0}/${summary.pagesChecked || 0}`} />
+        {summary.jsDependentPages !== undefined ? (
+          <Metric
+            label="Readable without JS"
+            tone={summary.jsDependentPages ? undefined : "good"}
+            value={`${(summary.pagesChecked || 0) - summary.jsDependentPages}/${summary.pagesChecked || 0}`}
+          />
+        ) : null}
         <Metric label="Pages with schema" value={summary.pagesWithHelpfulSchema || 0} />
         <Metric label="Q&A structure" value={summary.pagesWithQuestionStructure || 0} />
         {summary.aiCrawlersChecked ? (
@@ -65,6 +91,16 @@ export function AiAnswerReadinessPanel({ audit }) {
       )}
 
       <div className="ai-readiness-grid">
+        {aeoRepairs.map((item) => (
+          <AiReadinessRow
+            key={`aeo-${item.issueId}`}
+            state="lost"
+            label={item.severity}
+            title={String(item.title || "").replace(/^AI Answer Readiness:\s*/, "")}
+            detail={item.affectedPages?.[0]?.label || item.estimatedEffort || ""}
+            proof={item.proof}
+          />
+        ))}
         {lowContentPages.slice(0, 3).map((page) => (
           <AiReadinessRow
             key={`content-${page.url}`}

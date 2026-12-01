@@ -1,5 +1,6 @@
 const AREAS = [
-  ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawler|answer bot|llms\.txt)\b/i],
+  ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
+  ["AI answers", /\bAI Answer Readiness\b/],
   ["Indexing", /\b(robots\.txt|noindex|sitemap|canonical|hreflang|redirect)/i],
   [
     "Speed",

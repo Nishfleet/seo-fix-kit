@@ -539,3 +539,74 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await card.getByRole("button", { name: "Disconnect and revoke access" }).click();
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
 });
+
+test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked sections and article trust", async ({
+  page,
+  request
+}, testInfo) => {
+  const { buildAiAnswerReadiness } = await import("../shared/ai-answer-readiness.js");
+  const email = uniqueEmail(testInfo, "aeo");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const site = "https://acme-widgets.example";
+  const rendered = (path, extra = {}) => ({
+    url: `${site}${path}`,
+    finalUrl: `${site}${path}`,
+    status: 200,
+    static: { source: "static-html", wordCount: extra.raw ?? 400 },
+    rendered: {
+      finalUrl: `${site}${path}`,
+      title: "Acme Widgets | Acme",
+      h1s: ["Acme Widgets"],
+      headings: [{ level: "h1", text: "Acme Widgets" }],
+      wordCount: 900,
+      bodyText: "Acme widgets ship in 2 days.",
+      canonical: `${site}${path}`,
+      internalLinks: [{ href: `${site}/`, text: "Home" }],
+      ...extra.rendered
+    }
+  });
+  const aiAnswerReadiness = buildAiAnswerReadiness({
+    url: `${site}/`,
+    scannedAt: "2026-12-01T00:00:00Z",
+    crawlerAccess: {
+      ai: [],
+      blockedSearch: [],
+      blockedAnswerBots: [],
+      sections: [
+        {
+          path: "/blog/widget-sizes",
+          url: `${site}/blog/widget-sizes`,
+          blocked: [{ agent: "OAI-SearchBot", product: "ChatGPT search", purpose: "answers", rule: "Disallow: /blog/" }]
+        }
+      ]
+    },
+    pages: [
+      rendered("/", { raw: 20 }),
+      rendered("/blog/widget-sizes", {
+        rendered: {
+          bodyText:
+            "Widget sizes explained. According to a 2025 survey, 61% of buyers pick the wrong size. Research shows 40% return them."
+        }
+      })
+    ]
+  });
+
+  const { id } = await (
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, aiAnswerReadiness } })
+  ).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.locator(".ai-readiness-panel");
+  await expect(panel.getByText("Readable without JS")).toBeVisible();
+  await expect(panel.getByText("1/2", { exact: true })).toBeVisible();
+  await expect(panel.getByText(/page text needs JavaScript, so AI crawlers see an empty page/).first()).toBeVisible();
+  await expect(panel.getByText(/robots\.txt blocks crawlers on key sections/).first()).toBeVisible();
+  await expect(panel.getByText(/articles have no named author/).first()).toBeVisible();
+  await panel.screenshot({ path: testInfo.outputPath("ai-answers-panel.png") });
+});
