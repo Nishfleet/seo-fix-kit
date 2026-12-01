@@ -1,3 +1,5 @@
+import { cleanText, numberOrZero, signed } from "./text.js";
+
 export function buildReportDelta(currentReport = {}, previousReport = null) {
   if (!previousReport?.id) {
     return {
@@ -185,17 +187,6 @@ function severityCount(issues = [], severity = "") {
   return issues.filter((issue) => issue.severity === severity).length;
 }
 
-function numberOrZero(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
-}
-
-function signed(value) {
-  const number = Number(value || 0);
-  if (number > 0) return `+${number}`;
-  return String(number);
-}
-
 function normalizeText(value = "") {
   return String(value || "")
     .toLowerCase()
@@ -221,12 +212,4 @@ function pageLabel(value = "") {
   } catch {
     return "";
   }
-}
-
-function cleanText(value = "", max = 500) {
-  return String(value || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
 }

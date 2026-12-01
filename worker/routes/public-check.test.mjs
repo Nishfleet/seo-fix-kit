@@ -17,6 +17,7 @@ import {
   runPublicCheck,
   validatePublicCheckUrl
 } from "./public-check.js";
+import { createFakeClock } from "../../test/support/fake-clock.mjs";
 
 const origin = "https://seofixkit.com";
 
@@ -517,6 +518,7 @@ test("public check lists which search and AI crawlers robots.txt blocks", () => 
 
 test("public check never reports same-origin 522/523/524 link failures as critical broken links", async () => {
   const engine = createAuditEngine({
+    clock: createFakeClock(),
     launchBrowser: async () =>
       miniFakeBrowser({
         finalUrl: "https://public.example/",

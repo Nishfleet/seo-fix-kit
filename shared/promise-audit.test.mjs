@@ -53,6 +53,7 @@ import { auditUrl as workerAuditUrl } from "../worker/routes/audits.js";
 import { insertLargeRenderedCrawl, runDueLargeRenderedCrawlWorkers } from "../worker/routes/large-crawls.js";
 import { llmsText, homeMarkdown } from "../worker/routes/pages.js";
 import { buildPublicCheckResponse } from "../worker/routes/public-check.js";
+import { createFakeClock } from "../test/support/fake-clock.mjs";
 
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 const liveSection = readme.split("## What is live in this repo")[1]?.split("## Run locally")[0] || "";
@@ -375,6 +376,7 @@ function fixtureBrowser() {
 let fixtureAuditPromise = null;
 function fixtureAudit() {
   fixtureAuditPromise ||= createAuditEngine({
+    clock: createFakeClock(),
     launchBrowser: async () => fixtureBrowser(),
     fetchImpl: fixtureFetch
   }).auditUrl(`${SHOP}/`, {
@@ -896,7 +898,9 @@ test("README site-claim promise matches verified-host flow and apex/www folding"
     async (url) =>
       String(url) === "https://example.com/.well-known/seofixkit.txt"
         ? new Response(fileText, { status: 200 })
-        : new Response("", { status: 404 }),
+        : new URL(String(url)).hostname === "cloudflare-dns.com"
+          ? Response.json({ Answer: [] })
+          : new Response("", { status: 404 }),
     () => beta.call("/api/sites/verify", { method: "POST", body: { host: "example.com" } })
   );
   assert.equal((await fileVerify.json()).verified, true, "HTTPS file verification verifies the claim");

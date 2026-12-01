@@ -117,7 +117,8 @@ To use a real remote resource (for example Browser Run) during `cf dev`, set
 
 ```bash
 npm run lint    # ESLint (flat config, eslint.config.js); CI fails on errors only
-npm run check   # all test suites + build + performance budget: the protected CI gate
+npm test        # every *.test.{js,mjs} file and server smoke test, in parallel (~20s)
+npm run check   # npm test + build + performance budget: the protected CI gate
 npm run test:e2e  # Playwright, desktop + phone, against the real Worker and database
 ```
 
@@ -130,7 +131,7 @@ sign-out, pricing, the free check and the 404 page. CI runs it after
 `playwright-report` artifact.
 
 `npm run test:budget` (the last step of `npm run check`) fails when a built
-file exceeds its gzip budget in `test/budget.test.mjs`: the prerendered
+file exceeds its gzip budget in `test/build-budget.mjs`: the prerendered
 homepage, `/tokens.css`, the entry JS and CSS, the signed-in app bundle and
 the 404 page. Raise a budget deliberately in review, never to get CI green.
 
@@ -141,8 +142,15 @@ The React app imports them directly and the build bundles them into
 system. The homepage is prerendered at build time (`server/prerender.mjs`, run by
 `vite build` and `cf build` alike) so its content is in the raw HTML.
 
-`npm run test:audit` runs offline against a local fixture site. To audit a live
-URL instead, set `TEST_URL`, e.g. `TEST_URL=https://seofixkit.com/ npm run test:audit`.
+`npm test` finds test files by name, so a new `*.test.mjs` runs in CI with no
+script to register. Run one file with `node --test path/to/file.test.mjs` (add
+`--import ./test/cloudflare-workers-hooks.mjs` for code that imports
+`cloudflare:workers`). Tests never sleep on the wall clock: the audit engine
+takes a `clock` (`test/support/fake-clock.mjs` in tests), webhook timeouts use
+`t.mock.timers`, and browser tests use Playwright's `page.clock`.
+
+`node server/audit/smoke-test.js` runs offline against a local fixture site. To audit a live
+URL instead, set `TEST_URL`, e.g. `TEST_URL=https://seofixkit.com/ node server/audit/smoke-test.js`.
 
 Formatting uses Prettier (`.prettierrc.json`). `npm run format:check` reports
 drift and `npm run format` rewrites files; CI fails on any drift.
@@ -184,8 +192,7 @@ viewport. It verifies each stop serves the expected title, canonical where one
 exists, and load-bearing funnel copy; records console/page errors, broken
 internal links, and mobile horizontal overflow; and emits the walk JSON (the
 "summarized in journal" record) plus a human summary. Each live walk's result
-is journaled verbatim in
-`docs/growth/private-beta-funnel-walk-ledger.md`:
+is printed to stdout:
 
 ```bash
 npm run audit:funnel-walk
@@ -195,18 +202,7 @@ The walk is opt-in live-read evidence and never part of `npm run check`; the
 same per-stop assertions are locked offline by `test:funnel-walk`, which runs
 inside `npm run check`.
 
-## Founder-led ICP experiment
-
-`docs/research/2026-08-09-founder-led-icp-acquisition-experiment.md` is the written log for the
-founder-led seven-day ICP acquisition experiment: up to 20 permission-safe, founder-sent
-invitations to JavaScript-heavy SaaS founders to run their own URL through `/check`, with four
-numeric gates (10 visits, 3 completed checks, 1 private-access request, 1 eligible Fix Pack
-conversation or purchase) and a keep/kill decision on whether "JS SaaS founder who wants proven
-fixes, not audit noise" remains the ICP. Outreach is founder-owned, never unattended promotion.
-The execution kit (prospect candidates with live stack evidence and truthful per-channel
-invitation copy, both prepared 2026-08-12) lives at
-`docs/research/icp-experiment-prospect-candidates-2026-08-12.md` and
-`docs/research/icp-experiment-invitation-copy-2026-08-12.txt`.
+Who the product is for, competitors and the distribution checklist are in `docs/market.md`.
 
 ## Cloudflare path
 
@@ -289,7 +285,7 @@ The Worker's cron tick (`worker/lib/scheduled.js`) runs its tasks one after anot
 
 Both tasks used to break it. The uptime sweep started all 25 due sites at once, and the ops digest started all 12 of its count queries at once. PR #289 added a retry on top of both, which hid the errors but left the cause in place.
 
-`test/scheduled-d1-load.test.mjs` runs the real tick through `runScheduledTasks`, records each task's statement count, peak in-flight calls and largest batch on a local D1 with the real migrations applied, and fails when a task passes the ceiling or when `D1_MAX_CONCURRENCY` moves away from the ceiling the test holds. Run it with `npm run test:scheduled-d1-load`; it runs inside `npm run check`.
+`test/scheduled-d1-load.test.mjs` runs the real tick through `runScheduledTasks`, records each task's statement count, peak in-flight calls and largest batch on a local D1 with the real migrations applied, and fails when a task passes the ceiling or when `D1_MAX_CONCURRENCY` moves away from the ceiling the test holds. Run it with `node --import ./test/cloudflare-workers-hooks.mjs --test test/scheduled-d1-load.test.mjs`; it runs inside `npm test`.
 
 ## Dodo checkout
 
