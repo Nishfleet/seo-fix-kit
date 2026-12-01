@@ -129,9 +129,8 @@ export function isPrivateHostname(input = "") {
   if (ipv4) return isPrivateIpv4(ipv4);
 
   if (host.includes(":")) {
-    const mappedIpv4 = parseMappedIpv4(host);
-    if (mappedIpv4) return isPrivateIpv4(mappedIpv4);
-    return isPrivateIpv6(host);
+    const words = parseIpv6(host);
+    return !words || isPrivateIpv6(words);
   }
 
   return false;
@@ -152,7 +151,7 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
         `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
         { headers: { accept: "application/dns-json" } }
       );
-      if (!response?.ok) return false;
+      if (!response?.ok) return true;
       const payload = await response.json();
       return (payload?.Answer || []).some(
         (/** @type {{ type?: number, data?: unknown }} */ answer) =>
@@ -160,7 +159,7 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
       );
     } catch (error) {
       console.error("Private-address DNS lookup failed", error);
-      return false;
+      return true;
     }
   });
   return (await Promise.all(lookups)).includes(true);
@@ -225,15 +224,31 @@ function parseIpv4Part(part) {
 /** @param {string} host
  * @returns {number[] | null}
  */
-function parseMappedIpv4(host) {
-  const dotted = host.match(/(?:^|:)ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
-  if (dotted) return parseIpv4(dotted[1]);
+function parseIpv6(host) {
+  let text = host.replace(/%.*$/, "");
+  const dotted = text.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) {
+    const octets = parseIpv4(dotted[2]);
+    if (!octets || dotted[2].split(".").some((part) => !/^(0|[1-9]\d{0,2})$/.test(part))) return null;
+    text = `${dotted[1]}${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const parse = (/** @type {string} */ part) => (part ? part.split(":") : []);
+  const head = parse(halves[0]);
+  const tail = halves.length === 2 ? parse(halves[1]) : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const groups = [...head, ...Array(missing).fill("0"), ...tail];
+  if (!groups.every((group) => /^[0-9a-f]{1,4}$/.test(group))) return null;
+  return groups.map((group) => Number.parseInt(group, 16));
+}
 
-  const hex = host.match(/(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
-  if (!hex) return null;
-  const high = Number.parseInt(hex[1], 16);
-  const low = Number.parseInt(hex[2], 16);
-  if (![high, low].every((part) => Number.isInteger(part) && part >= 0 && part <= 0xffff)) return null;
+/** @param {number} high
+ * @param {number} low
+ * @returns {number[]}
+ */
+function wordsToIpv4(high, low) {
   return [high >> 8, high & 255, low >> 8, low & 255];
 }
 
@@ -252,21 +267,21 @@ function isPrivateIpv4([first, second, third]) {
   return false;
 }
 
-/** @param {string} host
+/** @param {number[]} words
  * @returns {boolean}
  */
-function isPrivateIpv6(host) {
-  const compact = host.replace(/^0+/, "");
-  return (
-    compact === "::" ||
-    compact === "::1" ||
-    compact.startsWith("fe80:") ||
-    compact.startsWith("fe9") ||
-    compact.startsWith("fea") ||
-    compact.startsWith("feb") ||
-    compact.startsWith("fc") ||
-    compact.startsWith("fd") ||
-    compact.startsWith("ff") ||
-    compact.startsWith("2001:db8:")
-  );
+function isPrivateIpv6(words) {
+  const [a, b, c, d, e, f, g, h] = words;
+  const embedded = wordsToIpv4(g, h);
+  if (a === 0 && b === 0 && c === 0 && d === 0) {
+    if (e === 0 && (f === 0 || f === 0xffff)) return isPrivateIpv4(embedded);
+    if (e === 0xffff && f === 0) return isPrivateIpv4(embedded);
+    return true;
+  }
+  if (a === 0x64 && b === 0xff9b) {
+    return c === 0 && d === 0 && e === 0 && f === 0 ? isPrivateIpv4(embedded) : true;
+  }
+  if (a === 0x2002) return isPrivateIpv4(wordsToIpv4(b, c));
+  if (a === 0x2001 && (b < 0x200 || b === 0xdb8)) return true;
+  return a < 0x2000 || a > 0x3fff;
 }

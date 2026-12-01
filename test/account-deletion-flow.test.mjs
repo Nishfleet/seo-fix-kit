@@ -1166,7 +1166,11 @@ function beforeStatement(db, marker, action) {
 test("an audit that finishes normally saves its report and emails the owner", async () => {
   const { db, env, sent, REPORTS } = makeWorld();
   seedRunningAudit(db);
-  await processAuditJob(env, JOB_ID, { appOrigin: ORIGIN, runAudit: fakeAudit });
+  await processAuditJob(env, JOB_ID, {
+    appOrigin: ORIGIN,
+    runAudit: fakeAudit,
+    privateAddressResolver: async () => false
+  });
   const [report] = db.rows("SELECT id, report_json FROM audit_reports WHERE owner_email = ?", TARGET);
   assert.ok(report, "the control run must save a report");
   assert.ok(REPORTS.objects.has(report.report_json.slice(3)));
@@ -1185,7 +1189,11 @@ for (const [moment, marker] of [
     beforeStatement(db, marker, async () => {
       deletion = await deleteAccount(env, TARGET);
     });
-    await processAuditJob(env, JOB_ID, { appOrigin: ORIGIN, runAudit: fakeAudit });
+    await processAuditJob(env, JOB_ID, {
+      appOrigin: ORIGIN,
+      runAudit: fakeAudit,
+      privateAddressResolver: async () => false
+    });
     assert.equal(deletion?.ok, true, "the deletion must have run during the audit");
     assert.deepEqual(rowsMentioning(db, TARGET), [], "nothing may be saved for the deleted account");
     assert.deepEqual(rowsMentioning(db, "leaver.example"), []);

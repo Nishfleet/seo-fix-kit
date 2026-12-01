@@ -674,8 +674,124 @@ const fixtureServer = http.createServer((req, res) => {
 await new Promise((resolve) => fixtureServer.listen(0, "127.0.0.1", resolve));
 const address = fixtureServer.address();
 const fixtureUrl = `http://127.0.0.1:${address.port}/`;
-const fixtureReport = await auditUrl(fixtureUrl, { maxPages: 2 });
-const deepCrawlReport = await auditUrl(`${fixtureUrl}deep`, { maxPages: 12, pageSpeed: false });
+const pendingAudits = {
+  fixtureReport: auditUrl(fixtureUrl, { maxPages: 2 }),
+  deepCrawlReport: auditUrl(`${fixtureUrl}deep`, { maxPages: 12, pageSpeed: false }),
+  technicalReport: auditUrl(`${fixtureUrl}technical`, { maxPages: 1 }),
+  platformReport: auditUrl(`${fixtureUrl}store-product`, { maxPages: 1, pageSpeed: false }),
+  crawlIntelligenceReport: auditUrl(`${fixtureUrl}crawl-intel`, { maxPages: 8, pageSpeed: false }),
+  renderedScaleReport: auditUrl(`${fixtureUrl}crawl-intel`, {
+    maxPages: 8,
+    pageSpeed: false,
+    renderedCrawlTarget: 50000
+  }),
+  performanceReport: auditUrl(`${fixtureUrl}technical`, {
+    maxPages: 1,
+    pageSpeed: true,
+    pageSpeedFetcher: async () => mockPageSpeedResult()
+  }),
+  benchmarkReport: auditUrl(`${fixtureUrl}technical`, {
+    maxPages: 1,
+    competitorUrls: [`http://localhost:${address.port}/competitor`],
+    pageSpeed: false
+  }),
+  backlinkReport: auditUrl(`${fixtureUrl}technical`, {
+    maxPages: 1,
+    pageSpeed: false,
+    allowPrivateBacklinks: true,
+    backlinkRows: [
+      {
+        sourceUrl: `${fixtureUrl}source-live`,
+        targetUrl: `${fixtureUrl}technical`,
+        anchorText: "money keyword"
+      },
+      {
+        sourceUrl: `${fixtureUrl}source-lost`,
+        targetUrl: `${fixtureUrl}technical`,
+        anchorText: "money keyword"
+      },
+      {
+        sourceUrl: `${fixtureUrl}casino-source`,
+        targetUrl: `${fixtureUrl}missing-target`,
+        anchorText: "money keyword"
+      }
+    ]
+  }),
+  localSeoReport: auditUrl(`${fixtureUrl}local`, {
+    maxPages: 1,
+    pageSpeed: false,
+    allowPrivateLocalSeo: true,
+    localSeo: {
+      businessName: "Fixture Dental Austin",
+      phone: "(512) 555-0199",
+      address: "123 Local St, Austin, TX 78701",
+      googleBusinessProfileUrl: "https://maps.google.com/?cid=12345",
+      localKeywords: ["fixture dentist Austin", "emergency dentist Austin"],
+      citations: [
+        {
+          sourceUrl: `${fixtureUrl}citation-good`
+        },
+        {
+          sourceUrl: `${fixtureUrl}citation-bad`
+        }
+      ]
+    }
+  }),
+  keywordRankReport: auditUrl(`${fixtureUrl}crawl-intel`, {
+    maxPages: 8,
+    pageSpeed: false,
+    allowPrivateKeywordRows: true,
+    keywordRows: [
+      {
+        query: "blue widget repair",
+        pageUrl: `${fixtureUrl}crawl-intel`,
+        clicks: 5,
+        impressions: 1000,
+        ctr: "0.5%",
+        position: 4,
+        previousClicks: 30,
+        previousPosition: 3
+      },
+      {
+        query: "blue widget repair",
+        pageUrl: `${fixtureUrl}blue-widget-repair-a`,
+        clicks: 1,
+        impressions: 400,
+        ctr: "0.25%",
+        position: 8
+      },
+      {
+        query: "deep crawl support",
+        pageUrl: `${fixtureUrl}crawl-depth-4`,
+        clicks: 0,
+        impressions: 350,
+        ctr: "0%",
+        position: 15
+      },
+      {
+        query: "widget pricing guide",
+        pageUrl: `${fixtureUrl}crawl-filter?sort=price&filter=blue`,
+        clicks: 2,
+        impressions: 180,
+        ctr: "1.1%",
+        position: 7
+      },
+      {
+        query: "fixture rendered demo",
+        pageUrl: `${fixtureUrl}rendered-page`,
+        clicks: 0,
+        impressions: 150,
+        ctr: "0%",
+        position: 12
+      }
+    ]
+  })
+};
+const audits = Object.fromEntries(
+  await Promise.all(Object.entries(pendingAudits).map(async ([name, audit]) => [name, await audit]))
+);
+const fixtureReport = audits.fixtureReport;
+const deepCrawlReport = audits.deepCrawlReport;
 
 if (deepCrawlReport.summary.maxPages !== 12 || deepCrawlReport.summary.pagesScanned !== 12) {
   throw new Error(
@@ -736,7 +852,7 @@ if (!fixtureReport.repairBrief.includes("AI Answer Readiness")) {
   throw new Error("AI Answer Readiness was not carried into the repair brief.");
 }
 
-const technicalReport = await auditUrl(`${fixtureUrl}technical`, { maxPages: 1 });
+const technicalReport = audits.technicalReport;
 const technicalTitles = technicalReport.findings.map((finding) => finding.title);
 
 for (const expected of [
@@ -779,7 +895,7 @@ if (!technicalReport.repairBrief.includes("Resource waterfall proof snapshot")) 
   throw new Error("Resource waterfall proof was not carried into the repair brief.");
 }
 
-const platformReport = await auditUrl(`${fixtureUrl}store-product`, { maxPages: 1, pageSpeed: false });
+const platformReport = audits.platformReport;
 const platformAudit = platformReport.platformSeoAudit;
 
 if (platformAudit?.status !== "ready") {
@@ -820,7 +936,7 @@ if (!platformReport.repairPlan.some((item) => item.source === "geo-readiness")) 
   throw new Error("SEO/GEO repair plan items are missing.");
 }
 
-const crawlIntelligenceReport = await auditUrl(`${fixtureUrl}crawl-intel`, { maxPages: 8, pageSpeed: false });
+const crawlIntelligenceReport = audits.crawlIntelligenceReport;
 const crawlIntelligence = crawlIntelligenceReport.crawlIntelligence;
 
 if (crawlIntelligence?.status !== "ready") {
@@ -855,11 +971,7 @@ if (!crawlIntelligenceReport.repairBrief.includes("Crawl intelligence audit")) {
   throw new Error("Crawl intelligence was not carried into the repair brief.");
 }
 
-const renderedScaleReport = await auditUrl(`${fixtureUrl}crawl-intel`, {
-  maxPages: 8,
-  pageSpeed: false,
-  renderedCrawlTarget: 50000
-});
+const renderedScaleReport = audits.renderedScaleReport;
 const renderedScale = renderedScaleReport.renderedCrawlScale;
 
 if (renderedScale?.status !== "ready") {
@@ -892,11 +1004,7 @@ if (!appendReportDeltaBrief(fixtureReport.repairBrief, repairDelta).includes("Au
   throw new Error("Audit history delta was not carried into the repair brief.");
 }
 
-const performanceReport = await auditUrl(`${fixtureUrl}technical`, {
-  maxPages: 1,
-  pageSpeed: true,
-  pageSpeedFetcher: async () => mockPageSpeedResult()
-});
+const performanceReport = audits.performanceReport;
 const performanceTitles = performanceReport.findings.map((finding) => finding.title);
 
 for (const expected of [
@@ -920,11 +1028,7 @@ if (!performanceReport.repairBrief.includes("Performance proof snapshot")) {
   throw new Error("Performance proof was not carried into the repair brief.");
 }
 
-const benchmarkReport = await auditUrl(`${fixtureUrl}technical`, {
-  maxPages: 1,
-  competitorUrls: [`http://localhost:${address.port}/competitor`],
-  pageSpeed: false
-});
+const benchmarkReport = audits.benchmarkReport;
 
 if (benchmarkReport.competitorBenchmark?.status !== "ready") {
   throw new Error("Competitor benchmark summary is missing.");
@@ -938,28 +1042,7 @@ if (!benchmarkReport.repairBrief.includes("Competitor benchmark")) {
   throw new Error("Competitor benchmark was not carried into the repair brief.");
 }
 
-const backlinkReport = await auditUrl(`${fixtureUrl}technical`, {
-  maxPages: 1,
-  pageSpeed: false,
-  allowPrivateBacklinks: true,
-  backlinkRows: [
-    {
-      sourceUrl: `${fixtureUrl}source-live`,
-      targetUrl: `${fixtureUrl}technical`,
-      anchorText: "money keyword"
-    },
-    {
-      sourceUrl: `${fixtureUrl}source-lost`,
-      targetUrl: `${fixtureUrl}technical`,
-      anchorText: "money keyword"
-    },
-    {
-      sourceUrl: `${fixtureUrl}casino-source`,
-      targetUrl: `${fixtureUrl}missing-target`,
-      anchorText: "money keyword"
-    }
-  ]
-});
+const backlinkReport = audits.backlinkReport;
 
 if (backlinkReport.backlinkAudit?.status !== "ready") {
   throw new Error("Backlink audit summary is missing.");
@@ -993,26 +1076,7 @@ if (
   throw new Error("Backlink repair plan items are missing.");
 }
 
-const localSeoReport = await auditUrl(`${fixtureUrl}local`, {
-  maxPages: 1,
-  pageSpeed: false,
-  allowPrivateLocalSeo: true,
-  localSeo: {
-    businessName: "Fixture Dental Austin",
-    phone: "(512) 555-0199",
-    address: "123 Local St, Austin, TX 78701",
-    googleBusinessProfileUrl: "https://maps.google.com/?cid=12345",
-    localKeywords: ["fixture dentist Austin", "emergency dentist Austin"],
-    citations: [
-      {
-        sourceUrl: `${fixtureUrl}citation-good`
-      },
-      {
-        sourceUrl: `${fixtureUrl}citation-bad`
-      }
-    ]
-  }
-});
+const localSeoReport = audits.localSeoReport;
 
 if (localSeoReport.localSeoAudit?.status !== "ready") {
   throw new Error("Local SEO audit summary is missing.");
@@ -1051,55 +1115,7 @@ if (
   throw new Error("Local SEO repair plan items are missing.");
 }
 
-const keywordRankReport = await auditUrl(`${fixtureUrl}crawl-intel`, {
-  maxPages: 8,
-  pageSpeed: false,
-  allowPrivateKeywordRows: true,
-  keywordRows: [
-    {
-      query: "blue widget repair",
-      pageUrl: `${fixtureUrl}crawl-intel`,
-      clicks: 5,
-      impressions: 1000,
-      ctr: "0.5%",
-      position: 4,
-      previousClicks: 30,
-      previousPosition: 3
-    },
-    {
-      query: "blue widget repair",
-      pageUrl: `${fixtureUrl}blue-widget-repair-a`,
-      clicks: 1,
-      impressions: 400,
-      ctr: "0.25%",
-      position: 8
-    },
-    {
-      query: "deep crawl support",
-      pageUrl: `${fixtureUrl}crawl-depth-4`,
-      clicks: 0,
-      impressions: 350,
-      ctr: "0%",
-      position: 15
-    },
-    {
-      query: "widget pricing guide",
-      pageUrl: `${fixtureUrl}crawl-filter?sort=price&filter=blue`,
-      clicks: 2,
-      impressions: 180,
-      ctr: "1.1%",
-      position: 7
-    },
-    {
-      query: "fixture rendered demo",
-      pageUrl: `${fixtureUrl}rendered-page`,
-      clicks: 0,
-      impressions: 150,
-      ctr: "0%",
-      position: 12
-    }
-  ]
-});
+const keywordRankReport = audits.keywordRankReport;
 
 const keywordRankAudit = keywordRankReport.keywordRankAudit;
 

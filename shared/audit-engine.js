@@ -1,5 +1,13 @@
-import { distinctFixes, issuePatternKey } from "./fix-patterns.js";
-import { escapeHtml } from "./html.js";
+import {
+  distinctFixes,
+  issuePatternKey,
+  scoreBreakdown,
+  scoreFindings,
+  scoreFindingKey,
+  scoreFromPenalty,
+  severityPenalty
+} from "./fix-patterns.js";
+import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
@@ -20,6 +28,8 @@ import {
 } from "./resource-waterfall.js";
 import { describeBlocked, robotsAccess } from "./robots-access.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
+import { severityRank } from "./text.js";
+import { safeOrigin, stripHash } from "./url.js";
 
 const DOCS = {
   javascript: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
@@ -67,7 +77,8 @@ export function createAuditEngine({
   pagespeedDisabled = false,
   appOrigin = "",
   allowLocalAudits = false,
-  privateAddressResolver = null
+  privateAddressResolver = null,
+  clock = SYSTEM_CLOCK
 } = {}) {
   if (typeof launchBrowser !== "function") {
     throw new Error("createAuditEngine requires a launchBrowser() adapter.");
@@ -78,7 +89,7 @@ export function createAuditEngine({
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, DNS_CACHE_TTL_MS) : null;
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
-    const startedAt = Date.now();
+    const startedAt = clock.now();
     const startUrl = normalizeUrl(inputUrl);
     const origin = new URL(startUrl).origin;
     const maxPages = clampPageLimit(options.maxPages || 10);
@@ -154,7 +165,7 @@ export function createAuditEngine({
       url: startUrl,
       origin,
       scannedAt: new Date(startedAt).toISOString(),
-      durationMs: Date.now() - startedAt,
+      durationMs: clock.now() - startedAt,
       score,
       summary,
       crawlDepth: crawlDepthSummary(maxPages),
@@ -388,7 +399,7 @@ export function createAuditEngine({
     const staticFacts = extractStaticFacts(staticFetch.body || "", finalUrl, staticFetch);
     const rendered =
       isHtml && safeToRender
-        ? await tabs.run((browser) => extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard }))
+        ? await tabs.run((browser) => extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock }))
         : staticFacts;
     const resources = emptyResourceChecks();
     const resourceWaterfall = buildResourceWaterfall({
@@ -707,7 +718,7 @@ export function createAuditEngine({
 
   async function fetchText(url) {
     try {
-      const started = Date.now();
+      const started = clock.now();
       const status = urlGuard(url);
       if (!status.ok) {
         return {
@@ -718,7 +729,7 @@ export function createAuditEngine({
           body: "",
           headers: {},
           redirectChain: [],
-          responseTimeMs: Date.now() - started,
+          responseTimeMs: clock.now() - started,
           contentLength: 0,
           error: status.error
         };
@@ -746,7 +757,7 @@ export function createAuditEngine({
         body,
         headers: headersToObject(response.headers),
         redirectChain,
-        responseTimeMs: Date.now() - started,
+        responseTimeMs: clock.now() - started,
         contentLength: Number(response.headers.get("content-length")) || byteLength(body)
       };
     } catch (error) {
@@ -840,8 +851,9 @@ function consumeResourceValidationBudget(budget) {
 }
 
 async function extractRenderedFacts(browser, url, options = {}) {
+  const clock = options.clock || SYSTEM_CLOCK;
   const page = await browser.newPage();
-  const started = Date.now();
+  const started = clock.now();
 
   try {
     await installRenderRequestGuard(page, options);
@@ -1057,7 +1069,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
       ...facts,
       status: response?.status() || null,
       loadSettled,
-      loadDurationMs: Date.now() - started
+      loadDurationMs: clock.now() - started
     };
   } finally {
     await page.close();
@@ -1161,13 +1173,8 @@ async function abortInterceptedRequest(target) {
 function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
-  const staticMarkup = html
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, "")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, "");
-  const withoutScripts = html
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, "")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, "")
-    .replace(/<noscript[\s\S]*?<\/noscript\b[^>]*>/gi, "");
+  const staticMarkup = stripRawTextBlocks(html, ["script", "style"]);
+  const withoutScripts = stripRawTextBlocks(html);
   const body = withoutScripts.match(/<body[\s\S]*?<\/body>/i)?.[0] || withoutScripts;
   const bodyText = decodeEntities(stripTags(body)).replace(/\s+/g, " ").trim();
   const contentMarkup = (body.match(/<main\b[\s\S]*?<\/main>/i)?.[0] || body).replace(
@@ -1243,7 +1250,7 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     });
   }
   const schemaResults = [
-    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)
+    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)
   ].map((match, index) => {
     try {
       const parsed = JSON.parse(match[1] || "{}");
@@ -2224,10 +2231,6 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
   ].filter(dedupeFix);
 }
 
-function severityRank(severity) {
-  return { critical: 0, warning: 1, notice: 2, good: 3 }[severity] ?? 4;
-}
-
 function acceptanceCheck(finding) {
   const title = finding.title.toLowerCase();
   if (title.includes("title")) {
@@ -2636,14 +2639,6 @@ function isHttpResourceUrl(value = "") {
   }
 }
 
-function safeOrigin(value = "") {
-  try {
-    return new URL(value).origin || "";
-  } catch {
-    return "";
-  }
-}
-
 function isSameSiteOrigin(originA = "", originB = "") {
   if (!originA || !originB) return false;
   if (originA === originB) return true;
@@ -2948,55 +2943,6 @@ function summarize(findings, pages, maxPages = pages.length) {
   };
 }
 
-function scoreFindings(findings) {
-  return scoreFromPenalty(scoreBreakdown(findings).penalty);
-}
-
-function scoreBreakdown(findings = []) {
-  const groups = new Map();
-  for (const finding of findings) {
-    if (!finding || finding.severity === "good") continue;
-    const key = scoreFindingKey(finding);
-    const group = groups.get(key) || { key, critical: 0, warning: 0, notice: 0 };
-    if (finding.severity === "critical") group.critical += 1;
-    if (finding.severity === "warning") group.warning += 1;
-    if (finding.severity === "notice") group.notice += 1;
-    groups.set(key, group);
-  }
-
-  let penalty = 0;
-  const repeated = [];
-  for (const group of groups.values()) {
-    const groupPenalty =
-      severityPenalty(group.critical, "critical") +
-      severityPenalty(group.warning, "warning") +
-      severityPenalty(group.notice, "notice");
-    penalty += groupPenalty;
-    const count = group.critical + group.warning + group.notice;
-    if (count > 1) {
-      repeated.push({
-        key: group.key,
-        count,
-        penalty: Number(groupPenalty.toFixed(2))
-      });
-    }
-  }
-
-  return {
-    method: "deduped-template-penalty-v1",
-    penalty: Number(penalty.toFixed(2)),
-    repeated
-  };
-}
-
-function severityPenalty(count, severity) {
-  if (!count) return 0;
-  const first = { critical: 12, warning: 5, notice: 1 }[severity] || 0;
-  const repeat = { critical: 4, warning: 1.5, notice: 0.25 }[severity] || 0;
-  const cap = { critical: 28, warning: 10, notice: 3 }[severity] || first;
-  return Math.min(cap, first + Math.max(0, count - 1) * repeat);
-}
-
 export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
   const groups = new Map();
   for (const finding of findings) {
@@ -3027,19 +2973,11 @@ export function withScoreGains(plan = [], findings = [], score = scoreFindings(f
   });
 }
 
-function scoreFromPenalty(penalty) {
-  return Math.max(0, Math.min(100, Math.round(100 - Number(penalty.toFixed(2)))));
-}
-
 export function projectedScore(plan = [], findings = [], score = scoreFindings(findings), limit = 3) {
   const top = distinctFixes(plan, limit);
   const keys = new Set(top.map((item) => issuePatternKey(item.title)));
   const after = scoreFindings(findings.filter((finding) => !keys.has(scoreFindingKey(finding))));
   return after > score ? { fixes: top.length, from: score, to: after } : null;
-}
-
-function scoreFindingKey(finding) {
-  return issuePatternKey(finding.title || "Unknown issue");
 }
 
 function headingHierarchyIssue(headings = []) {
@@ -3246,12 +3184,6 @@ export function publicAuditUrlStatus(value) {
   return { ok: true };
 }
 
-function stripHash(value) {
-  const url = new URL(value);
-  url.hash = "";
-  return url.href.replace(/\/$/, url.pathname === "/" ? "/" : "");
-}
-
 function pathLabel(url, startUrl) {
   const parsed = new URL(url);
   if (stripHash(url) === stripHash(startUrl)) return "home";
@@ -3306,6 +3238,11 @@ function trimSentence(value, max) {
   return `${cleaned.slice(0, max - 1).trim()}...`;
 }
 
+const SYSTEM_CLOCK = Object.freeze({
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+});
+
 export const ROOT_PUBLIC_PATHS = [
   "/",
   "/demo",
@@ -3325,7 +3262,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-11-13T16:35:01Z",
+  "/": "2026-12-01T05:38:49Z",
   "/demo": "2026-11-12T19:37:52Z",
   "/check": "2026-11-12T19:37:52Z",
   "/methodology": "2026-11-12T19:37:52Z",
