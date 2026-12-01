@@ -540,3 +540,37 @@ export async function saveGoogleSiteLink(link) {
 export async function disconnectGoogle() {
   return apiFetch("/api/google", { method: "DELETE", fallbackError: "Google didn’t disconnect. Try again." });
 }
+
+export async function loadGitHubConnection() {
+  return apiFetch("/api/github", { fallbackError: "GitHub status didn’t load. Try again." });
+}
+
+export async function startGitHubConnect(reportId) {
+  return apiFetch("/api/github/connect", {
+    method: "POST",
+    body: { reportId },
+    fallbackError: "GitHub didn’t open. Try again."
+  });
+}
+
+export async function disconnectGitHub() {
+  return apiFetch("/api/github", {
+    method: "DELETE",
+    body: {},
+    fallbackError: "GitHub wasn’t disconnected. Try again."
+  });
+}
+
+export async function loadFixPullRequests(reportId) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/github-pr`, {
+    fallbackError: "Your pull requests didn’t load. Try again."
+  });
+}
+
+export async function openFixPullRequest(reportId, repoId) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/github-pr`, {
+    method: "POST",
+    body: { repoId },
+    fallbackError: "The pull request wasn’t opened. Try again."
+  });
+}

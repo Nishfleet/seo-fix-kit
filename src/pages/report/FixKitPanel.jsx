@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
+
+const GitHubPullRequest = lazy(() =>
+  import("./GitHubPullRequest.jsx").then((module) => ({ default: module.GitHubPullRequest }))
+);
 
 function plural(count, one, many) {
   return `${count} ${count === 1 ? one : many}`;
@@ -64,6 +69,9 @@ export function FixKitDownload({ reportId }) {
       <a className="app-button" download href={fixKitDownloadUrl(reportId)}>
         Download fix files (.zip)
       </a>
+      <Suspense fallback={null}>
+        <GitHubPullRequest reportId={reportId} />
+      </Suspense>
     </section>
   );
 }

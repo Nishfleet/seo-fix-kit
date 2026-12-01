@@ -40,3 +40,47 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
   await expect(fixPacks.getByRole("heading", { name: "acme-widgets.example" })).toBeVisible();
   await expect(fixPacks.getByText("Payment confirmed").first()).toBeVisible();
 });
+
+test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "github");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.route("https://test.dodopayments.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Dodo</title><h1>Dodo test checkout</h1>" })
+  );
+  await page.goto(`/beta/reports/${id}`);
+  await page.locator(".paid-panel").getByRole("button", { name: "Buy Fix Pack" }).click();
+  await expect(page.getByRole("heading", { name: "Dodo test checkout" })).toBeVisible();
+  const paid = await (await request.post("/__e2e/dodo/pay", { data: { ownerEmail: email } })).json();
+
+  await page.route("https://github.com/apps/seo-fix-kit-e2e/installations/new?**", (route) => {
+    const state = new URL(route.request().url()).searchParams.get("state");
+    return route.fulfill({
+      status: 302,
+      headers: {
+        location: `${new URL(page.url()).origin}/api/github/callback?code=e2e-code&state=${state}&setup_action=install`
+      }
+    });
+  });
+  await page.goto(`/beta/reports/${id}?checkout=return&fixRequestId=${paid.fixRequestId}`);
+  await page.getByRole("button", { name: "Connect GitHub" }).click();
+  await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}\\?github=connected$`));
+  await expect(page.getByText("GitHub is connected.")).toBeVisible();
+  await expect(page.getByLabel("Repository")).toHaveValue("4242");
+
+  await page.getByRole("button", { name: "Open pull request" }).click();
+  await expect(page.getByText(/^Pull request #\d+ is open on acme\/widgets-site\./)).toBeVisible();
+  await expect(page.getByRole("link", { name: /^acme\/widgets-site #\d+$/ })).toBeVisible();
+  const section = page.getByRole("region", { name: "Fix files" });
+  await section.screenshot({ path: testInfo.outputPath("github-pull-request.png") });
+
+  const pull = (await (await request.get("/__e2e/github/pulls")).json()).at(-1);
+  expect(pull.base).toBe("main");
+  expect(pull.head).toMatch(/^seo-fix-kit\/acme-widgets-example-/);
+  expect(pull.body).toContain("Fix checklist");
+});

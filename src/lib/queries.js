@@ -26,5 +26,7 @@ export const queryKeys = {
   fixKit: (id) => ["report", id, "fix-kit"],
   auditWidget: ["audit-widget"],
   google: ["google"],
-  googleProperties: ["google", "properties"]
+  googleProperties: ["google", "properties"],
+  fixPullRequests: (id) => ["report", id, "github-pr"],
+  github: ["github"]
 };

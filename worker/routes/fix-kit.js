@@ -10,7 +10,7 @@ import { parseJson } from "../lib/text.js";
 
 export { FIX_KIT_UNLOCKED_STATUSES };
 
-async function fixKitContext(request, env, params) {
+export async function fixKitContext(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   if (!env.WAITLIST_DB) return { response: json({ error: "Reports are not set up on this server." }, 503) };
@@ -22,7 +22,7 @@ async function fixKitContext(request, env, params) {
     Boolean(paid) ||
     access.accessMode === "founder-override" ||
     hasFixFileSubscription(await offerEntitlementsForOwner(env, access.ownerEmail));
-  return { report, unlocked };
+  return { access, report, unlocked };
 }
 
 export async function getFixKit(request, env, params) {

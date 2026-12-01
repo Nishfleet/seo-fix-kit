@@ -626,6 +626,31 @@ function seedEverything(world) {
   });
   db.insert("score_badges", { id: "badge-leaver", owner_email: e, target_host: host, created_at: NOW });
   db.insert("audit_widgets", { id: "widget-leaver", owner_email: e, created_at: NOW });
+  db.insert("github_connect_states", {
+    state_hash: "state-leaver",
+    owner_email: e,
+    report_id: "rpt-leaver-000001",
+    created_at: NOW,
+    expires_at: NOW
+  });
+  db.insert("github_repo_grants", {
+    owner_email: e,
+    repo_id: 1,
+    repo_full_name: "leaver/site",
+    installation_id: 9,
+    granted_at: NOW
+  });
+  db.insert("github_fix_pull_requests", {
+    id: "ghpr-leaver",
+    owner_email: e,
+    report_id: "rpt-leaver-000001",
+    repo_id: 1,
+    repo_full_name: "leaver/site",
+    branch: "seo-fix-kit/leaver",
+    pr_number: 1,
+    pr_url: "https://github.com/leaver/site/pull/1",
+    created_at: NOW
+  });
   db.insert("audit_widgets", { id: "widget-stayer", owner_email: OTHER, created_at: NOW });
   db.insert("widget_leads", {
     widget_id: "widget-leaver",

@@ -23,6 +23,11 @@ interface EnvSecrets {
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_TOKEN_KEY?: string;
+  // GitHub App for fix pull requests (worker/lib/github-app.js). All four or the feature stays off.
+  GITHUB_APP_SLUG?: string;
+  GITHUB_APP_CLIENT_ID?: string;
+  GITHUB_APP_CLIENT_SECRET?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
 }
 
 interface Env extends EnvVars, EnvSecrets {
