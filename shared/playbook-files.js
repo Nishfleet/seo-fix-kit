@@ -26,23 +26,27 @@ const PRICE = /(?:[$€£¥₹]\s?\d[\d,.]*(?:\s?\/\s?(?:mo|month|yr|year|user|s
 const SEPARATOR = /\s+[|\-–—·:•»]\s+|\s*[|·•»]\s*/;
 
 export const PLAYBOOKS = Object.freeze([
-  { path: "playbooks/intro-rewrites.md", title: "Opening paragraph rewrites", skills: ["intro"] },
-  { path: "playbooks/homepage-copy.md", title: "Homepage hero copy brief", skills: ["blitz-copy"] },
-  { path: "playbooks/customer-research.md", title: "Customer research brief", skills: ["understand-customers"] },
-  { path: "playbooks/customer-journey.md", title: "Customer journey map", skills: ["customer-journey"] },
-  { path: "playbooks/comparison-pages.md", title: "Comparison and alternative pages", skills: ["vs-and-alternatives"] },
-  { path: "playbooks/proof-kb.md", title: "First-hand proof knowledge base", skills: ["proof-kb"] },
-  { path: "playbooks/30-day-sprint.md", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
-  { path: "playbooks/link-outreach.md", title: "Link outreach batch", skills: ["honest-link-outreach", "linkdr"] },
-  { path: "playbooks/reddit-threads.md", title: "Reddit threads to answer", skills: ["reddit-serp"] },
+  { id: "intro-rewrites", title: "Opening paragraph rewrites", skills: ["intro"] },
+  { id: "homepage-copy", title: "Homepage hero copy brief", skills: ["blitz-copy"] },
+  { id: "customer-research", title: "Customer research brief", skills: ["understand-customers"] },
+  { id: "customer-journey", title: "Customer journey map", skills: ["customer-journey"] },
+  { id: "comparison-pages", title: "Comparison and alternative pages", skills: ["vs-and-alternatives"] },
   {
-    path: "playbooks/directory-submissions.md",
+    id: "proof-kb",
+    title: "First-hand proof knowledge base",
+    skills: ["proof-kb"]
+  },
+  { id: "30-day-sprint", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
+  { id: "link-outreach", title: "Link outreach batch", skills: ["honest-link-outreach", "linkdr"] },
+  { id: "reddit-threads", title: "Reddit threads to answer", skills: ["reddit-serp"] },
+  {
+    id: "directory-submissions",
     title: "Directory submission kit",
     skills: ["directory-submissions", "awesome-tools"]
   },
-  { path: "playbooks/syndication.md", title: "Syndication and press plan", skills: ["parasite-and-pr"] },
-  { path: "playbooks/launch-post.md", title: '"What we fixed" launch post', skills: ["diff-marketing"] },
-  { path: "playbooks/video-repurposing.md", title: "Video repurposing plan", skills: ["scribiz"] }
+  { id: "syndication", title: "Syndication and press plan", skills: ["parasite-and-pr"] },
+  { id: "launch-post", title: '"What we fixed" launch post', skills: ["diff-marketing"] },
+  { id: "video-repurposing", title: "Video repurposing plan", skills: ["scribiz"] }
 ]);
 
 const NEEDS = (what) => `[NEEDS FACT: ${what}]`;
@@ -228,13 +232,11 @@ function topicQueries(report) {
 
 function header(report, title, skills, intro) {
   return [
-    `# ${title}: ${report.url || report.origin || "your site"}`,
+    `# ${title}`,
     "",
-    `Made from your SEO Fix Kit audit on ${String(report.scannedAt || "").slice(0, 10) || "the report date"}. Method adapted from the ${skills.join(" and ")} playbook${skills.length > 1 ? "s" : ""} in seo-skills.`,
+    `_Method adapted from the ${skills.join(" and ")} playbook${skills.length > 1 ? "s" : ""} in seo-skills._`,
     "",
     intro,
-    "",
-    `Every fact below comes from your own pages. Where a fact is missing you'll see ${NEEDS("what")}: fill it in from your records, never guess.`,
     ""
   ];
 }
@@ -312,7 +314,7 @@ function homepageCopy(report, pages, spec) {
     "## Before you ship",
     "",
     "- Read each line aloud. Cut any adjective that could sit on a competitor's homepage unchanged.",
-    "- Check every number against your records or the proof knowledge base (playbooks/proof-kb.md).",
+    "- Check every number against your records or the First-hand proof knowledge base section below.",
     "- Keep the title tag aligned with the new H1 so the audit's title and H1 check stays green.",
     ""
   );
@@ -436,7 +438,7 @@ function comparisonPages(report, pages, spec) {
     "4. Switching triggers: only ones you can link to a public source (review, changelog, forum thread).",
     "5. Where the competitor is better. Say it plainly; it is why readers trust the rest.",
     "6. Migration steps.",
-    "7. FAQ with the questions from playbooks/customer-research.md.",
+    "7. FAQ with the questions from the Customer research brief section.",
     "",
     "Link each new page from your footer and from the most related blog post.",
     ""
@@ -517,7 +519,7 @@ function sprint(report, pages, spec) {
     "## Week 2: match search intent",
     "",
     "- [ ] Search the target query. Note the format of the top 3 results (list, tool, comparison, guide) and match it.",
-    "- [ ] Rewrite the opening with playbooks/intro-rewrites.md and add a comparison or pricing <table>.",
+    "- [ ] Rewrite the opening with the Opening paragraph rewrites section and add a comparison or pricing <table>.",
     "",
     "## Week 3: route internal links to it",
     "",
@@ -526,8 +528,8 @@ function sprint(report, pages, spec) {
     "",
     "## Week 4: earn links and proof",
     "",
-    "- [ ] Add one first-hand proof card from playbooks/proof-kb.md.",
-    "- [ ] Send the outreach batch in playbooks/link-outreach.md pointing at this page.",
+    "- [ ] Add one first-hand proof card from the First-hand proof knowledge base section.",
+    "- [ ] Send the outreach batch in the Link outreach batch section pointing at this page.",
     "",
     "## Every week after: the routine",
     "",
@@ -625,7 +627,7 @@ function redditThreads(report, pages, spec) {
     "",
     "- Read the subreddit rules first. Skip threads older than a year or locked.",
     "- Answer the question fully without your product. Then add one line: what you built, and that you're the founder.",
-    "- Include one real number or step from playbooks/proof-kb.md. No links unless the rules allow them.",
+    "- Include one real number or step from the First-hand proof knowledge base section. No links unless the rules allow them.",
     "- Never post the same reply twice or ask friends to upvote.",
     ""
   );
@@ -793,30 +795,61 @@ function videoRepurposing(report, pages, spec) {
 }
 
 const GENERATORS = {
-  "playbooks/intro-rewrites.md": introRewrites,
-  "playbooks/homepage-copy.md": homepageCopy,
-  "playbooks/customer-research.md": customerResearch,
-  "playbooks/customer-journey.md": customerJourney,
-  "playbooks/comparison-pages.md": comparisonPages,
-  "playbooks/proof-kb.md": proofKb,
-  "playbooks/30-day-sprint.md": sprint,
-  "playbooks/link-outreach.md": linkOutreach,
-  "playbooks/reddit-threads.md": redditThreads,
-  "playbooks/directory-submissions.md": directorySubmissions,
-  "playbooks/syndication.md": syndication,
-  "playbooks/launch-post.md": launchPost,
-  "playbooks/video-repurposing.md": videoRepurposing
+  "intro-rewrites": introRewrites,
+  "homepage-copy": homepageCopy,
+  "customer-research": customerResearch,
+  "customer-journey": customerJourney,
+  "comparison-pages": comparisonPages,
+  "proof-kb": proofKb,
+  "30-day-sprint": sprint,
+  "link-outreach": linkOutreach,
+  "reddit-threads": redditThreads,
+  "directory-submissions": directorySubmissions,
+  syndication,
+  "launch-post": launchPost,
+  "video-repurposing": videoRepurposing
 };
 
+/** @param {string} markdown */
+function demoteHeadings(markdown) {
+  let fenced = false;
+  return markdown
+    .split("\n")
+    .map((line) => {
+      if (line.startsWith("```")) fenced = !fenced;
+      return !fenced && /^#{1,5} /.test(line) ? `#${line}` : line;
+    })
+    .join("\n");
+}
+
+export const GROWTH_PLAYBOOK_PATH = "GROWTH-PLAYBOOK.md";
+
 /** @param {Record<string, any>} report
- * @returns {{ path: string, title: string, content: string }[]} */
-export function buildPlaybookFiles(report = {}) {
+ * @returns {{ path: string, content: string, sections: string[] } | null} */
+export function buildGrowthPlaybook(report = {}) {
   const pages = playbookPages(report);
-  if (!pages.length) return [];
-  const files = [];
+  if (!pages.length) return null;
+  const sections = [];
   for (const spec of PLAYBOOKS) {
-    const content = GENERATORS[spec.path](report, pages, spec);
-    if (content) files.push({ path: spec.path, title: spec.title, content: `${content.trimEnd()}\n` });
+    const content = GENERATORS[spec.id](report, pages, spec);
+    if (content) sections.push({ title: spec.title, content: demoteHeadings(content.trimEnd()) });
   }
-  return files;
+  const lines = [
+    `# Growth playbook for ${report.url || report.origin || "your site"}`,
+    "",
+    `Made from your SEO Fix Kit audit on ${String(report.scannedAt || "").slice(0, 10) || "the report date"}. FIXES.md repairs what's broken; this playbook is the work that grows traffic and sales after that.`,
+    "",
+    `Every fact below comes from your own pages. Where a fact is missing you'll see ${NEEDS("what")}: fill it in from your records, never guess.`,
+    "",
+    "## Contents",
+    "",
+    ...sections.map((section, index) => `${index + 1}. ${section.title}`),
+    "",
+    ...sections.map((section) => `${section.content}\n`)
+  ];
+  return {
+    path: GROWTH_PLAYBOOK_PATH,
+    sections: sections.map((section) => section.title),
+    content: `${lines.join("\n").trimEnd()}\n`
+  };
 }

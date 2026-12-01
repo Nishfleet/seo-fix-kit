@@ -1,7 +1,7 @@
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
-import { buildPlaybookFiles } from "./playbook-files.js";
+import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
@@ -215,12 +215,11 @@ function readme(report, files, groups) {
       `- **code/** (${codeFiles.length} files): ready-to-paste code for each page (head tags and page elements), one file per page.`
     );
   }
-  const playbooks = files.filter((file) => file.path.startsWith("playbooks/"));
-  if (playbooks.length) {
+  const playbook = files.find((file) => file.path === GROWTH_PLAYBOOK_PATH);
+  if (playbook) {
     lines.push(
-      `- **playbooks/** (${playbooks.length} files): growth work beyond the fixes, written from this audit's pages and data:`
+      `- **${GROWTH_PLAYBOOK_PATH}**: growth work after the fixes, written from this audit's pages and data: ${playbook.sections.join(", ")}.`
     );
-    for (const file of playbooks) lines.push(`  - ${file.path.slice("playbooks/".length)}: ${file.title}`);
   }
   lines.push(
     "",
@@ -268,7 +267,8 @@ export function buildFixKitFiles(report = {}) {
   if (broken.length)
     files.push({ path: "broken-links.csv", content: csv([["Page", "Broken link", "Error"], ...broken]) });
   files.push(...headSnippetFiles(report));
-  files.push(...buildPlaybookFiles(report));
+  const playbook = buildGrowthPlaybook(report);
+  if (playbook) files.push(playbook);
   files.unshift({ path: "README.md", content: readme(report, files, groups) });
   return files;
 }
@@ -283,9 +283,8 @@ export function fixKitManifest(report = {}) {
     codeFiles,
     brokenLinks: brokenFile ? brokenFile.content.trim().split("\n").length - 1 : 0,
     sitemapPages: indexablePages(report).length,
-    playbooks: files.filter((file) => file.path.startsWith("playbooks/")).map((file) => file.title),
     files: files
-      .filter((file) => !file.path.startsWith("code/") && !file.path.startsWith("playbooks/"))
+      .filter((file) => !file.path.startsWith("code/") && file.path !== GROWTH_PLAYBOOK_PATH)
       .map((file) => file.path)
   };
 }

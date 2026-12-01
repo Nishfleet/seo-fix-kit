@@ -3,7 +3,8 @@ import test from "node:test";
 import { buildFixKitFiles, fixKitManifest } from "./fix-kit-files.js";
 import {
   PLAYBOOKS,
-  buildPlaybookFiles,
+  GROWTH_PLAYBOOK_PATH,
+  buildGrowthPlaybook,
   competitorLabel,
   moneyPage,
   pageStage,
@@ -107,24 +108,28 @@ function inputUrls(report) {
 }
 
 test("no crawled pages means no playbooks", () => {
-  assert.deepEqual(buildPlaybookFiles({}), []);
-  assert.deepEqual(buildPlaybookFiles({ pages: [] }), []);
+  assert.equal(buildGrowthPlaybook({}), null);
+  assert.equal(buildGrowthPlaybook({ pages: [] }), null);
 });
 
-test("property: playbooks are total, deterministic, unique and well formed", () => {
+test("property: the growth playbook is total, deterministic and well formed", () => {
   forAll((r) => {
     const report = randomReport(r);
-    const files = buildPlaybookFiles(report);
-    assert.deepEqual(buildPlaybookFiles(report), files);
-    const known = new Set(PLAYBOOKS.map((spec) => spec.path));
-    assert.equal(new Set(files.map((file) => file.path)).size, files.length);
-    for (const file of files) {
-      assert.ok(known.has(file.path), file.path);
-      assert.ok(file.content.startsWith("# "), file.path);
-      assert.ok(file.content.endsWith("\n") && !file.content.endsWith("\n\n"), file.path);
-      assert.equal(/undefined|NaN|\[object Object\]/.test(file.content), false, `${file.path} leaked a bad value`);
-    }
-    if (report.pages.length) assert.ok(files.length >= 8);
+    const playbook = buildGrowthPlaybook(report);
+    assert.deepEqual(buildGrowthPlaybook(report), playbook);
+    if (!report.pages.length) return assert.equal(playbook, null);
+    assert.equal(playbook.path, GROWTH_PLAYBOOK_PATH);
+    assert.ok(playbook.content.startsWith("# Growth playbook for "));
+    assert.ok(playbook.content.endsWith("\n") && !playbook.content.endsWith("\n\n"));
+    assert.equal(/undefined|NaN|\[object Object\]/.test(playbook.content), false, "leaked a bad value");
+    assert.equal(playbook.content.match(/^# /gm).length, 1, "one top-level heading");
+    const known = PLAYBOOKS.map((spec) => spec.title);
+    assert.ok(playbook.sections.length >= 8);
+    assert.deepEqual(
+      playbook.sections,
+      known.filter((title) => playbook.sections.includes(title))
+    );
+    for (const title of playbook.sections) assert.ok(playbook.content.includes(`\n## ${title}\n`), title);
   });
 });
 
@@ -132,7 +137,7 @@ test("property: playbooks never invent a URL; every link comes from the audit or
   forAll((r) => {
     const report = randomReport(r);
     const allowed = inputUrls(report);
-    for (const file of buildPlaybookFiles(report)) {
+    for (const file of [buildGrowthPlaybook(report)].filter(Boolean)) {
       for (const [url] of file.content.matchAll(/https?:\/\/[^\s)|"'`<>]+/g)) {
         const trimmed = url.replace(/[.,:;]+$/, "");
         assert.ok(
@@ -148,7 +153,7 @@ test("property: every price a playbook quotes appears in the crawled page text",
   forAll((r) => {
     const report = randomReport(r);
     const corpus = report.pages.map((page) => page.rendered.bodyText).join(" ");
-    for (const file of buildPlaybookFiles(report)) {
+    for (const file of [buildGrowthPlaybook(report)].filter(Boolean)) {
       for (const [price] of file.content.matchAll(/\$\d[\d,.]*/g)) {
         assert.ok(corpus.includes(price), `${file.path} quoted ${price} that no page shows`);
       }
@@ -200,13 +205,13 @@ test("site names, competitor labels and prices come straight from the input", ()
 
 test("the video plan appears only when a page embeds a video", () => {
   const base = { url: "https://a.example/", rendered: { finalUrl: "https://a.example/", title: "Acme" } };
-  const paths = (report) => buildPlaybookFiles(report).map((file) => file.path);
-  assert.equal(paths({ pages: [base] }).includes("playbooks/video-repurposing.md"), false);
+  const paths = (report) => buildGrowthPlaybook(report).sections;
+  assert.equal(paths({ pages: [base] }).includes("Video repurposing plan"), false);
   const withVideo = { ...base, rendered: { ...base.rendered, videoEmbeds: ["https://player.vimeo.com/video/1"] } };
-  assert.ok(paths({ pages: [withVideo] }).includes("playbooks/video-repurposing.md"));
+  assert.ok(paths({ pages: [withVideo] }).includes("Video repurposing plan"));
 });
 
-test("the paid fix kit carries the playbooks; the locked manifest names them without their content", () => {
+test("the paid fix kit carries one growth playbook, and the locked manifest does not mention it", () => {
   const report = {
     url: "https://a.example/",
     origin: "https://a.example",
@@ -224,18 +229,11 @@ test("the paid fix kit carries the playbooks; the locked manifest names them wit
     findings: []
   };
   const files = buildFixKitFiles(report);
-  const playbooks = files.filter((file) => file.path.startsWith("playbooks/"));
-  assert.ok(playbooks.length >= 8);
-  assert.match(files.find((file) => file.path === "README.md").content, /playbooks\/\*\* \(\d+ files\)/);
+  const playbook = files.find((file) => file.path === GROWTH_PLAYBOOK_PATH);
+  assert.ok(playbook, "the growth playbook ships in the paid files");
+  assert.match(files.find((file) => file.path === "README.md").content, /GROWTH-PLAYBOOK\.md\*\*: growth work/);
   const manifest = fixKitManifest(report);
-  assert.deepEqual(
-    manifest.playbooks,
-    playbooks.map((file) => file.title)
-  );
-  assert.equal(
-    manifest.files.some((path) => path.startsWith("playbooks/")),
-    false
-  );
+  assert.equal(JSON.stringify(manifest).includes("playbook"), false, "unpaid visitors are not told about it");
   assert.equal(JSON.stringify(manifest).includes("45 milliseconds"), false);
 });
 
