@@ -604,3 +604,44 @@ export async function cmsFixAction(reportId, action, body = {}) {
     fallbackError: "Your CMS didn’t answer. Nothing was changed. Try again."
   });
 }
+
+export async function fetchAiVisibility() {
+  return apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
+}
+
+export async function fetchAiVisibilitySite(id) {
+  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}`, {
+    fallbackError: "This site’s AI answers didn’t load. Try again."
+  });
+}
+
+export async function addAiVisibilitySite(body) {
+  return apiFetch("/api/ai-visibility/sites", {
+    method: "POST",
+    body,
+    fallbackError: "The site wasn’t added. Try again."
+  });
+}
+
+export async function updateAiVisibilitySite(id, body) {
+  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body,
+    fallbackError: "Your changes weren’t saved. Try again."
+  });
+}
+
+export async function runAiVisibilitySite(id) {
+  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}/run`, {
+    method: "POST",
+    body: {},
+    fallbackError: "The check didn’t start. Try again."
+  });
+}
+
+export async function removeAiVisibilitySite(id) {
+  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    fallbackError: "The site wasn’t removed. Try again."
+  });
+}

@@ -33,6 +33,15 @@ interface EnvSecrets {
   GITHUB_APP_CLIENT_ID?: string;
   GITHUB_APP_CLIENT_SECRET?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
+  // AI visibility tracker: each engine turns on when its key is set.
+  AI_VISIBILITY_OPENAI_API_KEY?: string;
+  AI_VISIBILITY_ANTHROPIC_API_KEY?: string;
+  AI_VISIBILITY_PERPLEXITY_API_KEY?: string;
+  AI_VISIBILITY_GEMINI_API_KEY?: string;
+  AI_VISIBILITY_OPENAI_MODEL?: string;
+  AI_VISIBILITY_ANTHROPIC_MODEL?: string;
+  AI_VISIBILITY_PERPLEXITY_MODEL?: string;
+  AI_VISIBILITY_GEMINI_MODEL?: string;
 }
 
 interface Env extends EnvVars, EnvSecrets {

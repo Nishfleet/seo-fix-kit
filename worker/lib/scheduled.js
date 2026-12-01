@@ -5,6 +5,7 @@ import { failStaleRunningAuditJobs, resumeStaleQueuedAuditJobs, runDueAuditSched
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
+import { runAiVisibility } from "./ai-visibility.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -17,7 +18,9 @@ function scheduledTasks(env) {
       }
     ],
     ["runDueAuditSchedules", runDueAuditSchedules],
-    ["runUptimeChecks", runUptimeChecks]
+    ["runUptimeChecks", runUptimeChecks],
+
+    ["runAiVisibility", runAiVisibility]
   ];
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],

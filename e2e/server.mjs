@@ -5,6 +5,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import worker from "../worker/index.js";
+import { runAiVisibility } from "../worker/lib/ai-visibility.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
@@ -181,6 +182,40 @@ function signedDodoWebhook(payload, webhookId) {
   });
 }
 
+async function fakeAnswerEngine(url, init) {
+  const body = JSON.parse(init.body);
+  if (url.includes("openai")) {
+    const named = /alternatives|vs/i.test(body.input);
+    const text = named
+      ? "Acme Widgets is a solid pick, and Globex is the usual alternative."
+      : "Most buyers shortlist Globex and Initech for this.";
+    return Response.json({
+      output: [
+        {
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text,
+              annotations: [
+                { type: "url_citation", url: "https://www.g2.com/categories/widgets", title: "G2" },
+                ...(named ? [{ type: "url_citation", url: "https://acme-widgets.example/pricing", title: "Acme" }] : [])
+              ]
+            }
+          ]
+        }
+      ]
+    });
+  }
+  return Response.json({
+    choices: [{ message: { content: "Globex leads here; Acme Widgets is a cheaper option." } }],
+    search_results: [
+      { url: "https://www.g2.com/products/globex", title: "G2" },
+      { url: "https://www.reddit.com/r/widgets/", title: "Reddit" }
+    ]
+  });
+}
+
 const sentEmails = [];
 const env = {
   DODO_SEOFIXKIT_API_KEY: "dodo-e2e-key",
@@ -203,6 +238,8 @@ const env = {
   ASSETS,
   SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
   SEOFIXKIT_TEASER_REPORTS: process.env.SEOFIXKIT_TEASER_REPORTS || "",
+  AI_VISIBILITY_OPENAI_API_KEY: "e2e-fake",
+  AI_VISIBILITY_PERPLEXITY_API_KEY: "e2e-fake",
   EMAIL: {
     async send(message) {
       sentEmails.push({ ...message, sentAt: Date.now() });
@@ -295,6 +332,30 @@ const server = http.createServer(async (request, response) => {
       });
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (url.pathname === "/__e2e/ai-visibility/subscribe" && request.method === "POST") {
+      const { ownerEmail } = JSON.parse((await readBody(request)).toString());
+      const now = new Date().toISOString();
+      env.WAITLIST_DB.insert("offer_entitlements", {
+        id: `ent-${createHash("sha256").update(ownerEmail).digest("hex").slice(0, 12)}`,
+        owner_email: ownerEmail,
+        offer_key: "proof_monitoring",
+        status: "active",
+        source: "dodo_subscription",
+        created_at: now,
+        updated_at: now
+      });
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (url.pathname === "/__e2e/ai-visibility/tick" && request.method === "POST") {
+      const result = await runAiVisibility(env, { fetcher: fakeAnswerEngine });
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(result));
       return;
     }
 

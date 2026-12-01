@@ -1,0 +1,289 @@
+import {
+  AI_VISIBILITY_CADENCE_DAYS,
+  AI_VISIBILITY_LIMITS,
+  brandFromHost,
+  buildBuyerPrompts,
+  cleanSiteSettings,
+  estimateMonthlyCost,
+  normalizeHost
+} from "../../shared/ai-visibility.js";
+import { configuredEngines, engineStatus } from "../lib/ai-answer-engines.js";
+import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
+import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { ownerReportRow } from "../lib/report-data.js";
+import { isSafeUuid, parseJson } from "../lib/text.js";
+
+const PLAN_MESSAGE = "AI visibility tracking comes with the Pro and Agency Workspace plans.";
+const RUN_NOW_COOLDOWN_HOURS = 24;
+const TREND_RUNS = 12;
+
+async function signedIn(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return { response: betaAccessResponse(access) };
+  return { access };
+}
+
+function planLocked() {
+  return json({ error: PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
+}
+
+function siteIdFrom(request) {
+  const match = new URL(request.url).pathname.match(/^\/api\/ai-visibility\/sites\/([^/]+)/);
+  const id = match ? decodeURIComponent(match[1]) : "";
+  return isSafeUuid(id) ? id : "";
+}
+
+async function ownedSite(env, access, id) {
+  if (!id) return null;
+  return env.WAITLIST_DB.prepare(`SELECT * FROM ai_visibility_sites WHERE id = ? AND owner_email = ? LIMIT 1`)
+    .bind(id, access.ownerEmail)
+    .first();
+}
+
+async function latestReport(env, access, host) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id FROM audit_reports
+     WHERE owner_email = ? AND target_host IN (?, ?)
+     ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(access.ownerEmail, host, `www.${host}`)
+    .first();
+  const full = row ? await ownerReportRow(env, row.id, access) : null;
+  return full ? parseJson(full.report_json, null) : null;
+}
+
+async function recentRuns(env, siteId, limit) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, status, total, cursor, summary_json, started_at, finished_at
+     FROM ai_visibility_runs WHERE site_id = ? ORDER BY started_at DESC LIMIT ?`
+  )
+    .bind(siteId, limit)
+    .all();
+  return (rows.results || []).map((row) => ({
+    id: row.id,
+    status: row.status,
+    progress: { done: Math.min(row.cursor, row.total), total: row.total },
+    startedAt: row.started_at,
+    finishedAt: row.finished_at || null,
+    summary: parseJson(row.summary_json, null)
+  }));
+}
+
+function recentlyStarted(run, now = Date.now()) {
+  return Boolean(run) && now - Date.parse(run.startedAt) < RUN_NOW_COOLDOWN_HOURS * 3_600_000;
+}
+
+function trendPoint(run) {
+  const brand = run.summary?.shareOfVoice?.find((row) => row.isBrand);
+  return {
+    at: run.finishedAt || run.startedAt,
+    mentionRate: run.summary?.mentionRate ?? 0,
+    citationRate: run.summary?.citationRate ?? 0,
+    share: brand?.share ?? 0
+  };
+}
+
+async function siteView(env, row, { detail = false } = {}) {
+  const site = siteFromRow(row);
+  const runs = await recentRuns(env, site.id, TREND_RUNS);
+  const latest = runs.find((run) => run.status === "done") || null;
+  const running = runs.find((run) => run.status === "running") || null;
+  const view = {
+    ...site,
+    running: running ? { startedAt: running.startedAt, progress: running.progress } : null,
+    canRunNow: !running && !recentlyStarted(runs[0]),
+    latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: latest.summary } : null,
+    trend: runs
+      .filter((run) => run.status === "done")
+      .reverse()
+      .map(trendPoint)
+  };
+  if (detail && latest) {
+    view.answers = await runSamples(env, latest.id);
+  }
+  return view;
+}
+
+export async function getAiVisibility(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  const plan = await aiVisibilityPlan(env, access);
+  const founder = access.accessMode === "founder-override";
+  const engines = engineStatus(env).map(({ secrets, ...engine }) => (founder ? { ...engine, secrets } : engine));
+  const on = configuredEngines(env).map((engine) => engine.key);
+  const base = {
+    ok: true,
+    plan,
+    engines,
+    ready: on.length > 0,
+    costPerSite: estimateMonthlyCost({
+      prompts: AI_VISIBILITY_LIMITS.defaultPrompts,
+      providers: on,
+      cadenceDays: AI_VISIBILITY_CADENCE_DAYS
+    })
+  };
+  if (!plan.included) return jsonNoStore({ ...base, sites: [] });
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM ai_visibility_sites WHERE owner_email = ? ORDER BY created_at ASC LIMIT 50`
+  )
+    .bind(access.ownerEmail)
+    .all();
+  const sites = [];
+  for (const row of rows.results || []) sites.push(await siteView(env, row));
+  return jsonNoStore({ ...base, sites });
+}
+
+export async function getAiVisibilitySite(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  return jsonNoStore({ ok: true, site: await siteView(env, row, { detail: true }) });
+}
+
+async function readBody(request) {
+  const input = await request.json().catch(() => null);
+  return input && typeof input === "object" && !Array.isArray(input) ? input : {};
+}
+
+export async function createAiVisibilitySite(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  const plan = await aiVisibilityPlan(env, access);
+  if (!plan.included) return planLocked();
+  const input = await readBody(request);
+  const host = normalizeHost(input.url || input.host);
+  if (!host || !host.includes("."))
+    return json({ error: "Enter your site's address, like example.com.", field: "url" }, 400);
+
+  const count = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS n FROM ai_visibility_sites WHERE owner_email = ?`)
+    .bind(access.ownerEmail)
+    .first();
+  if (Number(count?.n || 0) >= plan.siteLimit) {
+    return json(
+      { error: `Your plan tracks up to ${plan.siteLimit} sites. Remove one to add another.`, code: "SITE_LIMIT" },
+      409
+    );
+  }
+
+  const report = await latestReport(env, access, host);
+  const benchmarkCompetitors = (report?.competitorBenchmark?.competitors || []).map((entry) => ({
+    url: entry.host || entry.url
+  }));
+  const settings = cleanSiteSettings({
+    host,
+    brand: input.brand || brandFromHost(host),
+    aliases: input.aliases,
+    competitors:
+      Array.isArray(input.competitors) && input.competitors.length ? input.competitors : benchmarkCompetitors,
+    prompts: input.prompts
+  });
+  const prompts = settings.prompts?.length
+    ? settings.prompts
+    : buildBuyerPrompts({ brand: settings.brand, competitors: settings.competitors, report });
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const inserted = await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO ai_visibility_sites
+       (id, owner_email, access_mode, target_host, brand_json, competitors_json, prompts_json, status, cadence_days, next_run_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
+  )
+    .bind(
+      id,
+      access.ownerEmail,
+      access.accessMode === "founder-override" ? "founder-override" : "self-serve",
+      host,
+      JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
+      JSON.stringify(settings.competitors),
+      JSON.stringify(prompts),
+      AI_VISIBILITY_CADENCE_DAYS,
+      now,
+      now,
+      now
+    )
+    .run();
+  if (!inserted.meta?.changes) return json({ error: `${host} is already tracked.`, code: "ALREADY_TRACKED" }, 409);
+  const row = await ownedSite(env, access, id);
+  return jsonNoStore({ ok: true, site: await siteView(env, row) }, 201);
+}
+
+export async function updateAiVisibilitySite(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const current = siteFromRow(row);
+  const input = await readBody(request);
+  const settings = cleanSiteSettings({
+    host: current.host,
+    brand: input.brand ?? current.brand.name,
+    aliases: input.aliases ?? current.brand.aliases,
+    competitors: input.competitors ?? current.competitors,
+    prompts: input.prompts ?? current.prompts
+  });
+  if (!settings.prompts?.length) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
+  const status = input.status === "paused" || input.status === "active" ? input.status : current.status;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE ai_visibility_sites
+     SET brand_json = ?, competitors_json = ?, prompts_json = ?, status = ?, updated_at = ?
+     WHERE id = ? AND owner_email = ?`
+  )
+    .bind(
+      JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
+      JSON.stringify(settings.competitors),
+      JSON.stringify(settings.prompts),
+      status,
+      new Date().toISOString(),
+      row.id,
+      access.ownerEmail
+    )
+    .run();
+  return jsonNoStore({ ok: true, site: await siteView(env, await ownedSite(env, access, row.id)) });
+}
+
+export async function runAiVisibilitySiteNow(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  if (!configuredEngines(env).length) {
+    return json(
+      {
+        error: "AI visibility checks aren't switched on yet. They start once an answer engine is connected.",
+        code: "ENGINES_OFF"
+      },
+      503
+    );
+  }
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const [last] = await recentRuns(env, row.id, 1);
+  if (last?.status === "running")
+    return json({ error: "A check is already running for this site.", code: "RUNNING" }, 409);
+  const now = new Date();
+  if (recentlyStarted(last, now.getTime())) {
+    return json({ error: "This site was checked in the last 24 hours. Try again tomorrow.", code: "COOLDOWN" }, 429);
+  }
+  await env.WAITLIST_DB.prepare(
+    `UPDATE ai_visibility_sites SET next_run_at = ?, status = 'active', updated_at = ? WHERE id = ? AND owner_email = ?`
+  )
+    .bind(now.toISOString(), now.toISOString(), row.id, access.ownerEmail)
+    .run();
+  return jsonNoStore({ ok: true, queued: true });
+}
+
+export async function deleteAiVisibilitySite(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const db = env.WAITLIST_DB;
+  await db.batch([
+    db.prepare(`DELETE FROM ai_visibility_samples WHERE site_id = ?`).bind(row.id),
+    db.prepare(`DELETE FROM ai_visibility_runs WHERE site_id = ?`).bind(row.id),
+    db.prepare(`DELETE FROM ai_visibility_sites WHERE id = ?`).bind(row.id)
+  ]);
+  return jsonNoStore({ ok: true });
+}
