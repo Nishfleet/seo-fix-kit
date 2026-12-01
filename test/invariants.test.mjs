@@ -4,6 +4,7 @@ import fc from "fast-check";
 import { normalizeUrl, projectedScore, publicAuditUrlStatus, withScoreGains } from "../shared/audit-engine.js";
 import { distinctFixes, issuePatternKey, scoreBreakdown, scoreFindings } from "../shared/fix-patterns.js";
 import { stripRawTextBlocks } from "../shared/html.js";
+import { stripHash, withoutHash } from "../shared/url.js";
 import { fetchPublicUrl, isPrivateHostname, resolvesToPrivateAddress } from "../shared/url-safety.js";
 import { runBounded } from "../worker/lib/bounded.js";
 import { quotaTargetKey } from "../worker/lib/security.js";
@@ -170,6 +171,24 @@ test("normalizeUrl is idempotent, http(s) only, hash-free and credential-free", 
     }),
     { numRuns: 1000 }
   );
+});
+
+test("stripHash is idempotent, drops the hash, keeps the query and only trims trailing slashes", () => {
+  fc.assert(
+    fc.property(fc.webUrl({ withFragments: true, withQueryParameters: true }), (input) => {
+      const stripped = stripHash(input);
+      const before = new URL(withoutHash(input));
+      const after = new URL(stripped);
+      assert.equal(stripHash(stripped), stripped);
+      assert.equal(after.hash, "");
+      assert.equal(after.search, before.search);
+      assert.equal(after.origin, before.origin);
+      assert.equal(after.pathname, before.pathname.replace(/\/+$/, "") || "/");
+    }),
+    { numRuns: 1000 }
+  );
+  assert.equal(stripHash("https://x.com/p?next=/"), "https://x.com/p?next=/");
+  assert.equal(stripHash("https://x.com/a//#top"), "https://x.com/a");
 });
 
 test("normalizeUrl rejects every non-http scheme", () => {
