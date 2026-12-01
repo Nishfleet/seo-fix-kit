@@ -367,6 +367,10 @@ export async function fetchPricingPreview() {
   return payload.pricing || {};
 }
 
+export async function fetchPublicPlans() {
+  return apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
+}
+
 export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady = null) {
   setAdminStatus("loading");
   setAdminMessage("");

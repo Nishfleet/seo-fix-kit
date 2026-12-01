@@ -972,7 +972,7 @@
 .landing-plans {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 }
 
 .landing-plans .card {
@@ -985,13 +985,19 @@
   box-shadow: var(--shadow-accent);
 }
 
-.landing .landing-price {
+.landing .card .landing-price {
   color: var(--ink);
   font-size: 40px;
   font-weight: var(--weight-semibold);
   letter-spacing: -0.04em;
   line-height: 1;
-  margin: 16px 0 12px;
+  margin: 16px 0 4px;
+}
+
+.landing .card .landing-cadence {
+  color: var(--ink-muted);
+  font-size: 14px;
+  margin: 0 0 12px;
 }
 
 .landing-more {

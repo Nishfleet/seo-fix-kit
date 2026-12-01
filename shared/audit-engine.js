@@ -17,6 +17,7 @@ import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-int
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
+import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
@@ -316,8 +317,10 @@ export function createAuditEngine({
       report.repairPlan = repairPlan;
     }
 
+    if (options.keywordVolumes?.status === "ready") report.keywordVolumes = options.keywordVolumes;
     const keywordRankAudit = buildKeywordRankAudit(report, options.keywordRows || options.keywordRankRows || [], {
-      allowPrivate: allowLocalAudits && options.allowPrivateKeywordRows === true
+      allowPrivate: allowLocalAudits && options.allowPrivateKeywordRows === true,
+      volumes: report.keywordVolumes
     });
     if (keywordRankAudit.status === "ready") {
       report.keywordRankAudit = keywordRankAudit;
@@ -388,6 +391,7 @@ export function createAuditEngine({
       backlinkAudit: report.backlinkAudit,
       localSeoAudit: report.localSeoAudit,
       keywordRankAudit: report.keywordRankAudit,
+      keywordVolumes: report.keywordVolumes,
       platformSeoAudit: report.platformSeoAudit,
       aiAnswerReadiness: report.aiAnswerReadiness,
       growthOpportunities: report.growthOpportunities,
@@ -2528,6 +2532,7 @@ function buildRepairBrief({
   backlinkAudit,
   localSeoAudit,
   keywordRankAudit,
+  keywordVolumes,
   searchPerformance,
   platformSeoAudit,
   aiAnswerReadiness,
@@ -2618,6 +2623,7 @@ function buildRepairBrief({
   lines.push(...localSeoAuditBriefLines(localSeoAudit));
   lines.push(...searchPerformanceBriefLines(searchPerformance));
   lines.push(...keywordRankAuditBriefLines(keywordRankAudit));
+  lines.push(...keywordVolumeBriefLines(keywordVolumes));
   lines.push(...platformSeoAuditBriefLines(platformSeoAudit));
   lines.push(...aiAnswerReadinessBriefLines(aiAnswerReadiness));
   lines.push(...growthOpportunitiesBriefLines(growthOpportunities));
@@ -3733,36 +3739,36 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-01T05:38:49Z",
-  "/demo": "2026-12-01T15:50:57Z",
-  "/check": "2026-11-12T19:37:52Z",
-  "/methodology": "2026-11-12T19:37:52Z",
-  "/pricing": "2026-12-01T06:53:27Z",
-  "/small-business-seo-audit": "2026-11-12T19:37:52Z",
-  "/rendered-vs-static-seo-audit": "2026-11-12T19:37:52Z",
-  "/ai-answer-readiness": "2026-11-12T19:37:52Z",
-  "/shopify-seo-audit": "2026-11-12T19:58:17Z",
-  "/privacy": "2026-11-12T19:39:50Z",
-  "/proof": "2026-11-12T19:37:52Z",
-  "/support": "2026-11-12T19:39:50Z",
-  "/terms": "2026-11-12T19:37:52Z",
-  "/about": "2026-11-12T19:37:52Z",
-  "/tools": "2026-11-12T19:37:52Z",
-  "/tools/meta-tags": "2026-11-12T19:37:52Z",
-  "/tools/serp-preview": "2026-11-12T19:37:52Z",
-  "/tools/open-graph": "2026-11-12T19:37:52Z",
-  "/tools/schema": "2026-11-12T19:37:52Z",
-  "/tools/robots-txt": "2026-11-12T19:37:52Z",
-  "/tools/robots-txt-tester": "2026-11-12T19:37:52Z",
-  "/tools/llms-txt": "2026-11-12T19:37:52Z",
-  "/tools/hreflang": "2026-11-12T19:37:52Z",
-  "/tools/redirects": "2026-11-12T19:37:52Z",
-  "/tools/sitemap-generator": "2026-11-12T19:37:52Z",
-  "/tools/utm-builder": "2026-11-12T19:37:52Z",
-  "/tools/word-counter": "2026-11-12T19:37:52Z",
-  "/tools/keyword-density": "2026-11-12T19:37:52Z",
-  "/tools/disavow": "2026-11-12T19:37:52Z",
-  "/tools/seo-checklist": "2026-11-12T19:37:52Z"
+  "/": "2026-12-01T16:10:43Z",
+  "/demo": "2026-12-01T16:27:36Z",
+  "/check": "2026-12-01T16:05:48Z",
+  "/methodology": "2026-12-01T16:05:48Z",
+  "/pricing": "2026-12-01T16:08:07Z",
+  "/small-business-seo-audit": "2026-12-01T16:05:48Z",
+  "/rendered-vs-static-seo-audit": "2026-12-01T16:05:48Z",
+  "/ai-answer-readiness": "2026-12-01T16:05:48Z",
+  "/shopify-seo-audit": "2026-12-01T16:05:48Z",
+  "/privacy": "2026-12-01T16:06:16Z",
+  "/proof": "2026-12-01T16:05:48Z",
+  "/support": "2026-12-01T16:06:16Z",
+  "/terms": "2026-12-01T16:05:48Z",
+  "/about": "2026-12-01T16:05:48Z",
+  "/tools": "2026-12-01T16:05:48Z",
+  "/tools/meta-tags": "2026-12-01T16:05:48Z",
+  "/tools/serp-preview": "2026-12-01T16:05:48Z",
+  "/tools/open-graph": "2026-12-01T16:05:48Z",
+  "/tools/schema": "2026-12-01T16:05:48Z",
+  "/tools/robots-txt": "2026-12-01T16:05:48Z",
+  "/tools/robots-txt-tester": "2026-12-01T16:05:48Z",
+  "/tools/llms-txt": "2026-12-01T16:05:48Z",
+  "/tools/hreflang": "2026-12-01T16:05:48Z",
+  "/tools/redirects": "2026-12-01T16:05:48Z",
+  "/tools/sitemap-generator": "2026-12-01T16:05:48Z",
+  "/tools/utm-builder": "2026-12-01T16:05:48Z",
+  "/tools/word-counter": "2026-12-01T16:05:48Z",
+  "/tools/keyword-density": "2026-12-01T16:05:48Z",
+  "/tools/disavow": "2026-12-01T16:05:48Z",
+  "/tools/seo-checklist": "2026-12-01T16:05:48Z"
 };
 
 export function rootSitemap(origin) {

@@ -33,6 +33,7 @@ const LogAnalysisPanel = lazy(() =>
 );
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
+const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
 const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
@@ -71,6 +72,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const backlinkAudit = report.backlinkAudit || null;
   const localSeoAudit = report.localSeoAudit || null;
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit || null;
+  const keywordVolumes = report.keywordVolumes || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness || null;
@@ -117,6 +119,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
+    keywordVolumes?.status === "ready" && (
+      <Suspense key="volumes" fallback={null}>
+        <KeywordVolumePanel volumes={keywordVolumes} />
+      </Suspense>
+    ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />
   ].filter(Boolean);
   const tabs = [

@@ -72,6 +72,7 @@ import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
+import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import {
   aboutHtml,
@@ -183,7 +184,7 @@ import {
 import {
   getBillingSummary,
   getFixPackPricingPreview,
-  getPublicFixPackPricing,
+  getPublicPlanPricing,
   handleDodoWebhook,
   requestFixPack,
   requestAgencyCheckout,
@@ -317,7 +318,7 @@ app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
 app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
 app.get("/api/pricing-preview", route(getFixPackPricingPreview));
-app.get("/api/public-pricing", route(getPublicFixPackPricing));
+app.get("/api/public-pricing", route(getPublicPlanPricing));
 app.get("/api/billing/summary", route(getBillingSummary));
 app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 
@@ -523,7 +524,9 @@ app.get("/terms", htmlPage(termsHtml));
 app.get("/demo", htmlPage(demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(methodologyHtml));
-app.get("/pricing", (c) => textResponse(pricingHtml(originOf(c), c.env), "text/html; charset=utf-8"));
+app.get("/pricing", async (c) =>
+  textResponse(pricingHtml(originOf(c), await loadPublicPlans(c.env)), "text/html; charset=utf-8")
+);
 app.get("/small-business-seo-audit", htmlPage(smallBusinessSeoAuditHtml));
 app.get("/rendered-vs-static-seo-audit", htmlPage(renderedVsStaticAuditHtml));
 app.get("/ai-answer-readiness", htmlPage(aiAnswerReadinessHtml));

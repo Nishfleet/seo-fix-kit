@@ -31,14 +31,39 @@ import {
   supportHtml,
   termsHtml
 } from "./pages.js";
+import { publicPlans } from "../lib/plan-pricing.js";
 
 const origin = "https://seofixkit.com";
+const recurring = (price) => ({
+  price: {
+    type: "recurring_price",
+    price,
+    currency: "USD",
+    payment_frequency_interval: "Month",
+    payment_frequency_count: 1
+  }
+});
+const PRICING = publicPlans(
+  {
+    SEOFIXKIT_TEASER_REPORTS: "true",
+    DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix",
+    DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: "pdt_pro",
+    DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency"
+  },
+  {
+    products: {
+      fix_pack: { price: { type: "one_time_price", price: 9900, currency: "USD" } },
+      proof_monitoring: recurring(4900),
+      agency_workspace: recurring(14900)
+    }
+  }
+);
 
 const allWorkerRenderedPublicPages = [
   { name: "/demo", html: demoHtml(origin) },
   { name: "/check", html: checkHtml(origin) },
   { name: "/methodology", html: methodologyHtml(origin) },
-  { name: "/pricing", html: pricingHtml(origin) },
+  { name: "/pricing", html: pricingHtml(origin, PRICING) },
   { name: "/small-business-seo-audit", html: smallBusinessSeoAuditHtml(origin) },
   { name: "/rendered-vs-static-seo-audit", html: renderedVsStaticAuditHtml(origin) },
   { name: "/ai-answer-readiness", html: aiAnswerReadinessHtml(origin) },
@@ -122,7 +147,7 @@ const expectedSitemapUrls = ROOT_PUBLIC_PATHS.map((path) => `${origin}${path}`);
 
 test("public proof pages expose methodology and pricing without overclaims", () => {
   const methodology = methodologyHtml(origin);
-  const packages = pricingHtml(origin);
+  const packages = pricingHtml(origin, PRICING);
   const combined = `${methodology}\n${packages}`;
 
   assert.match(methodology, /<h1>How SEO Fix Kit works<\/h1>/);
@@ -207,16 +232,15 @@ test("public proof pages expose methodology and pricing without overclaims", () 
       "the free-skill answer must keep a working link into the anonymous check"
     );
   }
-  assert.match(packages, /Fix Pack/);
-  assert.match(packages, /\$99\.00 one-time/);
+  assert.match(packages, /<strong>\$99<\/strong><span>One-time, per report<\/span>/);
+  assert.match(packages, /<strong>\$49<\/strong><span>Per month<\/span>/);
+  assert.match(packages, /<strong>\$149<\/strong><span>Per month<\/span>/);
   assert.match(packages, /final price including any local tax is shown at checkout before you pay/);
   assert.match(packages, /No ranking or traffic guarantee is made/);
   assert.match(packages, /Dodo Payments handles checkout as merchant of record/);
-  assert.match(packages, /Coming soon[\s\S]*?Proof Monitoring/);
-  assert.match(packages, /a paid plan is not on sale yet/);
-  assert.doesNotMatch(packages, /\$49-\$99\/mo/);
+  assert.doesNotMatch(packages, /free during the beta/i, "teaser mode never calls the audit free during the beta");
   assert.doesNotMatch(packages, /Most popular/);
-  for (const plan of ["Page check", "Site audit", "Fix Pack"]) {
+  for (const plan of ["Free audit", "Fix Pack", "Proof Monitoring", "Agency Workspace"]) {
     const card = (packages.match(
       new RegExp(`<article class="plan[^"]*">[\\s\\S]*?<h2>${plan}</h2>[\\s\\S]*?</article>`)
     ) || [])[0];
@@ -242,7 +266,7 @@ test("public proof pages expose methodology and pricing without overclaims", () 
 });
 
 test("pricing page answers the GEO Auditor agent-fix trade-off without overclaims", () => {
-  const packages = pricingHtml(origin);
+  const packages = pricingHtml(origin, PRICING);
   assert.doesNotMatch(packages, /we apply your fixes/i);
   assert.doesNotMatch(packages, /each with an exact snippet/);
 });
@@ -419,7 +443,7 @@ test("intent-matching landing pages carry unique, truthful, machine-readable pro
 test("public proof pages carry a site footer with terms and privacy links", () => {
   const demo = demoHtml(origin);
   const methodology = methodologyHtml(origin);
-  const packages = pricingHtml(origin);
+  const packages = pricingHtml(origin, PRICING);
 
   for (const html of [demo, methodology, packages]) {
     assert.match(html, /<footer class="site-foot">/, "proof pages must carry a site footer");
@@ -644,7 +668,7 @@ test("shared public-product shell reflows at narrow viewports without a 320px fl
   const { chromium } = await import("playwright");
   const shellPages = [
     { name: "/methodology", html: methodologyHtml(origin) },
-    { name: "/pricing", html: pricingHtml(origin) },
+    { name: "/pricing", html: pricingHtml(origin, PRICING) },
     { name: "/small-business-seo-audit", html: smallBusinessSeoAuditHtml(origin) },
     { name: "/rendered-vs-static-seo-audit", html: renderedVsStaticAuditHtml(origin) },
     { name: "/ai-answer-readiness", html: aiAnswerReadinessHtml(origin) }

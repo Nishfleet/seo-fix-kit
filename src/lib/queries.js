@@ -18,6 +18,7 @@ export const queryKeys = {
   emailPreferences: ["email-preferences"],
   billing: ["billing-summary"],
   pricing: ["pricing-preview"],
+  publicPlans: ["public-plans"],
   report: (id) => ["report", id],
   repairQueue: (id) => ["report", id, "repair-queue"],
   repairBoard: (id) => ["report", id, "repair-board"],

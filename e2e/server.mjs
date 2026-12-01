@@ -76,6 +76,9 @@ globalThis.fetch = async (input, options = {}) => {
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
   }
+  if (url === `${DODO_API}/products/pdt_fix_pack`) {
+    return Response.json({ price: { type: "one_time_price", price: 9900, currency: "USD" } });
+  }
   if (url === `${DODO_API}/checkouts`) {
     dodoSessions += 1;
     return Response.json({
@@ -375,13 +378,15 @@ const server = http.createServer(async (request, response) => {
         reportDelta,
         searchPerformance,
         aiAnswerReadiness,
-        pages
+        pages,
+        keywordVolumes
       } = JSON.parse((await readBody(request)).toString());
       const id = `acme-widgets-example-${createHash("sha256").update(`${ownerEmail}:${daysAgo}`).digest("hex").slice(0, 12)}`;
       const report = {
         ...REPORT_FIXTURE,
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
         ...(searchPerformance ? { searchPerformance } : {}),
+        ...(keywordVolumes ? { keywordVolumes } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
         id,
         reportPath: `/beta/reports/${id}`,
