@@ -512,13 +512,13 @@ const FIXTURE = {
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fixture home page for checks</title>
 <meta name="description" content="Fixture home page used to prove every new site check works in a real browser.">
 <link rel="canonical" href="{origin}/"><link rel="canonical" href="{origin}/home">
-<link rel="alternate" hreflang="en" href="{origin}/"><link rel="alternate" hreflang="fr" href="{origin}/fr">
+<link rel="alternate" hreflang="en" href="{origin}/"><link rel="alternate" hreflang="fr" href="{origin}/fr/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Widget"}</script>
 </head><body><h1>Fixture home</h1><p>Plenty of words about widgets for the fixture page so it is not thin at all.</p>
-<a href="/fr">Français</a> <a href="/Products_Page">Products</a> <a href="/private/secret">Secret</a>
+<a href="/fr/">Français</a> <a href="/Products_Page">Products</a> <a href="/private/secret">Secret</a>
 <a href="/old">Old</a> <a href="/js">JS</a> <a href="/about" rel="nofollow">About</a></body></html>`
   ],
-  "/fr": [
+  "/fr/": [
     200,
     "text/html",
     `<!doctype html><html lang="fr"><head><title>Page française du fixture</title></head><body><h1>Bonjour</h1><a href="/">Home</a></body></html>`
@@ -601,7 +601,7 @@ test("a real browser audit of a faulty site reports every new check", { timeout:
     assert.match(js.indexabilityReasons.join(), /Canonical points to .*\/elsewhere/);
     const secret = report.pageSummaries.find((item) => item.url === `${origin}/private/secret`);
     assert.deepEqual(secret.indexabilityReasons, ["Blocked for Googlebot by robots.txt"]);
-    const fr = report.pageSummaries.find((item) => item.url === `${origin}/fr`);
+    const fr = report.pageSummaries.find((item) => item.url === `${origin}/fr/`);
     assert.equal(fr.indexable, true);
     assert.equal(Math.max(...report.pageSummaries.map((item) => item.linkScore)), 100);
     assert.equal(report.indexability.nonIndexable, 2);

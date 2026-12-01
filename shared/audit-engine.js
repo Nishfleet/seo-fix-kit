@@ -117,13 +117,15 @@ export function createAuditEngine({
     const pages = [];
     const queue = [startUrl];
     const visited = new Set();
+    const queued = new Set([crawlKey(startUrl)]);
     const resourceValidationBudget = { remainingPages: maxPages > 50 ? 10 : maxPages };
 
     try {
       while (queue.length && pages.length < maxPages) {
         const nextUrl = stripHash(queue.shift());
-        if (visited.has(nextUrl)) continue;
-        visited.add(nextUrl);
+        const nextKey = crawlKey(nextUrl);
+        if (visited.has(nextKey)) continue;
+        visited.add(nextKey);
 
         const page = await inspectPage(nextUrl, browser, { resourceValidationBudget });
         if (!page.isHtml) continue;
@@ -134,13 +136,15 @@ export function createAuditEngine({
 
         for (const link of page.rendered.internalLinks) {
           const href = stripHash(link.href);
+          const hrefKey = crawlKey(href);
           if (!href.startsWith(crawlOrigin)) continue;
           if (
             isLikelyHtmlUrl(href) &&
-            !visited.has(href) &&
-            !queue.includes(href) &&
+            !visited.has(hrefKey) &&
+            !queued.has(hrefKey) &&
             queue.length + pages.length < maxPages
           ) {
+            queued.add(hrefKey);
             queue.push(href);
           }
         }
@@ -384,7 +388,7 @@ export function createAuditEngine({
     return {
       url,
       finalUrl,
-      redirected: stripHash(finalUrl) !== stripHash(url),
+      redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderSkippedReason:
         isHtml && !safeToRender
           ? renderPrivateDnsBlocked
@@ -410,8 +414,8 @@ export function createAuditEngine({
   }
 
   async function probeSite(startUrl, pages, sitemapUrls = []) {
-    const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(stripHash)));
-    const uncrawled = sitemapUrls.filter((url) => !crawled.has(stripHash(url))).slice(0, SITEMAP_PROBE_LIMIT);
+    const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
+    const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, SITEMAP_PROBE_LIMIT);
     const variants = hostVariantProbes(startUrl);
     const [sitemapResults, variantResults] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
@@ -426,7 +430,7 @@ export function createAuditEngine({
         url,
         finalUrl: result.url || url,
         status: result.status,
-        redirected: stripHash(result.url || url) !== stripHash(url),
+        redirected: crawlKey(result.url || url) !== crawlKey(url),
         headers: result.headers || {},
         static: facts,
         rendered: facts
@@ -1420,7 +1424,7 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
       });
     }
 
-    if (page.redirected || stripHash(rendered.finalUrl || page.finalUrl || page.url) !== stripHash(page.url)) {
+    if (page.redirected || crawlKey(rendered.finalUrl || page.finalUrl || page.url) !== crawlKey(page.url)) {
       add({
         type: "issue",
         severity: "notice",
@@ -1755,7 +1759,7 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
         evidence: "No rendered rel=canonical tag found.",
         fix: "Add a canonical tag with this page's preferred URL.",
         source: DOCS.javascript,
-        snippet: `<link rel="canonical" href="${page.url}" />`
+        snippet: `<link rel="canonical" href="${finalUrl}" />`
       });
     }
 
@@ -2184,7 +2188,7 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
     {
       title: "Canonical tag",
       body: "Use this when the page has one preferred public URL.",
-      snippet: `<link rel="canonical" href="${page.url}" />`
+      snippet: `<link rel="canonical" href="${page.rendered?.finalUrl || page.finalUrl || page.url}" />`
     },
     {
       title: "Basic WebSite schema",
@@ -3206,12 +3210,17 @@ export function publicAuditUrlStatus(value) {
 function stripHash(value) {
   const url = new URL(value);
   url.hash = "";
-  return url.href.replace(/\/$/, url.pathname === "/" ? "/" : "");
+  return url.href;
+}
+
+function crawlKey(value) {
+  const href = stripHash(value);
+  return new URL(href).pathname === "/" ? href : href.replace(/\/$/, "");
 }
 
 function pathLabel(url, startUrl) {
   const parsed = new URL(url);
-  if (stripHash(url) === stripHash(startUrl)) return "home";
+  if (crawlKey(url) === crawlKey(startUrl)) return "home";
   return parsed.pathname || "page";
 }
 
