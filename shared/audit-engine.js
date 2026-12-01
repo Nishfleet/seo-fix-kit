@@ -3150,7 +3150,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-11-12T19:37:52Z",
   "/check": "2026-11-12T19:37:52Z",
   "/methodology": "2026-11-12T19:37:52Z",
-  "/pricing": "2026-11-12T19:37:52Z",
+  "/pricing": "2026-12-01T06:53:27Z",
   "/small-business-seo-audit": "2026-11-12T19:37:52Z",
   "/rendered-vs-static-seo-audit": "2026-11-12T19:37:52Z",
   "/ai-answer-readiness": "2026-11-12T19:37:52Z",
