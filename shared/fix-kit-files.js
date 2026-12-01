@@ -235,6 +235,8 @@ function readme(report, files, groups) {
     "sitemap.xml": "Every indexable page the audit found. Upload it to your site root if you have no sitemap.",
     "llms.txt": "A starter llms.txt for AI tools. Check the summary, then upload it to your site root.",
     "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect.",
+    "internal-links.csv":
+      "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
     "pages.csv":
       "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems."
   };
@@ -300,6 +302,15 @@ export function buildFixKitFiles(report = {}) {
   const broken = brokenLinks(report);
   if (broken.length)
     files.push({ path: "broken-links.csv", content: csv([["Page", "Broken link", "Error"], ...broken]) });
+  const linkRows = (report.findings || []).flatMap((finding) => finding.linkSuggestions || []);
+  if (linkRows.length)
+    files.push({
+      path: "internal-links.csv",
+      content: csv([
+        ["Source page", "Link text", "Target page", "Target link score"],
+        ...linkRows.map((row) => [row.source, row.anchor, row.target, row.targetLinkScore])
+      ])
+    });
   const pageRows = pagesCsvRows(report);
   if (pageRows.length) files.push({ path: "pages.csv", content: csv(pageRows) });
   files.push(...headSnippetFiles(report));

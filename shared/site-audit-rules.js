@@ -639,6 +639,25 @@ export function siteRuleFindings({
   }
 
   findings.push(...hreflangFindings(pages, rules));
+  const suggestions = internalLinkSuggestions(pages);
+  if (suggestions.length) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Internal link opportunities",
+      why: "Your weakest-linked pages are already mentioned on stronger pages without a link. Linking those mentions passes authority and helps Google find and rank the weaker page.",
+      evidence: `${suggestions.length} unlinked mention${suggestions.length === 1 ? "" : "s"}: ${examples(
+        suggestions.map((item) => `on ${item.sourcePath}, link "${item.anchor}" to ${item.targetPath}`),
+        4
+      )}.`,
+      fix: "Turn each mention into a link to the target page, using the mentioned words as the link text. internal-links.csv in the fix files lists every one.",
+      acceptance:
+        "Each listed mention links to its target page, and the target's internal link score rises on the next audit.",
+      effort: "15-45 min",
+      workType: "content",
+      linkSuggestions: suggestions
+    });
+  }
   findings.push(...hostVariantFindings(hostVariants));
   return findings;
 }
@@ -695,6 +714,72 @@ function hreflangFindings(pages = [], rules = null) {
     });
   }
   return findings;
+}
+
+const SUGGESTION_LIMIT = 30;
+const WEAK_LINK_SCORE = 40;
+
+function normalizeText(value = "") {
+  return ` ${String(value || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
+}
+
+function targetPhrases(page = {}) {
+  const rendered = page.rendered || {};
+  const titleCore = String(rendered.title || "")
+    .split(/\s+[|–—·:-]\s+/)[0]
+    .trim();
+  return [...new Set([rendered.h1s?.[0] || "", titleCore].map((value) => normalizeText(value).trim()))].filter(
+    (phrase) => {
+      const words = phrase.split(" ").filter(Boolean);
+      return words.length >= 2 && words.length <= 6;
+    }
+  );
+}
+
+function pathOf(url = "") {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return url;
+  }
+}
+
+export function internalLinkSuggestions(pages = []) {
+  const graph = linkGraph(pages);
+  const linked = graph.edges.map((targets) => new Set(targets));
+  const suggestions = [];
+  const candidates = pages
+    .map((page, index) => ({ page, index }))
+    .filter(({ page }) => page.indexability?.indexable !== false && Number.isFinite(page.linkScore))
+    .sort((a, b) => b.page.linkScore - a.page.linkScore);
+  for (const { page: target, index: targetIndex } of [...candidates].reverse()) {
+    if (target.linkScore >= WEAK_LINK_SCORE) continue;
+    const phrases = targetPhrases(target);
+    if (!phrases.length) continue;
+    let perTarget = 0;
+    for (const { page: source, index: sourceIndex } of candidates) {
+      if (perTarget >= 3 || suggestions.length >= SUGGESTION_LIMIT) break;
+      if (sourceIndex === targetIndex || linked[sourceIndex].has(targetIndex)) continue;
+      if (source.linkScore <= target.linkScore) continue;
+      const body = normalizeText(source.rendered?.bodyText || "");
+      const anchor = phrases.find((phrase) => body.includes(` ${phrase} `));
+      if (!anchor) continue;
+      suggestions.push({
+        source: source.url,
+        sourcePath: pathOf(source.url),
+        target: target.url,
+        targetPath: pathOf(target.url),
+        anchor,
+        targetLinkScore: target.linkScore
+      });
+      perTarget += 1;
+    }
+  }
+  return suggestions;
 }
 
 export function hostVariantFindings(variants = []) {

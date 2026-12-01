@@ -21,7 +21,7 @@ import {
 } from "./site-audit-rules.js";
 import { buildFixKitFiles } from "./fix-kit-files.js";
 import { fieldVitalsVerdict } from "./audit-engine.js";
-import { accessibilityFinding } from "./site-audit-rules.js";
+import { accessibilityFinding, internalLinkSuggestions } from "./site-audit-rules.js";
 
 const ORIGIN = "https://site.example";
 
@@ -549,6 +549,67 @@ test("field Core Web Vitals pass at or under Google's thresholds and turn poor p
     })
   );
   assert.deepEqual(fieldVitalsVerdict({}).failing, []);
+});
+
+test("internal link suggestions point weak pages at real, unlinked mentions on stronger pages", () => {
+  const titles = ["Widget pricing", "Repair guide", "About the workshop", "Spare parts list", "Shipping times"];
+  fc.assert(
+    fc.property(
+      graphArbitrary(6).chain((graph) =>
+        fc.tuple(
+          fc.constant(withoutSelfLoops(graph)),
+          fc.array(fc.subarray(titles), { minLength: graph.size, maxLength: graph.size })
+        )
+      ),
+      ([graph, mentions]) => {
+        const pages = graph.edges.map((targets, index) =>
+          page(`/p${index}`, {
+            title: `${titles[index % titles.length]} | Acme`,
+            h1s: [titles[index % titles.length]],
+            bodyText: `Intro. ${mentions[index].join(". ")}. End.`,
+            internalLinks: targets.map((target) => link(`/p${target}`))
+          })
+        );
+        internalLinkScores(pages).forEach((score, index) => {
+          pages[index].linkScore = score.score;
+          pages[index].indexability = { indexable: true, reasons: [] };
+        });
+        const suggestions = internalLinkSuggestions(pages);
+        const byUrl = new Map(pages.map((item, index) => [item.url, index]));
+        const perTarget = new Map();
+        for (const item of suggestions) {
+          const source = byUrl.get(item.source);
+          const target = byUrl.get(item.target);
+          assert.notEqual(source, target);
+          assert.equal(graph.edges[source].includes(target), false, "suggested a link that already exists");
+          assert.ok(pages[source].linkScore > pages[target].linkScore);
+          assert.ok(pages[target].linkScore < 40);
+          assert.ok(pages[source].rendered.bodyText.toLowerCase().includes(item.anchor));
+          perTarget.set(target, (perTarget.get(target) || 0) + 1);
+        }
+        for (const count of perTarget.values()) assert.ok(count <= 3);
+      }
+    )
+  );
+  const hub = page("/", {
+    title: "Acme",
+    bodyText: "See our widget pricing and the repair guide.",
+    internalLinks: [link("/repair")]
+  });
+  const pricing = page("/pricing", {
+    title: "Widget pricing | Acme",
+    h1s: ["Widget pricing"],
+    internalLinks: [link("/")]
+  });
+  const repair = page("/repair", { title: "Repair guide", h1s: ["Repair guide"], internalLinks: [link("/")] });
+  const pages = [hub, pricing, repair];
+  internalLinkScores(pages).forEach((score, index) =>
+    Object.assign(pages[index], { linkScore: score.score, indexability: { indexable: true } })
+  );
+  assert.deepEqual(
+    internalLinkSuggestions(pages).map((item) => [item.sourcePath, item.anchor, item.targetPath]),
+    [["/", "widget pricing", "/pricing"]]
+  );
 });
 
 const FIXTURE = {
