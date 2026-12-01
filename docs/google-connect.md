@@ -1,0 +1,61 @@
+# Search Console and GA4 connection
+
+Paid owners connect Google once on **Sites**. Every audit after that (including
+weekly scheduled ones) pulls, for the audited host:
+
+- Search Console: query + page rows and page totals for the last 28 days and the
+  28 days before (ending 3 days ago, Google's data lag).
+- GA4: organic-search landing pages (`sessionDefaultChannelGroup = Organic Search`)
+  with sessions, key events and revenue, filtered to the audited host.
+
+The repair plan is then ordered by severity, then by key events, revenue, clicks
+and impressions on the pages each fix touches (`shared/search-data.js`). Pasted
+CSV rows still work and win over Search Console rows for the keyword checks.
+
+## How it is built
+
+- OAuth 2.0 authorization code flow with PKCE (S256) against Google's documented
+  endpoints, `access_type=offline`, scopes `openid email webmasters.readonly
+  analytics.readonly`. No OAuth library: Arctic (used in the stale #431) is
+  marked unsupported on npm.
+- The state, PKCE verifier and owner travel in an AES-GCM sealed, HttpOnly,
+  `SameSite=Lax` cookie scoped to `/api/google/callback` for 10 minutes. The
+  session cookie is `SameSite=Strict`, so Google's redirect cannot carry it.
+- The refresh token is sealed with AES-GCM under a key derived (HKDF) from
+  `GOOGLE_TOKEN_KEY`, with the owner's email as associated data. Access tokens
+  are never stored. `invalid_grant` marks the connection "needs reconnect".
+- Disconnect and account deletion revoke the token at Google and delete
+  `google_connections` and `google_site_links`.
+- Gate: `hasPaidFixPack` (the `paid_owners` view) at connect, at callback and on
+  every audit, so a refund stops the pulls.
+
+## Owner setup (Google Cloud)
+
+1. In Google Cloud console, pick or create a project for SEO Fix Kit.
+2. APIs & Services, Library: enable **Google Search Console API**, **Google
+   Analytics Admin API** and **Google Analytics Data API**.
+3. Google Auth Platform, Branding: app name "SEO Fix Kit", support email, logo,
+   home page `https://seofixkit.com`, privacy policy
+   `https://seofixkit.com/privacy`, terms `https://seofixkit.com/terms`,
+   authorized domain `seofixkit.com`.
+4. Audience: External. While in Testing, add your own Google account as a test
+   user (Testing refresh tokens expire after 7 days).
+5. Data Access: add `openid`, `.../auth/userinfo.email`,
+   `.../auth/webmasters.readonly`, `.../auth/analytics.readonly`.
+6. Clients, Create client, Web application. Authorized redirect URI:
+   `https://seofixkit.com/api/google/callback` (add a preview origin's
+   `/api/google/callback` too if you test there).
+7. Set the Worker secrets:
+   ```sh
+   npx cf workers secrets update GOOGLE_OAUTH_CLIENT_ID --worker seo-fix-kit --text <client id>
+   npx cf workers secrets update GOOGLE_OAUTH_CLIENT_SECRET --worker seo-fix-kit --text <client secret>
+   npx cf workers secrets update GOOGLE_TOKEN_KEY --worker seo-fix-kit --text "$(openssl rand -base64 32)"
+   ```
+   Keep `GOOGLE_TOKEN_KEY` stable: changing it makes every saved connection
+   ask to reconnect.
+8. Publish the app and submit it for verification. Both Google scopes are
+   "sensitive" (not "restricted"), so Google reviews the consent screen, a short
+   demo video and why each scope is needed; no third-party security assessment.
+
+Until the three secrets are set, the Sites card is hidden and the routes answer
+503, so merging changes nothing live.

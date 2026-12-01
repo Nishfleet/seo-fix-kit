@@ -1,3 +1,6 @@
+import { slug } from "./text.js";
+import { bareHost } from "./url.js";
+
 const MAX_COMPETITOR_REPAIRS = 8;
 
 export function buildCompetitorBenchmark(targetReport = {}, competitorReports = []) {
@@ -106,7 +109,7 @@ function benchmarkSite(report = {}, targetReport = {}) {
 
   return {
     url: report.url || "",
-    host: safeHost(report.url || report.origin || ""),
+    host: bareHost(report.url || report.origin || ""),
     score: Number(report.score || 0),
     pagesScanned: Number(report.summary?.pagesScanned || report.pages?.length || 0),
     critical: Number(report.summary?.critical || 0),
@@ -257,23 +260,8 @@ function severityRank(severity = "") {
   return 3;
 }
 
-function safeHost(value = "") {
-  try {
-    return new URL(value).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
 function unique(values = []) {
   return [...new Set(values.filter(Boolean))];
-}
-
-function slug(value = "") {
-  return String(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 function titleCase(value = "") {

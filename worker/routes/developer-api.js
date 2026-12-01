@@ -1,3 +1,4 @@
+import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import {
   clampPageLimit,
   normalizeUrl,
@@ -931,6 +932,9 @@ async function resolveApiAuditReport(env, access, id) {
     };
   }
   if (!isSafeReportId(reportId)) return { ok: false, status: 404, error: "Report not found." };
+  if (!(await hasFullReportAccess(env, access, reportId))) {
+    return { ok: false, status: 402, error: PLAN_REQUIRED_MESSAGE };
+  }
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json, owner_email, expires_at, url, target_host, created_at, updated_at
      FROM audit_reports

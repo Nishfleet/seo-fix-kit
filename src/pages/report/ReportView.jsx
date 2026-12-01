@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
@@ -19,17 +19,31 @@ import {
   BacklinkAuditPanel,
   LocalSeoAuditPanel,
   KeywordRankAuditPanel,
+  SearchPerformancePanel,
   PlatformSeoAuditPanel
 } from "./ImportedDataPanels.jsx";
 import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.jsx";
 import { FixKitDownload } from "./FixKitPanel.jsx";
 import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./RepairOfferPanels.jsx";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
-import { ScoreGain } from "./ScoreGain.jsx";
+import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
 
+const LogAnalysisPanel = lazy(() =>
+  import("./LogAnalysisPanel.jsx").then((module) => ({ default: module.LogAnalysisPanel }))
+);
+
 export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage = "" }) {
-  const issues = useMemo(() => (report.findings || []).filter((finding) => finding.severity !== "good"), [report]);
+  const issues = useMemo(() => {
+    const open = (report.findings || []).filter((finding) => finding.severity !== "good");
+    if ((report.searchPerformance || report.search_performance)?.status !== "ready") return open;
+    const plan = report.repairPlan || [];
+    const rank = (finding) => {
+      const index = plan.findIndex((item) => item.title === finding.title);
+      return index === -1 ? plan.length : index;
+    };
+    return [...open].sort((a, b) => rank(a) - rank(b));
+  }, [report]);
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
   const [severityFilter, setSeverityFilter] = useState("all");
@@ -49,6 +63,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const backlinkAudit = report.backlinkAudit || null;
   const localSeoAudit = report.localSeoAudit || null;
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit || null;
+  const searchPerformance = report.searchPerformance || report.search_performance || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness || null;
   const growthOpportunities = report.growthOpportunities || report.growth_opportunities || null;
@@ -79,6 +94,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const tabsRef = useRef(null);
   const insightPanels = [
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
+    searchPerformance?.status === "ready" && <SearchPerformancePanel key="search" performance={searchPerformance} />,
     competitorBenchmark?.status === "ready" && (
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />
     ),
@@ -213,6 +229,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
                           <span>
                             {[fix.estimatedEffort, fix.workType].filter(Boolean).join(" · ")}
                             {fix.scoreGain > 0 && <ScoreGain fix={fix} />}
+                            <SearchValue fix={fix} />
                           </span>
                         </li>
                       );
@@ -321,6 +338,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
               {report.performance && <PerformancePanel performance={report.performance} />}
               {["ready", "empty"].includes(resourceWaterfall?.status) && (
                 <ResourceWaterfallPanel waterfall={resourceWaterfall} />
+              )}
+              {report.id && (
+                <Suspense fallback={null}>
+                  <LogAnalysisPanel reportId={report.id} />
+                </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">
                 <div className="section-heading">

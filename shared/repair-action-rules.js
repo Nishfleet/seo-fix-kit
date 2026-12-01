@@ -13,6 +13,8 @@ import {
   isExecutionState,
   isRerunState
 } from "./repair-queue.js";
+import { cleanText } from "./text.js";
+import { hostname } from "./url.js";
 
 function reportWithAuditRow(report = {}, row = {}, fallbackId = "") {
   if (!report || typeof report !== "object" || Array.isArray(report)) return null;
@@ -361,7 +363,7 @@ function comparableReportHost(report = {}) {
   for (const candidate of candidates) {
     const value = String(candidate || "").trim();
     if (!value) continue;
-    const host = safeHostname(value) || safeHostname(`https://${value}`);
+    const host = hostname(value) || hostname(`https://${value}`);
     const normalized = host
       .toLowerCase()
       .replace(/^www\./, "")
@@ -458,22 +460,6 @@ function normalizeProofUrl(value = "") {
     return `${url.hostname.toLowerCase().replace(/^www\./, "")}${url.pathname.replace(/\/$/, "") || "/"}`;
   } catch {
     return normalizeProofText(text);
-  }
-}
-
-function cleanText(input, maxLength) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
-}
-
-function safeHostname(value) {
-  try {
-    return new URL(value).hostname.toLowerCase();
-  } catch {
-    return "";
   }
 }
 

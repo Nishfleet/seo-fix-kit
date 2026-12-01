@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
@@ -12,6 +12,10 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import { repairStatusLabel, statusLabel, auditJobDetail, auditScheduleDetail, uptimeDetail } from "../../lib/labels.js";
+
+const GoogleDataCard = lazy(() =>
+  import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
+);
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const metrics = accountData?.metrics || {};
@@ -645,6 +649,9 @@ export function SitesPage({
           {monitoring.message || "Weekly checks are free for verified sites during the beta."}
         </p>
       </section>
+      <Suspense fallback={null}>
+        <GoogleDataCard sites={sites} />
+      </Suspense>
     </div>
   );
 }

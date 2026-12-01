@@ -1,4 +1,6 @@
+import { stripRawTextBlocks } from "./html.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
+import { cleanText, splitDelimitedLine } from "./text.js";
 
 const MAX_CITATION_ROWS = 30;
 const MAX_LOCAL_KEYWORDS = 30;
@@ -585,33 +587,6 @@ function parseCitationRows(input = "") {
   });
 }
 
-function splitDelimitedLine(line = "") {
-  const delimiter = line.includes("\t") ? "\t" : ",";
-  const cells = [];
-  let current = "";
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    if (char === '"' && line[index + 1] === '"') {
-      current += '"';
-      index += 1;
-      continue;
-    }
-    if (char === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (char === delimiter && !quoted) {
-      cells.push(current.trim());
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  cells.push(current.trim());
-  return cells;
-}
-
 function normalizeHeader(value = "") {
   const key = String(value)
     .trim()
@@ -667,24 +642,14 @@ function normalizeSearchText(value = "") {
 }
 
 function stripTags(value = "") {
-  return String(value)
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, " ")
+  return stripRawTextBlocks(String(value), ["script", "style"], " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .slice(0, MAX_CITATION_TEXT_BYTES);
 }
 
-function cleanText(input = "", max = 200) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
-}
-
 function uniqueClean(values = []) {
-  return [...new Set(values.map((item) => cleanText(item)).filter(Boolean))];
+  return [...new Set(values.map((item) => cleanText(item, 200)).filter(Boolean))];
 }
 
 function digits(value = "") {

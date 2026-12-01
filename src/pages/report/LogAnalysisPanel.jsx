@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { Metric } from "../../components/Metric.jsx";
+import { formatCount } from "../../lib/format.js";
+import { analyzeLogFile } from "../../lib/requests.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+function dateOnly(value) {
+  return value ? value.slice(0, 10) : "unknown";
+}
+
+export function LogAnalysisPanel({ reportId }) {
+  const [state, setState] = useState({ status: "idle", analysis: null, error: "" });
+
+  async function onFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setState({ status: "loading", analysis: null, error: "" });
+    try {
+      const payload = await analyzeLogFile(reportId, file);
+      setState({ status: "ready", analysis: payload.analysis, error: "" });
+    } catch (error) {
+      setState({ status: "error", analysis: null, error: error.message });
+    }
+    event.target.value = "";
+  }
+
+  const { analysis } = state;
+  const summary = analysis?.summary || {};
+  return (
+    <section className="log-analysis-panel" aria-labelledby="log-analysis-heading">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Server logs</p>
+        <h2 id="log-analysis-heading">See what Googlebot and AI crawlers actually request</h2>
+        <p>
+          Upload an access log (Apache or Nginx combined format, Cloudflare JSON, or a .gz of either, up to 25 MB).
+          Crawlers are checked against Google, Bing, OpenAI and Perplexity&apos;s published IP ranges, so fake bots
+          don&apos;t count. The log is read once and not stored.
+        </p>
+      </div>
+      <input
+        id="log-file"
+        className="visually-hidden log-file-input"
+        type="file"
+        accept=".log,.txt,.json,.jsonl,.gz,text/plain"
+        onChange={onFile}
+        disabled={state.status === "loading"}
+      />
+      <label className="app-button log-upload" htmlFor="log-file">
+        {state.status === "loading" ? "Reading the log…" : "Upload an access log"}
+      </label>
+      {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {analysis && (
+        <div className="log-analysis-results" aria-live="polite">
+          <div className="performance-grid">
+            <Metric label="Googlebot requests" value={formatCount(summary.googlebotHits)} />
+            <Metric label="URLs Googlebot crawled" value={formatCount(summary.googlebotUrls)} />
+            <Metric
+              label="Audited pages not crawled"
+              value={`${formatCount(summary.auditedPagesNotCrawled)} of ${formatCount(summary.auditedPages)}`}
+            />
+            <Metric label="Fake Googlebot requests" value={formatCount(summary.spoofedGooglebotHits)} />
+          </div>
+          <p className="quiet-note">
+            {formatCount(summary.linesParsed)} of {formatCount(summary.linesRead)} lines read, {dateOnly(summary.from)}{" "}
+            to {dateOnly(summary.to)}
+            {summary.truncated ? ". Only the first 500,000 lines were read." : "."}
+          </p>
+          {analysis.findings.length > 0 && (
+            <ul className="log-findings">
+              {analysis.findings.map((finding) => (
+                <li key={finding.title}>
+                  <strong>{finding.title}</strong>
+                  <p>{finding.evidence}</p>
+                  <p>Fix: {finding.fix}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="scroll-x">
+            <table className="log-bots">
+              <caption>Crawlers in this log</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Crawler</th>
+                  <th scope="col">Requests</th>
+                  <th scope="col">URLs</th>
+                  <th scope="col">2xx</th>
+                  <th scope="col">3xx</th>
+                  <th scope="col">4xx</th>
+                  <th scope="col">5xx</th>
+                  <th scope="col">Fake</th>
+                </tr>
+              </thead>
+              <tbody>
+                {analysis.bots.map((bot) => (
+                  <tr key={bot.name}>
+                    <th scope="row">{bot.name}</th>
+                    <td>{formatCount(bot.hits)}</td>
+                    <td>{formatCount(bot.uniqueUrls)}</td>
+                    <td>{formatCount(bot.statuses["2xx"])}</td>
+                    <td>{formatCount(bot.statuses["3xx"])}</td>
+                    <td>{formatCount(bot.statuses["4xx"])}</td>
+                    <td>{formatCount(bot.statuses["5xx"])}</td>
+                    <td>{formatCount(bot.spoofed)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
