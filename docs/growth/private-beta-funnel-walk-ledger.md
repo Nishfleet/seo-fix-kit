@@ -12,7 +12,7 @@ funnel** (bootstrap 2026-08-08, risk: green).
   `npm run audit:funnel-walk` (real-browser Playwright Chromium walk, desktop
   + iPhone-13 mobile viewport; the access request form is inspected in
   observe mode only and never submitted, so no waitlist lead or access token
-  is created). Offline regression lock: `npm run test:funnel-walk` (part of
+  is created). Offline regression lock: `node --test test/private-beta-funnel-walk.test.mjs` (part of
   `npm run check`).
 
 ---
@@ -565,7 +565,7 @@ Private-beta funnel walk pass (https://seofixkit.com, walkedAt 2026-08-12T05:12:
 ### Reproduce
 
 ```bash
-npm run test:funnel-walk        # offline regression lock (runs in npm run check)
+node --test test/private-beta-funnel-walk.test.mjs  # offline regression lock (runs in npm test)
 npm run audit:funnel-walk       # live walk against https://seofixkit.com
 SEOFIXKIT_BASE_URL=https://seofixkit.com npm run audit:funnel-walk
 ```
