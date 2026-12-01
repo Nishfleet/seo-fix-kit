@@ -1,10 +1,13 @@
+import { slug } from "./text.js";
+import { pageKey } from "./search-data.js";
+
 const MAX_GROWTH_OPPORTUNITIES = 8;
 
 export function buildGrowthOpportunities(report = {}) {
   const opportunities = [];
   const add = (item) => {
     if (!item?.title || !item?.proof) return;
-    const id = item.id || `growth-${slug(item.title)}`;
+    const id = item.id || `growth-${slug(item.title, "opportunity")}`;
     if (opportunities.some((opportunity) => opportunity.id === id)) return;
     opportunities.push({
       id,
@@ -20,6 +23,7 @@ export function buildGrowthOpportunities(report = {}) {
     });
   };
 
+  addSearchValueBriefs(report.searchPerformance || report.search_performance, report.repairPlan || [], add);
   addKeywordRefresh(report.keywordRankAudit || report.keyword_rank_audit, add);
   addCompetitorGapBrief(report.competitorBenchmark || report.competitor_benchmark, add);
   addAiReadinessBrief(report.aiAnswerReadiness || report.ai_answer_readiness, add);
@@ -38,6 +42,7 @@ export function buildGrowthOpportunities(report = {}) {
       opportunityCount: trimmed.length,
       draftOnly: true,
       keywordBacked: trimmed.filter((item) => item.sourceKind === "keyword").length,
+      searchDataBacked: trimmed.filter((item) => item.sourceKind === "search_data").length,
       competitorBacked: trimmed.filter((item) => item.sourceKind === "competitor").length,
       aiReadinessBacked: trimmed.filter((item) => item.sourceKind === "ai_answer_readiness").length,
       crawlBacked: trimmed.filter((item) => item.sourceKind === "crawl").length
@@ -77,6 +82,68 @@ export function growthOpportunitiesSummaryCopy(growth = {}) {
   }
   const summary = growth.summary || {};
   return `${summary.opportunityCount || growth.opportunities.length} draft-only growth ${summary.opportunityCount === 1 ? "brief" : "briefs"} were created from verified keyword, competitor, AI-readiness, or crawl gaps.`;
+}
+
+function addSearchValueBriefs(performance = {}, repairPlan = [], add) {
+  if (performance?.status !== "ready") return;
+  const pages = performance.pages || [];
+  const openOn = (url) => repairPlan.filter((item) => item.pageUrl && pageKey(item.pageUrl) === pageKey(url));
+  const converting = pages.find((page) => page.keyEvents > 0 && openOn(page.url).length);
+  if (converting) {
+    const problems = openOn(converting.url);
+    add({
+      id: "growth-protect-converting-page",
+      sourceKind: "search_data",
+      type: "protect_revenue_page",
+      title: "Fix the page that brings in your organic conversions first",
+      pageUrl: converting.url,
+      pageLabel: pathLabel(converting.url),
+      proof: `${pathLabel(converting.url)} brought ${formatCount(converting.keyEvents)} key events from ${formatCount(converting.sessions)} organic sessions in the last ${performance.windowDays} days and has ${problems.length} open ${problems.length === 1 ? "problem" : "problems"}, led by "${problems[0].title}".`,
+      suggestedAction: "Fix the open problems on this page before any other page, then rerun the audit.",
+      draftBrief: {
+        summary: `Clear every open problem on ${pathLabel(converting.url)}, the page that converts organic visitors.`,
+        sections: problems.slice(0, 3).map((item) => item.title),
+        audience: "Searchers who already convert on this page"
+      },
+      guardrail: "Change one thing at a time on a converting page and watch key events in GA4 for a week after.",
+      acceptance: "The rerun shows no open problems on this page and GA4 key events hold or rise.",
+      workType: "technical",
+      estimatedEffort: "30-90 min"
+    });
+  }
+  const leaky = pages.find((page) => page.sessions >= 50 && page.keyEvents === 0);
+  if (leaky && performance.sources?.analytics) {
+    add({
+      id: "growth-convert-organic-traffic",
+      sourceKind: "search_data",
+      type: "conversion_path",
+      title: "Turn a high-traffic organic page into a converting one",
+      pageUrl: leaky.url,
+      pageLabel: pathLabel(leaky.url),
+      proof: `${pathLabel(leaky.url)} got ${formatCount(leaky.sessions)} organic sessions and ${formatCount(leaky.clicks)} Search Console clicks in the last ${performance.windowDays} days, but no key events.`,
+      suggestedAction:
+        "Draft a clear next step on this page: one call to action that matches why people searched for it.",
+      draftBrief: {
+        summary: `Add a next step to ${pathLabel(leaky.url)} that fits the searches it ranks for.`,
+        sections: [
+          "What the searcher came for",
+          "One call to action above the fold",
+          "Links to the page that converts"
+        ],
+        audience: "Organic visitors who leave without acting"
+      },
+      guardrail: "Keep the content that ranks. Add the call to action; do not rewrite the page.",
+      acceptance: "GA4 shows key events from organic sessions on this page within four weeks."
+    });
+  }
+}
+
+function pathLabel(value = "") {
+  try {
+    return new URL(value).pathname || "/";
+  } catch {
+    return value || "/";
+  }
 }
 
 function addKeywordRefresh(audit = {}, add) {
@@ -251,14 +318,4 @@ function formatPosition(value) {
   const number = Number(value || 0);
   if (!Number.isFinite(number) || number <= 0) return "unknown";
   return number.toFixed(number < 10 ? 1 : 0);
-}
-
-function slug(value = "") {
-  return (
-    String(value || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 80) || "opportunity"
-  );
 }

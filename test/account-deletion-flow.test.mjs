@@ -212,6 +212,19 @@ function seedEverything(world) {
     created_at: NOW,
     updated_at: NOW
   });
+  db.insert("google_connections", {
+    owner_email: e,
+    google_email: e,
+    refresh_token_enc: "v1.sealed.token",
+    created_at: NOW,
+    updated_at: NOW
+  });
+  db.insert("google_site_links", {
+    owner_email: e,
+    target_host: host,
+    gsc_site_url: `sc-domain:${host}`,
+    updated_at: NOW
+  });
   db.insert("audit_schedules", {
     id: "schedule-leaver",
     owner_email: e,
@@ -594,6 +607,7 @@ function seedEverything(world) {
     });
   }
   db.insert("monitoring_checkout_sessions", { owner_email: e, target_host: host, updated_at: NOW });
+  db.insert("plan_checkout_sessions", { owner_email: e, offer_key: "agency_workspace", updated_at: NOW });
 
   db.insert("email_preferences", {
     owner_email: e,
@@ -633,6 +647,31 @@ function seedEverything(world) {
     updated_at: NOW
   });
   db.insert("audit_widgets", { id: "widget-leaver", owner_email: e, created_at: NOW });
+  db.insert("github_connect_states", {
+    state_hash: "state-leaver",
+    owner_email: e,
+    report_id: "rpt-leaver-000001",
+    created_at: NOW,
+    expires_at: NOW
+  });
+  db.insert("github_repo_grants", {
+    owner_email: e,
+    repo_id: 1,
+    repo_full_name: "leaver/site",
+    installation_id: 9,
+    granted_at: NOW
+  });
+  db.insert("github_fix_pull_requests", {
+    id: "ghpr-leaver",
+    owner_email: e,
+    report_id: "rpt-leaver-000001",
+    repo_id: 1,
+    repo_full_name: "leaver/site",
+    branch: "seo-fix-kit/leaver",
+    pr_number: 1,
+    pr_url: "https://github.com/leaver/site/pull/1",
+    created_at: NOW
+  });
   db.insert("audit_widgets", { id: "widget-stayer", owner_email: OTHER, created_at: NOW });
   db.insert("widget_leads", {
     widget_id: "widget-leaver",
@@ -1187,7 +1226,11 @@ function beforeStatement(db, marker, action) {
 test("an audit that finishes normally saves its report and emails the owner", async () => {
   const { db, env, sent, REPORTS } = makeWorld();
   seedRunningAudit(db);
-  await processAuditJob(env, JOB_ID, { appOrigin: ORIGIN, runAudit: fakeAudit });
+  await processAuditJob(env, JOB_ID, {
+    appOrigin: ORIGIN,
+    runAudit: fakeAudit,
+    privateAddressResolver: async () => false
+  });
   const [report] = db.rows("SELECT id, report_json FROM audit_reports WHERE owner_email = ?", TARGET);
   assert.ok(report, "the control run must save a report");
   assert.ok(REPORTS.objects.has(report.report_json.slice(3)));
@@ -1206,7 +1249,11 @@ for (const [moment, marker] of [
     beforeStatement(db, marker, async () => {
       deletion = await deleteAccount(env, TARGET);
     });
-    await processAuditJob(env, JOB_ID, { appOrigin: ORIGIN, runAudit: fakeAudit });
+    await processAuditJob(env, JOB_ID, {
+      appOrigin: ORIGIN,
+      runAudit: fakeAudit,
+      privateAddressResolver: async () => false
+    });
     assert.equal(deletion?.ok, true, "the deletion must have run during the audit");
     assert.deepEqual(rowsMentioning(db, TARGET), [], "nothing may be saved for the deleted account");
     assert.deepEqual(rowsMentioning(db, "leaver.example"), []);
@@ -1377,6 +1424,15 @@ const LIVE_CHECKOUTS = {
       target_host: "leaver.example",
       checkout_session_id: "cs_monitoring",
       checkout_url: "https://test.dodopayments.com/session/cs_monitoring",
+      checkout_created_at: isoHoursAgo(1),
+      updated_at: isoHoursAgo(1)
+    }),
+  "an Agency Workspace checkout opened an hour ago": (db) =>
+    db.insert("plan_checkout_sessions", {
+      owner_email: TARGET,
+      offer_key: "agency_workspace",
+      checkout_session_id: "cs_agency",
+      checkout_url: "https://test.dodopayments.com/session/cs_agency",
       checkout_created_at: isoHoursAgo(1),
       updated_at: isoHoursAgo(1)
     }),

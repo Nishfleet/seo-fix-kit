@@ -9,6 +9,10 @@ const OFFER_KEYS = {
 const BETA_MONITOR_LIMIT = 5;
 const PAID_MONITOR_LIMIT = BETA_MONITOR_LIMIT;
 
+const PAID_AGENCY_LIMITS = { clientSites: 25, teamSeats: 10, clientLinksPerReport: 25, reportDomains: 3 };
+
+const FIX_FILE_SUBSCRIPTION_OFFERS = ["proof_monitoring", "agency_workspace"];
+
 /** @typedef {Object} OfferEntitlementRow
  * @property {string} [offer_key]
  * @property {string} [offerKey]
@@ -94,14 +98,15 @@ const OFFER_CATALOG = [
     key: OFFER_KEYS.AGENCY_WORKSPACE,
     name: "Agency Workspace",
     type: "subscription",
-    stage: "planned",
-    statusLabel: "Planned",
-    priceRange: "$299-$799/mo target",
-    checkoutState: "paused",
-    description: "Branded reports for several clients, client share links, team assignment and repair status.",
-    availability: "Planned. Not available yet.",
+    stage: "beta_gated",
+    statusLabel: "Config gated",
+    priceRange: "$99/mo target",
+    checkoutState: "account_checkout",
+    description:
+      "Your logo, colours and domain on client reports, client share links and PDFs, the lead-capture audit widget, team seats, and fix files for every report.",
+    availability: "Sold only once checkout is turned on. Anyone who bought a Fix Pack keeps these features.",
     requirements: ["Branding", "Client share links", "Team members", "Workspace entitlements"],
-    limits: { clientSites: 5, teamSeats: 3 }
+    limits: { ...PAID_AGENCY_LIMITS }
   }
 ];
 
@@ -112,13 +117,14 @@ const BETA_AGENCY_LIMITS = {
   clientSites: 5
 };
 
-/** @param {{ fixPackCheckoutReady?: boolean, monitoringCheckoutReady?: boolean, repairSprintCheckoutReady?: boolean, entitlements?: OfferEntitlementRow[] }} [options]
+/** @param {{ fixPackCheckoutReady?: boolean, monitoringCheckoutReady?: boolean, repairSprintCheckoutReady?: boolean, agencyCheckoutReady?: boolean, entitlements?: OfferEntitlementRow[] }} [options]
  * @returns {(CatalogOffer & { checkoutLive: boolean, checkoutConfigured: boolean, entitlementStatus: string, entitlementSource: string, currentPeriodEnd: string, limits: Record<string, number> })[]}
  */
 function offerCatalog({
   fixPackCheckoutReady = false,
   monitoringCheckoutReady = false,
   repairSprintCheckoutReady = false,
+  agencyCheckoutReady = false,
   entitlements = []
 } = {}) {
   const entitlementMap = new Map((entitlements || []).map((row) => [row.offer_key || row.offerKey, row]));
@@ -130,7 +136,9 @@ function offerCatalog({
         ? fixPackCheckoutReady && offer.checkoutState === "report_checkout"
         : offer.key === OFFER_KEYS.MONITORING
           ? monitoringCheckoutReady && offer.checkoutState === "account_checkout"
-          : false;
+          : offer.key === OFFER_KEYS.AGENCY_WORKSPACE
+            ? agencyCheckoutReady && offer.checkoutState === "account_checkout"
+            : false;
     return {
       ...offer,
       statusLabel:
@@ -237,9 +245,10 @@ function repairSprintEligibilityFromProposals(proposals = [], fixRequest = null,
 
 /** @param {OfferEntitlementRow[]} [entitlements]
  * @param {Record<string, unknown>} [usage]
+ * @param {{ checkoutLive?: boolean }} [options]
  * @returns {{ offerKey: string, status: string, checkoutLive: boolean, limits: Record<string, number>, usage: { clientLinks: number, teamSeats: number, reportDomains: number, clientSites: number }, message: string }}
  */
-function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}) {
+function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, options = {}) {
   const entitlement = (entitlements || []).find(
     (row) => (row.offer_key || row.offerKey) === OFFER_KEYS.AGENCY_WORKSPACE && row.status === "active"
   );
@@ -250,7 +259,7 @@ function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}) {
   return {
     offerKey: OFFER_KEYS.AGENCY_WORKSPACE,
     status: entitlement ? "active" : "beta_allowance",
-    checkoutLive: false,
+    checkoutLive: !entitlement && Boolean(options.checkoutLive),
     limits,
     usage: {
       clientLinks: Number(usage.clientLinks || 0),
@@ -260,8 +269,19 @@ function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}) {
     },
     message: entitlement
       ? "Agency Workspace is active for this workspace."
-      : "Branded client reports and the audit widget come with the Fix Pack. Agency Workspace isn't on sale yet."
+      : options.checkoutLive
+        ? "Branded client reports, your own report domain and the audit widget come with Agency Workspace or a Fix Pack."
+        : "Branded client reports and the audit widget come with the Fix Pack. Agency Workspace isn't on sale yet."
   };
+}
+
+/** @param {OfferEntitlementRow[]} [entitlements]
+ * @returns {boolean}
+ */
+function hasFixFileSubscription(entitlements = []) {
+  return (entitlements || []).some(
+    (row) => FIX_FILE_SUBSCRIPTION_OFFERS.includes(String(row.offer_key || row.offerKey)) && row.status === "active"
+  );
 }
 
 /** @param {{ checkoutLive?: boolean, entitlementStatus?: string }[]} [offers]
@@ -303,8 +323,11 @@ export {
   OFFER_CATALOG,
   BETA_AGENCY_LIMITS,
   BETA_MONITOR_LIMIT,
+  FIX_FILE_SUBSCRIPTION_OFFERS,
+  PAID_AGENCY_LIMITS,
   PAID_MONITOR_LIMIT,
   agencyWorkspaceAccessFromEntitlements,
+  hasFixFileSubscription,
   offerCatalog,
   monitoringAccessFromEntitlements,
   repairSprintEligibilityFromProposals,

@@ -2,6 +2,7 @@ import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
 import { sendWorkerEmail, SUPPORT_EMAIL } from "./email.js";
+import { disconnectGoogle } from "./google.js";
 import { sha256Hex } from "./security.js";
 import { DELETED_ACCOUNT_PREFIX, cleanText, isoSecondsFromNow, normalizeEmail } from "./text.js";
 
@@ -37,7 +38,7 @@ const BLOCKER_MESSAGES = {
   open_fix_pack:
     "A Fix Pack on this account is paid, in progress, or has an open refund or dispute. Delete the account once it is delivered or refunded, or email support@seofixkit.com.",
   active_subscription:
-    "This account has a Proof Monitoring subscription. Cancel it first (email support@seofixkit.com if you need help), then delete the account.",
+    "This account has a paid subscription. Cancel it first (email support@seofixkit.com if you need help), then delete the account.",
   open_checkout: `This account has a checkout that is still open. Finish the payment, or wait for the checkout to expire (${CHECKOUT_URL_TTL_HOURS} hours after it was opened), then delete the account.`
 };
 
@@ -54,7 +55,7 @@ async function accountDeletionBlockers(env, ownerEmail) {
   const placeholders = OPEN_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   const now = new Date().toISOString();
   const cutoff = liveCheckoutCutoff();
-  const [openRequests, subscriptions, fixPackCheckouts, monitoringCheckouts] = await Promise.all([
+  const [openRequests, subscriptions, fixPackCheckouts, monitoringCheckouts, planCheckouts] = await Promise.all([
     env.WAITLIST_DB.prepare(
       // eslint-disable-next-line no-restricted-syntax -- counts open orders that block account deletion, not whether the owner has paid
       `SELECT COUNT(*) AS count FROM fix_requests
@@ -95,12 +96,32 @@ async function accountDeletionBlockers(env, ownerEmail) {
          )`
     )
       .bind(ownerEmail, now, cutoff)
+      .first(),
+    env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS count FROM plan_checkout_sessions s
+       WHERE s.owner_email = ?
+         AND (
+           s.lock_until > ?
+           OR (
+             COALESCE(s.checkout_session_id, '') != ''
+             AND s.checkout_created_at > ?
+             AND NOT EXISTS (
+               SELECT 1 FROM offer_entitlements e
+               WHERE e.owner_email = s.owner_email AND e.offer_key = s.offer_key
+                 AND e.source = 'dodo_subscription' AND e.updated_at >= s.checkout_created_at
+             )
+           )
+         )`
+    )
+      .bind(ownerEmail, now, cutoff)
       .first()
   ]);
   const blockers = [];
   if (Number(openRequests?.count || 0)) blockers.push("open_fix_pack");
   if (Number(subscriptions?.count || 0)) blockers.push("active_subscription");
-  if (Number(fixPackCheckouts?.count || 0) || Number(monitoringCheckouts?.count || 0)) blockers.push("open_checkout");
+  if ([fixPackCheckouts, monitoringCheckouts, planCheckouts].some((row) => Number(row?.count || 0))) {
+    blockers.push("open_checkout");
+  }
   return blockers;
 }
 
@@ -171,6 +192,9 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM fix_applications WHERE owner_email = ?`, e),
     run(`DELETE FROM fix_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM report_branding WHERE owner_email = ?`, e),
+    run(`DELETE FROM github_repo_grants WHERE owner_email = ?`, e),
+    run(`DELETE FROM github_connect_states WHERE owner_email = ?`, e),
+    run(`DELETE FROM github_fix_pull_requests WHERE owner_email = ?`, e),
     run(`DELETE FROM report_domains WHERE owner_email = ?`, e),
     run(`DELETE FROM score_badges WHERE owner_email = ?`, e),
     run(`DELETE FROM audit_widgets WHERE owner_email = ?`, e),
@@ -272,8 +296,11 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`UPDATE offer_entitlement_events SET owner_email = ?, detail_json = NULL WHERE owner_email = ?`, pseudonym, e),
     run(`UPDATE offer_entitlements SET owner_email = ?, updated_at = ? WHERE owner_email = ?`, pseudonym, now, e),
     run(`DELETE FROM monitoring_checkout_sessions WHERE owner_email = ?`, e),
+    run(`DELETE FROM plan_checkout_sessions WHERE owner_email = ?`, e),
 
     run(`DELETE FROM site_claims WHERE owner_email = ?`, e),
+    run(`DELETE FROM google_site_links WHERE owner_email = ?`, e),
+    run(`DELETE FROM google_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM email_preferences WHERE owner_email = ?`, e),
     run(`DELETE FROM lifecycle_emails WHERE owner_email = ?`, e),
     run(`DELETE FROM access_events WHERE owner_email = ?`, e),
@@ -448,6 +475,10 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner", notify = 
     )
     .first();
   if (!Number(known?.count || 0)) return { ok: false, blockers: ["no_account"] };
+
+  await disconnectGoogle(env, ownerEmail).catch((error) =>
+    console.error("Google revoke on account deletion failed", error)
+  );
 
   const deletionId = crypto.randomUUID();
   const pseudonym = `${DELETED_ACCOUNT_PREFIX}${deletionId}`;

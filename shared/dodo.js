@@ -1,4 +1,5 @@
 import { Webhook } from "standardwebhooks";
+import { numberOrZero } from "./text.js";
 
 /** @typedef {Partial<Env>} DodoEnv
  */
@@ -103,6 +104,13 @@ export function dodoRepairSprintProductId(env = {}) {
 /** @param {DodoEnv} [env]
  * @returns {string}
  */
+export function dodoAgencyProductId(env = {}) {
+  return env.DODO_SEOFIXKIT_PRODUCT_AGENCY_ID || "";
+}
+
+/** @param {DodoEnv} [env]
+ * @returns {string}
+ */
 export function dodoBrandId(env = {}) {
   return env.DODO_SEOFIXKIT_BRAND_ID || "";
 }
@@ -165,6 +173,13 @@ export function dodoMonitoringCheckoutConfigStatus(env = {}) {
  */
 export function dodoRepairSprintCheckoutConfigStatus(env = {}) {
   return dodoProductCheckoutConfigStatus(env, dodoRepairSprintProductId(env));
+}
+
+/** @param {DodoEnv} [env]
+ * @returns {DodoCheckoutConfigStatus}
+ */
+export function dodoAgencyCheckoutConfigStatus(env = {}) {
+  return dodoProductCheckoutConfigStatus(env, dodoAgencyProductId(env));
 }
 
 /** @param {DodoEnv} [env]
@@ -405,14 +420,6 @@ function objectOrEmpty(value) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? /** @type {Record<string, unknown>} */ (value)
     : {};
-}
-
-/** @param {unknown} value
- * @returns {number}
- */
-function numberOrZero(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
 }
 
 /** @param {unknown} value

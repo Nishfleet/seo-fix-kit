@@ -496,6 +496,85 @@ export function fixKitDownloadUrl(reportId) {
   return `/api/reports/${encodeURIComponent(reportId)}/fix-kit.zip`;
 }
 
+export async function readLogFile(file) {
+  if (!/\.gz$/i.test(file.name)) return file;
+  const stream = file.stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).blob();
+}
+
+export async function analyzeLogFile(reportId, file) {
+  const body = await readLogFile(file);
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/log-analysis`, {
+    init: { method: "POST", credentials: "same-origin", headers: { "content-type": "text/plain" }, body },
+    fallbackError: "The log didn’t upload. Try again."
+  });
+}
+export async function fetchGoogleStatus() {
+  return apiFetch("/api/google", { requireOkFlag: false, fallbackError: "Your Google connection didn’t load." });
+}
+
+export async function startGoogleConnect() {
+  const payload = await apiFetch("/api/google/connect", {
+    method: "POST",
+    fallbackError: "Google sign-in didn’t start. Try again."
+  });
+  window.location.assign(payload.url);
+  return payload;
+}
+
+export async function fetchGoogleProperties() {
+  return apiFetch("/api/google/properties", {
+    requireOkFlag: false,
+    fallbackError: "Google didn’t list your properties. Try again."
+  });
+}
+
+export async function saveGoogleSiteLink(link) {
+  return apiFetch("/api/google/sites", {
+    method: "PUT",
+    body: link,
+    fallbackError: "That choice didn’t save. Try again."
+  });
+}
+
+export async function disconnectGoogle() {
+  return apiFetch("/api/google", { method: "DELETE", fallbackError: "Google didn’t disconnect. Try again." });
+}
+
+export async function loadGitHubConnection() {
+  return apiFetch("/api/github", { fallbackError: "GitHub status didn’t load. Try again." });
+}
+
+export async function startGitHubConnect(reportId) {
+  return apiFetch("/api/github/connect", {
+    method: "POST",
+    body: { reportId },
+    fallbackError: "GitHub didn’t open. Try again."
+  });
+}
+
+export async function disconnectGitHub() {
+  return apiFetch("/api/github", {
+    method: "DELETE",
+    body: {},
+    fallbackError: "GitHub wasn’t disconnected. Try again."
+  });
+}
+
+export async function loadFixPullRequests(reportId) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/github-pr`, {
+    fallbackError: "Your pull requests didn’t load. Try again."
+  });
+}
+
+export async function openFixPullRequest(reportId, repoId) {
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/github-pr`, {
+    method: "POST",
+    body: { repoId },
+    fallbackError: "The pull request wasn’t opened. Try again."
+  });
+}
+
 export async function loadCmsFixes(reportId) {
   return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/cms-fixes`, {
     fallbackError: "Your CMS connection didn’t load. Try again."

@@ -3,7 +3,11 @@ import {
   monitoringAccessFromEntitlements,
   offerCatalog
 } from "../../shared/offers.js";
-import { dodoMonitoringCheckoutConfigStatus, dodoRepairSprintCheckoutConfigStatus } from "../../shared/dodo.js";
+import {
+  dodoAgencyCheckoutConfigStatus,
+  dodoMonitoringCheckoutConfigStatus,
+  dodoRepairSprintCheckoutConfigStatus
+} from "../../shared/dodo.js";
 
 /** @typedef {import("../../shared/offers.js").OfferEntitlementRow} OfferEntitlementRow */
 
@@ -40,6 +44,7 @@ async function offerCatalogForOwner(env, ownerEmail, options = {}) {
   return offerCatalog({
     monitoringCheckoutReady: await monitoringCheckoutReady(env),
     repairSprintCheckoutReady: dodoRepairSprintCheckoutConfigStatus(env).checkoutReady,
+    agencyCheckoutReady: await agencyCheckoutReady(env),
     ...options,
     entitlements
   });
@@ -64,7 +69,7 @@ async function monitoringAccessForOwner(env, ownerEmail, activeCount = 0) {
  */
 async function agencyWorkspaceAccessForOwner(env, ownerEmail, usage = {}) {
   const entitlements = await offerEntitlementsForOwner(env, ownerEmail);
-  return agencyWorkspaceAccessFromEntitlements(entitlements, usage);
+  return agencyWorkspaceAccessFromEntitlements(entitlements, usage, { checkoutLive: await agencyCheckoutReady(env) });
 }
 
 /** @param {Env} env
@@ -72,6 +77,14 @@ async function agencyWorkspaceAccessForOwner(env, ownerEmail, usage = {}) {
  */
 async function monitoringCheckoutReady(env) {
   if (!dodoMonitoringCheckoutConfigStatus(env).checkoutReady) return false;
+  return monitoringEntitlementSchemaReady(env);
+}
+
+/** @param {Env} env
+ * @returns {Promise<boolean>}
+ */
+async function agencyCheckoutReady(env) {
+  if (!dodoAgencyCheckoutConfigStatus(env).checkoutReady) return false;
   return monitoringEntitlementSchemaReady(env);
 }
 
@@ -92,6 +105,7 @@ async function monitoringEntitlementSchemaReady(env) {
 }
 
 export {
+  agencyCheckoutReady,
   agencyWorkspaceAccessForOwner,
   offerCatalogForOwner,
   offerEntitlementsForOwner,

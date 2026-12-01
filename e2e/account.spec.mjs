@@ -391,3 +391,151 @@ test("an owner deletes their account from Billing and their reports go with it",
   await page.goto("/beta/reports");
   await expect(page.getByText("No reports yet.")).toBeVisible();
 });
+
+test("a report owner uploads a server log and sees what Googlebot crawled", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "logs");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: /Pages/ }).click();
+  const panel = page.getByRole("region", { name: "See what Googlebot and AI crawlers actually request" });
+  const googlebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+  const log = [
+    `66.249.66.1 - - [20/Nov/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 512 "-" "${googlebot}"`,
+    `66.249.66.1 - - [21/Nov/2026:10:00:00 +0000] "GET /old-page HTTP/1.1" 404 128 "-" "${googlebot}"`,
+    `203.0.113.9 - - [22/Nov/2026:10:00:00 +0000] "GET /pricing HTTP/1.1" 200 512 "-" "${googlebot}"`,
+    `198.51.100.4 - - [28/Nov/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 512 "-" "Mozilla/5.0 Safari"`
+  ].join("\n");
+  await panel.getByLabel("Upload an access log").setInputFiles({
+    name: "access.log",
+    mimeType: "text/plain",
+    buffer: Buffer.from(log)
+  });
+
+  await expect(panel.getByText("Googlebot gets errors on URLs it crawls")).toBeVisible();
+  await expect(panel.getByText("Googlebot did not crawl pages from your audit")).toBeVisible();
+  await expect(panel.getByText("Fake Googlebot traffic")).toBeVisible();
+  const row = panel.getByRole("table", { name: "Crawlers in this log" }).getByRole("row", { name: /Googlebot/ });
+  await expect(row.getByRole("cell").first()).toHaveText("2");
+  await expect(row.getByRole("cell").last()).toHaveText("1");
+  await panel.screenshot({ path: testInfo.outputPath("log-analysis.png") });
+});
+
+const SEARCH_PERFORMANCE = {
+  status: "ready",
+  windowDays: 28,
+  range: { startDate: "2026-11-01", endDate: "2026-11-28" },
+  sources: {
+    searchConsole: "sc-domain:acme-widgets.example",
+    analytics: { property: "properties/4242", name: "Acme Widgets" }
+  },
+  currencyCode: "USD",
+  totals: { clicks: 1840, impressions: 52000, previousClicks: 1500, sessions: 2100, keyEvents: 64, revenue: 5120 },
+  pages: [
+    {
+      url: "https://acme-widgets.example/pricing",
+      clicks: 610,
+      impressions: 9100,
+      position: 4.2,
+      previousClicks: 500,
+      sessions: 700,
+      keyEvents: 48,
+      revenue: 5120
+    },
+    {
+      url: "https://acme-widgets.example/",
+      clicks: 1100,
+      impressions: 38000,
+      position: 2.1,
+      previousClicks: 900,
+      sessions: 1250,
+      keyEvents: 16,
+      revenue: 0
+    },
+    {
+      url: "https://acme-widgets.example/about",
+      clicks: 130,
+      impressions: 4900,
+      position: 9.8,
+      previousClicks: 100,
+      sessions: 150,
+      keyEvents: 0,
+      revenue: 0
+    }
+  ]
+};
+
+test("a paying owner connects Search Console and GA4, picks properties and sees fixes ranked by conversions", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "google");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  await page.goto("/beta/sites");
+  const card = page.getByRole("region", { name: "Search Console and GA4" });
+  await expect(card.getByRole("link", { name: "Unlock with a paid plan" })).toBeVisible();
+  await card.screenshot({ path: testInfo.outputPath("google-locked.png") });
+
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email } });
+  let consent = null;
+  await page.route("https://accounts.google.com/**", async (route) => {
+    consent = new URL(route.request().url());
+    const back = new URL(consent.searchParams.get("redirect_uri"));
+    back.searchParams.set("state", consent.searchParams.get("state"));
+    back.searchParams.set("code", "e2e-code");
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  await page.reload();
+  await card.getByRole("button", { name: "Connect Google" }).click();
+  await expect(page).toHaveURL(/\/beta\/sites\?google=connected$/);
+  expect(consent.searchParams.get("code_challenge_method")).toBe("S256");
+  await expect(card.getByText("Google is connected.")).toBeVisible();
+  await expect(card.getByText("owner@gmail.example · Search Console and GA4")).toBeVisible();
+
+  await page.request.put("/api/google/sites", {
+    data: { host: "acme-widgets.example", gscSiteUrl: "", ga4PropertyId: "" }
+  });
+  await page.reload();
+  const site = card.getByRole("listitem").filter({ hasText: "acme-widgets.example" });
+  await site.getByRole("button", { name: "Change" }).click();
+  await site.getByLabel("Search Console property").selectOption("sc-domain:acme-widgets.example");
+  await site.getByLabel("GA4 property").selectOption("properties/4242");
+  await site.getByRole("button", { name: "Save" }).click();
+  await expect(site.getByText("sc-domain:acme-widgets.example · Acme Widgets")).toBeVisible();
+  await card.screenshot({ path: testInfo.outputPath("google-connected.png") });
+  if (isMobile) {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow, "no horizontal scroll on a phone").toBe(false);
+  }
+
+  const { id } = await (
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, searchPerformance: SEARCH_PERFORMANCE } })
+  ).json();
+  await page.goto(`/beta/reports/${id}`);
+  const firstProblem = page.locator(".finding-row").first();
+  await expect(firstProblem).toContainText("Missing H1 on /pricing");
+  await expect(firstProblem).toContainText("48 conversions · 610 clicks");
+  await page.screenshot({ path: testInfo.outputPath("report-ranked.png"), fullPage: false });
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", { name: /ordered by the traffic and conversions/ });
+  await expect(panel).toContainText("Key events");
+  await expect(panel.getByRole("row", { name: /\/pricing/ })).toContainText("48");
+  await panel.screenshot({ path: testInfo.outputPath("search-performance.png") });
+
+  await page.goto("/beta/sites");
+  await card.getByRole("button", { name: "Disconnect and revoke access" }).click();
+  await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
+});

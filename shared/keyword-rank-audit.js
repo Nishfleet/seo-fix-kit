@@ -1,4 +1,6 @@
 import { isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
+import { cleanText, positiveNumber, splitDelimitedLine } from "./text.js";
+import { bareHost, withoutHash } from "./url.js";
 
 const MAX_KEYWORD_ROWS = 250;
 const LOW_CTR_THRESHOLD = 0.02;
@@ -48,7 +50,7 @@ export function parseKeywordRows(input = {}, targetUrl = "", options = {}) {
   const ctrLooksFractional = ctrValuesLookFractional(rows);
   const normalized = [];
   const seen = new Set();
-  const targetHost = safeHost(targetUrl);
+  const targetHost = bareHost(targetUrl);
   const limit = Math.min(Math.max(Number(options.limit || MAX_KEYWORD_ROWS), 1), MAX_KEYWORD_ROWS);
 
   for (const row of rows) {
@@ -65,7 +67,7 @@ export function parseKeywordRows(input = {}, targetUrl = "", options = {}) {
         error: "Keyword landing page URLs must be public. Remove private or local URLs and try again."
       };
     }
-    if (pageUrl && targetHost && safeHost(pageUrl) !== targetHost) {
+    if (pageUrl && targetHost && bareHost(pageUrl) !== targetHost) {
       return {
         ok: false,
         error: "Keyword landing page URLs must be on the site you are auditing. Remove URLs from other sites."
@@ -139,7 +141,7 @@ export function keywordRowsSummary(rows = []) {
     keyword_queries_count: new Set(
       (rows || []).map((row) => row.normalizedQuery || normalizeQuery(row.query || "")).filter(Boolean)
     ).size,
-    keyword_pages_count: new Set((rows || []).map((row) => stripHash(row.pageUrl || "")).filter(Boolean)).size
+    keyword_pages_count: new Set((rows || []).map((row) => withoutHash(row.pageUrl || "")).filter(Boolean)).size
   };
 }
 
@@ -241,33 +243,6 @@ function parseKeywordText(input = "") {
   });
 }
 
-function splitDelimitedLine(line = "") {
-  const delimiter = line.includes("\t") ? "\t" : ",";
-  const cells = [];
-  let current = "";
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    if (char === '"' && line[index + 1] === '"') {
-      current += '"';
-      index += 1;
-      continue;
-    }
-    if (char === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (char === delimiter && !quoted) {
-      cells.push(current.trim());
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  cells.push(current.trim());
-  return cells;
-}
-
 function normalizeHeader(value = "") {
   const key = String(value)
     .trim()
@@ -303,7 +278,7 @@ function normalizeHeader(value = "") {
 }
 
 function enrichKeywordRow(row, pageMap) {
-  const key = stripHash(row.pageUrl || "");
+  const key = withoutHash(row.pageUrl || "");
   const page = key ? pageMap.get(key) : null;
   const rendered = page?.rendered || page?.static || {};
   const title = cleanText(rendered.title || "", 180);
@@ -368,7 +343,7 @@ function buildKeywordChecks(rows) {
     ).values()
   ]
     .map((group) => {
-      const pages = [...new Map(group.map((row) => [stripHash(row.pageUrl), row])).values()];
+      const pages = [...new Map(group.map((row) => [withoutHash(row.pageUrl), row])).values()];
       return { keyword: group[0]?.query || "", normalizedKeyword: group[0]?.normalizedQuery || "", rows: group, pages };
     })
     .filter((group) => group.pages.length > 1)
@@ -491,11 +466,11 @@ function keywordRepairOpportunities(checks) {
 }
 
 function keywordSummary(rows, checks, repairOpportunities) {
-  const landingPages = new Set(rows.map((row) => stripHash(row.pageUrl || "")).filter(Boolean));
+  const landingPages = new Set(rows.map((row) => withoutHash(row.pageUrl || "")).filter(Boolean));
   const matchedLandingPages = new Set(
     rows
       .filter((row) => row.pageMatched)
-      .map((row) => stripHash(row.pageUrl || ""))
+      .map((row) => withoutHash(row.pageUrl || ""))
       .filter(Boolean)
   );
   const totalClicks = rows.reduce((sum, row) => sum + positiveNumber(row.clicks), 0);
@@ -531,7 +506,7 @@ function renderedPageMap(pages = []) {
   const map = new Map();
   for (const page of pages || []) {
     for (const value of [page.url, page.finalUrl, page.rendered?.finalUrl, page.static?.finalUrl]) {
-      const key = stripHash(value || "");
+      const key = withoutHash(value || "");
       if (key && !map.has(key)) map.set(key, page);
     }
   }
@@ -621,20 +596,8 @@ function ctrValuesLookFractional(rows = []) {
   });
 }
 
-function positiveNumber(value) {
-  return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 0;
-}
-
 function metricKey(value) {
   return Number.isFinite(Number(value)) ? String(Number(value)) : "";
-}
-
-function safeHost(value = "") {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
 }
 
 function safePathLabel(value = "") {
@@ -644,23 +607,6 @@ function safePathLabel(value = "") {
   } catch {
     return value || "";
   }
-}
-
-function stripHash(value = "") {
-  try {
-    const url = new URL(value);
-    url.hash = "";
-    return url.href;
-  } catch {
-    return String(value || "").split("#")[0];
-  }
-}
-
-function cleanText(value = "", maxLength = 240) {
-  return String(value || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
 }
 
 function formatCount(value) {

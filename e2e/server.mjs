@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, randomBytes } from "node:crypto";
+import { CRAWLER_RANGE_SOURCES } from "../shared/log-file-analysis.js";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -7,6 +8,7 @@ import worker from "../worker/index.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
+import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v0/workers/default/assets");
@@ -80,8 +82,87 @@ globalThis.fetch = async (input, options = {}) => {
       session_id: `cs_e2e_${dodoSessions}`
     });
   }
+  if (Object.values(CRAWLER_RANGE_SOURCES).includes(url)) {
+    return Response.json({
+      prefixes: url === CRAWLER_RANGE_SOURCES.googlebot ? [{ ipv4Prefix: "66.249.64.0/19" }] : []
+    });
+  }
+  const google = fakeGoogle(url, options);
+  if (google) return google;
+  const github = fakeGitHub(url, options);
+  if (github) return github;
   return realFetch(input, options);
 };
+
+function fakeGoogle(url, options) {
+  if (url === "https://oauth2.googleapis.com/token") {
+    const form = new URLSearchParams(String(options.body || ""));
+    const claims = Buffer.from(JSON.stringify({ email: "owner@gmail.example" })).toString("base64url");
+    return Response.json({
+      access_token: "e2e-access",
+      ...(form.get("grant_type") === "authorization_code"
+        ? { refresh_token: "e2e-refresh", id_token: `e30.${claims}.x` }
+        : {}),
+      scope:
+        "openid email https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly"
+    });
+  }
+  if (url === "https://oauth2.googleapis.com/revoke") return Response.json({});
+  if (url === "https://searchconsole.googleapis.com/webmasters/v3/sites") {
+    return Response.json({
+      siteEntry: [
+        { siteUrl: "sc-domain:acme-widgets.example", permissionLevel: "siteOwner" },
+        { siteUrl: "https://blog.acme-widgets.example/", permissionLevel: "siteFullUser" }
+      ]
+    });
+  }
+  if (url === "https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200") {
+    return Response.json({
+      accountSummaries: [
+        { displayName: "Acme", propertySummaries: [{ property: "properties/4242", displayName: "Acme Widgets" }] }
+      ]
+    });
+  }
+  if (url === "https://analyticsadmin.googleapis.com/v1beta/properties/4242/dataStreams") {
+    return Response.json({ dataStreams: [{ webStreamData: { defaultUri: "https://acme-widgets.example" } }] });
+  }
+  return null;
+}
+
+const githubPulls = [];
+function fakeGitHub(url, options) {
+  const { host, pathname } = new URL(url);
+  if (host !== "api.github.com" && host !== "github.com") return null;
+  const route = `${(options.method || "GET").toUpperCase()} ${host}${pathname}`;
+  const body = options.body ? JSON.parse(options.body) : {};
+  const repo = { id: 4242, full_name: "acme/widgets-site", default_branch: "main", permissions: { push: true } };
+  const replies = {
+    "POST github.com/login/oauth/access_token": { access_token: "e2e-user-token" },
+    "GET api.github.com/user/installations": { installations: [{ id: 77, account: { login: "acme" } }] },
+    "GET api.github.com/user/installations/77/repositories": { repositories: [repo] },
+    "POST api.github.com/app/installations/77/access_tokens": { token: "e2e-repo-token" },
+    "GET api.github.com/repositories/4242": repo,
+    "GET api.github.com/repos/acme/widgets-site/git/ref/heads/main": { object: { sha: "base" } },
+    "GET api.github.com/repos/acme/widgets-site/git/commits/base": { tree: { sha: "tree" } },
+    "GET api.github.com/repos/acme/widgets-site/git/trees/tree": {
+      tree: [{ path: "public/favicon.ico", type: "blob" }]
+    },
+    "POST api.github.com/repos/acme/widgets-site/git/trees": { sha: "new-tree" },
+    "POST api.github.com/repos/acme/widgets-site/git/commits": { sha: "new-commit" },
+    "POST api.github.com/repos/acme/widgets-site/git/refs": { ref: body.ref }
+  };
+  if (route === "DELETE api.github.com/applications/Iv23e2e/token") return new Response(null, { status: 204 });
+  if (route === "POST api.github.com/repos/acme/widgets-site/pulls") {
+    githubPulls.push(body);
+    return Response.json({
+      number: githubPulls.length,
+      html_url: `https://github.com/acme/widgets-site/pull/${githubPulls.length}`
+    });
+  }
+  return route in replies
+    ? Response.json(replies[route])
+    : Response.json({ message: `no fake for ${route}` }, { status: 500 });
+}
 
 function signedDodoWebhook(payload, webhookId) {
   const body = JSON.stringify(payload);
@@ -107,10 +188,21 @@ const env = {
   DODO_SEOFIXKIT_BRAND_ID: "brand-e2e",
   DODO_SEOFIXKIT_ENVIRONMENT: "test",
   DODO_SEOFIXKIT_WEBHOOK_SECRET: DODO_WEBHOOK_SECRET,
+  GOOGLE_OAUTH_CLIENT_ID: "e2e-client.apps.googleusercontent.com",
+  GOOGLE_OAUTH_CLIENT_SECRET: "e2e-client-secret",
+  GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
   WAITLIST_DB: createTestD1(),
+  GITHUB_APP_SLUG: "seo-fix-kit-e2e",
+  GITHUB_APP_CLIENT_ID: "Iv23e2e",
+  GITHUB_APP_CLIENT_SECRET: "e2e-secret",
+  GITHUB_APP_PRIVATE_KEY: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({
+    type: "pkcs1",
+    format: "pem"
+  }),
   FIX_APPLY_ENCRYPTION_KEY: randomBytes(32).toString("base64url"),
   ASSETS,
   SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
+  SEOFIXKIT_TEASER_REPORTS: process.env.SEOFIXKIT_TEASER_REPORTS || "",
   EMAIL: {
     async send(message) {
       sentEmails.push({ ...message, sentAt: Date.now() });
@@ -139,6 +231,12 @@ const server = http.createServer(async (request, response) => {
       const to = url.searchParams.get("to");
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify(sentEmails.filter((email) => !to || email.to === to)));
+      return;
+    }
+
+    if (url.pathname === "/__e2e/github/pulls") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(githubPulls));
       return;
     }
 
@@ -201,11 +299,18 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/reports" && request.method === "POST") {
-      const { ownerEmail, score, daysAgo = 0, reportDelta } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        score,
+        daysAgo = 0,
+        reportDelta,
+        searchPerformance
+      } = JSON.parse((await readBody(request)).toString());
       const id = `acme-widgets-example-${createHash("sha256").update(`${ownerEmail}:${daysAgo}`).digest("hex").slice(0, 12)}`;
       const report = {
         ...REPORT_FIXTURE,
-        repairPlan: FIXTURE_PLAN,
+        repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
+        ...(searchPerformance ? { searchPerformance } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
         id,
         reportPath: `/beta/reports/${id}`,

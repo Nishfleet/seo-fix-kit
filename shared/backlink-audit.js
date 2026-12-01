@@ -1,4 +1,6 @@
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
+import { cleanText, splitDelimitedLine } from "./text.js";
+import { absoluteUrl, bareHost, safeOrigin, stripHash } from "./url.js";
 
 const MAX_BACKLINK_ROWS = 100;
 const FETCH_TIMEOUT_MS = 7000;
@@ -90,7 +92,7 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
   }
 
   const targetOrigin = safeOrigin(report.url || report.origin || "");
-  const targetHost = safeHost(report.url || report.origin || "");
+  const targetHost = bareHost(report.url || report.origin || "");
   const targetPageMap = pageStatusMap(report.pages || []);
   const rows = [];
 
@@ -173,33 +175,6 @@ function parseBacklinkText(input = "") {
   });
 }
 
-function splitDelimitedLine(line = "") {
-  const delimiter = line.includes("\t") ? "\t" : ",";
-  const cells = [];
-  let current = "";
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    if (char === '"' && line[index + 1] === '"') {
-      current += '"';
-      index += 1;
-      continue;
-    }
-    if (char === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (char === delimiter && !quoted) {
-      cells.push(current.trim());
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  cells.push(current.trim());
-  return cells;
-}
-
 function normalizeHeader(value = "") {
   const key = String(value)
     .trim()
@@ -242,8 +217,8 @@ async function inspectBacklinkRow(row, context) {
 
   return {
     ...row,
-    sourceHost: safeHost(row.sourceUrl),
-    targetHost: safeHost(row.targetUrl),
+    sourceHost: bareHost(row.sourceUrl),
+    targetHost: bareHost(row.targetUrl),
     sourceStatus: source.status || 0,
     sourceOk: source.ok,
     sourceError: source.error || "",
@@ -306,7 +281,7 @@ async function targetStatusFor(targetUrl, context) {
   const normalized = stripHash(targetUrl);
   const known = context.targetPageMap.get(normalized);
   if (known) return known;
-  if (safeHost(targetUrl) !== context.targetHost) {
+  if (bareHost(targetUrl) !== context.targetHost) {
     return { ok: true, status: 0, evidence: "Target is on another site, so it was not checked." };
   }
   try {
@@ -528,48 +503,6 @@ function pageStatusMap(pages = []) {
   return map;
 }
 
-function absoluteUrl(value, base) {
-  try {
-    return new URL(value, base).href;
-  } catch {
-    return "";
-  }
-}
-
-function safeOrigin(value = "") {
-  try {
-    return new URL(value).origin;
-  } catch {
-    return "";
-  }
-}
-
-function safeHost(value = "") {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-function stripHash(value = "") {
-  try {
-    const url = new URL(value);
-    url.hash = "";
-    return url.href.replace(/\/$/, url.pathname === "/" ? "/" : "");
-  } catch {
-    return String(value || "");
-  }
-}
-
 function stripTags(value = "") {
   return String(value).replace(/<[^>]*>/g, " ");
-}
-
-function cleanText(input = "", max = 200) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
 }

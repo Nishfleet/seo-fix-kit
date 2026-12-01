@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  createAuditEngine,
+  createAuditEngine as createSystemClockAuditEngine,
   isSameOriginInfraFailure,
   isThrottledResource,
   normalizeUrl,
@@ -15,6 +15,10 @@ import { buildCrawlInventory } from "./crawl-inventory.js";
 import { buildLocalSeoAudit } from "./local-seo-audit.js";
 import { buildResourceWaterfall, resourceWaterfallFindings } from "./resource-waterfall.js";
 import { fetchPublicUrl } from "./url-safety.js";
+import { createFakeClock } from "../test/support/fake-clock.mjs";
+
+const clock = createFakeClock();
+const createAuditEngine = (options) => createSystemClockAuditEngine({ clock, ...options });
 
 test("resource waterfall honors explicit non-blocking browser status", () => {
   const waterfall = buildResourceWaterfall({
@@ -854,11 +858,11 @@ function fakeBrowser(finalUrl, overrides = {}, hooks = {}) {
           const gotoCall = (hooks.gotoCalls || 0) + 1;
           hooks.gotoCalls = gotoCall;
           if (hooks.gotoTimeoutMs && gotoCall === 1) {
-            await new Promise((resolve) => setTimeout(resolve, hooks.gotoTimeoutMs));
+            await clock.sleep(hooks.gotoTimeoutMs);
             throw new Error(`Navigation timeout of ${hooks.gotoTimeoutMs} ms exceeded`);
           }
           if (hooks.gotoSettleMs && gotoCall === 1) {
-            await new Promise((resolve) => setTimeout(resolve, hooks.gotoSettleMs));
+            await clock.sleep(hooks.gotoSettleMs);
           }
           if (routeHandler) {
             for (const requestUrl of hooks.requestUrls || []) {
@@ -1449,7 +1453,7 @@ test("publicAuditUrlStatus keeps every audit target a public, dotted host", () =
 });
 
 test("never-idle fallback does not become a slow-load repair finding", async () => {
-  const hooks = { gotoTimeoutMs: 2600 };
+  const hooks = { gotoTimeoutMs: 4100 };
   const engine = createAuditEngine({
     launchBrowser: async () => fakeBrowser("https://public.example/", {}, hooks),
     fetchImpl: async () =>
@@ -1520,8 +1524,14 @@ test("a suggested meta description starts from the page's own first paragraph, n
   );
 });
 
-function siteFetch({ robots = null, sitemap = true, headers = {} } = {}) {
+function siteFetch({ robots = null, sitemap = true, headers = {}, catchAll = false } = {}) {
   return async (url) => {
+    if (catchAll && url.startsWith("https://public.example/seo-fix-kit-missing-page-")) {
+      return new Response("<!doctype html><html><body>App shell</body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html" }
+      });
+    }
     if (url === "https://public.example/") {
       return new Response(
         "<!doctype html><html><head><title>Proof page</title></head><body><h1>Proof page</h1><p>Useful content.</p></body></html>",
@@ -1541,9 +1551,9 @@ function siteFetch({ robots = null, sitemap = true, headers = {} } = {}) {
   };
 }
 
-async function auditWith(options) {
+async function auditWith(options, rendered = {}) {
   const engine = createAuditEngine({
-    launchBrowser: async () => fakeBrowser("https://public.example/"),
+    launchBrowser: async () => fakeBrowser("https://public.example/", rendered),
     fetchImpl: siteFetch(options),
     pagespeedDisabled: true
   });
@@ -1701,4 +1711,34 @@ test("asking for no top fixes projects nothing", () => {
   const plan = withScoreGains([{ title: "Noindex found on /pricing" }], findings);
   assert.deepEqual(distinctFixes(plan, 0), []);
   assert.equal(projectedScore(plan, findings, undefined, 0), null);
+});
+
+test("a site that answers 200 for made-up URLs gets a soft 404 finding; a real 404 does not", async () => {
+  const soft = await auditWith({ robots: "User-agent: *\nAllow: /\n", headers: SECURE_HEADERS, catchAll: true });
+  const finding = soft.findings.find((item) => /soft 404/.test(item.title));
+  assert.ok(finding, "a catch-all 200 must be reported");
+  assert.equal(finding.severity, "warning");
+  assert.match(finding.evidence, /seo-fix-kit-missing-page-/);
+  const plan = soft.repairPlan.find((item) => /soft 404/.test(item.title));
+  assert.equal(plan.workType, "technical");
+  assert.equal(plan.acceptance, "A request for a made-up path returns HTTP 404.");
+
+  const clean = await auditWith({ robots: "User-agent: *\nAllow: /\n", headers: SECURE_HEADERS });
+  assert.equal(
+    clean.findings.some((item) => /soft 404/.test(item.title)),
+    false
+  );
+});
+
+test("on-page content rules run on every crawled page and carry their own effort into the plan", async () => {
+  const report = await auditWith(
+    { robots: "User-agent: *\nAllow: /\n", headers: SECURE_HEADERS },
+    { title: "Vite + React + TS", videoEmbeds: ["https://www.youtube.com/embed/abc123"] }
+  );
+  const generic = report.findings.find((item) => item.title === "Generic title on home");
+  assert.ok(generic, "a scaffold title must be reported");
+  assert.equal(generic.pageUrl, "https://public.example/");
+  const plan = report.repairPlan.find((item) => item.title === "Generic title on home");
+  assert.equal(plan.estimatedEffort, "5-15 min");
+  assert.ok(report.findings.some((item) => /Embedded video has no VideoObject schema/.test(item.title)));
 });

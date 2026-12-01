@@ -8,6 +8,8 @@ import { renderedCrawlScaleSummaryCopy } from "./rendered-crawl-scale.js";
 import { keywordRankAuditSummaryCopy } from "./keyword-rank-audit.js";
 import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
+import { cleanText, signed } from "./text.js";
+import { bareHost } from "./url.js";
 
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
@@ -45,7 +47,7 @@ export function normalizeBrandingInput(input = {}, fallback = {}) {
 
 export function whiteLabelReportFilename({ report = {}, branding = {}, share = {} } = {}) {
   const brand = normalizeBrandingInput(branding);
-  const host = safeHost(report.url || report.origin || "") || "seo-report";
+  const host = bareHost(report.url || report.origin || "") || "seo-report";
   const client = cleanText(share.clientName || share.client_name || "", 80);
   const pieces = [client || host, brand.agencyName, "seo-audit-report"].filter(Boolean).map(slugPart).filter(Boolean);
   return `${pieces.join("-") || "seo-audit-report"}.pdf`;
@@ -61,7 +63,7 @@ export function buildWhiteLabelReportHtml({
   includeDraftBriefs = false
 } = {}) {
   const cleanBrand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
-  const host = safeHost(report.url || report.origin || "");
+  const host = bareHost(report.url || report.origin || "");
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
   const title = locked
     ? `${cleanBrand.agencyName} client report`
@@ -459,11 +461,6 @@ function brandHeader(branding) {
 
 function metric(label, value) {
   return `<div class="metric"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`;
-}
-
-function signed(value) {
-  const number = Number(value || 0);
-  return number > 0 ? `+${number}` : String(number);
 }
 
 function summaryCopy({ report, findings, pagesScanned }) {
@@ -1032,19 +1029,4 @@ function cleanPublicAssetUrl(value) {
   } catch {
     return "";
   }
-}
-
-function safeHost(value) {
-  try {
-    return new URL(value).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-function cleanText(input, maxLength = 500) {
-  return String(input || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
 }

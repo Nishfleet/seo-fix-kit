@@ -1,3 +1,6 @@
+import { cleanText } from "./text.js";
+import { pathLabel } from "./url.js";
+
 const FACET_PARAM_NAMES = new Set([
   "filter",
   "filter_color",
@@ -565,20 +568,4 @@ function percent(numerator, denominator) {
 
 function cleanEvidence(value = "") {
   return cleanText(String(value || "").replace(/\s+/g, " "), 180);
-}
-
-function cleanText(value = "", maxLength = 500) {
-  return String(value || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
-}
-
-function pathLabel(value = "") {
-  try {
-    const url = new URL(value);
-    return url.pathname === "/" ? "home" : url.pathname;
-  } catch {
-    return value || "page";
-  }
 }

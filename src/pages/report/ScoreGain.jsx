@@ -6,3 +6,20 @@ export function ScoreGain({ fix }) {
     </small>
   );
 }
+
+export function SearchValue({ fix }) {
+  const value = fix?.searchValue;
+  if (!value || !(value.clicks || value.keyEvents)) return null;
+  const parts = [
+    value.keyEvents ? `${value.keyEvents.toLocaleString("en-US")} conversions` : "",
+    value.clicks ? `${value.clicks.toLocaleString("en-US")} clicks` : ""
+  ].filter(Boolean);
+  const where =
+    value.scope === "site" ? "across the site" : value.scope === "pages" ? "on these pages" : "on this page";
+  return (
+    <small className="search-value" title={`In the last 28 days, ${parts.join(" and ")} ${where}`}>
+      {parts.join(" · ")}
+      {value.scope === "site" ? " · site-wide" : ""}
+    </small>
+  );
+}

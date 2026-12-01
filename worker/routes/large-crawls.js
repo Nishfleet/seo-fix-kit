@@ -19,13 +19,14 @@ import {
   betaAccessResponse,
   betaAccessStatus
 } from "../lib/auth.js";
+import { runBounded } from "../lib/bounded.js";
 import { runD1BatchChunks } from "../lib/db.js";
 import { jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, sha256Hex, workerLargeCrawlId } from "../lib/security.js";
 import { cleanText, dayWindow, parseJson, safeHostname } from "../lib/text.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { body, flag, number, parseJsonBody, text, z } from "../lib/validation.js";
-import { auditUrl } from "./audits.js";
+import { workerAuditEngine } from "./audits.js";
 
 const LargeCrawlCreateBody = body(
   {
@@ -67,6 +68,8 @@ const LargeCrawlProofBody = body(
 );
 
 const LARGE_RENDERED_CRAWL_LEASE_MS = 15 * 60 * 1000;
+const LARGE_RENDERED_CRAWL_LEASE_REFRESH_MS = 60 * 1000;
+const LARGE_RENDERED_CRAWL_CHUNK_MAX = 50;
 
 const LARGE_RENDERED_CRAWL_SYNC_FRONTIER_LIMIT = 1000;
 
@@ -351,9 +354,10 @@ async function claimLargeRenderedCrawlBatchForAccess(request, env, access, prefi
     return jsonNoStore({ error: "Large crawl batch was claimed by another worker. Try again." }, 409);
   }
   await env.WAITLIST_DB.prepare(
-    `UPDATE large_crawl_frontier SET status = 'rendering', updated_at = ? WHERE batch_id = ? AND status IN ('queued', 'failed')`
+    `UPDATE large_crawl_frontier SET status = 'rendering', updated_at = ?
+     WHERE batch_id = ? AND (status = 'queued' OR (status = 'failed' AND retry_count < ?))`
   )
-    .bind(now, claimed.batch.id)
+    .bind(now, claimed.batch.id, LARGE_RENDERED_CRAWL_MAX_RETRIES)
     .run();
   const responseBatch = {
     ...claimed.batch,
@@ -449,32 +453,33 @@ async function processLargeRenderedCrawlBatchForAccess(request, env, access, pre
   const batchId = claimedBody.batch?.batch_id || claimedBody.batch?.id || "";
   await refreshLargeRenderedCrawlBatchLease(env, jobId, batchId);
   const claimedUrls = Array.isArray(claimedBody.urls) ? claimedBody.urls : [];
-  const urls = claimedUrls.slice(0, Math.min(Math.max(body.limit || 10, 1), 50));
+  const urls = claimedUrls.slice(0, Math.min(Math.max(body.limit || 10, 1), LARGE_RENDERED_CRAWL_CHUNK_MAX));
   await deferUnprocessedLargeCrawlUrls(env, batchId, urls);
-  const pages = [];
-  const failures = [];
-  for (const row of urls) {
-    const url = row.url;
+  const job = claimedBody.largeCrawl || {};
+  const apiJob = claimedBody.large_crawl || {};
+  const politeness = {
+    concurrency: Number(job.maxConcurrency || apiJob.max_concurrency || 4),
+    delayMs: Number(job.crawlDelayMs ?? apiJob.crawl_delay_ms ?? 250)
+  };
+  let session = options.renderSession;
+  if (!session) {
     try {
-      const report = await auditUrl(url, env, {
-        maxPages: 1,
-        pageSpeed: false,
-        appOrigin: new URL(request.url).origin,
-        crawlInventoryMaxUrls: 1,
-        renderedCrawlTarget: 0
-      });
-      const page = report.pages?.[0];
-      if (!page) throw new Error("No rendered page proof was returned.");
-      pages.push({ ...page, frontierId: row.frontier_id || row.id });
+      session = await (options.openRenderSession || ((settings) => workerAuditEngine(env).openRenderSession(settings)))(
+        { tabs: politeness.concurrency }
+      );
     } catch (error) {
-      failures.push({
-        frontierId: row.frontier_id || row.id,
-        url,
-        error: cleanText(error?.message || "Rendered proof failed.", 500)
-      });
+      await releaseLargeCrawlBatch(env, jobId, batchId);
+      return jsonNoStore(
+        { error: cleanText(error?.message || "Rendering capacity is busy.", 500), code: error?.code || "BROWSER_BUSY" },
+        503
+      );
     }
-    await refreshLargeRenderedCrawlBatchLease(env, jobId, batchId);
   }
+  const { pages, failures } = await renderLargeCrawlUrls(session, urls, {
+    ...politeness,
+    sleep: options.sleep,
+    onProgress: () => refreshLargeRenderedCrawlBatchLease(env, jobId, batchId)
+  }).finally(() => (options.renderSession ? undefined : session.close()));
   await refreshLargeRenderedCrawlBatchLease(env, jobId, batchId);
   const proofUrl = new URL(request.url);
   proofUrl.pathname = `${prefix}${jobId}/batches/${batchId}/proof`;
@@ -509,6 +514,47 @@ async function processLargeRenderedCrawlBatchForAccess(request, env, access, pre
   );
 }
 
+async function renderLargeCrawlUrls(session, urls, options = {}) {
+  const width = Math.min(Math.max(Math.trunc(options.concurrency) || 1, 1), session.concurrency || 1);
+  const delayMs = Math.max(Number(options.delayMs) || 0, 0);
+  const sleep = options.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  let lastProgress = Date.now();
+  const outcomes = await runBounded(urls, width, async (row, index) => {
+    if (delayMs && index >= width) await sleep(delayMs);
+    const frontierId = row.frontier_id || row.frontierId || row.id;
+    let outcome;
+    try {
+      outcome = { page: { ...(await session.renderPage(row.url)), frontierId } };
+    } catch (error) {
+      outcome = {
+        failure: { frontierId, url: row.url, error: cleanText(error?.message || "Rendered proof failed.", 500) }
+      };
+    }
+    if (options.onProgress && Date.now() - lastProgress >= LARGE_RENDERED_CRAWL_LEASE_REFRESH_MS) {
+      lastProgress = Date.now();
+      await options.onProgress();
+    }
+    return outcome;
+  });
+  return {
+    pages: outcomes.filter((item) => item.page).map((item) => item.page),
+    failures: outcomes.filter((item) => item.failure).map((item) => item.failure)
+  };
+}
+
+async function releaseLargeCrawlBatch(env, jobId, batchId) {
+  if (!env.WAITLIST_DB || !batchId) return;
+  const now = new Date().toISOString();
+  await runD1BatchChunks(env, [
+    env.WAITLIST_DB.prepare(
+      `UPDATE large_crawl_frontier SET status = 'queued', updated_at = ? WHERE batch_id = ? AND status = 'rendering'`
+    ).bind(now, batchId),
+    env.WAITLIST_DB.prepare(
+      `UPDATE large_crawl_batches SET status = 'queued', leased_at = NULL, updated_at = ? WHERE id = ? AND crawl_job_id = ? AND status = 'running'`
+    ).bind(now, batchId, jobId)
+  ]);
+}
+
 async function refreshLargeRenderedCrawlBatchLease(env, jobId, batchId) {
   if (!env.WAITLIST_DB || !jobId || !batchId) return;
   const now = new Date().toISOString();
@@ -523,66 +569,108 @@ async function refreshLargeRenderedCrawlBatchLease(env, jobId, batchId) {
     .run();
 }
 
-async function runDueLargeRenderedCrawlWorkers(env) {
+async function runDueLargeRenderedCrawlWorkers(env, deps = {}) {
   if (!env.WAITLIST_DB || !env.BROWSER) return;
-  const batchLimit = Math.min(Math.max(Number(env.SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES || 1), 1), 5);
-  const urlLimit = Math.min(Math.max(Number(env.SEOFIXKIT_LARGE_CRAWL_WORKER_URLS || 10), 1), 50);
+  const setting = (name, fallback, min, max) => Math.min(Math.max(Number(env[name] || fallback) || fallback, min), max);
+  const jobLimit = setting("SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES", 3, 1, 5);
+  const chunkSize = setting(
+    "SEOFIXKIT_LARGE_CRAWL_WORKER_URLS",
+    LARGE_RENDERED_CRAWL_CHUNK_MAX,
+    1,
+    LARGE_RENDERED_CRAWL_CHUNK_MAX
+  );
+  const pageBudget = { remaining: setting("SEOFIXKIT_LARGE_CRAWL_WORKER_PAGES", 2000, 1, 3000) };
+  const now = deps.now || Date.now;
+  const deadline = now() + setting("SEOFIXKIT_LARGE_CRAWL_WORKER_BUDGET_MS", 10 * 60 * 1000, 1, 12 * 60 * 1000);
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT *
-     FROM large_crawl_jobs
+     FROM large_crawl_jobs AS job
      WHERE status IN ('queued', 'retrying', 'running')
        AND (expires_at IS NULL OR expires_at > ?)
+       AND EXISTS (
+         SELECT 1 FROM large_crawl_batches AS batch
+         WHERE batch.crawl_job_id = job.id
+           AND (batch.status = 'queued' OR (batch.status = 'running' AND batch.leased_at < ?))
+       )
      ORDER BY updated_at ASC
      LIMIT ?`
   )
-    .bind(new Date().toISOString(), batchLimit)
+    .bind(new Date().toISOString(), new Date(Date.now() - LARGE_RENDERED_CRAWL_LEASE_MS).toISOString(), jobLimit)
     .all();
-  for (const row of rows.results || []) {
-    const now = new Date().toISOString();
-    const heartbeatId = workerLargeCrawlId("lwh");
-    const workerId = `scheduled-${heartbeatId.slice(-8)}`;
-    await env.WAITLIST_DB.prepare(
-      `INSERT INTO large_crawl_worker_heartbeats
-        (id, worker_id, crawl_job_id, batch_id, status, browser_runtime, concurrency, last_error, last_seen_at, created_at)
-       VALUES (?, ?, ?, NULL, 'processing', 'cloudflare-browser-run', ?, NULL, ?, ?)`
+  await Promise.all(
+    (rows.results || []).map((row) =>
+      runLargeCrawlJobWorker(env, row, { ...deps, chunkSize, pageBudget, deadline, now })
     )
-      .bind(heartbeatId, workerId, row.id, urlLimit, now, now)
-      .run();
-    const request = new Request(
-      `https://seofixkit.com/api/large-crawls/${encodeURIComponent(row.id)}/batches/process`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ limit: urlLimit })
-      }
-    );
-    try {
-      await processLargeRenderedCrawlBatchForAccess(
-        request,
+  );
+}
+
+async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadline, now, openRenderSession, sleep }) {
+  const heartbeatId = workerLargeCrawlId("lwh");
+  const workerId = `scheduled-${heartbeatId.slice(-8)}`;
+  const startedAt = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO large_crawl_worker_heartbeats
+      (id, worker_id, crawl_job_id, batch_id, status, browser_runtime, concurrency, last_error, last_seen_at, created_at)
+     VALUES (?, ?, ?, NULL, 'processing', 'cloudflare-browser-run', ?, NULL, ?, ?)`
+  )
+    .bind(heartbeatId, workerId, row.id, Number(row.max_concurrency || 4), startedAt, startedAt)
+    .run();
+  const access = {
+    ok: true,
+    ownerEmail: row.owner_email,
+    accessMode: row.access_mode || "worker",
+    sessionHash: row.owner_session_hash || "scheduled-large-crawl-worker",
+    inviteId: row.owner_invite_id || ""
+  };
+  const open = openRenderSession || ((settings) => workerAuditEngine(env).openRenderSession(settings));
+  let session = null;
+  let lastError = null;
+  try {
+    while (now() < deadline && pageBudget.remaining > 0) {
+      const limit = Math.min(chunkSize, pageBudget.remaining);
+      pageBudget.remaining -= limit;
+      const response = await processLargeRenderedCrawlBatchForAccess(
+        new Request(`https://seofixkit.com/api/large-crawls/${encodeURIComponent(row.id)}/batches/process`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ limit })
+        }),
         env,
-        {
-          ok: true,
-          ownerEmail: row.owner_email,
-          accessMode: row.access_mode || "worker",
-          sessionHash: row.owner_session_hash || "scheduled-large-crawl-worker",
-          inviteId: row.owner_invite_id || ""
-        },
+        access,
         "/api/large-crawls/",
-        { api: false, trustedRenderer: true }
+        {
+          api: false,
+          trustedRenderer: true,
+          sleep,
+          openRenderSession: async (settings) => {
+            session = session || (await open(settings));
+            return { ...session, close: () => {} };
+          }
+        }
       );
-      await env.WAITLIST_DB.prepare(
-        `UPDATE large_crawl_worker_heartbeats SET status = 'idle', last_seen_at = ? WHERE id = ?`
-      )
-        .bind(new Date().toISOString(), heartbeatId)
-        .run();
-    } catch (error) {
-      await env.WAITLIST_DB.prepare(
-        `UPDATE large_crawl_worker_heartbeats SET status = 'failed', last_error = ?, last_seen_at = ? WHERE id = ?`
-      )
-        .bind(cleanText(error?.message || "Large crawl worker failed.", 500), new Date().toISOString(), heartbeatId)
-        .run();
+      const result = await response.json().catch(() => ({}));
+      pageBudget.remaining += Math.max(limit - Number(result.processedUrlCount || 0), 0);
+      if (!response.ok) {
+        if (response.status !== 409) lastError = result.error || `Large crawl chunk failed (${response.status}).`;
+        break;
+      }
+      if (!result.processedUrlCount) break;
     }
+  } catch (error) {
+    lastError = error?.message || "Large crawl worker failed.";
+  } finally {
+    await session?.close();
   }
+  await env.WAITLIST_DB.prepare(
+    `UPDATE large_crawl_worker_heartbeats SET status = ?, last_error = ?, last_seen_at = ? WHERE id = ?`
+  )
+    .bind(
+      lastError ? "failed" : "idle",
+      lastError ? cleanText(lastError, 500) : null,
+      new Date().toISOString(),
+      heartbeatId
+    )
+    .run();
 }
 
 async function deferUnprocessedLargeCrawlUrls(env, batchId, processingRows = []) {
@@ -1059,9 +1147,10 @@ async function refreshLargeCrawlCounters(env, jobId, batchId) {
       .bind(batchId)
       .first(),
     env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM large_crawl_frontier WHERE batch_id = ? AND status = 'queued'`
+      `SELECT COUNT(*) AS count FROM large_crawl_frontier
+       WHERE batch_id = ? AND (status = 'queued' OR (status = 'failed' AND retry_count < ?))`
     )
-      .bind(batchId)
+      .bind(batchId, LARGE_RENDERED_CRAWL_MAX_RETRIES)
       .first(),
     env.WAITLIST_DB.prepare(
       `SELECT COUNT(*) AS count FROM large_crawl_frontier WHERE batch_id = ? AND status = 'rendering'`
@@ -1072,7 +1161,7 @@ async function refreshLargeCrawlCounters(env, jobId, batchId) {
   const failedRows = Number(batchFailures?.count || 0);
   const queuedRows = Number(batchQueued?.count || 0);
   const renderingRows = Number(batchRendering?.count || 0);
-  const batchStatus = failedRows ? "failed" : renderingRows ? "running" : queuedRows ? "queued" : "completed";
+  const batchStatus = renderingRows ? "running" : queuedRows ? "queued" : failedRows ? "failed" : "completed";
   await env.WAITLIST_DB.prepare(
     `UPDATE large_crawl_batches
      SET status = ?, rendered_url_count = ?, failed_url_count = ?, completed_at = ?, error = ?, updated_at = ?
