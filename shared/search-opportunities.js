@@ -1,0 +1,625 @@
+// upstream: analyses and thresholds adapted from the google-search-console skill in github.com/Illyism/seo-skills (MIT License, Copyright (c) 2026 Ilias Ism).
+import { hostKey, pageKey } from "./search-data.js";
+
+export const SEARCH_CONSOLE_ROW_LIMIT = 5000;
+export const INSPECTION_LIMIT = 15;
+export const LIST_LIMIT = 15;
+const SMALL_SITE_IMPRESSIONS = 50_000;
+const STALE_SITEMAP_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+export const CTR_FLOORS = [
+  { maxPosition: 1.5, floor: 0.14 },
+  { maxPosition: 2.5, floor: 0.07 },
+  { maxPosition: 3.5, floor: 0.045 },
+  { maxPosition: 5.5, floor: 0.025 },
+  { maxPosition: 8, floor: 0.012 }
+];
+
+/** @param {number} position
+ * @returns {number} the expected minimum CTR at this position, or 0 past position 8
+ */
+export function ctrFloor(position) {
+  if (!(position >= 1)) return 0;
+  return CTR_FLOORS.find((band) => position <= band.maxPosition)?.floor || 0;
+}
+
+const SECOND_LEVEL = new Set(["co", "com", "net", "org", "gov", "ac", "edu"]);
+
+/** @param {string} host
+ */
+export function brandToken(host) {
+  const parts = hostKey(host).split(".").filter(Boolean);
+  if (parts.length < 2) return "";
+  const tld = parts[parts.length - 1];
+  const second = parts[parts.length - 2];
+  const label = parts.length >= 3 && tld.length === 2 && SECOND_LEVEL.has(second) ? parts[parts.length - 3] : second;
+  const token = label.replace(/[^a-z0-9]/g, "");
+  return token.length >= 3 ? token : "";
+}
+
+/** @param {string} query
+ * @param {string} brand
+ */
+export function isBrandQuery(query, brand) {
+  if (!brand) return false;
+  return String(query || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .includes(brand);
+}
+
+/** @param {unknown} value */
+function metric(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+/** @param {string} query */
+export function wordCount(query) {
+  return String(query || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+}
+
+/** @param {unknown} url */
+function hostOf(url) {
+  try {
+    return new URL(String(url || "")).hostname;
+  } catch {
+    return "";
+  }
+}
+
+/** @param {{ keys?: unknown[], clicks?: unknown, impressions?: unknown, position?: unknown }[]} rows
+ * @param {string} host
+ */
+export function queryPageRows(rows = [], host = "") {
+  const wanted = hostKey(host);
+  /** @type {Map<string, { query: string, page: string, clicks: number, impressions: number, position: number }>} */
+  const merged = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const query = String(row?.keys?.[0] || "")
+      .trim()
+      .toLowerCase();
+    const page = String(row?.keys?.[1] || "");
+    const key = pageKey(page);
+    if (!query || !key || hostKey(hostOf(page)) !== wanted) continue;
+    const impressions = metric(row.impressions);
+    const clicks = Math.min(metric(row.clicks), impressions);
+    const position = metric(row.position);
+    const id = `${query}\n${key}`;
+    const old = merged.get(id);
+    if (!old) {
+      merged.set(id, { query, page, clicks, impressions, position });
+      continue;
+    }
+    const total = old.impressions + impressions;
+    old.position = total > 0 ? (old.position * old.impressions + position * impressions) / total : old.position;
+    old.clicks += clicks;
+    old.impressions = total;
+  }
+  return [...merged.values()];
+}
+
+/** @param {ReturnType<typeof queryPageRows>} rows */
+function byQuery(rows) {
+  /** @type {Map<string, { query: string, clicks: number, impressions: number, weighted: number, pages: ReturnType<typeof queryPageRows> }>} */
+  const queries = new Map();
+  for (const row of rows) {
+    const entry = queries.get(row.query) || { query: row.query, clicks: 0, impressions: 0, weighted: 0, pages: [] };
+    entry.clicks += row.clicks;
+    entry.impressions += row.impressions;
+    entry.weighted += row.position * row.impressions;
+    entry.pages.push(row);
+    queries.set(row.query, entry);
+  }
+  return queries;
+}
+
+const round1 = (value) => Math.round(value * 10) / 10;
+const topBy = (items, score, limit = LIST_LIMIT) => [...items].sort((a, b) => score(b) - score(a)).slice(0, limit);
+
+/** @param {ReturnType<typeof queryPageRows>} rows
+ * @param {{ brand?: string, minImpressions?: number }} options
+ */
+export function strikingDistancePages(rows, { brand = "", minImpressions = 100 } = {}) {
+  /** @type {Map<string, { url: string, impressions: number, clicks: number, queries: { query: string, impressions: number, position: number }[] }>} */
+  const pages = new Map();
+  for (const row of rows) {
+    if (row.position < 5 || row.position > 20 || row.impressions < minImpressions) continue;
+    if (isBrandQuery(row.query, brand)) continue;
+    const key = pageKey(row.page);
+    const page = pages.get(key) || { url: row.page, impressions: 0, clicks: 0, queries: [] };
+    page.impressions += row.impressions;
+    page.clicks += row.clicks;
+    page.queries.push({ query: row.query, impressions: row.impressions, position: round1(row.position) });
+    pages.set(key, page);
+  }
+  return topBy(pages.values(), (page) => page.impressions).map((page) => ({
+    ...page,
+    queries: topBy(page.queries, (query) => query.impressions, 5)
+  }));
+}
+
+/** @param {ReturnType<typeof queryPageRows>} rows
+ * @param {{ brand?: string, minImpressions?: number }} options
+ */
+export function ctrLeaks(rows, { brand = "", minImpressions = 200 } = {}) {
+  const leaks = [];
+  for (const row of rows) {
+    if (row.position < 1 || row.position > 8 || row.impressions < minImpressions) continue;
+    if (isBrandQuery(row.query, brand)) continue;
+    const floor = ctrFloor(row.position);
+    const ctr = row.impressions ? row.clicks / row.impressions : 0;
+    if (!(ctr < floor)) continue;
+    leaks.push({
+      query: row.query,
+      url: row.page,
+      impressions: row.impressions,
+      clicks: row.clicks,
+      position: round1(row.position),
+      ctr,
+      expectedCtr: floor,
+      missedClicks: Math.max(1, Math.round(floor * row.impressions - row.clicks))
+    });
+  }
+  return topBy(leaks, (leak) => leak.missedClicks);
+}
+
+/** @param {ReturnType<typeof queryPageRows>} current
+ * @param {ReturnType<typeof queryPageRows>} previous
+ * @param {{ previousComplete?: boolean }} options
+ */
+export function breakoutQueries(current, previous, { previousComplete = true } = {}) {
+  const before = byQuery(previous);
+  const breakouts = [];
+  const fanOut = [];
+  for (const entry of byQuery(current).values()) {
+    const old = before.get(entry.query);
+    const previousImpressions = old?.impressions || 0;
+    const lead = topBy(entry.pages, (page) => page.impressions, 1)[0];
+    const item = {
+      query: entry.query,
+      url: lead?.page || "",
+      impressions: entry.impressions,
+      previousImpressions,
+      position: entry.impressions ? round1(entry.weighted / entry.impressions) : 0
+    };
+    const isNew = !old && previousComplete && entry.impressions >= 50;
+    const spiked = previousImpressions > 0 && entry.impressions >= 75 && entry.impressions >= 3 * previousImpressions;
+    if (isNew || spiked) breakouts.push({ ...item, kind: isNew ? "new" : "spike" });
+    if (wordCount(entry.query) >= 5 && entry.impressions >= 20) fanOut.push(item);
+  }
+  return {
+    breakouts: topBy(breakouts, (item) => item.impressions),
+    fanOut: topBy(fanOut, (item) => item.impressions)
+  };
+}
+
+/** @param {ReturnType<typeof queryPageRows>} rows a 90-day window, so short Google tests do not look like conflicts
+ */
+export function cannibalization(rows) {
+  const groups = [];
+  for (const entry of byQuery(rows).values()) {
+    if (entry.impressions < 100 || entry.pages.length < 2) continue;
+    const owned = entry.pages.some(
+      (page) => page.position > 0 && page.position <= 2.5 && entry.clicks > 0 && page.clicks >= 0.85 * entry.clicks
+    );
+    if (owned) continue;
+    const position = entry.weighted / entry.impressions;
+    if (position < 4) continue;
+    const competing = entry.pages.filter((page) => page.impressions >= 0.15 * entry.impressions);
+    if (competing.length < 2) continue;
+    groups.push({
+      query: entry.query,
+      impressions: entry.impressions,
+      clicks: entry.clicks,
+      position: round1(position),
+      pages: topBy(competing, (page) => page.impressions, 5).map((page) => ({
+        url: page.page,
+        impressions: page.impressions,
+        clicks: page.clicks,
+        position: round1(page.position),
+        share: page.impressions / entry.impressions
+      }))
+    });
+  }
+  return topBy(groups, (group) => group.impressions, 10);
+}
+
+/** @param {{ keys?: unknown[], impressions?: unknown }[]} currentPages
+ * @param {typeof currentPages} previousPages
+ * @param {string} host
+ */
+export function vanishedPages(currentPages = [], previousPages = [], host = "", { minImpressions = 50 } = {}) {
+  const wanted = hostKey(host);
+  const now = new Set();
+  for (const row of currentPages || []) {
+    if (metric(row?.impressions) > 0) now.add(pageKey(row?.keys?.[0]));
+  }
+  /** @type {Map<string, { url: string, previousImpressions: number, previousClicks: number }>} */
+  const lost = new Map();
+  for (const row of previousPages || []) {
+    const url = String(row?.keys?.[0] || "");
+    const key = pageKey(url);
+    if (!key || now.has(key) || hostKey(hostOf(url)) !== wanted) continue;
+    const page = lost.get(key) || { url, previousImpressions: 0, previousClicks: 0 };
+    page.previousImpressions += metric(row.impressions);
+    page.previousClicks += metric(/** @type {any} */ (row).clicks);
+    lost.set(key, page);
+  }
+  return topBy(
+    [...lost.values()].filter((page) => page.previousImpressions >= minImpressions),
+    (page) => page.previousImpressions
+  );
+}
+
+/** @param {string} siteUrl
+ * @param {string} url
+ */
+export function inPropertyScope(siteUrl, url) {
+  const site = String(siteUrl || "");
+  if (!pageKey(url)) return false;
+  if (site.startsWith("sc-domain:")) {
+    const domain = hostKey(site.slice("sc-domain:".length));
+    const host = hostKey(hostOf(url));
+    return Boolean(domain) && (host === domain || host.endsWith(`.${domain}`));
+  }
+  return Boolean(site) && String(url).startsWith(site);
+}
+
+/** @param {{ siteUrl: string, targetUrl: string, vanished?: { url: string }[], ga4Pages?: { path?: string, keyEvents?: unknown }[], gscPages?: { keys?: unknown[], impressions?: unknown }[], host: string, limit?: number }} input
+ */
+export function inspectionCandidates(input) {
+  const limit = input.limit ?? INSPECTION_LIMIT;
+  const host = hostKey(input.host);
+  const seen = new Set();
+  const picked = [];
+  const add = (url) => {
+    const key = pageKey(url);
+    if (picked.length >= limit || !key || seen.has(key) || !inPropertyScope(input.siteUrl, url)) return;
+    seen.add(key);
+    picked.push(String(url));
+  };
+  add(input.targetUrl);
+  for (const page of input.vanished || []) add(page.url);
+  const scheme = String(input.siteUrl || "").startsWith("http://") ? "http" : "https";
+  const prefixHost = String(input.siteUrl || "").startsWith("http") ? hostOf(input.siteUrl) : host;
+  for (const page of [...(input.ga4Pages || [])]
+    .filter((page) => metric(page.keyEvents) > 0 && String(page.path || "").startsWith("/"))
+    .sort((a, b) => metric(b.keyEvents) - metric(a.keyEvents))) {
+    add(`${scheme}://${prefixHost}${page.path}`);
+  }
+  for (const row of [...(input.gscPages || [])].sort((a, b) => metric(b.impressions) - metric(a.impressions))) {
+    add(String(row?.keys?.[0] || ""));
+  }
+  return picked;
+}
+
+const FETCH_PROBLEMS = {
+  SOFT_404: "Google sees a soft 404",
+  BLOCKED_ROBOTS_TXT: "robots.txt blocks Googlebot",
+  NOT_FOUND: "returns 404",
+  ACCESS_DENIED: "returns 401",
+  ACCESS_FORBIDDEN: "returns 403",
+  BLOCKED_4XX: "returns a 4xx error",
+  SERVER_ERROR: "returns a 5xx error",
+  REDIRECT_ERROR: "has a redirect error",
+  INTERNAL_CRAWL_ERROR: "Google hit an internal crawl error",
+  INVALID_URL: "has an invalid URL"
+};
+
+/** @param {string} url
+ * @param {any} result the `inspectionResult` object
+ */
+export function classifyInspection(url, result) {
+  const status = result?.indexStatusResult || {};
+  const verdict = String(status.verdict || "VERDICT_UNSPECIFIED");
+  const problems = [];
+  if (status.robotsTxtState === "DISALLOWED") problems.push("robots.txt blocks Googlebot");
+  if (status.indexingState === "BLOCKED_BY_META_TAG") problems.push("a noindex meta tag blocks indexing");
+  if (status.indexingState === "BLOCKED_BY_HTTP_HEADER")
+    problems.push("an X-Robots-Tag noindex header blocks indexing");
+  const fetchProblem = FETCH_PROBLEMS[String(status.pageFetchState || "")];
+  if (fetchProblem && !problems.includes(fetchProblem)) problems.push(fetchProblem);
+  const userCanonical = String(status.userCanonical || "");
+  const googleCanonical = String(status.googleCanonical || "");
+  const canonicalMismatch = Boolean(
+    userCanonical && googleCanonical && pageKey(userCanonical) !== pageKey(googleCanonical)
+  );
+  if (canonicalMismatch) problems.push("Google picked a different canonical than the page declares");
+  const indexed = verdict === "PASS";
+  if (!indexed && !problems.length && status.coverageState) problems.push(String(status.coverageState));
+  return {
+    url,
+    indexed,
+    verdict,
+    coverageState: String(status.coverageState || ""),
+    lastCrawlTime: String(status.lastCrawlTime || ""),
+    googleCanonical,
+    userCanonical,
+    problems
+  };
+}
+
+/** @param {any[]} sitemaps the `sitemap` array from the Sitemaps API
+ * @param {number} now
+ */
+export function sitemapProblems(sitemaps = [], now = Date.now()) {
+  const list = Array.isArray(sitemaps) ? sitemaps : [];
+  if (!list.length) return [{ path: "", problem: "No sitemap is submitted in Search Console" }];
+  const problems = [];
+  for (const sitemap of list) {
+    const path = String(sitemap?.path || "");
+    const errors = metric(sitemap?.errors);
+    const warnings = metric(sitemap?.warnings);
+    const downloaded = Date.parse(String(sitemap?.lastDownloaded || ""));
+    if (errors) problems.push({ path, problem: `${errors} ${errors === 1 ? "error" : "errors"}` });
+    if (warnings) problems.push({ path, problem: `${warnings} ${warnings === 1 ? "warning" : "warnings"}` });
+    if (sitemap?.isPending) problems.push({ path, problem: "Google has not processed it yet" });
+    else if (Number.isFinite(downloaded) && now - downloaded > STALE_SITEMAP_DAYS * DAY_MS) {
+      problems.push({ path, problem: `last read by Google ${Math.floor((now - downloaded) / DAY_MS)} days ago` });
+    }
+  }
+  return problems;
+}
+
+/** @param {{
+ *   host: string,
+ *   range?: { startDate: string, endDate: string } | null,
+ *   queries?: any[], previousQueries?: any[], longQueries?: any[],
+ *   gscPages?: any[], gscPagesPrevious?: any[],
+ *   inspections?: { url: string, result: any }[] | null,
+ *   sitemaps?: any[] | null,
+ *   now?: number
+ */
+export function buildSearchOpportunities(input) {
+  const host = input.host;
+  const brand = brandToken(host);
+  const current = queryPageRows(input.queries || [], host);
+  const previous = queryPageRows(input.previousQueries || [], host);
+  const long = queryPageRows(input.longQueries || [], host);
+  const totalImpressions = current.reduce((sum, row) => sum + row.impressions, 0);
+  const small = totalImpressions < SMALL_SITE_IMPRESSIONS;
+  const { breakouts, fanOut } = breakoutQueries(current, previous, {
+    previousComplete: (input.previousQueries || []).length < SEARCH_CONSOLE_ROW_LIMIT
+  });
+  const inspected = (input.inspections || []).map((entry) => classifyInspection(entry.url, entry.result));
+  const report = {
+    status: "ready",
+    range: input.range || null,
+    brand,
+    thresholds: { strikingMinImpressions: small ? 30 : 100, ctrMinImpressions: 200 },
+    truncated: (input.queries || []).length >= SEARCH_CONSOLE_ROW_LIMIT,
+    strikingDistance: strikingDistancePages(current, { brand, minImpressions: small ? 30 : 100 }),
+    ctrLeaks: ctrLeaks(current, { brand }),
+    breakouts,
+    fanOut,
+    cannibalization: cannibalization(long.length ? long : current),
+    vanishedPages: vanishedPages(input.gscPages, input.gscPagesPrevious, host),
+    index: {
+      inspected: inspected.length,
+      notIndexed: inspected.filter((entry) => !entry.indexed || entry.problems.length),
+      checked: input.inspections != null
+    },
+    sitemaps: input.sitemaps == null ? null : sitemapProblems(input.sitemaps, input.now ?? Date.now()),
+    unseenCrawledPages: /** @type {string[]} */ ([])
+  };
+  const empty = !current.length && !report.vanishedPages.length && !inspected.length && !(report.sitemaps || []).length;
+  return { ...report, status: empty ? "empty" : "ready" };
+}
+
+/** @param {{ url?: string, finalUrl?: string, status?: number, isHtml?: boolean, headers?: Record<string, string>, rendered?: { robots?: string }, static?: { robots?: string } }[]} pages
+ * @param {Set<string> | null | undefined} seenKeys pageKey() of every page with impressions
+ */
+export function unseenCrawledPages(pages = [], seenKeys = null) {
+  if (!seenKeys?.size) return [];
+  const unseen = new Map();
+  for (const page of pages || []) {
+    const url = String(page?.finalUrl || page?.url || "");
+    const code = Number(page?.status ?? 200);
+    const robots = [page?.rendered?.robots, page?.static?.robots, page?.headers?.["x-robots-tag"]].join(" ");
+    const key = pageKey(url);
+    if (!key || page?.isHtml === false || code < 200 || code >= 300 || /noindex/i.test(robots)) continue;
+    if (seenKeys.has(key) || unseen.has(key)) continue;
+    unseen.set(key, url);
+  }
+  return [...unseen.values()].slice(0, LIST_LIMIT);
+}
+
+const pct = (value) => `${Math.round(value * 1000) / 10}%`;
+const count = (value) => new Intl.NumberFormat("en-US").format(Math.round(value || 0));
+const path = (url) => {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return String(url || "");
+  }
+};
+
+/** @param {ReturnType<typeof buildSearchOpportunities> | null | undefined} report */
+export function searchOpportunityRepairs(report) {
+  if (report?.status !== "ready") return [];
+  const items = [];
+  const add = (item) =>
+    items.push({
+      priority: items.length + 1,
+      confidence: "needs-review",
+      estimatedEffort: "30-90 min",
+      workType: "content",
+      source: "search-console-opportunities",
+      acceptance: "Rerun the audit in two to four weeks and check Search Console shows the change.",
+      ...item,
+      pageUrl: item.affectedPages?.[0]?.url || "",
+      pageLabel: item.affectedPages?.[0] ? path(item.affectedPages[0].url) : ""
+    });
+  const blocked = report.index.notIndexed.filter((entry) => entry.problems.length);
+  if (blocked.length) {
+    const lead = blocked[0];
+    add({
+      issueId: "search-console-index-blockers",
+      severity: blocked.some((entry) => /robots|noindex|404|5xx/.test(entry.problems.join(" ")))
+        ? "critical"
+        : "warning",
+      title: "Google reports indexing problems on pages that matter",
+      affectedPages: blocked.map((entry) => ({ url: entry.url })),
+      proof: `Search Console URL Inspection found ${blocked.length} of ${report.index.inspected} checked ${blocked.length === 1 ? "page" : "pages"} with a problem, led by ${path(lead.url)}: ${lead.problems.join("; ")}.`,
+      fix: "Remove stray noindex tags or headers and robots.txt blocks, fix 4xx/5xx and redirect errors, and make the declared canonical the URL you want indexed. Then request indexing in Search Console.",
+      acceptance: "URL Inspection shows each page as indexed with the canonical you declared.",
+      workType: "technical"
+    });
+  }
+  if (report.vanishedPages.length) {
+    const lead = report.vanishedPages[0];
+    add({
+      issueId: "search-console-vanished-pages",
+      severity: "warning",
+      title: "Pages stopped appearing in Google search",
+      affectedPages: report.vanishedPages.map((page) => ({ url: page.url })),
+      proof: `${report.vanishedPages.length} ${report.vanishedPages.length === 1 ? "page" : "pages"} had impressions in the previous 28 days and none now, led by ${path(lead.url)} with ${count(lead.previousImpressions)} impressions before.`,
+      fix: "Check each page still loads with a 200, is not noindexed or redirected by mistake, is in the sitemap and is linked from your site. Restore or 301 redirect pages you removed.",
+      acceptance: "Fresh Search Console data shows impressions for these pages again, or they redirect on purpose.",
+      workType: "technical"
+    });
+  }
+  if ((report.sitemaps || []).length) {
+    const lead = report.sitemaps[0];
+    add({
+      issueId: "search-console-sitemaps",
+      severity: "warning",
+      title: "Search Console reports sitemap problems",
+      affectedPages: [],
+      proof: `${report.sitemaps.length} sitemap ${report.sitemaps.length === 1 ? "problem" : "problems"}, led by ${lead.path || "your site"}: ${lead.problem}.`,
+      fix: "Submit a sitemap that lists only live, indexable, canonical URLs, fix the errors Search Console lists, and resubmit it.",
+      acceptance: "Search Console lists the sitemap with no errors and a recent read date.",
+      workType: "technical"
+    });
+  }
+  if (report.ctrLeaks.length) {
+    const lead = report.ctrLeaks[0];
+    const missed = report.ctrLeaks.reduce((sum, leak) => sum + leak.missedClicks, 0);
+    add({
+      issueId: "search-console-ctr-leaks",
+      severity: "warning",
+      title: "Top-8 results get fewer clicks than their position should",
+      affectedPages: report.ctrLeaks.map((leak) => ({ url: leak.url })),
+      proof: `${report.ctrLeaks.length} non-brand searches rank in the top 8 below the expected click rate, about ${count(missed)} clicks a month short. Biggest: "${lead.query}" on ${path(lead.url)} at position ${lead.position} gets ${pct(lead.ctr)} against ${pct(lead.expectedCtr)} expected.`,
+      fix: "Rewrite the title (40 to 55 characters, main search phrase near the front) and the meta description (135 to 155 characters) so the snippet answers the search. Check whether ads or an AI Overview push the result down first.",
+      acceptance:
+        "Fresh Search Console data shows these searches at or above the expected click rate for their position.",
+      estimatedEffort: "15-45 min"
+    });
+  }
+  if (report.cannibalization.length) {
+    const lead = report.cannibalization[0];
+    add({
+      issueId: "search-console-cannibalization",
+      severity: "warning",
+      title: "Several of your pages split the same search",
+      affectedPages: report.cannibalization.flatMap((group) => group.pages.map((page) => ({ url: page.url }))),
+      proof: `${report.cannibalization.length} searches have two or more of your pages each taking at least 15% of impressions at an average position of 4 or worse, led by "${lead.query}" across ${lead.pages.map((page) => path(page.url)).join(", ")}.`,
+      fix: "Pick one page per search. Merge overlapping pages with a single 301, fix canonicals and URL variants, or retitle the pages so each targets a clearly different search.",
+      acceptance: "Fresh Search Console data shows one main page for each of these searches.",
+      estimatedEffort: "45-120 min"
+    });
+  }
+  if (report.strikingDistance.length) {
+    const lead = report.strikingDistance[0];
+    add({
+      issueId: "search-console-striking-distance",
+      severity: "notice",
+      title: "Pages ranking 5 to 20 are close to page-one clicks",
+      affectedPages: report.strikingDistance.map((page) => ({ url: page.url })),
+      proof: `${report.strikingDistance.length} pages hold non-brand searches at positions 5 to 20, led by ${path(lead.url)} with ${count(lead.impressions)} impressions (top search: "${lead.queries[0]?.query}" at position ${lead.queries[0]?.position}).`,
+      fix: "Compare each page with the current top 3 results: match the title, H1 and opening to the search, add the sections or tables it misses, and link to it from related pages.",
+      acceptance: "Fresh Search Console data shows these searches in the top 5 or getting clearly more clicks."
+    });
+  }
+  if (report.breakouts.length || report.fanOut.length) {
+    const lead = report.breakouts[0] || report.fanOut[0];
+    add({
+      issueId: "search-console-breakouts",
+      severity: "notice",
+      title: "New and long questions are finding pages not written for them",
+      affectedPages: [...report.breakouts, ...report.fanOut].map((item) => ({ url: item.url })),
+      proof: `${report.breakouts.length} searches are new or tripled versus the previous 28 days and ${report.fanOut.length} are long natural-language questions, led by "${lead.query}" (${count(lead.impressions)} impressions on ${path(lead.url)}).`,
+      fix: "If the page already covers the question, tighten its headings around it. If the answer is buried, add a question heading and a direct answer or comparison table. If the wrong page ranks, give the question its own page.",
+      acceptance:
+        "Fresh Search Console data shows these searches landing on a page that answers them, with more clicks."
+    });
+  }
+  if (report.unseenCrawledPages.length) {
+    add({
+      issueId: "search-console-unseen-pages",
+      severity: "notice",
+      title: "Crawled pages get no Google impressions at all",
+      affectedPages: report.unseenCrawledPages.map((url) => ({ url })),
+      proof: `${report.unseenCrawledPages.length} pages this audit loaded had zero Search Console impressions in 28 days, including ${path(report.unseenCrawledPages[0])}.`,
+      fix: "Inspect each URL in Search Console. If it is not indexed, link to it from indexed pages, add it to the sitemap and make it substantial enough to be worth indexing. If it should not rank, noindex it.",
+      acceptance: "The pages show impressions in Search Console, or are deliberately noindexed.",
+      workType: "technical"
+    });
+  }
+  return items;
+}
+
+/** @param {ReturnType<typeof buildSearchOpportunities> | null | undefined} report */
+export function searchOpportunityBriefLines(report) {
+  if (report?.status !== "ready") return [];
+  const lines = ["## Search Console opportunities", ""];
+  const section = (title, rows) => {
+    if (!rows.length) return;
+    lines.push(`### ${title}`, "", ...rows, "");
+  };
+  section(
+    "Striking distance (positions 5 to 20)",
+    report.strikingDistance.map(
+      (page) =>
+        `- ${page.url}: ${count(page.impressions)} impressions; ${page.queries.map((query) => `"${query.query}" #${query.position}`).join(", ")}`
+    )
+  );
+  section(
+    "CTR leaks (below the expected click rate for the position)",
+    report.ctrLeaks.map(
+      (leak) =>
+        `- "${leak.query}" on ${leak.url}: position ${leak.position}, CTR ${pct(leak.ctr)} vs ${pct(leak.expectedCtr)}, about ${count(leak.missedClicks)} clicks missed`
+    )
+  );
+  section(
+    "Cannibalization (90 days)",
+    report.cannibalization.map(
+      (group) => `- "${group.query}": ${group.pages.map((page) => `${page.url} (${pct(page.share)})`).join(", ")}`
+    )
+  );
+  section(
+    "Breakout searches",
+    report.breakouts.map(
+      (item) =>
+        `- "${item.query}" (${item.kind}): ${count(item.previousImpressions)} -> ${count(item.impressions)} impressions on ${item.url}`
+    )
+  );
+  section(
+    "Long fan-out questions",
+    report.fanOut.map((item) => `- "${item.query}": ${count(item.impressions)} impressions on ${item.url}`)
+  );
+  section(
+    "Pages that vanished from search",
+    report.vanishedPages.map((page) => `- ${page.url}: ${count(page.previousImpressions)} impressions before, none now`)
+  );
+  section(
+    "URL Inspection",
+    report.index.notIndexed.map((entry) => `- ${entry.url}: ${entry.problems.join("; ") || entry.verdict}`)
+  );
+  section(
+    "Sitemaps",
+    (report.sitemaps || []).map((item) => `- ${item.path || "Search Console"}: ${item.problem}`)
+  );
+  section(
+    "Crawled pages with no impressions",
+    report.unseenCrawledPages.map((url) => `- ${url}`)
+  );
+  lines.push("Analyses adapted from the google-search-console skill in github.com/Illyism/seo-skills (MIT).", "");
+  return lines;
+}

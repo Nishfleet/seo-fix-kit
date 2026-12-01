@@ -8,6 +8,19 @@ weekly scheduled ones) pulls, for the audited host:
 - GA4: organic-search landing pages (`sessionDefaultChannelGroup = Organic Search`)
   with sessions, key events and revenue, filtered to the audited host.
 
+- Search Console opportunity reports (`shared/search-opportunities.js`, adapted
+  from the MIT google-search-console skill in github.com/Illyism/seo-skills):
+  striking-distance pages (non-brand, positions 5 to 20), CTR leaks against
+  position floors (top 8, 200+ impressions), breakout and 5+ word fan-out
+  queries versus the previous 28 days, cannibalization over 90 days, pages that
+  lost all impressions, crawled pages with no impressions, sitemap problems, and
+  live URL Inspection on up to 15 priority pages (audited URL, vanished pages,
+  converting pages, top pages). Google's URL Inspection quota is 2,000 a day
+  per property, so a weekly audit uses under 1%. Each finding becomes a repair
+  item and a brief section. When keyword rows come from Search Console, these
+  replace the keyword audit's coarser low-CTR, page-two and cannibalization
+  repairs; pasted CSV rows keep them.
+
 The repair plan is then ordered by severity, then by key events, revenue, clicks
 and impressions on the pages each fix touches (`shared/search-data.js`). Pasted
 CSV rows still work and win over Search Console rows for the keyword checks.
