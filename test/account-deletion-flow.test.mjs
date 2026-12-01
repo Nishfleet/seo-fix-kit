@@ -1457,7 +1457,7 @@ const LIVE_CHECKOUTS = {
       created_at: NOW,
       updated_at: NOW
     }),
-  "a Proof Monitoring checkout opened an hour ago": (db) =>
+  "a Pro checkout opened an hour ago": (db) =>
     db.insert("monitoring_checkout_sessions", {
       owner_email: TARGET,
       target_host: "leaver.example",
@@ -1475,7 +1475,7 @@ const LIVE_CHECKOUTS = {
       checkout_created_at: isoHoursAgo(1),
       updated_at: isoHoursAgo(1)
     }),
-  "a Proof Monitoring checkout being opened right now": (db) =>
+  "a Pro checkout being opened right now": (db) =>
     db.insert("monitoring_checkout_sessions", {
       owner_email: TARGET,
       lock_until: new Date(Date.now() + 30_000).toISOString(),

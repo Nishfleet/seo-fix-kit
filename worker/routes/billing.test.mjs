@@ -1372,7 +1372,7 @@ test("billing summary keeps empty Fix Pack state unchanged", async () => {
   });
 });
 
-test("Proof Monitoring checkout creates Dodo subscription checkout for verified owner", async () => {
+test("Pro checkout creates Dodo subscription checkout for verified owner", async () => {
   const env = await fakeBillingEnv();
   const dodoRequests = [];
   const originalFetch = globalThis.fetch;
@@ -1425,7 +1425,7 @@ test("Proof Monitoring checkout creates Dodo subscription checkout for verified 
   assert.equal(dodoRequests[0].body.metadata.audit_schedule_id, "schedule-1");
 });
 
-test("Proof Monitoring checkout fails closed when subscription product is not configured", async () => {
+test("Pro checkout fails closed when subscription product is not configured", async () => {
   const env = await fakeBillingEnv();
   delete env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID;
   const dodoRequests = [];
@@ -1464,7 +1464,7 @@ test("Proof Monitoring checkout fails closed when subscription product is not co
   assert.equal(dodoRequests.length, 0);
 });
 
-test("Proof Monitoring checkout fails closed without an eligible verified site or monitor", async () => {
+test("Pro checkout fails closed without an eligible verified site or monitor", async () => {
   for (const setup of [
     {
       label: "no eligible sites",
@@ -1520,7 +1520,7 @@ test("Proof Monitoring checkout fails closed without an eligible verified site o
   }
 });
 
-test("Proof Monitoring checkout fails closed when entitlement schema is unavailable", async () => {
+test("Pro checkout fails closed when entitlement schema is unavailable", async () => {
   const env = await fakeBillingEnv();
   env.missingEntitlementSchema = true;
   const dodoRequests = [];
@@ -1559,7 +1559,7 @@ test("Proof Monitoring checkout fails closed when entitlement schema is unavaila
   assert.equal(dodoRequests.length, 0);
 });
 
-test("Proof Monitoring checkout rejects unsafe provider checkout URLs", async () => {
+test("Pro checkout rejects unsafe provider checkout URLs", async () => {
   const env = await fakeBillingEnv();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
@@ -2429,7 +2429,7 @@ test("Dodo payment webhook rejects Repair Sprint when approved proposals no long
   assert.equal(rejectedEvent.reason, "repair_sprint_approval_missing");
 });
 
-test("Dodo subscription webhook activates Proof Monitoring entitlement", async () => {
+test("Dodo subscription webhook activates Pro entitlement", async () => {
   const env = await fakeBillingEnv();
   const subscription = extractDodoSubscription(
     subscriptionEventData({
@@ -2480,7 +2480,7 @@ test("signed Dodo subscription webhook activates once and dedupes replay", async
   assert.equal(env.entitlements.length, 1);
 });
 
-test("Dodo subscription webhook revokes Proof Monitoring entitlement on cancellation", async () => {
+test("Dodo subscription webhook revokes Pro entitlement on cancellation", async () => {
   const env = await fakeBillingEnv();
   const active = extractDodoSubscription(subscriptionEventData({ id: "sub-cancel-1", status: "active" }));
   await processDodoSubscriptionWebhook(env, "subscription.active", active, "wh_sub_cancel_active");
@@ -2496,7 +2496,7 @@ test("Dodo subscription webhook revokes Proof Monitoring entitlement on cancella
   assert.equal(env.entitlementEvents.at(-1).event, "subscription_inactive");
 });
 
-test("signed Dodo subscription.paused webhook revokes Proof Monitoring entitlement", async () => {
+test("signed Dodo subscription.paused webhook revokes Pro entitlement", async () => {
   const env = await fakeBillingEnv();
   const active = extractDodoSubscription(subscriptionEventData({ id: "sub-paused-1", status: "active" }));
   await processDodoSubscriptionWebhook(env, "subscription.active", active, "wh_paused_active");
@@ -2785,7 +2785,7 @@ test("Dodo subscription webhook refuses entitlement mutation without a subscript
   assert.equal(env.entitlements.length, 0);
 });
 
-test("billing summary exposes Proof Monitoring checkout and entitlement state", async () => {
+test("billing summary exposes Pro checkout and entitlement state", async () => {
   const env = await fakeBillingEnv();
 
   await withDodoPricing(async () => {

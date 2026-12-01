@@ -27,7 +27,7 @@ SEO Fix Kit is a private-beta, self-serve SEO audit and paid Fix Pack workflow.
 - [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
 - [${origin}/demo](https://seofixkit.com/demo): Public sample report showing rendered-vs-static false-positive guards and repair briefs.
 - [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No live AI-engine sampling, no citation monitoring, no ranking guarantees.
-- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Proof Monitoring and Agency Workspace plans when they are on sale. Dodo checkout is the price source of truth.
+- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans when they are on sale. Dodo checkout is the price source of truth.
 - [${origin}/proof](https://seofixkit.com/proof): Before/after repair proof receipt from a completed beta repair. Published with consent.
 - [${origin}/small-business-seo-audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
 - [${origin}/rendered-vs-static-seo-audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
@@ -66,7 +66,7 @@ Live product claims:
 - Reports include SEO/GEO readiness checks for crawlable answer content, entity clarity, useful schema, internal context, and optional llms.txt boundaries.
 - Dodo is the source of truth for visible Fix Pack pricing and checkout.
 - Paid Fix Pack fulfillment includes a downloadable fix-files bundle (fix checklist, tracker CSV, per-page code, sitemap.xml, robots.txt changes, llms.txt, broken-link list, AI prompt), owner-approved repair proposals, status, delivery notes, and one rerun after fixes.
-- Proof Monitoring checkout is config-gated behind the Dodo subscription product and webhook entitlement sync; access activates from subscription webhooks, not redirects.
+- Pro checkout is config-gated behind the Dodo subscription product and webhook entitlement sync; access activates from subscription webhooks, not redirects.
 - Repair Sprint checkout is config-gated behind the Dodo one-time product and opens only from approved executable proposal queues.
 - Agency Workspace features run under beta limits; paid Agency Workspace checkout is not live yet.
 
@@ -96,7 +96,7 @@ Current product boundary:
 - Does not provide live keyword volume providers, traffic estimates, or continuous rank tracking yet.
 - Does not provide live AI-engine visibility tracking, AI citation monitoring, or answer-engine sampling. AI Answer Readiness is site-proof only.
 - Does not auto-publish growth content, create CMS drafts, open pull requests, or promise rankings/traffic from growth briefs.
-- Does not claim paid Proof Monitoring is active unless Dodo subscription checkout and webhook entitlement sync are configured.
+- Does not claim paid Pro is active unless Dodo subscription checkout and webhook entitlement sync are configured.
 - Does not claim Repair Sprint checkout is active unless the Dodo one-time product is configured and the report has approved executable proposals.
 - Does not sell live recurring repair agent or agency workspace subscriptions until entitlement billing is wired.
 - Does not claim llms.txt is required for Google Search or Google generative search surfaces.

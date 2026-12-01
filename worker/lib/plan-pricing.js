@@ -26,11 +26,11 @@ const PAID_PLANS = [
   {
     key: OFFER_KEYS.MONITORING,
     productId: dodoMonitoringProductId,
-    name: "Proof Monitoring",
+    name: "Pro",
     summary:
       "Every report you run, unlocked, with fix files for each one. For site owners who audit again after every change.",
     short: "Every report unlocked, with fix files for each one, for as long as you subscribe.",
-    cta: { label: "Choose Proof Monitoring", href: "/beta/billing" }
+    cta: { label: "Choose Pro", href: "/beta/billing" }
   },
   {
     key: OFFER_KEYS.AGENCY_WORKSPACE,

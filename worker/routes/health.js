@@ -185,7 +185,7 @@ async function getDeepHealth(_request, env = {}) {
       limits: [
         "Ready means required bindings, provider config, and D1 schema checks passed.",
         "Ready does not prove a real paid card transaction, Dodo paid webhook delivery, completed repair delivery, or final rerun proof.",
-        "Proof Monitoring checkout readiness is reported separately and only becomes paid-active after subscription webhook entitlement sync.",
+        "Pro checkout readiness is reported separately and only becomes paid-active after subscription webhook entitlement sync.",
         "Repair Sprint checkout readiness is reported separately and still requires approved executable proposals before checkout can start.",
         "Agency workspace, large crawl, and offer entitlement checks are storage/config readiness checks, not paid offer activation claims."
       ],

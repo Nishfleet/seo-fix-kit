@@ -4,7 +4,7 @@ function monitoringCheckoutDisabled({ checkoutReady = false, status = "idle", ha
   return status === "submitting" || !checkoutReady || !hasEligibleSite;
 }
 
-function monitoringCheckoutOutcome(payload = {}, { offerName = "Proof Monitoring" } = {}) {
+function monitoringCheckoutOutcome(payload = {}, { offerName = "Pro" } = {}) {
   const checkoutUrl = safeDodoCheckoutUrl(payload.checkoutUrl || "");
   if (checkoutUrl) {
     return {
@@ -35,7 +35,7 @@ function monitoringCheckoutOutcome(payload = {}, { offerName = "Proof Monitoring
   };
 }
 
-function monitoringCheckoutErrorOutcome(error, { offerName = "Proof Monitoring" } = {}) {
+function monitoringCheckoutErrorOutcome(error, { offerName = "Pro" } = {}) {
   return {
     status: "error",
     message: error?.message || `${offerName} checkout is unavailable.`,
