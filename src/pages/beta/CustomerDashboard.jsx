@@ -11,6 +11,7 @@ import { hostKey, formatDate, formatShortDate, safeHostnameLabel } from "../../l
 import { queryKeys } from "../../lib/queries.js";
 import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
+import { GoogleDataCard } from "./GoogleDataCard.jsx";
 import { repairStatusLabel, statusLabel, auditJobDetail, auditScheduleDetail, uptimeDetail } from "../../lib/labels.js";
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
@@ -645,6 +646,7 @@ export function SitesPage({
           {monitoring.message || "Weekly checks are free for verified sites during the beta."}
         </p>
       </section>
+      <GoogleDataCard sites={sites} />
     </div>
   );
 }

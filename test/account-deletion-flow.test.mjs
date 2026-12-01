@@ -212,6 +212,19 @@ function seedEverything(world) {
     created_at: NOW,
     updated_at: NOW
   });
+  db.insert("google_connections", {
+    owner_email: e,
+    google_email: e,
+    refresh_token_enc: "v1.sealed.token",
+    created_at: NOW,
+    updated_at: NOW
+  });
+  db.insert("google_site_links", {
+    owner_email: e,
+    target_host: host,
+    gsc_site_url: `sc-domain:${host}`,
+    updated_at: NOW
+  });
   db.insert("audit_schedules", {
     id: "schedule-leaver",
     owner_email: e,

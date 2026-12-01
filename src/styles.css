@@ -5640,3 +5640,75 @@ a.app-table-row:hover {
 .report-layout .team-member-card {
   align-self: start;
 }
+
+.search-value {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-left: 8px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.search-performance-scroll {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.search-performance-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+
+.search-performance-table th,
+.search-performance-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px 8px 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.search-performance-table th:first-child {
+  max-width: 320px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.search-performance-table thead th {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.google-data-sites {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.google-data-site {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.google-data-site select {
+  max-width: 100%;
+}
+
+.google-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}

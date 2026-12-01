@@ -1,0 +1,201 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import StatusMessage from "../../StatusMessage.jsx";
+import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { hostKey } from "../../lib/format.js";
+import { queryKeys } from "../../lib/queries.js";
+import {
+  disconnectGoogle,
+  fetchGoogleProperties,
+  fetchGoogleStatus,
+  saveGoogleSiteLink,
+  startGoogleConnect
+} from "../../lib/requests.js";
+
+const OUTCOMES = {
+  connected: ["success", "Google is connected. Your next audit uses your Search Console and GA4 data."],
+  denied: ["error", "Google sign-in was cancelled, so nothing was connected."],
+  expired: ["error", "That Google sign-in took too long or was opened in another browser. Try again."],
+  "no-scopes": ["error", "Allow Search Console or Analytics access on Google’s screen, or nothing can be read."],
+  locked: ["error", "Connecting Google comes with a paid plan."],
+  error: ["error", "Google didn’t finish connecting. Try again."],
+  unavailable: ["error", "Google connections are not set up on this server yet."]
+};
+
+export function GoogleDataCard({ sites = [] }) {
+  const queryClient = useQueryClient();
+  const status = useQuery({ queryKey: queryKeys.google, queryFn: fetchGoogleStatus });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.google });
+  const connect = useMutation({ mutationFn: startGoogleConnect });
+  const disconnect = useMutation({ mutationFn: disconnectGoogle, onSuccess: refresh });
+  const [outcome] = useState(() => OUTCOMES[new URLSearchParams(window.location.search).get("google") || ""] || null);
+  const data = status.data;
+  if (status.isSuccess && !data.configured) return null;
+  const connection = data?.connection;
+  const verified = sites.filter((site) => site.status === "verified").map((site) => hostKey(site.host));
+  const hosts = [...new Set([...verified, ...(data?.siteLinks || []).map((link) => link.host)])];
+  const error = connect.error || disconnect.error;
+
+  return (
+    <section className="app-card" aria-labelledby="google-data-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="google-data-title">Search Console and GA4</h2>
+          <p className="app-card-subtle">
+            Connect Google once. Every audit then pulls your real queries, clicks and organic conversions, and puts the
+            fixes behind your best pages first. Read-only: SEO Fix Kit cannot change anything in your Google account.
+          </p>
+        </div>
+        {data && !data.eligible && (
+          <div className="app-card-actions">
+            <a className="app-button-secondary" href="/pricing#plans">
+              Unlock with a paid plan
+            </a>
+          </div>
+        )}
+        {data?.eligible && (!connection || connection.status !== "active") && (
+          <div className="app-card-actions">
+            <button className="app-button" disabled={connect.isPending} onClick={() => connect.mutate()} type="button">
+              {connect.isPending ? "Opening Google…" : connection ? "Reconnect Google" : "Connect Google"}
+            </button>
+          </div>
+        )}
+      </div>
+      {outcome && <StatusMessage tone={outcome[0]}>{outcome[1]}</StatusMessage>}
+      {status.isPending && <SkeletonRows rows={1} label="Loading your Google connection" />}
+      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {connection && (
+        <>
+          <p className="app-card-text">
+            {connection.status === "active" ? (
+              <Badge tone="good">Connected</Badge>
+            ) : (
+              <Badge tone="bad">Needs reconnecting</Badge>
+            )}{" "}
+            {connection.googleEmail || "Google account"} ·{" "}
+            {[connection.scopes.searchConsole && "Search Console", connection.scopes.analytics && "GA4"]
+              .filter(Boolean)
+              .join(" and ")}
+          </p>
+          {connection.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
+          {connection.status === "active" && hosts.length > 0 && (
+            <ul className="google-data-sites">
+              {hosts.map((host) => (
+                <GoogleSiteRow
+                  host={host}
+                  key={host}
+                  link={(data.siteLinks || []).find((item) => item.host === host)}
+                  onSaved={refresh}
+                />
+              ))}
+            </ul>
+          )}
+          {connection.status === "active" && !hosts.length && (
+            <p className="app-card-text">
+              Verify a site above and its matching properties are picked on its first audit.
+            </p>
+          )}
+          <div className="google-data-actions">
+            <button
+              className="text-button"
+              disabled={disconnect.isPending}
+              onClick={() => disconnect.mutate()}
+              type="button"
+            >
+              {disconnect.isPending ? "Disconnecting…" : "Disconnect and revoke access"}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function GoogleSiteRow({ host, link, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const properties = useQuery({
+    queryKey: queryKeys.googleProperties,
+    queryFn: fetchGoogleProperties,
+    enabled: editing,
+    staleTime: 5 * 60_000
+  });
+  const [choice, setChoice] = useState(null);
+  const save = useMutation({
+    mutationFn: saveGoogleSiteLink,
+    onSuccess: () => {
+      setEditing(false);
+      onSaved();
+    }
+  });
+  const current = choice || { gscSiteUrl: link?.gscSiteUrl || "", ga4PropertyId: link?.ga4PropertyId || "" };
+  const summary = link
+    ? [link.gscSiteUrl || "No Search Console property", link.ga4PropertyName || "No GA4 property"].join(" · ")
+    : "Matched automatically on the next audit";
+
+  return (
+    <li className="google-data-site">
+      <div className="site-row-title">
+        <h3>{host}</h3>
+        {link?.auto && <Badge>Auto-matched</Badge>}
+      </div>
+      {!editing && (
+        <p>
+          {summary}{" "}
+          <button className="text-button" onClick={() => setEditing(true)} type="button">
+            Change
+          </button>
+        </p>
+      )}
+      {editing && properties.isPending && <SkeletonRows rows={1} label="Loading your Google properties" />}
+      {editing && properties.isError && (
+        <LoadError message={properties.error.message} onRetry={() => properties.refetch()} />
+      )}
+      {editing && properties.isSuccess && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate({ host, ...current });
+          }}
+        >
+          <label htmlFor={`gsc-${host}`}>Search Console property</label>
+          <select
+            id={`gsc-${host}`}
+            onChange={(event) => setChoice({ ...current, gscSiteUrl: event.target.value })}
+            value={current.gscSiteUrl}
+          >
+            <option value="">None</option>
+            {properties.data.sites.map((site) => (
+              <option key={site.siteUrl} value={site.siteUrl}>
+                {site.siteUrl}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={`ga4-${host}`}>GA4 property</label>
+          <select
+            id={`ga4-${host}`}
+            onChange={(event) => setChoice({ ...current, ga4PropertyId: event.target.value })}
+            value={current.ga4PropertyId}
+          >
+            <option value="">None</option>
+            {properties.data.properties.map((property) => (
+              <option key={property.property} value={property.property}>
+                {property.displayName}
+                {property.hosts.length ? ` (${property.hosts.join(", ")})` : ""}
+              </option>
+            ))}
+          </select>
+          <StatusMessage tone="error">{save.error?.message}</StatusMessage>
+          <div className="google-data-actions">
+            <button className="app-button" disabled={save.isPending} type="submit">
+              {save.isPending ? "Saving…" : "Save"}
+            </button>
+            <button className="text-button" onClick={() => setEditing(false)} type="button">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}

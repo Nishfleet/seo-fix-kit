@@ -2,6 +2,7 @@ import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
 import { sendWorkerEmail, SUPPORT_EMAIL } from "./email.js";
+import { disconnectGoogle } from "./google.js";
 import { sha256Hex } from "./security.js";
 import { DELETED_ACCOUNT_PREFIX, cleanText, isoSecondsFromNow, normalizeEmail } from "./text.js";
 
@@ -272,6 +273,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM monitoring_checkout_sessions WHERE owner_email = ?`, e),
 
     run(`DELETE FROM site_claims WHERE owner_email = ?`, e),
+    run(`DELETE FROM google_site_links WHERE owner_email = ?`, e),
+    run(`DELETE FROM google_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM email_preferences WHERE owner_email = ?`, e),
     run(`DELETE FROM lifecycle_emails WHERE owner_email = ?`, e),
     run(`DELETE FROM access_events WHERE owner_email = ?`, e),
@@ -446,6 +449,10 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner", notify = 
     )
     .first();
   if (!Number(known?.count || 0)) return { ok: false, blockers: ["no_account"] };
+
+  await disconnectGoogle(env, ownerEmail).catch((error) =>
+    console.error("Google revoke on account deletion failed", error)
+  );
 
   const deletionId = crypto.randomUUID();
   const pseudonym = `${DELETED_ACCOUNT_PREFIX}${deletionId}`;

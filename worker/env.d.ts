@@ -17,6 +17,9 @@ interface EnvSecrets {
   DODO_SEOFIXKIT_API_KEY?: string;
   DODO_SEOFIXKIT_WEBHOOK_SECRET?: string;
   DODO_SEOFIXKIT_WEBHOOK_KEY?: string;
+  GOOGLE_OAUTH_CLIENT_ID?: string;
+  GOOGLE_OAUTH_CLIENT_SECRET?: string;
+  GOOGLE_TOKEN_KEY?: string;
 }
 
 interface Env extends EnvVars, EnvSecrets {

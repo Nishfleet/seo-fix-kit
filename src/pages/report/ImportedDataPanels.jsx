@@ -205,19 +205,21 @@ export function KeywordRankAuditPanel({ audit }) {
   const checks = audit.checks || {};
   const repairs = audit.repairOpportunities || [];
   const highestPriority = repairs[0];
+  const live = (audit.rows || []).some((row) => row.source === "search-console-api");
 
   return (
     <section className="keyword-rank-panel">
       <div className="section-heading">
-        <p className="beta-eyebrow">Keywords you imported</p>
+        <p className="beta-eyebrow">{live ? "Keywords from your Search Console" : "Keywords you imported"}</p>
         <h2>
           {summary.repairOpportunityCount
             ? `${summary.repairOpportunityCount} keyword ${summary.repairOpportunityCount === 1 ? "problem" : "problems"} to fix`
             : "No problems with your imported keywords"}
         </h2>
         <p>
-          Uses the Search Console or rank-tracker rows you pasted, checked against each landing page. This is not live
-          search volume or ongoing rank tracking.
+          {live
+            ? "Pulled from your connected Search Console for the last 28 days and checked against each landing page."
+            : "Uses the Search Console or rank-tracker rows you pasted, checked against each landing page. This is not live search volume or ongoing rank tracking."}
         </p>
       </div>
 
@@ -393,4 +395,71 @@ export function PlatformSeoAuditPanel({ audit }) {
       </div>
     </section>
   );
+}
+
+export function SearchPerformancePanel({ performance }) {
+  const totals = performance.totals || {};
+  const pages = (performance.pages || []).slice(0, 8);
+  const analytics = performance.sources?.analytics;
+  const money = (value) =>
+    performance.currencyCode
+      ? new Intl.NumberFormat("en-US", { style: "currency", currency: performance.currencyCode }).format(value || 0)
+      : formatCount(value || 0);
+  const change = totals.previousClicks ? (totals.clicks - totals.previousClicks) / totals.previousClicks : null;
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="search-performance-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Search Console{analytics ? " and GA4" : ""}</p>
+        <h2 id="search-performance-title">The fixes are ordered by the traffic and conversions behind them</h2>
+        <p>
+          Last {performance.windowDays} days
+          {performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}, from{" "}
+          {[performance.sources?.searchConsole, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a
+          fix on a page that converts comes before a fix on a page nobody visits.
+        </p>
+      </div>
+      <div className="keyword-rank-metrics" aria-label="Search performance summary">
+        <Metric label="Clicks" value={formatCount(totals.clicks)} />
+        <Metric
+          label="vs previous period"
+          value={change === null ? "–" : `${change >= 0 ? "+" : ""}${Math.round(change * 100)}%`}
+          tone={change === null ? undefined : change >= 0 ? "good" : "bad"}
+        />
+        <Metric label="Impressions" value={formatCount(totals.impressions)} />
+        {analytics && <Metric label="Organic sessions" value={formatCount(totals.sessions)} />}
+        {analytics && <Metric label="Key events" value={formatCount(totals.keyEvents)} />}
+        {analytics && totals.revenue > 0 && <Metric label="Revenue" value={money(totals.revenue)} />}
+      </div>
+      <div className="search-performance-scroll">
+        <table className="search-performance-table">
+          <thead>
+            <tr>
+              <th scope="col">Page</th>
+              <th scope="col">Clicks</th>
+              <th scope="col">Position</th>
+              {analytics && <th scope="col">Key events</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {pages.map((page) => (
+              <tr key={page.url}>
+                <th scope="row">{safePath(page.url)}</th>
+                <td>{formatCount(page.clicks)}</td>
+                <td>{page.position ? formatPosition(page.position) : "–"}</td>
+                {analytics && <td>{formatCount(page.keyEvents)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function safePath(url) {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return url;
+  }
 }

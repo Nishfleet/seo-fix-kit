@@ -37,6 +37,7 @@ import {
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
+import { searchDataForAudit } from "../lib/google.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -870,15 +871,19 @@ async function processAuditJob(env, jobId, context = {}) {
     if (await resolvesToPrivateAddress(new URL(row.target_url).hostname)) {
       throw new Error("This URL points at a private or internal address and cannot be audited.");
     }
+    const importedKeywordRows = parseJson(row.keyword_rows_json, []);
+    const searchData = await searchDataForAudit(env, row);
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       maxPages: clampPageLimit(row.max_pages || 10),
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls: parseJson(row.competitor_urls_json, []),
       backlinkRows: parseJson(row.backlink_rows_json, []),
       localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
-      keywordRows: parseJson(row.keyword_rows_json, []),
+      keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
+      searchPerformance: searchData.searchPerformance,
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
+    if (searchData.warnings.length && Array.isArray(report?.warnings)) report.warnings.push(...searchData.warnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
       .bind(jobId)
       .first();

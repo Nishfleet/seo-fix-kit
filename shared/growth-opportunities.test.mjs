@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { buildSearchPerformance } from "./search-data.js";
 import { buildGrowthOpportunities } from "./growth-opportunities.js";
 import { buildWhiteLabelReportHtml } from "./white-label-report.js";
 
@@ -167,4 +168,36 @@ test("white-label report renders growth briefs with draft-only guardrails", () =
     publicHtml,
     /Draft-only growth|proof-backed brief|They do not publish content|Draft a reviewed content brief/i
   );
+});
+
+test("connected Search Console and GA4 data puts the converting page and the leaky page first", () => {
+  const searchPerformance = buildSearchPerformance({
+    host: "example.com",
+    searchConsoleSite: "sc-domain:example.com",
+    analyticsProperty: { property: "properties/1", displayName: "Example" },
+    gscPages: [
+      { keys: ["https://example.com/pricing"], clicks: 90, impressions: 900 },
+      { keys: ["https://example.com/blog/a"], clicks: 400, impressions: 9000 }
+    ],
+    ga4Pages: [
+      { path: "/pricing", sessions: 80, keyEvents: 12 },
+      { path: "/blog/a", sessions: 380, keyEvents: 0 }
+    ]
+  });
+  const growth = buildGrowthOpportunities({
+    searchPerformance,
+    repairPlan: [
+      { title: "Missing meta description", severity: "warning", pageUrl: "https://www.example.com/pricing/" }
+    ]
+  });
+  assert.deepEqual(
+    growth.opportunities.map((item) => [item.id, item.pageUrl]),
+    [
+      ["growth-protect-converting-page", "https://example.com/pricing"],
+      ["growth-convert-organic-traffic", "https://example.com/blog/a"]
+    ]
+  );
+  assert.match(growth.opportunities[0].proof, /12 key events from 80 organic sessions .* "Missing meta description"/);
+  assert.equal(growth.summary.searchDataBacked, 2);
+  assert.equal(buildGrowthOpportunities({ repairPlan: [] }).status, "skipped");
 });

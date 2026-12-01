@@ -28,6 +28,14 @@ import {
 } from "./routes/badges.js";
 import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
 import {
+  deleteGoogleConnection,
+  finishGoogleConnect,
+  getGoogleProperties,
+  getGoogleStatus,
+  saveGoogleSiteLink,
+  startGoogleConnect
+} from "./routes/google.js";
+import {
   createAuditWidget,
   getAuditWidget,
   revokeAuditWidget,
@@ -259,6 +267,12 @@ app.post("/api/beta/logout", route(betaLogout));
 app.get("/api/sites", route(listSiteClaims));
 app.post("/api/sites/claim", route(createSiteClaim));
 app.post("/api/sites/verify", route(verifySiteClaim));
+app.get("/api/google", route(getGoogleStatus));
+app.post("/api/google/connect", route(startGoogleConnect));
+app.get("/api/google/callback", route(finishGoogleConnect));
+app.get("/api/google/properties", route(getGoogleProperties));
+app.put("/api/google/sites", route(saveGoogleSiteLink));
+app.delete("/api/google", route(deleteGoogleConnection));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
