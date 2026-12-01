@@ -155,7 +155,8 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
       if (!response?.ok) return false;
       const payload = await response.json();
       return (payload?.Answer || []).some(
-        (answer) => (answer?.type === 1 || answer?.type === 28) && isPrivateHostname(String(answer.data || ""))
+        (/** @type {{ type?: number, data?: unknown }} */ answer) =>
+          (answer?.type === 1 || answer?.type === 28) && isPrivateHostname(String(answer.data || ""))
       );
     } catch (error) {
       console.error("Private-address DNS lookup failed", error);
