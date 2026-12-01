@@ -44,8 +44,14 @@ export function scoreFindingKey(finding) {
  * @returns {number}
  */
 export function scoreFindings(findings) {
-  const { penalty } = scoreBreakdown(findings);
-  return Math.max(0, Math.min(100, Math.round(100 - penalty)));
+  return scoreFromPenalty(scoreBreakdown(findings).penalty);
+}
+
+/** @param {number} penalty
+ * @returns {number}
+ */
+export function scoreFromPenalty(penalty) {
+  return Math.max(0, Math.min(100, Math.round(100 - Number(penalty.toFixed(2)))));
 }
 
 /** @param {(ScoredFinding | null | undefined)[]} [findings]
@@ -98,7 +104,7 @@ const SEVERITY_PENALTIES = {
  * @param {keyof typeof SEVERITY_PENALTIES} severity
  * @returns {number}
  */
-function severityPenalty(count, severity) {
+export function severityPenalty(count, severity) {
   if (!count) return 0;
   const { first, repeat, cap } = SEVERITY_PENALTIES[severity];
   return Math.min(cap, first + (count - 1) * repeat);

@@ -145,7 +145,7 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
   if (!host) return true;
   if (parseIpv4(host) || host.includes(":")) return isPrivateHostname(host);
 
-  for (const type of ["A", "AAAA"]) {
+  const lookups = ["A", "AAAA"].map(async (type) => {
     try {
       const response = await fetcher(
         `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
@@ -153,16 +153,16 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
       );
       if (!response?.ok) return true;
       const payload = await response.json();
-      for (const answer of payload?.Answer || []) {
-        if (answer?.type !== 1 && answer?.type !== 28) continue;
-        if (isPrivateHostname(String(answer.data || ""))) return true;
-      }
+      return (payload?.Answer || []).some(
+        (/** @type {{ type?: number, data?: unknown }} */ answer) =>
+          (answer?.type === 1 || answer?.type === 28) && isPrivateHostname(String(answer.data || ""))
+      );
     } catch (error) {
       console.error("Private-address DNS lookup failed", error);
       return true;
     }
-  }
-  return false;
+  });
+  return (await Promise.all(lookups)).includes(true);
 }
 
 /** @param {unknown} [input]

@@ -25,6 +25,7 @@ function wrapPage(page) {
         ...options,
         waitUntil: WAIT_UNTIL_MAP[options.waitUntil] || options.waitUntil || "load"
       }),
+    waitForNetworkIdle: ({ timeout } = {}) => page.waitForLoadState("networkidle", { timeout }),
     route: (pattern, handler) => page.route(pattern, handler),
     evaluate: (pageFunction, ...args) => page.evaluate(pageFunction, ...args),
     close: () => page.close()
