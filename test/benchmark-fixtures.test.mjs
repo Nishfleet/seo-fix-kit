@@ -492,6 +492,7 @@ const FIXTURES = [
       /^Missing or weak title on/,
       /^Missing H1 on/,
       /^No rendered internal links on/,
+      /^Title and H1 name different topics on/,
       /^Robots.txt not found$/,
       /^Sitemap not found$/
     ],
@@ -598,8 +599,7 @@ const FIXTURES = [
       `${origin}/store`,
       `${origin}/sitemap.xml`
     ],
-    knownBug:
-      "expected failure today, known check bug (#407-#409, the 2026-11-12 free-check comparison): on the benchmark's second site any made-up address answered 200 and the check reported nothing, so a soft-404 address is indistinguishable from a real page"
+    knownBug: null
   },
   {
     name: "redirecting-internal-link",

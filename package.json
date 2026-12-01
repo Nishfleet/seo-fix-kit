@@ -47,7 +47,7 @@
     "test:fix-kit": "node --import ./test/cloudflare-workers-hooks.mjs --test test/fix-kit-flow.test.mjs",
     "test:audit-widget": "node --import ./test/cloudflare-workers-hooks.mjs --test test/audit-widget-flow.test.mjs",
     "test:activation-emails": "node --import ./test/cloudflare-workers-hooks.mjs --test test/activation-emails-flow.test.mjs",
-    "test:audit-engine": "node --test shared/audit-engine.test.mjs",
+    "test:audit-engine": "node --test shared/audit-engine.test.mjs shared/page-content-rules.test.mjs",
     "test:benchmark-fixtures": "node --test test/benchmark-fixtures.test.mjs",
     "test:offers": "node --test shared/offers.test.mjs",
     "test:account": "node --test worker/routes/account.test.mjs",
