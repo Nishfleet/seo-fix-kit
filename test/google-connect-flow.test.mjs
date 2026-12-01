@@ -441,7 +441,7 @@ test("imported CSV rows win over Search Console rows, and unpaid or other sites 
     });
     assert.equal(audit.seen[2].searchPerformance, null);
     assert.equal(
-      google.calls.filter((entry) => entry.url.host.endsWith("googleapis.com")).length,
+      google.calls.filter((entry) => entry.url.host !== "cloudflare-dns.com").length,
       0,
       "a refunded owner's audit makes no Google call"
     );
