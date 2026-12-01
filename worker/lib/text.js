@@ -10,6 +10,7 @@ import {
   reportIdSchema,
   uuidSchema
 } from "./validation.js";
+import { hostname as safeHostname } from "../../shared/url.js";
 
 function normalizeDnsTxt(value) {
   return String(value || "")
@@ -120,14 +121,6 @@ function cleanUrlText(input, maxLength) {
 function cleanIsoDateText(input) {
   const value = cleanText(input, 80);
   return value ? parsedOrEmpty(isoDateSchema, value) : "";
-}
-
-function safeHostname(value) {
-  try {
-    return new URL(value).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
 }
 
 function isSafeUuid(input) {

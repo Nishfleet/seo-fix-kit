@@ -1,6 +1,8 @@
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
+import { slug } from "./text.js";
+import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
@@ -9,22 +11,13 @@ function hasFinding(report, pattern) {
   return (report.findings || []).some((finding) => pattern.test(finding.title || ""));
 }
 
-function slug(value, fallback = "page") {
-  const cleaned = String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  return cleaned || fallback;
-}
-
 function pageSlug(url, origin) {
   try {
     const parsed = new URL(url);
     if (origin && parsed.origin === origin && parsed.pathname === "/" && !parsed.search) return "home";
-    return slug(`${parsed.pathname}${parsed.search}`, "home");
+    return slug(`${parsed.pathname}${parsed.search}`, "home", 60);
   } catch {
-    return slug(url);
+    return slug(url, "page", 60);
   }
 }
 
@@ -257,6 +250,12 @@ function readme(report, files, groups) {
       `- **code/** (${codeFiles.length} files): ready-to-paste code for each page (head tags and page elements), one file per page.`
     );
   }
+  const playbook = files.find((file) => file.path === GROWTH_PLAYBOOK_PATH);
+  if (playbook) {
+    lines.push(
+      `- **${GROWTH_PLAYBOOK_PATH}**: growth work after the fixes, written from this audit's pages and data: ${playbook.sections.join(", ")}.`
+    );
+  }
   lines.push(
     "",
     "## How to use it",
@@ -314,6 +313,8 @@ export function buildFixKitFiles(report = {}) {
   const pageRows = pagesCsvRows(report);
   if (pageRows.length) files.push({ path: "pages.csv", content: csv(pageRows) });
   files.push(...headSnippetFiles(report));
+  const playbook = buildGrowthPlaybook(report);
+  if (playbook) files.push(playbook);
   files.unshift({ path: "README.md", content: readme(report, files, groups) });
   return files;
 }
@@ -328,7 +329,9 @@ export function fixKitManifest(report = {}) {
     codeFiles,
     brokenLinks: brokenFile ? brokenFile.content.trim().split("\n").length - 1 : 0,
     sitemapPages: indexablePages(report).length,
-    files: files.filter((file) => !file.path.startsWith("code/")).map((file) => file.path)
+    files: files
+      .filter((file) => !file.path.startsWith("code/") && file.path !== GROWTH_PLAYBOOK_PATH)
+      .map((file) => file.path)
   };
 }
 
@@ -341,5 +344,5 @@ function reportHostname(report) {
 }
 
 export function fixKitFilename(report = {}) {
-  return `seo-fix-kit-${slug(reportHostname(report), "site")}.zip`;
+  return `seo-fix-kit-${slug(reportHostname(report), "site", 60)}.zip`;
 }

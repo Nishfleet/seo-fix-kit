@@ -2,7 +2,7 @@ import { VERSION, normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { jsonNoStore } from "../lib/http.js";
-import { checkQuotaSet, requestIpHash, sha256Hex } from "../lib/security.js";
+import { checkQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
@@ -65,13 +65,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost) {
   const now = new Date();
   const hour = hourWindow(now);
   const day = dayWindow(now);
-  const targetKey = (
-    await sha256Hex(
-      String(targetHost || "")
-        .trim()
-        .toLowerCase()
-    )
-  ).slice(0, 32);
+  const targetKey = await quotaTargetKey(targetHost);
   return [
     {
       bucket: `check:ip-hour:${hour.key}:${ipHash}`,
