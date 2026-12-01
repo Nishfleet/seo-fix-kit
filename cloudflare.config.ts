@@ -46,6 +46,9 @@ export default defineConfig(({ isPreview }) => ({
       DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: bindings.text("pdt_0NfFwlntrooPljJUYoXK8"),
       DODO_SEOFIXKIT_ENVIRONMENT: bindings.text("live"),
       DODO_SEOFIXKIT_ADAPTIVE_CURRENCY_FEES_INCLUSIVE: bindings.text("true"),
+      DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: bindings.text("pdt_0Nt9oJp7GlGEsXQgKk4my"),
+      DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: bindings.text("pdt_0Nt9otZQKkcIfv06jACHf"),
+      SEOFIXKIT_TEASER_REPORTS: bindings.text("true"),
       INTERNAL_EMAIL_DOMAINS: bindings.text(
         "0509.io,0509.in,inish.in,aiconverter.app,siterep.net,tinystudio.io,tinystudio.in,seofixkit.com"
       ),
