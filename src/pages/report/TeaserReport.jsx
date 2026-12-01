@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EarlyBird } from "../../components/EarlyBird.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { fixPackCheckoutErrorOutcome, fixPackCheckoutOutcome } from "../../fix-pack-checkout.js";
 import { usePricingPreview } from "../../hooks/usePricingPreview.js";
@@ -125,6 +126,7 @@ export function TeaserReport({ report }) {
           <div>
             <p className="beta-eyebrow">Unlock the fixes</p>
             <h3>See every problem, the page it is on, the proof, and the fix ready to paste</h3>
+            <EarlyBird offer={report.earlyBird} />
             <p>
               Unlock this report with a Fix Pack
               {pricing.status === "available" ? ` (${pricing.displayPrice}, one-time)` : ""}, or get a plan that unlocks

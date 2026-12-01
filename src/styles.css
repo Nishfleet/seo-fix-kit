@@ -5741,3 +5741,25 @@ a.app-table-row:hover {
     flex-direction: column;
   }
 }
+
+.early-bird {
+  color: var(--ink-soft);
+  font-size: var(--text-14);
+  line-height: 1.5;
+  margin: 8px 0;
+}
+
+.early-bird-badge {
+  background: var(--accent);
+  border-radius: 999px;
+  color: var(--accent-ink);
+  display: inline-block;
+  font-size: var(--text-13);
+  font-weight: 700;
+  margin: 0 6px 4px 0;
+  padding: 3px 10px;
+}
+
+.early-bird s {
+  color: var(--ink-muted);
+}

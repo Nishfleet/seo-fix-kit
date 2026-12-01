@@ -287,3 +287,22 @@ test("the free page check and the audit email tease without naming the problems"
   }
   assert.match(email.text, /Where the problems are:/);
 });
+
+test("the early-bird saving runs 30 days from launch against the real later price", async () => {
+  const { earlyBirdOffer } = await import("../shared/early-bird.js");
+  const { pricingHtml } = await import("../worker/routes/pages.js");
+  assert.equal(earlyBirdOffer("", new Date("2026-12-05")), null, "no offer before a launch date is set");
+  assert.equal(earlyBirdOffer("2026-12-10", new Date("2026-12-05")), null, "no offer before launch");
+  const during = earlyBirdOffer("2026-12-10", new Date("2026-12-20"));
+  assert.equal(during.savePercent, 67);
+  assert.equal(during.endsLabel, "8 Jan 2027", "the last day of a 30-day window starting 10 Dec");
+  assert.equal(earlyBirdOffer("2026-12-10", new Date("2027-01-09T00:00:00Z")), null, "gone on day 31");
+  assert.equal(earlyBirdOffer("2026-12-10", new Date("2026-12-20"), { price: 99, regularPrice: 99, days: 30 }), null);
+  const env = { SEOFIXKIT_LAUNCH_DATE: "2026-12-10" };
+  assert.match(
+    pricingHtml(ORIGIN, env, new Date("2026-12-20")),
+    /Early bird: save 67%<\/span> Regular price <s>\$299<\/s>\. Offer ends 8 Jan 2027\./
+  );
+  assert.doesNotMatch(pricingHtml(ORIGIN, env, new Date("2027-01-10")), /Early bird/);
+  assert.doesNotMatch(pricingHtml(ORIGIN, {}, new Date("2026-12-20")), /Early bird/);
+});

@@ -436,7 +436,7 @@ app.get("/terms", htmlPage(termsHtml));
 app.get("/demo", htmlPage(demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(methodologyHtml));
-app.get("/pricing", htmlPage(pricingHtml));
+app.get("/pricing", (c) => textResponse(pricingHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/small-business-seo-audit", htmlPage(smallBusinessSeoAuditHtml));
 app.get("/rendered-vs-static-seo-audit", htmlPage(renderedVsStaticAuditHtml));
 app.get("/ai-answer-readiness", htmlPage(aiAnswerReadinessHtml));

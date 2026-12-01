@@ -13,6 +13,7 @@ interface EnvVars {
   ACCOUNT_ID: string;
   DATABASE_ID: string;
   SEOFIXKIT_TEASER_REPORTS?: string;
+  SEOFIXKIT_LAUNCH_DATE?: string;
 }
 
 interface EnvSecrets {
