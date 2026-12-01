@@ -15,7 +15,7 @@ It is not trying to replace Ahrefs or Semrush keyword and backlink databases. Th
 - Evidence-backed findings.
 - Self-serve crawl-depth tiers up to 1,000 pages per queued audit, with per-page scores and page proof.
 - High-scale crawl inventory from robots.txt and sitemaps, discovering up to 50,000 sitemap URLs while keeping rendered repair proof separate.
-- Separate large rendered crawl jobs for 50,000-page targets (early access), with 1,000-page batches, stored frontier/proof/retry state, merge-readiness gates, and scale-readiness repair actions. Batches render gradually in the background - at default worker caps roughly 1,000 pages/day - so this is a staged plan, never sold as completed 50K rendered validation.
+- Separate large rendered crawl jobs for 50,000-page targets (early access), with 1,000-page batches, stored frontier/proof/retry state, merge-readiness gates, and scale-readiness repair actions. Batches render in the background: a 15-minute worker runs up to three crawls side by side, one browser each with the crawl's parallel-tab setting (default 4), and renders at most 2,000 pages per 15-minute worker tick across all jobs (roughly 190,000 pages/day at most; a single crawl at typical render times clears about 600 pages a tick, so a 50,000-page frontier takes about a day). It is still a staged plan, never sold as completed 50K rendered validation until every batch has proof.
 - Crawl intelligence from rendered proof, including internal link graph depth, low-inbound pages, sitemap-sample orphan candidates, duplicate titles/descriptions/H1s, near-duplicate content, parameterized internal URLs, and keyword-cannibalization heuristics.
 - Audit history deltas for saved reruns, showing fixed, new, and still-open proven issues against the previous report for the same host.
 - Technical validation pack for broken links, redirecting internal links, broken images, canonical reachability, hreflang mistakes, invalid JSON-LD, HTTPS/HSTS, large assets, and slow rendered loads.
@@ -281,7 +281,7 @@ The protected admin APIs require the `ADMIN_EXPORT_TOKEN` Worker secret. Browser
 
 Large rendered crawls are expensive and separately entitlement-gated. Founder override sessions can create them locally; non-founder beta/API sessions require `SEOFIXKIT_LARGE_CRAWL_ENABLED=true` until plan billing is wired to account entitlements.
 
-Large-crawl browser workers are also opt-in. Set `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=true` to let the scheduled Worker process queued batches through Browser Run. `SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES` and `SEOFIXKIT_LARGE_CRAWL_WORKER_URLS` cap each scheduled tick.
+Large-crawl browser workers are also opt-in. Set `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=true` to let the scheduled Worker process queued batches through Browser Run. Each tick works up to `SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES` crawls side by side (default 3, max 5), claims `SEOFIXKIT_LARGE_CRAWL_WORKER_URLS` URLs at a time (default and max 50), and stops at `SEOFIXKIT_LARGE_CRAWL_WORKER_PAGES` pages (default 2,000, which keeps one invocation under the 10,000-subrequest limit) or after `SEOFIXKIT_LARGE_CRAWL_WORKER_BUDGET_MS` (default 10 minutes, max 12, inside the 15-minute cron wall clock). Renders honour each crawl's `max_concurrency` and `crawl_delay_ms`.
 
 ### Scheduled run and D1 load
 

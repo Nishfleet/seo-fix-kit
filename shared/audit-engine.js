@@ -41,6 +41,7 @@ const RESOURCE_LIMITS = {
   slowRenderMs: 4000
 };
 const RENDER_TABS = 6;
+const MAX_RENDER_TABS = 8;
 const DNS_CACHE_TTL_MS = 10_000;
 const NETWORK_IDLE_WAIT_MS = 5000;
 const DOM_QUIET_MS = 150;
@@ -100,16 +101,7 @@ export function createAuditEngine({
     let tabs = shared.tabs;
     let browser = null;
     if (!tabs) {
-      try {
-        browser = await launchBrowser();
-      } catch (error) {
-        const busyError = new Error(
-          "Audit capacity is busy right now. Your audit stays queued and retries automatically."
-        );
-        busyError.code = "BROWSER_BUSY";
-        busyError.cause = error;
-        throw busyError;
-      }
+      browser = await launchAuditBrowser();
       tabs = createTabPool(browser, RENDER_TABS);
     }
 
@@ -305,6 +297,33 @@ export function createAuditEngine({
     });
 
     return report;
+  }
+
+  async function launchAuditBrowser() {
+    try {
+      return await launchBrowser();
+    } catch (error) {
+      const busyError = new Error(
+        "Audit capacity is busy right now. Your audit stays queued and retries automatically."
+      );
+      busyError.code = "BROWSER_BUSY";
+      busyError.cause = error;
+      throw busyError;
+    }
+  }
+
+  async function openRenderSession({ tabs: tabCount = RENDER_TABS } = {}) {
+    const browser = await launchAuditBrowser();
+    const tabs = createTabPool(browser, Math.min(Math.max(Math.trunc(tabCount) || 1, 1), MAX_RENDER_TABS));
+    return {
+      concurrency: tabs.size,
+      async renderPage(inputUrl) {
+        const page = await inspectPage(stripHash(normalizeUrl(inputUrl)), tabs);
+        if (!page.isHtml) throw new Error("No rendered page proof was returned.");
+        return page;
+      },
+      close: () => browser.close().catch(() => {})
+    };
   }
 
   async function crawlSite(startUrl, origin, maxPages, tabs) {
@@ -765,7 +784,7 @@ export function createAuditEngine({
     }
   }
 
-  return { auditUrl };
+  return { auditUrl, openRenderSession };
 }
 
 function discoveryFileSummary(file = {}) {
