@@ -13,6 +13,7 @@ import {
   rerunReportProvesIssue,
   validRerunProofReport
 } from "./repair-action-rules.js";
+import { signed, slug } from "./text.js";
 
 const REPAIR_PROOF_RECEIPT_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
@@ -200,8 +201,8 @@ function buildRepairProofReceipt({ report = {}, item = {}, action = {}, rerunRep
 }
 
 function repairProofReceiptFilename(reportId = "", actionId = "") {
-  const report = slug(reportId, "report");
-  const action = slug(actionId, "repair-action");
+  const report = slug(reportId, "report", 70);
+  const action = slug(actionId, "repair-action", 70);
   return `${report}-${action}-repair-proof.md`.slice(0, 180);
 }
 
@@ -245,12 +246,6 @@ function finiteNumber(value) {
   if (String(value).trim() === "") return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
-}
-
-function signed(value) {
-  const number = Number(value || 0);
-  if (number > 0) return `+${number}`;
-  return String(number);
 }
 
 function issueFromQueueItem(item = {}, action = {}) {
@@ -329,16 +324,6 @@ function sanitizeMarkdown(value = "", max = 500, options = {}) {
         .trim()
     : source.replace(/\s+/g, " ").trim();
   return cleaned.slice(0, max);
-}
-
-function slug(value = "", fallback = "item") {
-  return (
-    String(value || fallback)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 70) || fallback
-  );
 }
 
 export { REPAIR_PROOF_RECEIPT_CONTENT_TYPE, buildRepairProofReceipt, repairProofReceiptFilename };

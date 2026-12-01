@@ -1,4 +1,5 @@
 import { cleanActionMode, cleanActionType, cleanApprovalState, cleanExecutionState } from "./repair-queue.js";
+import { slug } from "./text.js";
 
 const IMPLEMENTATION_PACK_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
@@ -125,8 +126,8 @@ function buildRepairImplementationPack({ report = {}, item = {}, action = {} } =
 }
 
 function implementationPackFilename(reportId = "", actionId = "") {
-  const report = slug(reportId, "report");
-  const action = slug(actionId, "repair-action");
+  const report = slug(reportId, "report", 70);
+  const action = slug(actionId, "repair-action", 70);
   return `${report}-${action}-implementation-pack.md`.slice(0, 180);
 }
 
@@ -255,16 +256,6 @@ function sanitizeMarkdown(value = "", max = 500, options = {}) {
         .trim()
     : source.replace(/\s+/g, " ").trim();
   return cleaned.slice(0, max);
-}
-
-function slug(value = "", fallback = "item") {
-  return (
-    String(value || fallback)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 70) || fallback
-  );
 }
 
 function rawUnsupported(value = "") {

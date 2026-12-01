@@ -72,16 +72,9 @@ test("deliverApiWebhook does not retry non-transient client errors", async () =>
   assert.deepEqual(result, { status: "failed", httpStatus: 400, error: "HTTP 400" });
 });
 
-test("deliverApiWebhook records timeout failure", async () => {
+test("deliverApiWebhook records timeout failure", async (t) => {
   const result = await deliverApiWebhook(fakeWebhookEnv(), fakeWebhook(), "audit.completed", "{}", {
-    fetcher: async (_url, options = {}) =>
-      new Promise((_resolve, reject) => {
-        options.signal.addEventListener("abort", () => {
-          const error = new Error("aborted");
-          error.name = "AbortError";
-          reject(error);
-        });
-      }),
+    fetcher: hangingFetcher(t),
     resolvesToPrivateAddress: async () => false,
     sleep: async () => {},
     maxAttempts: 1,
@@ -161,7 +154,7 @@ test("deliverApiWebhooks refuses a host whose DNS resolves privately and records
   assert.match(env.webhooks[0].last_error, /private or internal/);
 });
 
-test("deliverApiWebhooks records a timed-out delivery on the webhook row", async () => {
+test("deliverApiWebhooks records a timed-out delivery on the webhook row", async (t) => {
   const env = fakeWebhookEnv();
   env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS = "1";
   await deliverApiWebhooks(
@@ -170,14 +163,7 @@ test("deliverApiWebhooks records a timed-out delivery on the webhook row", async
     "audit.completed",
     {},
     {
-      fetcher: async (_url, options = {}) =>
-        new Promise((_resolve, reject) => {
-          options.signal.addEventListener("abort", () => {
-            const error = new Error("aborted");
-            error.name = "AbortError";
-            reject(error);
-          });
-        }),
+      fetcher: hangingFetcher(t),
       resolvesToPrivateAddress: async () => false,
       sleep: async () => {}
     }
@@ -341,5 +327,20 @@ function statement(sql, values, env) {
       }
       throw new Error(`Unexpected run SQL: ${sql}`);
     }
+  };
+}
+
+function hangingFetcher(t) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  return async (_url, options = {}) => {
+    const hung = new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => {
+        const error = new Error("aborted");
+        error.name = "AbortError";
+        reject(error);
+      });
+    });
+    t.mock.timers.runAll();
+    return hung;
   };
 }

@@ -1,4 +1,5 @@
 import { Webhook } from "standardwebhooks";
+import { numberOrZero } from "./text.js";
 
 /** @typedef {Partial<Env>} DodoEnv
  */
@@ -405,14 +406,6 @@ function objectOrEmpty(value) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? /** @type {Record<string, unknown>} */ (value)
     : {};
-}
-
-/** @param {unknown} value
- * @returns {number}
- */
-function numberOrZero(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
 }
 
 /** @param {unknown} value
