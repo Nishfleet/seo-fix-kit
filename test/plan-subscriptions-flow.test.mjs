@@ -299,13 +299,16 @@ test("the early-bird saving runs 30 days from launch against the real later pric
   assert.equal(during.endsLabel, "8 Jan 2027", "the last day of a 30-day window starting 10 Dec");
   assert.equal(earlyBirdOffer("2026-12-10", new Date("2027-01-09T00:00:00Z")), null, "gone on day 31");
   assert.equal(earlyBirdOffer("2026-12-10", new Date("2026-12-20"), { price: 99, regularPrice: 99, days: 30 }), null);
-  const env = { SEOFIXKIT_LAUNCH_DATE: "2026-12-10" };
+  const { publicPlans } = await import("../worker/lib/plan-pricing.js");
+  const env = { SEOFIXKIT_LAUNCH_DATE: "2026-12-10", DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix" };
+  const page = (pageEnv, now) => pricingHtml(ORIGIN, publicPlans(pageEnv, { now }));
   assert.match(
-    pricingHtml(ORIGIN, env, new Date("2026-12-20")),
+    page(env, new Date("2026-12-20")),
     /Early bird: save 67%<\/span> Regular price <s>\$299<\/s>\. Offer ends 8 Jan 2027\./
   );
-  assert.doesNotMatch(pricingHtml(ORIGIN, env, new Date("2027-01-10")), /Early bird/);
-  assert.doesNotMatch(pricingHtml(ORIGIN, {}, new Date("2026-12-20")), /Early bird/);
+  assert.doesNotMatch(page(env, new Date("2027-01-10")), /Early bird/);
+  assert.match(page(env, new Date("2027-01-10")), /<strong>\$299<\/strong>/, "day 31 shows the regular price");
+  assert.doesNotMatch(page({ DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix" }, new Date("2026-12-20")), /Early bird/);
 });
 
 test("a teaser-mode audit webhook carries the locked summary, not the findings", async (t) => {

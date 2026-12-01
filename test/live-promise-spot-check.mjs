@@ -157,14 +157,15 @@ export function publicPageSpotChecks(baseUrl) {
       isPage: true,
       acceptStatuses: [200],
       expectations: [
-        { reason: "pricing headline", match: "Audits are free. Fixes are $99 per report." },
+        { reason: "free audit plan", match: "Free audit" },
+        { reason: "plan comparison", match: "Compare plans" },
         { reason: "fix pack offer", match: "Fix Pack" },
-        { reason: "public fix pack price", match: "$99.00 one-time" },
+        { reason: "public fix pack price", match: "One-time, per report" },
+        { reason: "prices in US dollars", match: "Prices are in US dollars" },
         {
           reason: "final price shown at checkout",
           match: "the final price including any local tax is shown at checkout before you pay"
         },
-        { reason: "Proof Monitoring not on sale", match: "a paid plan is not on sale yet" },
         { reason: "no ranking promise", match: "No ranking or traffic guarantee is made" },
         { reason: "names the $29 Agent Fix Mode trade-off", match: "Agent Fix Mode" },
         { reason: "link to terms", match: `href="${baseUrl}/terms"` },

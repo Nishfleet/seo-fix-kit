@@ -76,6 +76,9 @@ globalThis.fetch = async (input, options = {}) => {
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
   }
+  if (url === `${DODO_API}/products/pdt_fix_pack`) {
+    return Response.json({ price: { type: "one_time_price", price: 9900, currency: "USD" } });
+  }
   if (url === `${DODO_API}/checkouts`) {
     dodoSessions += 1;
     return Response.json({

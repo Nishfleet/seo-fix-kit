@@ -154,15 +154,15 @@ test.describe("pricing", () => {
   test("shows each plan by what it adds and compares them side by side", async ({ page }) => {
     await page.goto("/pricing");
     const plans = page.getByRole("region", { name: "Plans" }).getByRole("article");
-    await expect(plans).toHaveCount(3);
-    await expect(plans.nth(1)).toContainText("Start here");
-    await expect(plans.nth(1)).toContainText("Everything in Page check, plus:");
-    await expect(plans.nth(2)).toContainText("Everything in Site audit, plus:");
-    await expect(plans.nth(2)).toContainText("$99");
-    await expect(page.getByRole("table")).toContainText("Rerun that confirms each fix");
-    await expect(page.getByRole("table")).toContainText("AI fix prompt for ChatGPT, Claude or Cursor");
+    // The e2e server sets only the Fix Pack's Dodo product, so the two subscription plans stay hidden.
+    await expect(plans).toHaveCount(2);
+    await expect(plans.nth(0)).toContainText("Start here");
+    await expect(plans.nth(1)).toContainText("Adds to the free audit:");
+    await expect(plans.nth(1)).toContainText("$99");
+    await expect(page.getByRole("table")).toContainText("Guided repair pass and a rerun that confirms each fix");
+    await expect(page.getByRole("table")).not.toContainText("Agency Workspace");
 
-    await plans.nth(1).getByRole("link", { name: "Create an account" }).click();
+    await plans.nth(0).getByRole("link", { name: "Audit your site free" }).click();
     await expect(page).toHaveURL(/\/#get-started$/);
     await expect(page.getByLabel("Email")).toBeVisible();
   });

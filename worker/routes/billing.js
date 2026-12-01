@@ -45,6 +45,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { EMAIL_PROVIDER, sendWorkerEmail, shouldSkipOwnedInternalEmail } from "../lib/email.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
+import { formatMinorCurrency, loadPublicPlans } from "../lib/plan-pricing.js";
 import { preserveFixRequestReports, reportJsonForRow } from "../lib/report-data.js";
 import { repairProposalSummariesForFixRequests } from "../lib/repair-proposal-summary.js";
 import { isRepairTablesMissingError } from "../lib/repair-tables.js";
@@ -1032,26 +1033,14 @@ async function claimMonitoringCheckout(env, ownerEmail, targetHost) {
   return { claimed, cachedUrl: "" };
 }
 
-async function getPublicFixPackPricing(request, env, ctx) {
-  const config = dodoCheckoutConfigStatus(env);
-  if (!config.checkoutReady) return json({ ok: false }, 503);
-  const cache = caches.default;
-  const cacheKey = new Request(`${new URL(request.url).origin}/api/public-pricing`);
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
-  try {
-    const pricing = await previewDodoFixPackPricing({}, env, null);
-    const response = new Response(JSON.stringify({ ok: true, pricing: { displayPrice: pricing.displayPrice || "" } }), {
-      headers: secureHeaders({
-        "content-type": "application/json; charset=utf-8",
-        "cache-control": "public, max-age=3600"
-      })
-    });
-    ctx?.waitUntil?.(cache.put(cacheKey, response.clone()));
-    return response;
-  } catch {
-    return json({ ok: false }, 503);
-  }
+async function getPublicPlanPricing(request, env) {
+  const { teaser, plans } = await loadPublicPlans(env);
+  return new Response(JSON.stringify({ ok: true, teaser, plans }), {
+    headers: secureHeaders({
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "public, max-age=300"
+    })
+  });
 }
 
 async function getFixPackPricingPreview(request, env) {
@@ -2181,40 +2170,6 @@ function normalizeCurrencyCode(value) {
     .trim()
     .toUpperCase();
   return /^[A-Z]{3}$/.test(currency) ? currency : "";
-}
-
-function formatMinorCurrency(amountMinor, currency) {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency
-    }).format(amountMinor / minorCurrencyDivisor(currency));
-  } catch {
-    return currency ? `${currency} ${amountMinor}` : String(amountMinor);
-  }
-}
-
-function minorCurrencyDivisor(currency) {
-  return new Set([
-    "BIF",
-    "CLP",
-    "DJF",
-    "GNF",
-    "JPY",
-    "KMF",
-    "KRW",
-    "MGA",
-    "PYG",
-    "RWF",
-    "UGX",
-    "VND",
-    "VUV",
-    "XAF",
-    "XOF",
-    "XPF"
-  ]).has(currency)
-    ? 1
-    : 100;
 }
 
 async function handleDodoWebhook(request, env, ctx) {
@@ -3799,11 +3754,10 @@ export {
   findFixRequestForPayment,
   findPlanEntitlement as findMonitoringEntitlement,
   fixRequestNotificationRecipients,
-  formatMinorCurrency,
   getBillingSummary,
   getFixPackPricingPreview,
   getOrCreateFixRequest,
-  getPublicFixPackPricing,
+  getPublicPlanPricing,
   handleDodoWebhook,
   hasSentFixRequestNotification,
   isAllowedAdminStatusTransition,
@@ -3812,7 +3766,6 @@ export {
   logOfferEntitlementEvent,
   logFixRequestNotification,
   markDodoWebhookProcessed,
-  minorCurrencyDivisor,
   monitoringCheckoutContext,
   monitoringEntitlementSchemaStatus,
   monitoringSubscriptionNextStatus,
