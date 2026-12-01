@@ -1449,7 +1449,7 @@ test("publicAuditUrlStatus keeps every audit target a public, dotted host", () =
 });
 
 test("never-idle fallback does not become a slow-load repair finding", async () => {
-  const hooks = { gotoTimeoutMs: 2600 };
+  const hooks = { gotoTimeoutMs: 4100 };
   const engine = createAuditEngine({
     launchBrowser: async () => fakeBrowser("https://public.example/", {}, hooks),
     fetchImpl: async () =>
