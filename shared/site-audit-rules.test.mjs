@@ -20,6 +20,8 @@ import {
   urlHygieneProblems
 } from "./site-audit-rules.js";
 import { buildFixKitFiles } from "./fix-kit-files.js";
+import { fieldVitalsVerdict } from "./audit-engine.js";
+import { accessibilityFinding } from "./site-audit-rules.js";
 
 const ORIGIN = "https://site.example";
 
@@ -495,6 +497,60 @@ test("pages.csv lists indexability and link score, and spreadsheet formulas in p
   assert.doesNotMatch(sitemap, /\/dup/);
 });
 
+test("accessibility: a finding appears exactly when a check fails, and is a warning exactly when a serious one does", () => {
+  const keys = [
+    "unlabeledControls",
+    "unnamedButtons",
+    "unnamedLinks",
+    "lowContrast",
+    "emptyHeadings",
+    "untitledFrames",
+    "positiveTabindex"
+  ];
+  const serious = new Set(keys.slice(0, 4));
+  fc.assert(
+    fc.property(
+      fc.array(fc.nat(3), { minLength: keys.length, maxLength: keys.length }),
+      fc.boolean(),
+      (counts, zoomBlocked) => {
+        const report = { zoomBlocked };
+        keys.forEach((key, index) => {
+          report[key] = {
+            count: counts[index],
+            examples: counts[index] ? [key === "lowContrast" ? { text: "x", ratio: 2, needed: 4.5 } : "<a>"] : []
+          };
+        });
+        const finding = accessibilityFinding(report, "home");
+        const anyFailure = zoomBlocked || counts.some(Boolean);
+        assert.equal(Boolean(finding), anyFailure);
+        if (finding) {
+          const isSerious = zoomBlocked || keys.some((key, index) => serious.has(key) && counts[index] > 0);
+          assert.equal(finding.severity, isSerious ? "warning" : "notice");
+        }
+      }
+    )
+  );
+  assert.equal(accessibilityFinding(undefined, "home"), null);
+});
+
+test("field Core Web Vitals pass at or under Google's thresholds and turn poor past the poor line", () => {
+  const metric = (percentile) => ({ percentile });
+  fc.assert(
+    fc.property(fc.nat(8000), fc.nat(1000), fc.double({ min: 0, max: 1, noNaN: true }), (lcp, inp, cls) => {
+      const verdict = fieldVitalsVerdict({
+        metrics: {
+          largestContentfulPaint: metric(lcp),
+          interactionToNextPaint: metric(inp),
+          cumulativeLayoutShift: metric(cls)
+        }
+      });
+      assert.equal(verdict.failing.length, [lcp > 2500, inp > 200, cls > 0.1].filter(Boolean).length);
+      assert.equal(verdict.poor, lcp > 4000 || inp > 500 || cls > 0.25);
+    })
+  );
+  assert.deepEqual(fieldVitalsVerdict({}).failing, []);
+});
+
 const FIXTURE = {
   "/robots.txt": [200, "text/plain", "User-agent: *\nDisallow: /private/\n\nSitemap: {origin}/sitemap.xml\n"],
   "/sitemap.xml": [
@@ -509,12 +565,14 @@ const FIXTURE = {
   "/": [
     200,
     "text/html",
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fixture home page for checks</title>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, user-scalable=no"><title>Fixture home page for checks</title>
 <meta name="description" content="Fixture home page used to prove every new site check works in a real browser.">
 <link rel="canonical" href="{origin}/"><link rel="canonical" href="{origin}/home">
 <link rel="alternate" hreflang="en" href="{origin}/"><link rel="alternate" hreflang="fr" href="{origin}/fr/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Widget"}</script>
 </head><body><h1>Fixture home</h1><p>Plenty of words about widgets for the fixture page so it is not thin at all.</p>
+<form><input type="email" name="email"><button type="submit"><svg width="16" height="16"><path d="M0 0h16v16H0z"/></svg></button>
+<label for="name">Name</label><input id="name"></form><p style="color:#bbbbbb">Faint grey small print</p><p style="color:#222">Readable text</p>
 <a href="/fr/">Français</a> <a href="/Products_Page">Products</a> <a href="/private/secret">Secret</a>
 <a href="/old">Old</a> <a href="/js">JS</a> <a href="/about" rel="nofollow">About</a></body></html>`
   ],
@@ -558,7 +616,7 @@ const FIXTURE = {
   "/missing": [404, "text/html", "<!doctype html><title>Not found</title>"]
 };
 
-test("a real browser audit of a faulty site reports every new check", { timeout: 120_000 }, async () => {
+async function withFixtureServer(run) {
   const server = http.createServer((request, response) => {
     const origin = `http://${request.headers.host}`;
     const path = new URL(request.url, origin).pathname;
@@ -572,9 +630,16 @@ test("a real browser audit of a faulty site reports every new check", { timeout:
     response.end(body.replaceAll("{origin}", origin));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
   try {
     const { auditUrl } = await import("../server/audit/engine.js");
+    await run(auditUrl, `http://127.0.0.1:${server.address().port}`);
+  } finally {
+    server.close();
+  }
+}
+
+test("a real browser audit of a faulty site reports every new check", { timeout: 120_000 }, () =>
+  withFixtureServer(async (auditUrl, origin) => {
     const report = await auditUrl(`${origin}/`, { maxPages: 8, pageSpeed: false, skipCompetitors: true });
     const titles = report.findings.map((item) => item.title);
     const has = (pattern) =>
@@ -612,7 +677,55 @@ test("a real browser audit of a faulty site reports every new check", { timeout:
     const plan = report.repairPlan.find((item) => item.title === "Noindex in raw HTML on /js");
     assert.equal(plan.severity, "critical");
     assert.equal(plan.workType, "code");
-  } finally {
-    server.close();
-  }
-});
+    const access = report.findings.find((item) => item.title === "Accessibility barriers on home");
+    assert.equal(access.severity, "warning");
+    assert.match(
+      access.evidence,
+      /1 form field without a label \(WCAG 1\.3\.1 and 4\.1\.2\), e\.g\. <input type="email"/
+    );
+    assert.match(access.evidence, /1 button with no accessible name/);
+    assert.match(
+      access.evidence,
+      /1 text below the contrast minimum \(WCAG 1\.4\.3\), e\.g\. "Faint grey small print" at 1\.92:1 \(needs 4\.5:1\)/
+    );
+    assert.match(access.evidence, /stops pinch zoom/);
+    assert.equal(titles.includes("Accessibility barriers on /about"), false);
+  })
+);
+
+test("Core Web Vitals are checked on the best-linked pages too, from real-user data", { timeout: 120_000 }, () =>
+  withFixtureServer(async (auditUrl, origin) => {
+    const asked = [];
+    const pageSpeedFetcher = async (url) => {
+      asked.push(url);
+      const slow = url.endsWith("/fr/");
+      return {
+        id: url,
+        lighthouseResult: { categories: { performance: { score: 0.95 } }, audits: {} },
+        loadingExperience: {
+          metrics: {
+            LARGEST_CONTENTFUL_PAINT_MS: { percentile: slow ? 4600 : 1800 },
+            INTERACTION_TO_NEXT_PAINT: { percentile: slow ? 260 : 120 },
+            CUMULATIVE_LAYOUT_SHIFT_SCORE: { percentile: 5 }
+          }
+        }
+      };
+    };
+    const report = await auditUrl(`${origin}/`, {
+      maxPages: 8,
+      pageSpeed: true,
+      pageSpeedFetcher,
+      skipCompetitors: true
+    });
+    assert.equal(asked.length, 3, `PageSpeed was asked for ${asked.join(", ")}`);
+    assert.equal(asked[0], `${origin}/`);
+    const fr = report.findings.find((item) => item.title === "Core Web Vitals fail for real visitors on /fr/");
+    assert.equal(fr.severity, "critical");
+    assert.match(fr.evidence, /LCP 4600ms \(good is 2500ms or less\); INP 260ms \(good is 200ms or less\)/);
+    assert.equal(
+      report.findings.some((item) => item.title === "Core Web Vitals fail for real visitors on home"),
+      false
+    );
+    assert.equal(report.pagePerformance.length, 2);
+  })
+);

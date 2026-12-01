@@ -450,6 +450,9 @@ export function pageRuleFindings(page = {}, label = page.url) {
     });
   }
 
+  const access = accessibilityFinding(rendered.accessibility, label);
+  if (access) findings.push(access);
+
   const schema = page.schemaProblems || [];
   if (schema.length) {
     findings.push({
@@ -467,6 +470,50 @@ export function pageRuleFindings(page = {}, label = page.url) {
   }
 
   return findings;
+}
+
+const ACCESSIBILITY_CHECKS = [
+  ["unlabeledControls", "form field without a label", "1.3.1 and 4.1.2", true],
+  ["unnamedButtons", "button with no accessible name", "4.1.2", true],
+  ["unnamedLinks", "link with no text or label", "2.4.4", true],
+  ["lowContrast", "text below the contrast minimum", "1.4.3", true],
+  ["emptyHeadings", "empty heading", "1.3.1", false],
+  ["untitledFrames", "iframe without a title", "4.1.2", false],
+  ["positiveTabindex", "positive tabindex that reorders keyboard focus", "2.4.3", false]
+];
+
+function describeContrast(item) {
+  return typeof item === "object" ? `"${item.text}" at ${item.ratio}:1 (needs ${item.needed}:1)` : String(item);
+}
+
+export function accessibilityFinding(report, label) {
+  if (!report) return null;
+  const parts = [];
+  let serious = false;
+  for (const [key, noun, criterion, isSerious] of ACCESSIBILITY_CHECKS) {
+    const entry = report[key];
+    if (!entry?.count) continue;
+    if (isSerious) serious = true;
+    const example = key === "lowContrast" ? describeContrast(entry.examples[0]) : entry.examples[0];
+    parts.push(`${entry.count} ${noun}${entry.count === 1 ? "" : "s"} (WCAG ${criterion}), e.g. ${example}`);
+  }
+  if (report.zoomBlocked) {
+    serious = true;
+    parts.push("the viewport tag stops pinch zoom (WCAG 1.4.4)");
+  }
+  if (!parts.length) return null;
+  return {
+    type: "issue",
+    severity: serious ? "warning" : "notice",
+    title: `Accessibility barriers on ${label}`,
+    why: "These fail WCAG 2.2 level A or AA, the standard behind the ADA, the European Accessibility Act and most procurement rules. People on screen readers, keyboards or small screens can't use these parts of the page.",
+    evidence: `${parts.join("; ")}.`,
+    fix: "Give every field a <label>, every button and icon link an accessible name (visible text or aria-label), and every iframe a title. Darken text that fails contrast, and remove maximum-scale or user-scalable=no from the viewport tag.",
+    acceptance: "An automated WCAG check (axe or Lighthouse) of this page reports none of these problems.",
+    source: "https://www.w3.org/TR/WCAG22/",
+    effort: "30-90 min",
+    workType: "code"
+  };
 }
 
 function sitemapFinding(kind, urls) {

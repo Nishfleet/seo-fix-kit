@@ -42,6 +42,7 @@ const DOCS = {
 };
 const MAX_HTML_BYTES = 1_000_000;
 const SITEMAP_PROBE_LIMIT = 10;
+const PAGESPEED_EXTRA_PAGES = 2;
 const RESOURCE_LIMITS = {
   linksPerPage: 50,
   imagesPerPage: 25,
@@ -168,6 +169,13 @@ export function createAuditEngine({
       disabled: pagespeedDisabled
     });
 
+    const pagePerformance = await collectTopPagePerformance(startUrl, pages, {
+      pageSpeed: options.pageSpeed,
+      pageSpeedApiKey: pagespeedApiKey,
+      pageSpeedFetcher: options.pageSpeedFetcher,
+      disabled: pagespeedDisabled
+    });
+
     const declaredImages = await checkDeclaredImages(pages);
     let findings = buildFindings({
       pages,
@@ -175,6 +183,7 @@ export function createAuditEngine({
       robots,
       sitemap,
       performance,
+      pagePerformance,
       declaredImages
     });
     let score = scoreFindings(findings);
@@ -194,6 +203,13 @@ export function createAuditEngine({
       warnings: [],
       docs: DOCS,
       performance,
+      pagePerformance: [...pagePerformance].map(([url, result]) => ({
+        url,
+        performanceScore: result.performanceScore,
+        category: result.category,
+        labMetrics: result.labMetrics,
+        fieldData: result.fieldData
+      })),
       pages,
       pageSummaries,
       findings,
@@ -505,6 +521,26 @@ export function createAuditEngine({
         ...fallback
       };
     }
+  }
+
+  async function collectTopPagePerformance(startUrl, pages, options = {}) {
+    const results = new Map();
+    if (!shouldRunPageSpeed(startUrl, options)) return results;
+    const candidates = pages
+      .slice(1)
+      .filter((page) => page.indexability?.indexable)
+      .sort((a, b) => (b.linkScore || 0) - (a.linkScore || 0))
+      .slice(0, PAGESPEED_EXTRA_PAGES);
+    const settled = await Promise.allSettled(
+      candidates.map(async (page) =>
+        parsePageSpeedResult(await fetchPageSpeedInsights(page.finalUrl || page.url, options))
+      )
+    );
+    settled.forEach((outcome, position) => {
+      if (outcome.status === "fulfilled")
+        results.set(candidates[position].url, { ...outcome.value, status: "success" });
+    });
+    return results;
   }
 
   async function fetchPageSpeedInsights(url, options = {}) {
@@ -933,6 +969,137 @@ async function extractRenderedFacts(browser, url, options = {}) {
       const schemaJson = [...document.querySelectorAll('script[type="application/ld+json"]')]
         .slice(0, 20)
         .map((node) => (node.textContent || "").slice(0, 50_000));
+      const accessibleName = (node) =>
+        (
+          node.getAttribute("aria-label") ||
+          (node.getAttribute("aria-labelledby") || "")
+            .split(/\s+/)
+            .map((id) => (id && document.getElementById(id) ? text(document.getElementById(id)) : ""))
+            .join(" ") ||
+          text(node) ||
+          [...node.querySelectorAll("img[alt], svg title")]
+            .map((item) => item.getAttribute("alt") || text(item))
+            .join(" ") ||
+          node.getAttribute("title") ||
+          ""
+        ).trim();
+      const visible = (node) => {
+        const style = getComputedStyle(node);
+        if (style.display === "none" || style.visibility === "hidden" || node.closest("[hidden], [aria-hidden=true]"))
+          return false;
+        const box = node.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      };
+      const describe = (node) => (node.outerHTML || "").replace(/\s+/g, " ").slice(0, 120);
+      const labelledIds = new Set(
+        [...document.querySelectorAll("label[for]")]
+          .filter((label) => text(label))
+          .map((label) => label.getAttribute("for"))
+      );
+      const controlLabel = (node) =>
+        accessibleName(node) ||
+        (node.id && labelledIds.has(node.id) ? "label" : "") ||
+        (node.closest("label") ? text(node.closest("label")) : "") ||
+        node.getAttribute("placeholder") ||
+        "";
+      const unlabeledControls = [
+        ...document.querySelectorAll(
+          "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), select, textarea"
+        )
+      ]
+        .filter(visible)
+        .filter((node) => !controlLabel(node))
+        .map(describe);
+      const unnamedButtons = [
+        ...document.querySelectorAll(
+          'button, [role="button"], input[type=submit], input[type=button], input[type=reset]'
+        )
+      ]
+        .filter(visible)
+        .filter((node) => !accessibleName(node) && !(node.getAttribute("value") || "").trim())
+        .map(describe);
+      const unnamedLinks = [...document.querySelectorAll("a[href]")]
+        .filter(visible)
+        .filter((node) => !accessibleName(node))
+        .map(describe);
+      const emptyHeadings = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")]
+        .filter(visible)
+        .filter((node) => !accessibleName(node))
+        .map(describe);
+      const untitledFrames = [...document.querySelectorAll("iframe")]
+        .filter(visible)
+        .filter((node) => !accessibleName(node))
+        .map(describe);
+      const positiveTabindex = [...document.querySelectorAll("[tabindex]")]
+        .filter((node) => Number(node.getAttribute("tabindex")) > 0)
+        .map(describe);
+      const viewportContent = (metaByName("viewport") || "").toLowerCase();
+      const maxScale = Number((viewportContent.match(/maximum-scale\s*=\s*([\d.]+)/) || [])[1]);
+      const zoomBlocked =
+        /user-scalable\s*=\s*(no|0)\b/.test(viewportContent) || (Number.isFinite(maxScale) && maxScale < 2);
+      const parseColor = (value) => {
+        const match = String(value).match(/rgba?\(([^)]+)\)/);
+        if (!match) return null;
+        const parts = match[1]
+          .split(/[\s,/]+/)
+          .filter(Boolean)
+          .map(Number);
+        return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+      };
+      const luminance = ({ r, g, b }) => {
+        const channel = (value) => {
+          const v = value / 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      };
+      const backgroundOf = (node) => {
+        for (let current = node; current; current = current.parentElement) {
+          const style = getComputedStyle(current);
+          if (style.backgroundImage && style.backgroundImage !== "none") return null;
+          const color = parseColor(style.backgroundColor);
+          if (color && color.a === 1) return color;
+          if (color && color.a > 0) return null;
+        }
+        return { r: 255, g: 255, b: 255, a: 1 };
+      };
+      const lowContrast = [];
+      let contrastChecked = 0;
+      for (const node of document.body ? document.body.querySelectorAll("*") : []) {
+        if (contrastChecked >= 400 || lowContrast.length >= 20) break;
+        const ownText = [...node.childNodes]
+          .filter((child) => child.nodeType === 3)
+          .map((child) => child.textContent)
+          .join("")
+          .trim();
+        if (!ownText || !visible(node) || node.closest("svg, [disabled], [aria-disabled=true]")) continue;
+        contrastChecked += 1;
+        const style = getComputedStyle(node);
+        if (Number(style.opacity) < 1) continue;
+        const foreground = parseColor(style.color);
+        const background = backgroundOf(node);
+        if (!foreground || foreground.a !== 1 || !background) continue;
+        const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+        const ratio = (light + 0.05) / (dark + 0.05);
+        const size = parseFloat(style.fontSize) || 16;
+        const bold = Number(style.fontWeight) >= 700;
+        const needed = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
+        if (ratio < needed) {
+          lowContrast.push({ text: ownText.slice(0, 60), ratio: Math.round(ratio * 100) / 100, needed });
+        }
+      }
+      const sample = (list) => ({ count: list.length, examples: list.slice(0, 5) });
+      const accessibility = {
+        unlabeledControls: sample(unlabeledControls),
+        unnamedButtons: sample(unnamedButtons),
+        unnamedLinks: sample(unnamedLinks),
+        emptyHeadings: sample(emptyHeadings),
+        untitledFrames: sample(untitledFrames),
+        positiveTabindex: sample(positiveTabindex),
+        lowContrast: sample(lowContrast),
+        zoomBlocked,
+        contrastChecked
+      };
       const bodyText = text(document.body);
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
@@ -1025,6 +1192,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         headTags,
         metaRefresh,
         schemaJson,
+        accessibility,
         navigationTiming,
         resourceTimings,
         resourceTimingsTotal: allResourceTimings.length,
@@ -1293,7 +1461,15 @@ function extractStaticFacts(html, url, fetchResult = {}) {
   };
 }
 
-function buildFindings({ pages, startUrl, robots, sitemap, performance, declaredImages = [] }) {
+function buildFindings({
+  pages,
+  startUrl,
+  robots,
+  sitemap,
+  performance,
+  pagePerformance = new Map(),
+  declaredImages = []
+}) {
   const findings = [];
   let activePage = null;
   const add = (finding) => {
@@ -1347,6 +1523,8 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
 
     if (page === pages[0]) {
       addPerformanceFindings(add, performance, label);
+    } else if (pagePerformance.has(page.url)) {
+      addPerformanceFindings(add, pagePerformance.get(page.url), label);
     }
 
     for (const finding of resourceWaterfallFindings(page.resourceWaterfall, label, DOCS.coreWebVitals)) {
@@ -2484,6 +2662,25 @@ function buildRenderedPerformanceSummary(homePage) {
   };
 }
 
+export const FIELD_VITALS = [
+  ["largestContentfulPaint", "LCP", 2500, 4000, "ms"],
+  ["interactionToNextPaint", "INP", 200, 500, "ms"],
+  ["cumulativeLayoutShift", "CLS", 0.1, 0.25, "ratio"]
+];
+
+export function fieldVitalsVerdict(fieldData = {}) {
+  const failing = [];
+  let poor = false;
+  for (const [key, name, good, bad, unit] of FIELD_VITALS) {
+    const metric = fieldData?.metrics?.[key];
+    if (!metric || !Number.isFinite(metric.percentile) || metric.percentile <= good) continue;
+    if (metric.percentile > bad) poor = true;
+    const shown = unit === "ratio" ? metric.percentile.toFixed(2) : `${Math.round(metric.percentile)}ms`;
+    failing.push(`${name} ${shown} (good is ${unit === "ratio" ? good : `${good}ms`} or less)`);
+  }
+  return { failing, poor, originLevel: Boolean(fieldData?.originFallback) };
+}
+
 function addPerformanceFindings(add, performance = {}, label) {
   if (!performance || performance.status === "skipped") return;
   if (performance.status === "unavailable") {
@@ -2503,6 +2700,22 @@ function addPerformanceFindings(add, performance = {}, label) {
       fix: "Work through the PageSpeed items in this report, then rerun until the mobile score is 75 or higher.",
       source: DOCS.coreWebVitals,
       confidence: "needs-review"
+    });
+  }
+
+  const field = fieldVitalsVerdict(performance.fieldData);
+  if (field.failing.length) {
+    add({
+      type: "performance",
+      severity: field.poor ? "critical" : "warning",
+      title: `Core Web Vitals fail for real visitors on ${label}`,
+      why: "Google judges page experience on real Chrome users at the 75th percentile, not on lab tests. These numbers are what Google sees.",
+      evidence: `Chrome UX Report${field.originLevel ? " (whole-site data, this page has too few visits of its own)" : ""}: ${field.failing.join("; ")}.`,
+      fix: "Fix the slowest metric first: LCP by speeding up the hero image and server response, INP by breaking up long JavaScript tasks, CLS by reserving space for images, ads and embeds.",
+      acceptance:
+        "PageSpeed Insights shows Core Web Vitals assessment: Passed for real users (this takes up to 28 days of new data).",
+      source: DOCS.coreWebVitals,
+      confidence: "verified"
     });
   }
 
