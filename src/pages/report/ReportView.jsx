@@ -23,6 +23,7 @@ import {
 } from "./ImportedDataPanels.jsx";
 import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.jsx";
 import { FixKitDownload } from "./FixKitPanel.jsx";
+import { LogAnalysisPanel } from "./LogAnalysisPanel.jsx";
 import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./RepairOfferPanels.jsx";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreGain } from "./ScoreGain.jsx";
@@ -322,6 +323,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
               {["ready", "empty"].includes(resourceWaterfall?.status) && (
                 <ResourceWaterfallPanel waterfall={resourceWaterfall} />
               )}
+              {report.id && <LogAnalysisPanel reportId={report.id} />}
               <section className="guard-section" aria-labelledby="guards-title">
                 <div className="section-heading">
                   <h2 id="guards-title">False alarms filtered out</h2>

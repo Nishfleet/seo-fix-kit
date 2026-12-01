@@ -550,6 +550,7 @@ a {
 .verdict-panel,
 .metric-strip,
 .performance-panel,
+.log-analysis-panel,
 .resource-waterfall-panel,
 .finding-item,
 .page-proof,
@@ -1402,13 +1403,15 @@ a {
   padding: clamp(22px, 3vw, 34px);
 }
 
-.performance-panel {
+.performance-panel,
+.log-analysis-panel {
   display: grid;
   gap: 18px;
   padding: clamp(20px, 2.5vw, 28px);
 }
 
 .performance-panel .section-heading,
+.log-analysis-panel .section-heading,
 .resource-waterfall-panel .section-heading {
   margin: 0;
 }
@@ -2938,9 +2941,15 @@ a {
   align-items: center;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(160px, 1.25fr) 64px 64px minmax(170px, 1fr) 76px 76px 76px 78px minmax(140px, 0.8fr);
-  min-width: 1120px;
+  grid-template-columns:
+    minmax(160px, 1.25fr) 64px minmax(120px, 0.8fr) 64px 64px minmax(170px, 1fr) 76px 76px 76px 78px
+    minmax(140px, 0.8fr);
+  min-width: 1340px;
   padding: 13px 16px;
+}
+
+.page-indexable {
+  overflow-wrap: anywhere;
 }
 
 .page-table-row + .page-table-row {
@@ -5639,4 +5648,62 @@ a.app-table-row:hover {
 
 .report-layout .team-member-card {
   align-self: start;
+}
+
+.log-file-input:focus-visible + .log-upload {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.log-upload {
+  cursor: pointer;
+  display: inline-flex;
+  justify-self: start;
+}
+
+.log-findings {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+
+.log-findings p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.scroll-x {
+  overflow-x: auto;
+}
+
+.log-bots {
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+
+.log-bots caption {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding-bottom: 8px;
+  text-align: left;
+}
+
+.log-bots th,
+.log-bots td {
+  border-top: 1px solid rgba(251, 248, 239, 0.08);
+  padding: 8px 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.log-bots th[scope="row"],
+.log-bots thead th:first-child {
+  text-align: left;
 }
