@@ -1,4 +1,6 @@
 import { emailButton } from "../../shared/email-layout.js";
+import { teaserSummary } from "../../shared/report-teaser.js";
+import { hasFullReportAccess } from "./plan-access.js";
 import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
@@ -114,6 +116,17 @@ function topFixes(report = {}, limit = 3) {
     }));
 }
 
+function lockedAreaLines(report = {}) {
+  return teaserSummary(report).areas.map((row) => {
+    const count = row.critical + row.warning + row.notice;
+    return {
+      title: `${plural(count, "problem")} in ${row.area}${row.critical ? ` (${row.critical} critical)` : ""}`,
+      pageCount: 1,
+      fix: ""
+    };
+  });
+}
+
 function openIssueCount(report = {}) {
   return (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
 }
@@ -136,7 +149,8 @@ function buildAuditEmail({
   job = {},
   autoSchedule = null,
   appOrigin = "https://seofixkit.com",
-  unsubscribeUrl = ""
+  unsubscribeUrl = "",
+  locked = false
 }) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
@@ -149,9 +163,10 @@ function buildAuditEmail({
   const openCount = openIssueCount(report);
   const pagesScanned = Number(report.summary?.pagesScanned || report.pages?.length || 1);
   const reportUrl = `${appOrigin}${report.reportPath || `/beta/reports/${report.id || ""}`}`;
-  const fixes = topFixes(report);
-  const fixedTitles = uniqueTitles(delta?.fixedIssues);
-  const newTitles = uniqueTitles(delta?.newIssues);
+  const fixes = locked ? lockedAreaLines(report) : topFixes(report);
+  const fixedTitles = locked ? [] : uniqueTitles(delta?.fixedIssues);
+  const newTitles = locked ? [] : uniqueTitles(delta?.newIssues);
+  const fixHeading = locked ? "Where the problems are" : delta ? "Fix next" : "Fix these first";
 
   const milestone = delta && scoreDelta > 0 ? [100, 90].find((mark) => score >= mark && score - scoreDelta < mark) : 0;
 
@@ -217,7 +232,7 @@ function buildAuditEmail({
       : "";
 
   const fixBlock = fixes.length
-    ? `<p style="font-size:14px;font-weight:650;margin:24px 0 8px">${delta ? "Fix next" : "Fix these first"}</p>` +
+    ? `<p style="font-size:14px;font-weight:650;margin:24px 0 8px">${fixHeading}</p>` +
       fixes
         .map(
           (fix, index) =>
@@ -277,9 +292,7 @@ function buildAuditEmail({
       : `Problems: ${openCount} · Pages checked: ${pagesScanned}`,
     ...(fixedTitles.length ? ["", "Fixed since last check:", ...fixedTitles.map((title) => `- ${title}`)] : []),
     ...(newTitles.length ? ["", "New since last check:", ...newTitles.map((title) => `- ${title}`)] : []),
-    ...(fixes.length
-      ? ["", delta ? "Fix next:" : "Fix these first:", ...fixes.map((fix, index) => `${index + 1}. ${fix.title}`)]
-      : []),
+    ...(fixes.length ? ["", `${fixHeading}:`, ...fixes.map((fix, index) => `${index + 1}. ${fix.title}`)] : []),
     "",
     `Open the report: ${reportUrl}`,
     "",
@@ -308,7 +321,8 @@ async function sendAuditCompletedEmail(
     if (!preferences) return { sent: false, reason: "no-preferences" };
     if (!preferences.auditEmails) return { sent: false, reason: "unsubscribed" };
     const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl });
+    const locked = !(await hasFullReportAccess(env, { ownerEmail: preferences.ownerEmail }, report.id || ""));
+    const message = buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked });
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message });
     return { sent: true, tag: message.tag };
   } catch (error) {

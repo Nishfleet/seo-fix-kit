@@ -775,7 +775,8 @@ test("README offer-catalog claim matches config-gated monitoring and paused chec
     liveSection,
     /Repair Sprint has a config-gated Dodo one-time checkout path for approved proposal queues/i
   );
-  assert.match(liveSection, /Repair Agent checkout and paid Agency Workspace checkout are not live yet/i);
+  assert.match(liveSection, /Agency Workspace has a config-gated Dodo subscription checkout path/i);
+  assert.match(liveSection, /Repair Agent checkout is not live yet/i);
   assert.doesNotMatch(
     liveSection,
     /Repair Agent checkout .{0,40}(is|are) live/i,
@@ -804,10 +805,15 @@ test("README offer-catalog claim matches config-gated monitoring and paused chec
   assert.equal(repairSprintEligibilityFromProposals(approved, null, { checkoutReady: true }).checkoutLive, true);
   assert.equal(repairSprintEligibilityFromProposals(approved, null, { checkoutReady: false }).checkoutLive, false);
   assert.equal(repairSprintEligibilityFromProposals(pending, null, { checkoutReady: true }).checkoutLive, false);
-  for (const name of ["SEO/GEO Repair Agent", "Agency Workspace"]) {
-    assert.equal(configured[name].checkoutState, "paused", `${name} checkout stays paused`);
-    assert.equal(configured[name].checkoutLive, false, `${name} checkout is not live`);
-  }
+  assert.equal(configured["SEO/GEO Repair Agent"].checkoutState, "paused", "Repair Agent checkout stays paused");
+  assert.equal(configured["SEO/GEO Repair Agent"].checkoutLive, false, "Repair Agent checkout is not live");
+  assert.equal(unconfigured["Agency Workspace"].statusLabel, "Config gated");
+  assert.equal(configured["Agency Workspace"].checkoutLive, false, "Agency checkout needs its own Dodo product");
+  assert.equal(
+    byName(offerCatalog({ agencyCheckoutReady: true }))["Agency Workspace"].checkoutLive,
+    true,
+    "Agency Workspace checkout opens once its Dodo product is configured"
+  );
 });
 
 test("README AI Answer Readiness claim stays free of live AI sampling", async () => {

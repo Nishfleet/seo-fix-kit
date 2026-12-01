@@ -3,6 +3,7 @@ import { useState } from "react";
 import { repairSprintEligibilityFromProposals } from "../../../shared/offers.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { EarlyBird } from "../../components/EarlyBird.jsx";
 import {
   fixPackCheckoutDisabled,
   fixPackCheckoutErrorOutcome,
@@ -295,6 +296,7 @@ export function FixQuotePanel({ report, hasPriorityFixes }) {
             ? "Get every fix ready to ship, plus a guided repair pass"
             : "Nothing here needs a Fix Pack"}
         </h3>
+        {hasPriorityFixes && <EarlyBird offer={report.earlyBird} />}
         {hasPriorityFixes && (
           <div className={`price-preview ${pricing.status}`}>
             <strong>{priceLabel}</strong>

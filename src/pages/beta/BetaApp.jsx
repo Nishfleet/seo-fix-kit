@@ -36,6 +36,7 @@ import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerD
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
 import { ReportView } from "../report/ReportView.jsx";
+import { TeaserReport } from "../report/TeaserReport.jsx";
 
 const SECTION_TITLES = {
   overview: "Overview",
@@ -627,7 +628,8 @@ export function BetaApp() {
               </Link>
             </ErrorAuditState>
           )}
-          {report && (
+          {report?.teaser && <TeaserReport report={report} />}
+          {report && !report.teaser && (
             <ReportView
               onRerun={() => rerunReport(report)}
               report={report}

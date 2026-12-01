@@ -17,6 +17,26 @@ export async function hasPaidFixPack(env, ownerEmail, access = null) {
   return Boolean(row);
 }
 
+export const FIX_KIT_UNLOCKED_STATUSES = ["paid", "in_progress", "delivered"];
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} reportId
+ * @returns {Promise<boolean>}
+ */
+export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
+  if (!env.WAITLIST_DB || !ownerEmail || !reportId) return false;
+  const row = await env.WAITLIST_DB.prepare(
+    // eslint-disable-next-line no-restricted-syntax -- unlocks one report for its own order, which the per-owner view cannot answer
+    `SELECT status FROM fix_requests
+     WHERE report_id = ? AND owner_email = ? AND status IN (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")})
+     LIMIT 1`
+  )
+    .bind(reportId, ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES)
+    .first();
+  return Boolean(row);
+}
+
 export function paidFeatureLockedResponse() {
   return json({ error: PAID_FEATURE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
 }

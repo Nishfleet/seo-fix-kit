@@ -80,9 +80,13 @@ function findingNode(finding) {
   const box = el("article", "", `finding ${finding.severity}`);
   const top = el("div", "", "finding-top");
   top.appendChild(el("span", finding.severity === "guard" ? "Ruled out" : finding.severity, `sev ${finding.severity}`));
-  top.appendChild(el("h4", finding.title));
+  top.appendChild(el("h4", finding.locked ? `A problem in ${finding.area}` : finding.title));
   if (finding.scoreGain > 0) top.appendChild(el("span", `+${finding.scoreGain} pts`, "gain"));
   box.appendChild(top);
+  if (finding.locked) {
+    box.appendChild(el("p", "What it is, the proof and the fix are in the full report.", "locked-note"));
+    return box;
+  }
   if (finding.evidence) box.appendChild(el("p", `Evidence: ${finding.evidence}`));
   if (finding.why) box.appendChild(el("p", finding.why));
   if (finding.fix) box.appendChild(el("p", `Fix: ${finding.fix}`, "fix"));

@@ -2,10 +2,13 @@ import { buildFixKitFiles, fixKitFilename, fixKitManifest } from "../../shared/f
 import { zipFiles } from "../../shared/zip.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
+import { offerEntitlementsForOwner } from "../lib/offers.js";
+import { FIX_KIT_UNLOCKED_STATUSES, hasPaidFixPackForReport } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
+import { hasFixFileSubscription } from "../../shared/offers.js";
 import { parseJson } from "../lib/text.js";
 
-export const FIX_KIT_UNLOCKED_STATUSES = ["paid", "in_progress", "delivered"];
+export { FIX_KIT_UNLOCKED_STATUSES };
 
 async function fixKitContext(request, env, params) {
   const access = await betaAccessStatus(request, env);
@@ -14,15 +17,12 @@ async function fixKitContext(request, env, params) {
   const row = await ownerReportRow(env, params.id, access);
   const report = row ? parseJson(row.report_json, null) : null;
   if (!report) return { response: json({ error: "Report not found." }, 404) };
-  const paid = await env.WAITLIST_DB.prepare(
-    // eslint-disable-next-line no-restricted-syntax -- unlocks the Fix Kit for this one report's own order, which the per-owner view cannot answer
-    `SELECT status FROM fix_requests
-     WHERE report_id = ? AND owner_email = ? AND status IN (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")})
-     LIMIT 1`
-  )
-    .bind(params.id, access.ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES)
-    .first();
-  return { report, unlocked: Boolean(paid) || access.accessMode === "founder-override" };
+  const paid = await hasPaidFixPackForReport(env, access.ownerEmail, params.id);
+  const unlocked =
+    Boolean(paid) ||
+    access.accessMode === "founder-override" ||
+    hasFixFileSubscription(await offerEntitlementsForOwner(env, access.ownerEmail));
+  return { report, unlocked };
 }
 
 export async function getFixKit(request, env, params) {

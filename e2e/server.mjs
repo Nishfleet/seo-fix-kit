@@ -111,6 +111,7 @@ const env = {
   WAITLIST_DB: createTestD1(),
   ASSETS,
   SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
+  SEOFIXKIT_TEASER_REPORTS: process.env.SEOFIXKIT_TEASER_REPORTS || "",
   EMAIL: {
     async send(message) {
       sentEmails.push({ ...message, sentAt: Date.now() });

@@ -20,6 +20,8 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
+import { hasFullReportAccess } from "../lib/plan-access.js";
+import { teaseReport } from "../../shared/report-teaser.js";
 import { apiAuditResponse, apiReportResponse, auditJobResponse, auditScheduleResponse } from "../lib/serializers.js";
 import {
   clampScheduleInterval,
@@ -937,7 +939,9 @@ async function processAuditJob(env, jobId, context = {}) {
         completed_at: completedAt,
         updated_at: completedAt
       }),
-      report: apiReportResponse(saved)
+      report: (await hasFullReportAccess(env, { ownerEmail: row.owner_email }, saved.id))
+        ? apiReportResponse(saved)
+        : teaseReport(saved)
     });
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.

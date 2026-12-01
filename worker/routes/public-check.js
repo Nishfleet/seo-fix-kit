@@ -1,4 +1,6 @@
 import { VERSION, normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-engine.js";
+import { teaserReportsOn } from "../lib/plan-access.js";
+import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { jsonNoStore } from "../lib/http.js";
@@ -108,7 +110,7 @@ function crawlerSummary(access) {
   }));
 }
 
-export function buildPublicCheckResponse(report) {
+export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   const page = report?.pages?.[0];
   const plan = report?.repairPlan || [];
   const guards = (report?.findings || [])
@@ -143,7 +145,7 @@ export function buildPublicCheckResponse(report) {
     engineVersion: VERSION,
     score: typeof report?.score === "number" ? report.score : null,
     projectedScore: report?.projectedScore || null,
-    fixPrompt: report ? reportFixPrompt(report) : "",
+    fixPrompt: report && !teaser ? reportFixPrompt(report) : "",
     crawlers: crawlerSummary(report?.crawlerAccess),
     measured: {
       staticWordCount: page?.static?.wordCount ?? null,
@@ -159,7 +161,12 @@ export function buildPublicCheckResponse(report) {
       guardedFalsePositives: report?.summary?.guardedFalsePositives ?? 0
     },
     guards,
-    findings,
+    findings: teaser
+      ? teaserSummary(report || {})
+          .locked.slice(0, 5)
+          .map(({ severity, area, scoreGain }) => ({ severity, area, scoreGain, locked: true }))
+      : findings,
+    teaser,
     nextStep: NEXT_STEP_COPY,
     boundary: BOUNDARY_COPY
   };
@@ -196,7 +203,7 @@ export async function runPublicCheck(request, env) {
       maxPages: 1,
       appOrigin: new URL(request.url).origin
     });
-    return jsonNoStore(buildPublicCheckResponse(report));
+    return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserReportsOn(env) }));
   } catch (error) {
     if (error?.code === "BROWSER_BUSY") {
       return jsonNoStore({ error: "All check browsers are busy right now. Wait a minute and try again." }, 503);
