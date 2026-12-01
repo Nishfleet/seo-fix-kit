@@ -1,3 +1,6 @@
+import { severityRank } from "./text.js";
+import { hostname } from "./url.js";
+
 const MAX_REPAIR_PROPOSALS = 25;
 
 const REPAIR_EXECUTION_MODES = new Set([
@@ -10,7 +13,7 @@ const REPAIR_EXECUTION_MODES = new Set([
 
 function buildRepairProposalsFromReport(report = {}, context = {}) {
   const targetUrl = context.targetUrl || report.url || "";
-  const targetHost = context.targetHost || safeHost(targetUrl);
+  const targetHost = context.targetHost || hostname(targetUrl);
   const items = [
     ...(Array.isArray(report.findings)
       ? report.findings.map((item, index) => normalizeRepairItem(item, index, report, context, "finding"))
@@ -197,20 +200,8 @@ function normalizeRepairExecutionMode(value, fallback = "manual_task") {
   return REPAIR_EXECUTION_MODES.has(mode) ? mode : fallback;
 }
 
-function severityRank(severity = "") {
-  return { critical: 0, warning: 1, notice: 2, good: 3 }[severity] ?? 4;
-}
-
 function hasAny(value = "", needles = []) {
   return needles.some((needle) => value.includes(needle));
-}
-
-function safeHost(value = "") {
-  try {
-    return new URL(value).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
 }
 
 function compactText(value = "", max = 500) {

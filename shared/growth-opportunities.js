@@ -1,10 +1,12 @@
+import { slug } from "./text.js";
+
 const MAX_GROWTH_OPPORTUNITIES = 8;
 
 export function buildGrowthOpportunities(report = {}) {
   const opportunities = [];
   const add = (item) => {
     if (!item?.title || !item?.proof) return;
-    const id = item.id || `growth-${slug(item.title)}`;
+    const id = item.id || `growth-${slug(item.title, "opportunity")}`;
     if (opportunities.some((opportunity) => opportunity.id === id)) return;
     opportunities.push({
       id,
@@ -251,14 +253,4 @@ function formatPosition(value) {
   const number = Number(value || 0);
   if (!Number.isFinite(number) || number <= 0) return "unknown";
   return number.toFixed(number < 10 ? 1 : 0);
-}
-
-function slug(value = "") {
-  return (
-    String(value || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 80) || "opportunity"
-  );
 }

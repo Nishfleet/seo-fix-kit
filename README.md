@@ -184,8 +184,7 @@ viewport. It verifies each stop serves the expected title, canonical where one
 exists, and load-bearing funnel copy; records console/page errors, broken
 internal links, and mobile horizontal overflow; and emits the walk JSON (the
 "summarized in journal" record) plus a human summary. Each live walk's result
-is journaled verbatim in
-`docs/growth/private-beta-funnel-walk-ledger.md`:
+is printed to stdout:
 
 ```bash
 npm run audit:funnel-walk
@@ -195,18 +194,7 @@ The walk is opt-in live-read evidence and never part of `npm run check`; the
 same per-stop assertions are locked offline by `test:funnel-walk`, which runs
 inside `npm run check`.
 
-## Founder-led ICP experiment
-
-`docs/research/2026-08-09-founder-led-icp-acquisition-experiment.md` is the written log for the
-founder-led seven-day ICP acquisition experiment: up to 20 permission-safe, founder-sent
-invitations to JavaScript-heavy SaaS founders to run their own URL through `/check`, with four
-numeric gates (10 visits, 3 completed checks, 1 private-access request, 1 eligible Fix Pack
-conversation or purchase) and a keep/kill decision on whether "JS SaaS founder who wants proven
-fixes, not audit noise" remains the ICP. Outreach is founder-owned, never unattended promotion.
-The execution kit (prospect candidates with live stack evidence and truthful per-channel
-invitation copy, both prepared 2026-08-12) lives at
-`docs/research/icp-experiment-prospect-candidates-2026-08-12.md` and
-`docs/research/icp-experiment-invitation-copy-2026-08-12.txt`.
+Who the product is for, competitors and the distribution checklist are in `docs/market.md`.
 
 ## Cloudflare path
 

@@ -1,3 +1,5 @@
+import { cleanText } from "./text.js";
+
 const HELPFUL_SCHEMA_TYPES = new Set([
   "article",
   "blogposting",
@@ -505,14 +507,6 @@ function safePathLabel(value = "") {
   } catch {
     return "page";
   }
-}
-
-function cleanText(input = "", maxLength = 500) {
-  return String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
 }
 
 function byteLength(value = "") {

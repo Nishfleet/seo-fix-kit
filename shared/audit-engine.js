@@ -20,6 +20,8 @@ import {
 } from "./resource-waterfall.js";
 import { describeBlocked, robotsAccess } from "./robots-access.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
+import { severityRank } from "./text.js";
+import { safeOrigin, stripHash } from "./url.js";
 
 const DOCS = {
   javascript: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
@@ -2058,10 +2060,6 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
   ].filter(dedupeFix);
 }
 
-function severityRank(severity) {
-  return { critical: 0, warning: 1, notice: 2, good: 3 }[severity] ?? 4;
-}
-
 function acceptanceCheck(finding) {
   const title = finding.title.toLowerCase();
   if (title.includes("title")) {
@@ -2467,14 +2465,6 @@ function isHttpResourceUrl(value = "") {
     return ["http:", "https:"].includes(new URL(value).protocol);
   } catch {
     return false;
-  }
-}
-
-function safeOrigin(value = "") {
-  try {
-    return new URL(value).origin || "";
-  } catch {
-    return "";
   }
 }
 
@@ -3061,12 +3051,6 @@ export function publicAuditUrlStatus(value) {
   }
 
   return { ok: true };
-}
-
-function stripHash(value) {
-  const url = new URL(value);
-  url.hash = "";
-  return url.href.replace(/\/$/, url.pathname === "/" ? "/" : "");
 }
 
 function pathLabel(url, startUrl) {

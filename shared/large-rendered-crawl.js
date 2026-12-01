@@ -1,4 +1,7 @@
 import { CRAWLRAVEN_PUBLIC_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "./crawl-depth.js";
+import { cleanText } from "./text.js";
+import { bareHost, withoutHash } from "./url.js";
+import { normalizeHttpUrl } from "./url-safety.js";
 
 export const LARGE_RENDERED_CRAWL_TARGET_PAGES = CRAWLRAVEN_PUBLIC_CRAWL_PAGES;
 export const LARGE_RENDERED_CRAWL_BATCH_SIZE = SELF_SERVE_MAX_CRAWL_PAGES;
@@ -10,7 +13,7 @@ export const LARGE_RENDERED_CRAWL_RETENTION_DAYS = 30;
 
 export function normalizeLargeRenderedCrawlRequest(input = {}, targetUrl = "") {
   const normalizedTarget = normalizeHttpUrl(input.url || input.targetUrl || input.target_url || targetUrl || "");
-  const targetHost = safeHost(normalizedTarget);
+  const targetHost = bareHost(normalizedTarget);
   const targetPages = clampNumber(
     input.targetPages || input.target_pages || input.maxPages || input.max_pages || LARGE_RENDERED_CRAWL_TARGET_PAGES,
     1,
@@ -57,7 +60,7 @@ export function createLargeRenderedCrawlJob({
   idFactory = defaultIdFactory
 } = {}) {
   const normalizedTarget = normalizeHttpUrl(targetUrl);
-  const targetHost = safeHost(normalizedTarget);
+  const targetHost = bareHost(normalizedTarget);
   const frontier = buildLargeCrawlFrontier({
     jobId: id || idFactory("lcj"),
     targetUrl: normalizedTarget,
@@ -342,7 +345,7 @@ function buildLargeCrawlFrontier({
   now,
   idFactory
 }) {
-  const targetHost = safeHost(targetUrl);
+  const targetHost = bareHost(targetUrl);
   const sources = [...normalizeSeedUrls(seedUrls, targetUrl), ...normalizeInventoryUrls(inventoryUrls)];
   if (targetUrl) sources.unshift(targetUrl);
   const seen = new Set();
@@ -350,14 +353,14 @@ function buildLargeCrawlFrontier({
   for (const item of sources) {
     if (rows.length >= targetPages) break;
     const url = normalizeHttpUrl(item.url || item);
-    if (!url || safeHost(url) !== targetHost || seen.has(url)) continue;
+    if (!url || bareHost(url) !== targetHost || seen.has(url)) continue;
     seen.add(url);
     rows.push({
       id: idFactory("lcf"),
       crawlJobId: jobId,
       batchId: "",
       url,
-      normalizedUrl: stripHash(url),
+      normalizedUrl: withoutHash(url),
       status: "queued",
       retryCount: 0,
       lastError: "",
@@ -466,56 +469,17 @@ function normalizeInventoryUrls(items = []) {
 
 function normalizeSeedUrls(items = [], targetUrl = "") {
   const values = Array.isArray(items) ? items : String(items || "").split(/\r?\n|,/);
-  const targetHost = safeHost(targetUrl);
+  const targetHost = bareHost(targetUrl);
   return values
     .map((value) => normalizeHttpUrl(value.url || value))
-    .filter((url) => url && (!targetHost || safeHost(url) === targetHost))
+    .filter((url) => url && (!targetHost || bareHost(url) === targetHost))
     .map((url) => ({ url, source: "seed", discoveredFrom: "manual-seed" }));
-}
-
-function normalizeHttpUrl(input = "") {
-  try {
-    const trimmed = String(input || "").trim();
-    if (!trimmed) return "";
-    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-    const url = new URL(withProtocol);
-    if (!["http:", "https:"].includes(url.protocol)) return "";
-    url.hash = "";
-    return url.href;
-  } catch {
-    return "";
-  }
-}
-
-function safeHost(value = "") {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-function stripHash(value = "") {
-  try {
-    const url = new URL(value);
-    url.hash = "";
-    return url.href;
-  } catch {
-    return String(value || "").split("#")[0];
-  }
 }
 
 function clampNumber(value, min, max) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return min;
   return Math.min(Math.max(Math.round(parsed), min), max);
-}
-
-function cleanText(value = "", maxLength = 240) {
-  return String(value || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
 }
 
 function isoDaysFromDate(value, days) {
