@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { EarlyBird } from "../components/EarlyBird.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { ProofField } from "../components/ProofField.jsx";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome.jsx";
 import { readOrCreateFunnelKey, sendAccessBeacon } from "../lib/browser.js";
-import { postAccessRequest } from "../lib/requests.js";
+import { queryKeys } from "../lib/queries.js";
+import { fetchPublicPlans, postAccessRequest } from "../lib/requests.js";
 import "./landing.css";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
@@ -56,7 +59,7 @@ const FAQ = [
   },
   {
     q: "What does the Fix Pack include?",
-    a: "Every fix on a saved report as ready-to-ship files, a guided repair pass, and a rerun after your fixes ship to confirm them. It costs $99 per report, paid once. You only see the offer when a report finds real problems."
+    a: "Every fix on a saved report as ready-to-ship files, a guided repair pass, and a rerun after your fixes ship to confirm them. It is paid once per report, and you only see the offer when a report finds real problems. The pricing page shows today’s price."
   },
   {
     q: "Do you check AI search?",
@@ -68,22 +71,8 @@ const FAQ = [
   }
 ];
 
-const PLANS = [
-  { name: "Page check", price: "Free", text: "One public page. No account." },
-  {
-    name: "Site audit",
-    price: "Free",
-    text: "Up to 1,000 pages per audit, saved reports and a repair queue. Free during the beta.",
-    featured: true
-  },
-  {
-    name: "Fix Pack",
-    price: "$99",
-    text: "Every fix as ready-to-ship files, a guided repair pass and a rerun that confirms it. Per report, offered when it finds real problems."
-  }
-];
-
 export function WaitlistPage() {
+  const plans = useQuery({ queryKey: queryKeys.publicPlans, queryFn: fetchPublicPlans, staleTime: 300_000 });
   useEffect(() => {
     document.title = "SEO Fix Kit - Google and AI search audit that checks its own work";
     const root = document.documentElement;
@@ -261,14 +250,20 @@ export function WaitlistPage() {
         <section className="landing-section" aria-labelledby="pricing-title">
           <header className="landing-section-head reveal">
             <p className="eyebrow">Pricing</p>
-            <h2 id="pricing-title">Audits are free. Fixes are $99 per report.</h2>
+            <h2 id="pricing-title">
+              {plans.data?.teaser
+                ? "See what’s wrong for free. Pay to see how to fix it."
+                : "Audits are free. Pay only for fixes."}
+            </h2>
           </header>
           <div className="landing-plans">
-            {PLANS.map((plan) => (
-              <article className={`card reveal${plan.featured ? " featured" : ""}`} key={plan.name}>
+            {(plans.data?.plans || []).map((plan) => (
+              <article className={`card reveal${plan.featured ? " featured" : ""}`} key={plan.key}>
                 <h3>{plan.name}</h3>
-                <p className="landing-price">{plan.price}</p>
-                <p>{plan.text}</p>
+                {plan.price && <p className="landing-price">{plan.price}</p>}
+                <p className="landing-cadence">{plan.cadence}</p>
+                <EarlyBird offer={plan.earlyBird} />
+                <p>{plan.short}</p>
               </article>
             ))}
           </div>

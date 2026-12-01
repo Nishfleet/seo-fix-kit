@@ -499,7 +499,7 @@ test("README public page promise matches Worker routing and copy", async () => {
   ]) {
     assert.ok(workerRoutes(path, "GET"), `Worker must route ${path}`);
   }
-  assert.match(await publicPage("/pricing"), /\$99\.00 one-time/, "pricing page shows the public Fix Pack price");
+  assert.match(await publicPage("/pricing"), /Compare plans/, "pricing page compares the plans");
 });
 
 test("README intent-landing-page promise matches routes, sitemap, and schema boundaries", async () => {
@@ -2467,13 +2467,17 @@ test("README deep-health claim stays runtime/config/schema scoped and public-saf
   assert.doesNotMatch(JSON.stringify(body), /secret-lead@example\.com/, "deep-health must not expose table contents");
 });
 
-test("README pricing page claim keeps Proof Monitoring off sale and the no-ranking promise", async () => {
+test("README pricing page claim hides plans that are not set up and keeps the no-ranking promise", async () => {
   assert.match(
     liveSection,
     /Public `\/demo`, `\/methodology`, `\/pricing`, and `\/proof` pages showing the proof loop, limits, plans and prices, and a real before\/after repair receipt/i
   );
   const pricing = visibleText(await publicPage("/pricing"));
-  assert.match(pricing, /a paid plan is not on sale yet/, "Proof Monitoring is marked coming soon, not sold");
+  assert.doesNotMatch(
+    pricing,
+    /Choose Proof Monitoring|Choose Agency Workspace/,
+    "no plan is offered without its Dodo product"
+  );
   assert.doesNotMatch(pricing, /\$49-\$99\/mo/, "Proof Monitoring shows no price while it is not on sale");
   assert.match(pricing, /No ranking or traffic guarantee/, "pricing keeps the no-ranking promise");
 });

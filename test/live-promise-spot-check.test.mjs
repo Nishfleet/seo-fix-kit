@@ -17,6 +17,7 @@ import {
   termsHtml
 } from "../worker/routes/pages.js";
 import { checkHtml } from "../worker/routes/public-check.js";
+import { publicPlans } from "../worker/lib/plan-pricing.js";
 import {
   canonicalHostSpotChecks,
   publicPageSpotChecks,
@@ -29,7 +30,7 @@ const pages = {
   "/demo": demoHtml(origin),
   "/check": checkHtml(origin),
   "/methodology": methodologyHtml(origin),
-  "/pricing": pricingHtml(origin),
+  "/pricing": pricingHtml(origin, publicPlans({ DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix" })),
   "/small-business-seo-audit": smallBusinessSeoAuditHtml(origin),
   "/rendered-vs-static-seo-audit": renderedVsStaticAuditHtml(origin),
   "/ai-answer-readiness": aiAnswerReadinessHtml(origin),
@@ -181,7 +182,7 @@ test("live spot-check flags a rendered-vs-static page that lost the free-checker
 });
 
 test("live spot-check flags a page that lost its package price", async () => {
-  const overrides = { "/pricing": pages["/pricing"].split("$99.00 one-time").join("price hidden") };
+  const overrides = { "/pricing": pages["/pricing"].split("One-time, per report").join("price hidden") };
   const results = await spotCheckPublicPages({ baseUrl: origin, fetcher: pageFetcher(overrides) });
   const pricing = results.find((result) => result.path === "/pricing");
   assert.ok(pricing.failures.includes("public fix pack price"), "price claim must be reported");

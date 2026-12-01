@@ -1,11 +1,9 @@
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
-import { earlyBirdOffer } from "../../shared/early-bird.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../../shared/shopify-audit-sample.js";
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
-
-const FIX_PACK_PUBLIC_PRICE = "$99.00 one-time";
+import { publicPlans } from "../lib/plan-pricing.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -29,7 +27,7 @@ SEO Fix Kit is a private-beta, self-serve SEO audit and paid Fix Pack workflow.
 - [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
 - [${origin}/demo](https://seofixkit.com/demo): Public sample report showing rendered-vs-static false-positive guards and repair briefs.
 - [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No live AI-engine sampling, no citation monitoring, no ranking guarantees.
-- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: free page checks, free beta site audits, and the $99 one-time Fix Pack. Dodo checkout is the price source of truth.
+- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Proof Monitoring and Agency Workspace plans when they are on sale. Dodo checkout is the price source of truth.
 - [${origin}/proof](https://seofixkit.com/proof): Before/after repair proof receipt from a completed beta repair. Published with consent.
 - [${origin}/small-business-seo-audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
 - [${origin}/rendered-vs-static-seo-audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
@@ -460,108 +458,101 @@ function methodologyHtml(origin) {
   });
 }
 
-const PRICING_PLANS = [
-  {
-    key: "check",
-    name: "Page check",
-    price: "Free",
-    cadence: "No account needed",
-    summary: "Load one public page in a real browser and see what is wrong, with the evidence.",
-    cta: { label: "Check a page", href: "/check" }
-  },
-  {
-    key: "audit",
-    name: "Site audit",
-    price: "Free",
-    cadence: "During the beta",
-    summary: "Audit up to 1,000 pages, keep every report, and work through the fixes in a repair queue.",
-    cta: { label: "Create an account", href: "/#get-started" },
-    featured: true
-  },
-  {
-    key: "fixpack",
-    name: "Fix Pack",
-    price: FIX_PACK_PUBLIC_PRICE.replace(/\.00 one-time$/, ""),
-    cadence: "One-time, per report",
-    summary:
-      "Download every fix as ready-to-ship files, go through them with us, then rerun the audit to show what got fixed.",
-    cta: { label: "Start with a free audit", href: "/#get-started" }
-  }
-];
-
 const PRICING_FEATURES = [
-  { label: "Real-browser rendering with evidence", plans: ["check", "audit", "fixpack"] },
-  { label: "False alarms filtered out", plans: ["check", "audit", "fixpack"] },
-  { label: "Pages per audit", values: { check: "1", audit: "Up to 1,000", fixpack: "Up to 1,000" } },
-  { label: "Score with points gained per fix", plans: ["check", "audit", "fixpack"] },
-  { label: "AI fix prompt for ChatGPT, Claude or Cursor", plans: ["check", "audit", "fixpack"] },
-  { label: "AI crawler access checks (GPTBot, ClaudeBot)", plans: ["check", "audit", "fixpack"] },
-  { label: "Saved reports and history", plans: ["audit", "fixpack"] },
-  { label: "Repair queue with code to paste", plans: ["audit", "fixpack"] },
-  { label: "Weekly monitoring for verified sites", plans: ["audit", "fixpack"] },
-  { label: "Developer API and webhooks", plans: ["audit", "fixpack"] },
-  { label: "Client report links and PDFs", plans: ["audit", "fixpack"] },
-  { label: "Score badge and share page", plans: ["audit", "fixpack"] },
-  { label: "Fix files: code for every page, sitemap, robots.txt, llms.txt", plans: ["fixpack"] },
-  { label: "Fix list as a spreadsheet for Jira, Trello or Asana", plans: ["fixpack"] },
-  { label: "Your logo, colours and domain on client reports", plans: ["fixpack"] },
-  { label: "Lead-capture audit widget for your own site", plans: ["fixpack"] },
-  { label: "Guided repair pass on one report", plans: ["fixpack"] },
-  { label: "Rerun that confirms each fix", plans: ["fixpack"] }
+  { label: "Real-browser audit with evidence, false alarms filtered out", all: true },
+  { label: "Pages per audit", all: "Up to 1,000" },
+  { label: "Score and problem counts by severity and area", all: true },
+  {
+    label: "Every problem with its page, evidence, fix and AI fix prompt",
+    values: (teaser) => ({
+      free: !teaser,
+      fix_pack: "This report",
+      proof_monitoring: "Every report",
+      agency_workspace: "Every report"
+    })
+  },
+  {
+    label: "Fix files: code for every page, sitemap, robots.txt, llms.txt and a task spreadsheet",
+    values: () => ({ fix_pack: "This report", proof_monitoring: "Every report", agency_workspace: "Every report" })
+  },
+  { label: "Guided repair pass and a rerun that confirms each fix", values: () => ({ fix_pack: true }) },
+  { label: "Saved reports and score history", all: true },
+  { label: "Weekly reruns on up to 5 verified sites", all: true },
+  {
+    label: "Your logo, colours and domain on client reports",
+    values: () => ({ fix_pack: true, agency_workspace: true })
+  },
+  {
+    label: "Lead-capture audit widget and downtime alerts every 15 minutes",
+    values: () => ({ fix_pack: true, agency_workspace: true })
+  },
+  { label: "Custom report domains", values: () => ({ fix_pack: "1", agency_workspace: "3" }) },
+  { label: "Client sites", values: () => ({ free: "5", fix_pack: "5", proof_monitoring: "5", agency_workspace: "25" }) }
 ];
 
-const PRICING_FAQ = [
-  {
-    q: "When do I pay?",
-    a: `Only if you buy a Fix Pack. Page checks and site audits are free during the beta. The Fix Pack (${FIX_PACK_PUBLIC_PRICE}) is offered on reports with real problems, and the final price including any local tax is shown at checkout before you pay.`
-  },
-  {
-    q: "Who processes payment?",
-    a: "Dodo Payments handles checkout as merchant of record: cards, local taxes and receipts. We never see or store your card details."
-  },
-  {
-    q: "What if the Fix Pack can’t start?",
-    a: "If you have paid and the repair pass can’t start, we refund you in full. The support page has the refund policy."
-  },
-  {
-    q: "Do you guarantee rankings or traffic?",
-    a: "No. We show what is broken, help you fix it, and rerun the same audit to confirm the fix. No ranking or traffic guarantee is made."
-  },
-  {
-    q: "Will you change my site?",
-    a: "No. You approve each fix and your developer ships it. Then we rerun the audit to confirm."
-  },
-  {
-    q: "How is this different from GEO Auditor’s $29 Agent Fix Mode?",
-    a: "GEO Auditor’s Agent Fix Mode gives you one command, and your AI agent applies every fix automatically. That is fast and fairly priced. The Fix Pack is slower and more careful: every fix comes with evidence from a real browser, you approve each one before anything changes, and a rerun shows what actually got fixed."
-  },
-  {
-    q: "Is monitoring included?",
-    a: "Yes, for verified sites during the beta: we rerun the audit every week. A paid monitoring plan is planned but not on sale yet."
-  }
-];
+/** @param {{ all?: boolean | string, values?: (teaser: boolean) => Record<string, boolean | string> }} feature
+ * @param {string} planKey
+ * @param {boolean} teaser
+ * @returns {boolean | string}
+ */
+function featureValue(feature, planKey, teaser) {
+  if (feature.all !== undefined) return feature.all;
+  return feature.values?.(teaser)[planKey] || false;
+}
 
-function pricingCheck(included) {
-  return included
+function pricingFaq(teaser) {
+  return [
+    {
+      q: "When do I pay?",
+      a: teaser
+        ? "Only when you want the details. The audit is free and shows your score and how many problems it found. To see each problem and its fix, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
+        : "Only if you buy a Fix Pack or a plan. Page checks and site audits are free during the beta. For a Fix Pack or a plan, the final price including any local tax is shown at checkout before you pay."
+    },
+    {
+      q: "Who processes payment?",
+      a: "Dodo Payments handles checkout as merchant of record: cards, local taxes and receipts. We never see or store your card details."
+    },
+    {
+      q: "What if the Fix Pack can’t start?",
+      a: "If you have paid and the repair pass can’t start, we refund you in full. The support page has the refund policy."
+    },
+    {
+      q: "Do you guarantee rankings or traffic?",
+      a: "No. We show what is broken, help you fix it, and rerun the same audit to confirm the fix. No ranking or traffic guarantee is made."
+    },
+    {
+      q: "Will you change my site?",
+      a: "No. You approve each fix and your developer ships it. Then we rerun the audit to confirm."
+    },
+    {
+      q: "How is this different from GEO Auditor’s $29 Agent Fix Mode?",
+      a: "GEO Auditor’s Agent Fix Mode gives you one command, and your AI agent applies every fix automatically. That is fast and fairly priced. The Fix Pack is slower and more careful: every fix comes with evidence from a real browser, you approve each one before anything changes, and a rerun shows what actually got fixed."
+    },
+    {
+      q: "Is monitoring included?",
+      a: "Yes. Every account gets a weekly rerun on up to 5 verified sites, with a list of what got fixed, what is still open and what is new."
+    },
+    {
+      q: "Do I keep the Fix Pack extras?",
+      a: "Yes. Branded client reports, a custom report domain, the audit widget and downtime alerts stay on for good once you have bought a Fix Pack."
+    }
+  ];
+}
+
+function pricingCheck(value) {
+  if (typeof value === "string") return escapeHtml(value);
+  return value
     ? `<span class="tick" aria-label="Included">✓</span>`
     : `<span class="dash" aria-label="Not included">–</span>`;
 }
 
-function planFeatureLine(feature, planKey) {
-  if (!feature.values) return feature.label;
-  const value = feature.values[planKey];
-  return `${value} ${value === "1" ? "page" : "pages"} per audit`;
-}
-
-function planFeatureLines(plan, index) {
-  const previous = PRICING_PLANS[index - 1];
-  const included = (feature, key) => Boolean(feature.values?.[key]) || Boolean(feature.plans?.includes(key));
-  return PRICING_FEATURES.filter((feature) => {
-    if (!included(feature, plan.key)) return false;
-    if (!previous) return true;
-    if (feature.values) return feature.values[plan.key] !== feature.values[previous.key];
-    return !included(feature, previous.key);
-  }).map((feature) => planFeatureLine(feature, plan.key));
+function planFeatureLines(plan, teaser) {
+  return PRICING_FEATURES.flatMap((feature) => {
+    const value = featureValue(feature, plan.key, teaser);
+    const free = featureValue(feature, "free", teaser);
+    if (!value || (plan.key !== "free" && (free === true || value === free))) return [];
+    return [typeof value === "string" ? `${feature.label}: ${value.toLowerCase()}` : feature.label];
+  });
 }
 
 function earlyBirdLine(offer) {
@@ -569,69 +560,73 @@ function earlyBirdLine(offer) {
   return `<p class="plan-early"><span class="plan-early-badge">Early bird: save ${offer.savePercent}%</span> Regular price <s>${escapeHtml(offer.regularPrice)}</s>. Offer ends ${escapeHtml(offer.endsLabel)}.</p>`;
 }
 
-function pricingHtml(origin, env = {}, now = new Date()) {
-  const earlyBird = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now);
-  const cards = PRICING_PLANS.map((plan, index) => {
-    const previous = PRICING_PLANS[index - 1];
-    return `
+/** @param {string} origin
+ * @param {ReturnType<typeof publicPlans>} [pricing] from loadPublicPlans; the default lists only the free audit.
+ */
+function pricingHtml(origin, pricing = publicPlans()) {
+  const { teaser, plans } = pricing;
+  const fixPack = plans.find((plan) => plan.key === "fix_pack");
+  const cards = plans
+    .map(
+      (plan) => `
         <article class="plan${plan.featured ? " featured" : ""}">
           ${plan.featured ? `<p class="plan-badge">Start here</p>` : ""}
           <h2>${escapeHtml(plan.name)}</h2>
-          <p class="plan-price"><strong>${escapeHtml(plan.price)}</strong><span>${escapeHtml(plan.cadence)}</span></p>
-          ${plan.key === "fixpack" ? earlyBirdLine(earlyBird) : ""}
+          <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
+          ${earlyBirdLine(plan.earlyBird)}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
-          <p class="plan-includes">${previous ? `Everything in ${escapeHtml(previous.name)}, plus:` : "Includes:"}</p>
+          <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
-            ${planFeatureLines(plan, index)
+            ${planFeatureLines(plan, teaser)
               .map((line) => `<li>${escapeHtml(line)}</li>`)
               .join("")}
           </ul>
-        </article>`;
-  }).join("");
+        </article>`
+    )
+    .join("");
   const rows = PRICING_FEATURES.map(
     (feature) => `
             <tr>
               <th scope="row">${escapeHtml(feature.label)}</th>
-              ${PRICING_PLANS.map((plan) => `<td>${feature.values ? escapeHtml(feature.values[plan.key]) : pricingCheck(feature.plans.includes(plan.key))}</td>`).join("")}
+              ${plans.map((plan) => `<td>${pricingCheck(featureValue(feature, plan.key, teaser))}</td>`).join("")}
             </tr>`
   ).join("");
+  const fixPackLine = fixPack?.price ? `Fixes are ${fixPack.price} per report.` : "";
   return publicProductPageHtml({
     origin,
     path: "/pricing",
     title: "Pricing",
-    description: `Free page checks and free site audits during the beta. The ${FIX_PACK_PUBLIC_PRICE} Fix Pack is offered only when a report finds real problems.`,
+    description: teaser
+      ? "A free SEO audit shows your score and how many problems it found. Unlock one report with a Fix Pack, or every report with a plan."
+      : "Free page checks and free site audits during the beta. The Fix Pack is offered only when a report finds real problems.",
     eyebrow: "Pricing",
-    heading: "Audits are free. Fixes are $99 per report.",
-    lead: "Check a page or audit up to 1,000 pages free during the beta. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
+    heading: teaser ? "See what’s wrong for free. Pay to see how to fix it." : `Audits are free. ${fixPackLine}`.trim(),
+    lead: teaser
+      ? "The free audit loads up to 1,000 pages in a real browser and shows your score and how many problems it found, by severity and area. Unlock a report to see every problem, the evidence and the fix."
+      : "Check a page or audit up to 1,000 pages free during the beta. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>
+      <p class="plan-note">Prices are in US dollars. Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <section class="band">
         <h2>Compare plans</h2>
         <table class="compare">
             <thead>
               <tr>
                 <th scope="col"><span class="sr-only">Feature</span></th>
-                ${PRICING_PLANS.map((plan) => `<th scope="col">${escapeHtml(plan.name)}<span>${escapeHtml(plan.price)}</span></th>`).join("")}
+                ${plans.map((plan) => `<th scope="col">${escapeHtml(plan.name)}<span>${escapeHtml(plan.price)}</span></th>`).join("")}
               </tr>
             </thead>
             <tbody>${rows}
             </tbody>
           </table>
       </section>
-      <section class="band coming">
-        <div>
-          <p class="eyebrow">Coming soon</p>
-          <h2>Proof Monitoring</h2>
-          <p>Weekly reruns, a list of what changed, and alerts when something breaks again. Free for verified sites during the beta; a paid plan is not on sale yet.</p>
-        </div>
-        <a class="btn btn-secondary" href="${origin}/methodology">How monitoring works</a>
-      </section>
     `,
-    faq: PRICING_FAQ,
+    faq: pricingFaq(teaser),
     extraStyle: `
-      .plans { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 48px; }
+      .plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin: 0 0 16px; }
+      .plan-note { color: var(--ink-muted); font-size: 14px; margin: 0 0 48px; }
       .plan { align-content: start; background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); display: grid; gap: 16px; padding: 28px 24px; position: relative; min-width: 0; }
       .plan.featured { background: linear-gradient(180deg, var(--accent-surface), transparent 45%), var(--card-bg); border-color: var(--line-accent); box-shadow: var(--shadow-accent); }
       .plan h2 { font-size: 20px; margin: 0; }
@@ -639,7 +634,7 @@ function pricingHtml(origin, env = {}, now = new Date()) {
       .plan-price { display: grid; gap: 4px; margin: 0; }
       .plan-price strong { color: var(--ink); font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
       .plan-price span { color: var(--ink-muted); font-size: 14px; }
-      .plan-summary { margin: 0; min-height: 78px; }
+      .plan-summary { margin: 0; min-height: 104px; }
       .plan-early { color: var(--ink-soft); font-size: 14px; line-height: 1.5; margin: 0; }
       .plan-early-badge { background: var(--accent); border-radius: 999px; color: var(--accent-ink); display: inline-block; font-size: 13px; font-weight: 700; margin: 0 6px 4px 0; padding: 3px 10px; }
       .plan-early s { color: var(--ink-muted); }
@@ -649,7 +644,7 @@ function pricingHtml(origin, env = {}, now = new Date()) {
       .plan li { font-size: 15px; line-height: 1.5; padding-left: 26px; position: relative; }
       .plan li::before { color: var(--accent); content: "✓"; font-weight: 700; left: 0; position: absolute; }
       .compare { border-collapse: collapse; table-layout: fixed; width: 100%; }
-      .compare th:first-child { width: 40%; }
+      .compare th:first-child { width: 36%; }
       .compare th, .compare td { border-bottom: 1px solid var(--line); font-size: 15px; padding: 14px 12px; text-align: center; }
       .compare thead th { color: var(--ink); font-weight: 600; vertical-align: bottom; }
       .compare thead th span { color: var(--ink-muted); display: block; font-size: 13px; font-weight: 500; margin-top: 2px; }
@@ -657,12 +652,9 @@ function pricingHtml(origin, env = {}, now = new Date()) {
       .compare td { color: var(--ink-soft); }
       .compare .tick { color: var(--accent); font-weight: 700; }
       .compare .dash { color: var(--ink-muted); }
-      .coming { align-items: center; display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; }
-      .coming > div { max-width: 680px; }
-      .coming p:last-child { margin-bottom: 0; }
       .sr-only { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
-      @media (max-width: 900px) { .plans { grid-template-columns: 1fr; } .plan-summary { min-height: 0; } }
-      @media (max-width: 600px) { .compare th, .compare td { font-size: 13px; overflow-wrap: anywhere; padding: 12px 4px; } .compare th:first-child { width: 34%; } .compare thead th span { font-size: 12px; } }
+      @media (max-width: 900px) { .plan-summary { min-height: 0; } }
+      @media (max-width: 600px) { .compare th, .compare td { font-size: 12px; overflow-wrap: anywhere; padding: 10px 3px; } .compare th:first-child { width: 30%; } .compare thead th span { font-size: 11px; } }
     `
   });
 }
@@ -1050,7 +1042,7 @@ function aboutHtml(origin) {
       <section class="band">
         <h2>The company</h2>
         <ul class="check-list">
-          <li>SEO Fix Kit is in beta. Page checks, site audits of up to 1,000 pages and the ${FIX_PACK_PUBLIC_PRICE.replace(" one-time", "")} Fix Pack are live today.</li>
+          <li>SEO Fix Kit is in beta. Page checks, site audits of up to 1,000 pages and the Fix Pack are live today.</li>
           <li>It runs on Cloudflare: pages are rendered with Cloudflare’s browser service and reports are stored in Cloudflare’s data centres.</li>
           <li>Payments are handled by Dodo Payments as merchant of record. We never see your card details.</li>
           <li>Full site audits run only on sites whose owners have verified them. The free page check stores nothing.</li>
@@ -1416,7 +1408,7 @@ ${pageSocialHead({ origin, title: "Privacy - SEO Fix Kit", description: "What SE
         <li>Deletion: delete your account yourself under Billing in your account (sign in with an email link first, even if you only joined the waitlist). It takes effect right away and removes your reports and stored report files, sites, checks, alerts, API keys, team, widget and badge data, settings, sign-in records and waitlist signup, and your email from other accounts' teams and repair boards. We keep only the payment records accounting and tax rules require (amounts, dates, payment, refund and dispute IDs), with your email, site and notes removed; Dodo Payments keeps its own records as merchant of record. If a Fix Pack is paid but not delivered, or a refund, dispute or subscription is still open, deletion waits until it settles. Deletion requests sent to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> run through the same process once we confirm the address is yours.</li>
         <li>Access: email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> (or reply to any email we send) for a copy of your data. We answer verified requests within 30 days.</li>
       </ul>
-      <p>Last updated: November 12, 2026.</p>
+      <p>Last updated: December 1, 2026.</p>
     </main>
     ${siteFooter(origin)}
   </body>
@@ -1453,7 +1445,7 @@ function supportHtml(origin) {
 
       <h2>Ownership and deletion</h2>
       <p>SEO Fix Kit is for sites you own or are authorized to audit. We may pause audits, delete reports or revoke access when ownership is unclear, the target looks abusive, or a crawl could overload someone else’s site. To delete your account and its data, use Delete account under Billing in your account. To get a copy of your data, email us from your account address or reply to an SEO Fix Kit email so we can confirm it is you.</p>
-      <p>Last updated: November 12, 2026.</p>
+      <p>Last updated: December 1, 2026.</p>
     `
   });
 }
