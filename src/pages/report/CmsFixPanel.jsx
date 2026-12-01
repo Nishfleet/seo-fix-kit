@@ -1,0 +1,402 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { queryKeys } from "../../lib/queries.js";
+import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
+
+const PROVIDERS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
+const STATUS_LABELS = {
+  applying: "Applying",
+  applied: "Applied",
+  failed: "Failed, nothing changed",
+  rolled_back: "Undone",
+  partially_rolled_back: "Partly undone"
+};
+
+function rowKey(row) {
+  return `${row.pageUrl}\u0000${row.key}`;
+}
+
+function pathOf(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+}
+
+function shown(value) {
+  return value === null || value === undefined || value === "" ? "Not set" : value;
+}
+
+function returnMessage() {
+  if (typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("cms_error")) return { tone: "error", text: params.get("cms_error") };
+  if (params.get("cms")) return { tone: "good", text: `${PROVIDERS[params.get("cms")] || "Your CMS"} is connected.` };
+  return null;
+}
+
+function ConnectForm({ reportId, siteHost, providers }) {
+  const [shop, setShop] = useState("");
+  const [error, setError] = useState("");
+  const start = useMutation({
+    mutationFn: ({ provider, body }) => startCmsConnection(provider, { reportId, ...body }),
+    onSuccess: (data) => window.location.assign(data.authorizeUrl),
+    onError: (caught) => setError(caught.message)
+  });
+  const available = Object.keys(PROVIDERS).filter((provider) => providers?.[provider]);
+  if (!available.length) return <p className="cms-note">One-click fixes in your CMS are switching on soon.</p>;
+  return (
+    <div className="cms-connect">
+      {available.includes("wordpress") && (
+        <div className="cms-connect-option">
+          <h3>WordPress</h3>
+          <p>
+            Install the free{" "}
+            <a href="/downloads/seo-fix-kit-connector.zip" download>
+              SEO Fix Kit Connector plugin
+            </a>{" "}
+            (Plugins, Add New, Upload), then approve access on your site. Works with Yoast, Rank Math, SEOPress and All
+            in One SEO.
+          </p>
+          <button
+            className="app-button"
+            disabled={start.isPending}
+            onClick={() => start.mutate({ provider: "wordpress", body: { siteUrl: `https://${siteHost}` } })}
+            type="button"
+          >
+            Connect WordPress
+          </button>
+        </div>
+      )}
+      {available.includes("shopify") && (
+        <form
+          className="cms-connect-option"
+          onSubmit={(event) => {
+            event.preventDefault();
+            start.mutate({ provider: "shopify", body: { shop } });
+          }}
+        >
+          <h3>Shopify</h3>
+          <label htmlFor="cms-shop">Your store’s .myshopify.com address</label>
+          <input
+            id="cms-shop"
+            onChange={(event) => setShop(event.target.value)}
+            placeholder="your-store.myshopify.com"
+            required
+            value={shop}
+          />
+          <button className="app-button" disabled={start.isPending} type="submit">
+            Connect Shopify
+          </button>
+        </form>
+      )}
+      {available.includes("webflow") && (
+        <div className="cms-connect-option">
+          <h3>Webflow</h3>
+          <p>Approve the site published at {siteHost}.</p>
+          <button
+            className="app-button"
+            disabled={start.isPending}
+            onClick={() => start.mutate({ provider: "webflow", body: {} })}
+            type="button"
+          >
+            Connect Webflow
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="cms-note cms-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Preview({ reportId, connection, preview, onApplied }) {
+  const [selected, setSelected] = useState(
+    () => new Set(preview.rows.filter((row) => row.changed).map((row) => rowKey(row)))
+  );
+  const [values, setValues] = useState(() => Object.fromEntries(preview.rows.map((row) => [rowKey(row), row.after])));
+  const [publish, setPublish] = useState(false);
+  const [publishAll, setPublishAll] = useState(false);
+  const [error, setError] = useState(null);
+  const apply = useMutation({
+    mutationFn: () => {
+      const rows = preview.rows.filter((row) => selected.has(rowKey(row)));
+      return cmsFixAction(reportId, "apply", {
+        connectionId: connection.id,
+        ops: rows.map((row) => ({
+          pageUrl: row.pageUrl,
+          key: row.key,
+          value: values[rowKey(row)],
+          issueIds: row.issueIds
+        })),
+        expectedBefore: Object.fromEntries(rows.map((row) => [rowKey(row), row.before])),
+        publish,
+        publishAll
+      });
+    },
+    onSuccess: onApplied,
+    onError: (caught) => setError({ text: caught.message, code: caught.payload?.code })
+  });
+  const toggle = (key) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  return (
+    <div className="cms-preview">
+      {preview.rows.length === 0 && <p className="cms-note">No fixes in this report can be applied through the CMS.</p>}
+      {preview.rows.length > 0 && (
+        <ul className="cms-rows">
+          {preview.rows.map((row) => {
+            const key = rowKey(row);
+            return (
+              <li key={key} className={row.changed ? "" : "cms-row-same"}>
+                <label className="cms-row-check">
+                  <input checked={selected.has(key)} onChange={() => toggle(key)} type="checkbox" />
+                  <span>
+                    <strong>{row.label}</strong> on {row.target.label || pathOf(row.pageUrl)}
+                  </span>
+                </label>
+                <p className="cms-before">
+                  <span>Now</span> {shown(row.before)}
+                </p>
+                <label className="cms-after">
+                  <span>New</span>
+                  <textarea
+                    aria-label={`New ${row.label} for ${pathOf(row.pageUrl)}`}
+                    onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
+                    rows={row.key === "jsonLd" ? 4 : 2}
+                    value={values[key] ?? ""}
+                  />
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {preview.unsupported.length > 0 && (
+        <details className="cms-unsupported">
+          <summary>{preview.unsupported.length} fix(es) need a hand edit</summary>
+          <ul>
+            {preview.unsupported.map((item) => (
+              <li key={`${item.pageUrl}${item.key}`}>
+                {pathOf(item.pageUrl)}: {item.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {preview.embedActivationUrl && (
+        <p className="cms-note">
+          Structured data on Shopify shows once you{" "}
+          <a href={preview.embedActivationUrl} rel="noreferrer" target="_blank">
+            turn on the SEO Fix Kit app embed
+          </a>{" "}
+          in your theme.
+        </p>
+      )}
+      {connection.provider === "webflow" && (
+        <label className="cms-row-check">
+          <input checked={publish} onChange={(event) => setPublish(event.target.checked)} type="checkbox" />
+          <span>Publish the site after applying (otherwise publish it yourself in Webflow)</span>
+        </label>
+      )}
+      {error?.code === "WEBFLOW_UNPUBLISHED_CHANGES" && (
+        <label className="cms-row-check">
+          <input checked={publishAll} onChange={(event) => setPublishAll(event.target.checked)} type="checkbox" />
+          <span>Yes, publish every unpublished change on the site too</span>
+        </label>
+      )}
+      {error && (
+        <p className="cms-note cms-error" role="alert">
+          {error.text}
+        </p>
+      )}
+      {preview.rows.length > 0 && (
+        <button
+          className="app-button"
+          disabled={!selected.size || apply.isPending}
+          onClick={() => apply.mutate()}
+          type="button"
+        >
+          {apply.isPending ? "Applying…" : `Apply ${selected.size} change${selected.size === 1 ? "" : "s"}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Application({ reportId, application, onChange }) {
+  const [error, setError] = useState("");
+  const act = useMutation({
+    mutationFn: (action) => cmsFixAction(reportId, `${application.id}/${action}`),
+    onSuccess: onChange,
+    onError: (caught) => setError(caught.message)
+  });
+  const fixed = (application.rerun?.issues || []).filter((issue) => issue.fixed).length;
+  return (
+    <li className="cms-application">
+      <p>
+        <strong>{STATUS_LABELS[application.status] || application.status}</strong>: {application.changes.length} change
+        {application.changes.length === 1 ? "" : "s"} in {PROVIDERS[application.provider]},{" "}
+        {new Date(application.createdAt).toLocaleString()}
+      </p>
+      {application.verify && (
+        <p className="cms-note">
+          Live check: {application.verify.results.filter((item) => item.ok).length} of{" "}
+          {application.verify.results.length} fields show on the live page.
+          {!application.verify.ok && " Caching can delay this. Check again in a few minutes."}
+        </p>
+      )}
+      {application.rerun && (
+        <p className="cms-note">
+          Re-audit:{" "}
+          {application.rerun.status === "completed"
+            ? `${fixed} of ${application.rerun.issues.length} problems fixed`
+            : application.rerun.status}
+          {application.rerun.reportId && (
+            <>
+              {" "}
+              <a href={`/beta/reports/${encodeURIComponent(application.rerun.reportId)}`}>Open the new report</a>
+            </>
+          )}
+        </p>
+      )}
+      {application.error && <p className="cms-note">{application.error}</p>}
+      {error && (
+        <p className="cms-note cms-error" role="alert">
+          {error}
+        </p>
+      )}
+      {application.status === "applied" && (
+        <div className="cms-actions">
+          <button
+            className="app-button-secondary"
+            disabled={act.isPending}
+            onClick={() => act.mutate("verify")}
+            type="button"
+          >
+            Check it worked
+          </button>
+          <button
+            className="app-button-secondary"
+            disabled={act.isPending}
+            onClick={() => act.mutate("rollback")}
+            type="button"
+          >
+            Undo
+          </button>
+        </div>
+      )}
+      {application.status === "partially_rolled_back" && (
+        <button
+          className="app-button-secondary"
+          disabled={act.isPending}
+          onClick={() => act.mutate("rollback")}
+          type="button"
+        >
+          Try undo again
+        </button>
+      )}
+    </li>
+  );
+}
+
+export default function CmsFixPanel({ reportId }) {
+  const queryClient = useQueryClient();
+  const [notice] = useState(returnMessage);
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState("");
+  const { data } = useQuery({
+    queryKey: queryKeys.cmsFixes(reportId),
+    queryFn: () => loadCmsFixes(reportId),
+    enabled: Boolean(reportId)
+  });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.cmsFixes(reportId) });
+  const connection = data?.connections?.[0];
+  const loadPreview = useMutation({
+    mutationFn: () => cmsFixAction(reportId, "preview", { connectionId: connection.id }),
+    onSuccess: (result) => {
+      setError("");
+      setPreview(result);
+    },
+    onError: (caught) => setError(caught.message)
+  });
+  const disconnect = useMutation({ mutationFn: () => disconnectCms(connection.id), onSuccess: refresh });
+  if (!data?.unlocked) return null;
+  return (
+    <section className="cms-fix-panel" aria-label="Apply fixes in your CMS">
+      <div className="cms-heading">
+        <p className="beta-eyebrow">One-click fixes</p>
+        <h2>Apply the fixes in your CMS</h2>
+        <p>
+          Preview every change, edit it if you like, then apply. Each change can be undone, and we check the live page
+          and re-audit to prove it worked.
+        </p>
+      </div>
+      {notice && (
+        <p className={`cms-note ${notice.tone === "error" ? "cms-error" : ""}`} role="status">
+          {notice.text}
+        </p>
+      )}
+      {!connection && <ConnectForm providers={data.providers} reportId={reportId} siteHost={data.siteHost} />}
+      {connection && (
+        <div className="cms-connected">
+          <p>
+            Connected to {PROVIDERS[connection.provider]}:{" "}
+            <strong>{connection.accountLabel || connection.siteHost}</strong>{" "}
+            <button
+              className="cms-link"
+              disabled={disconnect.isPending}
+              onClick={() => disconnect.mutate()}
+              type="button"
+            >
+              Disconnect
+            </button>
+          </p>
+          {!preview && (
+            <button
+              className="app-button"
+              disabled={loadPreview.isPending}
+              onClick={() => loadPreview.mutate()}
+              type="button"
+            >
+              {loadPreview.isPending
+                ? "Reading your CMS…"
+                : `Preview ${data.candidateCount} fix${data.candidateCount === 1 ? "" : "es"}`}
+            </button>
+          )}
+          {error && (
+            <p className="cms-note cms-error" role="alert">
+              {error}
+            </p>
+          )}
+          {preview && (
+            <Preview
+              connection={connection}
+              onApplied={() => {
+                setPreview(null);
+                refresh();
+              }}
+              preview={preview}
+              reportId={reportId}
+            />
+          )}
+        </div>
+      )}
+      {data.applications?.length > 0 && (
+        <ul className="cms-applications">
+          {data.applications.map((application) => (
+            <Application application={application} key={application.id} onChange={refresh} reportId={reportId} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -625,6 +625,27 @@ function seedEverything(world) {
     created_at: NOW
   });
   db.insert("score_badges", { id: "badge-leaver", owner_email: e, target_host: host, created_at: NOW });
+  db.insert("fix_connections", {
+    id: "cms-leaver",
+    owner_email: e,
+    provider: "wordpress",
+    site_host: host,
+    credentials_sealed: "v1.sealed.secret",
+    created_at: NOW,
+    updated_at: NOW
+  });
+  db.insert("fix_applications", {
+    id: "cms-apply-leaver",
+    owner_email: e,
+    report_id: "r",
+    connection_id: "cms-leaver",
+    provider: "wordpress",
+    site_host: host,
+    status: "applied",
+    changes_json: "[]",
+    created_at: NOW,
+    updated_at: NOW
+  });
   db.insert("audit_widgets", { id: "widget-leaver", owner_email: e, created_at: NOW });
   db.insert("github_connect_states", {
     state_hash: "state-leaver",

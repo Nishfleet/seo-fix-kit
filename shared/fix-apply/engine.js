@@ -1,0 +1,289 @@
+import { fieldLabel, liveFieldMatches, opKey, readHeadFields, sameFieldValue, validateOp } from "./ops.js";
+
+export const MAX_OPS_PER_APPLY = 100;
+
+function groupByPage(items = []) {
+  const groups = new Map();
+  for (const item of items) {
+    const list = groups.get(item.pageUrl) || [];
+    list.push(item);
+    groups.set(item.pageUrl, list);
+  }
+  return groups;
+}
+
+function errorMessage(error) {
+  return String(error?.message || error || "Unknown error").slice(0, 500);
+}
+
+async function resolvePages(adapter, connection, ops) {
+  const resolved = [];
+  const unsupported = [];
+  for (const [pageUrl, pageOps] of groupByPage(ops)) {
+    let result;
+    try {
+      result = await adapter.resolve(connection, pageUrl);
+    } catch (error) {
+      result = { ok: false, reason: errorMessage(error) };
+    }
+    if (!result?.ok) {
+      for (const op of pageOps) unsupported.push({ ...op, reason: result?.reason || "Page not found in the CMS." });
+      continue;
+    }
+    const supported = new Set(adapter.supportedKeys(connection, result.target));
+    const usable = [];
+    for (const op of pageOps) {
+      if (supported.has(op.key)) usable.push(op);
+      else
+        unsupported.push({
+          ...op,
+          reason: `${adapter.label} cannot set the ${fieldLabel(op.key)} on this kind of page through its API.`
+        });
+    }
+    if (usable.length) resolved.push({ pageUrl, target: result.target, ops: usable });
+  }
+  return { resolved, unsupported };
+}
+
+export function validateOps(ops = [], siteHost = "") {
+  const valid = [];
+  const invalid = [];
+  for (const op of ops.slice(0, MAX_OPS_PER_APPLY)) {
+    const checked = validateOp(op, siteHost);
+    if (checked.ok) valid.push(checked.op);
+    else invalid.push({ ...op, reason: checked.error });
+  }
+  if (ops.length > MAX_OPS_PER_APPLY) {
+    for (const op of ops.slice(MAX_OPS_PER_APPLY)) invalid.push({ ...op, reason: "Too many changes in one go." });
+  }
+  return { valid, invalid };
+}
+
+export async function previewFixes(adapter, connection, ops = []) {
+  const { valid, invalid } = validateOps(ops, connection.siteHost);
+  const { resolved, unsupported } = await resolvePages(adapter, connection, valid);
+  const rows = [];
+  for (const page of resolved) {
+    let current;
+    try {
+      current = await adapter.read(
+        connection,
+        page.target,
+        page.ops.map((op) => op.key)
+      );
+    } catch (error) {
+      for (const op of page.ops) unsupported.push({ ...op, reason: `Could not read the page: ${errorMessage(error)}` });
+      continue;
+    }
+    for (const op of page.ops) {
+      const before = current[op.key] ?? null;
+      rows.push({
+        pageUrl: op.pageUrl,
+        key: op.key,
+        label: fieldLabel(op.key),
+        before,
+        after: op.value,
+        changed: !sameFieldValue(op.key, before, op.value),
+        issueIds: op.issueIds || [],
+        target: page.target
+      });
+    }
+  }
+  return { rows, unsupported: [...invalid, ...unsupported] };
+}
+
+export async function applyFixes(adapter, connection, ops = [], options = {}) {
+  const { valid, invalid } = validateOps(ops, connection.siteHost);
+  if (invalid.length) return { ok: false, status: 400, error: invalid[0].reason, invalid };
+  const { resolved, unsupported } = await resolvePages(adapter, connection, valid);
+  if (unsupported.length) return { ok: false, status: 409, error: unsupported[0].reason, unsupported };
+
+  const expected = options.expectedBefore || null;
+  const pages = [];
+  const conflicts = [];
+  for (const page of resolved) {
+    const current = await adapter.read(
+      connection,
+      page.target,
+      page.ops.map((op) => op.key)
+    );
+    const changes = [];
+    for (const op of page.ops) {
+      const before = current[op.key] ?? null;
+      if (expected && Object.hasOwn(expected, opKey(op)) && !sameFieldValue(op.key, before, expected[opKey(op)])) {
+        conflicts.push({ pageUrl: op.pageUrl, key: op.key, expected: expected[opKey(op)], current: before });
+        continue;
+      }
+      if (sameFieldValue(op.key, before, op.value)) continue;
+      changes.push({
+        pageUrl: op.pageUrl,
+        key: op.key,
+        before,
+        after: op.value,
+        issueIds: op.issueIds || [],
+        target: page.target
+      });
+    }
+    if (changes.length) pages.push({ target: page.target, changes });
+  }
+  if (conflicts.length) {
+    return {
+      ok: false,
+      status: 409,
+      code: "CMS_CHANGED_SINCE_PREVIEW",
+      error: "The page changed in your CMS after the preview. Preview again before applying.",
+      conflicts
+    };
+  }
+
+  const changes = pages.flatMap((page) => page.changes);
+  if (!changes.length) return { ok: true, changes: [], noop: true };
+  if (adapter.precheck) {
+    const check = await adapter.precheck(connection, options);
+    if (!check.ok) return { ok: false, status: 409, code: check.code, error: check.error };
+  }
+  if (options.saveSnapshot) await options.saveSnapshot(changes);
+
+  const written = [];
+  for (const page of pages) {
+    try {
+      written.push(page);
+      await adapter.write(connection, page.target, valuesOf(page.changes, "after"));
+      const stored = await adapter.read(
+        connection,
+        page.target,
+        page.changes.map((change) => change.key)
+      );
+      for (const change of page.changes) {
+        const value = stored[change.key] ?? null;
+        if (!sameFieldValue(change.key, value, change.after)) {
+          change.requested = change.after;
+          change.after = value;
+        }
+      }
+    } catch (error) {
+      const restore = await restorePages(adapter, connection, written);
+      return {
+        ok: false,
+        status: 502,
+        code: "CMS_WRITE_FAILED",
+        error: `${adapter.label} refused the change on ${page.changes[0].pageUrl}: ${errorMessage(error)}`,
+        changes,
+        rolledBack: restore.ok,
+        restoreErrors: restore.errors
+      };
+    }
+  }
+  let afterApply = null;
+  if (adapter.afterApply) {
+    try {
+      afterApply = await adapter.afterApply(
+        connection,
+        pages.map((page) => page.target),
+        options
+      );
+    } catch (error) {
+      afterApply = { ok: false, error: errorMessage(error) };
+    }
+  }
+  return { ok: true, changes, afterApply };
+}
+
+function valuesOf(changes, side) {
+  return Object.fromEntries(changes.map((change) => [change.key, change[side]]));
+}
+
+async function restorePages(adapter, connection, pages) {
+  const errors = [];
+  for (const page of [...pages].reverse()) {
+    try {
+      await adapter.write(connection, page.target, valuesOf(page.changes, "before"));
+    } catch (error) {
+      errors.push({ pageUrl: page.changes[0].pageUrl, error: errorMessage(error) });
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export async function rollbackFixes(adapter, connection, changes = [], options = {}) {
+  const restored = [];
+  const alreadyRestored = [];
+  const changedSince = [];
+  const failed = [];
+  for (const [, pageChanges] of groupByPage(changes)) {
+    const target = pageChanges[0].target;
+    let current;
+    try {
+      current = await adapter.read(
+        connection,
+        target,
+        pageChanges.map((change) => change.key)
+      );
+    } catch (error) {
+      for (const change of pageChanges) failed.push({ ...change, error: errorMessage(error) });
+      continue;
+    }
+    const toRestore = [];
+    for (const change of pageChanges) {
+      const now = current[change.key] ?? null;
+      if (sameFieldValue(change.key, now, change.before)) alreadyRestored.push(change);
+      else if (sameFieldValue(change.key, now, change.after)) toRestore.push(change);
+      else changedSince.push({ ...change, current: now });
+    }
+    if (!toRestore.length) continue;
+    try {
+      await adapter.write(connection, target, valuesOf(toRestore, "before"));
+      restored.push(...toRestore);
+    } catch (error) {
+      for (const change of toRestore) failed.push({ ...change, error: errorMessage(error) });
+    }
+  }
+  let afterApply = null;
+  if (restored.length && adapter.afterApply) {
+    try {
+      afterApply = await adapter.afterApply(connection, [...new Set(restored.map((change) => change.target))], {
+        ...options,
+        rollback: true
+      });
+    } catch (error) {
+      afterApply = { ok: false, error: errorMessage(error) };
+    }
+  }
+  return {
+    ok: failed.length === 0 && changedSince.length === 0,
+    restored,
+    alreadyRestored,
+    changedSince,
+    failed,
+    afterApply
+  };
+}
+
+export async function verifyLive(fetchHtml, changes = []) {
+  const results = [];
+  for (const [pageUrl, pageChanges] of groupByPage(changes)) {
+    let live = null;
+    let error = "";
+    try {
+      live = readHeadFields(await fetchHtml(pageUrl));
+    } catch (caught) {
+      error = errorMessage(caught);
+    }
+    for (const change of pageChanges) {
+      results.push({
+        pageUrl,
+        key: change.key,
+        expected: change.after,
+        live: live ? liveValue(change.key, live) : null,
+        ok: Boolean(live) && liveFieldMatches(change.key, change.after, live),
+        error
+      });
+    }
+  }
+  return { ok: results.every((result) => result.ok), results };
+}
+
+function liveValue(key, live) {
+  if (key === "jsonLd") return (live.jsonLdBlocks || []).length ? `${live.jsonLdBlocks.length} JSON-LD block(s)` : null;
+  return live[key] ?? null;
+}

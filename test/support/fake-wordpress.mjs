@@ -1,0 +1,83 @@
+export function fakeWordPress(SITE = "https://acme-widgets.example") {
+  const posts = {
+    11: { url: `${SITE}/`, title: "Home", fields: {} },
+    12: { url: `${SITE}/about`, title: "About", fields: { description: "Old about text" } }
+  };
+  const appPasswords = [];
+  const calls = [];
+  const auth = `Basic ${btoa("editor:abcd efgh ijkl")}`;
+  function postFor(url) {
+    const clean = String(url).replace(/\/$/, "");
+    return Object.entries(posts).find(([, post]) => post.url.replace(/\/$/, "") === clean);
+  }
+  function renderPage(post) {
+    const f = post.fields;
+    return `<!doctype html><html><head><title>${f.title || post.title} – Acme</title>${
+      f.description ? `<meta name="description" content="${f.description.replace(/"/g, "&quot;")}">` : ""
+    }${f.jsonLd ? `<script type="application/ld+json">${f.jsonLd}</script>` : ""}</head><body></body></html>`;
+  }
+  async function handle(url, init = {}) {
+    const parsed = new URL(url);
+    const method = init.method || "GET";
+    calls.push({ method, url: parsed.href, authorization: init.headers?.authorization || "" });
+    const authed = init.headers?.authorization === auth;
+    if (parsed.pathname === "/" && method === "HEAD") {
+      return new Response(null, { headers: { link: `<${SITE}/wp-json/>; rel="https://api.w.org/"` } });
+    }
+    if (parsed.pathname === "/wp-json/") {
+      return Response.json({
+        name: "Acme Widgets",
+        home: SITE,
+        namespaces: ["wp/v2", "seofixkit/v1"],
+        authentication: {
+          "application-passwords": { endpoints: { authorization: `${SITE}/wp-admin/authorize-application.php` } }
+        }
+      });
+    }
+    if (parsed.pathname.startsWith("/wp-json/") && !authed) {
+      return Response.json({ code: "rest_not_logged_in", message: "Not logged in" }, { status: 401 });
+    }
+    if (parsed.pathname === "/wp-json/wp/v2/users/me") {
+      return Response.json({ id: 2, capabilities: { edit_posts: true, edit_pages: true } });
+    }
+    if (parsed.pathname === "/wp-json/wp/v2/users/me/application-passwords" && method === "GET") {
+      return Response.json(appPasswords);
+    }
+    if (parsed.pathname.startsWith("/wp-json/wp/v2/users/me/application-passwords/") && method === "DELETE") {
+      const uuid = parsed.pathname.split("/").pop();
+      appPasswords.splice(
+        appPasswords.findIndex((item) => item.uuid === uuid),
+        1
+      );
+      return Response.json({ deleted: true });
+    }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/resolve") {
+      const found = postFor(parsed.searchParams.get("url"));
+      if (!found) return Response.json({ code: "seofixkit_not_found", message: "No post" }, { status: 404 });
+      return Response.json({
+        id: Number(found[0]),
+        type: "page",
+        title: found[1].title,
+        editLink: `${SITE}/wp-admin/post.php?post=${found[0]}&action=edit`,
+        seoPlugin: ""
+      });
+    }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/fields" && method === "GET") {
+      return Response.json({ id: 0, fields: posts[parsed.searchParams.get("id")].fields });
+    }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/fields" && method === "POST") {
+      const body = JSON.parse(init.body);
+      const post = posts[body.id];
+      for (const [key, value] of Object.entries(body.fields)) {
+        if (value === null || value === "") delete post.fields[key];
+        else post.fields[key] = value;
+      }
+      return Response.json({ id: body.id, fields: post.fields });
+    }
+    const page = postFor(`${parsed.origin}${parsed.pathname}`);
+    if (page && method === "GET")
+      return new Response(renderPage(page[1]), { headers: { "content-type": "text/html" } });
+    return new Response("not found", { status: 404 });
+  }
+  return { posts, calls, appPasswords, handle, auth };
+}

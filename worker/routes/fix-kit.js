@@ -10,6 +10,12 @@ import { parseJson } from "../lib/text.js";
 
 export { FIX_KIT_UNLOCKED_STATUSES };
 
+export async function reportFixesUnlocked(env, access, reportId) {
+  if (access.accessMode === "founder-override") return true;
+  if (await hasPaidFixPackForReport(env, access.ownerEmail, reportId)) return true;
+  return hasFixFileSubscription(await offerEntitlementsForOwner(env, access.ownerEmail));
+}
+
 export async function fixKitContext(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -17,12 +23,7 @@ export async function fixKitContext(request, env, params) {
   const row = await ownerReportRow(env, params.id, access);
   const report = row ? parseJson(row.report_json, null) : null;
   if (!report) return { response: json({ error: "Report not found." }, 404) };
-  const paid = await hasPaidFixPackForReport(env, access.ownerEmail, params.id);
-  const unlocked =
-    Boolean(paid) ||
-    access.accessMode === "founder-override" ||
-    hasFixFileSubscription(await offerEntitlementsForOwner(env, access.ownerEmail));
-  return { access, report, unlocked };
+  return { access, report, unlocked: await reportFixesUnlocked(env, access, params.id) };
 }
 
 export async function getFixKit(request, env, params) {

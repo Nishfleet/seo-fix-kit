@@ -33,6 +33,8 @@ const LogAnalysisPanel = lazy(() =>
   import("./LogAnalysisPanel.jsx").then((module) => ({ default: module.LogAnalysisPanel }))
 );
 
+const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
+
 export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage = "" }) {
   const issues = useMemo(() => {
     const open = (report.findings || []).filter((finding) => finding.severity !== "good");
@@ -190,6 +192,12 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
       )}
 
       {report.fixRequest && <FixKitDownload reportId={report.id} />}
+
+      {report.fixRequest && (
+        <Suspense fallback={null}>
+          <CmsFixPanel reportId={report.id} />
+        </Suspense>
+      )}
 
       <section className="app-stats report-stats" aria-label="Audit summary">
         <Metric label="Critical" tone="critical" value={report.summary?.critical || 0} />

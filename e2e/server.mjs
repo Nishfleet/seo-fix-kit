@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import worker from "../worker/index.js";
 import { createTestD1 } from "../test/support/d1.mjs";
+import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 
@@ -65,8 +66,12 @@ const DODO_API = "https://test.dodopayments.com";
 const DODO_WEBHOOK_SECRET = `whsec_${randomBytes(24).toString("base64")}`;
 let dodoSessions = 0;
 const realFetch = globalThis.fetch;
+const wordpress = fakeWordPress();
 globalThis.fetch = async (input, options = {}) => {
   const url = String(input instanceof Request ? input.url : input);
+  if (url.startsWith("https://cloudflare-dns.com/"))
+    return Response.json({ Answer: [{ type: 1, data: "203.0.113.10" }] });
+  if (url.startsWith("https://acme-widgets.example/")) return wordpress.handle(url, options);
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
   }
@@ -194,6 +199,7 @@ const env = {
     type: "pkcs1",
     format: "pem"
   }),
+  FIX_APPLY_ENCRYPTION_KEY: randomBytes(32).toString("base64url"),
   ASSETS,
   SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
   SEOFIXKIT_TEASER_REPORTS: process.env.SEOFIXKIT_TEASER_REPORTS || "",
@@ -275,11 +281,11 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/paid-fix-pack" && request.method === "POST") {
-      const { ownerEmail } = JSON.parse((await readBody(request)).toString());
+      const { ownerEmail, reportId = "acme-widgets-example-paid" } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("fix_requests", {
-        id: `fr-paid-${createHash("sha256").update(ownerEmail).digest("hex").slice(0, 12)}`,
-        report_id: "acme-widgets-example-paid",
+        id: `fr-paid-${createHash("sha256").update(`${ownerEmail}:${reportId}`).digest("hex").slice(0, 12)}`,
+        report_id: reportId,
         owner_email: ownerEmail,
         target_url: "https://acme-widgets.example/",
         target_host: "acme-widgets.example",

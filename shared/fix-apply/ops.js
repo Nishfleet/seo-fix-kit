@@ -1,0 +1,243 @@
+export const FIELD_KEYS = ["title", "description", "canonical", "og:title", "og:description", "og:image", "jsonLd"];
+
+const FIELD_LIMITS = {
+  title: 300,
+  description: 1000,
+  canonical: 2048,
+  "og:title": 300,
+  "og:description": 1000,
+  "og:image": 2048,
+  jsonLd: 16000
+};
+
+const URL_FIELDS = new Set(["canonical", "og:image"]);
+const META_NAME_FIELDS = { description: "description" };
+const META_PROPERTY_FIELDS = { "og:title": "og:title", "og:description": "og:description", "og:image": "og:image" };
+
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+export function decodeEntities(value = "") {
+  return String(value).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code) => {
+    if (code[0] === "#") {
+      const point = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match;
+    }
+    return ENTITIES[code.toLowerCase()] ?? match;
+  });
+}
+
+function attributes(tag = "") {
+  const attrs = {};
+  for (const match of tag.matchAll(/([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
+    attrs[match[1].toLowerCase()] = decodeEntities(match[3] ?? match[4] ?? "");
+  }
+  return attrs;
+}
+
+export function stripTags(value = "") {
+  const text = String(value);
+  let out = "";
+  let inTag = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (inTag) {
+      if (character === ">") inTag = false;
+    } else if (character === "<") {
+      inTag = /[a-zA-Z/!]/.test(text[index + 1] || "");
+    } else if (character !== ">") {
+      out += character;
+    }
+  }
+  return out;
+}
+
+function cleanValue(value = "") {
+  return String(value)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function readHeadFields(html = "") {
+  const source = String(html || "");
+  const head = source.split(/<\/head\s*>/i)[0];
+  const fields = {};
+  const title = head.match(/<title[^>]*>([\s\S]*?)<\/title\s*>/i);
+  if (title) fields.title = cleanValue(decodeEntities(title[1]));
+  for (const tag of head.match(/<meta\b[^>]*>/gi) || []) {
+    const attrs = attributes(tag);
+    const name = (attrs.name || "").toLowerCase();
+    const property = (attrs.property || "").toLowerCase();
+    for (const [key, metaName] of Object.entries(META_NAME_FIELDS)) {
+      if (name === metaName && fields[key] === undefined) fields[key] = cleanValue(attrs.content || "");
+    }
+    for (const [key, metaProperty] of Object.entries(META_PROPERTY_FIELDS)) {
+      if (property === metaProperty && fields[key] === undefined) fields[key] = cleanValue(attrs.content || "");
+    }
+  }
+  for (const tag of head.match(/<link\b[^>]*>/gi) || []) {
+    const attrs = attributes(tag);
+    if ((attrs.rel || "").toLowerCase().split(/\s+/).includes("canonical") && fields.canonical === undefined) {
+      fields.canonical = cleanValue(attrs.href || "");
+    }
+  }
+  const jsonLd = [];
+  for (const match of source.matchAll(
+    /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi
+  )) {
+    const parsed = parseJsonLd(match[1]);
+    if (parsed !== null) jsonLd.push(parsed);
+  }
+  if (jsonLd.length) fields.jsonLdBlocks = jsonLd;
+  return fields;
+}
+
+function parseJsonLd(text = "") {
+  try {
+    return JSON.parse(String(text).trim());
+  } catch {
+    return null;
+  }
+}
+
+export function canonicalJsonLd(value = "") {
+  const parsed = typeof value === "string" ? parseJsonLd(value) : value;
+  if (parsed === null || typeof parsed !== "object") return "";
+  return JSON.stringify(parsed);
+}
+
+export function fieldsFromSnippet(snippet = "") {
+  const text = String(snippet || "");
+  if (!text.trim()) return {};
+  const fields = readHeadFields(`<head>${text}</head>`);
+  const out = {};
+  for (const key of ["title", "description", "canonical", "og:title", "og:description"]) {
+    if (fields[key]) out[key] = fields[key];
+  }
+  const placeholderImage = /no working og:image/i.test(text);
+  if (fields["og:image"] && !placeholderImage) out["og:image"] = fields["og:image"];
+  if (fields.jsonLdBlocks?.length === 1) out.jsonLd = canonicalJsonLd(fields.jsonLdBlocks[0]);
+  return out;
+}
+
+export function opsFromRepairItems(items = []) {
+  const ops = [];
+  for (const item of items || []) {
+    const pageUrl = String(item?.pageUrl || "").trim();
+    if (!pageUrl) continue;
+    for (const [key, value] of Object.entries(fieldsFromSnippet(item.snippet))) {
+      ops.push({ pageUrl, key, value, issueIds: [String(item.issueId || "")].filter(Boolean) });
+    }
+  }
+  return mergeOps(ops);
+}
+
+export function opKey(op) {
+  return `${normalizePageUrl(op.pageUrl)}\u0000${op.key}`;
+}
+
+export function mergeOps(ops = []) {
+  const byKey = new Map();
+  for (const op of ops) {
+    const key = opKey(op);
+    const previous = byKey.get(key);
+    const issueIds = [...new Set([...(previous?.issueIds || []), ...(op.issueIds || [])])];
+    byKey.set(key, { ...op, pageUrl: normalizePageUrl(op.pageUrl), issueIds });
+  }
+  return [...byKey.values()];
+}
+
+export function normalizePageUrl(value = "") {
+  try {
+    const url = new URL(String(value).trim());
+    url.hash = "";
+    url.hostname = url.hostname.toLowerCase();
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+export function comparableHost(value = "") {
+  try {
+    return new URL(String(value).includes("://") ? value : `https://${value}`).hostname
+      .toLowerCase()
+      .replace(/^www\./, "")
+      .replace(/\.$/, "");
+  } catch {
+    return "";
+  }
+}
+
+export function validateOp(op = {}, siteHost = "") {
+  const key = String(op.key || "");
+  if (!FIELD_KEYS.includes(key)) return { ok: false, error: `Unknown field "${key}".` };
+  const pageUrl = normalizePageUrl(op.pageUrl);
+  if (!pageUrl || !/^https?:$/.test(new URL(pageUrl).protocol)) return { ok: false, error: "Page URL is not valid." };
+  if (siteHost && comparableHost(pageUrl) !== comparableHost(siteHost)) {
+    return { ok: false, error: "That page is not on the connected site." };
+  }
+  if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
+  let value = key === "jsonLd" ? String(op.value ?? "").trim() : cleanValue(stripTags(op.value ?? ""));
+  if (!value) return { ok: false, error: `The new ${fieldLabel(key)} is empty.` };
+  if (value.length > FIELD_LIMITS[key]) {
+    return { ok: false, error: `The new ${fieldLabel(key)} is longer than ${FIELD_LIMITS[key]} characters.` };
+  }
+  if (URL_FIELDS.has(key)) {
+    let parsed;
+    try {
+      parsed = new URL(value, pageUrl);
+    } catch {
+      return { ok: false, error: `The new ${fieldLabel(key)} is not a URL.` };
+    }
+    if (!/^https?:$/.test(parsed.protocol)) return { ok: false, error: `The new ${fieldLabel(key)} must be http(s).` };
+    if (key === "canonical" && comparableHost(parsed.href) !== comparableHost(pageUrl)) {
+      return { ok: false, error: "A canonical URL must stay on the same site." };
+    }
+    value = parsed.href;
+  }
+  if (key === "jsonLd") {
+    value = canonicalJsonLd(value);
+    if (!value) return { ok: false, error: "The structured data is not valid JSON." };
+  }
+  return { ok: true, op: { ...op, key, pageUrl, value } };
+}
+
+export function fieldLabel(key = "") {
+  return (
+    {
+      title: "title",
+      description: "meta description",
+      canonical: "canonical URL",
+      "og:title": "social share title",
+      "og:description": "social share description",
+      "og:image": "social share image",
+      jsonLd: "structured data"
+    }[key] || key
+  );
+}
+
+export function sameFieldValue(key, a, b) {
+  const left = a ?? null;
+  const right = b ?? null;
+  if (left === null || right === null) return left === right;
+  if (key === "jsonLd") return canonicalJsonLd(left) === canonicalJsonLd(right);
+  return cleanValue(left) === cleanValue(right);
+}
+
+export function liveFieldMatches(key, expected, liveFields = {}) {
+  if (key === "jsonLd") {
+    const want = canonicalJsonLd(expected);
+    return (liveFields.jsonLdBlocks || []).some((block) => canonicalJsonLd(block) === want);
+  }
+  if (expected === null) return liveFields[key] === undefined || liveFields[key] === "";
+  if (key === "canonical" || key === "og:image") {
+    return normalizePageUrl(liveFields[key] || "") === normalizePageUrl(expected);
+  }
+  if (key === "title" && liveFields.title) {
+    const want = cleanValue(expected);
+    const live = cleanValue(liveFields.title);
+    return live === want || (live.startsWith(want) && /^\s*[-|–—:·•]/.test(live.slice(want.length)));
+  }
+  return sameFieldValue(key, expected, liveFields[key] ?? null);
+}

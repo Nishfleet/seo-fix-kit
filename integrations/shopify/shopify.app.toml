@@ -1,0 +1,22 @@
+# Deploy with `shopify app deploy` from this folder after `shopify app config link`.
+client_id = "SET_BY_SHOPIFY_APP_CONFIG_LINK"
+name = "SEO Fix Kit"
+application_url = "https://seofixkit.com/beta"
+embedded = false
+
+[access_scopes]
+scopes = "read_products,write_products,read_content,write_content,read_online_store_pages,write_online_store_pages"
+
+[auth]
+redirect_urls = ["https://seofixkit.com/api/fix-connections/shopify/callback"]
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/uninstalled"]
+  uri = "https://seofixkit.com/api/webhooks/shopify"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+  uri = "https://seofixkit.com/api/webhooks/shopify"
