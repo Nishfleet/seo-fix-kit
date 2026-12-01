@@ -45,6 +45,13 @@ export function GoogleDataCard({ sites = [] }) {
             Connect Google once. Every audit then pulls your real queries, clicks and organic conversions, and puts the
             fixes behind your best pages first. Read-only: SEO Fix Kit cannot change anything in your Google account.
           </p>
+          {data && !data.eligible && (
+            <p className="app-card-subtle">
+              Paid plans also see which pages sit just off page one, which results get fewer clicks than their position
+              should, where your pages split the same search, which new questions are finding you, and which pages
+              Google has not indexed.
+            </p>
+          )}
         </div>
         {data && !data.eligible && (
           <div className="app-card-actions">

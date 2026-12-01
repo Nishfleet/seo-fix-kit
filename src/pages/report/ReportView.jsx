@@ -18,6 +18,7 @@ import {
   BacklinkAuditPanel,
   LocalSeoAuditPanel,
   KeywordRankAuditPanel,
+  SearchOpportunitiesPanel,
   SearchPerformancePanel,
   PlatformSeoAuditPanel
 } from "./ImportedDataPanels.jsx";
@@ -74,6 +75,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit || null;
   const keywordVolumes = report.keywordVolumes || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
+  const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness || null;
   const growthOpportunities = report.growthOpportunities || report.growth_opportunities || null;
@@ -105,6 +107,9 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const insightPanels = [
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
     searchPerformance?.status === "ready" && <SearchPerformancePanel key="search" performance={searchPerformance} />,
+    searchOpportunities?.status === "ready" && (
+      <SearchOpportunitiesPanel key="search-opportunities" opportunities={searchOpportunities} />
+    ),
     competitorBenchmark?.status === "ready" && (
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />
     ),

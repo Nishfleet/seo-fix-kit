@@ -165,7 +165,7 @@ export function buildKeywordRankAudit(report = {}, input = [], options = {}) {
   const volumes = volumeIndex(options.volumes);
   const rows = parsed.rows.map((row) => withVolume(enrichKeywordRow(row, pageMap), volumes));
   const checks = buildKeywordChecks(rows);
-  const repairOpportunities = keywordRepairOpportunities(checks);
+  const repairOpportunities = keywordRepairOpportunities(checks, new Set(options.supersededRepairs || []));
   const summary = keywordSummary(rows, checks, repairOpportunities);
 
   return {
@@ -392,7 +392,7 @@ function buildKeywordChecks(rows) {
   };
 }
 
-function keywordRepairOpportunities(checks) {
+function keywordRepairOpportunities(checks, superseded = new Set()) {
   const repairs = [];
   const addRepair = (item) => {
     repairs.push({
@@ -406,7 +406,7 @@ function keywordRepairOpportunities(checks) {
     });
   };
 
-  if (checks.lowCtrRows.length) {
+  if (checks.lowCtrRows.length && !superseded.has("lowCtr")) {
     const row = checks.lowCtrRows[0];
     addRepair({
       severity: "warning",
@@ -417,7 +417,7 @@ function keywordRepairOpportunities(checks) {
     });
   }
 
-  if (checks.pageTwoRows.length) {
+  if (checks.pageTwoRows.length && !superseded.has("pageTwo")) {
     const row = checks.pageTwoRows[0];
     addRepair({
       severity: "notice",
@@ -450,7 +450,7 @@ function keywordRepairOpportunities(checks) {
     });
   }
 
-  if (checks.cannibalizationGroups.length) {
+  if (checks.cannibalizationGroups.length && !superseded.has("cannibalization")) {
     const group = checks.cannibalizationGroups[0];
     addRepair({
       severity: "warning",

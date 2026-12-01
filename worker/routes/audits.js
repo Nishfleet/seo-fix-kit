@@ -888,6 +888,8 @@ async function processAuditJob(env, jobId, context = {}) {
       localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
       keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
       searchPerformance: searchData.searchPerformance,
+      searchOpportunities: searchData.searchOpportunities,
+      searchConsolePageKeys: searchData.searchConsolePageKeys,
       keywordVolumes,
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });

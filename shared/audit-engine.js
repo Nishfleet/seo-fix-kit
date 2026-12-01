@@ -19,6 +19,7 @@ import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growt
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
+import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
@@ -318,9 +319,15 @@ export function createAuditEngine({
     }
 
     if (options.keywordVolumes?.status === "ready") report.keywordVolumes = options.keywordVolumes;
-    const keywordRankAudit = buildKeywordRankAudit(report, options.keywordRows || options.keywordRankRows || [], {
+    const keywordInput = options.keywordRows || options.keywordRankRows || [];
+    const opportunitiesReady = options.searchOpportunities?.status === "ready";
+    const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
       allowPrivate: allowLocalAudits && options.allowPrivateKeywordRows === true,
-      volumes: report.keywordVolumes
+      volumes: report.keywordVolumes,
+      supersededRepairs:
+        opportunitiesReady && keywordInput.length && keywordInput.every((row) => row?.source === "search-console-api")
+          ? ["lowCtr", "pageTwo", "cannibalization"]
+          : []
     });
     if (keywordRankAudit.status === "ready") {
       report.keywordRankAudit = keywordRankAudit;
@@ -356,6 +363,14 @@ export function createAuditEngine({
     }
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
+    if (opportunitiesReady) {
+      report.searchOpportunities = {
+        ...options.searchOpportunities,
+        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys)
+      };
+      repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
+      report.repairPlan = repairPlan;
+    }
 
     const growthOpportunities = buildGrowthOpportunities(report);
     if (growthOpportunities.status === "ready") {
@@ -384,6 +399,7 @@ export function createAuditEngine({
       repairPlan: report.repairPlan,
       performance,
       searchPerformance: report.searchPerformance,
+      searchOpportunities: report.searchOpportunities,
       competitorBenchmark: report.competitorBenchmark,
       crawlInventory: report.crawlInventory,
       renderedCrawlScale: report.renderedCrawlScale,
@@ -2534,6 +2550,7 @@ function buildRepairBrief({
   keywordRankAudit,
   keywordVolumes,
   searchPerformance,
+  searchOpportunities,
   platformSeoAudit,
   aiAnswerReadiness,
   growthOpportunities,
@@ -2622,6 +2639,7 @@ function buildRepairBrief({
   lines.push(...backlinkAuditBriefLines(backlinkAudit));
   lines.push(...localSeoAuditBriefLines(localSeoAudit));
   lines.push(...searchPerformanceBriefLines(searchPerformance));
+  lines.push(...searchOpportunityBriefLines(searchOpportunities));
   lines.push(...keywordRankAuditBriefLines(keywordRankAudit));
   lines.push(...keywordVolumeBriefLines(keywordVolumes));
   lines.push(...platformSeoAuditBriefLines(platformSeoAudit));

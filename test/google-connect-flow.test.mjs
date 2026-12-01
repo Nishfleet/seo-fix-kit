@@ -130,6 +130,28 @@ function fakeGoogle({ refreshError = "" } = {}) {
         ]
       });
     }
+    if (url.pathname.endsWith("/sitemaps")) {
+      return reply({
+        sitemap: [{ path: "https://example.com/sitemap.xml", errors: "2", warnings: "0", isPending: false }]
+      });
+    }
+    if (url.pathname === "/v1/urlInspection/index:inspect") {
+      const { inspectionUrl } = JSON.parse(body);
+      const blocked = inspectionUrl.endsWith("/blog/a");
+      return reply({
+        inspectionResult: {
+          indexStatusResult: blocked
+            ? {
+                verdict: "FAIL",
+                coverageState: "Excluded by 'noindex' tag",
+                indexingState: "BLOCKED_BY_META_TAG",
+                robotsTxtState: "ALLOWED",
+                pageFetchState: "SUCCESSFUL"
+              }
+            : { verdict: "PASS", coverageState: "Submitted and indexed", robotsTxtState: "ALLOWED" }
+        }
+      });
+    }
     if (url.pathname === "/v1beta/accountSummaries") {
       return reply({
         accountSummaries: [
@@ -377,7 +399,34 @@ test("an audit of a connected site pulls Search Console queries, pages and GA4 c
     assert.equal(performance.pages[0].keyEvents, 18);
 
     const gscQueries = google.calls.filter((entry) => entry.url.pathname.endsWith("/searchAnalytics/query"));
-    assert.equal(gscQueries.length, 4, "current and previous window, by query+page and by page");
+    assert.equal(gscQueries.length, 5, "current and previous window by query+page and by page, plus 90 days");
+    assert.ok(
+      gscQueries.some((entry) => {
+        const sent = JSON.parse(entry.body);
+        return Date.parse(sent.endDate) - Date.parse(sent.startDate) === 89 * 86_400_000;
+      }),
+      "a 90-day query+page window feeds the cannibalization check"
+    );
+
+    const opportunities = options.searchOpportunities;
+    assert.equal(opportunities.status, "ready");
+    const inspected = google.calls.filter((entry) => entry.url.pathname === "/v1/urlInspection/index:inspect");
+    assert.ok(inspected.length >= 1 && inspected.length <= 15, "a bounded number of live URL inspections");
+    for (const entry of inspected) {
+      const sent = JSON.parse(entry.body);
+      assert.equal(sent.siteUrl, "sc-domain:example.com");
+      assert.match(new URL(sent.inspectionUrl).hostname, /(^|\.)example\.com$/);
+    }
+    assert.deepEqual(
+      opportunities.index.notIndexed.map((entry) => [new URL(entry.url).pathname, entry.problems]),
+      [["/blog/a", ["a noindex meta tag blocks indexing"]]]
+    );
+    assert.deepEqual(opportunities.sitemaps, [{ path: "https://example.com/sitemap.xml", problem: "2 errors" }]);
+    assert.ok(
+      opportunities.strikingDistance.every((page) => !/shop\.example\.com/.test(page.url)),
+      "other hosts stay out"
+    );
+    assert.ok(options.searchConsolePageKeys.has("example.com/pricing"));
     for (const entry of gscQueries) {
       assert.equal(entry.headers.get("authorization"), "Bearer access-2");
       assert.equal(

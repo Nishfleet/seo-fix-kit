@@ -4,8 +4,16 @@ import {
   keywordRowsFromSearchConsole,
   pickAnalyticsProperty,
   pickSearchConsoleSite,
+  pageKey,
   searchDataDateRanges
 } from "../../shared/search-data.js";
+import {
+  SEARCH_CONSOLE_ROW_LIMIT,
+  buildSearchOpportunities,
+  inspectionCandidates,
+  vanishedPages
+} from "../../shared/search-opportunities.js";
+import { runBounded } from "./bounded.js";
 import { hasPaidFixPack } from "./paid-features.js";
 import { cleanText } from "./text.js";
 
@@ -25,7 +33,8 @@ const ANALYTICS_ADMIN_API = "https://analyticsadmin.googleapis.com/v1beta";
 const ANALYTICS_DATA_API = "https://analyticsdata.googleapis.com/v1beta";
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_ANALYTICS_PROPERTIES = 25;
-const SEARCH_CONSOLE_ROW_LIMIT = 5000;
+const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
+const LONG_WINDOW_DAYS = 90;
 const KEY_INFO = new TextEncoder().encode("seofixkit google tokens v1");
 
 export class GoogleApiError extends Error {
@@ -326,6 +335,31 @@ async function searchAnalytics(accessToken, siteUrl, range, dimensions) {
 }
 
 /** @param {string} accessToken
+ * @param {string} siteUrl
+ */
+async function listSitemaps(accessToken, siteUrl) {
+  const payload = await googleApi(accessToken, `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps`);
+  return Array.isArray(payload?.sitemap) ? payload.sitemap : [];
+}
+
+/** @param {string} accessToken
+ * @param {string} siteUrl
+ * @param {string[]} urls
+ */
+async function inspectUrls(accessToken, siteUrl, urls) {
+  const results = await runBounded(urls, 5, async (url) => {
+    try {
+      const payload = await googleApi(accessToken, URL_INSPECTION_API, { inspectionUrl: url, siteUrl });
+      return payload?.inspectionResult ? { url, result: payload.inspectionResult } : null;
+    } catch {
+      return null;
+    }
+  });
+  const done = results.filter(Boolean);
+  return done.length ? done : null;
+}
+
+/** @param {string} accessToken
  * @param {string} property
  * @param {{ startDate: string, endDate: string }} range
  * @param {string} host
@@ -526,10 +560,17 @@ async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
 /** @param {Env} env
  * @param {{ owner_email?: string, access_mode?: string, target_url?: string }} job
  * @param {{ now?: number }} [options]
- * @returns {Promise<{ keywordRows: Record<string, unknown>[], searchPerformance: ReturnType<typeof buildSearchPerformance> | null, warnings: string[] }>}
+ * @returns {Promise<{ keywordRows: Record<string, unknown>[], searchPerformance: ReturnType<typeof buildSearchPerformance> | null, searchOpportunities: ReturnType<typeof buildSearchOpportunities> | null, searchConsolePageKeys: Set<string> | null, warnings: string[] }>}
  */
 export async function searchDataForAudit(env, job, { now = Date.now() } = {}) {
-  const none = { keywordRows: [], searchPerformance: null, warnings: [] };
+  /** @type {{ keywordRows: Record<string, unknown>[], searchPerformance: ReturnType<typeof buildSearchPerformance> | null, searchOpportunities: ReturnType<typeof buildSearchOpportunities> | null, searchConsolePageKeys: Set<string> | null, warnings: string[] }} */
+  const none = {
+    keywordRows: [],
+    searchPerformance: null,
+    searchOpportunities: null,
+    searchConsolePageKeys: null,
+    warnings: []
+  };
   const ownerEmail = String(job?.owner_email || "");
   if (!googleConfigured(env) || !ownerEmail) return none;
   const connection = await loadGoogleConnection(env, ownerEmail).catch(() => null);
@@ -562,14 +603,17 @@ export async function searchDataForAudit(env, job, { now = Date.now() } = {}) {
       });
     const gsc = link.gscSiteUrl && scopes.searchConsole;
     const ga4 = link.ga4PropertyId && scopes.analytics;
-    const [queries, previousQueries, gscPages, gscPagesPrevious, analytics] = await Promise.all([
+    const longRange = searchDataDateRanges(now, LONG_WINDOW_DAYS).current;
+    const [queries, previousQueries, gscPages, gscPagesPrevious, analytics, longQueries, sitemaps] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
         : null,
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["query", "page"]).catch(() => []) : null,
       gsc ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["page"]), "Search Console") : null,
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["page"]).catch(() => []) : null,
-      ga4 ? settle(analyticsLandingPages(accessToken, link.ga4PropertyId, ranges.current, host), "GA4") : null
+      ga4 ? settle(analyticsLandingPages(accessToken, link.ga4PropertyId, ranges.current, host), "GA4") : null,
+      gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["query", "page"]).catch(() => []) : null,
+      gsc ? listSitemaps(accessToken, link.gscSiteUrl).catch(() => null) : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -581,9 +625,38 @@ export async function searchDataForAudit(env, job, { now = Date.now() } = {}) {
       ga4Pages: analytics?.pages || [],
       currencyCode: analytics?.currencyCode || ""
     });
+    let searchOpportunities = null;
+    /** @type {Set<string>} */
+    const searchConsolePageKeys = new Set();
+    if (gsc && queries && gscPages) {
+      for (const row of gscPages) if (Number(row?.impressions) > 0) searchConsolePageKeys.add(pageKey(row?.keys?.[0]));
+      const candidates = inspectionCandidates({
+        siteUrl: link.gscSiteUrl,
+        targetUrl: String(job.target_url || ""),
+        host,
+        vanished: vanishedPages(gscPages, gscPagesPrevious || [], host),
+        ga4Pages: analytics?.pages || [],
+        gscPages
+      });
+      const inspections = await inspectUrls(accessToken, link.gscSiteUrl, candidates).catch(() => null);
+      searchOpportunities = buildSearchOpportunities({
+        host,
+        range: ranges.current,
+        queries,
+        previousQueries: previousQueries || [],
+        longQueries: longQueries || [],
+        gscPages,
+        gscPagesPrevious: gscPagesPrevious || [],
+        inspections,
+        sitemaps,
+        now
+      });
+    }
     return {
       keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
+      searchOpportunities: searchOpportunities?.status === "ready" ? searchOpportunities : null,
+      searchConsolePageKeys: gscPages && gscPages.length < SEARCH_CONSOLE_ROW_LIMIT ? searchConsolePageKeys : null,
       warnings: [...new Set(warnings)]
     };
   } catch (error) {
