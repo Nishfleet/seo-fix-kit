@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import worker from "../worker/index.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
+import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v0/workers/default/assets");
@@ -81,8 +82,45 @@ globalThis.fetch = async (input, options = {}) => {
       prefixes: url === CRAWLER_RANGE_SOURCES.googlebot ? [{ ipv4Prefix: "66.249.64.0/19" }] : []
     });
   }
+  const google = fakeGoogle(url, options);
+  if (google) return google;
   return realFetch(input, options);
 };
+
+function fakeGoogle(url, options) {
+  if (url === "https://oauth2.googleapis.com/token") {
+    const form = new URLSearchParams(String(options.body || ""));
+    const claims = Buffer.from(JSON.stringify({ email: "owner@gmail.example" })).toString("base64url");
+    return Response.json({
+      access_token: "e2e-access",
+      ...(form.get("grant_type") === "authorization_code"
+        ? { refresh_token: "e2e-refresh", id_token: `e30.${claims}.x` }
+        : {}),
+      scope:
+        "openid email https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly"
+    });
+  }
+  if (url === "https://oauth2.googleapis.com/revoke") return Response.json({});
+  if (url === "https://searchconsole.googleapis.com/webmasters/v3/sites") {
+    return Response.json({
+      siteEntry: [
+        { siteUrl: "sc-domain:acme-widgets.example", permissionLevel: "siteOwner" },
+        { siteUrl: "https://blog.acme-widgets.example/", permissionLevel: "siteFullUser" }
+      ]
+    });
+  }
+  if (url === "https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200") {
+    return Response.json({
+      accountSummaries: [
+        { displayName: "Acme", propertySummaries: [{ property: "properties/4242", displayName: "Acme Widgets" }] }
+      ]
+    });
+  }
+  if (url === "https://analyticsadmin.googleapis.com/v1beta/properties/4242/dataStreams") {
+    return Response.json({ dataStreams: [{ webStreamData: { defaultUri: "https://acme-widgets.example" } }] });
+  }
+  return null;
+}
 
 function signedDodoWebhook(payload, webhookId) {
   const body = JSON.stringify(payload);
@@ -108,6 +146,9 @@ const env = {
   DODO_SEOFIXKIT_BRAND_ID: "brand-e2e",
   DODO_SEOFIXKIT_ENVIRONMENT: "test",
   DODO_SEOFIXKIT_WEBHOOK_SECRET: DODO_WEBHOOK_SECRET,
+  GOOGLE_OAUTH_CLIENT_ID: "e2e-client.apps.googleusercontent.com",
+  GOOGLE_OAUTH_CLIENT_SECRET: "e2e-client-secret",
+  GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
   WAITLIST_DB: createTestD1(),
   ASSETS,
   SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
@@ -202,11 +243,18 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/reports" && request.method === "POST") {
-      const { ownerEmail, score, daysAgo = 0, reportDelta } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        score,
+        daysAgo = 0,
+        reportDelta,
+        searchPerformance
+      } = JSON.parse((await readBody(request)).toString());
       const id = `acme-widgets-example-${createHash("sha256").update(`${ownerEmail}:${daysAgo}`).digest("hex").slice(0, 12)}`;
       const report = {
         ...REPORT_FIXTURE,
-        repairPlan: FIXTURE_PLAN,
+        repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
+        ...(searchPerformance ? { searchPerformance } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
         id,
         reportPath: `/beta/reports/${id}`,

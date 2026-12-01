@@ -17,6 +17,7 @@ import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-int
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
+import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
@@ -342,6 +343,8 @@ export function createAuditEngine({
       report.repairPlan = repairPlan;
     }
 
+    if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
+
     const growthOpportunities = buildGrowthOpportunities(report);
     if (growthOpportunities.status === "ready") {
       report.growthOpportunities = growthOpportunities;
@@ -354,7 +357,10 @@ export function createAuditEngine({
       report.repairPlan = repairPlan;
     }
 
-    report.repairPlan = withScoreGains(report.repairPlan, findings, score);
+    report.repairPlan = rankRepairPlanBySearchValue(
+      withScoreGains(report.repairPlan, findings, score),
+      report.searchPerformance
+    );
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief({
@@ -363,8 +369,9 @@ export function createAuditEngine({
       summary,
       pages,
       findings,
-      repairPlan,
+      repairPlan: report.repairPlan,
       performance,
+      searchPerformance: report.searchPerformance,
       competitorBenchmark: report.competitorBenchmark,
       crawlInventory: report.crawlInventory,
       renderedCrawlScale: report.renderedCrawlScale,
@@ -2476,6 +2483,7 @@ function buildRepairBrief({
   backlinkAudit,
   localSeoAudit,
   keywordRankAudit,
+  searchPerformance,
   platformSeoAudit,
   aiAnswerReadiness,
   growthOpportunities,
@@ -2563,6 +2571,7 @@ function buildRepairBrief({
   lines.push(...crawlIntelligenceBriefLines(crawlIntelligence));
   lines.push(...backlinkAuditBriefLines(backlinkAudit));
   lines.push(...localSeoAuditBriefLines(localSeoAudit));
+  lines.push(...searchPerformanceBriefLines(searchPerformance));
   lines.push(...keywordRankAuditBriefLines(keywordRankAudit));
   lines.push(...platformSeoAuditBriefLines(platformSeoAudit));
   lines.push(...aiAnswerReadinessBriefLines(aiAnswerReadiness));

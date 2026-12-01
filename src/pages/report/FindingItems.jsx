@@ -1,7 +1,7 @@
 import { findingFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
-import { ScoreGain } from "./ScoreGain.jsx";
+import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
 
 function FindingDetails({ finding, plan, compact, report }) {
@@ -66,6 +66,7 @@ export function FindingItem({ finding, plan, report, compact = false, collapsibl
           <span>{finding.severity}</span>
           <h3>{finding.title}</h3>
           {plan?.scoreGain > 0 && <ScoreGain fix={plan} />}
+          <SearchValue fix={plan} />
           {finding.snippet && <small className="finding-row-tag">Snippet ready</small>}
         </summary>
         <div className="finding-row-body">

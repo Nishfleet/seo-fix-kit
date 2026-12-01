@@ -4,6 +4,16 @@ Use this file for durable project truth Codex cannot reliably infer from code al
 
 ## Decisions
 
+- 2026-12-01 (owner: "best in the market, match or surpass the heavyweights"):
+  Search Console and GA4 connect by OAuth for paid owners, replacing CSV-only
+  input as the main path (CSV stays as the fallback). Closes the CrawlRaven gap
+  noted 2026-08-22. Supersedes the stale PR #431 (GSC only, Arctic): Arctic and
+  its @oslojs deps are marked unsupported on npm, so the flow calls Google's
+  documented OAuth endpoints directly with PKCE. Setup and design:
+  `docs/google-connect.md`. Guarded by `test/google-connect-flow.test.mjs` and
+  the property tests in `shared/search-data.test.mjs`. Public copy saying we do
+  not connect GSC/GA4 stays until the Google secrets are set in production.
+
 - 2026-10-28 (issue #308): the production D1 database keeps an off-site copy beyond
   Time Travel. Reason: paying customers' email addresses and their
   payment/refund/dispute records live in `seofixkit_waitlist`, Time Travel cannot
