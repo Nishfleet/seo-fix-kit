@@ -184,7 +184,7 @@ function signedDodoWebhook(payload, webhookId) {
 
 async function fakeAnswerEngine(url, init) {
   const body = JSON.parse(init.body);
-  if (url.includes("openai")) {
+  if (url.startsWith("https://api.openai.com/")) {
     const named = /alternatives|vs/i.test(body.input);
     const text = named
       ? "Acme Widgets is a solid pick, and Globex is the usual alternative."

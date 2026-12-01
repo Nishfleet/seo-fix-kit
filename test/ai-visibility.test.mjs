@@ -466,7 +466,7 @@ function fakeEngines() {
   const fetcher = async (url, init) => {
     const body = JSON.parse(init.body);
     calls.push({ url, body });
-    if (url.includes("openai")) {
+    if (url.startsWith("https://api.openai.com/")) {
       const answer = /alternatives/i.test(body.input) ? "Globex is the usual pick." : "Acme is great; Globex too.";
       return Response.json({
         output: [
@@ -576,7 +576,7 @@ test("a paid owner adds a site, the cron samples every prompt on every engine on
   assert.ok(summary.byProvider.perplexity.cited > 0, "acme.com in Perplexity's sources counts as a citation");
   assert.equal(summary.topSources[0].host, "g2.com");
   assert.ok(summary.recommendations.some((rec) => rec.kind === "content_gap"));
-  assert.ok(summary.recommendations.some((rec) => rec.kind === "source_gap" && rec.title.includes("g2.com")));
+  assert.ok(summary.recommendations.some((rec) => rec.kind === "source_gap" && rec.title === "Get covered on g2.com"));
   assert.equal(detail.site.answers.length, total);
   assert.equal(detail.site.trend.length, 1);
   assert.equal(detail.site.canRunNow, false);
