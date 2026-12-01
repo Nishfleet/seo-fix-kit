@@ -1,5 +1,5 @@
-import { distinctFixes, issuePatternKey } from "./fix-patterns.js";
-import { escapeHtml } from "./html.js";
+import { distinctFixes, issuePatternKey, scoreBreakdown, scoreFindings, scoreFindingKey } from "./fix-patterns.js";
+import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
@@ -999,13 +999,8 @@ async function abortInterceptedRequest(target) {
 function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
-  const staticMarkup = html
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, "")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, "");
-  const withoutScripts = html
-    .replace(/<script[\s\S]*?<\/script\b[^>]*>/gi, "")
-    .replace(/<style[\s\S]*?<\/style\b[^>]*>/gi, "")
-    .replace(/<noscript[\s\S]*?<\/noscript\b[^>]*>/gi, "");
+  const staticMarkup = stripRawTextBlocks(html, ["script", "style"]);
+  const withoutScripts = stripRawTextBlocks(html);
   const body = withoutScripts.match(/<body[\s\S]*?<\/body>/i)?.[0] || withoutScripts;
   const bodyText = decodeEntities(stripTags(body)).replace(/\s+/g, " ").trim();
   const contentMarkup = (body.match(/<main\b[\s\S]*?<\/main>/i)?.[0] || body).replace(
@@ -1081,7 +1076,7 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     });
   }
   const schemaResults = [
-    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)
+    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)
   ].map((match, index) => {
     try {
       const parsed = JSON.parse(match[1] || "{}");
@@ -2774,56 +2769,6 @@ function summarize(findings, pages, maxPages = pages.length) {
   };
 }
 
-function scoreFindings(findings) {
-  const { penalty } = scoreBreakdown(findings);
-  return Math.max(0, Math.min(100, Math.round(100 - penalty)));
-}
-
-function scoreBreakdown(findings = []) {
-  const groups = new Map();
-  for (const finding of findings) {
-    if (!finding || finding.severity === "good") continue;
-    const key = scoreFindingKey(finding);
-    const group = groups.get(key) || { key, critical: 0, warning: 0, notice: 0 };
-    if (finding.severity === "critical") group.critical += 1;
-    if (finding.severity === "warning") group.warning += 1;
-    if (finding.severity === "notice") group.notice += 1;
-    groups.set(key, group);
-  }
-
-  let penalty = 0;
-  const repeated = [];
-  for (const group of groups.values()) {
-    const groupPenalty =
-      severityPenalty(group.critical, "critical") +
-      severityPenalty(group.warning, "warning") +
-      severityPenalty(group.notice, "notice");
-    penalty += groupPenalty;
-    const count = group.critical + group.warning + group.notice;
-    if (count > 1) {
-      repeated.push({
-        key: group.key,
-        count,
-        penalty: Number(groupPenalty.toFixed(2))
-      });
-    }
-  }
-
-  return {
-    method: "deduped-template-penalty-v1",
-    penalty: Number(penalty.toFixed(2)),
-    repeated
-  };
-}
-
-function severityPenalty(count, severity) {
-  if (!count) return 0;
-  const first = { critical: 12, warning: 5, notice: 1 }[severity] || 0;
-  const repeat = { critical: 4, warning: 1.5, notice: 0.25 }[severity] || 0;
-  const cap = { critical: 28, warning: 10, notice: 3 }[severity] || first;
-  return Math.min(cap, first + Math.max(0, count - 1) * repeat);
-}
-
 export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
   const gains = new Map();
   return plan.map((item) => {
@@ -2845,10 +2790,6 @@ export function projectedScore(plan = [], findings = [], score = scoreFindings(f
   const keys = new Set(top.map((item) => issuePatternKey(item.title)));
   const after = scoreFindings(findings.filter((finding) => !keys.has(scoreFindingKey(finding))));
   return after > score ? { fixes: top.length, from: score, to: after } : null;
-}
-
-function scoreFindingKey(finding) {
-  return issuePatternKey(finding.title || "Unknown issue");
 }
 
 function headingHierarchyIssue(headings = []) {
