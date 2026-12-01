@@ -21,6 +21,11 @@ function fixKitItems(manifest = {}) {
   if (files.includes("AI-PROMPT.md"))
     items.push("An AI prompt that works through every fix in ChatGPT, Claude or Cursor");
   items.push("A spreadsheet of the fixes for Jira, Trello, Asana or Linear");
+  const playbooks = manifest.playbooks || [];
+  if (playbooks.length)
+    items.push(
+      `${plural(playbooks.length, "growth playbook", "growth playbooks")} written for your site: ${playbooks.join(", ")}`
+    );
   return items;
 }
 

@@ -1,6 +1,7 @@
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
+import { buildPlaybookFiles } from "./playbook-files.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
@@ -214,6 +215,13 @@ function readme(report, files, groups) {
       `- **code/** (${codeFiles.length} files): ready-to-paste code for each page (head tags and page elements), one file per page.`
     );
   }
+  const playbooks = files.filter((file) => file.path.startsWith("playbooks/"));
+  if (playbooks.length) {
+    lines.push(
+      `- **playbooks/** (${playbooks.length} files): growth work beyond the fixes, written from this audit's pages and data:`
+    );
+    for (const file of playbooks) lines.push(`  - ${file.path.slice("playbooks/".length)}: ${file.title}`);
+  }
   lines.push(
     "",
     "## How to use it",
@@ -260,6 +268,7 @@ export function buildFixKitFiles(report = {}) {
   if (broken.length)
     files.push({ path: "broken-links.csv", content: csv([["Page", "Broken link", "Error"], ...broken]) });
   files.push(...headSnippetFiles(report));
+  files.push(...buildPlaybookFiles(report));
   files.unshift({ path: "README.md", content: readme(report, files, groups) });
   return files;
 }
@@ -274,7 +283,10 @@ export function fixKitManifest(report = {}) {
     codeFiles,
     brokenLinks: brokenFile ? brokenFile.content.trim().split("\n").length - 1 : 0,
     sitemapPages: indexablePages(report).length,
-    files: files.filter((file) => !file.path.startsWith("code/")).map((file) => file.path)
+    playbooks: files.filter((file) => file.path.startsWith("playbooks/")).map((file) => file.title),
+    files: files
+      .filter((file) => !file.path.startsWith("code/") && !file.path.startsWith("playbooks/"))
+      .map((file) => file.path)
   };
 }
 
