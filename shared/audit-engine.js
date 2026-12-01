@@ -26,6 +26,7 @@ import {
   resourceWaterfallBriefLines,
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
+import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { describeBlocked, robotsAccess } from "./robots-access.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
@@ -108,6 +109,8 @@ export function createAuditEngine({
       ? Promise.resolve({ ok: true, status: 200, url: `${origin}/sitemap.xml`, body: rootSitemap(origin) })
       : fetchText(`${origin}/sitemap.xml`);
     const llmsPending = fetchText(`${origin}/llms.txt`);
+    const notFoundProbeUrl = `${origin}/seo-fix-kit-missing-page-${startedAt.toString(36)}`;
+    const notFoundProbePending = isAppOrigin ? Promise.resolve(null) : fetchText(notFoundProbeUrl);
 
     let tabs = shared.tabs;
     let browser = null;
@@ -134,7 +137,12 @@ export function createAuditEngine({
       await browserReleased;
       throw error;
     }
-    const [robots, sitemap, llmsTxt] = await Promise.all([robotsPending, sitemapPending, llmsPending]);
+    const [robots, sitemap, llmsTxt, notFoundProbe] = await Promise.all([
+      robotsPending,
+      sitemapPending,
+      llmsPending,
+      notFoundProbePending
+    ]);
 
     const performance = await collectPerformanceInsights(pages[0], pageSpeedPending);
 
@@ -145,7 +153,10 @@ export function createAuditEngine({
       robots,
       sitemap,
       performance,
-      declaredImages
+      declaredImages,
+      notFoundProbe,
+      notFoundProbeUrl,
+      currentYear: new Date(startedAt).getUTCFullYear()
     });
     let score = scoreFindings(findings);
     let pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -929,7 +940,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
           role: node.getAttribute("role") || "",
           ariaHidden: node.getAttribute("aria-hidden") === "true",
           width: node.getAttribute("width") || null,
-          height: node.getAttribute("height") || null
+          height: node.getAttribute("height") || null,
+          loading: (node.getAttribute("loading") || "").toLowerCase(),
+          fetchpriority: (node.getAttribute("fetchpriority") || "").toLowerCase()
         };
       });
       const scripts = [...document.querySelectorAll("script[src]")].map((node) => ({
@@ -957,7 +970,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
             "review",
             "offers",
             "aggregateRating",
-            "breadcrumb"
+            "breadcrumb",
+            "video"
           ]) {
             const child = item[key];
             if (Array.isArray(child)) child.forEach(visit);
@@ -1080,7 +1094,12 @@ async function extractRenderedFacts(browser, url, options = {}) {
         wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
         bodyText: bodyText.slice(0, 6000),
         bodySample: bodyText.slice(0, 280),
-        leadText: leadText.slice(0, 600)
+        leadText: leadText.slice(0, 600),
+        tableCount: document.querySelectorAll("table").length,
+        videoEmbeds: [...document.querySelectorAll("iframe[src]")]
+          .map((node) => absolute(node.getAttribute("src")))
+          .filter(Boolean)
+          .slice(0, 20)
       };
     });
 
@@ -1220,7 +1239,9 @@ function extractStaticFacts(html, url, fetchResult = {}) {
       role: attr(match[0], "role") || "",
       ariaHidden: attr(match[0], "aria-hidden") === "true",
       width: attr(match[0], "width") || null,
-      height: attr(match[0], "height") || null
+      height: attr(match[0], "height") || null,
+      loading: (attr(match[0], "loading") || "").toLowerCase(),
+      fetchpriority: (attr(match[0], "fetchpriority") || "").toLowerCase()
     };
   });
   const scripts = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map((match) => ({
@@ -1250,7 +1271,8 @@ function extractStaticFacts(html, url, fetchResult = {}) {
         "review",
         "offers",
         "aggregateRating",
-        "breadcrumb"
+        "breadcrumb",
+        "video"
       ]) {
         const child = item[key];
         if (Array.isArray(child)) child.forEach(visit);
@@ -1343,11 +1365,26 @@ function extractStaticFacts(html, url, fetchResult = {}) {
     wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
     bodyText: bodyText.slice(0, 6000),
     bodySample: bodyText.slice(0, 280),
-    leadText: leadText.slice(0, 600)
+    leadText: leadText.slice(0, 600),
+    tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
+    videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
+      .map((match) => absolute(attr(match[0], "src"), base.href))
+      .filter(Boolean)
+      .slice(0, 20)
   };
 }
 
-function buildFindings({ pages, startUrl, robots, sitemap, performance, declaredImages = [] }) {
+function buildFindings({
+  pages,
+  startUrl,
+  robots,
+  sitemap,
+  performance,
+  declaredImages = [],
+  notFoundProbe = null,
+  notFoundProbeUrl = "",
+  currentYear
+}) {
   const findings = [];
   let activePage = null;
   const add = (finding) => {
@@ -1969,6 +2006,10 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
       });
     }
 
+    for (const finding of pageContentFindings(page, { label, currentYear })) {
+      add(finding);
+    }
+
     if (!rendered.schemaTypes.length || rendered.schemaTypes.every((type) => type === "invalid-json")) {
       add({
         type: "enhancement",
@@ -2075,6 +2116,9 @@ function buildFindings({ pages, startUrl, robots, sitemap, performance, declared
     });
   }
 
+  const softNotFound = softNotFoundFinding(notFoundProbe, notFoundProbeUrl);
+  if (softNotFound) add(softNotFound);
+
   return findings;
 }
 
@@ -2093,8 +2137,8 @@ function buildRepairPlan(findings) {
       confidence: finding.confidence || "verified",
       source: finding.source || null,
       snippet: finding.snippet || null,
-      estimatedEffort: estimatedEffort(finding),
-      workType: workType(finding),
+      estimatedEffort: finding.estimatedEffort || estimatedEffort(finding),
+      workType: finding.workType || workType(finding),
       acceptance: finding.acceptance || acceptanceCheck(finding)
     }));
 }
