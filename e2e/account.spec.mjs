@@ -571,6 +571,17 @@ test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked se
       ...extra.rendered
     }
   });
+  const pages = [
+    rendered("/", { raw: 20 }),
+    rendered("/blog/widget-sizes", {
+      rendered: {
+        title: "Widget sizes explained | Acme",
+        h1s: ["Widget sizes explained"],
+        bodyText:
+          "Widget sizes explained for small kitchens. According to a 2025 survey, 61% of buyers pick the wrong size. Research shows 40% return them."
+      }
+    })
+  ];
   const aiAnswerReadiness = buildAiAnswerReadiness({
     url: `${site}/`,
     scannedAt: "2026-12-01T00:00:00Z",
@@ -586,19 +597,11 @@ test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked se
         }
       ]
     },
-    pages: [
-      rendered("/", { raw: 20 }),
-      rendered("/blog/widget-sizes", {
-        rendered: {
-          bodyText:
-            "Widget sizes explained. According to a 2025 survey, 61% of buyers pick the wrong size. Research shows 40% return them."
-        }
-      })
-    ]
+    pages
   });
 
   const { id } = await (
-    await request.post("/__e2e/reports", { data: { ownerEmail: email, aiAnswerReadiness } })
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, aiAnswerReadiness, pages } })
   ).json();
   await page.goto(`/beta/reports/${id}`);
   await page.getByRole("tab", { name: "Insights" }).click();
@@ -609,6 +612,20 @@ test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked se
   await expect(panel.getByText(/robots\.txt blocks crawlers on key sections/).first()).toBeVisible();
   await expect(panel.getByText(/articles have no named author/).first()).toBeVisible();
   await panel.screenshot({ path: testInfo.outputPath("ai-answers-panel.png") });
+
+  const fanOut = page.getByRole("region", { name: "What AI searches before it answers" });
+  await expect(fanOut.getByText(/come with the Fix Pack/)).toBeVisible();
+  await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
+  await page.reload();
+  await page.getByRole("tab", { name: "Insights" }).click();
+  await fanOut.getByRole("button", { name: "Find the follow-up searches" }).click();
+  const blog = fanOut.getByRole("article", { name: "Follow-up searches for /blog/widget-sizes" });
+  await expect(blog.getByRole("listitem").filter({ hasText: "widget sizes for small kitchens" })).toContainText(
+    "Answered"
+  );
+  await expect(blog.getByRole("listitem").filter({ hasText: "widget warranty claims" })).toContainText("Missing");
+  await expect(fanOut.getByRole("button", { name: "Check again" })).toBeDisabled();
+  await fanOut.screenshot({ path: testInfo.outputPath("fan-out-panel.png") });
 });
 
 test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources", async ({

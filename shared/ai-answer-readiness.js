@@ -6,6 +6,8 @@ import {
   claimSentences,
   contentTokens,
   factCount,
+  FAN_OUT_LIMITS,
+  fanOutCoverage,
   hasByline,
   hasVisibleDate,
   looksLikeArticle,
@@ -1271,4 +1273,98 @@ function positiveMetric(value) {
 
 function formatCount(value) {
   return Math.round(positiveMetric(value)).toLocaleString("en-US");
+}
+
+export function fanOutSeeds(report = {}, limit = FAN_OUT_LIMITS.pages) {
+  const pages = pageEvidenceRows(report.pages || []).filter(isIndexable);
+  const rows =
+    report.keywordRankAudit?.rows || report.keyword_rank_audit?.rows || report.keywordRows || report.keyword_rows || [];
+  const byPage = topQueriesByPage(rows, 1);
+  const seeds = pages
+    .map((page, index) => {
+      const top = byPage.get(normalizePageKey(page.url))?.[0];
+      const heading = cleanText(page.h1s?.[0] || String(page.title || "").split(/\s+[|\-–—·:]\s+/)[0], 160);
+      return {
+        url: page.url,
+        label: page.pageLabel,
+        seed: top?.query || heading,
+        source: top ? "search-console" : "heading",
+        impressions: top?.impressions || 0,
+        index
+      };
+    })
+    .filter((row) => contentTokens(row.seed).length >= 1);
+  seeds.sort((a, b) => b.impressions - a.impressions || a.index - b.index);
+  const seen = new Set();
+  return seeds
+    .filter((row) => {
+      const key = contentTokens(row.seed).sort().join(" ");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, Math.max(0, limit))
+    .map(({ url, label, seed, source }) => ({ url, label, seed, source }));
+}
+
+export function fanOutResult(report = {}, answers = [], meta = {}) {
+  const pages = new Map(pageEvidenceRows(report.pages || []).map((page) => [normalizePageKey(page.url), page]));
+  const brand = new Set(contentTokens(hostLabel(report.url || "")));
+  const rows = answers.map((answer) => {
+    const page = pages.get(normalizePageKey(answer.url));
+    const tokens = new Set(
+      page
+        ? contentTokens(
+            `${page.title} ${page.description} ${page.headings.map((heading) => heading.text).join(" ")} ${page.bodyText}`
+          )
+        : []
+    );
+    const questions = fanOutCoverage(answer.questions || [], tokens, brand);
+    return {
+      url: answer.url,
+      label: answer.label,
+      seed: answer.seed,
+      source: answer.source,
+      error: answer.error || "",
+      questions,
+      missing: questions.filter((question) => !question.covered).length
+    };
+  });
+  const asked = rows.filter((row) => row.questions.length);
+  const gaps = asked.filter((row) => row.missing > 0).sort((a, b) => b.missing - a.missing);
+  const totalQuestions = asked.reduce((sum, row) => sum + row.questions.length, 0);
+  const totalMissing = asked.reduce((sum, row) => sum + row.missing, 0);
+  const lead = gaps[0];
+  const repair = lead
+    ? {
+        issueId: "ai-answer-readiness-fan-out",
+        severity: "warning",
+        priority: 1,
+        confidence: "needs-review",
+        source: "ai-answer-readiness-proof",
+        title: "AI Answer Readiness: pages skip the follow-up searches AI runs",
+        affectedPages: gaps.map((row) => ({ url: row.url, label: row.label })),
+        pageUrl: lead.url,
+        pageLabel: lead.label,
+        proof: `${totalMissing} of ${totalQuestions} follow-up searches an AI engine generated are not answered on the page. For "${lead.seed}" on ${lead.label} it would also search ${lead.questions
+          .filter((question) => !question.covered)
+          .slice(0, 3)
+          .map((question) => `"${question.query}"`)
+          .join(", ")}.`,
+        why: "AI search answers one question by running several narrower searches and quoting the pages that answer each. A page that covers the follow-ups gets quoted more than once; one that skips them hands those quotes to someone else.",
+        fix: "On each listed page, add a short section per missing search: a heading in the searcher's words and a direct, specific answer in its first sentence. Skip any that don't fit the page and answer them on a better page instead.",
+        acceptance: `Rerun the fan-out check. At least ${Math.round(FAN_OUT_LIMITS.minCoverage * 100)}% of each missing search's words appear on the page.`,
+        estimatedEffort: "45-120 min",
+        workType: "content"
+      }
+    : null;
+  return {
+    status: asked.length ? "ready" : "empty",
+    engine: meta.engine || "",
+    model: meta.model || "",
+    generatedAt: meta.generatedAt || "",
+    summary: { pagesAsked: asked.length, questions: totalQuestions, missing: totalMissing },
+    pages: rows,
+    repair
+  };
 }

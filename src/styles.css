@@ -487,6 +487,7 @@ a {
 .metric-strip,
 .performance-panel,
 .log-analysis-panel,
+.fan-out-panel,
 .resource-waterfall-panel,
 .finding-item,
 .page-proof {
@@ -1086,7 +1087,8 @@ a {
 }
 
 .performance-panel,
-.log-analysis-panel {
+.log-analysis-panel,
+.fan-out-panel {
   display: grid;
   gap: 18px;
   padding: clamp(20px, 2.5vw, 28px);
@@ -1094,6 +1096,7 @@ a {
 
 .performance-panel .section-heading,
 .log-analysis-panel .section-heading,
+.fan-out-panel .section-heading,
 .resource-waterfall-panel .section-heading {
   margin: 0;
 }
@@ -5604,4 +5607,64 @@ a.app-table-row:hover {
     grid-template-columns: 1fr;
     gap: 4px;
   }
+}
+
+.fan-out-actions,
+.fan-out-results {
+  display: grid;
+  gap: 12px;
+}
+
+.fan-out-actions .app-button {
+  justify-self: start;
+}
+
+.fan-out-page h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.fan-out-page h3 small {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.fan-out-page ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fan-out-page li {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.fan-out-page li span {
+  border-radius: 4px;
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  margin-right: 6px;
+  padding: 1px 6px;
+  text-transform: uppercase;
+}
+
+.fan-out-page li.is-covered span {
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.fan-out-page li.is-missing span {
+  background: var(--error-surface);
+  color: var(--error);
+}
+
+.fan-out-fix {
+  color: var(--ink-soft);
+  font-size: 14px;
+  margin: 0;
 }

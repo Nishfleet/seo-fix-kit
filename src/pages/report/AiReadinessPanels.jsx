@@ -2,30 +2,14 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { growthTypeLabel, geoCheckLabel } from "../../lib/labels.js";
 
-const AEO_REPAIRS = new Set([
-  "ai-answer-readiness-js-content",
-  "ai-answer-readiness-section-blocks",
-  "ai-answer-readiness-subdomain-robots",
-  "ai-answer-readiness-firewall",
-  "ai-answer-readiness-fact-density",
-  "ai-answer-readiness-answer-first",
-  "ai-answer-readiness-query-coverage",
-  "ai-answer-readiness-entity",
-  "ai-answer-readiness-author",
-  "ai-answer-readiness-dates",
-  "ai-answer-readiness-stale",
-  "ai-answer-readiness-sources",
-  "ai-answer-readiness-sitemap-dates",
-  "ai-answer-readiness-price-conflict",
-  "ai-answer-readiness-offer-schema"
-]);
-
 export function AiAnswerReadinessPanel({ audit }) {
   const summary = audit.summary || {};
   const checks = audit.checks || {};
   const repairs = audit.repairOpportunities || [];
   const highestPriority = repairs[0];
-  const aeoRepairs = repairs.slice(1).filter((item) => AEO_REPAIRS.has(item.issueId));
+  const aeoRepairs = repairs
+    .slice(1)
+    .filter((item) => !/(content-depth|structured-data|source-clarity|llms-txt)$/.test(item.issueId));
   const lowContentPages = checks.contentDepth?.lowContentPages || [];
   const schemaMissingPages = checks.structuredData?.missingPages || [];
   const sourcePages = [

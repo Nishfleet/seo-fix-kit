@@ -241,3 +241,50 @@ export function queryCoverage(query, pageTokens, ignore = new Set()) {
   if (!words.length) return 1;
   return words.filter((word) => pageTokens.has(word)).length / words.length;
 }
+
+export const FAN_OUT_LIMITS = Object.freeze({ pages: 5, questionsPerPage: 8, questionLength: 160, minCoverage: 0.5 });
+
+/** @param {unknown} seed */
+export function fanOutPrompt(seed) {
+  const question = String(seed ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, FAN_OUT_LIMITS.questionLength);
+  return [
+    `An AI search engine answering "${question}" splits it into narrower web searches before it answers (query fan-out).`,
+    `List the ${FAN_OUT_LIMITS.questionsPerPage} searches it would most likely run, one per line, written the way a buyer types them.`,
+    "Plain text only: no numbering, no bullets, no commentary, no sources."
+  ].join("\n");
+}
+
+export function parseFanOut(text) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const line = raw
+      .replace(/\[\d+\]/g, "")
+      .replace(/\*\*|__|`/g, "")
+      .replace(/^\s*(?:[-*•–]|\d+[.)]|\(\d+\))\s*/, "")
+      .replace(/^["'“”]+|["'“”]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!line || line.length > FAN_OUT_LIMITS.questionLength || /:$/.test(line)) continue;
+    if (contentTokens(line).length < 2) continue;
+    const key = contentTokens(line).sort().join(" ");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(line);
+    if (out.length >= FAN_OUT_LIMITS.questionsPerPage) break;
+  }
+  return out;
+}
+
+/** @param {string[]} questions
+ * @param {Set<string>} pageTokens
+ * @param {Set<string>} [ignore] */
+export function fanOutCoverage(questions, pageTokens, ignore = new Set()) {
+  return questions.map((query) => {
+    const coverage = Math.round(queryCoverage(query, pageTokens, ignore) * 100) / 100;
+    return { query, coverage, covered: coverage >= FAN_OUT_LIMITS.minCoverage };
+  });
+}

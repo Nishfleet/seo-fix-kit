@@ -35,3 +35,11 @@ npx cf secret put AI_VISIBILITY_OPENAI_API_KEY
 | Gemini | ~$0.04 | ~$3.43 (first 1,500 grounded calls a day are free) |
 
 All four LLM engines: about **$10 per site per month**. The page shows the live estimate for the engines that are on.
+
+## AI follow-up searches (fan-out) on a report
+
+`POST /api/reports/:id/fan-out` (`worker/routes/fan-out.js`) asks one engine, the cheapest configured in the order Perplexity, Gemini, ChatGPT, Claude, which narrower searches it would run to answer each of up to 5 pages' seed question. The seed is the page's busiest Search Console query, or its H1 when no query rows exist. Each search is then scored against the page's own words (`shared/aeo-signals.js` `parseFanOut`, `fanOutCoverage`), and the result becomes an AI Answer Readiness repair card.
+
+- Paying owners only: an active Fix Pack (`paid_owners`) or a Pro or Agency Workspace entitlement. Unpaid owners see it locked and no engine is called.
+- Each run costs at most 5 engine calls (about $0.04 on Perplexity). A report runs at most once every 7 days. The `report_fan_outs` row is claimed with a conditional upsert, so two clicks at once pay once. A failed run can be retried right away.
+- The owner's email never goes to an engine. Account deletion removes the rows.
