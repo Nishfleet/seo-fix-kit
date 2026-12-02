@@ -32,7 +32,7 @@ async function retrying(run, readOnly, { attempts, delayMs }) {
  * @property {D1PreparedStatement} inner
  * @property {boolean} readOnly
  * @property {(...values: unknown[]) => D1RetryStatement} bind
- * @property {() => Promise<Record<string, unknown> | null>} first
+ * @property {(column?: string) => Promise<any>} first
  * @property {() => Promise<D1Result<Record<string, unknown>>>} all
  * @property {() => Promise<D1Result<unknown>>} run
  * @property {() => Promise<unknown[]>} raw
@@ -49,7 +49,7 @@ function wrapStatement(inner, sql, options) {
     inner,
     readOnly,
     bind: (...values) => wrapStatement(inner.bind(...values), sql, options),
-    first: () => retrying(() => inner.first(), readOnly, options),
+    first: (column) => retrying(() => (column ? inner.first(column) : inner.first()), readOnly, options),
     all: () => retrying(() => inner.all(), readOnly, options),
     run: () => retrying(() => inner.run(), readOnly, options),
     raw: () => retrying(() => inner.raw(), readOnly, options)

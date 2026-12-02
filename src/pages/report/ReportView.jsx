@@ -35,6 +35,7 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
+const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
@@ -60,6 +61,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
   const [severityFilter, setSeverityFilter] = useState("all");
+  const [briefError, setBriefError] = useState("");
   const severityFilters = SEVERITY_FILTERS.map((filter) => ({
     ...filter,
     count: filter.key === "all" ? issues.length : issues.filter((issue) => issue.severity === filter.key).length
@@ -77,6 +79,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const localSeoAudit = report.localSeoAudit || null;
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit || null;
   const keywordVolumes = report.keywordVolumes || null;
+  const keywordIdeas = report.keywordIdeas || report.keyword_ideas || null;
   const linkProfile = report.linkProfile || report.link_profile || null;
   const rankTracking = report.rankTracking || report.rank_tracking || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
@@ -144,6 +147,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
         <KeywordVolumePanel volumes={keywordVolumes} />
       </Suspense>
     ),
+    keywordIdeas?.status === "ready" && (
+      <Suspense key="ideas" fallback={null}>
+        <KeywordIdeasPanel ideas={keywordIdeas} />
+      </Suspense>
+    ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />
   ].filter(Boolean);
   const tabs = [
@@ -193,12 +201,20 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
               href={`/api/reports/${report.id}/brief.md`}
               onClick={(event) => {
                 event.preventDefault();
-                fetchBrief(report.id);
+                setBriefError("");
+                fetchBrief(report.id).catch((error) =>
+                  setBriefError(error?.message || "The brief didn’t download. Try again.")
+                );
               }}
             >
               Download brief
             </a>
           </div>
+          {briefError && (
+            <p className="report-rerun-status error" role="alert">
+              {briefError}
+            </p>
+          )}
           {onRerun && rerunMessage && (
             <p className={`report-rerun-status ${rerunStatus}`} role="status">
               {rerunMessage}

@@ -45,7 +45,7 @@ import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-del
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
-import { keywordVolumesForAudit } from "../lib/keyword-volumes.js";
+import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
@@ -747,6 +747,8 @@ const AUDIT_JOB_RUNNING_STALE_MINUTES = 20;
 
 const AUDIT_JOB_QUEUED_STALE_MINUTES = 10;
 
+const BROWSER_BUSY_RETRY_SECONDS = 60;
+
 const AUDIT_JOB_TIMEOUT_MESSAGE = "The audit timed out before finishing. Run it again.";
 
 async function failStaleRunningAuditJobs(env, ownerEmail = "") {
@@ -789,7 +791,7 @@ async function resumeStaleQueuedAuditJobs(env, context = {}) {
     `SELECT id FROM audit_jobs
      WHERE status = 'queued' AND created_at < ?
      ORDER BY created_at ASC
-     LIMIT 3`
+     LIMIT 20`
   )
     .bind(cutoff)
     .all();
@@ -813,6 +815,21 @@ async function enqueueAuditJob(env, ctx, jobId, appOrigin) {
   const processing = processAuditJob(env, jobId, { appOrigin });
   if (ctx?.waitUntil) ctx.waitUntil(processing);
   else await processing;
+}
+
+const PROGRESS_WRITE_MS = 4000;
+
+function auditProgressRecorder(env, jobId) {
+  let lastWrite = 0;
+  return (/** @type {number} */ pagesDone) => {
+    const now = Date.now();
+    if (now - lastWrite < PROGRESS_WRITE_MS) return;
+    lastWrite = now;
+    env.WAITLIST_DB.prepare(`UPDATE audit_jobs SET progress_pages = ? WHERE id = ? AND status = 'running'`)
+      .bind(pagesDone, jobId)
+      .run()
+      .catch((/** @type {unknown} */ error) => console.error("Audit progress write failed", jobId, error));
+  };
 }
 
 async function processAuditJob(env, jobId, context = {}) {
@@ -843,19 +860,15 @@ async function processAuditJob(env, jobId, context = {}) {
       importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
       linkProfile(env, row.target_url, competitorUrls)
     ]);
-    const [keywordVolumes, rankTracking] = await Promise.all([
-      keywordVolumesForAudit(env, row, {
-        keywordRows: importedKeywordRows,
-        searchConsoleRows: searchData.keywordRows
-      }),
-      rankTrackingForAudit(env, row, {
-        keywordRows: importedKeywordRows,
-        searchConsoleRows: searchData.keywordRows,
-        competitorUrls
-      })
+    const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
+    const [keywordVolumes, keywordIdeas, rankTracking] = await Promise.all([
+      keywordVolumesForAudit(env, row, keywordInput),
+      keywordIdeasForAudit(env, row, keywordInput),
+      rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls })
     ]);
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       maxPages: clampPageLimit(row.max_pages || 10),
+      onProgress: auditProgressRecorder(env, jobId),
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls,
       linkProfile: links,
@@ -869,6 +882,7 @@ async function processAuditJob(env, jobId, context = {}) {
       searchOpportunities: searchData.searchOpportunities,
       searchConsolePageKeys: searchData.searchConsolePageKeys,
       keywordVolumes,
+      keywordIdeas,
       extractionRules: parseJson(row.extraction_rules_json, []),
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
@@ -876,6 +890,7 @@ async function processAuditJob(env, jobId, context = {}) {
       ...searchData.warnings,
       ...(bingBacklinks?.warnings || []),
       ...(keywordVolumes?.warnings || []),
+      ...(keywordIdeas?.warnings || []),
       ...(links?.warnings || []),
       ...(rankTracking?.warnings || [])
     ];
@@ -961,6 +976,12 @@ async function processAuditJob(env, jobId, context = {}) {
       )
         .bind(new Date().toISOString(), jobId)
         .run();
+      if (env.AUDIT_QUEUE) {
+        await env.AUDIT_QUEUE.send(
+          { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
+          { delaySeconds: BROWSER_BUSY_RETRY_SECONDS }
+        ).catch((/** @type {unknown} */ sendError) => console.error("Audit retry could not be queued", sendError));
+      }
       return;
     }
     const completedAt = new Date().toISOString();
