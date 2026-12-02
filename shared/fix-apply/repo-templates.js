@@ -484,7 +484,18 @@ function lastImportEnd(source, masked) {
 }
 
 function isClientComponent(source) {
-  return /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use client["']/.test(source);
+  let index = 0;
+  while (index < source.length) {
+    if (/\s/.test(source[index])) index += 1;
+    else if (source.startsWith("//", index)) {
+      const end = source.indexOf("\n", index);
+      index = end === -1 ? source.length : end + 1;
+    } else if (source.startsWith("/*", index)) {
+      const end = source.indexOf("*/", index + 2);
+      index = end === -1 ? source.length : end + 2;
+    } else break;
+  }
+  return /^["']use client["']/.test(source.slice(index));
 }
 
 function addMetadataExport(source, masked, path, value, newline) {
