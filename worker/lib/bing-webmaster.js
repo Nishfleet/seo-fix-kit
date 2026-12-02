@@ -1,7 +1,7 @@
 import { pickSearchConsoleSite } from "../../shared/search-data.js";
 import { runBounded } from "./bounded.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
-import { hasPaidFixPack } from "./paid-features.js";
+import { hasAnyPaidPlan } from "./paid-features.js";
 import { cleanText } from "./text.js";
 
 const BING_API = "https://ssl.bing.com/webmaster/api.svc/json";
@@ -212,7 +212,7 @@ export async function bingBacklinksForAudit(env, job, { fetcher } = {}) {
   if (!bingConfigured(env) || !ownerEmail) return none;
   const connection = await loadBingConnection(env, ownerEmail).catch(() => null);
   if (!connection || connection.status !== "active") return none;
-  if (!(await hasPaidFixPack(env, ownerEmail, { accessMode: job.access_mode }))) return none;
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
   let host;
   try {
     host = new URL(String(job.target_url || "")).hostname;

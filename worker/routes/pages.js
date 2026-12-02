@@ -26,12 +26,12 @@ SEO Fix Kit is a private-beta, self-serve SEO audit and paid Fix Pack workflow.
 - [${origin}/](https://seofixkit.com/): Landing page with proof-backed SEO repair pitch and free one-page check entry.
 - [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
 - [${origin}/demo](https://seofixkit.com/demo): Public sample report showing rendered-vs-static false-positive guards and repair briefs.
-- [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No live AI-engine sampling, no citation monitoring, no ranking guarantees.
+- [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No ranking or citation guarantees.
 - [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans when they are on sale. Dodo checkout is the price source of truth.
 - [${origin}/proof](https://seofixkit.com/proof): Before/after repair proof receipt from a completed beta repair. Published with consent.
 - [${origin}/small-business-seo-audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
 - [${origin}/rendered-vs-static-seo-audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
-- [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Site-proof, not citation monitoring.
+- [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
 - [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
 - [${origin}/support](https://seofixkit.com/support): Support and contact page.
 - [${origin}/privacy](https://seofixkit.com/privacy): Privacy note for access requests, private beta audits, payments, and fulfillment.
@@ -57,7 +57,7 @@ Live product claims:
 - Verified sessions can import Search Console or rank-tracker keyword rows for low-CTR, page-two, decline, cannibalization, intent-match, uncrawled landing-page repair actions, and rank observation history.
 - Reports include rendered WordPress and ecommerce platform proof for Product schema, breadcrumbs, faceted links, archives, and plugin resource impact.
 - Reports include proof-derived AI Answer Readiness checks for rendered content depth, helpful schema, canonical/internal-link clarity, question-led structure, sitemap context, and optional llms.txt reachability. When imported Search Console rows are present, those faults are ranked by clicks and impressions on the affected pages.
-- Intent-matching landing pages at ${origin}/small-business-seo-audit, ${origin}/rendered-vs-static-seo-audit, and ${origin}/ai-answer-readiness describe the proof-backed small-business audit, the rendered-vs-static proof loop framed as AI crawler visibility (GPTBot, ClaudeBot, PerplexityBot, and CCBot read raw HTML without executing JavaScript), and the site-proof AI Answer Readiness boundary; none claim live answer-engine sampling or AI citation monitoring.
+- Intent-matching landing pages at ${origin}/small-business-seo-audit, ${origin}/rendered-vs-static-seo-audit, and ${origin}/ai-answer-readiness describe the proof-backed small-business audit, the rendered-vs-static proof loop framed as AI crawler visibility (GPTBot, ClaudeBot, PerplexityBot, and CCBot read raw HTML without executing JavaScript), and the site-proof AI Answer Readiness boundary; AI citation tracking across ChatGPT, Claude, Perplexity and Gemini is a separate Pro and Agency Workspace feature.
 - The Shopify audit page at ${origin}/shopify-seo-audit reports problem counts from a 2026-11-12 sample of 26 public Shopify stores audited with the same engine, without naming any store and without logging into Shopify admin.
 - Reports include draft-only growth briefs from verified keyword, competitor, AI-readiness, and crawl gaps.
 - Reports include a private repair queue with proof, acceptance checks, status, safe draft action records, approval state, owner-approved implementation packs, and proof receipts after fixed rerun proof.
@@ -76,7 +76,7 @@ Hosted-only differentiators vs free installable SEO agent skills:
 - Persistent repair queue: proven issues stay tracked across saved reports with approval state, acceptance checks, status, and fixed-rerun proof receipts.
 - Owner-approved implementation packs: private handoff documents with source proof and approval state for approved repair actions.
 - Paid Fix Pack fulfillment: one proof-backed repair pass per report plus one rerun after fixes, with Dodo as the checkout and visible-price source of truth.
-- Why not just use a free AI SEO agent skill? The plain answer is on ${origin}/methodology; the same boundaries apply to both, including no live AI-engine sampling, no AI citation monitoring, and no ranking guarantees.
+- Why not just use a free AI SEO agent skill? The plain answer is on ${origin}/methodology; the same boundaries apply to both, including no ranking or citation guarantees.
 
 Agent-readable acquisition and action surfaces:
 - Public context for agents: ${origin}/llms.txt, ${origin}/.well-known/skill.md, ${origin}/demo, ${origin}/methodology, ${origin}/pricing, ${origin}/proof, ${origin}/support, and ${origin}/terms.
@@ -92,17 +92,17 @@ Current product boundary:
 - Does not sell or claim completed 50,000-page rendered validation; large crawls are early-access staged plans until every batch has page-level proof and merge readiness is clear.
 - 100,000+ enterprise rendered crawls and browser-container fleet autoscaling are not live yet.
 - Does not provide full-site rank, index, or orphan discovery beyond rendered crawl proof and sitemap inventory samples.
-- Does not provide proprietary backlink discovery beyond supplied/imported link-edge history.
-- Does not provide live keyword volume providers, traffic estimates, or continuous rank tracking yet.
-- Does not provide live AI-engine visibility tracking, AI citation monitoring, or answer-engine sampling. AI Answer Readiness is site-proof only.
-- Does not auto-publish growth content, create CMS drafts, open pull requests, or promise rankings/traffic from growth briefs.
+- Does not run its own backlink index: backlinks come from imported rows or the customer's own Bing Webmaster Tools account.
+- Keyword volumes come from Bing keyword data and the customer's own Search Console; no third-party traffic estimates or continuous rank tracking.
+- AI Answer Readiness in reports is site-proof only. Pro and Agency Workspace add AI visibility tracking: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini.
+- Does not auto-publish growth content or promise rankings/traffic from growth briefs. Fixes reach a site only when the owner opens a GitHub pull request or applies a previewed CMS change (WordPress, Shopify, Webflow) with undo.
 - Does not claim paid Pro is active unless Dodo subscription checkout and webhook entitlement sync are configured.
 - Does not claim Repair Sprint checkout is active unless the Dodo one-time product is configured and the report has approved executable proposals.
 - Does not sell live recurring repair agent or agency workspace subscriptions until entitlement billing is wired.
 - Does not claim llms.txt is required for Google Search or Google generative search surfaces.
 - Does not scrape private Google Business Profile data or discover every citation automatically.
-- Does not log into WordPress, Shopify, WooCommerce, Magento, or private CMS/plugin admin settings.
-- Implementation packs and repair proof receipts are private handoff/proof documents only; SEO Fix Kit does not publish CMS changes, open GitHub pull requests, merge code, or call provider admin APIs from the browser.
+- Connects to WordPress, Shopify or Webflow only through the owner's own approved connection, and never logs into WooCommerce, Magento or other admin settings.
+- Implementation packs and repair proof receipts are private handoff/proof documents. SEO Fix Kit never merges code; GitHub pull requests and CMS changes happen only when the owner asks for them.
 - Does not replace Ahrefs or Semrush.
 - Does not provide anonymous multi-page audits; the anonymous surface is a single-page proof check with per-network and per-site rate limits.
 - Does not expose unauthenticated agent actions beyond the single-page check at ${origin}/check and the MCP page_check tool.
@@ -400,9 +400,9 @@ function methodologyHtml(origin) {
       <section class="band">
         <h2>What it does not do</h2>
         <div class="grid two">
-          <article class="panel"><strong>No AI visibility tracking</strong><p>AI Answer Readiness is worked out from your rendered pages, schema, canonicals, links, sitemap and optional llms.txt. We do not sample AI engines, monitor AI citations or track a visibility score.</p></article>
-          <article class="panel"><strong>No hidden site writes</strong><p>Draft actions, implementation notes and growth briefs are documents for you to review. We do not log in to your CMS, publish pages, merge code or use your provider credentials.</p></article>
-          <article class="panel"><strong>No backlink database</strong><p>Backlink checks use the rows you import. SEO Fix Kit does not replace Ahrefs, Semrush or other backlink databases.</p></article>
+          <article class="panel"><strong>Readiness is not a citation promise</strong><p>AI Answer Readiness is worked out from your rendered pages, schema, canonicals, links, sitemap and optional llms.txt. AI visibility tracking on Pro and Agency Workspace shows what engines say today; neither promises a citation.</p></article>
+          <article class="panel"><strong>No hidden site writes</strong><p>Nothing changes on your site unless you ask. CMS fixes are previewed before you apply them and can be undone, and GitHub fixes arrive as a pull request you review and merge.</p></article>
+          <article class="panel"><strong>No backlink database</strong><p>Backlink checks use the rows you import or your own Bing Webmaster Tools data. SEO Fix Kit does not replace Ahrefs, Semrush or other backlink databases.</p></article>
           <article class="panel"><strong>Large crawls are early access</strong><p>50,000-page rendered crawls run in stages over days or weeks. We do not call one complete until every batch has page-level evidence.</p></article>
         </div>
       </section>
@@ -417,7 +417,7 @@ function methodologyHtml(origin) {
       </section>
       <section class="band">
         <h2>Compared with other tools</h2>
-        <p>The tools below are good at what they do. Each summary uses the tool's own published claims. Our limits apply to every comparison: no live AI-engine sampling, no AI citation monitoring, and no ranking guarantees.</p>
+        <p>The tools below are good at what they do. Each summary uses the tool's own published claims. Our limits apply to every comparison: no ranking or citation guarantees.</p>
       </section>
       <section class="band">
         <h2>Compared with SEOmator</h2>
@@ -427,7 +427,7 @@ function methodologyHtml(origin) {
       <section class="band">
         <h2>Compared with Volume Nine's GEO Grader</h2>
         <p>Volume Nine, a Denver-based digital marketing agency, publishes the ${ext("https://www.v9digital.com/geo-grader/", "free GEO Grader")}. Its quick facts say it launched in January 2026 and is totally free, and the grader runs at ${ext("https://geo.v9digital.com/grader/", "geo.v9digital.com")}. It scores 60+ signals across six categories: discoverability, structured data, AI readiness, performance, reputation and trust, and LLM-ready content. It reads robots.txt rules to check whether AI and search crawlers are allowed in, and samples ChatGPT, Claude, Gemini, Perplexity, and Grok live during a run.</p>
-        <p>The GEO Grader emails a detailed report with actionable to-dos. SEO Fix Kit does not sample AI models. It checks your rendered pages and keeps each confirmed problem in the repair queue until a rerun clears it. Volume Nine's FAQ notes that scores can vary between runs as live conditions change.</p>
+        <p>The GEO Grader emails a detailed report with actionable to-dos. SEO Fix Kit's audit checks your rendered pages and keeps each confirmed problem in the repair queue until a rerun clears it. Volume Nine's FAQ notes that scores can vary between runs as live conditions change.</p>
       </section>
       <section class="band">
         <h2>Compared with Juma.ai's GEO Audit</h2>
@@ -684,7 +684,7 @@ function smallBusinessSeoAuditHtml(origin) {
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>This page describes the product; it is not an audit of your site. The free check covers one public page at one moment. Full site audits need an account. SEO Fix Kit does not replace Ahrefs or Semrush, does not provide live AI citation monitoring or answer-engine sampling, and never guarantees rankings, traffic, indexing or revenue.</p>
+        <p>This page describes the product; it is not an audit of your site. The free check covers one public page at one moment. Full site audits need an account. SEO Fix Kit does not replace Ahrefs or Semrush, and never guarantees rankings, traffic, indexing or revenue.</p>
       </section>
       <section class="band">
         <h2>Start with one page</h2>
@@ -747,7 +747,7 @@ function renderedVsStaticAuditHtml(origin) {
           <li><a href="https://freeseoaudit.vercel.app/" rel="nofollow noopener" target="_blank">Free SEO Auditor</a> (open source, MIT, <a href="https://github.com/ravigupta0210/seo-auditor" rel="nofollow noopener" target="_blank">ravigupta0210/seo-auditor</a>) runs a no-signup audit with copy-paste fixes, a JavaScript dependency check, cloaking detection across five AI user agents, and an optional Playwright renderer. Site crawls default to 25 pages from sitemap.xml.</li>
           <li><a href="https://github.com/abouchard11/geo-crawl-audit" rel="nofollow noopener" target="_blank">geo-crawl-audit</a> is a Python and curl script with no dependencies. It fetches with a browser user agent, then with about 12 real AI crawler user agents, and reports TTFB, differences between bots, and a raw-HTML class of SSR_FULL / SSR_THIN / CSR_SHELL without running JavaScript. A free single-domain scan is at <a href="https://readablebyai.com" rel="nofollow noopener" target="_blank">readablebyai.com</a>.</li>
         </ul>
-        <p>If you only need that one-page comparison, any of them is a fair choice. SEO Fix Kit uses the comparison to filter false alarms, so its persistent repair queue only receives proven findings, and each rerun marks them fixed, still-open, new, or regressed. Audits cover up to 1,000 pages, with a sitemap inventory of up to 50,000 URLs and staged large crawls. No live AI-engine sampling, no AI citation monitoring, and no ranking guarantees.</p>
+        <p>If you only need that one-page comparison, any of them is a fair choice. SEO Fix Kit uses the comparison to filter false alarms, so its persistent repair queue only receives proven findings, and each rerun marks them fixed, still-open, new, or regressed. Audits cover up to 1,000 pages, with a sitemap inventory of up to 50,000 URLs and staged large crawls. No ranking or citation guarantees.</p>
       </section>
       <section class="band">
         <h2>See it on a real page</h2>
@@ -759,7 +759,7 @@ function renderedVsStaticAuditHtml(origin) {
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>The one-page check covers a single public URL, not a full site audit. Full site audits need an account. “What AI crawlers can read” here means what a fetcher that does not run JavaScript gets from your raw HTML, based on public reporting about those crawlers. It is not live sampling of ChatGPT, Perplexity or any other answer engine, and SEO Fix Kit does not provide live AI citation monitoring or answer-engine sampling. SEO Fix Kit never guarantees rankings, traffic, indexing, revenue or AI citations.</p>
+        <p>The one-page check covers a single public URL, not a full site audit. Full site audits need an account. “What AI crawlers can read” here means what a fetcher that does not run JavaScript gets from your raw HTML, based on public reporting about those crawlers. It is not live sampling of ChatGPT, Perplexity or any other answer engine; that is AI visibility tracking, on Pro and Agency Workspace. SEO Fix Kit never guarantees rankings, traffic, indexing, revenue or AI citations.</p>
       </section>
       <section class="band">
         <h2>Start with one page</h2>
@@ -786,7 +786,7 @@ function renderedVsStaticAuditHtml(origin) {
       },
       {
         q: "Why not use a free static-vs-rendered checker like LLM Pulse?",
-        a: "Use one if you only need a one-page comparison. LLM Pulse, Free SEO Auditor and geo-crawl-audit do that for free. SEO Fix Kit uses the same comparison to keep false alarms out of a repair queue that tracks approvals and rerun results. It does not sample live answer engines or monitor citations."
+        a: "Use one if you only need a one-page comparison. LLM Pulse, Free SEO Auditor and geo-crawl-audit do that for free. SEO Fix Kit uses the same comparison to keep false alarms out of a repair queue that tracks approvals and rerun results."
       },
       {
         q: "Does a clean result guarantee rankings?",
@@ -806,12 +806,12 @@ function aiAnswerReadinessHtml(origin) {
     path: "/ai-answer-readiness",
     title: "AI Answer Readiness Check",
     description:
-      "Check whether AI answer engines can read and use your pages: rendered content, schema, links and sitemap. Optionally rank problems by Search Console traffic. No citation tracking.",
+      "Check whether AI answer engines can read and use your pages: rendered content, schema, links and sitemap. Rank problems by your Search Console traffic.",
     eyebrow: "AI Answer Readiness",
     heading: "Check whether AI engines can use your pages.",
-    lead: "AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Import Search Console rows and the problems are ranked by the traffic behind them. It does not sample live answer engines or monitor citations.",
+    lead: "AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them. Pro and Agency Workspace also track what ChatGPT, Claude, Perplexity and Gemini say about you.",
     softwareDescription:
-      "SEO audit software with AI Answer Readiness checks built from rendered content, schema, canonical and internal-link clarity, sitemap context, and optional llms.txt reachability. Imported Search Console rows rank the problems by clicks and impressions on the affected pages.",
+      "SEO audit software with AI Answer Readiness checks built from rendered content, schema, canonical and internal-link clarity, sitemap context, and optional llms.txt reachability. Search Console data ranks the problems by clicks and impressions on the affected pages.",
     body: `
       <section class="band">
         <h2>What the check measures</h2>
@@ -821,21 +821,21 @@ function aiAnswerReadinessHtml(origin) {
           <li>Canonicals and internal links: one canonical per URL, and links an engine can follow.</li>
           <li>Structure: headings and text that answer the questions people ask.</li>
           <li>Sitemap coverage, plus llms.txt if you have one.</li>
-          <li>Traffic ranking: import Search Console or rank tracker rows, and problems on pages with more clicks and impressions come first.</li>
+          <li>Traffic ranking: connect Search Console and GA4, or import rank tracker rows, and problems on pages with more clicks and impressions come first.</li>
         </ul>
       </section>
       <section class="band">
         <h2>Compared with CrawlRaven</h2>
         <p>CrawlRaven describes AI search readiness auditors as tools that find the technical reasons you are not cited. It sells a one-time readiness audit that connects Search Console and GA4 so problems are ranked by the traffic behind them. SEO Fix Kit's AI Answer Readiness does the same job: show why a rendered page is hard for an answer engine to use.</p>
         <ul class="check-list">
-          <li>When you import Search Console or rank tracker rows, SEO Fix Kit ranks readiness problems by the clicks and impressions on the affected pages.</li>
-          <li>SEO Fix Kit does not connect to Search Console or GA4 automatically, and it does not sample ChatGPT, Perplexity, Google AI Overviews or other engines.</li>
+          <li>Connect Search Console and GA4 on a paid plan, or import rank tracker rows, and SEO Fix Kit ranks readiness problems by the clicks and impressions on the affected pages.</li>
+          <li>Pro and Agency Workspace also ask ChatGPT, Claude, Perplexity and Gemini real questions about your market and track whether they cite you.</li>
           <li>Without traffic data the check still tells you why a page is thin, unclear or missing schema. Traffic data then puts problems on pages with real search demand first.</li>
         </ul>
       </section>
       <section class="band">
         <h2>Compared with free AI visibility checkers</h2>
-        <p>These free tools check whether AI engines cite or mention your site. That is AI citation tracking. SEO Fix Kit does not check AI-engine citations or visibility scores.</p>
+        <p>These free tools check whether AI engines cite or mention your site. That is AI citation tracking. SEO Fix Kit's Pro and Agency Workspace plans include it, next to the readiness check below.</p>
         <ul class="check-list">
           <li><a href="https://definiteseo.com/ai-visibility-checker" rel="nofollow noopener" target="_blank">DefiniteSEO</a> checks whether ChatGPT and Google AI Overviews cite your site.</li>
           <li><a href="https://revsurgedigital.com/free-tools/geo-audit" rel="nofollow noopener" target="_blank">RevSurge Digital</a> checks whether AI answer engines can read, understand and cite your website.</li>
@@ -844,7 +844,7 @@ function aiAnswerReadinessHtml(origin) {
           <li><a href="https://www.veuno.com/ai-visibility-checker" rel="nofollow noopener" target="_blank">Veuno</a> scores how easily ChatGPT, Claude, Perplexity and Google AI Overviews can find, understand and cite your website.</li>
         </ul>
         <p>If you only need a visibility score, those tools are a fair choice. SEO Fix Kit checks your own pages, and only confirmed problems reach the repair queue, where a rerun confirms each fix.</p>
-        <p>No live AI-engine sampling, no AI citation monitoring, and no ranking guarantees.</p>
+        <p>No ranking or citation guarantees.</p>
       </section>
       <section class="band">
         <h2>On "technical readiness predicts nothing (r=0.009)"</h2>
@@ -857,8 +857,8 @@ function aiAnswerReadinessHtml(origin) {
         <p>SEO Fix Kit never claims to predict citations. Readiness is a diagnostic, not a citation guarantee. Content relevance is the citation driver; technical health is the hygiene floor that keeps content readable at all. We agree with getaisearchscore.com on both.</p>
       </section>
       <section class="grid two" aria-label="Limits of the readiness check">
-        <article class="panel"><strong>No live answer-engine sampling</strong><p>SEO Fix Kit does not ask ChatGPT, Perplexity, Google AI Overviews or other engines what they say about your site.</p></article>
-        <article class="panel"><strong>No AI citation monitoring</strong><p>There is no tracking of citations, mentions or visibility scores across AI engines.</p></article>
+        <article class="panel"><strong>Readiness is site-proof</strong><p>The readiness check reads your own pages. Asking ChatGPT, Claude, Perplexity and Gemini what they say about you is AI visibility tracking, on Pro and Agency Workspace.</p></article>
+        <article class="panel"><strong>No citation guarantee</strong><p>Tracking shows which engines cite you today. It does not promise they will cite you tomorrow.</p></article>
         <article class="panel"><strong>llms.txt stays optional</strong><p>llms.txt is an optional signal. SEO Fix Kit does not claim llms.txt is required for Google Search or AI search.</p></article>
         <article class="panel"><strong>Your pages only</strong><p>Readiness comes from your rendered pages, schema, links, sitemap and optional llms.txt, not from how any engine works inside.</p></article>
       </section>
@@ -866,13 +866,13 @@ function aiAnswerReadinessHtml(origin) {
         <h2>How to run the check</h2>
         <ul class="check-list">
           <li>Free: paste a public URL at <a href="${origin}/check">${origin}/check</a> to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, nothing stored.</li>
-          <li>Reports for verified sites include AI Answer Readiness next to the rest of the audit. Import Search Console rows on the same audit to rank the problems by traffic.</li>
+          <li>Reports for verified sites include AI Answer Readiness next to the rest of the audit. Connect Search Console, or import its rows, to rank the problems by traffic.</li>
           <li>Read the limits on <a href="${origin}/methodology">How it works</a> before relying on any readiness signal.</li>
         </ul>
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>This page describes the check; it is not a readiness report for your site. SEO Fix Kit does not provide live AI citation monitoring or answer-engine sampling, does not connect Search Console or GA4 automatically, and does not guarantee rankings, traffic, AI citations or revenue.</p>
+        <p>This page describes the check; it is not a readiness report for your site. SEO Fix Kit does not guarantee rankings, traffic, AI citations or revenue.</p>
       </section>
       <section class="band">
         <h2>Start with one page</h2>
@@ -883,11 +883,11 @@ function aiAnswerReadinessHtml(origin) {
     faq: [
       {
         q: "Is this the same as tracking citations in ChatGPT or Perplexity?",
-        a: "No. Readiness looks at what your rendered pages, schema, links, sitemap and optional llms.txt let an answer engine understand. Live answer-engine sampling, AI citation monitoring and AI visibility score tracking are not part of the product."
+        a: "No. Readiness looks at what your rendered pages, schema, links, sitemap and optional llms.txt let an answer engine understand. Tracking citations across ChatGPT, Claude, Perplexity and Gemini is a separate feature, AI visibility, on Pro and Agency Workspace."
       },
       {
         q: "Does SEO Fix Kit rank AI readiness faults by traffic like CrawlRaven?",
-        a: "Yes, when you import Search Console or rank tracker rows: problems are ranked by the clicks and impressions on the affected pages. SEO Fix Kit does not connect Search Console or GA4 automatically, and it does not provide live AI citation monitoring or answer-engine sampling."
+        a: "Yes. Connect Search Console and GA4 on a paid plan, or import rank tracker rows, and problems are ranked by the clicks and impressions on the affected pages."
       },
       {
         q: "Do I need an llms.txt file to pass?",

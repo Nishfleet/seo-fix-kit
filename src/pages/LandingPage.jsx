@@ -63,7 +63,7 @@ const FAQ = [
   },
   {
     q: "Do you check AI search?",
-    a: "We check what AI crawlers can read: whether your content is in the raw HTML, whether your schema and headings are clear, and whether your pages answer real questions. We don’t track AI citations or sample AI answers."
+    a: "We check what AI crawlers can read: whether your content is in the raw HTML, whether your schema and headings are clear, and whether your pages answer real questions. Pro and Agency Workspace also track whether ChatGPT, Claude, Perplexity and Gemini cite you."
   },
   {
     q: "What doesn’t SEO Fix Kit do?",
