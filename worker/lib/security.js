@@ -33,13 +33,7 @@ async function checkQuotaSet(env, checks) {
       .run();
 
     if (Number(update?.meta?.changes || 0) !== 1) {
-      for (const bucket of counted) {
-        await env.WAITLIST_DB.prepare(
-          `UPDATE audit_usage SET count = count - 1, updated_at = ? WHERE bucket = ? AND count > 0`
-        )
-          .bind(updatedAt, bucket)
-          .run();
-      }
+      await releaseQuotaBuckets(env, counted);
       return {
         ok: false,
         error: check.error,
@@ -50,6 +44,30 @@ async function checkQuotaSet(env, checks) {
   }
 
   return { ok: true };
+}
+
+/** @param {Env} env
+ * @param {string[]} buckets
+ */
+async function releaseQuotaBuckets(env, buckets) {
+  const updatedAt = new Date().toISOString();
+  for (const bucket of buckets) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE audit_usage SET count = count - 1, updated_at = ? WHERE bucket = ? AND count > 0`
+    )
+      .bind(updatedAt, bucket)
+      .run();
+  }
+}
+
+/** @param {Env} env
+ * @param {{ bucket: string }[]} checks
+ */
+async function releaseQuotaSet(env, checks) {
+  await releaseQuotaBuckets(
+    env,
+    checks.map((check) => check.bucket)
+  );
 }
 
 function randomToken() {
@@ -138,6 +156,7 @@ function csvCell(value) {
 
 export {
   checkQuotaSet,
+  releaseQuotaSet,
   constantTimeEqual,
   csvCell,
   quotaTargetKey,

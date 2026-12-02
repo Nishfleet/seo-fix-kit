@@ -195,7 +195,13 @@ export function BetaApp() {
         throw error;
       }
     },
-    enabled: isAuthed && Boolean(reportId)
+    enabled: isAuthed && Boolean(reportId),
+    refetchInterval: (query) =>
+      query.state.data?.teaser &&
+      new URLSearchParams(window.location.search).get("checkout") === "return" &&
+      query.state.dataUpdateCount < 40
+        ? 3000
+        : false
   });
   const report = reportQuery.data || null;
 
@@ -502,13 +508,6 @@ export function BetaApp() {
       window.requestAnimationFrame(() => window.scrollTo(0, 0));
     } catch (error) {
       if (isAbortError(error) || auditPoll.signal.aborted) return;
-      if (
-        error.message.toLowerCase().includes("session") ||
-        error.message.toLowerCase().includes("password") ||
-        error.message.toLowerCase().includes("invite")
-      ) {
-        markSignedOut();
-      }
       setAuditStatus("error");
       setAuditMessage(error.message || "The audit didn’t finish. Check the URL and run it again.");
     }

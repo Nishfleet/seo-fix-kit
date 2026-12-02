@@ -145,7 +145,7 @@ export function TeaserReport({ report }) {
           <span className="checkout-action">
             <button
               className="action-link paid-action"
-              disabled={status === "submitting" || pricing.status !== "available"}
+              disabled={status === "submitting" || !["available", "error"].includes(pricing.status)}
               onClick={unlock}
               type="button"
             >

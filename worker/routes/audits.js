@@ -1,3 +1,4 @@
+import { friendlyCheckError } from "./public-check.js";
 import puppeteer from "@cloudflare/puppeteer";
 import {
   clampPageLimit,
@@ -667,6 +668,14 @@ async function runAuditSchedule(env, schedule) {
     accessMode: schedule.access_mode || "schedule"
   };
 
+  const lastRules = await env.WAITLIST_DB.prepare(
+    `SELECT extraction_rules_json FROM audit_jobs
+     WHERE owner_email = ? AND target_url = ? AND extraction_rules_json != '[]'
+     ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(access.ownerEmail, schedule.target_url)
+    .first();
+  const extractionRules = parseJson(lastRules?.extraction_rules_json, []);
   const existing = await activeAuditJobForTarget(
     env,
     access,
@@ -676,7 +685,8 @@ async function runAuditSchedule(env, schedule) {
     {},
     [],
     0,
-    schedule.max_pages || 10
+    schedule.max_pages || 10,
+    extractionRules
   );
   if (existing?.id) {
     const retryAt = isoDaysFromDate(now, 1);
@@ -691,23 +701,16 @@ async function runAuditSchedule(env, schedule) {
   }
 
   try {
-    const lastRules = await env.WAITLIST_DB.prepare(
-      `SELECT extraction_rules_json FROM audit_jobs
-       WHERE owner_email = ? AND target_url = ? AND extraction_rules_json != '[]'
-       ORDER BY created_at DESC LIMIT 1`
-    )
-      .bind(access.ownerEmail, schedule.target_url)
-      .first();
     const job = await createAuditJob(env, access, schedule.target_url, clampPageLimit(schedule.max_pages || 10), {
       scheduleId: schedule.id,
-      extractionRules: parseJson(lastRules?.extraction_rules_json, [])
+      extractionRules
     });
     await env.WAITLIST_DB.prepare(
       `UPDATE audit_schedules
-       SET last_run_at = ?, last_job_id = ?, last_error = NULL, updated_at = ?
+       SET last_run_at = ?, last_job_id = ?, last_error = NULL, next_run_at = max(next_run_at, ?), updated_at = ?
        WHERE id = ?`
     )
-      .bind(now, job.id, now, schedule.id)
+      .bind(now, job.id, isoDaysFromDate(now, 1), now, schedule.id)
       .run();
     await enqueueAuditJob(env, null, job.id, String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"));
   } catch (error) {
@@ -978,7 +981,10 @@ async function processAuditJob(env, jobId, context = {}) {
       return;
     }
     const completedAt = new Date().toISOString();
-    const message = cleanText(error?.message || "The audit failed. Try another URL.", 260);
+    const message =
+      error?.code === "BROWSER_BUSY"
+        ? "Our audit browsers stayed busy for two hours, so this audit stopped. Run it again."
+        : cleanText(friendlyCheckError(error?.message || "The audit failed. Try another URL."), 260);
     const failed = await env.WAITLIST_DB.prepare(
       `UPDATE audit_jobs
        SET status = 'failed', error = ?, completed_at = ?, updated_at = ?

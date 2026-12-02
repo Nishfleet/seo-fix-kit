@@ -81,6 +81,8 @@ export async function appJwt(env, nowSeconds = Math.floor(Date.now() / 1000)) {
 /** @param {string} path
  * @param {{ token: string, method?: string, body?: unknown, scheme?: string }} options
  */
+const GITHUB_TIMEOUT_MS = 15_000;
+
 async function api(path, { token, method = "GET", body, scheme = "Bearer" }) {
   // eslint-disable-next-line no-restricted-globals -- fixed vendor host api.github.com, not a user-supplied URL
   const response = await fetch(`${API}${path}`, {
@@ -92,7 +94,8 @@ async function api(path, { token, method = "GET", body, scheme = "Bearer" }) {
       "x-github-api-version": "2022-11-28",
       ...(body === undefined ? {} : { "content-type": "application/json" })
     },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS)
   });
   if (response.status === 204) return null;
   const payload = await response.json().catch(() => ({}));
@@ -117,7 +120,8 @@ export async function exchangeUserCode(env, code) {
       client_id: env.GITHUB_APP_CLIENT_ID,
       client_secret: env.GITHUB_APP_CLIENT_SECRET,
       code
-    })
+    }),
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.access_token) {

@@ -15,7 +15,7 @@ import {
   revokeUserToken
 } from "../lib/github-app.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { checkQuotaSet, constantTimeEqual, randomToken, sha256Hex } from "../lib/security.js";
+import { checkQuotaSet, constantTimeEqual, randomToken, releaseQuotaSet, sha256Hex } from "../lib/security.js";
 import { dayWindow, isoSecondsFromNow, isSafeReportId } from "../lib/text.js";
 import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
 import { fixKitContext } from "./fix-kit.js";
@@ -196,7 +196,7 @@ export async function createFixPullRequest(request, env, params) {
   }
 
   const day = dayWindow(new Date());
-  const quota = await checkQuotaSet(env, [
+  const quotaChecks = [
     {
       bucket: `github-pr:${await sha256Hex(access.ownerEmail)}:${day.key}`,
       limit: PULL_REQUESTS_PER_DAY,
@@ -204,7 +204,8 @@ export async function createFixPullRequest(request, env, params) {
       resetAt: day.resetAt,
       error: `You can open ${PULL_REQUESTS_PER_DAY} fix pull requests a day. Try again tomorrow.`
     }
-  ]);
+  ];
+  const quota = await checkQuotaSet(env, quotaChecks);
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   const reportUrl = new URL(`/beta/reports/${encodeURIComponent(params.id)}`, request.url).toString();
@@ -250,6 +251,12 @@ export async function createFixPullRequest(request, env, params) {
       }
     });
   } catch (error) {
+    await releaseQuotaSet(env, quotaChecks).catch((releaseError) =>
+      console.error("github pull request quota release failed", releaseError)
+    );
+    if (error instanceof GitHubError && isGitHubRateLimit(error)) {
+      return jsonNoStore({ error: "GitHub is rate limiting requests right now. Try again in a few minutes." }, 503);
+    }
     if (error instanceof GitHubError && [401, 403, 404].includes(error.status)) {
       await env.WAITLIST_DB.prepare(`DELETE FROM github_repo_grants WHERE owner_email = ? AND repo_id = ?`)
         .bind(access.ownerEmail, repoId)
@@ -265,6 +272,11 @@ export async function createFixPullRequest(request, env, params) {
     console.error("github pull request failed", error?.message);
     return jsonNoStore({ error: "GitHub didn't accept the pull request. Try again in a minute." }, 502);
   }
+}
+
+/** @param {GitHubError} error */
+function isGitHubRateLimit(error) {
+  return error.status === 429 || (error.status === 403 && /rate limit|abuse|secondary/i.test(error.message || ""));
 }
 
 export async function listFixPullRequests(request, env, params) {

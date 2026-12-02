@@ -671,7 +671,10 @@ async function verifySiteClaimMetaTag(
     const { response } = await fetchPublicUrl(
       fetcher,
       `https://${host}/`,
-      { headers: { accept: "text/html", "user-agent": "SEOFixKit-Verify/1.0 (+https://seofixkit.com)" } },
+      {
+        headers: { accept: "text/html", "user-agent": "SEOFixKit-Verify/1.0 (+https://seofixkit.com)" },
+        signal: AbortSignal.timeout(10_000)
+      },
       { privateAddressResolver }
     );
     if (!response.ok) return { ok: false };
@@ -722,7 +725,7 @@ async function verifySiteClaimHttpsFile(
     const { response } = await fetchPublicUrl(
       fetcher,
       `https://${host}/.well-known/seofixkit.txt`,
-      { headers: { accept: "text/plain" } },
+      { headers: { accept: "text/plain" }, signal: AbortSignal.timeout(10_000) },
       { privateAddressResolver }
     );
     if (!response.ok)

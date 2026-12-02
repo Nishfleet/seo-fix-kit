@@ -284,9 +284,19 @@ export async function saveGoogleSiteLink(request, env) {
     return jsonNoStore({ error: "Google did not list your properties. Try again.", code: "GOOGLE_UNAVAILABLE" }, 502);
   }
   const { gscSiteUrl, ga4PropertyId } = parsed.data;
-  if (gscSiteUrl && !lists.sites.some((site) => site.siteUrl === gscSiteUrl)) {
+  const chosenSite = gscSiteUrl ? lists.sites.find((site) => site.siteUrl === gscSiteUrl) : null;
+  if (gscSiteUrl && !chosenSite) {
     return jsonNoStore(
       { error: "That Search Console property is not in your Google account.", field: "gscSiteUrl" },
+      400
+    );
+  }
+  if (chosenSite && pickSearchConsoleSite([chosenSite], host) !== gscSiteUrl) {
+    return jsonNoStore(
+      {
+        error: `That Search Console property does not cover ${host}. Pick the property for this site.`,
+        field: "gscSiteUrl"
+      },
       400
     );
   }

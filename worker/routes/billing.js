@@ -1,3 +1,4 @@
+import { hasFullReportAccess } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import {
   DODO_DISPUTE_EVENTS,
@@ -352,6 +353,10 @@ async function requestFixPack(request, env) {
     );
   }
 
+  const shownRepair = (await hasFullReportAccess(env, access, row.id))
+    ? repairContext.selectedRepair
+    : lockedRepairSummary(repairContext.selectedRepair);
+
   if (!repairContext.selectedRepair) {
     return jsonNoStore(
       {
@@ -379,7 +384,7 @@ async function requestFixPack(request, env) {
           checkoutUrl: current.checkout_url,
           request: fixRequestWithProposalSummary(current, skippedProposalSeed, now),
           offer: FIX_PACK_OFFER,
-          selectedRepair: repairContext.selectedRepair
+          selectedRepair: shownRepair
         })
       : null;
   const cachedResponse = cachedFixPackCheckout(fixRequest);
@@ -393,7 +398,7 @@ async function requestFixPack(request, env) {
       message: "Fix request saved. Checkout is not open yet, so you have not been charged.",
       request: fixRequestWithProposalSummary(fixRequest, skippedProposalSeed, now),
       offer: FIX_PACK_OFFER,
-      selectedRepair: repairContext.selectedRepair
+      selectedRepair: shownRepair
     });
   }
 
@@ -406,7 +411,7 @@ async function requestFixPack(request, env) {
         checkoutAvailable: false,
         request: fixRequestResponse(fixRequest, now),
         offer: FIX_PACK_OFFER,
-        selectedRepair: repairContext.selectedRepair
+        selectedRepair: shownRepair
       },
       503
     );
@@ -416,7 +421,7 @@ async function requestFixPack(request, env) {
     const current = await fixRequestById(env, fixRequest.id);
     return (
       cachedFixPackCheckout(current || {}) ||
-      checkoutInProgressResponse({ offer: FIX_PACK_OFFER, selectedRepair: repairContext.selectedRepair })
+      checkoutInProgressResponse({ offer: FIX_PACK_OFFER, selectedRepair: shownRepair })
     );
   }
   const claimed = (await fixRequestById(env, fixRequest.id)) || fixRequest;
@@ -442,7 +447,7 @@ async function requestFixPack(request, env) {
         code: error?.code || "DODO_CHECKOUT_ERROR",
         request: fixRequestWithProposalSummary(fixRequest, skippedProposalSeed, now),
         offer: FIX_PACK_OFFER,
-        selectedRepair: repairContext.selectedRepair
+        selectedRepair: shownRepair
       },
       503
     );
@@ -487,7 +492,7 @@ async function requestFixPack(request, env) {
       checkoutCreatedAt
     },
     offer: FIX_PACK_OFFER,
-    selectedRepair: repairContext.selectedRepair
+    selectedRepair: shownRepair
   });
 }
 
@@ -2181,6 +2186,7 @@ async function handleDodoWebhook(request, env, ctx) {
     payloadText
   });
   if (reserved.duplicate) return jsonNoStore({ received: true, duplicate: true });
+  if (reserved.inFlight) return jsonNoStore({ error: "This webhook is already being processed. Retry later." }, 503);
 
   try {
     const result = isSubscriptionEvent
@@ -2246,7 +2252,7 @@ async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, pay
   if (inserted?.meta?.changes === 1) return { duplicate: false };
 
   const existing = await env.WAITLIST_DB.prepare(
-    "SELECT status, payload_hash FROM dodo_webhook_events WHERE webhook_id = ?"
+    "SELECT status, payload_hash, last_received_at FROM dodo_webhook_events WHERE webhook_id = ?"
   )
     .bind(webhookId)
     .first();
@@ -2261,6 +2267,9 @@ async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, pay
     throw new Error("Webhook id replayed with a different payload.");
   }
   if (existing?.status === "processed" || existing?.status === "ignored") return { duplicate: true };
+  if (existing?.status === "received" && existing.last_received_at > isoSecondsFromNow(-60)) {
+    return { duplicate: false, inFlight: true };
+  }
   if (existing) {
     await env.WAITLIST_DB.prepare(
       `UPDATE dodo_webhook_events
@@ -2493,7 +2502,8 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
              refund_currency = ?,
              refund_reason = ?,
              updated_at = ?
-         WHERE id = ?`
+         WHERE id = ?
+           AND (? = '' OR COALESCE(refund_id, '') != ?)`
       )
         .bind(
           payment.refundId || "",
@@ -2501,7 +2511,9 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
           payment.currency || "",
           payment.refundReason || "",
           now,
-          fixRequest.id
+          fixRequest.id,
+          payment.refundId || "",
+          payment.refundId || ""
         )
         .run();
       await updateFixRequestPaymentRecord(env, payment, "partially_refunded", now);
@@ -3808,3 +3820,13 @@ export {
   textValue,
   validateFinalReportForFixRequest
 };
+
+function lockedRepairSummary(selectedRepair = null) {
+  if (!selectedRepair) return null;
+  return {
+    queueItemId: selectedRepair.queueItemId || "",
+    issueId: selectedRepair.issueId || "",
+    severity: selectedRepair.severity || "notice",
+    priority: Number(selectedRepair.priority || 0)
+  };
+}

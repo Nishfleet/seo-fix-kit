@@ -13,6 +13,7 @@ import {
   siteClaimResponse
 } from "../lib/serializers.js";
 import { reportJsonForRow } from "../lib/report-data.js";
+import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import { buildSiteProgress } from "../../shared/site-progress.js";
@@ -127,9 +128,13 @@ async function getAccountSummary(request, env) {
   const schedules = (auditSchedules.results || []).map(auditScheduleResponse);
   const verifiedSites = sites.filter((site) => site.status === "verified").length;
   const repairAgentUnavailable = Boolean(repairQueueRows.repairTablesMissing || repairActionRows.repairTablesMissing);
+  const unlockedContexts = [];
+  for (const context of reportContexts) {
+    if (await hasFullReportAccess(env, access, context.response.id)) unlockedContexts.push(context);
+  }
   const repairAgent = {
     ...accountRepairAgentSummary(
-      reportContexts,
+      unlockedContexts,
       repairQueueRows.results || [],
       repairActionRows.results || [],
       schedules

@@ -27,6 +27,9 @@ import {
 } from "../lib/text.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { reportIdFromSuffixPath } from "./reports.js";
+import { hasFullReportAccess } from "../lib/plan-access.js";
+
+const SHARE_PLAN_LAPSED = "This report is not available right now. Ask the sender to check their SEO Fix Kit plan.";
 
 const REPORT_SHARE_PASSWORD_MIN_LENGTH = 10;
 
@@ -303,6 +306,9 @@ async function getClientReportPdf(request, env) {
   if (!reportRow?.report_json || (reportRow.expires_at && reportRow.expires_at <= new Date().toISOString())) {
     return json({ error: "This report no longer exists. Ask the sender for a new link." }, 404);
   }
+  if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
+    return json({ error: SHARE_PLAN_LAPSED }, 403);
+  }
   if (share.password_hash && !(await clientReportUnlocked(request, env, share))) {
     return clientReportLockedResponse(request, branding, shareToCamel(share), 401);
   }
@@ -358,6 +364,9 @@ async function getClientReport(request, env) {
       404,
       "This report no longer exists. Ask the sender for a new link."
     );
+  }
+  if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
+    return clientReportLockedResponse(request, branding, shareToCamel(share), 403, SHARE_PLAN_LAPSED);
   }
   const report = parseJson(await reportJsonForRow(env, reportRow), {});
 
