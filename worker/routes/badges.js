@@ -25,7 +25,7 @@ export function badgeLinks(origin, id) {
 }
 
 async function activeBadge(env, id) {
-  if (!BADGE_ID.test(id || "") || !env.WAITLIST_DB) return null;
+  if (!BADGE_ID.test(id || "")) return null;
   return env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, target_host FROM score_badges WHERE id = ? AND revoked_at IS NULL`
   )
@@ -85,7 +85,6 @@ async function ownedReport(env, ownerEmail, reportId) {
 export async function createScoreBadge(request, env, params, origin) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "Badges are not set up on this server." }, 503);
   const report = await ownedReport(env, access.ownerEmail, params.id);
   if (!report?.target_host) return json({ error: "Report not found." }, 404);
   const now = new Date().toISOString();
@@ -104,7 +103,6 @@ export async function createScoreBadge(request, env, params, origin) {
 export async function getScoreBadgeForReport(request, env, params, origin) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return jsonNoStore({ ok: true, badge: null });
   const report = await ownedReport(env, access.ownerEmail, params.id);
   if (!report?.target_host) return json({ error: "Report not found." }, 404);
   const badge = await env.WAITLIST_DB.prepare(
@@ -118,7 +116,6 @@ export async function getScoreBadgeForReport(request, env, params, origin) {
 export async function revokeScoreBadge(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "Badges are not set up on this server." }, 503);
   const result = await env.WAITLIST_DB.prepare(
     `UPDATE score_badges SET revoked_at = ? WHERE id = ? AND owner_email = ? AND revoked_at IS NULL`
   )

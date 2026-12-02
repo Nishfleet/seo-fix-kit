@@ -37,9 +37,6 @@ async function paying(env, access) {
 async function load(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
-  if (!env.WAITLIST_DB) {
-    return { response: json({ error: "Report storage is not set up on this server." }, 503) };
-  }
   const reportId = reportIdFromPath(request.url);
   const row = await ownerReportRow(env, reportId, access);
   const parsed = row ? parseJson(row.report_json, null) : null;

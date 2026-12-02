@@ -1,4 +1,4 @@
-import { json, jsonNoStore } from "../lib/http.js";
+import { jsonNoStore } from "../lib/http.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookie } from "../lib/auth.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
@@ -20,8 +20,6 @@ import { buildSiteProgress } from "../../shared/site-progress.js";
 async function getAccountSummary(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json({ error: "Account storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
 
   const [reports, fixRequests, auditJobs, siteClaims, auditSchedules, progressReports] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -388,8 +386,6 @@ function reportListItem(row) {
 async function listReports(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json({ error: "Account storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
 
   const cursor = new URL(request.url).searchParams.get("cursor") || "";
   const [cursorCreatedAt, cursorId] = cursor.split("|");

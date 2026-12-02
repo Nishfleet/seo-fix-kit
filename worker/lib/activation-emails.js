@@ -89,7 +89,7 @@ async function dueFirstAuditNudges(env, { now = new Date(), limit = 25 } = {}) {
 async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
   const sent = [];
   try {
-    if (!env.WAITLIST_DB || !env.EMAIL || !emailSender(env)) return sent;
+    if (!env.EMAIL || !emailSender(env)) return sent;
     for (const row of await dueFirstAuditNudges(env, { now })) {
       const claim = await env.WAITLIST_DB.prepare(
         `INSERT OR IGNORE INTO lifecycle_emails (owner_email, kind, sent_at) VALUES (?, ?, ?)`

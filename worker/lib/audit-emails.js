@@ -20,7 +20,7 @@ function isDeliverableEmail(value) {
 
 async function emailPreferencesFor(env, ownerEmail) {
   const email = normalizeEmail(ownerEmail);
-  if (!env.WAITLIST_DB || !email) return null;
+  if (!email) return null;
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
   )
@@ -61,7 +61,7 @@ async function setAuditEmails(env, ownerEmail, enabled) {
 }
 
 async function preferencesForToken(env, token) {
-  if (!env.WAITLIST_DB || !/^[a-f0-9]{48}$/.test(String(token || ""))) return null;
+  if (!/^[a-f0-9]{48}$/.test(String(token || ""))) return null;
   const row = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE unsubscribe_token = ? LIMIT 1`
   )
@@ -315,7 +315,7 @@ async function sendAuditCompletedEmail(
   { job = {}, report = {}, autoSchedule = null, appOrigin = "https://seofixkit.com" }
 ) {
   try {
-    if (!env.EMAIL || !emailSender(env) || !env.WAITLIST_DB) return { sent: false, reason: "email-not-configured" };
+    if (!env.EMAIL || !emailSender(env)) return { sent: false, reason: "email-not-configured" };
     if (!shouldEmailAudit(job, report)) return { sent: false, reason: "not-needed" };
     const preferences = await emailPreferencesFor(env, job.owner_email);
     if (!preferences) return { sent: false, reason: "no-preferences" };

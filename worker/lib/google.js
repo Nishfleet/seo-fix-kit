@@ -395,7 +395,7 @@ async function analyticsLandingPages(accessToken, property, range, host) {
  * @param {string} ownerEmail
  */
 export async function loadGoogleConnection(env, ownerEmail) {
-  if (!env.WAITLIST_DB || !ownerEmail) return null;
+  if (!ownerEmail) return null;
   return env.WAITLIST_DB.prepare(`SELECT * FROM google_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();

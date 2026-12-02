@@ -94,11 +94,6 @@ const ApiAuditBody = body(
 async function getDeveloperApiSummary(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Developer API storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
 
   const [tokens, webhooks] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -169,11 +164,6 @@ async function createDeveloperApiToken(request, env) {
   const parsed = await parseJsonBody(request, DeveloperApiTokenBody);
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Developer API storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
 
@@ -243,11 +233,6 @@ async function createDeveloperApiToken(request, env) {
 async function revokeDeveloperApiToken(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Developer API storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const url = new URL(request.url);
   const id = decodeURIComponent(url.pathname.slice("/api/developer/tokens/".length));
   if (!isSafeUuid(id)) return json({ error: "API key not found." }, 404);
@@ -269,11 +254,6 @@ async function createDeveloperWebhook(request, env) {
   const parsed = await parseJsonBody(request, DeveloperWebhookBody);
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Developer API storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   const urlCheck = publicWebhookUrlStatus(body.url || "");
@@ -363,11 +343,6 @@ async function createDeveloperWebhook(request, env) {
 async function revokeDeveloperWebhook(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Developer API storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const url = new URL(request.url);
   const id = decodeURIComponent(url.pathname.slice("/api/developer/webhooks/".length));
   if (!isSafeUuid(id)) return json({ error: "Webhook not found." }, 404);
@@ -1003,7 +978,7 @@ async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = 
 }
 
 async function apiRepairQueueOverlay(env, access, reportId, report = {}) {
-  if (!env.WAITLIST_DB || !isSafeReportId(reportId)) return { items: [], byIssue: new Map() };
+  if (!isSafeReportId(reportId)) return { items: [], byIssue: new Map() };
   const [queueRows, actionRows] = await Promise.all([
     repairTableAll(
       env.WAITLIST_DB.prepare(

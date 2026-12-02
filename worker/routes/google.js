@@ -310,7 +310,6 @@ export async function saveGoogleSiteLink(request, env) {
 export async function deleteGoogleConnection(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return jsonNoStore({ error: NOT_CONFIGURED }, 503);
   const { revokedAtGoogle } = await disconnectGoogle(env, access.ownerEmail);
   return jsonNoStore({ ok: true, revokedAtGoogle });
 }

@@ -41,7 +41,7 @@ async function preserveFixRequestReports(env, fixRequest) {
 }
 
 async function repairProposalReportIdsForFixRequest(env, fixRequestId) {
-  if (!env.WAITLIST_DB || !fixRequestId) return [];
+  if (!fixRequestId) return [];
   try {
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT report_id, final_report_id
@@ -81,7 +81,7 @@ async function preserveReportIds(env, reportIds = []) {
 }
 
 async function protectedFixRequestForReport(env, reportId) {
-  if (!env.WAITLIST_DB || !isSafeReportId(reportId)) return null;
+  if (!isSafeReportId(reportId)) return null;
   const placeholders = PRESERVED_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   return env.WAITLIST_DB.prepare(
     `SELECT id, status
@@ -95,7 +95,7 @@ async function protectedFixRequestForReport(env, reportId) {
 }
 
 async function protectedRepairExecutionForReport(env, reportId) {
-  if (!env.WAITLIST_DB || !isSafeReportId(reportId)) return null;
+  if (!isSafeReportId(reportId)) return null;
   const approvalPlaceholders = PRESERVED_REPAIR_PROPOSAL_APPROVAL_STATUSES.map(() => "?").join(", ");
   const deliveryPlaceholders = PRESERVED_REPAIR_PROPOSAL_DELIVERY_STATUSES.map(() => "?").join(", ");
   const fixRequestPlaceholders = PRESERVED_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
@@ -132,7 +132,7 @@ async function protectedRepairExecutionForReport(env, reportId) {
 }
 
 async function preserveProtectedFixRequestReport(env, reportId) {
-  if (!env.WAITLIST_DB || !isSafeReportId(reportId)) return false;
+  if (!isSafeReportId(reportId)) return false;
   const protectedFixRequest = await protectedFixRequestForReport(env, reportId);
   const protectedRepairExecution = protectedFixRequest ? null : await protectedRepairExecutionForReport(env, reportId);
   if (!protectedFixRequest && !protectedRepairExecution) return false;
@@ -415,7 +415,7 @@ async function runReportDeletionBatch(env, statements = []) {
 }
 
 async function recordReportBlobDeletionFailure(env, failure = {}) {
-  if (!env.WAITLIST_DB || !failure.key) return;
+  if (!failure.key) return;
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_report_blob_deletion_failures
@@ -561,7 +561,7 @@ function compactValueForStorage(value) {
 }
 
 async function latestSavedReportForDelta(env, access, targetHost, now) {
-  if (!env.WAITLIST_DB || !access.ownerEmail || !targetHost) return null;
+  if (!access.ownerEmail || !targetHost) return null;
   const row = await env.WAITLIST_DB.prepare(
     `SELECT report_json
      FROM audit_reports

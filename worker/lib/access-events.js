@@ -66,7 +66,6 @@ function deriveRequestFields(request) {
 }
 
 async function recordAccessEvent(env, options = {}) {
-  if (!env?.WAITLIST_DB) return { ok: false, reason: "no_storage" };
   if (!options || typeof options !== "object") return { ok: false, reason: "bad_options" };
 
   const step = cleanText(options.step || "", 40);
@@ -110,8 +109,6 @@ async function recordAccessEvent(env, options = {}) {
 }
 
 async function summarizeAccessEvents(env, options = {}) {
-  if (!env?.WAITLIST_DB) return { ok: false, reason: "no_storage", steps: {}, totals: {} };
-
   const nowMs = Date.now();
   const windowMs = Math.max(
     60 * 1000,

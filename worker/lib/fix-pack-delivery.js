@@ -74,7 +74,7 @@ async function deliverFixPackFromReport(env, fixRequest, reportId, appOrigin, no
 
 async function deliverFixPacksForReport(env, report, appOrigin) {
   const host = report?.target_host || safeHostname(report?.url || "");
-  if (!env.WAITLIST_DB || !report?.id || !report.owner_email || !host) return [];
+  if (!report?.id || !report.owner_email || !host) return [];
   const open = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer
     `SELECT * FROM fix_requests
@@ -92,7 +92,7 @@ async function deliverFixPacksForReport(env, report, appOrigin) {
 }
 
 async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 10, startAudit } = {}) {
-  if (!env.WAITLIST_DB || !startAudit) return [];
+  if (!startAudit) return [];
   const rerunBefore = isoDaysFromDate(now, -RERUN_AFTER_DAYS);
   const due = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer

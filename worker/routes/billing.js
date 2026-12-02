@@ -258,11 +258,6 @@ async function expectedFixPackPrice(request, env, access) {
 async function requestFixPack(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Fix request storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const fixPackLimited = await checkoutQuotaResponse(env, access, "fix-pack");
   if (fixPackLimited) return fixPackLimited;
 
@@ -499,11 +494,6 @@ async function requestFixPack(request, env) {
 async function requestRepairSprintCheckout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Repair Sprint storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const sprintLimited = await checkoutQuotaResponse(env, access, "repair-sprint");
   if (sprintLimited) return sprintLimited;
 
@@ -710,11 +700,6 @@ async function requestRepairSprintCheckout(request, env) {
 async function requestMonitoringCheckout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Monitoring storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
 
   const parsed = await parseJsonBody(request, MonitoringCheckoutBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -847,7 +832,6 @@ async function requestMonitoringCheckout(request, env) {
 async function requestAgencyCheckout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "Billing is not set up on this server." }, 503);
   const plan = SUBSCRIPTION_PLANS[AGENCY_OFFER.productKey];
   const config = dodoAgencyCheckoutConfigStatus(env);
   if (!config.checkoutReady) {
@@ -1089,8 +1073,6 @@ async function getFixPackPricingPreview(request, env) {
 async function getBillingSummary(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json({ error: "Billing storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
 
   const now = new Date().toISOString();
   const dodoConfig = dodoCheckoutConfigStatus(env);
@@ -1220,7 +1202,7 @@ async function billingPricingState(request, env, access, config) {
 }
 
 async function activeAuditScheduleCount(env, ownerEmail) {
-  if (!env.WAITLIST_DB || !ownerEmail) return 0;
+  if (!ownerEmail) return 0;
   try {
     const row = await env.WAITLIST_DB.prepare(
       `SELECT COUNT(*) AS count
@@ -1647,7 +1629,7 @@ function repairSprintCheckoutErrorResponse({
 }
 
 async function seedRepairProposalsForFixRequest(env, report, fixRequest, reportRow, access, now) {
-  if (!env.WAITLIST_DB || !fixRequest?.id || !report?.url) {
+  if (!fixRequest?.id || !report?.url) {
     return { status: "skipped", total: 0, created: 0, executable: 0 };
   }
   const proposals = buildRepairProposalsFromReport(report, {
@@ -1744,7 +1726,7 @@ async function seedRepairProposalsForFixRequest(env, report, fixRequest, reportR
 }
 
 async function seedRepairProposalsForPaidFixRequest(env, fixRequest, now) {
-  if (!env.WAITLIST_DB || !fixRequest?.id || !fixRequest?.report_id || !fixRequest?.owner_email) {
+  if (!fixRequest?.id || !fixRequest?.report_id || !fixRequest?.owner_email) {
     return { status: "skipped", total: 0, created: 0, executable: 0 };
   }
   if (!["paid", "in_progress"].includes(fixRequest.status || "")) {
@@ -2158,7 +2140,7 @@ function normalizeCurrencyCode(value) {
 }
 
 async function handleDodoWebhook(request, env, ctx) {
-  if (!env.WAITLIST_DB || !dodoWebhookSecret(env)) {
+  if (!dodoWebhookSecret(env)) {
     return jsonNoStore({ error: "Dodo webhook is not configured." }, 503);
   }
 
@@ -3273,7 +3255,7 @@ async function logOfferEntitlementEvent(
     offerKey = OFFER_KEYS.MONITORING
   }
 ) {
-  if (!env.WAITLIST_DB || !ownerEmail || !event) return;
+  if (!ownerEmail || !event) return;
   await env.WAITLIST_DB.prepare(
     `INSERT INTO offer_entitlement_events
       (id, entitlement_id, owner_email, offer_key, event, from_status, to_status, detail_json, created_at)
@@ -3742,7 +3724,7 @@ async function logFixRequestEvent(
   env,
   { fixRequestId, event, actorType, actorEmail = "", fromStatus = "", toStatus = "", reason = "", detail = {} }
 ) {
-  if (!env.WAITLIST_DB || !fixRequestId) return;
+  if (!fixRequestId) return;
   await env.WAITLIST_DB.prepare(
     `INSERT INTO fix_request_events
       (id, fix_request_id, event, actor_type, actor_email, from_status, to_status, reason, detail_json, created_at)

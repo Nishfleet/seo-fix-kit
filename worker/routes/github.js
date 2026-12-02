@@ -109,7 +109,7 @@ export async function startGitHubConnect(request, env) {
 export async function finishGitHubConnect(request, env) {
   const url = new URL(request.url);
   const fallback = "/beta/reports";
-  if (!githubAppConfigured(env) || !env.WAITLIST_DB) return redirect(request, fallback, "unavailable");
+  if (!githubAppConfigured(env)) return redirect(request, fallback, "unavailable");
   const state = url.searchParams.get("state") || "";
   const cookie = cookieValue(request, STATE_COOKIE);
   if (!state || !constantTimeEqual(state, cookie)) return redirect(request, fallback, "expired");

@@ -341,7 +341,7 @@ async function blobIsStored(env, key) {
 }
 
 async function clearReportBlobDeletionFailures(env, keys) {
-  if (!env.WAITLIST_DB || !keys.length) return;
+  if (!keys.length) return;
   try {
     const placeholders = keys.map(() => "?").join(", ");
     await env.WAITLIST_DB.prepare(`DELETE FROM audit_report_blob_deletion_failures WHERE blob_key IN (${placeholders})`)

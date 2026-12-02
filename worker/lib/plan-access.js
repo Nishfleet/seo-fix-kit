@@ -22,7 +22,7 @@ export async function hasFullReportAccess(env, access, reportId = "") {
   if (!teaserReportsOn(env)) return true;
   if (access?.accessMode === "founder-override") return true;
   const ownerEmail = access?.ownerEmail || "";
-  if (!env.WAITLIST_DB || !ownerEmail) return false;
+  if (!ownerEmail) return false;
   if (await hasPaidFixPackForReport(env, ownerEmail, reportId)) return true;
   return hasFixFileSubscription(await offerEntitlementsForOwner(env, ownerEmail));
 }

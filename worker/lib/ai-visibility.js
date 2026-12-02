@@ -31,7 +31,7 @@ const PLAN_SQL = (site) => `(${site}.access_mode = 'founder-override' OR EXISTS 
 
 export async function aiVisibilityPlan(env, access) {
   if (access?.accessMode === "founder-override") return { included: true, siteLimit: FOUNDER_SITE_LIMIT };
-  if (!env.WAITLIST_DB || !access?.ownerEmail) return { included: false, siteLimit: 0 };
+  if (!access?.ownerEmail) return { included: false, siteLimit: 0 };
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT offer_key FROM offer_entitlements
      WHERE owner_email = ? AND offer_key IN (${OFFER_LIST}) AND status = 'active' AND revoked_at IS NULL`
@@ -249,7 +249,7 @@ export async function runAiVisibility(
   { fetcher, now = new Date().toISOString(), newId = () => crypto.randomUUID(), clock = Date.now } = {}
 ) {
   const engines = configuredEngines(env);
-  if (!engines.length || !env.WAITLIST_DB) return { started: 0, sampled: 0, finished: 0 };
+  if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
   const started = await startDueRuns(env, engines, now, newId);
   const sampled = await sampleRuns(env, fetcher, now, clock);
   const finished = await finishRuns(env, now);

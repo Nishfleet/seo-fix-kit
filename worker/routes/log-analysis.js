@@ -36,9 +36,6 @@ function reportIdFromPath(rawUrl) {
 async function analyzeReportLogs(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) {
-    return json({ error: "Report storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
-  }
   const reportId = reportIdFromPath(request.url);
   const row = await ownerReportRow(env, reportId, access);
   const parsed = row ? parseJson(row.report_json, null) : null;

@@ -232,13 +232,6 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
     return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
   }
 
-  if (!env.WAITLIST_DB) {
-    return jsonNoStore(
-      { error: "Check storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
-  }
-
   const checks = quotaChecks
     ? await quotaChecks(hostname)
     : await publicCheckQuotaChecks(await requestIpHash(request), hostname);

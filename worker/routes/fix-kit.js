@@ -19,7 +19,6 @@ export async function reportFixesUnlocked(env, access, reportId) {
 export async function fixKitContext(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
-  if (!env.WAITLIST_DB) return { response: json({ error: "Reports are not set up on this server." }, 503) };
   const row = await ownerReportRow(env, params.id, access);
   const report = row ? parseJson(row.report_json, null) : null;
   if (!report) return { response: json({ error: "Report not found." }, 404) };

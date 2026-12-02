@@ -42,7 +42,6 @@ async function apiWebhookSignature(env, webhookId, timestamp, body) {
 }
 
 async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options = {}) {
-  if (!env.WAITLIST_DB) return;
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT *
      FROM api_webhooks

@@ -4,7 +4,7 @@ import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { hasPaidFixPack, paidFeatureLockedResponse } from "../lib/paid-features.js";
 import { sendWorkerEmail } from "../lib/email.js";
-import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
+import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, requestIpHash } from "../lib/security.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
@@ -31,7 +31,7 @@ export function widgetEmbedCode(origin, id) {
 }
 
 async function activeWidget(env, id) {
-  if (!WIDGET_ID.test(id || "") || !env.WAITLIST_DB) return null;
+  if (!WIDGET_ID.test(id || "")) return null;
   const widget = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email FROM audit_widgets WHERE id = ? AND revoked_at IS NULL`
   )
@@ -81,7 +81,6 @@ async function widgetPayload(env, origin, ownerEmail, unlocked) {
 export async function getAuditWidget(request, env, _params, origin) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "The audit widget is not set up on this server." }, 503);
   const unlocked = await hasPaidFixPack(env, access.ownerEmail, access);
   return jsonNoStore(await widgetPayload(env, origin, access.ownerEmail, unlocked));
 }
@@ -89,7 +88,6 @@ export async function getAuditWidget(request, env, _params, origin) {
 export async function createAuditWidget(request, env, _params, origin) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "The audit widget is not set up on this server." }, 503);
   if (!(await hasPaidFixPack(env, access.ownerEmail, access))) return paidFeatureLockedResponse();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_widgets (id, owner_email, created_at) VALUES (?, ?, ?)
@@ -103,7 +101,6 @@ export async function createAuditWidget(request, env, _params, origin) {
 export async function revokeAuditWidget(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "The audit widget is not set up on this server." }, 503);
   await env.WAITLIST_DB.prepare(`UPDATE audit_widgets SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL`)
     .bind(new Date().toISOString(), access.ownerEmail)
     .run();

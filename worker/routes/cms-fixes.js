@@ -101,7 +101,6 @@ function reportPath(reportId, query) {
 async function session(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
-  if (!env.WAITLIST_DB) return { response: json({ error: "Storage is not set up on this server." }, 503) };
   return { access };
 }
 
@@ -331,7 +330,6 @@ async function callbackState(request, env, provider) {
   const state = await verifyState(env, url.searchParams.get("state") || "");
   if (!state || state.p !== provider)
     return { response: json({ error: "This connection link expired. Start again." }, 400) };
-  if (!env.WAITLIST_DB) return { response: json({ error: "Storage is not set up on this server." }, 503) };
   if (!timingSafeEqualText(cookieValue(request, STATE_COOKIE), state.n || "")) {
     return { response: json({ error: "Finish connecting in the same browser you started in." }, 403) };
   }
@@ -524,7 +522,7 @@ export async function finishWebflowConnection(request, env) {
 }
 
 export async function shopifyWebhook(request, env) {
-  if (!env.SHOPIFY_API_SECRET || !env.WAITLIST_DB) return json({ error: "Not configured." }, 503);
+  if (!env.SHOPIFY_API_SECRET) return json({ error: "Not configured." }, 503);
   const raw = await request.text();
   const expected = await hmacSha256Base64(env.SHOPIFY_API_SECRET, raw);
   if (!timingSafeEqualText(expected, request.headers.get("x-shopify-hmac-sha256") || "")) {
