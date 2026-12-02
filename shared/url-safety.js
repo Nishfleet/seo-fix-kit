@@ -255,7 +255,7 @@ function wordsToIpv4(high, low) {
 /** @param {number[]} octets
  * @returns {boolean}
  */
-function isPrivateIpv4([first, second, third]) {
+export function isPrivateIpv4([first, second, third]) {
   if (first === 0 || first === 10 || first === 127) return true;
   if (first === 169 && second === 254) return true;
   if (first === 172 && second >= 16 && second <= 31) return true;
@@ -263,6 +263,9 @@ function isPrivateIpv4([first, second, third]) {
   if (first === 100 && second >= 64 && second <= 127) return true;
   if (first === 192 && second === 0 && third === 0) return true;
   if (first === 198 && (second === 18 || second === 19)) return true;
+  if (first === 192 && second === 0 && third === 2) return true;
+  if (first === 198 && second === 51 && third === 100) return true;
+  if (first === 203 && second === 0 && third === 113) return true;
   if (first >= 224) return true;
   return false;
 }
@@ -270,7 +273,7 @@ function isPrivateIpv4([first, second, third]) {
 /** @param {number[]} words
  * @returns {boolean}
  */
-function isPrivateIpv6(words) {
+export function isPrivateIpv6(words) {
   const [a, b, c, d, e, f, g, h] = words;
   const embedded = wordsToIpv4(g, h);
   if (a === 0 && b === 0 && c === 0 && d === 0) {
@@ -283,5 +286,6 @@ function isPrivateIpv6(words) {
   }
   if (a === 0x2002) return isPrivateIpv4(wordsToIpv4(b, c));
   if (a === 0x2001 && (b < 0x200 || b === 0xdb8)) return true;
+  if (a === 0x3fff && b < 0x1000) return true;
   return a < 0x2000 || a > 0x3fff;
 }
