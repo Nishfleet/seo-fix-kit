@@ -48,6 +48,7 @@ import {
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
+import { navFindings } from "./nav-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -263,7 +264,10 @@ export function createAuditEngine({
         ? { sitemapProbes: [], hostVariants: [], aiReach: null }
         : await probeSite(startUrl, pages, sitemapUrls, robots);
     if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
-    const siteFindings = siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes });
+    const siteFindings = [
+      ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
+      ...navFindings({ pages, rules: robotsRules(robots) })
+    ];
     if (siteFindings.length) {
       findings = [
         ...findings,
@@ -1123,7 +1127,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
           text: text(node),
           href: absolute(node.getAttribute("href")),
           rawHref: node.getAttribute("href"),
-          rel: node.getAttribute("rel") || ""
+          rel: node.getAttribute("rel") || "",
+          nav: Boolean(node.closest("nav, header, [role=navigation]"))
         }))
         .filter((link) => link.href && link.href.startsWith("http"));
       const images = [...document.querySelectorAll("img")].map((node) => {

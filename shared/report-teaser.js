@@ -1,14 +1,14 @@
 const AREAS = [
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
   ["AI answers", /\bAI Answer Readiness\b/],
-  ["Indexing", /\b(robots\.txt|noindex|sitemap|canonical|hreflang|redirect)/i],
+  ["Indexing", /\b(robots\.txt|noindex|sitemap|canonical|hreflang|redirect|soft 404)/i],
   [
     "Speed",
     /\b(slow|pagespeed|contentful paint|blocking time|layout shift|large (html|image)|transfer|render-blocking)\b/i
   ],
   ["Search snippets", /\b(title|meta description|social|og:|share image|touch icon)\b/i],
   ["Page structure", /\b(h1|heading|thin|content|alt attribute|language|doctype|encoding|viewport)\b/i],
-  ["Links", /\blinks?\b|\bimages?\b/i],
+  ["Links", /\blinks?\b|\bimages?\b|\bmenu\b/i],
   ["Structured data", /\b(structured data|schema|json-ld)\b/i],
   ["Security", /\b(https|hsts|security)\b/i]
 ];
