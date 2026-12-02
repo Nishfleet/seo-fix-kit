@@ -119,6 +119,15 @@ export function TeaserReport({ report }) {
         {locked.locked.length > 8 && (
           <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
         )}
+        {report.linkProfile && (
+          <p className="teaser-gain">
+            Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
+            {plural(report.linkProfile.referringDomains, "referring domain")}
+            {report.linkProfile.linkGapCount > 0 &&
+              `. ${plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you`}
+            . Unlock to see which.
+          </p>
+        )}
       </section>
 
       {locked.total > 0 && (

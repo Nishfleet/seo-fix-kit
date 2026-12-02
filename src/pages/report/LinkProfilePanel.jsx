@@ -1,0 +1,55 @@
+import { formatCount } from "../../lib/format.js";
+import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+
+function SiteRow({ row, label }) {
+  return (
+    <KeywordRankRow
+      label={label}
+      title={`${row.domain}: authority ${row.authority}/100`}
+      detail={`${formatCount(row.referringDomains)} referring domains${row.rank ? ` · #${formatCount(row.rank)} on the web` : ""}`}
+      proof={
+        row.topReferringDomains.length
+          ? `Strongest links: ${row.topReferringDomains
+              .slice(0, 5)
+              .map((ref) => `${ref.domain} (${ref.authority})`)
+              .join(", ")}.`
+          : "No referring domains found in this month's crawl."
+      }
+      tone="is-live"
+    />
+  );
+}
+
+export default function LinkProfilePanel({ profile }) {
+  const month = profile.builtAt
+    ? new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(profile.builtAt))
+    : "";
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="link-profile-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Links · {month}</p>
+        <h2 id="link-profile-title">Who links to {profile.target.domain}</h2>
+        <p>
+          Authority runs 0 to 100 from the site's place in the web's link graph. From {profile.source}; refreshed
+          monthly.
+        </p>
+      </div>
+      <div className="keyword-rank-grid">
+        <SiteRow row={profile.target} label="Your site" />
+        {profile.competitors.map((row) => (
+          <SiteRow key={row.domain} row={row} label="Competitor" />
+        ))}
+        {profile.linkGap.slice(0, 10).map((row) => (
+          <KeywordRankRow
+            key={`gap-${row.domain}`}
+            label={`Link gap · authority ${row.authority}`}
+            title={row.domain}
+            detail={`Links to ${row.linksTo.join(", ")}, not to you`}
+            proof="Pitch them the page of yours that covers the same topic."
+            tone="is-lost"
+          />
+        ))}
+      </div>
+    </section>
+  );
+}

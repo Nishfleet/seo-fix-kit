@@ -165,6 +165,7 @@ import {
   apiUpdateRepairAction,
   apiListAudits,
   apiListProjects,
+  apiLinkProfile,
   apiPageCheck,
   createDeveloperApiToken,
   createDeveloperWebhook,
@@ -427,6 +428,7 @@ app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge
 app.all("/mcp", route(mcpEndpoint));
 app.post("/v1/page-check", route(apiPageCheck));
 app.get("/v1/projects", route(apiListProjects));
+app.get("/v1/links", route(apiLinkProfile));
 app.post("/v1/projects", route(apiCreateProject));
 app.get("/v1/audits", route(apiListAudits));
 app.post("/v1/audits", route(apiCreateAudit));
