@@ -13,6 +13,7 @@ import {
 } from "../shared/log-file-analysis.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { jsonResponse } from "./support/http.mjs";
 
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "owner@example.com";
@@ -189,13 +190,7 @@ test("uploading an access log reports Googlebot errors, missed pages and fake Go
   globalThis.fetch = async (input) => {
     const url = typeof input === "string" ? input : input.url;
     if (url === CRAWLER_RANGE_SOURCES.googlebot) {
-      return new Response(
-        JSON.stringify({ prefixes: [{ ipv4Prefix: "66.249.64.0/19" }, { ipv6Prefix: "2001:4860:4801::/48" }] }),
-        {
-          status: 200,
-          headers: { "content-type": "application/json" }
-        }
-      );
+      return jsonResponse({ prefixes: [{ ipv4Prefix: "66.249.64.0/19" }, { ipv6Prefix: "2001:4860:4801::/48" }] });
     }
     if (url.startsWith("https://cloudflare-dns.com/") || url.startsWith("https://dns.google/")) {
       return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: "93.184.216.34" }] }), {

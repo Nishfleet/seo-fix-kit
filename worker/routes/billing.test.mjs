@@ -27,39 +27,21 @@ import {
   isDodoSubscriptionEvent
 } from "../../shared/dodo.js";
 import { sha256Hex } from "../lib/security.js";
+import { betaRequest, jsonResponse, stubDodoCheckout } from "../../test/support/http.mjs";
 
 test("Fix Pack checkout carries selected repair metadata to Dodo", async () => {
   const env = await fakeBillingEnv();
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/session-1",
-        session_id: "dodo-session-1"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/session-1",
+    session_id: "dodo-session-1"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1",
-          note: "Please repair this title first."
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1",
+        note: "Please repair this title first."
       }),
       env
     );
@@ -102,35 +84,16 @@ test("Fix Pack checkout rejects requested closed repairs instead of silently swi
     title: "Missing meta description",
     status: "open"
   });
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/session-closed-request",
-        session_id: "dodo-session-closed-request"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/session-closed-request",
+    session_id: "dodo-session-closed-request"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
@@ -158,38 +121,19 @@ test("Fix Pack checkout rejects mismatched explicit repair identifiers", async (
     title: "Missing meta description",
     status: "open"
   });
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/session-mismatched-repair",
-        session_id: "dodo-session-mismatched-repair"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/session-mismatched-repair",
+    session_id: "dodo-session-mismatched-repair"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          selectedRepair: {
-            queueItemId: "queue-1",
-            issueId: "issue-2"
-          }
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        selectedRepair: {
+          queueItemId: "queue-1",
+          issueId: "issue-2"
+        }
       }),
       env
     );
@@ -211,35 +155,16 @@ test("Fix Pack checkout rejects mismatched explicit repair identifiers", async (
 test("Fix Pack checkout has no selected repair when every repair is closed", async () => {
   const env = await fakeBillingEnv();
   env.queueItems[0].status = "ignored";
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/session-no-active-repair",
-        session_id: "dodo-session-no-active-repair"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/session-no-active-repair",
+    session_id: "dodo-session-no-active-repair"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
@@ -286,35 +211,16 @@ test("Fix Pack checkout returns an existing paid request after its repair closes
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/unexpected",
-        session_id: "dodo-session-unexpected"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/unexpected",
+    session_id: "dodo-session-unexpected"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
@@ -360,35 +266,16 @@ test("Fix Pack checkout blocks rebuy after refund or dispute statuses", async ()
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     });
-    const dodoRequests = [];
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (url, options = {}) => {
-      if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-      dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-      return new Response(
-        JSON.stringify({
-          checkout_url: "https://checkout.example.com/unexpected-rebuy",
-          session_id: "dodo-session-unexpected-rebuy"
-        }),
-        {
-          status: 200,
-          headers: { "content-type": "application/json" }
-        }
-      );
-    };
+    const { dodoRequests, originalFetch } = stubDodoCheckout({
+      checkout_url: "https://checkout.example.com/unexpected-rebuy",
+      session_id: "dodo-session-unexpected-rebuy"
+    });
 
     try {
       const response = await requestFixPack(
-        new Request("https://seofixkit.test/api/beta/fix-request", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-beta-session": env.sessionToken
-          },
-          body: JSON.stringify({
-            reportId: env.reportId,
-            queueItemId: "queue-1"
-          })
+        betaRequest("/api/beta/fix-request", env.sessionToken, {
+          reportId: env.reportId,
+          queueItemId: "queue-1"
         }),
         env
       );
@@ -411,35 +298,16 @@ test("Fix Pack checkout blocks rebuy after refund or dispute statuses", async ()
 test("Fix Pack checkout materializes repair queue before Dodo metadata", async () => {
   const env = await fakeBillingEnv();
   env.queueItems = [];
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/materialized-repair",
-        session_id: "dodo-session-materialized-repair"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/materialized-repair",
+    session_id: "dodo-session-materialized-repair"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          issueId: "issue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        issueId: "issue-1"
       }),
       env
     );
@@ -464,35 +332,16 @@ test("Fix Pack checkout materializes repair queue before Dodo metadata", async (
 test("Fix Pack checkout returns migration error when repair queue tables are unavailable", async () => {
   const env = await fakeBillingEnv();
   env.repairTablesMissing = true;
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/unexpected-repair-table-skew",
-        session_id: "dodo-session-unexpected-repair-table-skew"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/unexpected-repair-table-skew",
+    session_id: "dodo-session-unexpected-repair-table-skew"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          issueId: "issue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        issueId: "issue-1"
       }),
       env
     );
@@ -514,35 +363,16 @@ test("Fix Pack checkout returns migration error when repair queue tables are una
 test("Fix Pack checkout preflights checkout repair metadata column before Dodo", async () => {
   const env = await fakeBillingEnv();
   env.missingCheckoutRepairColumn = true;
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/unexpected-checkout-schema-skew",
-        session_id: "dodo-session-unexpected-checkout-schema-skew"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/unexpected-checkout-schema-skew",
+    session_id: "dodo-session-unexpected-checkout-schema-skew"
+  });
 
   try {
     const response = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
@@ -570,30 +400,17 @@ test("Fix Pack checkout refreshes cached checkout when selected repair closes", 
     if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
     const session = `dodo-session-refresh-${dodoRequests.length + 1}`;
     dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}"), session });
-    return new Response(
-      JSON.stringify({
-        checkout_url: `https://checkout.example.com/${session}`,
-        session_id: session
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
+    return jsonResponse({
+      checkout_url: `https://checkout.example.com/${session}`,
+      session_id: session
+    });
   };
 
   try {
     const first = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
@@ -618,15 +435,8 @@ test("Fix Pack checkout refreshes cached checkout when selected repair closes", 
     });
 
     const second = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId
       }),
       env
     );
@@ -673,51 +483,25 @@ test("Fix Pack checkout refreshes cached checkout when selected repair closes", 
 
 test("Fix Pack checkout reuses cached checkout when selected repair is unchanged", async () => {
   const env = await fakeBillingEnv();
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/cached-repair-target",
-        session_id: "dodo-session-cached-repair-target"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/cached-repair-target",
+    session_id: "dodo-session-cached-repair-target"
+  });
 
   try {
     const first = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
     assert.equal(first.status, 200);
 
     const second = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
@@ -762,29 +546,16 @@ test("Dodo payment from an older matching checkout is recorded for follow-up", a
   });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
-    new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/session-new",
-        session_id: "dodo-session-new"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
+    jsonResponse({
+      checkout_url: "https://checkout.example.com/session-new",
+      session_id: "dodo-session-new"
+    });
 
   try {
     const refreshed = await requestFixPack(
-      new Request("https://seofixkit.test/api/beta/fix-request", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({
-          reportId: env.reportId,
-          queueItemId: "queue-1"
-        })
+      betaRequest("/api/beta/fix-request", env.sessionToken, {
+        reportId: env.reportId,
+        queueItemId: "queue-1"
       }),
       env
     );
@@ -1279,25 +1050,14 @@ test("billing summary exposes customer delivery readiness from repair proposal s
   });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
-    new Response(
-      JSON.stringify({
-        display_price: "$99.00",
-        currency: "USD",
-        total_amount: 9900
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
+    jsonResponse({
+      display_price: "$99.00",
+      currency: "USD",
+      total_amount: 9900
+    });
 
   try {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.requests.length, 1);
@@ -1334,25 +1094,14 @@ test("billing summary marks delivery blocked when proposal state is unavailable"
   );
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
-    new Response(
-      JSON.stringify({
-        display_price: "$99.00",
-        currency: "USD",
-        total_amount: 9900
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
+    jsonResponse({
+      display_price: "$99.00",
+      currency: "USD",
+      total_amount: 9900
+    });
 
   try {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.requests[0].repairProposalSummary, undefined);
@@ -1370,12 +1119,7 @@ test("billing summary keeps empty Fix Pack state unchanged", async () => {
   const env = await fakeBillingEnv();
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.deepEqual(body.requests, []);
@@ -1385,33 +1129,14 @@ test("billing summary keeps empty Fix Pack state unchanged", async () => {
 
 test("Pro checkout creates Dodo subscription checkout for verified owner", async () => {
   const env = await fakeBillingEnv();
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/monitoring-1",
-        session_id: "dodo-monitoring-session-1"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/monitoring-1",
+    session_id: "dodo-monitoring-session-1"
+  });
 
   try {
     const response = await requestMonitoringCheckout(
-      new Request("https://seofixkit.test/api/beta/monitoring-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ targetHost: "example.com" })
-      }),
+      betaRequest("/api/beta/monitoring-checkout", env.sessionToken, { targetHost: "example.com" }),
       env
     );
 
@@ -1439,27 +1164,11 @@ test("Pro checkout creates Dodo subscription checkout for verified owner", async
 test("Pro checkout fails closed when subscription product is not configured", async () => {
   const env = await fakeBillingEnv();
   delete env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID;
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(JSON.stringify({ checkout_url: "https://checkout.example.com/unexpected" }), {
-      status: 200,
-      headers: { "content-type": "application/json" }
-    });
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({ checkout_url: "https://checkout.example.com/unexpected" });
 
   try {
     const response = await requestMonitoringCheckout(
-      new Request("https://seofixkit.test/api/beta/monitoring-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ targetHost: "example.com" })
-      }),
+      betaRequest("/api/beta/monitoring-checkout", env.sessionToken, { targetHost: "example.com" }),
       env
     );
 
@@ -1493,27 +1202,13 @@ test("Pro checkout fails closed without an eligible verified site or monitor", a
   ]) {
     const env = await fakeBillingEnv();
     setup.prepare(env);
-    const dodoRequests = [];
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (url, options = {}) => {
-      if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-      dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-      return new Response(JSON.stringify({ checkout_url: "https://checkout.example.com/unexpected" }), {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      });
-    };
+    const { dodoRequests, originalFetch } = stubDodoCheckout({
+      checkout_url: "https://checkout.example.com/unexpected"
+    });
 
     try {
       const response = await requestMonitoringCheckout(
-        new Request("https://seofixkit.test/api/beta/monitoring-checkout", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-beta-session": env.sessionToken
-          },
-          body: JSON.stringify(setup.body)
-        }),
+        betaRequest("/api/beta/monitoring-checkout", env.sessionToken, setup.body),
         env
       );
 
@@ -1534,27 +1229,11 @@ test("Pro checkout fails closed without an eligible verified site or monitor", a
 test("Pro checkout fails closed when entitlement schema is unavailable", async () => {
   const env = await fakeBillingEnv();
   env.missingEntitlementSchema = true;
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(JSON.stringify({ checkout_url: "https://checkout.example.com/unexpected" }), {
-      status: 200,
-      headers: { "content-type": "application/json" }
-    });
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({ checkout_url: "https://checkout.example.com/unexpected" });
 
   try {
     const response = await requestMonitoringCheckout(
-      new Request("https://seofixkit.test/api/beta/monitoring-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ targetHost: "example.com" })
-      }),
+      betaRequest("/api/beta/monitoring-checkout", env.sessionToken, { targetHost: "example.com" }),
       env
     );
 
@@ -1574,27 +1253,14 @@ test("Pro checkout rejects unsafe provider checkout URLs", async () => {
   const env = await fakeBillingEnv();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
-    new Response(
-      JSON.stringify({
-        checkout_url: "javascript:alert(1)",
-        session_id: "unsafe-session"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
+    jsonResponse({
+      checkout_url: "javascript:alert(1)",
+      session_id: "unsafe-session"
+    });
 
   try {
     const response = await requestMonitoringCheckout(
-      new Request("https://seofixkit.test/api/beta/monitoring-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ targetHost: "example.com" })
-      }),
+      betaRequest("/api/beta/monitoring-checkout", env.sessionToken, { targetHost: "example.com" }),
       env
     );
 
@@ -1612,33 +1278,14 @@ test("Pro checkout rejects unsafe provider checkout URLs", async () => {
 test("Repair Sprint checkout creates Dodo checkout for approved proposal queue", async () => {
   const env = await fakeBillingEnv();
   env.repairProposals.push(approvedRepairProposal(env));
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/repair-sprint-1",
-        session_id: "dodo-repair-sprint-session-1"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/repair-sprint-1",
+    session_id: "dodo-repair-sprint-session-1"
+  });
 
   try {
     const response = await requestRepairSprintCheckout(
-      new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ reportId: env.reportId })
-      }),
+      betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
       env
     );
 
@@ -1677,47 +1324,26 @@ test("Repair Sprint checkout can use a report-level owner-approved proposal", as
     })
   );
   const approvalResponse = await updateRepairProposalApproval(
-    new Request(`https://seofixkit.test/api/reports/${env.reportId}/repair-proposals/${proposalId}`, {
-      method: "PATCH",
-      headers: {
-        "content-type": "application/json",
-        "x-beta-session": env.sessionToken
-      },
-      body: JSON.stringify({ action: "approve" })
-    }),
+    betaRequest(
+      `/api/reports/${env.reportId}/repair-proposals/${proposalId}`,
+      env.sessionToken,
+      { action: "approve" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(approvalResponse.status, 200);
   const approvalBody = await approvalResponse.json();
   assert.equal(approvalBody.proposal.approvalStatus, "approved");
 
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/repair-sprint-approved",
-        session_id: "dodo-repair-sprint-approved"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/repair-sprint-approved",
+    session_id: "dodo-repair-sprint-approved"
+  });
 
   try {
     const response = await requestRepairSprintCheckout(
-      new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ reportId: env.reportId })
-      }),
+      betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
       env
     );
 
@@ -1737,27 +1363,11 @@ test("Repair Sprint checkout fails closed when product is not configured", async
   const env = await fakeBillingEnv();
   delete env.DODO_SEOFIXKIT_PRODUCT_REPAIR_SPRINT_ID;
   env.repairProposals.push(approvedRepairProposal(env));
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(JSON.stringify({ checkout_url: "https://checkout.example.com/unexpected" }), {
-      status: 200,
-      headers: { "content-type": "application/json" }
-    });
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({ checkout_url: "https://checkout.example.com/unexpected" });
 
   try {
     const response = await requestRepairSprintCheckout(
-      new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ reportId: env.reportId })
-      }),
+      betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
       env
     );
 
@@ -1797,33 +1407,14 @@ test("Repair Sprint checkout blocks refunded and disputed prior requests", async
         fix_request_id: `fix-request-${status}`
       })
     );
-    const dodoRequests = [];
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (url, options = {}) => {
-      if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-      dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-      return new Response(
-        JSON.stringify({
-          checkout_url: "https://checkout.example.com/unexpected-sprint-rebuy",
-          session_id: "unexpected-sprint-rebuy"
-        }),
-        {
-          status: 200,
-          headers: { "content-type": "application/json" }
-        }
-      );
-    };
+    const { dodoRequests, originalFetch } = stubDodoCheckout({
+      checkout_url: "https://checkout.example.com/unexpected-sprint-rebuy",
+      session_id: "unexpected-sprint-rebuy"
+    });
 
     try {
       const response = await requestRepairSprintCheckout(
-        new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-beta-session": env.sessionToken
-          },
-          body: JSON.stringify({ reportId: env.reportId })
-        }),
+        betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
         env
       );
 
@@ -1862,33 +1453,14 @@ test("Repair Sprint checkout lets a declined customer retry self-serve", async (
       fix_request_id: "fix-request-payment-failed"
     })
   );
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(
-      JSON.stringify({
-        checkout_url: "https://checkout.example.com/repair-sprint-retry",
-        session_id: "dodo-repair-sprint-retry"
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({
+    checkout_url: "https://checkout.example.com/repair-sprint-retry",
+    session_id: "dodo-repair-sprint-retry"
+  });
 
   try {
     const response = await requestRepairSprintCheckout(
-      new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ reportId: env.reportId })
-      }),
+      betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
       env
     );
 
@@ -1909,22 +1481,11 @@ test("Repair Sprint checkout leaves proposals approvable when Dodo checkout fail
   const proposalId = "00000000-0000-4000-8000-000000000002";
   env.repairProposals.push(approvedRepairProposal(env, { id: proposalId }));
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () =>
-    new Response(JSON.stringify({ message: "Dodo is down." }), {
-      status: 503,
-      headers: { "content-type": "application/json" }
-    });
+  globalThis.fetch = async () => jsonResponse({ message: "Dodo is down." }, 503);
 
   try {
     const response = await requestRepairSprintCheckout(
-      new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ reportId: env.reportId })
-      }),
+      betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
       env
     );
 
@@ -1939,14 +1500,12 @@ test("Repair Sprint checkout leaves proposals approvable when Dodo checkout fail
   assert.equal(env.proposalAttachWrites || 0, 0);
 
   const dismissResponse = await updateRepairProposalApproval(
-    new Request(`https://seofixkit.test/api/reports/${env.reportId}/repair-proposals/${proposalId}`, {
-      method: "PATCH",
-      headers: {
-        "content-type": "application/json",
-        "x-beta-session": env.sessionToken
-      },
-      body: JSON.stringify({ action: "dismiss" })
-    }),
+    betaRequest(
+      `/api/reports/${env.reportId}/repair-proposals/${proposalId}`,
+      env.sessionToken,
+      { action: "dismiss" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(dismissResponse.status, 200);
@@ -1955,27 +1514,11 @@ test("Repair Sprint checkout leaves proposals approvable when Dodo checkout fail
 test("Repair Sprint checkout fails closed when proposal storage is unavailable", async () => {
   const env = await fakeBillingEnv();
   env.repairProposalsMissing = true;
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(JSON.stringify({ checkout_url: "https://checkout.example.com/unexpected" }), {
-      status: 200,
-      headers: { "content-type": "application/json" }
-    });
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({ checkout_url: "https://checkout.example.com/unexpected" });
 
   try {
     const response = await requestRepairSprintCheckout(
-      new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ reportId: env.reportId })
-      }),
+      betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
       env
     );
 
@@ -2014,27 +1557,11 @@ test("Repair Sprint checkout reuses cached matching checkout without relinking p
       fix_request_id: "fix-request-sprint-cache"
     })
   );
-  const dodoRequests = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options = {}) => {
-    if (String(url).endsWith("/checkouts/preview")) return new Response("{}", { status: 404 });
-    dodoRequests.push({ url: String(url), body: JSON.parse(options.body || "{}") });
-    return new Response(JSON.stringify({ checkout_url: "https://checkout.example.com/unexpected" }), {
-      status: 200,
-      headers: { "content-type": "application/json" }
-    });
-  };
+  const { dodoRequests, originalFetch } = stubDodoCheckout({ checkout_url: "https://checkout.example.com/unexpected" });
 
   try {
     const response = await requestRepairSprintCheckout(
-      new Request("https://seofixkit.test/api/beta/repair-sprint-checkout", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-beta-session": env.sessionToken
-        },
-        body: JSON.stringify({ reportId: env.reportId })
-      }),
+      betaRequest("/api/beta/repair-sprint-checkout", env.sessionToken, { reportId: env.reportId }),
       env
     );
 
@@ -2349,12 +1876,7 @@ test("repair proposal seeding fails loudly when the proposals table is unavailab
 test("a saved report still loads when repair proposal seeding fails", async () => {
   const env = await fakeBillingEnv();
   env.repairProposalsMissing = true;
-  const response = await getSavedReport(
-    new Request(`https://seofixkit.test/api/reports/${env.reportId}`, {
-      headers: { "x-beta-session": env.sessionToken }
-    }),
-    env
-  );
+  const response = await getSavedReport(betaRequest(`/api/reports/${env.reportId}`, env.sessionToken), env);
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.id, env.reportId);
@@ -2800,12 +2322,7 @@ test("billing summary exposes Pro checkout and entitlement state", async () => {
   const env = await fakeBillingEnv();
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     const body = await response.json();
 
     assert.equal(response.status, 200);
@@ -2826,12 +2343,7 @@ test("billing summary exposes Pro checkout and entitlement state", async () => {
   await processDodoSubscriptionWebhook(env, "subscription.active", active, "wh_summary_active");
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     const body = await response.json();
 
     assert.equal(body.monitoring.status, "active");
@@ -2846,12 +2358,7 @@ test("billing summary gates monitoring checkout when entitlement event schema is
   env.missingEntitlementEventsSchema = true;
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     const body = await response.json();
 
     assert.equal(response.status, 200);
@@ -2871,12 +2378,7 @@ test("billing summary keeps monitoring checkout gated when product config is mis
   delete env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID;
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     const body = await response.json();
 
     assert.equal(response.status, 200);
@@ -2918,12 +2420,7 @@ test("billing summary marks delivery ready when approved proposal and proof are 
   });
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.requests[0].deliveryReadiness.status, "ready");
@@ -2956,12 +2453,7 @@ test("billing summary ignores proposal rows from another owner", async () => {
   });
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.requests[0].deliveryReadiness.status, "ready");
@@ -2983,12 +2475,7 @@ test("billing summary marks delivered requests delivered without blockers", asyn
   );
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.requests[0].deliveryReadiness.status, "delivered");
@@ -3011,12 +2498,7 @@ test("billing summary hides customer-sensitive billing identifiers", async () =>
   );
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.requests[0].checkoutSessionId, undefined);
@@ -3069,12 +2551,7 @@ test("billing summary uses customer-safe payment history references", async () =
   );
 
   await withDodoPricing(async () => {
-    const response = await getBillingSummary(
-      new Request("https://seofixkit.test/api/billing/summary", {
-        headers: { "x-beta-session": env.sessionToken }
-      }),
-      env
-    );
+    const response = await getBillingSummary(betaRequest("/api/billing/summary", env.sessionToken), env);
     assert.equal(response.status, 200);
     const body = await response.json();
     const references = new Set(body.payments.map((payment) => payment.displayReference));
@@ -3617,17 +3094,11 @@ test("signed subscription.renewed reactivates the same entitlement row without a
 async function withDodoPricing(callback) {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
-    new Response(
-      JSON.stringify({
-        display_price: "$99.00",
-        currency: "USD",
-        total_amount: 9900
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      }
-    );
+    jsonResponse({
+      display_price: "$99.00",
+      currency: "USD",
+      total_amount: 9900
+    });
   try {
     return await callback();
   } finally {

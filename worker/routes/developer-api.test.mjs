@@ -12,6 +12,7 @@ import {
   apiUpdateRepairAction
 } from "./developer-api.js";
 import { sha256Hex } from "../lib/security.js";
+import { jsonResponse } from "../../test/support/http.mjs";
 
 test("Developer API overlays safe repair queue and action status on issues", async () => {
   const env = await fakeDeveloperApiEnv();
@@ -636,10 +637,7 @@ test("Developer API repair action webhooks deliver lifecycle transitions without
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
     if (target.startsWith("https://cloudflare-dns.com/dns-query")) {
-      return new Response(JSON.stringify({ Answer: [{ type: 1, data: "93.184.216.34" }] }), {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      });
+      return jsonResponse({ Answer: [{ type: 1, data: "93.184.216.34" }] });
     }
     sentPayloads.push(JSON.parse(options.body || "{}"));
     sentHeaders.push(options.headers || {});
