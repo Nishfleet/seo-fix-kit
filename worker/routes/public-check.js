@@ -4,7 +4,7 @@ import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { jsonNoStore } from "../lib/http.js";
-import { checkQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
+import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
@@ -247,6 +247,9 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
     });
     return jsonNoStore(buildPublicCheckResponse(report, { teaser }));
   } catch (error) {
+    await releaseQuotaSet(env, checks).catch((releaseError) =>
+      console.error("check quota release failed", releaseError)
+    );
     if (error?.code === "BROWSER_BUSY") {
       return jsonNoStore({ error: "All check browsers are busy right now. Wait a minute and try again." }, 503);
     }

@@ -163,6 +163,10 @@ export function createAuditEngine({
       await browserReleased;
       throw error;
     }
+    if (!pages.length) {
+      await browserReleased;
+      throw new Error("That address didn't return a web page. Check the URL and try again.");
+    }
     const [robots, sitemap, llmsTxt, notFoundProbe] = await Promise.all([
       robotsPending,
       sitemapPending,
@@ -454,8 +458,15 @@ export function createAuditEngine({
       const pending = loading.get(nextKey) || load(nextUrl);
       loading.delete(nextKey);
       loadAhead();
-      const page = await pending;
-      if (!page.isHtml) continue;
+      let page;
+      try {
+        page = await pending;
+      } catch (error) {
+        if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
+        console.warn("Audit skipped a page that failed to load", nextUrl, error?.message);
+        continue;
+      }
+      if (!page?.isHtml) continue;
       pages.push(page);
       try {
         onProgress?.(pages.length, maxPages);

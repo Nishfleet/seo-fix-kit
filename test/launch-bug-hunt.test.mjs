@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
-import { processAuditJob } from "../worker/routes/audits.js";
+import { processAuditJob, runAuditSchedule } from "../worker/routes/audits.js";
 import { checkQuotaSet } from "../worker/lib/security.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -375,4 +375,129 @@ test("audits stuck in the queue page the founder", async () => {
   });
   assert.equal(sent.length, 1);
   assert.match(JSON.stringify(sent[0]), /waited more than 30 minutes to start/);
+});
+
+test("a client share link stops showing the full report once the Fix Pack is refunded", async () => {
+  const db = createTestD1();
+  seedReport(db);
+  const shareId = "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  db.insert("report_share_links", {
+    id: shareId,
+    report_id: "acme-report-0002",
+    owner_email: OWNER,
+    status: "active",
+    created_at: iso(1),
+    updated_at: iso(1)
+  });
+  seedOrder(db, { status: "delivered" });
+  const paid = await call(db, `/r/${shareId}`, "", TEASER);
+  assert.equal(paid.status, 200);
+  db.sqlite.prepare("UPDATE fix_requests SET status = 'refunded', refunded_at = ?").run(iso(0));
+  const lapsed = await call(db, `/r/${shareId}`, "", TEASER);
+  assert.equal(lapsed.status, 403);
+  assert.doesNotMatch(await lapsed.text(), new RegExp(REPORT.repairPlan?.[0]?.title || "never-matches-anything"));
+  const pdf = await call(db, `/r/${shareId}.pdf`, "", TEASER);
+  assert.equal(pdf.status, 403);
+});
+
+test("a weekly check with extraction rules does not stack a new audit every cron tick", async () => {
+  const db = createTestD1();
+  const rules = JSON.stringify([{ name: ".price", type: "css", selector: ".price", attribute: "" }]);
+  db.insert("audit_jobs", {
+    id: "old-job",
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    access_mode: "self-serve",
+    target_url: REPORT.url,
+    target_host: "acme-widgets.example",
+    status: "completed",
+    max_pages: 10,
+    extraction_rules_json: rules,
+    created_at: iso(3),
+    updated_at: iso(3),
+    expires_at: iso(-30)
+  });
+  db.insert("audit_schedules", {
+    id: "sched-1",
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    access_mode: "self-serve",
+    target_url: REPORT.url,
+    target_host: "acme-widgets.example",
+    max_pages: 10,
+    interval_days: 7,
+    status: "active",
+    next_run_at: iso(1),
+    created_at: iso(10),
+    updated_at: iso(10)
+  });
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    AUDIT_QUEUE: {
+      async send(message) {
+        sent.push(message);
+      }
+    }
+  };
+  for (let tick = 0; tick < 4; tick += 1) {
+    await runAuditSchedule(env, db.rows("SELECT * FROM audit_schedules WHERE id = 'sched-1'")[0]);
+  }
+  assert.equal(db.rows("SELECT id FROM audit_jobs WHERE schedule_id = 'sched-1'").length, 1);
+  assert.equal(sent.length, 1);
+  assert.ok(db.rows("SELECT next_run_at FROM audit_schedules")[0].next_run_at > new Date().toISOString());
+});
+
+test("a failed private audit shows a plain-English reason, not a browser error code", async () => {
+  const db = createTestD1();
+  const jobId = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+  seedRunningJob(db, jobId, { webhook: false });
+  await processAuditJob({ WAITLIST_DB: db }, jobId, {
+    privateAddressResolver: async () => false,
+    runAudit: async () => {
+      throw new Error("net::ERR_NAME_NOT_RESOLVED at https://acme-widgtes.example/");
+    }
+  });
+  const [job] = db.rows("SELECT status, error FROM audit_jobs WHERE id = ?", jobId);
+  assert.equal(job.status, "failed");
+  assert.doesNotMatch(job.error, /net::/);
+  assert.match(job.error, /does not resolve/);
+});
+
+test("a Dodo webhook already being processed is not processed twice at once", async () => {
+  const db = createTestD1();
+  const secret = `whsec_${randomBytes(24).toString("base64")}`;
+  const body = JSON.stringify({ type: "payment.succeeded", data: { payment_id: "pay_1", metadata: {} } });
+  db.insert("dodo_webhook_events", {
+    webhook_id: "wh_inflight",
+    event_type: "payment.succeeded",
+    payment_id: "pay_1",
+    fix_request_id: "",
+    status: "received",
+    error: "",
+    payload_hash: createHash("sha256").update(body).digest("hex"),
+    payload_json: body,
+    received_count: 1,
+    first_received_at: new Date().toISOString(),
+    last_received_at: new Date().toISOString(),
+    processed_at: "",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  const signature = `v1,${createHmac("sha256", key).update(`wh_inflight.${timestamp}.${body}`).digest("base64")}`;
+  const response = await call(
+    db,
+    "/api/webhooks/dodo",
+    "",
+    { DODO_SEOFIXKIT_WEBHOOK_SECRET: secret },
+    {
+      method: "POST",
+      body,
+      headers: { "webhook-id": "wh_inflight", "webhook-timestamp": timestamp, "webhook-signature": signature }
+    }
+  );
+  assert.equal(response.status, 503, "Dodo retries later instead of a second copy running alongside the first");
+  assert.equal(db.rows("SELECT received_count FROM dodo_webhook_events")[0].received_count, 1);
 });

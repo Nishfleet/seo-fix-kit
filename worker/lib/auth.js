@@ -94,7 +94,7 @@ async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = fa
     ok: false,
     status: 403,
     code: "SITE_VERIFICATION_REQUIRED",
-    error: `Verify ${host} to run a full audit. Until then, you can run a homepage-only Lite check (1 page) without verification.`,
+    error: `Verify ${host} to run a full audit. Until then, you can run a Quick check (up to 10 pages, with no competitors, keywords or extraction rules) without verification.`,
     site: siteClaimInstructions({ host, verification_token: "" })
   };
 }
@@ -102,8 +102,9 @@ async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = fa
 async function ownershipProof(env, ownerEmail, hosts) {
   const marks = hosts.map(() => "?").join(", ");
   const google = await env.WAITLIST_DB.prepare(
-    `SELECT target_host AS host FROM google_site_links
-     WHERE owner_email = ? AND target_host IN (${marks}) AND gsc_site_url != ''
+    `SELECT l.target_host AS host FROM google_site_links l
+     JOIN google_connections c ON c.owner_email = l.owner_email AND c.status = 'active'
+     WHERE l.owner_email = ? AND l.target_host IN (${marks}) AND l.gsc_site_url != ''
      LIMIT 1`
   )
     .bind(ownerEmail, ...hosts)

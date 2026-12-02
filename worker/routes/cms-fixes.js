@@ -362,8 +362,12 @@ export async function finishWordPressConnection(request, env) {
     return redirectTo(reportPath(state.r, { cms_error: "WordPress rejected the new app password." }));
   }
   const caps = user?.capabilities || {};
-  if (!caps.edit_posts && !caps.edit_pages) {
-    return redirectTo(reportPath(state.r, { cms_error: "That WordPress user cannot edit posts or pages." }));
+  if (!caps.edit_pages && !caps.edit_others_posts) {
+    return redirectTo(
+      reportPath(state.r, {
+        cms_error: "Connect a WordPress Editor or Administrator. That user cannot edit every page on the site."
+      })
+    );
   }
   await saveConnection(env, {
     ownerEmail: state.o,

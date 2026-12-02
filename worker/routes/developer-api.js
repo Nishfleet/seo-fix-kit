@@ -589,7 +589,11 @@ async function apiGetAuditIssues(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/issues");
   const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser: true });
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status || 404);
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
   if (resolved.locked) {
     const locked = teaserSummary(resolved.report);
     return jsonNoStore({
@@ -617,7 +621,11 @@ async function apiGetAuditReport(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/report");
   const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser: true });
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status || 404);
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
   if (resolved.locked) {
     return jsonNoStore({ ok: true, ...teaserLock(request), report: teaseReport(resolved.report) });
   }
@@ -633,7 +641,8 @@ async function apiGetRepairQueue(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-queue");
   const resolved = await resolveApiAuditReport(env, access, id);
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status);
+  if (!resolved.ok)
+    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
   const items = await ensureRepairQueueRows(env, access, resolved.report.id, resolved.report);
   return jsonNoStore(apiRepairQueueResponseBody(resolved, { items }));
 }
@@ -646,7 +655,8 @@ async function apiSaveRepairQueue(request, env) {
   const body = parsed.data;
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-queue");
   const resolved = await resolveApiAuditReport(env, access, id);
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status);
+  if (!resolved.ok)
+    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
 
   const reportId = resolved.report.id;
   const saved = await saveRepairQueueItems(env, access, reportId, resolved.report, body);
@@ -664,7 +674,8 @@ async function apiCreateRepairAction(request, env, ctx = null) {
   const body = parsed.data;
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-actions");
   const resolved = await resolveApiAuditReport(env, access, id);
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status);
+  if (!resolved.ok)
+    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
 
   const reportId = resolved.report.id;
   const created = await createRepairActionRecord(env, access, reportId, resolved.report, body);
@@ -696,7 +707,8 @@ async function apiUpdateRepairAction(request, env, ctx = null) {
   const { auditId, actionId } = apiRepairActionPathParts(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const resolved = await resolveApiAuditReport(env, access, auditId);
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status);
+  if (!resolved.ok)
+    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
   const reportId = resolved.report.id;
 
   const updated = await updateRepairActionRecord(env, access, reportId, resolved.report, actionId, body);
@@ -724,7 +736,8 @@ async function apiGetRepairActionImplementationPack(request, env) {
   const { auditId, actionId } = apiRepairActionImplementationPathParts(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const resolved = await resolveApiAuditReport(env, access, auditId);
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status);
+  if (!resolved.ok)
+    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
   const reportId = resolved.report.id;
 
   const action = await env.WAITLIST_DB.prepare(
@@ -763,7 +776,8 @@ async function apiGetRepairActionProofReceipt(request, env) {
   const { auditId, actionId } = apiRepairActionProofPathParts(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const resolved = await resolveApiAuditReport(env, access, auditId);
-  if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status);
+  if (!resolved.ok)
+    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
   const reportId = resolved.report.id;
 
   const action = await env.WAITLIST_DB.prepare(
@@ -918,7 +932,7 @@ async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = 
   if (!isSafeReportId(reportId)) return { ok: false, status: 404, error: "Report not found." };
   const locked = !(await hasFullReportAccess(env, access, reportId));
   if (locked && !allowTeaser) {
-    return { ok: false, status: 402, error: PLAN_REQUIRED_MESSAGE };
+    return { ok: false, status: 402, error: PLAN_REQUIRED_MESSAGE, lock: true };
   }
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json, owner_email, expires_at, url, target_host, created_at, updated_at

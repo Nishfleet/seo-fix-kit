@@ -1,3 +1,5 @@
+import { teaserReportsOn } from "../lib/plan-access.js";
+import { teaserArea } from "../../shared/report-teaser.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
@@ -183,12 +185,13 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   const sending = notifyOwner(env, origin, widget, lead, problems).catch(() => {});
   if (ctx?.waitUntil) ctx.waitUntil(sending);
   else await sending;
+  const teaser = teaserReportsOn(env);
   return jsonNoStore({
     ok: true,
     url: lead.url,
     score: lead.score,
     issues: { critical: summary.critical || 0, warnings: summary.warnings || 0, notices: summary.notices || 0 },
-    problems
+    problems: teaser ? problems.map((item) => ({ ...item, title: `${teaserArea(item.title)} problem` })) : problems
   });
 }
 
