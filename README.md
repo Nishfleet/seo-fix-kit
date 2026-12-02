@@ -160,52 +160,6 @@ Formatting uses Prettier (`.prettierrc.json`). `npm run format:check` reports
 drift and `npm run format` rewrites files; CI fails on any drift.
 `npm run lint:fix` applies ESLint autofixes.
 
-For a live spot-check that the public `/check`, `/demo`, `/methodology`, `/pricing`,
-`/proof`, `/support`, `/terms`, and `/privacy` pages on the deployed site still show the anonymous
-proof check, proof loop, stated limits, plans and prices, real before/after repair receipt, and
-no-ranking promise the README makes, that `/llms.txt`, `/sitemap.xml`, `/robots.txt`, `/api/health`,
-`/api/deep-health`, and the `POST /api/public-check` route are still served, and that
-`www.seofixkit.com` still 301-redirects onto the apex host:
-
-```bash
-npm run audit:live-promise
-```
-
-For the item's verify half — a fresh production walk of `POST /api/public-check`
-on a known test URL (the product's own deterministic `/fixture/rendered-page` by
-default) that records the proof fields verbatim (rendered evidence, guarded
-false positives, actionable findings when present, issue counts, engine
-version), verifies the access-conversion copy (next step into the private beta,
-no-ranking boundary), and verifies zero unsupported result claims:
-
-```bash
-npm run audit:public-check-walk
-```
-
-The walk is quota-aware: one anonymous check consumes part of the running
-network's per-day budget, so a 429 reports as `needs-quota` (exit 3) instead of
-failing. The same assertions are locked offline by `test:public-check-walk`,
-which runs inside `npm run check`.
-
-For the repeatable live walk of the private-beta funnel (the backlog item
-"Live-surface walk of the private-beta funnel"): a real-browser (Playwright
-Chromium) walk of the funnel stops home → `/demo` → `/pricing`, with the
-access request form inspected in observe mode only (never submitted, so no
-waitlist lead or access token is created), on desktop and an iPhone-13 mobile
-viewport. It verifies each stop serves the expected title, canonical where one
-exists, and load-bearing funnel copy; records console/page errors, broken
-internal links, and mobile horizontal overflow; and emits the walk JSON (the
-"summarized in journal" record) plus a human summary. Each live walk's result
-is printed to stdout:
-
-```bash
-npm run audit:funnel-walk
-```
-
-The walk is opt-in live-read evidence and never part of `npm run check`; the
-same per-stop assertions are locked offline by `test:funnel-walk`, which runs
-inside `npm run check`.
-
 Who the product is for, competitors and the distribution checklist are in `docs/market.md`.
 
 ## Cloudflare path

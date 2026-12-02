@@ -365,6 +365,11 @@ test("guarded fetches never reach a host the resolver or literal check calls pri
   );
 });
 
+test("guarded fetches give up after the redirect cap instead of following a loop", async () => {
+  const fetcher = async (url) => new Response("", { status: 302, headers: { location: `${url}x` } });
+  await assert.rejects(fetchPublicUrl(fetcher, "https://example.com/", {}, { maxRedirects: 2 }), /Too many redirects/);
+});
+
 test("quota buckets never hold the raw host and every spelling of a host shares one bucket", async () => {
   await fc.assert(
     fc.asyncProperty(
