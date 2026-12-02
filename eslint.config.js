@@ -245,12 +245,6 @@ export default [
     }
   },
   {
-    // One remaining no-useless-assignment warning lives here; drop this
-    // carve-out once it is fixed.
-    files: ["shared/promise-audit.test.mjs"],
-    rules: { "no-useless-assignment": "warn" }
-  },
-  {
     // Comment ban on source and test code (fleet-ops AGENTS.md, fleet-wide 2026-10-14).
     // A comment here survives three ways: an eslint disable directive or a
     // `global` declaration, an `upstream:` comment linking the browser quirk,

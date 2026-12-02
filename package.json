@@ -22,11 +22,8 @@
     "test:budget": "node --test test/build-budget.mjs",
     "check": "npm test && npm run build && npm run test:budget",
     "cf:dry-run": "cf deploy --dry-run",
-    "audit:live-promise": "node test/live-promise-spot-check.mjs",
-    "audit:public-check-walk": "node test/public-check-walk.mjs",
     "submit:indexnow": "node server/submit-index-now.js",
     "sitemap:refresh": "node --import ./test/cloudflare-workers-hooks.mjs server/refresh-sitemap-lastmods.js",
-    "audit:funnel-walk": "node test/private-beta-funnel-walk.mjs",
     "tour:capture": "node e2e/capture-tour.mjs"
   },
   "dependencies": {
