@@ -73,7 +73,7 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
       redirect: "manual"
     });
 
-    if (!isRedirectStatus(response.status)) {
+    if (![301, 302, 303, 307, 308].includes(Number(response.status || 0))) {
       return {
         response,
         finalUrl: currentStatus.url,
@@ -102,13 +102,6 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
   throw new Error("Too many redirects before reaching a public URL.");
 }
 
-/** @param {unknown} status
- * @returns {boolean}
- */
-function isRedirectStatus(status) {
-  return [301, 302, 303, 307, 308].includes(Number(status || 0));
-}
-
 function absoluteUrl(value = "", baseUrl = "") {
   try {
     return new URL(value, baseUrl).href;
@@ -123,7 +116,18 @@ function absoluteUrl(value = "", baseUrl = "") {
 export function isPrivateHostname(input = "") {
   const host = normalizeHostname(input);
   if (!host) return true;
-  if (isPrivateName(host)) return true;
+  if (
+    host === "localhost" ||
+    host === "metadata" ||
+    host === "metadata.google.internal" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".invalid") ||
+    host.endsWith(".home.arpa") ||
+    host.endsWith(".cluster.local")
+  )
+    return true;
 
   const ipv4 = parseIpv4(host);
   if (ipv4) return isPrivateIpv4(ipv4);
@@ -175,23 +179,6 @@ function normalizeHostname(input = "") {
     .replace(/^\[/, "")
     .replace(/\]$/, "")
     .replace(/\.$/, "");
-}
-
-/** @param {string} host
- * @returns {boolean}
- */
-function isPrivateName(host) {
-  return (
-    host === "localhost" ||
-    host === "metadata" ||
-    host === "metadata.google.internal" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal") ||
-    host.endsWith(".invalid") ||
-    host.endsWith(".home.arpa") ||
-    host.endsWith(".cluster.local")
-  );
 }
 
 /** @param {string} host

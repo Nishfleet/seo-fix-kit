@@ -126,7 +126,17 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
 
   const anchorRisks = anchorTextRisks(rows, targetHost);
   const repairOpportunities = backlinkRepairOpportunities(rows, anchorRisks);
-  const summary = backlinkSummary(rows, anchorRisks, repairOpportunities);
+  const summary = {
+    imported: rows.length,
+    live: rows.filter((row) => row.live).length,
+    lost: rows.filter((row) => row.lost).length,
+    toxicRisk: rows.filter((row) => row.riskySignals?.length).length,
+    brokenTargets: rows.filter((row) => !row.targetOk).length,
+    nofollow: rows.filter((row) => row.nofollow).length,
+    sponsored: rows.filter((row) => row.sponsored).length,
+    anchorRiskCount: anchorRisks.length,
+    repairOpportunityCount: repairOpportunities.length
+  };
 
   return {
     status: "ready",
@@ -480,20 +490,6 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = []) {
     pageLabel: null,
     ...item
   }));
-}
-
-function backlinkSummary(rows, anchorRisks, repairOpportunities) {
-  return {
-    imported: rows.length,
-    live: rows.filter((row) => row.live).length,
-    lost: rows.filter((row) => row.lost).length,
-    toxicRisk: rows.filter((row) => row.riskySignals?.length).length,
-    brokenTargets: rows.filter((row) => !row.targetOk).length,
-    nofollow: rows.filter((row) => row.nofollow).length,
-    sponsored: rows.filter((row) => row.sponsored).length,
-    anchorRiskCount: anchorRisks.length,
-    repairOpportunityCount: repairOpportunities.length
-  };
 }
 
 function backlinkProof({ row, source, matchingLinks, targetStatus, riskySignals }) {

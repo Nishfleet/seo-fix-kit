@@ -23,24 +23,13 @@ function teaserArea(title) {
   return AREAS.find(([, pattern]) => pattern.test(text))?.[0] || "Other";
 }
 
-/** @param {{ severity?: unknown }} finding */
-function isProblem(finding) {
-  return SEVERITIES.includes(String(finding?.severity || ""));
-}
-
-/** @param {{ title?: unknown, scoreGain?: unknown }[]} plan
- * @param {unknown} title
- * @returns {number}
- */
-function gainFor(plan, title) {
-  return Number(plan.find((item) => item.title === title)?.scoreGain || 0);
-}
-
 /** @param {Record<string, any>} report
  * @returns {{ total: number, critical: number, warning: number, notice: number, pages: number, areas: { area: string, critical: number, warning: number, notice: number }[], locked: { id: string, severity: string, area: string, scoreGain: number }[] }}
  */
 function teaserSummary(report = {}) {
-  const findings = (Array.isArray(report.findings) ? report.findings : []).filter(isProblem);
+  const findings = (Array.isArray(report.findings) ? report.findings : []).filter((finding) =>
+    SEVERITIES.includes(String(finding?.severity || ""))
+  );
   const plan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
   /** @type {Map<string, { area: string, critical: number, warning: number, notice: number }>} */
   const areas = new Map();
@@ -58,7 +47,7 @@ function teaserSummary(report = {}) {
       id: String(finding.id || `issue-${index + 1}`),
       severity,
       area,
-      scoreGain: gainFor(plan, finding.title)
+      scoreGain: Number(plan.find((item) => item.title === finding.title)?.scoreGain || 0)
     };
   });
   const rank = (severity) => SEVERITIES.indexOf(severity);

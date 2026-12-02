@@ -129,9 +129,6 @@ const AuditScheduleBody = body({
 async function runPrivateAudit(request, env, ctx) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) {
-    return json({ error: "Report storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
-  }
   const parsed = await parseJsonBody(request, AuditRunBody);
   if (parsed.error) return json(parsed.error, 400);
   const body = parsed.data;
@@ -280,8 +277,6 @@ async function runPrivateAudit(request, env, ctx) {
 async function listAuditSchedules(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json({ error: "Schedule storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
 
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT *
@@ -304,8 +299,6 @@ async function listAuditSchedules(request, env) {
 async function createAuditSchedule(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json({ error: "Schedule storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
   const parsed = await parseJsonBody(request, AuditScheduleBody);
   if (parsed.error) return json(parsed.error, 400);
   const body = parsed.data;
@@ -417,8 +410,6 @@ async function createAuditSchedule(request, env) {
 async function deleteAuditSchedule(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json({ error: "Schedule storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
 
   const url = new URL(request.url);
   const id = decodeURIComponent(url.pathname.slice("/api/audit/schedules/".length));
@@ -655,7 +646,6 @@ async function persistKeywordImportHistory(env, access, targetUrl, rows = []) {
 }
 
 async function runDueAuditSchedules(env) {
-  if (!env.WAITLIST_DB) return;
   const now = new Date().toISOString();
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT *
@@ -765,7 +755,6 @@ const AUDIT_JOB_QUEUED_STALE_MINUTES = 10;
 const AUDIT_JOB_TIMEOUT_MESSAGE = "The audit timed out before finishing. Run it again.";
 
 async function failStaleRunningAuditJobs(env, ownerEmail = "") {
-  if (!env.WAITLIST_DB) return 0;
   const cutoff = isoSecondsFromNow(-AUDIT_JOB_RUNNING_STALE_MINUTES * 60);
   let where = `status = 'running' AND started_at IS NOT NULL AND started_at < ?`;
   const params = [cutoff];
@@ -800,7 +789,6 @@ async function failStaleRunningAuditJobs(env, ownerEmail = "") {
 }
 
 async function resumeStaleQueuedAuditJobs(env, context = {}) {
-  if (!env.WAITLIST_DB) return 0;
   const cutoff = isoSecondsFromNow(-AUDIT_JOB_QUEUED_STALE_MINUTES * 60);
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id FROM audit_jobs
@@ -833,7 +821,7 @@ async function enqueueAuditJob(env, ctx, jobId, appOrigin) {
 }
 
 async function processAuditJob(env, jobId, context = {}) {
-  if (!env.WAITLIST_DB || !isSafeUuid(jobId)) return;
+  if (!isSafeUuid(jobId)) return;
 
   const startedAt = new Date().toISOString();
   const claimed = await env.WAITLIST_DB.prepare(
@@ -1001,11 +989,6 @@ async function processAuditJob(env, jobId, context = {}) {
 async function getAuditJob(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Audit job storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
 
   const url = new URL(request.url);
   const id = decodeURIComponent(url.pathname.slice("/api/audit/jobs/".length));
@@ -1042,9 +1025,6 @@ async function getAuditJob(request, env) {
 async function runPrivateDemoAudit(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) {
-    return json({ error: "Report storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
-  }
 
   const origin = new URL(request.url).origin;
   const report = await auditUrl(`${origin}/fixture/rendered-page`, env, {
@@ -1069,10 +1049,6 @@ async function auditUrl(inputUrl, env, options = {}) {
 }
 
 async function auditQuotaStatus(request, env, access, targetUrl) {
-  if (!env.WAITLIST_DB) {
-    return { ok: false, error: "Report storage is not set up on this server. Email support@seofixkit.com for help." };
-  }
-
   const now = new Date();
   const hour = hourWindow(now);
   const day = dayWindow(now);

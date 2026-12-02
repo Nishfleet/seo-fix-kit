@@ -90,11 +90,6 @@ async function apiCreateLargeRenderedCrawl(request, env, ctx) {
 }
 
 async function createLargeRenderedCrawlForAccess(request, env, access, body = {}, options = {}) {
-  if (!env.WAITLIST_DB)
-    return jsonNoStore(
-      { error: "Large crawl storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const normalized = normalizeLargeRenderedCrawlRequest(body);
   if (!normalized.ok) return jsonNoStore({ error: normalized.error || "Enter a valid public website URL." }, 400);
   const publicUrlCheck = publicAuditUrlStatus(normalized.targetUrl);
@@ -396,7 +391,7 @@ async function claimLargeRenderedCrawlBatchForAccess(request, env, access, prefi
 }
 
 async function expireStaleLargeCrawlLeases(env, jobId) {
-  if (!env.WAITLIST_DB || !jobId) return;
+  if (!jobId) return;
   const now = new Date().toISOString();
   const staleBefore = new Date(Date.now() - LARGE_RENDERED_CRAWL_LEASE_MS).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
@@ -543,7 +538,7 @@ async function renderLargeCrawlUrls(session, urls, options = {}) {
 }
 
 async function releaseLargeCrawlBatch(env, jobId, batchId) {
-  if (!env.WAITLIST_DB || !batchId) return;
+  if (!batchId) return;
   const now = new Date().toISOString();
   await runD1BatchChunks(env, [
     env.WAITLIST_DB.prepare(
@@ -556,7 +551,7 @@ async function releaseLargeCrawlBatch(env, jobId, batchId) {
 }
 
 async function refreshLargeRenderedCrawlBatchLease(env, jobId, batchId) {
-  if (!env.WAITLIST_DB || !jobId || !batchId) return;
+  if (!jobId || !batchId) return;
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
     `UPDATE large_crawl_batches
@@ -570,7 +565,7 @@ async function refreshLargeRenderedCrawlBatchLease(env, jobId, batchId) {
 }
 
 async function runDueLargeRenderedCrawlWorkers(env, deps = {}) {
-  if (!env.WAITLIST_DB || !env.BROWSER) return;
+  if (!env.BROWSER) return;
   const setting = (name, fallback, min, max) => Math.min(Math.max(Number(env[name] || fallback) || fallback, min), max);
   const jobLimit = setting("SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES", 3, 1, 5);
   const chunkSize = setting(
@@ -674,7 +669,7 @@ async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadlin
 }
 
 async function deferUnprocessedLargeCrawlUrls(env, batchId, processingRows = []) {
-  if (!env.WAITLIST_DB || !batchId) return;
+  if (!batchId) return;
   const processingIds = processingRows.map((row) => row.frontier_id || row.frontierId || row.id || "").filter(Boolean);
   const now = new Date().toISOString();
   if (!processingIds.length) {
@@ -910,7 +905,7 @@ async function insertLargeRenderedCrawl(env, created = {}) {
 }
 
 async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, normalized = {}, access = {}) {
-  if (!env.WAITLIST_DB || !jobId || !normalized.targetUrl) return;
+  if (!jobId || !normalized.targetUrl) return;
   try {
     const inventory = await buildCrawlInventory(normalized.targetUrl, {
       includeUrls: true,

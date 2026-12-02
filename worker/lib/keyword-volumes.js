@@ -83,7 +83,7 @@ export function keywordVolumeProviders(env) {
 /** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] */
 export async function keywordVolumeCap(env, ownerEmail, accessMode = "") {
   if (accessMode === "founder-override") return KEYWORD_VOLUME_CAPS.founder;
-  if (!env.WAITLIST_DB || !ownerEmail) return 0;
+  if (!ownerEmail) return 0;
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT offer_key FROM offer_entitlements
      WHERE owner_email = ? AND offer_key IN ('agency_workspace', 'proof_monitoring')
@@ -385,7 +385,7 @@ export async function keywordVolumesForAudit(
   { keywordRows, searchConsoleRows, fetcher = vendorFetch, now = Date.now() }
 ) {
   const providers = keywordVolumeProviders(env);
-  if (!providers.length || !env.WAITLIST_DB) return null;
+  if (!providers.length) return null;
   let host;
   try {
     host = hostKey(new URL(String(job?.target_url || "")).hostname);

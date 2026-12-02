@@ -216,7 +216,9 @@ export function buildStatusNotificationEmail({
     ? `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.final_report_id)}`
     : "";
   const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
-  const customerNote = cleanEmailLine(fixRequest.customer_note || "");
+  const customerNote = String(fixRequest.customer_note || "" || "")
+    .replace(/\s+/g, " ")
+    .trim();
   const subject =
     normalizedStatus === "delivered"
       ? recipientType === "admin"
@@ -359,12 +361,6 @@ export function formatEmailDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value || "");
   return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} (UTC)`;
-}
-
-function cleanEmailLine(value) {
-  return String(value || "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function beforeAfterSummaryLines(summary) {

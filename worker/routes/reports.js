@@ -50,11 +50,6 @@ const REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES = new Set(["paid", "in_progres
 async function getTeamMembers(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Team collaboration storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   return jsonNoStore({
     ok: true,
     members: await teamMembersForOwner(env, access.ownerEmail)
@@ -64,11 +59,6 @@ async function getTeamMembers(request, env) {
 async function createTeamMember(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Team collaboration storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const parsed = await parseJsonBody(request, TeamMemberBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
@@ -146,11 +136,6 @@ async function createTeamMember(request, env) {
 async function revokeTeamMember(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Team collaboration storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const url = new URL(request.url);
   const id = decodeURIComponent(url.pathname.slice("/api/team/members/".length));
   if (!isSafeUuid(id)) return json({ error: "Teammate not found." }, 404);
@@ -171,11 +156,6 @@ async function revokeTeamMember(request, env) {
 async function getReportCollaboration(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Team collaboration storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const url = new URL(request.url);
   const reportId = reportIdFromSuffixPath(url.pathname, "/collaboration");
   const row = await ownerReportRow(env, reportId, access);
@@ -187,11 +167,6 @@ async function getReportCollaboration(request, env) {
 async function saveReportCollaboration(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Team collaboration storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const parsed = await parseJsonBody(request, CollaborationBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
@@ -208,11 +183,6 @@ async function saveReportCollaboration(request, env) {
 async function updateRepairProposalApproval(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Repair proposal storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
 
   const url = new URL(request.url);
   const match = url.pathname.match(/^\/api\/reports\/([^/]+)\/repair-proposals\/([^/]+)$/);
@@ -497,9 +467,6 @@ function cleanIssueStatus(value) {
 async function getSavedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) {
-    return json({ error: "Report storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
-  }
 
   const url = new URL(request.url);
   const relative = decodeURIComponent(url.pathname.slice("/api/reports/".length));
@@ -631,7 +598,7 @@ async function repairProposalsForReport(env, reportId, ownerEmail) {
 }
 
 async function seedRepairProposalsForReport(env, report, reportRow, ownerEmail) {
-  if (!env.WAITLIST_DB || !report?.url || !reportRow?.id || !ownerEmail) return;
+  if (!report?.url || !reportRow?.id || !ownerEmail) return;
   const proposals = buildRepairProposalsFromReport(report, {
     ownerEmail,
     reportId: reportRow.id,

@@ -16,11 +16,6 @@ const BETA_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 2;
 
 async function createAdminSession(request, env) {
-  if (!env.WAITLIST_DB)
-    return jsonNoStore(
-      { error: "Admin storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const parsed = await parseJsonBody(request, AdminSessionBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const expected = String(env.ADMIN_EXPORT_TOKEN || "");
@@ -167,14 +162,6 @@ function isAdminAuthorized(request, env) {
 }
 
 async function betaAccessStatus(request, env) {
-  if (!env.WAITLIST_DB) {
-    return {
-      ok: false,
-      status: 503,
-      error: "Sign-in is not set up on this server yet. Email support@seofixkit.com for access."
-    };
-  }
-
   const token = betaSessionTokenFromRequest(request);
   if (!token) {
     return {
@@ -226,13 +213,6 @@ function betaAccessResponse(access) {
 }
 
 async function apiAccessStatus(request, env) {
-  if (!env.WAITLIST_DB) {
-    return {
-      ok: false,
-      status: 503,
-      error: "Developer API storage is not set up on this server. Email support@seofixkit.com for help."
-    };
-  }
   const auth = request.headers.get("authorization") || "";
   const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!bearer)
@@ -309,7 +289,6 @@ async function adminAccessStatus(request, env, action) {
 }
 
 async function adminSessionStatus(request, env) {
-  if (!env.WAITLIST_DB) return { ok: false };
   const token = cookieValue(request, ADMIN_SESSION_COOKIE);
   if (!token) return { ok: false };
   const tokenHash = await sha256Hex(token);
@@ -340,7 +319,6 @@ function adminDeniedJson(admin) {
 }
 
 async function logAdminAction(request, env, action, success, actorEmail = "", detail = "") {
-  if (!env.WAITLIST_DB) return;
   try {
     await env.WAITLIST_DB.prepare(
       `INSERT INTO admin_audit_log

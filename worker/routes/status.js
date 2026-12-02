@@ -6,7 +6,6 @@ import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
 
 async function databaseCheck(env) {
-  if (!env.WAITLIST_DB) return { ok: false, lastAuditAt: null };
   try {
     const row = await env.WAITLIST_DB.prepare(
       "SELECT MAX(completed_at) AS last FROM audit_jobs WHERE status = 'completed'"

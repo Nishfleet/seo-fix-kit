@@ -10,10 +10,6 @@ const AUDIT_ENGINE = new URL("../shared/audit-engine.js", import.meta.url);
 const SITEMAP = new URL("../public/sitemap.xml", import.meta.url);
 const ORIGIN = "https://seofixkit.com";
 
-function utcSeconds(ms) {
-  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
-}
-
 const current = await currentPublicPageFingerprints();
 const recorded = recordedPublicPageFingerprints();
 const lastmods = { ...ROOT_PUBLIC_LASTMODS };
@@ -21,7 +17,7 @@ const changed = ROOT_PUBLIC_PATHS.filter((path) => current[path] !== recorded[pa
 
 for (const path of changed) {
   const previous = Date.parse(lastmods[path] || "") || 0;
-  lastmods[path] = utcSeconds(Math.max(Date.now(), previous + 1000));
+  lastmods[path] = new Date(Math.max(Date.now(), previous + 1000)).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 const lastmodsBlock = `export const ROOT_PUBLIC_LASTMODS = {\n${ROOT_PUBLIC_PATHS.map(

@@ -10,7 +10,16 @@ const MAX_SITEMAP_BYTES = 5_000_000;
 
 export async function buildCrawlInventory(startUrl = "", options = {}) {
   const start = parseUrl(startUrl);
-  if (!start) return skippedInventory("Invalid start URL.");
+  if (!start)
+    return {
+      status: "skipped",
+      source: "robots-and-sitemaps",
+      summary: { urlsDiscovered: 0 },
+      seeds: [],
+      sitemaps: [],
+      sampleUrls: [],
+      warnings: ["Invalid start URL."]
+    };
 
   const maxUrls = clampPositive(options.maxUrls || CRAWLRAVEN_PUBLIC_CRAWL_PAGES, CRAWLRAVEN_PUBLIC_CRAWL_PAGES);
   const maxSitemaps = clampPositive(options.maxSitemaps || DEFAULT_MAX_SITEMAPS, 5000);
@@ -256,18 +265,6 @@ function clampPositive(value, max) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return max;
   return Math.min(Math.max(Math.round(parsed), 1), max);
-}
-
-function skippedInventory(reason) {
-  return {
-    status: "skipped",
-    source: "robots-and-sitemaps",
-    summary: { urlsDiscovered: 0 },
-    seeds: [],
-    sitemaps: [],
-    sampleUrls: [],
-    warnings: reason ? [reason] : []
-  };
 }
 
 export function lastmodStats(urls = []) {

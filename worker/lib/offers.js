@@ -16,7 +16,7 @@ import {
  * @returns {Promise<OfferEntitlementRow[]>}
  */
 async function offerEntitlementsForOwner(env, ownerEmail) {
-  if (!env.WAITLIST_DB || !ownerEmail) return [];
+  if (!ownerEmail) return [];
   try {
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT *
@@ -93,7 +93,6 @@ async function agencyCheckoutReady(env) {
  * @returns {Promise<boolean>}
  */
 async function monitoringEntitlementSchemaReady(env) {
-  if (!env.WAITLIST_DB) return false;
   try {
     await env.WAITLIST_DB.prepare(
       "SELECT owner_email, offer_key, subscription_id, limits_json, revoked_at FROM offer_entitlements LIMIT 1"

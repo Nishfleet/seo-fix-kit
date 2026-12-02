@@ -18,10 +18,6 @@ const UNPAID_FIX_REQUEST = `paid_at IS NULL
 const DELETABLE_FIX_REQUEST = `${UNPAID_FIX_REQUEST}
   AND COALESCE(checkout_session_id, '') = ''`;
 
-function liveCheckoutCutoff() {
-  return isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60);
-}
-
 const REDACTED = "[deleted account]";
 const R2_DELETE_CHUNK = 1000;
 const LATE_WRITE_PASSES = 2;
@@ -54,7 +50,7 @@ function deletionBlockedMessage(blockers = []) {
 async function accountDeletionBlockers(env, ownerEmail) {
   const placeholders = OPEN_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   const now = new Date().toISOString();
-  const cutoff = liveCheckoutCutoff();
+  const cutoff = isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60);
   const [openRequests, subscriptions, fixPackCheckouts, monitoringCheckouts, planCheckouts] = await Promise.all([
     env.WAITLIST_DB.prepare(
       // eslint-disable-next-line no-restricted-syntax -- counts open orders that block account deletion, not whether the owner has paid
@@ -341,7 +337,7 @@ async function blobIsStored(env, key) {
 }
 
 async function clearReportBlobDeletionFailures(env, keys) {
-  if (!env.WAITLIST_DB || !keys.length) return;
+  if (!keys.length) return;
   try {
     const placeholders = keys.map(() => "?").join(", ");
     await env.WAITLIST_DB.prepare(`DELETE FROM audit_report_blob_deletion_failures WHERE blob_key IN (${placeholders})`)

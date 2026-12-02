@@ -84,7 +84,6 @@ export async function saveBingWebmasterKey(request, env) {
 export async function deleteBingWebmasterConnection(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return jsonNoStore({ error: NOT_CONFIGURED }, 503);
   await deleteBingConnection(env, access.ownerEmail);
   return jsonNoStore({ ok: true });
 }

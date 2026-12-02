@@ -6,10 +6,6 @@ async function repairProposalSummariesForFixRequests(env, fixRequestIds = [], ow
   const ids = [...new Set((fixRequestIds || []).filter(Boolean))];
   const summaries = new Map(ids.map((id) => [id, emptyRepairProposalSummary("ready")]));
   if (!ids.length) return summaries;
-  if (!env.WAITLIST_DB) {
-    for (const id of ids) summaries.set(id, emptyRepairProposalSummary("unavailable"));
-    return summaries;
-  }
 
   try {
     const placeholders = ids.map(() => "?").join(", ");

@@ -76,11 +76,6 @@ const REPORT_SHARE_PASSWORD_PBKDF2_ITERATIONS = 120_000;
 async function getReportBranding(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Client report storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   return jsonNoStore({
     ok: true,
     unlocked: await hasPaidFixPack(env, access.ownerEmail, access),
@@ -92,11 +87,6 @@ async function saveReportBranding(request, env) {
   const parsed = await parseJsonBody(request, ReportBrandingBody);
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Client report storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   if (!(await hasPaidFixPack(env, access.ownerEmail, access))) return paidFeatureLockedResponse();
 
@@ -135,11 +125,6 @@ async function saveReportBranding(request, env) {
 async function listReportShares(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Client report storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const url = new URL(request.url);
   const reportId = decodeURIComponent(url.pathname.slice("/api/reports/".length, -"/shares".length));
   const row = await ownerReportRow(env, reportId, access);
@@ -170,11 +155,6 @@ async function createReportShare(request, env) {
   const parsed = await parseJsonBody(request, ReportShareBody);
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Client report storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   const url = new URL(request.url);
@@ -257,11 +237,6 @@ async function createReportShare(request, env) {
 async function getPrivateReportPdf(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Client report storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const url = new URL(request.url);
   const reportId = reportIdFromSuffixPath(url.pathname, "/client.pdf");
   const row = await ownerReportRow(env, reportId, access);
@@ -286,11 +261,6 @@ async function getPrivateReportPdf(request, env) {
 async function revokeReportShare(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Client report storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const url = new URL(request.url);
   const id = decodeURIComponent(url.pathname.slice("/api/report-shares/".length));
   if (!isSafeUuid(id))
@@ -311,8 +281,6 @@ async function revokeReportShare(request, env) {
 }
 
 async function getClientReportPdf(request, env) {
-  if (!env.WAITLIST_DB)
-    return json({ error: "Client reports are not set up on this server. Email support@seofixkit.com for help." }, 503);
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, ".pdf");
   if (!isSafeUuid(id))
@@ -350,14 +318,6 @@ async function getClientReportPdf(request, env) {
 }
 
 async function getClientReport(request, env) {
-  if (!env.WAITLIST_DB)
-    return clientReportLockedResponse(
-      request,
-      defaultBranding(),
-      { id: "" },
-      503,
-      "Client reports are not set up on this server. Email support@seofixkit.com for help."
-    );
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname);
   if (!isSafeUuid(id))
@@ -431,14 +391,6 @@ async function getClientReport(request, env) {
 }
 
 async function unlockClientReport(request, env) {
-  if (!env.WAITLIST_DB)
-    return clientReportLockedResponse(
-      request,
-      defaultBranding(),
-      { id: "" },
-      503,
-      "Client reports are not set up on this server. Email support@seofixkit.com for help."
-    );
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, "/unlock");
   if (!isSafeUuid(id))
@@ -509,11 +461,6 @@ async function savedBrandingForOwner(env, ownerEmail) {
 async function listReportDomains(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Report domain storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT *
      FROM report_domains
@@ -533,11 +480,6 @@ async function listReportDomains(request, env) {
 async function createReportDomain(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Report domain storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   if (!reportDomainsEnabled(env))
     return jsonNoStore({ error: "Custom report domains are not set up on this server yet." }, 503);
   if (!(await hasPaidFixPack(env, access.ownerEmail, access))) return paidFeatureLockedResponse();
@@ -632,11 +574,6 @@ async function createReportDomain(request, env) {
 async function verifyReportDomain(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Report domain storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   if (!reportDomainsEnabled(env))
     return jsonNoStore({ error: "Custom report domains are not set up on this server yet." }, 503);
   const url = new URL(request.url);
@@ -707,11 +644,6 @@ async function verifyReportDomain(request, env) {
 async function revokeReportDomain(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Report domain storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
   const id = decodeURIComponent(new URL(request.url).pathname.slice("/api/report-domains/".length));
   if (!isSafeUuid(id)) return json({ error: "Report domain not found." }, 404);
   const now = new Date().toISOString();
@@ -729,10 +661,6 @@ async function revokeReportDomain(request, env) {
 }
 
 async function getReportDomainChallenge(request, env) {
-  if (!env.WAITLIST_DB)
-    return new Response("Report domain storage is not set up on this server. Email support@seofixkit.com for help.", {
-      status: 503
-    });
   const domain = await reportDomainForHost(env, new URL(request.url).host);
   if (!domain?.id) {
     return new Response("Report domain challenge not found.", {
@@ -1098,7 +1026,6 @@ async function passwordFromRequest(request) {
 }
 
 async function clientReportUnlockQuotaStatus(request, env, share = {}) {
-  if (!env.WAITLIST_DB) return { ok: true };
   const hour = hourWindow(new Date());
   const ipHash = await requestIpHash(request);
   const shareKey = String(share.id || "")

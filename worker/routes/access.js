@@ -95,10 +95,6 @@ const ACCESS_LINK_TTL_SECONDS = 60 * 15;
 const DEFAULT_INVITE_TTL_DAYS = 14;
 
 async function joinWaitlist(request, env) {
-  if (!env.WAITLIST_DB) {
-    return json({ error: "Waitlist storage is not set up on this server. Email support@seofixkit.com for help." }, 503);
-  }
-
   const parsed = await parseJsonBody(request, WaitlistBody);
   if (parsed.error) return json(parsed.error, 400);
   const body = parsed.data;
@@ -179,13 +175,6 @@ async function joinWaitlist(request, env) {
 }
 
 async function requestAccessLink(request, env) {
-  if (!env.WAITLIST_DB) {
-    return jsonNoStore(
-      { error: "Access link storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
-  }
-
   const parsed = await parseJsonBody(request, AccessLinkRequestBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
@@ -273,13 +262,6 @@ async function requestAccessLink(request, env) {
 }
 
 async function verifyAccessLink(request, env) {
-  if (!env.WAITLIST_DB) {
-    return jsonNoStore(
-      { error: "Access link storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
-  }
-
   const parsed = await parseJsonBody(request, AccessLinkVerifyBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
@@ -439,10 +421,6 @@ async function recordWaitlistLead(
 }
 
 async function betaLogin(request, env) {
-  if (!env.WAITLIST_DB) {
-    return json({ error: "Sign-in is not set up on this server yet. Email support@seofixkit.com for access." }, 503);
-  }
-
   const parsed = await parseJsonBody(request, BetaLoginBody);
   if (parsed.error) return json(parsed.error, 400);
   const body = parsed.data;
@@ -518,11 +496,6 @@ async function betaLogout(request, env) {
 async function listSiteClaims(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Site claim storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
 
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT *
@@ -544,11 +517,6 @@ async function listSiteClaims(request, env) {
 async function createSiteClaim(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Site claim storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
 
   const parsed = await parseJsonBody(request, SiteClaimBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -588,11 +556,6 @@ async function createSiteClaim(request, env) {
 async function verifySiteClaim(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB)
-    return json(
-      { error: "Site claim storage is not set up on this server. Email support@seofixkit.com for help." },
-      503
-    );
 
   const parsed = await parseJsonBody(request, SiteClaimBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -678,7 +641,6 @@ async function checkSiteClaim(env, row, now) {
 }
 
 async function recheckPendingSiteClaims(env, { now = new Date(), limit = 20 } = {}) {
-  if (!env.WAITLIST_DB) return { checked: 0, verified: 0 };
   const iso = now.toISOString();
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   const quiet = new Date(now.getTime() - 10 * 60_000).toISOString();

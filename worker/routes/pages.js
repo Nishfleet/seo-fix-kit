@@ -500,59 +500,11 @@ function featureValue(feature, planKey, teaser) {
   return feature.values?.(teaser)[planKey] || false;
 }
 
-function pricingFaq(teaser) {
-  return [
-    {
-      q: "When do I pay?",
-      a: teaser
-        ? "Only when you want the details. The audit is free and shows your score and how many problems it found. To see each problem and its fix, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
-        : "Only if you buy a Fix Pack or a plan. Page checks and site audits are free during the beta. For a Fix Pack or a plan, the final price including any local tax is shown at checkout before you pay."
-    },
-    {
-      q: "Who processes payment?",
-      a: "Dodo Payments handles checkout as merchant of record: cards, local taxes and receipts. We never see or store your card details."
-    },
-    {
-      q: "What if the Fix Pack can’t start?",
-      a: "If you have paid and the repair pass can’t start, we refund you in full. The support page has the refund policy."
-    },
-    {
-      q: "Do you guarantee rankings or traffic?",
-      a: "No. We show what is broken, help you fix it, and rerun the same audit to confirm the fix. No ranking or traffic guarantee is made."
-    },
-    {
-      q: "Will you change my site?",
-      a: "No. You approve each fix and your developer ships it. Then we rerun the audit to confirm."
-    },
-    {
-      q: "How is this different from GEO Auditor’s $29 Agent Fix Mode?",
-      a: "GEO Auditor’s Agent Fix Mode gives you one command, and your AI agent applies every fix automatically. That is fast and fairly priced. The Fix Pack is slower and more careful: every fix comes with evidence from a real browser, you approve each one before anything changes, and a rerun shows what actually got fixed."
-    },
-    {
-      q: "Is monitoring included?",
-      a: "Yes. Every account gets a weekly rerun on up to 5 verified sites, with a list of what got fixed, what is still open and what is new."
-    },
-    {
-      q: "Do I keep the Fix Pack extras?",
-      a: "Yes. Branded client reports, a custom report domain, the audit widget and downtime alerts stay on for good once you have bought a Fix Pack."
-    }
-  ];
-}
-
 function pricingCheck(value) {
   if (typeof value === "string") return escapeHtml(value);
   return value
     ? `<span class="tick" aria-label="Included">✓</span>`
     : `<span class="dash" aria-label="Not included">–</span>`;
-}
-
-function planFeatureLines(plan, teaser) {
-  return PRICING_FEATURES.flatMap((feature) => {
-    const value = featureValue(feature, plan.key, teaser);
-    const free = featureValue(feature, "free", teaser);
-    if (!value || (plan.key !== "free" && (free === true || value === free))) return [];
-    return [typeof value === "string" ? `${feature.label}: ${value.toLowerCase()}` : feature.label];
-  });
 }
 
 function earlyBirdLine(offer) {
@@ -578,7 +530,12 @@ function pricingHtml(origin, pricing = publicPlans()) {
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
-            ${planFeatureLines(plan, teaser)
+            ${PRICING_FEATURES.flatMap((feature) => {
+              const value = featureValue(feature, plan.key, teaser);
+              const free = featureValue(feature, "free", teaser);
+              if (!value || (plan.key !== "free" && (free === true || value === free))) return [];
+              return [typeof value === "string" ? `${feature.label}: ${value.toLowerCase()}` : feature.label];
+            })
               .map((line) => `<li>${escapeHtml(line)}</li>`)
               .join("")}
           </ul>
@@ -623,7 +580,42 @@ function pricingHtml(origin, pricing = publicPlans()) {
           </table>
       </section>
     `,
-    faq: pricingFaq(teaser),
+    faq: [
+      {
+        q: "When do I pay?",
+        a: teaser
+          ? "Only when you want the details. The audit is free and shows your score and how many problems it found. To see each problem and its fix, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
+          : "Only if you buy a Fix Pack or a plan. Page checks and site audits are free during the beta. For a Fix Pack or a plan, the final price including any local tax is shown at checkout before you pay."
+      },
+      {
+        q: "Who processes payment?",
+        a: "Dodo Payments handles checkout as merchant of record: cards, local taxes and receipts. We never see or store your card details."
+      },
+      {
+        q: "What if the Fix Pack can’t start?",
+        a: "If you have paid and the repair pass can’t start, we refund you in full. The support page has the refund policy."
+      },
+      {
+        q: "Do you guarantee rankings or traffic?",
+        a: "No. We show what is broken, help you fix it, and rerun the same audit to confirm the fix. No ranking or traffic guarantee is made."
+      },
+      {
+        q: "Will you change my site?",
+        a: "No. You approve each fix and your developer ships it. Then we rerun the audit to confirm."
+      },
+      {
+        q: "How is this different from GEO Auditor’s $29 Agent Fix Mode?",
+        a: "GEO Auditor’s Agent Fix Mode gives you one command, and your AI agent applies every fix automatically. That is fast and fairly priced. The Fix Pack is slower and more careful: every fix comes with evidence from a real browser, you approve each one before anything changes, and a rerun shows what actually got fixed."
+      },
+      {
+        q: "Is monitoring included?",
+        a: "Yes. Every account gets a weekly rerun on up to 5 verified sites, with a list of what got fixed, what is still open and what is new."
+      },
+      {
+        q: "Do I keep the Fix Pack extras?",
+        a: "Yes. Branded client reports, a custom report domain, the audit widget and downtime alerts stay on for good once you have bought a Fix Pack."
+      }
+    ],
     extraStyle: `
       .plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin: 0 0 16px; }
       .plan-note { color: var(--ink-muted); font-size: 14px; margin: 0 0 48px; }

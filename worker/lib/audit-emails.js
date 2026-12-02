@@ -14,13 +14,9 @@ const GOOD = "#0f7a56";
 const BAD = "#b42318";
 const LINE = "#e7e5df";
 
-function isDeliverableEmail(value) {
-  return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(value || ""));
-}
-
 async function emailPreferencesFor(env, ownerEmail) {
   const email = normalizeEmail(ownerEmail);
-  if (!env.WAITLIST_DB || !email) return null;
+  if (!email) return null;
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
   )
@@ -61,7 +57,7 @@ async function setAuditEmails(env, ownerEmail, enabled) {
 }
 
 async function preferencesForToken(env, token) {
-  if (!env.WAITLIST_DB || !/^[a-f0-9]{48}$/.test(String(token || ""))) return null;
+  if (!/^[a-f0-9]{48}$/.test(String(token || ""))) return null;
   const row = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE unsubscribe_token = ? LIMIT 1`
   )
@@ -71,7 +67,7 @@ async function preferencesForToken(env, token) {
 }
 
 function shouldEmailAudit(job = {}, report = {}) {
-  if (!isDeliverableEmail(job.owner_email)) return false;
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(job.owner_email || ""))) return false;
   if (job.access_mode === "api") return false;
   if (job.schedule_id) return true;
   if (Number(job.max_pages || 1) > 1) return true;
@@ -315,7 +311,7 @@ async function sendAuditCompletedEmail(
   { job = {}, report = {}, autoSchedule = null, appOrigin = "https://seofixkit.com" }
 ) {
   try {
-    if (!env.EMAIL || !emailSender(env) || !env.WAITLIST_DB) return { sent: false, reason: "email-not-configured" };
+    if (!env.EMAIL || !emailSender(env)) return { sent: false, reason: "email-not-configured" };
     if (!shouldEmailAudit(job, report)) return { sent: false, reason: "not-needed" };
     const preferences = await emailPreferencesFor(env, job.owner_email);
     if (!preferences) return { sent: false, reason: "no-preferences" };

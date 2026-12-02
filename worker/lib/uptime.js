@@ -25,7 +25,7 @@ const PAID_OWNER_SQL = (owner) => `(
 )`;
 
 async function uptimeAlertsIncluded(env, ownerEmail, access = null) {
-  if (!env.WAITLIST_DB || !ownerEmail) return false;
+  if (!ownerEmail) return false;
   try {
     if (await hasPaidFixPack(env, ownerEmail, access)) return true;
     const row = await env.WAITLIST_DB.prepare(
@@ -210,7 +210,6 @@ async function runUptimeChecks(
     now = new Date().toISOString()
   } = {}
 ) {
-  if (!env.WAITLIST_DB) return [];
   const cutoff = new Date(Date.parse(now) - CHECK_EVERY_MINUTES * 60_000).toISOString();
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com");
   const outcomes = [];

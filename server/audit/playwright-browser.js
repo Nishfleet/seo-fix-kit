@@ -12,22 +12,18 @@ export async function launchAuditBrowser() {
   return {
     async newPage() {
       const page = await browser.newPage();
-      return wrapPage(page);
+      return {
+        goto: (url, options = {}) =>
+          page.goto(url, {
+            ...options,
+            waitUntil: WAIT_UNTIL_MAP[options.waitUntil] || options.waitUntil || "load"
+          }),
+        waitForNetworkIdle: ({ timeout } = {}) => page.waitForLoadState("networkidle", { timeout }),
+        route: (pattern, handler) => page.route(pattern, handler),
+        evaluate: (pageFunction, ...args) => page.evaluate(pageFunction, ...args),
+        close: () => page.close()
+      };
     },
     close: () => browser.close()
-  };
-}
-
-function wrapPage(page) {
-  return {
-    goto: (url, options = {}) =>
-      page.goto(url, {
-        ...options,
-        waitUntil: WAIT_UNTIL_MAP[options.waitUntil] || options.waitUntil || "load"
-      }),
-    waitForNetworkIdle: ({ timeout } = {}) => page.waitForLoadState("networkidle", { timeout }),
-    route: (pattern, handler) => page.route(pattern, handler),
-    evaluate: (pageFunction, ...args) => page.evaluate(pageFunction, ...args),
-    close: () => page.close()
   };
 }

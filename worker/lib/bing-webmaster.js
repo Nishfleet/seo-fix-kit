@@ -154,7 +154,7 @@ export function bingBacklinkRows(perTarget, limit = BING_MAX_BACKLINK_ROWS) {
  * @param {string} ownerEmail
  */
 export async function loadBingConnection(env, ownerEmail) {
-  if (!env.WAITLIST_DB || !ownerEmail) return null;
+  if (!ownerEmail) return null;
   return env.WAITLIST_DB.prepare(`SELECT * FROM bing_webmaster_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();

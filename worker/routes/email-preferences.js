@@ -10,7 +10,6 @@ const EmailPreferencesBody = body({ auditEmails: z.boolean() });
 async function getEmailPreferences(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "Email settings are not set up on this server." }, 503);
   const preferences = await emailPreferencesFor(env, access.ownerEmail);
   return jsonNoStore({ ok: true, auditEmails: preferences ? preferences.auditEmails : false });
 }
@@ -18,7 +17,6 @@ async function getEmailPreferences(request, env) {
 async function saveEmailPreferences(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (!env.WAITLIST_DB) return json({ error: "Email settings are not set up on this server." }, 503);
   const parsed = await parseJsonBody(request, EmailPreferencesBody);
   if (parsed.error) return json(parsed.error, 400);
   const preferences = await setAuditEmails(env, access.ownerEmail, parsed.data.auditEmails);
