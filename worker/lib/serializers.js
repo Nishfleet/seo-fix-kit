@@ -151,6 +151,7 @@ function apiReportResponse(report = {}, options = {}) {
     keyword_rank_audit: report.keywordRankAudit || null,
     keyword_ideas: report.keywordIdeas || null,
     link_profile: report.linkProfile || null,
+    rank_tracking: report.rankTracking || null,
     search_performance: report.searchPerformance || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
