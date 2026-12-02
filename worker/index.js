@@ -36,6 +36,11 @@ import {
   startGoogleConnect
 } from "./routes/google.js";
 import {
+  deleteBingWebmasterConnection,
+  getBingWebmasterStatus,
+  saveBingWebmasterKey
+} from "./routes/bing-webmaster.js";
+import {
   createFixPullRequest,
   disconnectGitHub,
   finishGitHubConnect,
@@ -314,6 +319,9 @@ app.get("/api/google/callback", route(finishGoogleConnect));
 app.get("/api/google/properties", route(getGoogleProperties));
 app.put("/api/google/sites", route(saveGoogleSiteLink));
 app.delete("/api/google", route(deleteGoogleConnection));
+app.get("/api/bing-webmaster", route(getBingWebmasterStatus));
+app.put("/api/bing-webmaster", route(saveBingWebmasterKey));
+app.delete("/api/bing-webmaster", route(deleteBingWebmasterConnection));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));

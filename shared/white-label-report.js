@@ -692,15 +692,16 @@ function backlinkAuditSection(audit = {}) {
   if (audit?.status !== "ready" || !audit.rows?.length) return "";
   const summary = audit.summary || {};
   const repairs = (audit.repairOpportunities || []).slice(0, 5);
+  const fromBing = audit.source === "bing-webmaster";
   return `
     <section class="section">
       <div class="section-title">
         <p class="eyebrow">Backlink audit</p>
-        <h2>${summary.repairOpportunityCount ? `${escapeHtml(String(summary.repairOpportunityCount))} link repair ${summary.repairOpportunityCount === 1 ? "action" : "actions"} found` : "No problems in your imported backlinks"}</h2>
+        <h2>${summary.repairOpportunityCount ? `${escapeHtml(String(summary.repairOpportunityCount))} link repair ${summary.repairOpportunityCount === 1 ? "action" : "actions"} found` : fromBing ? "No problems in your backlinks" : "No problems in your imported backlinks"}</h2>
       </div>
-      <p>Checks the backlinks you imported by loading each linking page. This is not a backlink database.</p>
+      <p>${fromBing ? "Backlinks from Bing Webmaster Tools, each checked by loading the linking page." : "Checks the backlinks you imported by loading each linking page. This is not a backlink database."}</p>
       <div class="meta-grid">
-        ${metric("Imported", summary.imported || audit.rows.length)}
+        ${metric(fromBing ? "From Bing" : "Imported", summary.imported || audit.rows.length)}
         ${metric("Live", summary.live || 0)}
         ${metric("Lost", summary.lost || 0)}
         ${metric("Risky", summary.toxicRisk || 0)}

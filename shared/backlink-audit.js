@@ -76,7 +76,23 @@ export function backlinkRowsKey(rows = []) {
     .join("\n");
 }
 
+export const BACKLINK_SOURCES = {
+  "self-serve-import": {
+    label: "Imported",
+    note: "The backlink audit checks the backlinks you import by loading each linking page. It is not a proprietary backlink index."
+  },
+  "bing-webmaster": {
+    label: "From Bing Webmaster",
+    note: "Backlinks come from your own Bing Webmaster Tools account. Each linking page is loaded to check the link is still live."
+  }
+};
+
+export function backlinkSource(value) {
+  return Object.hasOwn(BACKLINK_SOURCES, value) ? value : "self-serve-import";
+}
+
 export async function buildBacklinkAudit(report = {}, input = [], options = {}) {
+  const source = backlinkSource(options.source);
   const parsed = parseBacklinkRows({ backlinks: input }, report.url || "", {
     allowPrivate: options.allowPrivate,
     limit: options.limit || MAX_BACKLINK_ROWS
@@ -84,7 +100,7 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
   if (!parsed.ok || !parsed.rows.length) {
     return {
       status: "skipped",
-      source: "self-serve-import",
+      source,
       summary: { imported: 0 },
       rows: [],
       repairOpportunities: []
@@ -114,8 +130,8 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
 
   return {
     status: "ready",
-    source: "self-serve-import",
-    note: "The backlink audit checks the backlinks you import by loading each linking page. It is not a proprietary backlink index.",
+    source,
+    note: BACKLINK_SOURCES[source].note,
     summary,
     rows,
     anchorRisks,
@@ -128,7 +144,7 @@ export function backlinkAuditBriefLines(audit = {}) {
   const lines = [
     "## Backlink audit",
     "",
-    `Imported backlink rows: ${audit.summary?.imported || audit.rows.length}`,
+    `${audit.source === "bing-webmaster" ? "Backlinks from Bing Webmaster" : "Imported backlink rows"}: ${audit.summary?.imported || audit.rows.length}`,
     `Live backlinks: ${audit.summary?.live || 0}`,
     `Lost backlinks: ${audit.summary?.lost || 0}`,
     `Risky source signals: ${audit.summary?.toxicRisk || 0}`,
@@ -146,7 +162,7 @@ export function backlinkAuditBriefLines(audit = {}) {
     }
     lines.push("");
   } else {
-    lines.push("No problems found in the imported backlinks.", "");
+    lines.push("No problems found in these backlinks.", "");
   }
 
   return lines;
