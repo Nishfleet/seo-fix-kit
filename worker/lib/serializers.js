@@ -153,6 +153,7 @@ function apiReportResponse(report = {}, options = {}) {
     ai_answer_readiness: report.aiAnswerReadiness || null,
     growth_opportunities: report.growthOpportunities || null,
     geo_readiness: report.geoReadiness || null,
+    custom_extraction: report.customExtraction || null,
     findings: (report.findings || []).map((finding) =>
       apiIssueResponse(finding, queueByIssue.get(finding.id), {
         repairQueueUnavailable

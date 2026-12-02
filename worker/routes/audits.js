@@ -9,6 +9,7 @@ import {
   publicAuditUrlStatus
 } from "../../shared/audit-engine.js";
 import { backlinkRowsKey, parseBacklinkRows } from "../../shared/backlink-audit.js";
+import { extractionRulesKey, parseExtractionRules } from "../../shared/custom-extraction.js";
 import { keywordRowsKey, parseKeywordRows } from "../../shared/keyword-rank-audit.js";
 import { localSeoInputKey, parseLocalSeoInput } from "../../shared/local-seo-audit.js";
 import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.js";
@@ -52,6 +53,7 @@ function fieldsOf(keys, schema) {
 
 const auditInputFields = {
   ...fieldsOf(["competitorUrls", "competitor_urls", "competitors"], listInput),
+  ...fieldsOf(["extractionRules", "extraction_rules"], listInput),
   ...fieldsOf(["backlinks", "backlinkRows", "backlink_rows", "backlinkCsv", "backlink_csv"], listInput),
   ...fieldsOf(["localSeo", "localSEO", "local_seo", "localSeoInput", "location"], objectInput),
   ...fieldsOf(
@@ -161,6 +163,11 @@ async function runPrivateAudit(request, env, ctx) {
     return jsonNoStore({ error: keywordInput.error }, 400);
   }
   const keywordRows = keywordInput.rows;
+  const extractionInput = parseExtractionRules(body.extractionRules ?? body.extraction_rules ?? []);
+  if (!extractionInput.ok) {
+    return jsonNoStore({ error: extractionInput.error }, 400);
+  }
+  const extractionRules = extractionInput.rules;
   const renderedCrawlTarget = normalizeRenderedCrawlTarget(
     body.renderedCrawlTarget || body.rendered_crawl_target || body.crawlScaleTarget || 0
   );
@@ -171,6 +178,7 @@ async function runPrivateAudit(request, env, ctx) {
     !competitorUrls.length &&
     !backlinkRows.length &&
     !keywordRows.length &&
+    !extractionRules.length &&
     !localSeo?.enabled &&
     !renderedCrawlTarget;
   const authorization = await auditAuthorizationStatus(env, access, targetUrl, { allowLite: liteEligible });
@@ -201,7 +209,8 @@ async function runPrivateAudit(request, env, ctx) {
     localSeo,
     keywordRows,
     renderedCrawlTarget,
-    maxPages
+    maxPages,
+    extractionRules
   );
   if (existingJob) {
     return jsonNoStore(
@@ -238,7 +247,8 @@ async function runPrivateAudit(request, env, ctx) {
     backlinkRows,
     localSeo,
     keywordRows,
-    renderedCrawlTarget
+    renderedCrawlTarget,
+    extractionRules
   });
   await enqueueAuditJob(env, ctx, job.id, new URL(request.url).origin);
   await recordAccessEvent(env, {
@@ -504,12 +514,14 @@ async function activeAuditJobForTarget(
   localSeo = {},
   keywordRows = [],
   renderedCrawlTarget = 0,
-  maxPages = 10
+  maxPages = 10,
+  extractionRules = []
 ) {
   const competitorKey = competitorUrlsKey(competitorUrls);
   const backlinkKey = backlinkRowsKey(backlinkRows);
   const localSeoKey = localSeoInputKey(localSeo);
   const keywordKey = keywordRowsKey(keywordRows);
+  const extractionKey = extractionRulesKey(extractionRules);
   const renderedTarget = normalizeRenderedCrawlTarget(renderedCrawlTarget);
   const pageLimit = clampPageLimit(maxPages || 10);
   const rows = await env.WAITLIST_DB.prepare(
@@ -530,6 +542,7 @@ async function activeAuditJobForTarget(
       backlinkRowsKey(parseJson(item.backlink_rows_json, [])) === backlinkKey &&
       localSeoInputKey(parseJson(item.local_seo_input_json, { enabled: false })) === localSeoKey &&
       keywordRowsKey(parseJson(item.keyword_rows_json, [])) === keywordKey &&
+      extractionRulesKey(parseJson(item.extraction_rules_json, [])) === extractionKey &&
       normalizeRenderedCrawlTarget(item.rendered_crawl_target || 0) === renderedTarget &&
       clampPageLimit(item.max_pages || 10) === pageLimit
   );
@@ -571,6 +584,7 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
     keyword_rows_json: JSON.stringify(
       parseKeywordRows({ keywordRows: options.keywordRows || [] }, targetUrl, { allowPrivate: false }).rows || []
     ),
+    extraction_rules_json: extractionRulesKey(options.extractionRules || []),
     rendered_crawl_target: normalizeRenderedCrawlTarget(options.renderedCrawlTarget || 0),
     max_pages: maxPages,
     status: "queued",
@@ -586,8 +600,8 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
 
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_jobs
-      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, extraction_rules_json, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       job.id,
@@ -601,6 +615,7 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
       job.backlink_rows_json,
       job.local_seo_input_json,
       job.keyword_rows_json,
+      job.extraction_rules_json,
       job.rendered_crawl_target,
       job.max_pages,
       job.status,
@@ -757,8 +772,16 @@ async function runAuditSchedule(env, schedule) {
   }
 
   try {
+    const lastRules = await env.WAITLIST_DB.prepare(
+      `SELECT extraction_rules_json FROM audit_jobs
+       WHERE owner_email = ? AND target_url = ? AND extraction_rules_json != '[]'
+       ORDER BY created_at DESC LIMIT 1`
+    )
+      .bind(access.ownerEmail, schedule.target_url)
+      .first();
     const job = await createAuditJob(env, access, schedule.target_url, clampPageLimit(schedule.max_pages || 10), {
-      scheduleId: schedule.id
+      scheduleId: schedule.id,
+      extractionRules: parseJson(lastRules?.extraction_rules_json, [])
     });
     await env.WAITLIST_DB.prepare(
       `UPDATE audit_schedules
@@ -891,6 +914,7 @@ async function processAuditJob(env, jobId, context = {}) {
       searchOpportunities: searchData.searchOpportunities,
       searchConsolePageKeys: searchData.searchConsolePageKeys,
       keywordVolumes,
+      extractionRules: parseJson(row.extraction_rules_json, []),
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
     const dataWarnings = [...searchData.warnings, ...(keywordVolumes?.warnings || [])];
