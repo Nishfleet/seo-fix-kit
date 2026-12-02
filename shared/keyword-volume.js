@@ -34,6 +34,41 @@ export const KEYWORD_VOLUME_CAPS = Object.freeze({
   fix_pack: 50
 });
 
+export const KEYWORD_IDEA_CAPS = Object.freeze({
+  founder: 100,
+  agency_workspace: 100,
+  proof_monitoring: 50,
+  fix_pack: 25
+});
+
+const COMPETITION = { LOW: "low", MEDIUM: "medium", HIGH: "high" };
+
+export function parseKeywordIdeas(payload, known = [], cap = 0) {
+  const seen = new Set(known);
+  const ideas = [];
+  for (const result of payload?.results || []) {
+    const keyword = normalizeKeyword(result?.text);
+    if (!keyword || seen.has(keyword)) continue;
+    seen.add(keyword);
+    const metrics = result?.keywordIdeaMetrics || {};
+    const monthly = positive(metrics.avgMonthlySearches);
+    if (!monthly) continue;
+    ideas.push({
+      keyword,
+      monthly,
+      competition: COMPETITION[String(metrics.competition || "")] || "unknown",
+      competitionIndex: Number.isFinite(Number(metrics.competitionIndex)) ? Number(metrics.competitionIndex) : null,
+      topOfPageBid:
+        Number(metrics.highTopOfPageBidMicros) > 0
+          ? Math.round(Number(metrics.highTopOfPageBidMicros) / 1e4) / 100
+          : null
+    });
+  }
+  return ideas
+    .sort((a, b) => b.monthly - a.monthly || a.keyword.localeCompare(b.keyword))
+    .slice(0, Math.max(0, Math.floor(Number(cap) || 0)));
+}
+
 export const KEYWORD_MARKETS = Object.freeze({
   US: { language: "English", prior: 7, googleGeo: 2840, googleLanguage: 1000 },
   GB: { language: "English", prior: 9, googleGeo: 2826, googleLanguage: 1000 },

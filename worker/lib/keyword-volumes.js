@@ -1,8 +1,10 @@
 import {
+  KEYWORD_IDEA_CAPS,
   KEYWORD_MARKETS,
   KEYWORD_VOLUME_CAPS,
   buildKeywordVolumes,
   marketFor,
+  parseKeywordIdeas,
   pickVolumeKeywords,
   summarizeSeries
 } from "../../shared/keyword-volume.js";
@@ -80,9 +82,9 @@ export function keywordVolumeProviders(env) {
   return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
 }
 
-/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] */
-export async function keywordVolumeCap(env, ownerEmail, accessMode = "") {
-  if (accessMode === "founder-override") return KEYWORD_VOLUME_CAPS.founder;
+/** @param {Env} env @param {string} ownerEmail @param {string} accessMode @param {Readonly<Record<string, number>>} caps */
+export async function paidPlanCap(env, ownerEmail, accessMode, caps) {
+  if (accessMode === "founder-override") return caps.founder;
   if (!ownerEmail) return 0;
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT offer_key FROM offer_entitlements
@@ -91,9 +93,14 @@ export async function keywordVolumeCap(env, ownerEmail, accessMode = "") {
   )
     .bind(ownerEmail)
     .all();
-  const plans = (rows.results || []).map((row) => KEYWORD_VOLUME_CAPS[row.offer_key] || 0);
+  const plans = (rows.results || []).map((row) => caps[row.offer_key] || 0);
   if (plans.length) return Math.max(...plans);
-  return (await hasPaidFixPack(env, ownerEmail)) ? KEYWORD_VOLUME_CAPS.fix_pack : 0;
+  return (await hasPaidFixPack(env, ownerEmail)) ? caps.fix_pack : 0;
+}
+
+/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] */
+export function keywordVolumeCap(env, ownerEmail, accessMode = "") {
+  return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS);
 }
 
 /** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
@@ -257,7 +264,7 @@ export function parseGoogleAdsMetrics(payload) {
   return out;
 }
 
-async function fetchGoogleAds(env, market, keywords, fetcher) {
+async function googleAdsCaller(env, fetcher) {
   const token = await requestJson(fetcher, "https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -273,27 +280,36 @@ async function fetchGoogleAds(env, market, keywords, fetcher) {
     : GOOGLE_ADS_VERSION;
   const customer = String(env.GOOGLE_ADS_CUSTOMER_ID).replace(/\D/g, "");
   const login = String(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || "").replace(/\D/g, "");
+  return (method, body) =>
+    requestJson(fetcher, `https://googleads.googleapis.com/${version}/customers/${customer}:${method}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token.access_token}`,
+        "developer-token": env.GOOGLE_ADS_DEVELOPER_TOKEN,
+        ...(login ? { "login-customer-id": login } : {})
+      },
+      body: JSON.stringify(body)
+    });
+}
+
+/** @param {string} market */
+function googleAdsTargeting(market) {
+  return {
+    language: `languageConstants/${KEYWORD_MARKETS[market].googleLanguage}`,
+    geoTargetConstants: [`geoTargetConstants/${KEYWORD_MARKETS[market].googleGeo}`],
+    keywordPlanNetwork: "GOOGLE_SEARCH"
+  };
+}
+
+async function fetchGoogleAds(env, market, keywords, fetcher) {
+  const call = await googleAdsCaller(env, fetcher);
   const out = new Map();
   for (let index = 0; index < keywords.length; index += GOOGLE_ADS_BATCH) {
-    const payload = await requestJson(
-      fetcher,
-      `https://googleads.googleapis.com/${version}/customers/${customer}:generateKeywordHistoricalMetrics`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${token.access_token}`,
-          "developer-token": env.GOOGLE_ADS_DEVELOPER_TOKEN,
-          ...(login ? { "login-customer-id": login } : {})
-        },
-        body: JSON.stringify({
-          keywords: keywords.slice(index, index + GOOGLE_ADS_BATCH),
-          language: `languageConstants/${KEYWORD_MARKETS[market].googleLanguage}`,
-          geoTargetConstants: [`geoTargetConstants/${KEYWORD_MARKETS[market].googleGeo}`],
-          keywordPlanNetwork: "GOOGLE_SEARCH"
-        })
-      }
-    );
+    const payload = await call("generateKeywordHistoricalMetrics", {
+      keywords: keywords.slice(index, index + GOOGLE_ADS_BATCH),
+      ...googleAdsTargeting(market)
+    });
     for (const [key, months] of parseGoogleAdsMetrics(payload)) out.set(key, months);
   }
   return out;
@@ -430,6 +446,43 @@ export async function keywordVolumesForAudit(
     return {
       status: "skipped",
       warnings: [`Search volumes could not be read: ${cleanText(error?.message || "error", 200)}.`]
+    };
+  }
+}
+
+export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsoleRows, fetcher = vendorFetch }) {
+  if (!providerOn(env, "google_ads")) return null;
+  let host;
+  try {
+    host = hostKey(new URL(String(job?.target_url || "")).hostname);
+  } catch {
+    return null;
+  }
+  if (!host) return null;
+  const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
+  if (!KEYWORD_MARKETS[market].googleGeo) return null;
+  try {
+    const cap = await paidPlanCap(env, String(job.owner_email || ""), String(job.access_mode || ""), KEYWORD_IDEA_CAPS);
+    if (!cap) return null;
+    const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
+    const known = pickVolumeKeywords(rows, 1000);
+    const call = await googleAdsCaller(env, fetcher);
+    const payload = await call("generateKeywordIdeas", {
+      ...googleAdsTargeting(market),
+      includeAdultKeywords: false,
+      pageSize: Math.min(1000, cap * 5),
+      ...(known.length
+        ? { keywordAndUrlSeed: { url: String(job.target_url), keywords: known.slice(0, 10) } }
+        : { urlSeed: { url: String(job.target_url) } })
+    });
+    const ideas = parseKeywordIdeas(payload, known, cap);
+    return ideas.length
+      ? { status: "ready", market, source: "Google Keyword Planner", seeds: known.slice(0, 10), ideas }
+      : null;
+  } catch (error) {
+    return {
+      status: "skipped",
+      warnings: [`Keyword ideas could not be read: ${cleanText(error?.message || "error", 200)}.`]
     };
   }
 }

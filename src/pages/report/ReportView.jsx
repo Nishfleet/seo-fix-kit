@@ -35,6 +35,7 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
+const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
@@ -77,6 +78,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const localSeoAudit = report.localSeoAudit || null;
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit || null;
   const keywordVolumes = report.keywordVolumes || null;
+  const keywordIdeas = report.keywordIdeas || report.keyword_ideas || null;
   const linkProfile = report.linkProfile || report.link_profile || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
@@ -136,6 +138,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>
         <KeywordVolumePanel volumes={keywordVolumes} />
+      </Suspense>
+    ),
+    keywordIdeas?.status === "ready" && (
+      <Suspense key="ideas" fallback={null}>
+        <KeywordIdeasPanel ideas={keywordIdeas} />
       </Suspense>
     ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />
