@@ -1,18 +1,18 @@
 import { hostname } from "./url.js";
 
-function repairAccountSummaryFromItems(contexts = [], schedules = []) {
-  const monitoredReportIds = new Set((schedules || []).map((schedule) => schedule.lastReportId).filter(Boolean));
+function repairAccountSummaryFromItems(contexts, schedules) {
+  const monitoredReportIds = new Set(schedules.map((schedule) => schedule.lastReportId).filter(Boolean));
   const queueItems = [];
   const regressionItems = [];
 
   for (const context of latestContextPerUrl(contexts)) {
-    for (const item of context.items || []) {
-      if (!isActionableRepairItem(item)) continue;
-      queueItems.push(accountRepairItemResponse(item, context.response || {}));
+    for (const item of context.items) {
+      if (!item?.title || ["fixed", "ignored"].includes(item.status)) continue;
+      queueItems.push(accountRepairItemResponse(item, context.response));
     }
   }
   for (const context of contexts) {
-    const regression = monitorRegressionItem(context.report || {}, context.response || {}, monitoredReportIds);
+    const regression = monitorRegressionItem(context.report, context.response, monitoredReportIds);
     if (regression) regressionItems.push(regression);
   }
 
@@ -54,20 +54,19 @@ function repairAccountSummaryFromItems(contexts = [], schedules = []) {
   };
 }
 
-function accountRepairAwaitingApply(item = {}) {
+function accountRepairAwaitingApply(item) {
   if (item.rerunStatus !== "not_run") return false;
   if (["applied", "fixed", "ignored", "regressed"].includes(item.status)) return false;
   if (item.latestAction?.executionState === "applied") return false;
   return item.latestAction?.approvalState === "approved" || item.status === "approved";
 }
 
-function accountRepairNeedsRerun(item = {}) {
+function accountRepairNeedsRerun(item) {
   if (["fixed", "regressed"].includes(item.status) || item.rerunStatus !== "not_run") return false;
   return item.status === "applied" || item.latestAction?.executionState === "applied";
 }
 
-function accountRepairItemResponse(item = {}, report = {}) {
-  const nextAction = repairNextAction(item);
+function accountRepairItemResponse(item, report) {
   return {
     id: `${report.id}:${item.issueId}`,
     kind: "repair_queue",
@@ -84,11 +83,11 @@ function accountRepairItemResponse(item = {}, report = {}) {
     acceptance: item.acceptance,
     priority: Number(item.priority || 999),
     latestAction: item.latestAction,
-    ...nextAction
+    ...repairNextAction(item)
   };
 }
 
-function repairNextAction(item = {}) {
+function repairNextAction(item) {
   if (item.status === "regressed" || item.rerunStatus === "regressed") {
     return {
       rank: 0,
@@ -137,7 +136,7 @@ function repairNextAction(item = {}) {
   };
 }
 
-function monitorRegressionItem(report = {}, response = {}, monitoredReportIds = new Set()) {
+function monitorRegressionItem(report, response, monitoredReportIds) {
   const reportId = response.id || report.id || "";
   const delta = report.reportDelta || report.report_delta || null;
   if (!delta || !monitoredReportIds.has(reportId)) return null;
@@ -177,7 +176,7 @@ function monitorRegressionItem(report = {}, response = {}, monitoredReportIds = 
   };
 }
 
-function latestContextPerUrl(contexts = []) {
+function latestContextPerUrl(contexts) {
   const seen = new Set();
   return contexts.filter((context) => {
     const key = urlKey(context.response?.url || context.report?.url) || context.response?.id;
@@ -194,10 +193,6 @@ function urlKey(value) {
   } catch {
     return "";
   }
-}
-
-function isActionableRepairItem(item = {}) {
-  return item?.title && !["fixed", "ignored"].includes(item.status);
 }
 
 function severityRank(severity) {

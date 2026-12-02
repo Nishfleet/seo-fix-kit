@@ -47,7 +47,7 @@ const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
-export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage = "" }) {
+export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
   const issues = useMemo(() => {
     const open = (report.findings || []).filter((finding) => finding.severity !== "good");
     if ((report.searchPerformance || report.search_performance)?.status !== "ready") return open;
@@ -98,19 +98,10 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
         .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
         .slice(0, 3)
         .map((finding) => ({ title: finding.title, workType: finding.severity, estimatedEffort: finding.pageLabel }));
-  const scannedAt = report.scannedAt
-    ? new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short"
-      }).format(new Date(report.scannedAt))
-    : "just now";
-  const expiresAt = report.retention?.expiresAt
-    ? new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short"
-      }).format(new Date(report.retention.expiresAt))
-    : "";
-  const hasPriorityFixes = topFixes.length > 0;
+  const formatStamp = (value) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const scannedAt = report.scannedAt ? formatStamp(report.scannedAt) : "just now";
+  const expiresAt = report.retention?.expiresAt ? formatStamp(report.retention.expiresAt) : "";
   const tabsRef = useRef(null);
   const insightPanels = [
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
@@ -187,11 +178,9 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
             {report.storageNote && <span>{report.storageNote}</span>}
           </p>
           <div className="report-header-actions">
-            {onRerun && (
-              <button className="app-button" disabled={rerunStatus === "loading"} onClick={onRerun} type="button">
-                {rerunStatus === "loading" ? "Checking…" : "Check again"}
-              </button>
-            )}
+            <button className="app-button" disabled={rerunStatus === "loading"} onClick={onRerun} type="button">
+              {rerunStatus === "loading" ? "Checking…" : "Check again"}
+            </button>
             <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
             <a className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
@@ -235,7 +224,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
       {reportDelta?.status === "ready" && (
         <ChangeSinceLastCheck
           delta={reportDelta}
-          score={Number(report.score)}
+          score={score}
           onDetails={() => tabsRef.current?.("insights")}
           onShare={() => tabsRef.current?.("share")}
         />
@@ -362,16 +351,16 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
               </section>
 
               <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
-                <FixQuotePanel report={report} hasPriorityFixes={hasPriorityFixes} />
+                <FixQuotePanel report={report} hasPriorityFixes={topFixes.length > 0} />
               </section>
             </div>
 
             <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair")}>
-              {(report.repairProposals || []).length > 0 &&
+              {report.repairProposals?.length > 0 &&
                 (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
                   <RepairProposalPanel
-                    initialProposals={report.repairProposals || []}
-                    repairSprint={report.repairSprint || null}
+                    initialProposals={report.repairProposals}
+                    repairSprint={report.repairSprint}
                     reportId={report.id}
                   />
                 )}
@@ -426,9 +415,9 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
                   <p className="quiet-note">None on the pages checked.</p>
                 )}
               </section>
-              {(report.pages || []).length > 0 && (
+              {report.pages?.length > 0 && (
                 <section className="proof-grid" aria-label="Page evidence">
-                  {(report.pages || []).map((page) => (
+                  {report.pages.map((page) => (
                     <PageProof key={page.url} page={page} />
                   ))}
                 </section>
@@ -539,7 +528,6 @@ function ReportTabs({ tabs, children, selectRef }) {
   }
 
   useEffect(() => {
-    if (!selectRef) return;
     selectRef.current = (key) => {
       if (!keys.includes(key)) return;
       select(key);

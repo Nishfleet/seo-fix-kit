@@ -6,7 +6,6 @@ import {
 import { buildRepairProofReceipt } from "../../shared/repair-proof-receipt.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { requireRepairTables } from "../lib/repair-tables.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { isSafeUuid, parseJson } from "../lib/text.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
@@ -31,8 +30,6 @@ async function getRepairQueue(request, env) {
 async function saveRepairQueue(request, env) {
   const context = await repairContext(request, env, "/repair-queue");
   if (!context.ok) return context.response;
-  const repairTables = await requireRepairTables(context.env);
-  if (!repairTables.ok) return repairTables.response;
   const parsed = await parseJsonBody(request, RepairQueuePatchBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
@@ -46,8 +43,6 @@ async function saveRepairQueue(request, env) {
 async function createRepairAction(request, env, ctx = null) {
   const context = await repairContext(request, env, "/repair-actions", ctx);
   if (!context.ok) return context.response;
-  const repairTables = await requireRepairTables(context.env);
-  if (!repairTables.ok) return repairTables.response;
   const parsed = await parseJsonBody(request, RepairActionCreateBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
@@ -75,8 +70,6 @@ async function updateRepairAction(request, env, ctx = null) {
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const context = await repairContext(request, env, `/repair-actions/${actionId}`, ctx);
   if (!context.ok) return context.response;
-  const repairTables = await requireRepairTables(context.env);
-  if (!repairTables.ok) return repairTables.response;
   const parsed = await parseJsonBody(request, RepairActionPatchBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
@@ -111,8 +104,6 @@ async function getRepairActionImplementationPack(request, env, ctx = null) {
   if (!reportId || !isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const context = await repairContextForReportId(request, env, reportId, ctx);
   if (!context.ok) return context.response;
-  const repairTables = await requireRepairTables(context.env);
-  if (!repairTables.ok) return repairTables.response;
 
   const action = await context.env.WAITLIST_DB.prepare(
     `SELECT *
@@ -149,8 +140,6 @@ async function getRepairActionProofReceipt(request, env, ctx = null) {
   if (!reportId || !isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const context = await repairContextForReportId(request, env, reportId, ctx);
   if (!context.ok) return context.response;
-  const repairTables = await requireRepairTables(context.env);
-  if (!repairTables.ok) return repairTables.response;
 
   const action = await context.env.WAITLIST_DB.prepare(
     `SELECT *
@@ -220,13 +209,12 @@ async function repairContextForReportId(request, env, reportId, ctx = null) {
 }
 
 async function repairQueueResponse(env, access, reportId, report) {
-  const { items, unavailable } = await ensureRepairQueueRows(env, access, reportId, report);
+  const items = await ensureRepairQueueRows(env, access, reportId, report);
   return {
     ok: true,
     reportId,
     items,
     counts: queueCounts(items),
-    unavailable: Boolean(unavailable),
     updatedAt: new Date().toISOString()
   };
 }

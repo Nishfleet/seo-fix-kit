@@ -32,35 +32,20 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned }) {
       </div>
       {fixRequest && (
         <dl>
-          {fixRequest.paidAt && (
-            <div>
-              <dt>Paid</dt>
-              <dd>{formatDate(fixRequest.paidAt)}</dd>
-            </div>
-          )}
-          {fixRequest.inProgressAt && (
-            <div>
-              <dt>Started</dt>
-              <dd>{formatDate(fixRequest.inProgressAt)}</dd>
-            </div>
-          )}
-          {fixRequest.deliveredAt && (
-            <div>
-              <dt>Delivered</dt>
-              <dd>{formatDate(fixRequest.deliveredAt)}</dd>
-            </div>
-          )}
-          {fixRequest.dueAt && (
-            <div>
-              <dt>Expected by</dt>
-              <dd>{formatDate(fixRequest.dueAt)}</dd>
-            </div>
-          )}
-          {fixRequest.nextUpdateAt && (
-            <div>
-              <dt>Next update</dt>
-              <dd>{formatDate(fixRequest.nextUpdateAt)}</dd>
-            </div>
+          {[
+            ["Paid", fixRequest.paidAt],
+            ["Started", fixRequest.inProgressAt],
+            ["Delivered", fixRequest.deliveredAt],
+            ["Expected by", fixRequest.dueAt],
+            ["Next update", fixRequest.nextUpdateAt]
+          ].map(
+            ([label, date]) =>
+              date && (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{formatDate(date)}</dd>
+                </div>
+              )
           )}
           {fixRequest.customerNote && (
             <div>
@@ -98,7 +83,7 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned }) {
   );
 }
 
-export function RepairProposalPanel({ reportId, initialProposals = [], repairSprint = null }) {
+export function RepairProposalPanel({ reportId, initialProposals, repairSprint }) {
   const [updatedById, setUpdatedById] = useState({});
   const queryClient = useQueryClient();
   const proposals = initialProposals.map((proposal) => updatedById[proposal.id] || proposal);
@@ -153,14 +138,12 @@ export function RepairProposalPanel({ reportId, initialProposals = [], repairSpr
   const executableProposals = proposals.filter((proposal) => proposal.executionMode !== "unsupported");
   const executableCount = executableProposals.length;
   const approvedCount = executableProposals.filter((proposal) => proposal.approvalStatus === "approved").length;
-  const currentRepairSprint = repairSprint
-    ? {
-        ...repairSprint,
-        ...repairSprintEligibilityFromProposals(proposals, repairSprint.hasPaidRequest ? { status: "paid" } : null, {
-          checkoutReady: Boolean(repairSprint.checkoutReady || repairSprint.checkoutLive)
-        })
-      }
-    : null;
+  const currentRepairSprint = {
+    ...repairSprint,
+    ...repairSprintEligibilityFromProposals(proposals, repairSprint.hasPaidRequest ? { status: "paid" } : null, {
+      checkoutReady: Boolean(repairSprint.checkoutReady || repairSprint.checkoutLive)
+    })
+  };
 
   return (
     <section className="repair-proposal-panel">
@@ -175,25 +158,23 @@ export function RepairProposalPanel({ reportId, initialProposals = [], repairSpr
           <span>{proposals.length} total</span>
         </div>
       </div>
-      {currentRepairSprint && (
-        <div className={`repair-sprint-strip ${currentRepairSprint.status}`}>
-          <div>
-            <span className="status-pill">Repair Sprint</span>
-            {currentRepairSprint.checkoutLive && <strong>Price shown at checkout</strong>}
-          </div>
-          <p>{currentRepairSprint.message}</p>
-          {currentRepairSprint.checkoutLive && (
-            <button
-              className="action-link paid-action"
-              disabled={sprintCheckoutStatus === "submitting"}
-              onClick={startRepairSprintCheckout}
-              type="button"
-            >
-              {sprintCheckoutStatus === "submitting" ? "Opening checkout…" : "Start Repair Sprint"}
-            </button>
-          )}
+      <div className={`repair-sprint-strip ${currentRepairSprint.status}`}>
+        <div>
+          <span className="status-pill">Repair Sprint</span>
+          {currentRepairSprint.checkoutLive && <strong>Price shown at checkout</strong>}
         </div>
-      )}
+        <p>{currentRepairSprint.message}</p>
+        {currentRepairSprint.checkoutLive && (
+          <button
+            className="action-link paid-action"
+            disabled={sprintCheckoutStatus === "submitting"}
+            onClick={startRepairSprintCheckout}
+            type="button"
+          >
+            {sprintCheckoutStatus === "submitting" ? "Opening checkout…" : "Start Repair Sprint"}
+          </button>
+        )}
+      </div>
       <StatusMessage tone={messageIsError ? "error" : "success"}>{message}</StatusMessage>
       <div className="repair-proposal-list">
         {proposals.map((proposal) => (

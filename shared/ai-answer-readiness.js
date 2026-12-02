@@ -565,10 +565,10 @@ function hostLabel(url = "") {
   }
 }
 
-function topQueriesByPage(rows = [], limit = 10) {
+function topQueriesByPage(rows, limit) {
   /** @type {Map<string, { query: string, impressions: number, clicks: number }[]>} */
   const byPage = new Map();
-  for (const row of rows || []) {
+  for (const row of rows) {
     const key = normalizePageKey(row.pageUrl || row.page_url || row.page || row.url || "");
     const query = cleanText(row.query || row.keyword || "", 200);
     if (!key || !query) continue;
@@ -587,7 +587,7 @@ function topQueriesByPage(rows = [], limit = 10) {
   return byPage;
 }
 
-function aiReadinessRepairOpportunities(checks = {}, trafficIndex = emptyTrafficIndex()) {
+function aiReadinessRepairOpportunities(checks, trafficIndex) {
   const items = [];
   const add = (item) => {
     const affectedPages = sortPagesByTraffic(item.affectedPages || [], trafficIndex);
@@ -607,14 +607,12 @@ function aiReadinessRepairOpportunities(checks = {}, trafficIndex = emptyTraffic
 
   if (checks.contentDepth?.lowContentPages?.length) {
     const pages = checks.contentDepth.lowContentPages;
-    const lead = sortPagesByTraffic(pages, trafficIndex)[0] || pages[0];
+    const lead = sortPagesByTraffic(pages, trafficIndex)[0];
     add({
       issueId: "ai-answer-readiness-content-depth",
       severity: "warning",
       title: "AI Answer Readiness: rendered pages lack extractable detail",
       affectedPages: pages,
-      pageUrl: lead.url,
-      pageLabel: lead.label,
       proof: `${pages.length} rendered ${pages.length === 1 ? "page has" : "pages have"} fewer than 250 words, led by ${lead.label} with ${lead.wordCount} words.`,
       why: "AI tools and search engines can only quote what the page says. Pages this short give them little to work with. This is a rule of thumb, not a ranking rule.",
       fix: "Add visible text that explains what the page offers, who it's for, answers to common questions (FAQs) and what to do next. Structured data and meta tags can't replace it.",
@@ -1027,7 +1025,7 @@ function repairToFinding(item = {}, index = 0) {
   };
 }
 
-function aiReadinessSummary(pages = [], checks = {}, repairs = [], trafficIndex = emptyTrafficIndex()) {
+function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
   const penalty =
     (checks.contentDepth?.lowContentPages?.length ? 28 : 0) +
     (checks.structuredData?.status === "needs_review" ? 16 : 0) +
@@ -1074,39 +1072,35 @@ function aiReadinessSummary(pages = [], checks = {}, repairs = [], trafficIndex 
   };
 }
 
-function hasHelpfulSchema(page = {}) {
-  return (page.schemaTypes || []).some((type) => HELPFUL_SCHEMA_TYPES.has(type));
+function hasHelpfulSchema(page) {
+  return page.schemaTypes.some((type) => HELPFUL_SCHEMA_TYPES.has(type));
 }
 
-function hasQuestionStructure(page = {}) {
-  if ((page.schemaTypes || []).some((type) => ["faqpage", "howto"].includes(type))) return true;
-  const headingText = (page.headings || []).map((heading) => heading.text || "").filter(Boolean);
+function hasQuestionStructure(page) {
+  if (page.schemaTypes.some((type) => ["faqpage", "howto"].includes(type))) return true;
+  const headingText = page.headings.map((heading) => heading.text || "").filter(Boolean);
   if (headingText.some((text) => QUESTION_PATTERNS.some((pattern) => pattern.test(text)))) return true;
   const combined = `${page.title} ${page.description} ${page.bodyText}`;
   return QUESTION_PATTERNS.some((pattern) => pattern.test(combined));
 }
 
-function isIndexable(page = {}) {
-  const status = Number(page.status || 0);
-  if (page.ok === false) return false;
-  if (status && (status < 200 || status >= 300)) return false;
-  return !String(page.robots || "")
-    .toLowerCase()
-    .includes("noindex");
+function isIndexable(page) {
+  if (!page.ok || (page.status && (page.status < 200 || page.status >= 300))) return false;
+  return !String(page.robots).toLowerCase().includes("noindex");
 }
 
-function pageSummary(page = {}) {
+function pageSummary(page) {
   return {
-    url: page.pageUrl || page.url || "",
-    label: page.pageLabel || safePathLabel(page.pageUrl || page.url || ""),
-    title: page.title || "",
+    url: page.pageUrl,
+    label: page.pageLabel,
+    title: page.title,
     wordCount: page.wordCount || 0,
-    schemaTypes: page.schemaTypes || []
+    schemaTypes: page.schemaTypes
   };
 }
 
-function normalizeSchemaTypes(types = []) {
-  return (types || [])
+function normalizeSchemaTypes(types) {
+  return types
     .flatMap((type) => String(type || "").split(","))
     .map((type) => type.trim().toLowerCase())
     .filter(Boolean);
@@ -1119,7 +1113,9 @@ function normalizeDiscoveryFile(file = {}) {
     url: cleanText(file.url || "", 600),
     contentType: cleanText(file.contentType || file.content_type || "", 120),
     contentLength: Number(
-      file.contentLength || file.content_length || byteLength(file.body || file.bodySample || file.body_sample || "")
+      file.contentLength ||
+        file.content_length ||
+        new TextEncoder().encode(file.body || file.bodySample || file.body_sample || "").length
     ),
     bodySample: cleanText(file.bodySample || file.body_sample || file.body || "", 500),
     error: cleanText(file.error || "", 300)
@@ -1135,18 +1131,10 @@ function safePathLabel(value = "") {
   }
 }
 
-function byteLength(value = "") {
-  return new TextEncoder().encode(String(value || "")).length;
-}
-
-function emptyTrafficIndex() {
-  return { rowCount: 0, byUrl: new Map() };
-}
-
-function buildTrafficIndex(rows = []) {
+function buildTrafficIndex(rows) {
   const byUrl = new Map();
   let rowCount = 0;
-  for (const row of rows || []) {
+  for (const row of rows) {
     const pageUrl = row.pageUrl || row.page_url || row.page || row.url || row.landingPage || row.landing_page || "";
     const key = normalizePageKey(pageUrl);
     if (!key) continue;
@@ -1162,16 +1150,14 @@ function buildTrafficIndex(rows = []) {
   return { rowCount, byUrl };
 }
 
-function pageTraffic(page = {}, trafficIndex = emptyTrafficIndex()) {
-  const key = normalizePageKey(page.url || page.pageUrl || "");
-  if (!key) return { clicks: 0, impressions: 0, rows: 0 };
-  return trafficIndex.byUrl.get(key) || { clicks: 0, impressions: 0, rows: 0 };
+function pageTraffic(page, trafficIndex) {
+  return trafficIndex.byUrl.get(normalizePageKey(page.url || page.pageUrl || "")) || { clicks: 0, impressions: 0 };
 }
 
-function sumPageTraffic(pages = [], trafficIndex = emptyTrafficIndex()) {
+function sumPageTraffic(pages, trafficIndex) {
   const seen = new Set();
   const total = { clicks: 0, impressions: 0, rows: 0 };
-  for (const page of pages || []) {
+  for (const page of pages) {
     const key = normalizePageKey(page.url || page.pageUrl || "");
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -1184,20 +1170,18 @@ function sumPageTraffic(pages = [], trafficIndex = emptyTrafficIndex()) {
   return total;
 }
 
-function sortPagesByTraffic(pages = [], trafficIndex = emptyTrafficIndex()) {
-  return [...(pages || [])].sort((left, right) => {
+function sortPagesByTraffic(pages, trafficIndex) {
+  return [...pages].sort((left, right) => {
     const a = pageTraffic(left, trafficIndex);
     const b = pageTraffic(right, trafficIndex);
-    if (b.clicks !== a.clicks) return b.clicks - a.clicks;
-    if (b.impressions !== a.impressions) return b.impressions - a.impressions;
-    return 0;
+    return b.clicks - a.clicks || b.impressions - a.impressions;
   });
 }
 
-function uniquePages(pages = []) {
+function uniquePages(pages) {
   const seen = new Set();
   const unique = [];
-  for (const page of pages || []) {
+  for (const page of pages) {
     const key = normalizePageKey(page.url || page.pageUrl || "") || `${page.label || ""}|${unique.length}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1206,23 +1190,24 @@ function uniquePages(pages = []) {
   return unique;
 }
 
-function prioritizeReadinessRepairs(items = [], trafficIndex = emptyTrafficIndex()) {
+function prioritizeReadinessRepairs(items, trafficIndex) {
   const trafficRanked = Boolean(trafficIndex.rowCount);
-  const scored = items.map((item, index) => ({
-    item,
-    index,
-    traffic: sumPageTraffic(item.affectedPages || [], trafficIndex)
-  }));
+  const scored = items.map((item) => ({ item, traffic: sumPageTraffic(item.affectedPages, trafficIndex) }));
   if (trafficRanked) {
-    scored.sort((left, right) => {
-      if (right.traffic.clicks !== left.traffic.clicks) return right.traffic.clicks - left.traffic.clicks;
-      if (right.traffic.impressions !== left.traffic.impressions)
-        return right.traffic.impressions - left.traffic.impressions;
-      return left.index - right.index;
-    });
+    scored.sort(
+      (left, right) =>
+        right.traffic.clicks - left.traffic.clicks || right.traffic.impressions - left.traffic.impressions
+    );
   }
   return scored.map((entry, index) => {
-    const proof = trafficRanked ? trafficProofSuffix(entry.traffic) : "";
+    const { clicks, impressions } = entry.traffic;
+    let proof = "";
+    if (trafficRanked) {
+      proof =
+        clicks || impressions
+          ? `Imported Search Console rows show ${formatCount(clicks)} clicks and ${formatCount(impressions)} impressions on the affected pages.`
+          : "No imported Search Console rows matched these pages.";
+    }
     return {
       ...entry.item,
       priority: index + 1,
@@ -1232,15 +1217,6 @@ function prioritizeReadinessRepairs(items = [], trafficIndex = emptyTrafficIndex
       proof: proof ? `${entry.item.proof} ${proof}` : entry.item.proof
     };
   });
-}
-
-function trafficProofSuffix(traffic = {}) {
-  const clicks = Number(traffic.clicks || 0);
-  const impressions = Number(traffic.impressions || 0);
-  if (clicks || impressions) {
-    return `Imported Search Console rows show ${formatCount(clicks)} clicks and ${formatCount(impressions)} impressions on the affected pages.`;
-  }
-  return "No imported Search Console rows matched these pages.";
 }
 
 function normalizePageKey(value = "") {
@@ -1267,12 +1243,11 @@ function normalizePageKey(value = "") {
 
 function positiveMetric(value) {
   const number = Number(value);
-  if (!Number.isFinite(number) || number < 0) return 0;
-  return number;
+  return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
 function formatCount(value) {
-  return Math.round(positiveMetric(value)).toLocaleString("en-US");
+  return Math.round(value).toLocaleString("en-US");
 }
 
 export function fanOutSeeds(report = {}, limit = FAN_OUT_LIMITS.pages) {

@@ -87,21 +87,16 @@ function cleanAccessMode(input) {
   const mode = String(input || "")
     .trim()
     .toLowerCase();
-  if (mode === "invite" || mode === "self-serve" || mode === "founder-override") return mode;
-  if (mode === "api") return "api";
-  return "invite";
+  return ["invite", "self-serve", "founder-override", "api"].includes(mode) ? mode : "invite";
 }
 
 function randomHex(length) {
-  const bytes = new Uint8Array(length);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return [...crypto.getRandomValues(new Uint8Array(length))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function clampScheduleInterval(value) {
   const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return 7;
-  if (parsed <= 7) return 7;
+  if (!Number.isFinite(parsed) || parsed <= 7) return 7;
   if (parsed <= 14) return 14;
   return 30;
 }
@@ -139,20 +134,14 @@ function hourWindow(now) {
   const resetAt = new Date(now);
   resetAt.setUTCMinutes(0, 0, 0);
   resetAt.setUTCHours(resetAt.getUTCHours() + 1);
-  return {
-    key: now.toISOString().slice(0, 13),
-    resetAt
-  };
+  return { key: now.toISOString().slice(0, 13), resetAt };
 }
 
 function dayWindow(now) {
   const resetAt = new Date(now);
   resetAt.setUTCHours(0, 0, 0, 0);
   resetAt.setUTCDate(resetAt.getUTCDate() + 1);
-  return {
-    key: now.toISOString().slice(0, 10),
-    resetAt
-  };
+  return { key: now.toISOString().slice(0, 10), resetAt };
 }
 
 function isoSecondsFromNow(seconds) {

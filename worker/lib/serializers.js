@@ -105,9 +105,8 @@ function apiAuditStatus(status = "") {
   return status || "queued";
 }
 
-function apiIssueResponse(finding = {}, repairQueueItem = null, options = {}) {
-  const repairQueue = repairQueueItem ? apiRepairQueueStatusResponse(repairQueueItem) : null;
-  if (repairQueue) repairQueue.unavailable = Boolean(options.repairQueueUnavailable);
+function apiIssueResponse(finding = {}, repairQueueItem = null) {
+  const repairQueue = repairQueueItem ? { ...apiRepairQueueStatusResponse(repairQueueItem), unavailable: false } : null;
   return {
     id: finding.id || "",
     severity: finding.severity || "notice",
@@ -126,13 +125,10 @@ function apiIssueResponse(finding = {}, repairQueueItem = null, options = {}) {
 
 function apiReportResponse(report = {}, options = {}) {
   const repairQueueItems = Array.isArray(options.repairQueueItems) ? options.repairQueueItems : [];
-  const repairQueueUnavailable = Boolean(options.repairQueueUnavailable);
   const queueByIssue = new Map(repairQueueItems.map((item) => [item.issueId, item]));
   const repairQueue = repairQueueItems.length
-    ? { ...apiRepairQueueSummary(repairQueueItems), unavailable: repairQueueUnavailable }
-    : repairQueueUnavailable
-      ? { ...apiRepairQueueSummary([]), unavailable: true }
-      : null;
+    ? { ...apiRepairQueueSummary(repairQueueItems), unavailable: false }
+    : null;
   return {
     id: report.id || "",
     url: report.url || "",
@@ -159,11 +155,7 @@ function apiReportResponse(report = {}, options = {}) {
     growth_opportunities: report.growthOpportunities || null,
     geo_readiness: report.geoReadiness || null,
     custom_extraction: report.customExtraction || null,
-    findings: (report.findings || []).map((finding) =>
-      apiIssueResponse(finding, queueByIssue.get(finding.id), {
-        repairQueueUnavailable
-      })
-    ),
+    findings: (report.findings || []).map((finding) => apiIssueResponse(finding, queueByIssue.get(finding.id))),
     repair_queue: repairQueue,
     repair_plan: report.repairPlan || [],
     repair_brief: report.repairBrief || "",

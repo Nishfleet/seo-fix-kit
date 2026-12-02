@@ -216,7 +216,7 @@ export function buildStatusNotificationEmail({
     ? `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.final_report_id)}`
     : "";
   const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
-  const customerNote = String(fixRequest.customer_note || "" || "")
+  const customerNote = String(fixRequest.customer_note || "")
     .replace(/\s+/g, " ")
     .trim();
   const subject =

@@ -75,7 +75,6 @@ export function BacklinkAuditPanel({ audit }) {
   const summary = audit.summary || {};
   const rows = audit.rows || [];
   const repairs = audit.repairOpportunities || [];
-  const highestPriority = repairs[0];
   const fromBing = audit.source === "bing-webmaster";
 
   return (
@@ -106,16 +105,7 @@ export function BacklinkAuditPanel({ audit }) {
         <Metric label="Broken" value={summary.brokenTargets || 0} />
       </div>
 
-      {highestPriority && (
-        <article className="backlink-priority">
-          <span>{highestPriority.severity}</span>
-          <strong>{highestPriority.title}</strong>
-          <p>{highestPriority.proof}</p>
-          <small>
-            {highestPriority.estimatedEffort || "30-90 min"} · {highestPriority.workType || "review"}
-          </small>
-        </article>
-      )}
+      <PriorityRepair className="backlink-priority" repair={repairs[0]} workType="review" />
 
       <div className="backlink-grid">
         {rows.slice(0, 6).map((row) => (
@@ -141,7 +131,6 @@ export function LocalSeoAuditPanel({ audit }) {
   const repairs = audit.repairOpportunities || [];
   const citations = audit.citationRows || [];
   const keywords = audit.keywordChecks || [];
-  const highestPriority = repairs[0];
 
   return (
     <section className="local-seo-panel">
@@ -166,16 +155,7 @@ export function LocalSeoAuditPanel({ audit }) {
         <Metric label="Keywords" value={`${summary.localKeywordsCovered || 0}/${summary.localKeywordsChecked || 0}`} />
       </div>
 
-      {highestPriority && (
-        <article className="local-seo-priority">
-          <span>{highestPriority.severity}</span>
-          <strong>{highestPriority.title}</strong>
-          <p>{highestPriority.proof}</p>
-          <small>
-            {highestPriority.estimatedEffort || "30-90 min"} · {highestPriority.workType || "review"}
-          </small>
-        </article>
-      )}
+      <PriorityRepair className="local-seo-priority" repair={repairs[0]} workType="review" />
 
       <div className="local-seo-grid">
         {citations.slice(0, 4).map((row) => (
@@ -211,7 +191,6 @@ export function KeywordRankAuditPanel({ audit }) {
   const summary = audit.summary || {};
   const checks = audit.checks || {};
   const repairs = audit.repairOpportunities || [];
-  const highestPriority = repairs[0];
   const live = (audit.rows || []).some((row) => row.source === "search-console-api");
 
   return (
@@ -239,16 +218,7 @@ export function KeywordRankAuditPanel({ audit }) {
         <Metric label="Avg position" value={formatPosition(summary.averagePosition || 0)} />
       </div>
 
-      {highestPriority && (
-        <article className="keyword-rank-priority">
-          <span>{highestPriority.severity}</span>
-          <strong>{highestPriority.title}</strong>
-          <p>{highestPriority.proof}</p>
-          <small>
-            {highestPriority.estimatedEffort || "30-90 min"} · {highestPriority.workType || "content"}
-          </small>
-        </article>
-      )}
+      <PriorityRepair className="keyword-rank-priority" repair={repairs[0]} workType="content" />
 
       <div className="keyword-rank-grid">
         {(checks.lowCtrRows || []).slice(0, 3).map((row) => (
@@ -310,6 +280,20 @@ export function KeywordRankAuditPanel({ audit }) {
   );
 }
 
+function PriorityRepair({ className, repair, workType }) {
+  if (!repair) return null;
+  return (
+    <article className={className}>
+      <span>{repair.severity}</span>
+      <strong>{repair.title}</strong>
+      <p>{repair.proof}</p>
+      <small>
+        {repair.estimatedEffort || "30-90 min"} · {repair.workType || workType}
+      </small>
+    </article>
+  );
+}
+
 export function KeywordRankRow({ label, title, detail, proof, tone = "is-lost" }) {
   return (
     <article className={`keyword-rank-row ${tone}`}>
@@ -327,7 +311,6 @@ export function PlatformSeoAuditPanel({ audit }) {
   const summary = audit.summary || {};
   const repairs = audit.repairOpportunities || [];
   const checks = audit.checks || {};
-  const highestPriority = repairs[0];
   const platformNames = summary.detectedPlatformNames?.length ? summary.detectedPlatformNames.join(", ") : "Platform";
 
   return (
@@ -347,16 +330,7 @@ export function PlatformSeoAuditPanel({ audit }) {
         <Metric label="Fixes" value={summary.repairOpportunityCount || repairs.length} />
       </div>
 
-      {highestPriority && (
-        <article className="platform-seo-priority">
-          <span>{highestPriority.severity}</span>
-          <strong>{highestPriority.title}</strong>
-          <p>{highestPriority.proof}</p>
-          <small>
-            {highestPriority.estimatedEffort || "30-90 min"} · {highestPriority.workType || "technical"}
-          </small>
-        </article>
-      )}
+      <PriorityRepair className="platform-seo-priority" repair={repairs[0]} workType="technical" />
 
       <div className="platform-seo-grid">
         {(audit.detectedPlatforms || []).slice(0, 4).map((platform) => (
@@ -471,8 +445,7 @@ function safePath(url) {
   }
 }
 
-export function SearchOpportunitiesPanel({ opportunities }) {
-  const report = opportunities;
+export function SearchOpportunitiesPanel({ opportunities: report }) {
   const index = report.index || { inspected: 0, notIndexed: [] };
   const missed = (report.ctrLeaks || []).reduce((sum, leak) => sum + (leak.missedClicks || 0), 0);
   return (

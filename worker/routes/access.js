@@ -510,7 +510,7 @@ async function listSiteClaims(request, env) {
 
   return jsonNoStore({
     ok: true,
-    sites: (rows.results || []).map(siteClaimResponse)
+    sites: rows.results.map(siteClaimResponse)
   });
 }
 

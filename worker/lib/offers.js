@@ -28,7 +28,7 @@ async function offerEntitlementsForOwner(env, ownerEmail) {
     )
       .bind(ownerEmail)
       .all();
-    return /** @type {OfferEntitlementRow[]} */ (rows.results || []);
+    return /** @type {OfferEntitlementRow[]} */ (rows.results);
   } catch {
     return [];
   }

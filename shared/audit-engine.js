@@ -65,7 +65,7 @@ const DOCS = {
 };
 const MAX_HTML_BYTES = 1_000_000;
 const SITEMAP_PROBE_LIMIT = 10;
-const blockedRow = ({ agent, product, purpose = "search", rule = "" }) => ({ agent, product, purpose, rule });
+
 const PAGESPEED_EXTRA_PAGES = 2;
 const RESOURCE_LIMITS = {
   linksPerPage: 50,
@@ -263,6 +263,13 @@ export function createAuditEngine({
     ]);
     report.crawlInventory = crawlInventory;
     const sitemapUrls = (report.crawlInventory.urls || []).map((item) => item.url);
+    const adopt = (key, result) => {
+      if (result.status !== "ready") return false;
+      report[key] = result;
+      repairPlan = mergeRepairPlans(repairPlan, result.repairOpportunities);
+      report.repairPlan = repairPlan;
+      return true;
+    };
     delete report.crawlInventory.urls;
 
     const siteProbes =
@@ -294,18 +301,8 @@ export function createAuditEngine({
     const renderedCrawlScale = buildRenderedCrawlScalePlan(report, report.crawlInventory, {
       renderedCrawlTarget: options.renderedCrawlTarget || options.crawlScaleTarget
     });
-    if (renderedCrawlScale.status === "ready") {
-      report.renderedCrawlScale = renderedCrawlScale;
-      repairPlan = mergeRepairPlans(repairPlan, renderedCrawlScale.repairOpportunities);
-      report.repairPlan = repairPlan;
-    }
-
-    const crawlIntelligence = buildCrawlIntelligence(report, report.crawlInventory);
-    if (crawlIntelligence.status === "ready") {
-      report.crawlIntelligence = crawlIntelligence;
-      repairPlan = mergeRepairPlans(repairPlan, crawlIntelligence.repairOpportunities);
-      report.repairPlan = repairPlan;
-    }
+    adopt("renderedCrawlScale", renderedCrawlScale);
+    adopt("crawlIntelligence", buildCrawlIntelligence(report, report.crawlInventory));
 
     const competitorReports = await competitorsPending;
     await browserReleased;
@@ -316,17 +313,8 @@ export function createAuditEngine({
       report.warnings.push(...competitorReports.warnings);
     }
 
-    if (backlinkAudit.status === "ready") {
-      report.backlinkAudit = backlinkAudit;
-      repairPlan = mergeRepairPlans(repairPlan, backlinkAudit.repairOpportunities);
-      report.repairPlan = repairPlan;
-    }
-
-    if (localSeoAudit.status === "ready") {
-      report.localSeoAudit = localSeoAudit;
-      repairPlan = mergeRepairPlans(repairPlan, localSeoAudit.repairOpportunities);
-      report.repairPlan = repairPlan;
-    }
+    adopt("backlinkAudit", backlinkAudit);
+    adopt("localSeoAudit", localSeoAudit);
 
     if (options.keywordVolumes?.status === "ready") report.keywordVolumes = options.keywordVolumes;
     if (options.keywordIdeas?.status === "ready") report.keywordIdeas = options.keywordIdeas;
@@ -342,37 +330,18 @@ export function createAuditEngine({
           ? ["lowCtr", "pageTwo", "cannibalization"]
           : []
     });
-    if (keywordRankAudit.status === "ready") {
-      report.keywordRankAudit = keywordRankAudit;
-      repairPlan = mergeRepairPlans(repairPlan, keywordRankAudit.repairOpportunities);
-      report.repairPlan = repairPlan;
-    }
-
-    const platformSeoAudit = buildPlatformSeoAudit(report);
-    if (platformSeoAudit.status === "ready") {
-      report.platformSeoAudit = platformSeoAudit;
-      repairPlan = mergeRepairPlans(repairPlan, platformSeoAudit.repairOpportunities);
-      report.repairPlan = repairPlan;
-    }
+    adopt("keywordRankAudit", keywordRankAudit);
+    adopt("platformSeoAudit", buildPlatformSeoAudit(report));
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
       llmsTxt: report.llmsTxt,
       keywordRows: options.keywordRows || options.keywordRankRows || report.keywordRankAudit?.rows || []
     });
-    if (aiAnswerReadiness.status === "ready") {
-      report.aiAnswerReadiness = aiAnswerReadiness;
-      if (aiAnswerReadiness.findings?.length) {
-        findings = [...findings, ...aiAnswerReadiness.findings];
-        score = scoreFindings(findings);
-        pageSummaries = buildPageSummaries(pages, findings, startUrl);
-        summary = summarize(findings, pages, maxPages);
-        report.findings = findings;
-        report.score = score;
-        report.pageSummaries = pageSummaries;
-        report.summary = summary;
-      }
-      repairPlan = mergeRepairPlans(repairPlan, aiAnswerReadiness.repairOpportunities);
-      report.repairPlan = repairPlan;
+    if (adopt("aiAnswerReadiness", aiAnswerReadiness) && aiAnswerReadiness.findings?.length) {
+      findings = [...findings, ...aiAnswerReadiness.findings];
+      score = scoreFindings(findings);
+      summary = summarize(findings, pages, maxPages);
+      Object.assign(report, { findings, score, pageSummaries: buildPageSummaries(pages, findings, startUrl), summary });
     }
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
@@ -386,16 +355,8 @@ export function createAuditEngine({
     }
 
     const growthOpportunities = buildGrowthOpportunities(report);
-    if (growthOpportunities.status === "ready") {
-      report.growthOpportunities = growthOpportunities;
-    }
-
-    const geoReadiness = buildGeoReadinessAudit(report);
-    if (geoReadiness.status === "ready") {
-      report.geoReadiness = geoReadiness;
-      repairPlan = mergeRepairPlans(repairPlan, geoReadiness.repairOpportunities);
-      report.repairPlan = repairPlan;
-    }
+    if (growthOpportunities.status === "ready") report.growthOpportunities = growthOpportunities;
+    adopt("geoReadiness", buildGeoReadinessAudit(report));
 
     report.repairPlan = rankRepairPlanBySearchValue(
       withScoreGains(report.repairPlan, findings, score),
@@ -465,7 +426,7 @@ export function createAuditEngine({
     const visited = new Set();
     const loading = new Map();
     const lookahead = tabs.size * 2;
-    const resourceValidationBudget = { remainingPages: maxPages > 50 ? 10 : maxPages };
+    let resourceValidationBudget = maxPages > 50 ? 10 : maxPages;
     const validations = [];
     let head = 0;
 
@@ -501,7 +462,7 @@ export function createAuditEngine({
       } catch (error) {
         console.error("Audit progress callback failed", error);
       }
-      if (consumeResourceValidationBudget(resourceValidationBudget)) {
+      if (resourceValidationBudget-- > 0) {
         const validation = validatePageResources(page.rendered).then((resources) => {
           page.linkChecks = resources.links;
           page.imageChecks = resources.images;
@@ -543,19 +504,14 @@ export function createAuditEngine({
     const renderPrivateDnsBlocked =
       finalUrlCheck.ok && freshDnsGuard ? await freshDnsGuard(new URL(finalUrl).hostname) : false;
     const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
-    const staticFacts = extractStaticFacts(staticFetch.body || "", finalUrl, staticFetch);
+    const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
     const rendered =
       isHtml && safeToRender
         ? await tabs.run((browser) =>
             extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock, extractionRules })
           )
         : staticFacts;
-    const resources = { links: [], images: [], canonical: null };
-    const resourceWaterfall = buildResourceWaterfall({
-      url,
-      finalUrl,
-      rendered
-    });
+    const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
@@ -577,16 +533,16 @@ export function createAuditEngine({
       status: staticFetch.status,
       ok: staticFetch.ok,
       contentType: staticFetch.contentType,
-      headers: staticFetch.headers || {},
-      redirectChain: staticFetch.redirectChain || [],
+      headers: staticFetch.headers,
+      redirectChain: staticFetch.redirectChain,
       responseTimeMs: staticFetch.responseTimeMs || null,
-      transferSize: staticFetch.contentLength || byteLength(staticFetch.body || ""),
+      transferSize: staticFetch.contentLength || byteLength(staticFetch.body),
       isHtml,
       static: staticFacts,
       rendered,
-      linkChecks: resources.links,
-      imageChecks: resources.images,
-      canonicalCheck: resources.canonical,
+      linkChecks: [],
+      imageChecks: [],
+      canonicalCheck: null,
       resourceWaterfall,
       schemaProblems
     };
@@ -602,16 +558,16 @@ export function createAuditEngine({
       probeAiReach(startUrl, pages, sitemapUrls, robots)
     ]);
     const factsFor = (result, url) =>
-      isHtmlResponse(result, url) ? extractStaticFacts(result.body || "", result.url || url, result) : {};
+      isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
       const url = uncrawled[position];
       const facts = factsFor(result, url);
       return {
         url,
-        finalUrl: result.url || url,
+        finalUrl: result.url,
         status: result.status,
-        redirected: crawlKey(result.url || url) !== crawlKey(url),
-        headers: result.headers || {},
+        redirected: crawlKey(result.url) !== crawlKey(url),
+        headers: result.headers,
         static: facts,
         rendered: facts
       };
@@ -645,7 +601,12 @@ export function createAuditEngine({
         const origin = new URL(result.url).origin;
         const access = robotsAccess(result, `${origin}/`);
         return access
-          ? { origin, blocked: [...access.blockedSearch, ...access.blockedAnswerBots].map(blockedRow) }
+          ? {
+              origin,
+              blocked: [...access.blockedSearch, ...access.blockedAnswerBots].map(
+                ({ agent, product, purpose = "search", rule = "" }) => ({ agent, product, purpose, rule })
+              )
+            }
           : null;
       })
       .filter((row) => row && row.blocked.length);
@@ -827,14 +788,13 @@ export function createAuditEngine({
     return {
       ...resource,
       ...result,
-      redirected: (result.redirectChain || []).length > 0
+      redirected: result.redirectChain.length > 0
     };
   }
 
   async function fetchResourceResult(url) {
     const checked = await fetchResource(url, "HEAD");
-    const result = checked.status === 403 || checked.status === 405 ? await fetchResource(url, "GET") : checked;
-    return result;
+    return checked.status === 403 || checked.status === 405 ? fetchResource(url, "GET") : checked;
   }
 
   async function checkDeclaredImages(pages) {
@@ -846,8 +806,7 @@ export function createAuditEngine({
       if (!fetched.has(url)) fetched.set(url, fetchResourceResult(url));
       return fetched.get(url);
     };
-    for (const page of pages) {
-      const rendered = page.rendered || {};
+    for (const { rendered } of pages) {
       for (const url of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
         if (url) fetchOnce(url);
       }
@@ -860,7 +819,7 @@ export function createAuditEngine({
         { url: candidate.url, label: candidate.key, kind: "image" },
         await fetchOnce(candidate.url)
       );
-      const contentType = String(checked.contentType || "").toLowerCase();
+      const contentType = checked.contentType.toLowerCase();
       const isImage =
         contentType.includes("image/") ||
         (!contentType && /\.(png|jpe?g|gif|webp|avif|svg)$/.test(new URL(candidate.url).pathname));
@@ -872,14 +831,14 @@ export function createAuditEngine({
         status: checked.status,
         contentType: checked.contentType,
         error: checked.error || "",
-        redirected: Boolean(checked.redirected)
+        redirected: checked.redirected
       };
       results.push(result);
       return result;
     };
 
     for (const page of pages) {
-      const rendered = page.rendered || {};
+      const { rendered } = page;
       await checkCandidate(page, { key: "og", url: rendered.openGraph?.image });
       await checkCandidate(page, { key: "twitter", url: rendered.twitter?.image });
       const declaredIcon = await checkCandidate(page, {
@@ -907,21 +866,18 @@ export function createAuditEngine({
   }
 
   async function fetchResource(url, method) {
+    const failed = {
+      ok: false,
+      status: null,
+      finalUrl: url,
+      contentType: "",
+      contentLength: 0,
+      headers: {},
+      redirectChain: []
+    };
     try {
       const result = urlGuard(url);
-      if (!result.ok) {
-        return {
-          ok: false,
-          status: null,
-          finalUrl: url,
-          contentType: "",
-          contentLength: 0,
-          headers: {},
-          redirectChain: [],
-          guarded: true,
-          error: result.error
-        };
-      }
+      if (!result.ok) return { ...failed, guarded: true, error: result.error };
 
       const { response, finalUrl, redirectChain } = await fetchPublicUrl(
         fetchImpl,
@@ -949,16 +905,7 @@ export function createAuditEngine({
         error: ""
       };
     } catch (error) {
-      return {
-        ok: false,
-        status: null,
-        finalUrl: url,
-        contentType: "",
-        contentLength: 0,
-        headers: {},
-        redirectChain: [],
-        error: error.message
-      };
+      return { ...failed, error: error.message };
     }
   }
 
@@ -1089,13 +1036,6 @@ function cachedHostCheck(check, ttlMs) {
     answers.set(key, { answer, expiresAt: now + ttlMs });
     return answer;
   };
-}
-
-function consumeResourceValidationBudget(budget) {
-  if (!budget) return true;
-  if (Number(budget.remainingPages || 0) <= 0) return false;
-  budget.remainingPages -= 1;
-  return true;
 }
 
 async function extractRenderedFacts(browser, url, options = {}) {
@@ -1785,10 +1725,10 @@ function buildFindings({
   robots,
   sitemap,
   performance,
-  declaredImages = [],
-  pagePerformance = new Map(),
-  notFoundProbe = null,
-  notFoundProbeUrl = "",
+  declaredImages,
+  pagePerformance,
+  notFoundProbe,
+  notFoundProbeUrl,
   currentYear
 }) {
   const findings = [];
@@ -1816,8 +1756,7 @@ function buildFindings({
     const label = pathLabel(page.url, startUrl);
     const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
     const finalUrlObject = new URL(finalUrl);
-    const linkChecks = page.linkChecks || [];
-    const imageChecks = page.imageChecks || [];
+    const { linkChecks, imageChecks } = page;
     const brokenInternalLinks = linkChecks.filter((check) => check.kind === "internal" && isBrokenResource(check));
     const brokenExternalLinks = linkChecks.filter((check) => check.kind === "external" && isBrokenResource(check));
     const redirectedInternalLinks = linkChecks.filter(
@@ -2444,8 +2383,10 @@ function buildFindings({
       });
     }
 
-    const capturedHeaderCount = Object.keys(page.headers || {}).length;
-    const missingSecurityHeaders = capturedHeaderCount ? missingBasicSecurityHeaders(page.headers) : [];
+    const capturedHeaderCount = Object.keys(page.headers).length;
+    const missingSecurityHeaders = capturedHeaderCount
+      ? BASIC_SECURITY_HEADERS.filter((item) => !item.present(page.headers))
+      : [];
     if (page === pages[0] && missingSecurityHeaders.length) {
       add({
         type: "issue",
@@ -3208,15 +3149,11 @@ function validateHreflang(hreflangs = [], pageUrl = "") {
     });
   }
 
-  return dedupeHreflangIssues(issues);
-}
-
-function dedupeHreflangIssues(issues) {
-  const seen = new Set();
+  const keys = new Set();
   return issues.filter((issue) => {
     const key = `${issue.title}:${issue.evidence}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
+    if (keys.has(key)) return false;
+    keys.add(key);
     return true;
   });
 }
@@ -3325,10 +3262,6 @@ const BASIC_SECURITY_HEADERS = [
   }
 ];
 
-function missingBasicSecurityHeaders(headers = {}) {
-  return BASIC_SECURITY_HEADERS.filter((item) => !item.present(headers));
-}
-
 function headerValue(headers = {}, name) {
   return headers[String(name).toLowerCase()] || "";
 }
@@ -3403,8 +3336,7 @@ function buildPageSummaries(pages, findings, startUrl) {
   return pages.map((page) => {
     const pageFindings = findings.filter((finding) => finding.pageUrl === page.url && finding.severity !== "good");
     const guards = findings.filter((finding) => finding.pageUrl === page.url && finding.severity === "good");
-    const facts = page.rendered || {};
-    const staticFacts = page.static || {};
+    const { rendered: facts, static: staticFacts } = page;
     return {
       url: page.url,
       path: pathLabel(page.url, startUrl),
@@ -3419,8 +3351,8 @@ function buildPageSummaries(pages, findings, startUrl) {
       h1: facts.h1s?.[0] || "",
       wordCount: facts.wordCount || 0,
       internalLinks: facts.internalLinks?.length || 0,
-      brokenLinks: page.linkChecks?.filter(isBrokenResource).length || 0,
-      brokenImages: page.imageChecks?.filter(isBrokenResource).length || 0,
+      brokenLinks: page.linkChecks.filter(isBrokenResource).length,
+      brokenImages: page.imageChecks.filter(isBrokenResource).length,
       loadDurationMs: facts.loadDurationMs || 0,
       loadSettled: facts.loadSettled === true,
       schemaTypes: facts.schemaTypes || [],
@@ -3435,7 +3367,7 @@ function buildPageSummaries(pages, findings, startUrl) {
   });
 }
 
-function summarize(findings, pages, maxPages = pages.length) {
+function summarize(findings, pages, maxPages) {
   return {
     pagesScanned: pages.length,
     maxPages,

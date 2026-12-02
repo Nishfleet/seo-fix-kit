@@ -91,17 +91,15 @@ export function linkGraph(pages = []) {
   return { size: pages.length, edges };
 }
 
-export function pageRank(
-  { size = 0, edges = [] } = {},
-  { damping = 0.85, tolerance = 1e-12, maxIterations = 200 } = {}
-) {
+export function pageRank({ size, edges }) {
+  const damping = 0.85;
   if (!size) return [];
   let rank = new Array(size).fill(1 / size);
-  for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+  for (let iteration = 0; iteration < 200; iteration += 1) {
     const next = new Array(size).fill(0);
     let dangling = 0;
     for (let source = 0; source < size; source += 1) {
-      const targets = edges[source] || [];
+      const targets = edges[source];
       if (!targets.length) {
         dangling += rank[source];
         continue;
@@ -115,7 +113,7 @@ export function pageRank(
       delta += Math.abs(next[node] - rank[node]);
     }
     rank = next;
-    if (delta < tolerance) break;
+    if (delta < 1e-12) break;
   }
   return rank;
 }
@@ -174,10 +172,6 @@ function asList(value) {
 
 function missingFields(node, fields) {
   return fields.filter((field) => !present(node[field]));
-}
-
-function missingOneOf(node, groups = []) {
-  return groups.filter((group) => !group.some((field) => present(node[field]))).map((group) => group.join(" or "));
 }
 
 const SOFTWARE_RULE = {
@@ -254,7 +248,9 @@ export function structuredDataProblems(jsonTexts = []) {
       if (rule.onlyUnder && !rule.onlyUnder.some((parent) => ancestors.includes(parent))) continue;
       const missing = [
         ...missingFields(node, rule.required || []),
-        ...missingOneOf(node, rule.oneOf),
+        ...(rule.oneOf || [])
+          .filter((group) => !group.some((field) => present(node[field])))
+          .map((group) => group.join(" or ")),
         ...(ancestors.length ? [] : missingFields(node, rule.topLevel || [])),
         ...extraProblems(type, node)
       ];
@@ -478,10 +474,6 @@ const ACCESSIBILITY_CHECKS = [
   ["positiveTabindex", "positive tabindex that reorders keyboard focus", "2.4.3", false]
 ];
 
-function describeContrast(item) {
-  return typeof item === "object" ? `"${item.text}" at ${item.ratio}:1 (needs ${item.needed}:1)` : String(item);
-}
-
 export function accessibilityFinding(report, label) {
   if (!report) return null;
   const parts = [];
@@ -490,8 +482,12 @@ export function accessibilityFinding(report, label) {
     const entry = report[key];
     if (!entry?.count) continue;
     if (isSerious) serious = true;
-    const example = key === "lowContrast" ? describeContrast(entry.examples[0]) : entry.examples[0];
-    parts.push(`${entry.count} ${noun}${entry.count === 1 ? "" : "s"} (WCAG ${criterion}), e.g. ${example}`);
+    const [example] = entry.examples;
+    const shown =
+      key === "lowContrast" && typeof example === "object"
+        ? `"${example.text}" at ${example.ratio}:1 (needs ${example.needed}:1)`
+        : example;
+    parts.push(`${entry.count} ${noun}${entry.count === 1 ? "" : "s"} (WCAG ${criterion}), e.g. ${shown}`);
   }
   if (report.zoomBlocked) {
     serious = true;

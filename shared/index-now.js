@@ -13,15 +13,11 @@ export function indexNowKeyFileBody() {
   return `${INDEX_NOW_KEY}\n`;
 }
 
-export function indexNowKeyLocation() {
-  return `https://${INDEX_NOW_HOST}/${INDEX_NOW_KEY}.txt`;
-}
-
-export function buildIndexNowPayload(urls, { host = INDEX_NOW_HOST } = {}) {
+export function buildIndexNowPayload(urls) {
   return {
-    host,
+    host: INDEX_NOW_HOST,
     key: INDEX_NOW_KEY,
-    keyLocation: indexNowKeyLocation(),
+    keyLocation: `https://${INDEX_NOW_HOST}/${INDEX_NOW_KEY}.txt`,
     urlList: [...urls]
   };
 }

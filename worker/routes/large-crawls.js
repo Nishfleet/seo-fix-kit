@@ -268,7 +268,7 @@ async function retryLargeRenderedCrawlForAccess(request, env, access, prefix, op
   const retryResult = retryLargeRenderedCrawlFailures(
     largeCrawlJobFromRow(loaded.row),
     loaded.batches.map(largeCrawlBatchFromRow),
-    (rows.results || []).map(largeCrawlFrontierFromRow)
+    rows.results.map(largeCrawlFrontierFromRow)
   );
   const now = new Date().toISOString();
   const retryableBatchIds = retryResult.batches.filter((batch) => batch.status === "queued").map((batch) => batch.id);
@@ -373,13 +373,13 @@ async function claimLargeRenderedCrawlBatchForAccess(request, env, access, prefi
     ok: true,
     large_crawl: apiLargeRenderedCrawlResponse(response),
     batch: apiLargeCrawlBatchResponse(responseBatch),
-    urls: (urls.results || []).map((item) => apiLargeCrawlFrontierResponse(largeCrawlFrontierFromRow(item)))
+    urls: urls.results.map((item) => apiLargeCrawlFrontierResponse(largeCrawlFrontierFromRow(item)))
   };
   const betaClaimBody = {
     ok: true,
     largeCrawl: response,
     batch: largeCrawlBatchResponse(responseBatch),
-    urls: (urls.results || []).map(largeCrawlFrontierFromRow)
+    urls: urls.results.map(largeCrawlFrontierFromRow)
   };
   apiClaimBody.proof_url = `/v1/large-crawls/${id}/batches/${claimed.batch.id}/proof`;
   betaClaimBody.proofUrl = `/api/large-crawls/${id}/batches/${claimed.batch.id}/proof`;
@@ -403,7 +403,7 @@ async function expireStaleLargeCrawlLeases(env, jobId) {
   )
     .bind(jobId, staleBefore)
     .all();
-  const batchIds = (rows.results || []).map((row) => row.id).filter(Boolean);
+  const batchIds = rows.results.map((row) => row.id).filter(Boolean);
   if (!batchIds.length) return;
   await runD1BatchChunks(
     env,
@@ -593,9 +593,7 @@ async function runDueLargeRenderedCrawlWorkers(env, deps = {}) {
     .bind(new Date().toISOString(), new Date(Date.now() - LARGE_RENDERED_CRAWL_LEASE_MS).toISOString(), jobLimit)
     .all();
   await Promise.all(
-    (rows.results || []).map((row) =>
-      runLargeCrawlJobWorker(env, row, { ...deps, chunkSize, pageBudget, deadline, now })
-    )
+    rows.results.map((row) => runLargeCrawlJobWorker(env, row, { ...deps, chunkSize, pageBudget, deadline, now }))
   );
 }
 
@@ -736,7 +734,7 @@ async function saveLargeRenderedCrawlBatchProofForAccess(request, env, access, p
   )
     .bind(batchId)
     .all();
-  const frontierRows = (frontier.results || []).map(largeCrawlFrontierFromRow);
+  const frontierRows = frontier.results.map(largeCrawlFrontierFromRow);
   const statements = [];
   for (const page of pages) {
     const frontierRow = findLargeCrawlFrontierRow(frontierRows, batchId, page);
@@ -931,10 +929,8 @@ async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, normalized 
         .all(),
       env.WAITLIST_DB.prepare(`SELECT batch_index FROM large_crawl_batches WHERE crawl_job_id = ?`).bind(jobId).all()
     ]);
-    const urlSet = new Set((existingUrls.results || []).map((row) => row.normalized_url).filter(Boolean));
-    const batchIndexSet = new Set(
-      (existingBatches.results || []).map((row) => Number(row.batch_index || 0)).filter(Boolean)
-    );
+    const urlSet = new Set(existingUrls.results.map((row) => row.normalized_url).filter(Boolean));
+    const batchIndexSet = new Set(existingBatches.results.map((row) => Number(row.batch_index || 0)).filter(Boolean));
     const missingBatches = full.batches.filter((batch) => !batchIndexSet.has(Number(batch.batchIndex || 0)));
     const missingFrontierRows = full.frontierRows.filter((row) => !urlSet.has(row.normalizedUrl || row.url || ""));
     await runD1BatchChunks(
@@ -1070,7 +1066,7 @@ async function listLargeRenderedCrawlRows(env, access) {
   )
     .bind(access.ownerEmail, new Date().toISOString())
     .all();
-  return rows.results || [];
+  return rows.results;
 }
 
 async function loadLargeRenderedCrawlFromRequest(request, env, access, prefix) {
@@ -1088,7 +1084,7 @@ async function loadLargeRenderedCrawl(env, access, id) {
   )
     .bind(id)
     .all();
-  return { ok: true, row, batches: batches.results || [] };
+  return { ok: true, row, batches: batches.results };
 }
 
 async function largeRenderedCrawlResponseForRow(env, row = {}) {
@@ -1110,8 +1106,8 @@ async function largeRenderedCrawlResponseForRow(env, row = {}) {
     .first();
   const job = largeCrawlJobFromRow(row);
   const batches = (loaded.batches || []).map(largeCrawlBatchFromRow);
-  const sampleFrontier = (frontier.results || []).map(largeCrawlFrontierFromRow);
-  const sampleProof = (proofs.results || []).map(largeCrawlProofFromRow);
+  const sampleFrontier = frontier.results.map(largeCrawlFrontierFromRow);
+  const sampleProof = proofs.results.map(largeCrawlProofFromRow);
   const response = largeRenderedCrawlResponse(job, batches, sampleFrontier, sampleProof);
   return {
     ...response,

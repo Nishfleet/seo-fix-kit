@@ -7,18 +7,3 @@ export const DEVELOPER_WEBHOOK_EVENTS = [
   "repair_action.fixed",
   "repair_action.regressed"
 ];
-
-export function developerWebhookRequest(url) {
-  return {
-    endpoint: "/api/developer/webhooks",
-    init: {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        url,
-        events: DEVELOPER_WEBHOOK_EVENTS
-      })
-    }
-  };
-}
