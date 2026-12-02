@@ -8,6 +8,7 @@ import {
   saveRepairQueue,
   updateRepairAction
 } from "./repair-agent.js";
+import { jsonResponse } from "../../test/support/http.mjs";
 
 test("repair agent route derives queue rows and records approval-safe actions", async () => {
   const env = fakeRepairEnv();
@@ -23,12 +24,9 @@ test("repair agent route derives queue rows and records approval-safe actions", 
 
   const actionResponse = await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({
-        issueId: "issue-1",
-        actionMode: "cms_draft",
-        proposedChange: "Draft the fixed title for review."
-      })
+      issueId: "issue-1",
+      actionMode: "cms_draft",
+      proposedChange: "Draft the fixed title for review."
     }),
     env
   );
@@ -41,10 +39,11 @@ test("repair agent route derives queue rows and records approval-safe actions", 
   assert.equal(env.queueItems[0].action_mode, "cms_draft");
 
   const approvedResponse = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(approvedResponse.status, 200);
@@ -72,16 +71,7 @@ test("repair agent route derives queue rows and records approval-safe actions", 
 });
 
 test("repair action implementation pack requires owner-approved action", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const draftResponse = await getRepairActionImplementationPack(
     sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}/implementation.md`),
@@ -91,10 +81,11 @@ test("repair action implementation pack requires owner-approved action", async (
   assert.match((await draftResponse.json()).error, /Approve the repair action/i);
 
   await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "ignored" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "ignored" },
+      "PATCH"
+    ),
     env
   );
   const ignoredResponse = await getRepairActionImplementationPack(
@@ -106,21 +97,13 @@ test("repair action implementation pack requires owner-approved action", async (
 });
 
 test("repair action implementation pack fails closed for auth and stale queue state", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved" },
+      "PATCH"
+    ),
     env
   );
 
@@ -158,21 +141,13 @@ test("repair action implementation pack fails closed for auth and stale queue st
 });
 
 test("repair action implementation pack is owner scoped", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved" },
+      "PATCH"
+    ),
     env
   );
 
@@ -185,21 +160,13 @@ test("repair action implementation pack is owner scoped", async () => {
 });
 
 test("repair action proof receipt requires owner fixed rerun proof", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved" },
+      "PATCH"
+    ),
     env
   );
 
@@ -217,10 +184,11 @@ test("repair action proof receipt requires owner fixed rerun proof", async () =>
   assert.match((await notAppliedResponse.json()).error, /Attach|applied/i);
 
   await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   env.reports.push({
@@ -235,10 +203,11 @@ test("repair action proof receipt requires owner fixed rerun proof", async () =>
     report_json: JSON.stringify(fixedRerunReport("rerun-fixed-report-1"))
   });
   const fixed = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ rerunState: "fixed", rerunReportId: "rerun-fixed-report-1" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { rerunState: "fixed", rerunReportId: "rerun-fixed-report-1" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(fixed.status, 200);
@@ -272,21 +241,13 @@ test("repair action proof receipt requires owner fixed rerun proof", async () =>
 });
 
 test("repair action proof receipt names capture times and fails closed after the fixed repair is reopened", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -302,10 +263,11 @@ test("repair action proof receipt names capture times and fails closed after the
     report_json: JSON.stringify(fixedRerunReport("rerun-fixed-report-2"))
   });
   const fixed = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ rerunState: "fixed", rerunReportId: "rerun-fixed-report-2" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { rerunState: "fixed", rerunReportId: "rerun-fixed-report-2" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(fixed.status, 200);
@@ -321,10 +283,11 @@ test("repair action proof receipt names capture times and fails closed after the
   assert.match(markdown, /Rerun captured at .*If the site has changed since/);
 
   const reopened = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({ items: [{ issueId: "issue-1", status: "open" }] })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      { items: [{ issueId: "issue-1", status: "open" }] },
+      "PATCH"
+    ),
     env
   );
   assert.equal(reopened.status, 200);
@@ -340,21 +303,13 @@ test("repair action proof receipt names capture times and fails closed after the
 });
 
 test("repair action proof receipt keeps missing outcome numbers explicit", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -378,10 +333,11 @@ test("repair action proof receipt keeps missing outcome numbers explicit", async
     })
   });
   const fixed = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ rerunState: "fixed", rerunReportId: "rerun-no-outcome-1" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { rerunState: "fixed", rerunReportId: "rerun-no-outcome-1" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(fixed.status, 200);
@@ -408,8 +364,8 @@ test("repair action create does not persist when the queue row disappears", asyn
 
   const response = await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
+      issueId: "issue-1",
+      proposedChange: "Draft the fixed title for review."
     }),
     env
   );
@@ -429,11 +385,8 @@ test("repair action create clears stale rerun proof when reopening a fixed item"
 
   const response = await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({
-        issueId: "issue-1",
-        proposedChange: "Draft the corrected title again."
-      })
+      issueId: "issue-1",
+      proposedChange: "Draft the corrected title again."
     }),
     env
   );
@@ -445,23 +398,15 @@ test("repair action create clears stale rerun proof when reopening a fixed item"
 });
 
 test("repair action update does not persist when the queue row disappears", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   env.dropQueueBeforeActionUpdate = true;
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved" },
+      "PATCH"
+    ),
     env
   );
 
@@ -471,22 +416,14 @@ test("repair action update does not persist when the queue row disappears", asyn
 });
 
 test("repair action ignored state closes the queue item", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "ignored" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "ignored" },
+      "PATCH"
+    ),
     env
   );
 
@@ -499,37 +436,30 @@ test("repair action ignored state closes the queue item", async () => {
 });
 
 test("repair agent route rejects another owner's rerun report", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         approvalState: "approved",
         executionState: "applied"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "other-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -558,32 +488,34 @@ test("repair agent route rejects same-owner rerun proof from another host", asyn
   await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
   await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
+      issueId: "issue-1",
+      proposedChange: "Draft the fixed title for review."
     }),
     env
   );
 
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         approvalState: "approved",
         executionState: "applied"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "rerun-other-host-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -592,37 +524,30 @@ test("repair agent route rejects same-owner rerun proof from another host", asyn
 });
 
 test("repair agent route rejects source report as rerun proof", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         approvalState: "approved",
         executionState: "applied"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: reportId
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -637,15 +562,16 @@ test("repair queue save validates all items before writing", async () => {
   await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
 
   const response = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      {
         items: [
           { issueId: "issue-1", status: "ignored" },
           { issueId: "missing-issue", status: "ignored" }
         ]
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -662,12 +588,13 @@ test("repair queue save clears stale rerun proof when a fixed repair is reopened
   env.queueItems[0].last_rerun_report_id = "rerun-report-1";
 
   const response = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      {
         items: [{ issueId: "issue-1", status: "open", rerunStatus: "not_run" }]
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -686,12 +613,13 @@ test("repair queue save clears stale rerun proof when manually reopened without 
   env.queueItems[0].last_rerun_report_id = "rerun-report-1";
 
   const response = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      {
         items: [{ issueId: "issue-1", status: "open" }]
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -717,9 +645,9 @@ test("repair queue save rejects terminal rerun proof without matching status", a
 
   for (const rerunStatus of ["fixed", "regressed"]) {
     const response = await saveRepairQueue(
-      sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-        method: "PATCH",
-        body: JSON.stringify({
+      sessionRequest(
+        `/api/reports/${reportId}/repair-queue`,
+        {
           items: [
             {
               issueId: "issue-1",
@@ -728,8 +656,9 @@ test("repair queue save rejects terminal rerun proof without matching status", a
               lastRerunReportId: "rerun-report-1"
             }
           ]
-        })
-      }),
+        },
+        "PATCH"
+      ),
       env
     );
 
@@ -755,10 +684,7 @@ test("repair queue save rejects terminal statuses without matching rerun proof",
 
   for (const item of cases) {
     const response = await saveRepairQueue(
-      sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-        method: "PATCH",
-        body: JSON.stringify({ items: [{ issueId: "issue-1", ...item }] })
-      }),
+      sessionRequest(`/api/reports/${reportId}/repair-queue`, { items: [{ issueId: "issue-1", ...item }] }, "PATCH"),
       env
     );
 
@@ -775,28 +701,31 @@ test("repair queue save rejects invalid explicit queue states", async () => {
   await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
 
   const badStatus = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({ items: [{ issueId: "issue-1", status: "opne" }] })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      { items: [{ issueId: "issue-1", status: "opne" }] },
+      "PATCH"
+    ),
     env
   );
   assert.equal(badStatus.status, 400);
 
   const badRerunStatus = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({ items: [{ issueId: "issue-1", rerunStatus: "fixedd" }] })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      { items: [{ issueId: "issue-1", rerunStatus: "fixedd" }] },
+      "PATCH"
+    ),
     env
   );
   assert.equal(badRerunStatus.status, 400);
 
   const badActionMode = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({ items: [{ issueId: "issue-1", actionMode: "typo" }] })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      { items: [{ issueId: "issue-1", actionMode: "typo" }] },
+      "PATCH"
+    ),
     env
   );
   assert.equal(badActionMode.status, 400);
@@ -813,10 +742,7 @@ test("repair queue save rejects unknown-only queue patches", async () => {
   const updatedAt = env.queueItems[0].updated_at;
 
   const emptyResponse = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({ items: [] })
-    }),
+    sessionRequest(`/api/reports/${reportId}/repair-queue`, { items: [] }, "PATCH"),
     env
   );
 
@@ -826,10 +752,7 @@ test("repair queue save rejects unknown-only queue patches", async () => {
   assert.equal(env.queueItems[0].updated_at, updatedAt);
 
   const response = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({ items: [{ issueId: "issue-1", note: "noop" }] })
-    }),
+    sessionRequest(`/api/reports/${reportId}/repair-queue`, { items: [{ issueId: "issue-1", note: "noop" }] }, "PATCH"),
     env
   );
 
@@ -848,12 +771,9 @@ test("repair action create rejects invalid explicit action options", async () =>
 
   const badMode = await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({
-        issueId: "issue-1",
-        actionMode: "typo",
-        proposedChange: "Draft the fixed title for review."
-      })
+      issueId: "issue-1",
+      actionMode: "typo",
+      proposedChange: "Draft the fixed title for review."
     }),
     env
   );
@@ -863,12 +783,9 @@ test("repair action create rejects invalid explicit action options", async () =>
 
   const badType = await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({
-        issueId: "issue-1",
-        actionType: "typo",
-        proposedChange: "Draft the fixed title for review."
-      })
+      issueId: "issue-1",
+      actionType: "typo",
+      proposedChange: "Draft the fixed title for review."
     }),
     env
   );
@@ -881,21 +798,13 @@ test("repair action create rejects invalid explicit action options", async () =>
 });
 
 test("repair queue save rejects direct fixed closure after apply", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -912,9 +821,9 @@ test("repair queue save rejects direct fixed closure after apply", async () => {
   });
 
   const response = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      {
         items: [
           {
             issueId: "issue-1",
@@ -923,8 +832,9 @@ test("repair queue save rejects direct fixed closure after apply", async () => {
             lastRerunReportId: "rerun-report-1"
           }
         ]
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -935,28 +845,20 @@ test("repair queue save rejects direct fixed closure after apply", async () => {
 });
 
 test("repair queue save rejects direct fixed closure when newer draft hides applied action", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
   const laterDraft = await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft a follow-up title for review." })
+      issueId: "issue-1",
+      proposedChange: "Draft a follow-up title for review."
     }),
     env
   );
@@ -975,9 +877,9 @@ test("repair queue save rejects direct fixed closure when newer draft hides appl
   });
 
   const response = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      {
         items: [
           {
             issueId: "issue-1",
@@ -986,8 +888,9 @@ test("repair queue save rejects direct fixed closure when newer draft hides appl
             lastRerunReportId: "rerun-report-1"
           }
         ]
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1003,12 +906,13 @@ test("repair queue save returns conflict when a row disappears before update", a
   env.dropQueueBeforeQueueSave = true;
 
   const response = await saveRepairQueue(
-    sessionRequest(`/api/reports/${reportId}/repair-queue`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-queue`,
+      {
         items: [{ issueId: "issue-1", status: "ignored" }]
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1017,22 +921,10 @@ test("repair queue save returns conflict when a row disappears before update", a
 });
 
 test("repair action fixed state requires owned rerun proof", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ rerunState: "fixed" })
-    }),
+    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, { rerunState: "fixed" }, "PATCH"),
     env
   );
 
@@ -1041,22 +933,14 @@ test("repair action fixed state requires owned rerun proof", async () => {
 });
 
 test("repair action still-open rerun state requires applied action and proof", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", rerunState: "still_open" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", rerunState: "still_open" },
+      "PATCH"
+    ),
     env
   );
 
@@ -1066,22 +950,14 @@ test("repair action still-open rerun state requires applied action and proof", a
 });
 
 test("repair action cannot be applied before approval", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
 
@@ -1091,48 +967,31 @@ test("repair action cannot be applied before approval", async () => {
 });
 
 test("repair action records fixed state after owned rerun proof", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
 
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         approvalState: "approved",
         executionState: "applied"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
-  env.reports.push({
-    id: "rerun-report-1",
-    owner_email: "owner@example.com",
-    owner_invite_id: null,
-    expires_at: new Date(Date.now() + 7_200_000).toISOString(),
-    created_at: new Date(Date.now() + 60_000).toISOString(),
-    updated_at: new Date(Date.now() + 60_000).toISOString(),
-    url: "https://example.com/",
-    target_host: "example.com",
-    report_json: JSON.stringify(fixedRerunReport("rerun-report-1"))
-  });
+  env.reports.push(rerunReportRow());
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1169,10 +1028,7 @@ test("repair action webhook delivers lifecycle transitions without private draft
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
     if (target.startsWith("https://cloudflare-dns.com/dns-query")) {
-      return new Response(JSON.stringify({ Answer: [{ type: 1, data: "93.184.216.34" }] }), {
-        status: 200,
-        headers: { "content-type": "application/json" }
-      });
+      return jsonResponse({ Answer: [{ type: 1, data: "93.184.216.34" }] });
     }
     sentPayloads.push(JSON.parse(options.body || "{}"));
     return new Response("", { status: 200 });
@@ -1182,26 +1038,28 @@ test("repair action webhook delivers lifecycle transitions without private draft
     await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
     await createRepairAction(
       sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-        method: "POST",
-        body: JSON.stringify({ issueId: "issue-1", proposedChange: "Private draft title copy" })
+        issueId: "issue-1",
+        proposedChange: "Private draft title copy"
       }),
       env,
       { waitUntil: (promise) => waitUntilPromises.push(promise) }
     );
     const approved = await updateRepairAction(
-      sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ approvalState: "approved" })
-      }),
+      sessionRequest(
+        `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+        { approvalState: "approved" },
+        "PATCH"
+      ),
       env,
       { waitUntil: (promise) => waitUntilPromises.push(promise) }
     );
     assert.equal(approved.status, 200);
     const applied = await updateRepairAction(
-      sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ executionState: "applied" })
-      }),
+      sessionRequest(
+        `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+        { executionState: "applied" },
+        "PATCH"
+      ),
       env,
       { waitUntil: (promise) => waitUntilPromises.push(promise) }
     );
@@ -1218,10 +1076,11 @@ test("repair action webhook delivers lifecycle transitions without private draft
       report_json: JSON.stringify(fixedRerunReport("rerun-fixed-report-1"))
     });
     const fixed = await updateRepairAction(
-      sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ rerunState: "fixed", rerunReportId: "rerun-fixed-report-1" })
-      }),
+      sessionRequest(
+        `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+        { rerunState: "fixed", rerunReportId: "rerun-fixed-report-1" },
+        "PATCH"
+      ),
       env,
       { waitUntil: (promise) => waitUntilPromises.push(promise) }
     );
@@ -1238,10 +1097,11 @@ test("repair action webhook delivers lifecycle transitions without private draft
       report_json: JSON.stringify(stillOpenRerunReport("rerun-regressed-report-1"))
     });
     const regressed = await updateRepairAction(
-      sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ rerunState: "regressed", rerunReportId: "rerun-regressed-report-1" })
-      }),
+      sessionRequest(
+        `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+        { rerunState: "regressed", rerunReportId: "rerun-regressed-report-1" },
+        "PATCH"
+      ),
       env,
       { waitUntil: (promise) => waitUntilPromises.push(promise) }
     );
@@ -1287,36 +1147,27 @@ test("repair action webhook delivers lifecycle transitions without private draft
 test("repair action rejects fixed proof in the same request that first applies it", async () => {
   const env = fakeRepairEnv();
   const reportId = "example-report-1";
-  env.reports.push({
-    id: "rerun-report-1",
-    owner_email: "owner@example.com",
-    owner_invite_id: null,
-    expires_at: new Date(Date.now() + 7_200_000).toISOString(),
-    created_at: new Date(Date.now() + 60_000).toISOString(),
-    updated_at: new Date(Date.now() + 60_000).toISOString(),
-    url: "https://example.com/",
-    target_host: "example.com",
-    report_json: JSON.stringify(fixedRerunReport("rerun-report-1"))
-  });
+  env.reports.push(rerunReportRow());
   await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
   await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
+      issueId: "issue-1",
+      proposedChange: "Draft the fixed title for review."
     }),
     env
   );
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         approvalState: "approved",
         executionState: "applied",
         rerunState: "fixed",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1327,21 +1178,13 @@ test("repair action rejects fixed proof in the same request that first applies i
 });
 
 test("repair action rejects stale fixed proof after apply", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -1358,13 +1201,14 @@ test("repair action rejects stale fixed proof after apply", async () => {
   });
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1375,21 +1219,13 @@ test("repair action rejects stale fixed proof after apply", async () => {
 });
 
 test("repair action rejects stale still-open proof after apply", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -1406,13 +1242,14 @@ test("repair action rejects stale still-open proof after apply", async () => {
   });
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "still_open",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1423,21 +1260,13 @@ test("repair action rejects stale still-open proof after apply", async () => {
 });
 
 test("repair action rejects same issue id proof from a different page", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -1454,13 +1283,14 @@ test("repair action rejects same issue id proof from a different page", async ()
   });
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "still_open",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1479,17 +1309,15 @@ test("repair action rejects fixed proof when fallback repair-plan issue is still
   const issueId = queueBody.items[0].issueId;
   assert.match(issueId, /^repair-1-/);
   await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId, proposedChange: "Draft the schema fix." })
-    }),
+    sessionRequest(`/api/reports/${reportId}/repair-actions`, { issueId, proposedChange: "Draft the schema fix." }),
     env
   );
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -1506,13 +1334,14 @@ test("repair action rejects fixed proof when fallback repair-plan issue is still
   });
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1522,21 +1351,13 @@ test("repair action rejects fixed proof when fallback repair-plan issue is still
 });
 
 test("repair action rejects missing R2 rerun proof body", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ approvalState: "approved", executionState: "applied" })
-    }),
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      { approvalState: "approved", executionState: "applied" },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
@@ -1553,13 +1374,14 @@ test("repair action rejects missing R2 rerun proof body", async () => {
   });
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
@@ -1569,54 +1391,34 @@ test("repair action rejects missing R2 rerun proof body", async () => {
 });
 
 test("repair action update clears stale rerun proof when reopened", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         approvalState: "approved",
         executionState: "applied"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
-  env.reports.push({
-    id: "rerun-report-1",
-    owner_email: "owner@example.com",
-    owner_invite_id: null,
-    expires_at: new Date(Date.now() + 7_200_000).toISOString(),
-    created_at: new Date(Date.now() + 60_000).toISOString(),
-    updated_at: new Date(Date.now() + 60_000).toISOString(),
-    url: "https://example.com/",
-    target_host: "example.com",
-    report_json: JSON.stringify(fixedRerunReport("rerun-report-1"))
-  });
+  env.reports.push(rerunReportRow());
   await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
 
   const reopened = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ rerunState: "not_run" })
-    }),
+    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, { rerunState: "not_run" }, "PATCH"),
     env
   );
 
@@ -1629,55 +1431,35 @@ test("repair action update clears stale rerun proof when reopened", async () => 
 });
 
 test("repair action update rejects invalid explicit states without clearing proof", async () => {
-  const env = fakeRepairEnv();
-  const reportId = "example-report-1";
-  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
-  await createRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
-    }),
-    env
-  );
+  const { env, reportId } = await envWithDraftAction();
   const applied = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         approvalState: "approved",
         executionState: "applied"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
   assert.equal(applied.status, 200);
-  env.reports.push({
-    id: "rerun-report-1",
-    owner_email: "owner@example.com",
-    owner_invite_id: null,
-    expires_at: new Date(Date.now() + 7_200_000).toISOString(),
-    created_at: new Date(Date.now() + 60_000).toISOString(),
-    updated_at: new Date(Date.now() + 60_000).toISOString(),
-    url: "https://example.com/",
-    target_host: "example.com",
-    report_json: JSON.stringify(fixedRerunReport("rerun-report-1"))
-  });
+  env.reports.push(rerunReportRow());
   const fixed = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
+    sessionRequest(
+      `/api/reports/${reportId}/repair-actions/${env.actions[0].id}`,
+      {
         rerunState: "fixed",
         rerunReportId: "rerun-report-1"
-      })
-    }),
+      },
+      "PATCH"
+    ),
     env
   );
   assert.equal(fixed.status, 200);
 
   const response = await updateRepairAction(
-    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ rerunState: "fixedd" })
-    }),
+    sessionRequest(`/api/reports/${reportId}/repair-actions/${env.actions[0].id}`, { rerunState: "fixedd" }, "PATCH"),
     env
   );
 
@@ -1701,8 +1483,8 @@ test("repair queue read falls back before repair migration while writes fail clo
 
   const writeResponse = await createRepairAction(
     sessionRequest(`/api/reports/${reportId}/repair-actions`, {
-      method: "POST",
-      body: JSON.stringify({ issueId: "issue-1", proposedChange: "Draft the fixed title for review." })
+      issueId: "issue-1",
+      proposedChange: "Draft the fixed title for review."
     }),
     env
   );
@@ -1748,15 +1530,41 @@ test("repair queue read preserves saved state before applying the response cap",
   assert.equal(fixedItem.lastRerunReportId, "rerun-report-1");
 });
 
-function sessionRequest(path, options = {}) {
+function sessionRequest(path, body, method = body === undefined ? "GET" : "POST") {
   return new Request(`https://seofixkit.test${path}`, {
-    method: options.method || "GET",
-    headers: {
-      cookie: "sfk_beta_session=test-session",
-      "content-type": "application/json"
-    },
-    body: options.body
+    method,
+    headers: { cookie: "sfk_beta_session=test-session", "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
   });
+}
+
+async function envWithDraftAction() {
+  const env = fakeRepairEnv();
+  const reportId = "example-report-1";
+  await getRepairQueue(sessionRequest(`/api/reports/${reportId}/repair-queue`), env);
+  await createRepairAction(
+    sessionRequest(`/api/reports/${reportId}/repair-actions`, {
+      issueId: "issue-1",
+      proposedChange: "Draft the fixed title for review."
+    }),
+    env
+  );
+  return { env, reportId };
+}
+
+function rerunReportRow(overrides = {}) {
+  return {
+    id: "rerun-report-1",
+    owner_email: "owner@example.com",
+    owner_invite_id: null,
+    expires_at: new Date(Date.now() + 7_200_000).toISOString(),
+    created_at: new Date(Date.now() + 60_000).toISOString(),
+    updated_at: new Date(Date.now() + 60_000).toISOString(),
+    url: "https://example.com/",
+    target_host: "example.com",
+    report_json: JSON.stringify(fixedRerunReport("rerun-report-1")),
+    ...overrides
+  };
 }
 
 function fixedRerunReport(id) {
