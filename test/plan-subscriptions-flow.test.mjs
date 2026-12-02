@@ -361,3 +361,49 @@ test("a teaser-mode audit webhook carries the locked summary, not the findings",
     }
   }
 });
+
+test("with teaser reports on, buying a plan turns on weekly monitoring for the last audited site, and free accounts get none", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, ...DODO, SEOFIXKIT_TEASER_REPORTS: "true" };
+  db.insert("site_claims", {
+    id: "claim-1",
+    owner_email: OWNER,
+    host: "shop.example.com",
+    verification_token: "t",
+    status: "verified",
+    created_at: iso(2),
+    updated_at: iso(2),
+    verified_at: iso(2)
+  });
+  db.insert("audit_jobs", {
+    id: "job-1",
+    owner_email: OWNER,
+    access_mode: "self-serve",
+    target_url: "https://shop.example.com/",
+    target_host: "shop.example.com",
+    max_pages: 10,
+    status: "completed",
+    created_at: iso(1),
+    updated_at: iso(1),
+    completed_at: iso(1)
+  });
+  const session = signIn(db);
+  const refused = await call(db, "/api/audit/schedules", session, env, {
+    method: "POST",
+    body: JSON.stringify({ url: "https://shop.example.com/" }),
+    headers: { "content-type": "application/json" }
+  });
+  assert.ok(refused.status >= 400 && refused.status < 500, `free accounts cannot add monitors (${refused.status})`);
+  assert.equal(db.rows("SELECT id FROM audit_schedules").length, 0);
+
+  const active = await processDodoSubscriptionWebhook(env, "subscription.active", agencySubscription(), "wh_m1");
+  assert.equal(active.ok, true);
+  const schedules = db.rows(
+    "SELECT target_host, interval_days, status FROM audit_schedules WHERE owner_email = ?",
+    OWNER
+  );
+  assert.deepEqual(schedules, [{ target_host: "shop.example.com", interval_days: 7, status: "active" }]);
+
+  await processDodoSubscriptionWebhook(env, "subscription.renewed", agencySubscription(), "wh_m2");
+  assert.equal(db.rows("SELECT id FROM audit_schedules").length, 1, "a renewal does not add a second monitor");
+});

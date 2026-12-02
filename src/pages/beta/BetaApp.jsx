@@ -257,6 +257,16 @@ export function BetaApp() {
   const auditPollRef = useRef(null);
   useEffect(() => () => auditPollRef.current?.abort(), []);
 
+  const autoAuditStarted = useRef(false);
+  useEffect(() => {
+    if (autoAuditStarted.current || !ownerEmail || section !== "overview" || auditStatus !== "idle") return;
+    const checkedPage = handoffPageUrl(location.search, storageGet(CHECK_URL_KEY));
+    if (!checkedPage || checkedPage !== targetUrl) return;
+    autoAuditStarted.current = true;
+    storageRemove(CHECK_URL_KEY);
+    runAudit({ preventDefault() {} });
+  });
+
   async function login(event) {
     event.preventDefault();
     setLoginStatus("submitting");

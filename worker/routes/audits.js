@@ -11,6 +11,7 @@ import {
 import { backlinkRowsKey, parseBacklinkRows } from "../../shared/backlink-audit.js";
 import { extractionRulesKey, parseExtractionRules } from "../../shared/custom-extraction.js";
 import { keywordRowsKey, parseKeywordRows } from "../../shared/keyword-rank-audit.js";
+import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { localSeoInputKey, parseLocalSeoInput } from "../../shared/local-seo-audit.js";
 import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
@@ -175,7 +176,7 @@ async function runPrivateAudit(request, env, ctx) {
   const maxPages = clampPageLimit(body.maxPages || 10);
 
   const liteEligible =
-    maxPages <= 1 &&
+    maxPages <= DEFAULT_CRAWL_PAGES &&
     !competitorUrls.length &&
     !backlinkRows.length &&
     !keywordRows.length &&
@@ -352,7 +353,9 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
       access_mode: access.accessMode,
       target_url: job.target_url,
       target_host: job.target_host || safeHostname(job.target_url),
-      max_pages: authorization.lite ? 1 : clampPageLimit(job.max_pages || 10),
+      max_pages: authorization.lite
+        ? Math.min(DEFAULT_CRAWL_PAGES, clampPageLimit(job.max_pages || 10))
+        : clampPageLimit(job.max_pages || 10),
       interval_days: 7,
       status: "active",
       next_run_at: isoDaysFromDate(completedAt, 7),
@@ -1157,7 +1160,8 @@ async function liteAuditQuotaStatus(env, access) {
       limit: 3,
       windowStart: day.key,
       resetAt: day.resetAt,
-      error: "Daily Lite check limit reached. Verify your site to run full audits, or try again tomorrow."
+      error:
+        "You have run 3 audits on sites you have not connected today. Connect Search Console or your CMS to run more, or try again tomorrow."
     }
   ]);
 }

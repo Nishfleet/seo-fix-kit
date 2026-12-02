@@ -56,7 +56,7 @@ It is not trying to replace Ahrefs or Semrush keyword and backlink databases. Th
 - Customer workspace summary API and dashboard at `/api/account/summary`.
 - Admin-created beta invite codes backed by D1 `beta_invites`; the shared beta password is only a founder override.
 - Single-use self-serve access tokens backed by D1 `access_tokens`.
-- Site ownership claims backed by D1 `site_claims`; non-founder audits require a verified host (apex and www count as one site). A homepage-only Lite check (1 page, 3/day) runs without verification.
+- Site ownership claims backed by D1 `site_claims`; audits over 10 pages, extras and monitoring require a verified host (apex and www count as one site). A standard audit (up to 10 pages, 3/day) runs without verification, and a connected Search Console property or CMS verifies the host automatically, with no DNS step.
 - Queued audit jobs backed by D1 `audit_jobs`, with status polling before the private report loads.
 - Weekly self-serve audit monitors backed by D1 `audit_schedules`, with dashboard controls to add or pause monitors for verified hosts.
 - Self-serve Developer API keys, `/v1/audits` JSON endpoints, project-style verified sites, safe `repair_queue` issue status, separate approved-action implementation-pack and fixed-proof receipt markdown endpoints, and audit/repair-action lifecycle webhooks.

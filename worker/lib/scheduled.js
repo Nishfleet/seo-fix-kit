@@ -3,6 +3,7 @@ import { withD1Retry } from "./d1-retry.js";
 import { cleanupExpiredRows } from "./db.js";
 import { failStaleRunningAuditJobs, resumeStaleQueuedAuditJobs, runDueAuditSchedules } from "../routes/audits.js";
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
+import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runAiVisibility } from "./ai-visibility.js";
@@ -17,6 +18,7 @@ function scheduledTasks(env) {
         await resumeStaleQueuedAuditJobs(scheduledEnv, { appOrigin: "https://seofixkit.com" });
       }
     ],
+    ["recheckPendingSiteClaims", recheckPendingSiteClaims],
     ["runDueAuditSchedules", runDueAuditSchedules],
     ["runUptimeChecks", runUptimeChecks]
   ];

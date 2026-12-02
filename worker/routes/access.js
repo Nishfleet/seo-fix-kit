@@ -629,25 +629,8 @@ async function verifySiteClaim(request, env) {
       404
     );
 
-  const [metaVerified, dnsVerified, fileVerified] = await Promise.all([
-    verifySiteClaimMetaTag(row.host, row.verification_token),
-    verifySiteClaimDns(row.host, row.verification_token),
-    verifySiteClaimHttpsFile(row.host, row.verification_token)
-  ]);
   const now = new Date().toISOString();
-  if (metaVerified.ok || dnsVerified.ok || fileVerified.ok) {
-    const method = metaVerified.ok ? "meta-tag" : dnsVerified.ok ? "dns-txt" : "https-file";
-    await env.WAITLIST_DB.prepare(
-      `UPDATE site_claims
-       SET status = 'verified',
-        verification_method = ?,
-        verified_at = COALESCE(verified_at, ?),
-        last_checked_at = ?,
-        updated_at = ?
-       WHERE id = ?`
-    )
-      .bind(method, now, now, now, row.id)
-      .run();
+  if (await checkSiteClaim(env, row, now)) {
     const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`)
       .bind(row.id)
       .first();
@@ -668,8 +651,53 @@ async function verifySiteClaim(request, env) {
     verified: false,
     site: siteClaimResponse(updated),
     message:
-      "We couldn’t find the tag, DNS record or file yet. Check it’s saved and published, then click Verify again. DNS changes can take a few minutes."
+      "We couldn’t find the tag, DNS record or file yet. Leave it in place: we keep checking every 15 minutes for a week and verify the site as soon as it shows up."
   });
+}
+
+async function checkSiteClaim(env, row, now) {
+  const [metaVerified, dnsVerified, fileVerified] = await Promise.all([
+    verifySiteClaimMetaTag(row.host, row.verification_token),
+    verifySiteClaimDns(row.host, row.verification_token),
+    verifySiteClaimHttpsFile(row.host, row.verification_token)
+  ]);
+  if (!metaVerified.ok && !dnsVerified.ok && !fileVerified.ok) return false;
+  const method = metaVerified.ok ? "meta-tag" : dnsVerified.ok ? "dns-txt" : "https-file";
+  await env.WAITLIST_DB.prepare(
+    `UPDATE site_claims
+     SET status = 'verified',
+      verification_method = ?,
+      verified_at = COALESCE(verified_at, ?),
+      last_checked_at = ?,
+      updated_at = ?
+     WHERE id = ?`
+  )
+    .bind(method, now, now, now, row.id)
+    .run();
+  return true;
+}
+
+async function recheckPendingSiteClaims(env, { now = new Date(), limit = 20 } = {}) {
+  if (!env.WAITLIST_DB) return { checked: 0, verified: 0 };
+  const iso = now.toISOString();
+  const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const quiet = new Date(now.getTime() - 10 * 60_000).toISOString();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM site_claims
+     WHERE status = 'pending' AND revoked_at IS NULL AND created_at >= ?
+       AND (last_checked_at IS NULL OR last_checked_at <= ?)
+     ORDER BY COALESCE(last_checked_at, created_at) LIMIT ?`
+  )
+    .bind(since, quiet, limit)
+    .all();
+  let verified = 0;
+  for (const row of results) {
+    if (await checkSiteClaim(env, row, iso)) verified += 1;
+    else {
+      await env.WAITLIST_DB.prepare(`UPDATE site_claims SET last_checked_at = ? WHERE id = ?`).bind(iso, row.id).run();
+    }
+  }
+  return { checked: results.length, verified };
 }
 
 async function verifySiteClaimMetaTag(
@@ -967,6 +995,7 @@ async function accessBeaconQuotaStatus(request, env) {
 }
 
 export {
+  recheckPendingSiteClaims,
   ACCESS_LINK_TTL_SECONDS,
   DEFAULT_INVITE_TTL_DAYS,
   accessBeaconQuotaStatus,

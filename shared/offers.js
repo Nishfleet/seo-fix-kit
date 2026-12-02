@@ -165,32 +165,57 @@ function effectiveOfferLimits(offer, storedLimits) {
 
 /** @param {OfferEntitlementRow[]} [entitlements]
  * @param {number} [activeCount]
- * @param {{ checkoutLive?: boolean }} [options]
+ * @param {{ checkoutLive?: boolean, paidOnly?: boolean }} [options]
  * @returns {{ offerKey: string, status: string, activeCount: number, limit: number, remaining: number, cadenceDays: number, checkoutLive: boolean, currentPeriodEnd: string, message: string }}
  */
 function monitoringAccessFromEntitlements(entitlements = [], activeCount = 0, options = {}) {
   const entitlement = (entitlements || []).find(
     (row) => (row.offer_key || row.offerKey) === OFFER_KEYS.MONITORING && row.status === "active"
   );
+  const agency = (entitlements || []).find(
+    (row) => (row.offer_key || row.offerKey) === OFFER_KEYS.AGENCY_WORKSPACE && row.status === "active"
+  );
   const limits = parseLimits(entitlement?.limits_json || entitlement?.limitsJson);
+  const freeLimit = options.paidOnly ? 0 : BETA_MONITOR_LIMIT;
   const limit = entitlement
     ? Math.max(Number(limits.monitoredSites || limits.monitors || 0), PAID_MONITOR_LIMIT)
-    : BETA_MONITOR_LIMIT;
+    : agency
+      ? PAID_AGENCY_LIMITS.clientSites
+      : freeLimit;
   const checkoutLive = Boolean(options.checkoutLive);
+  if (!entitlement && !agency && options.paidOnly) {
+    return {
+      offerKey: OFFER_KEYS.MONITORING,
+      status: "plan_required",
+      activeCount: Number(activeCount || 0),
+      limit: 0,
+      remaining: 0,
+      cadenceDays: 7,
+      checkoutLive,
+      currentPeriodEnd: "",
+      message: "Weekly monitoring comes with Pro and Agency Workspace."
+    };
+  }
   return {
     offerKey: OFFER_KEYS.MONITORING,
-    status: entitlement ? "active" : "beta_allowance",
+    status: entitlement || agency ? "active" : "beta_allowance",
     activeCount: Number(activeCount || 0),
     limit,
     remaining: Math.max(0, limit - Number(activeCount || 0)),
     cadenceDays: Number(limits.cadenceDays || 7),
     checkoutLive,
-    currentPeriodEnd: entitlement?.current_period_end || entitlement?.currentPeriodEnd || "",
-    message: entitlement
-      ? "Paid monitoring is active for this workspace."
-      : checkoutLive
-        ? "You can buy monitoring for verified sites. It turns on once payment is confirmed."
-        : "Weekly monitoring is included free for verified sites during the beta."
+    currentPeriodEnd:
+      entitlement?.current_period_end ||
+      entitlement?.currentPeriodEnd ||
+      agency?.current_period_end ||
+      agency?.currentPeriodEnd ||
+      "",
+    message:
+      entitlement || agency
+        ? "Paid monitoring is active for this workspace."
+        : checkoutLive
+          ? "You can buy monitoring for verified sites. It turns on once payment is confirmed."
+          : "Weekly monitoring is included free for verified sites during the beta."
   };
 }
 

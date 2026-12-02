@@ -58,7 +58,8 @@ async function offerCatalogForOwner(env, ownerEmail, options = {}) {
 async function monitoringAccessForOwner(env, ownerEmail, activeCount = 0) {
   const entitlements = await offerEntitlementsForOwner(env, ownerEmail);
   return monitoringAccessFromEntitlements(entitlements, activeCount, {
-    checkoutLive: await monitoringCheckoutReady(env)
+    checkoutLive: await monitoringCheckoutReady(env),
+    paidOnly: String(env?.SEOFIXKIT_TEASER_REPORTS || "").toLowerCase() === "true"
   });
 }
 
