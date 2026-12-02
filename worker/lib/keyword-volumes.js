@@ -38,7 +38,7 @@ const MONTH_ENUM = [
   "DECEMBER"
 ];
 
-const KEYWORD_VOLUME_PROVIDERS = Object.freeze({
+export const KEYWORD_VOLUME_PROVIDERS = Object.freeze({
   bing: {
     label: "Microsoft Advertising Ad Insight",
     secrets: [
@@ -70,12 +70,16 @@ class VolumeError extends Error {
   }
 }
 
+/** @param {Partial<Env>} env @param {keyof typeof KEYWORD_VOLUME_PROVIDERS} key */
+export function providerOn(env, key) {
+  const provider = KEYWORD_VOLUME_PROVIDERS[key];
+  if (provider.flag && String(env?.[provider.flag] || "").toLowerCase() !== "true") return false;
+  return provider.secrets.every((name) => String(env?.[name] || "").trim());
+}
+
 /** @param {Partial<Env>} env */
-function keywordVolumeProviders(env) {
-  return Object.entries(KEYWORD_VOLUME_PROVIDERS)
-    .filter(([, provider]) => !provider.flag || String(env[provider.flag] || "").toLowerCase() === "true")
-    .filter(([, provider]) => provider.secrets.every((name) => String(env[name] || "").trim()))
-    .map(([key]) => key);
+export function keywordVolumeProviders(env) {
+  return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
 }
 
 /** @param {Env} env @param {string} ownerEmail @param {string} accessMode @param {Readonly<Record<string, number>>} caps */
@@ -99,11 +103,12 @@ export function keywordVolumeCap(env, ownerEmail, accessMode = "") {
   return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS);
 }
 
-async function requestJson(url, init) {
+/** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
+
+async function requestJson(fetcher, url, init) {
   let response;
   try {
-    // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts above, never a user-supplied URL
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    response = await fetcher(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     throw new VolumeError(error?.name === "TimeoutError" ? "did not answer in 30 seconds" : "could not be reached");
   }
@@ -125,16 +130,16 @@ async function requestJson(url, init) {
 
 const accessTokens = new Map();
 
-async function microsoftAccessToken(env, now) {
+async function microsoftAccessToken(env, fetcher, now) {
   const cached = accessTokens.get("bing");
   if (cached && cached.expiresAt > now + 60_000) return cached.token;
   const stored = await storedRefreshToken(env);
   let payload;
   try {
-    payload = await microsoftTokenRequest(env, stored || env.MSADS_REFRESH_TOKEN);
+    payload = await microsoftTokenRequest(env, fetcher, stored || env.MSADS_REFRESH_TOKEN);
   } catch (error) {
     if (!stored || error?.status !== 400) throw error;
-    payload = await microsoftTokenRequest(env, env.MSADS_REFRESH_TOKEN);
+    payload = await microsoftTokenRequest(env, fetcher, env.MSADS_REFRESH_TOKEN);
   }
   if (!payload.access_token) throw new VolumeError("Microsoft sign-in returned no access token");
   if (payload.refresh_token && payload.refresh_token !== stored) await saveRefreshToken(env, payload.refresh_token);
@@ -142,7 +147,7 @@ async function microsoftAccessToken(env, now) {
   return payload.access_token;
 }
 
-function microsoftTokenRequest(env, refreshToken) {
+function microsoftTokenRequest(env, fetcher, refreshToken) {
   const form = new URLSearchParams({
     client_id: env.MSADS_CLIENT_ID,
     grant_type: "refresh_token",
@@ -151,7 +156,7 @@ function microsoftTokenRequest(env, refreshToken) {
   });
   if (env.MSADS_CLIENT_SECRET) form.set("client_secret", env.MSADS_CLIENT_SECRET);
   const tenant = encodeURIComponent(cleanText(env.MSADS_TENANT || "common", 60));
-  return requestJson(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
+  return requestJson(fetcher, `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: form.toString()
@@ -160,9 +165,9 @@ function microsoftTokenRequest(env, refreshToken) {
 
 async function storedRefreshToken(env) {
   if (!secretBoxConfigured(env)) return "";
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT sealed FROM keyword_volume_tokens WHERE provider = 'bing' LIMIT 1`
-  ).first();
+  const row = await env.WAITLIST_DB.prepare(`SELECT sealed FROM keyword_volume_tokens WHERE provider = 'bing' LIMIT 1`)
+    .first()
+    .catch(() => null);
   if (!row?.sealed) return "";
   try {
     const value = await openJson(env, row.sealed, "keyword-volume-token:bing");
@@ -188,7 +193,7 @@ function dayParts(date) {
 }
 
 /** @param {number} now */
-function bingDateRange(now) {
+export function bingDateRange(now) {
   const today = new Date(now);
   const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
   const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 23, 1));
@@ -196,7 +201,7 @@ function bingDateRange(now) {
 }
 
 /** @param {Record<string, any>} payload @returns {Map<string, { year: number, month: number, count: number }[]>} */
-function parseBingCounts(payload) {
+export function parseBingCounts(payload) {
   const out = new Map();
   for (const item of payload?.KeywordSearchCounts || []) {
     if (!item?.Keyword) continue;
@@ -216,9 +221,9 @@ function parseBingCounts(payload) {
   return out;
 }
 
-async function fetchBing(env, market, keywords, now) {
-  const token = await microsoftAccessToken(env, now);
-  const payload = await requestJson(BING_URL, {
+async function fetchBing(env, market, keywords, fetcher, now) {
+  const token = await microsoftAccessToken(env, fetcher, now);
+  const payload = await requestJson(fetcher, BING_URL, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -240,7 +245,7 @@ async function fetchBing(env, market, keywords, now) {
 }
 
 /** @param {Record<string, any>} payload @returns {Map<string, { year: number, month: number, count: number }[]>} */
-function parseGoogleAdsMetrics(payload) {
+export function parseGoogleAdsMetrics(payload) {
   const out = new Map();
   for (const result of payload?.results || []) {
     const months = (result?.keywordMetrics?.monthlySearchVolumes || [])
@@ -323,7 +328,7 @@ async function cachedSeries(env, provider, market, keywords, nowIso) {
     )
       .bind(provider, market, fresh, ...batch)
       .all();
-    for (const row of rows.results) hits.set(row.keyword, parseJson(row.payload_json, []));
+    for (const row of rows.results || []) hits.set(row.keyword, parseJson(row.payload_json, []));
   }
   return hits;
 }
@@ -343,12 +348,12 @@ async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
     .run();
 }
 
-async function providerVolumes(env, provider, market, keywords, now) {
+async function providerVolumes(env, provider, market, keywords, fetcher, now) {
   const nowIso = new Date(now).toISOString();
   const series = await cachedSeries(env, provider, market, keywords, nowIso);
   const missing = keywords.filter((keyword) => !series.has(keyword));
   if (missing.length) {
-    const fetched = await FETCHERS[provider](env, market, missing, now);
+    const fetched = await FETCHERS[provider](env, market, missing, fetcher, now);
     await cacheSeries(env, provider, market, missing, fetched, nowIso);
     for (const keyword of missing) series.set(keyword, fetched.get(keyword) || []);
   }
@@ -372,7 +377,7 @@ async function pooledLogRatios(env, market, host, nowIso) {
   )
     .bind(market, await hostHash(host), since)
     .all();
-  return rows.results.map((row) => Number(row.log_ratio));
+  return (rows.results || []).map((row) => Number(row.log_ratio));
 }
 
 async function saveSiteCalibration(env, market, host, volumes, nowIso) {
@@ -388,19 +393,22 @@ async function saveSiteCalibration(env, market, host, volumes, nowIso) {
 
 /** @param {Env} env
  * @param {{ owner_email?: string, access_mode?: string, target_url?: string }} job
- * @param {{ keywordRows: Record<string, unknown>[], searchConsoleRows: Record<string, unknown>[] }} input
+ * @param {{ keywordRows: Record<string, unknown>[], searchConsoleRows: Record<string, unknown>[], fetcher?: Fetcher, now?: number }} input
  */
-export async function keywordVolumesForAudit(env, job, { keywordRows, searchConsoleRows }) {
-  const now = Date.now();
+export async function keywordVolumesForAudit(
+  env,
+  job,
+  { keywordRows, searchConsoleRows, fetcher = vendorFetch, now = Date.now() }
+) {
   const providers = keywordVolumeProviders(env);
   if (!providers.length) return null;
   let host;
   try {
-    host = hostKey(new URL(String(job.target_url)).hostname);
+    host = hostKey(new URL(String(job?.target_url || "")).hostname);
   } catch {
     return null;
   }
-  const rows = [...keywordRows, ...searchConsoleRows];
+  const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
   if (!host || !rows.length) return null;
   try {
     const cap = await keywordVolumeCap(env, String(job.owner_email || ""), String(job.access_mode || ""));
@@ -413,7 +421,7 @@ export async function keywordVolumesForAudit(env, job, { keywordRows, searchCons
     for (const provider of providers) {
       if (provider === "google_ads" && !KEYWORD_MARKETS[market].googleGeo) continue;
       try {
-        results[provider] = await providerVolumes(env, provider, market, keywords, now);
+        results[provider] = await providerVolumes(env, provider, market, keywords, fetcher, now);
       } catch (error) {
         warnings.push(
           `${KEYWORD_VOLUME_PROVIDERS[provider].label} search volumes could not be read: ${cleanText(error?.message || "error", 200)}.`

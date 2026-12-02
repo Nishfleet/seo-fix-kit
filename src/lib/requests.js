@@ -1,6 +1,6 @@
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { ApiError, apiErrorMessage, apiFetch, apiRequest, isAbortError } from "../api.js";
-import { developerWebhookRequest } from "../developer-webhooks.js";
+import { DEVELOPER_WEBHOOK_EVENTS } from "../developer-webhooks.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
 import { trackingPayload } from "./browser.js";

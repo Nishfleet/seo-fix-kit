@@ -461,7 +461,7 @@ export function createAuditEngine({
       } catch (error) {
         console.error("Audit progress callback failed", error);
       }
-      if (consumeResourceValidationBudget(resourceValidationBudget)) {
+      if (resourceValidationBudget-- > 0) {
         const validation = validatePageResources(page.rendered).then((resources) => {
           page.linkChecks = resources.links;
           page.imageChecks = resources.images;
