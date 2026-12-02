@@ -119,7 +119,11 @@ export function auditJobDetail(job = {}) {
     return job.error || "The audit didn’t finish. Check the URL and run it again.";
   }
   if (job.status === "running") {
-    return "Loading pages in a browser…";
+    const done = Number(job.pagesDone || 0);
+    const total = Number(job.maxPages || 0);
+    return done > 0 && total > 0
+      ? `Checked ${Math.min(done, total)} of up to ${total} pages…`
+      : "Loading pages in a browser…";
   }
   return "Waiting to start…";
 }

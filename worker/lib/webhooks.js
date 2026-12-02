@@ -7,6 +7,7 @@ const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
 const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
 const WEBHOOK_DELIVERY_EVENT_BUDGET_MS = 12000;
 const WEBHOOK_DELIVERY_RETRY_BASE_MS = 250;
+const WEBHOOK_EVENT_LOG_MAX_CHARS = 100_000;
 
 function cleanWebhookEvents(events) {
   const allowed = new Set([
@@ -53,8 +54,18 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   const webhooks = rows.results.filter((row) => parseJson(row.events_json, []).includes(eventType));
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
-    const eventId = crypto.randomUUID();
-    const body = JSON.stringify({ id: eventId, event: eventType, created_at: now, data });
+    const payload = {
+      id: crypto.randomUUID(),
+      event: eventType,
+      created_at: now,
+      data
+    };
+    const body = JSON.stringify(payload);
+    const eventId = payload.id;
+    const storedBody =
+      body.length > WEBHOOK_EVENT_LOG_MAX_CHARS
+        ? JSON.stringify({ id: payload.id, event: eventType, created_at: now, truncated: true, bytes: body.length })
+        : body;
     await env.WAITLIST_DB.prepare(
       `INSERT INTO api_webhook_events
         (id, webhook_id, owner_email, event_type, audit_job_id, report_id, status, http_status, error, payload_json, created_at, delivered_at)
@@ -70,7 +81,7 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
         "pending",
         null,
         null,
-        body,
+        storedBody,
         now,
         null
       )

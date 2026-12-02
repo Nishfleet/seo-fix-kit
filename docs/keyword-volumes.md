@@ -109,3 +109,15 @@ raise it when Google sunsets that version.
 Apply at <https://developers.google.com/search/apis/trends>. The request
 format is shared only with accepted testers, so there is no client yet; Bing's
 monthly history covers seasonality until then.
+
+## Keyword ideas
+
+When the Google Ads provider is on (`KEYWORD_PLANNER_ENABLED=true` plus the
+`GOOGLE_ADS_*` secrets), paid audits also ask Keyword Planner
+`generateKeywordIdeas`, seeded with the site's URL and its 10 busiest
+keywords. Ideas the site already has are dropped; the rest are sorted by
+average monthly Google searches with competition and the top-of-page bid.
+Caps per audit: Fix Pack 25, Pro 50, Agency Workspace 100. One API call per
+audit, free. Teaser reports show only how many ideas there are and their
+combined searches. Accounts with no ad spend may get rounded volumes from
+Google; the numbers are still Google's own.

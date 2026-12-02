@@ -14,7 +14,7 @@ import {
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { runBounded } from "./bounded.js";
-import { hasPaidFixPack } from "./paid-features.js";
+import { hasAnyPaidPlan } from "./paid-features.js";
 import { cleanText } from "./text.js";
 
 export const GOOGLE_SCOPES = {
@@ -553,7 +553,7 @@ export async function searchDataForAudit(env, job) {
   if (!googleConfigured(env) || !ownerEmail) return none;
   const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;
-  if (!(await hasPaidFixPack(env, ownerEmail, { accessMode: job.access_mode }))) return none;
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
   let host;
   try {
     host = new URL(String(job.target_url)).hostname;

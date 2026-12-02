@@ -1,3 +1,5 @@
+import { linkProfileTeaser } from "./link-graph.js";
+
 const AREAS = [
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
   ["AI answers", /\bAI Answer Readiness\b/],
@@ -88,6 +90,15 @@ function teaseReport(report = {}, extra = {}) {
       totalFindings: Number(summary.totalFindings || 0)
     },
     locked: teaserSummary(report),
+    keywordIdeas:
+      report.keywordIdeas?.status === "ready"
+        ? {
+            status: "locked",
+            count: report.keywordIdeas.ideas.length,
+            monthly: report.keywordIdeas.ideas.reduce((sum, idea) => sum + idea.monthly, 0)
+          }
+        : null,
+    linkProfile: linkProfileTeaser(report.linkProfile),
     ...extra
   };
 }

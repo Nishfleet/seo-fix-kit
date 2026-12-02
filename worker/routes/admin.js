@@ -768,7 +768,7 @@ async function sendUrgentOpsAlerts(env) {
   if (!adminEmail || !isEmailConfigured(env)) return;
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
-  const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid] = await Promise.all([
+  const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid, stuckQueued] = await Promise.all([
     countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
       isoSecondsFromNow(-24 * 60 * 60)
     ]),
@@ -779,10 +779,17 @@ async function sendUrgentOpsAlerts(env) {
       "fix_requests",
       "is_test = 0 AND status IN ('paid', 'in_progress') AND due_at IS NOT NULL AND due_at < ?",
       [now]
-    )
+    ),
+    countRows(env, "audit_jobs", "status = 'queued' AND created_at < ?", [isoSecondsFromNow(-30 * 60)])
   ]);
 
   const conditions = [];
+  if (stuckQueued > 0) {
+    conditions.push({
+      key: "audit-queue-stuck",
+      line: `${stuckQueued} audit(s) have waited more than 30 minutes to start. Check the audit queue and browser capacity.`
+    });
+  }
   if (webhookErrors24h > 0) {
     conditions.push({
       key: "webhook-errors",

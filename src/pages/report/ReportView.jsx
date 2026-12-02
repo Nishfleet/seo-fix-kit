@@ -35,6 +35,8 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
+const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
+const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -58,6 +60,7 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
   const [severityFilter, setSeverityFilter] = useState("all");
+  const [briefError, setBriefError] = useState("");
   const severityFilters = SEVERITY_FILTERS.map((filter) => ({
     ...filter,
     count: filter.key === "all" ? issues.length : issues.filter((issue) => issue.severity === filter.key).length
@@ -75,6 +78,8 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
   const localSeoAudit = report.localSeoAudit || null;
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit || null;
   const keywordVolumes = report.keywordVolumes || null;
+  const keywordIdeas = report.keywordIdeas || report.keyword_ideas || null;
+  const linkProfile = report.linkProfile || report.link_profile || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
@@ -113,12 +118,22 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
     ),
     growthOpportunities?.status === "ready" && <GrowthOpportunitiesPanel key="growth" growth={growthOpportunities} />,
     geoReadiness?.status === "ready" && <GeoReadinessPanel key="geo" audit={geoReadiness} />,
+    linkProfile?.status === "ready" && (
+      <Suspense key="links" fallback={null}>
+        <LinkProfilePanel profile={linkProfile} />
+      </Suspense>
+    ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>
         <KeywordVolumePanel volumes={keywordVolumes} />
+      </Suspense>
+    ),
+    keywordIdeas?.status === "ready" && (
+      <Suspense key="ideas" fallback={null}>
+        <KeywordIdeasPanel ideas={keywordIdeas} />
       </Suspense>
     ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />
@@ -168,13 +183,21 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
               href={`/api/reports/${report.id}/brief.md`}
               onClick={(event) => {
                 event.preventDefault();
-                fetchBrief(report.id);
+                setBriefError("");
+                fetchBrief(report.id).catch((error) =>
+                  setBriefError(error?.message || "The brief didn’t download. Try again.")
+                );
               }}
             >
               Download brief
             </a>
           </div>
-          {rerunMessage && (
+          {briefError && (
+            <p className="report-rerun-status error" role="alert">
+              {briefError}
+            </p>
+          )}
+          {onRerun && rerunMessage && (
             <p className={`report-rerun-status ${rerunStatus}`} role="status">
               {rerunMessage}
             </p>

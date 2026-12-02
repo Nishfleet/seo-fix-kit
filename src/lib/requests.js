@@ -1,23 +1,20 @@
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
-import { apiFetch, apiRequest } from "../api.js";
-import { DEVELOPER_WEBHOOK_EVENTS } from "../developer-webhooks.js";
+import { ApiError, apiErrorMessage, apiFetch, apiRequest, isAbortError } from "../api.js";
+import { developerWebhookRequest } from "../developer-webhooks.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
 import { trackingPayload } from "./browser.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY } from "./constants.js";
 
 export async function fetchSession() {
-  let result;
-  try {
-    result = await apiRequest("/api/beta/session");
-  } catch {
-    result = { response: { ok: false }, payload: {} };
-  }
-  const { response, payload } = result;
-  if (!response.ok) {
+  const { response, payload } = await apiRequest("/api/beta/session");
+  if (response.status === 401) {
     storageRemove(BETA_SESSION_KEY);
     storageRemove(BETA_EMAIL_KEY);
     return null;
+  }
+  if (!response.ok) {
+    throw new ApiError("We couldn’t check your sign-in. Retrying…", { status: response.status, payload });
   }
   storageSet(BETA_SESSION_KEY, "1");
   storageSet(BETA_EMAIL_KEY, payload.ownerEmail || "");
@@ -250,14 +247,34 @@ export async function fetchReport(id) {
   });
 }
 
-export async function pollAuditJob(jobId, setMessage, signal) {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    signal.throwIfAborted();
-    const payload = await apiFetch(`/api/audit/jobs/${encodeURIComponent(jobId)}`, {
-      signal,
-      fallbackError: "We lost track of the audit’s progress. Check Reports in a minute."
-    });
-    signal.throwIfAborted();
+export const POLL_TRANSIENT_FAILURES = 4;
+
+function isTransientPollError(error) {
+  if (isAbortError(error)) return false;
+  const status = Number(error?.status || 0);
+  return status === 0 || status === 429 || status >= 500;
+}
+
+export async function pollAuditJob(jobId, setMessage, { signal, wait = delay } = {}) {
+  const attempts = 400;
+  let failures = 0;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    signal?.throwIfAborted();
+    let payload;
+    try {
+      payload = await apiFetch(`/api/audit/jobs/${encodeURIComponent(jobId)}`, {
+        signal,
+        fallbackError: "We lost track of the audit’s progress. Check Reports in a minute."
+      });
+      failures = 0;
+    } catch (error) {
+      failures += 1;
+      if (!isTransientPollError(error) || failures >= POLL_TRANSIENT_FAILURES) throw error;
+      setMessage("Connection hiccup. Still checking on your audit…");
+      await wait(Math.min(1500 * 2 ** failures, 10_000), signal);
+      continue;
+    }
+    signal?.throwIfAborted();
 
     const job = payload.job || {};
     if (job.status === "completed") {
@@ -268,18 +285,24 @@ export async function pollAuditJob(jobId, setMessage, signal) {
       throw new Error(job.error || "The audit didn’t finish. Check the URL and run it again.");
     }
 
-    setMessage(
-      job.status === "queued"
-        ? "Audit queued. Waiting to start…"
-        : "Loading your pages in a browser and following links on your site…"
-    );
-    await delay(Math.min(1500 + attempt * 100, 3500), signal);
+    setMessage(auditProgressMessage(job));
+    await wait(attempt < 80 ? Math.min(1500 + attempt * 100, 3500) : 10_000, signal);
   }
 
   throw new Error("The audit is still running. Check Reports in a few minutes.");
 }
 
-function delay(milliseconds, signal) {
+export function auditProgressMessage(job = {}) {
+  if (job.status === "queued") return "Audit queued. Waiting to start…";
+  const done = Number(job.pagesDone || 0);
+  const total = Number(job.maxPages || 0);
+  if (done > 0 && total > 0) {
+    return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser…`;
+  }
+  return "Loading your pages in a browser and following links on your site…";
+}
+
+export function delay(milliseconds, signal) {
   return new Promise((resolve, reject) => {
     const onAbort = () => {
       window.clearTimeout(timer);
@@ -297,7 +320,16 @@ export async function fetchBrief(id) {
   const response = await fetch(`/api/reports/${encodeURIComponent(id)}/brief.md`, {
     credentials: "same-origin"
   });
-  if (!response.ok) return;
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new ApiError(
+      apiErrorMessage(
+        payload,
+        response.status === 401 ? "Your session expired. Sign in again." : "The brief didn’t download. Try again."
+      ),
+      { status: response.status, payload }
+    );
+  }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

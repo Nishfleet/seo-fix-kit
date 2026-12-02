@@ -315,6 +315,12 @@ function ScoreBadge({ score }) {
 
 const JOB_TONES = { queued: "neutral", running: "info", failed: "bad", completed: "good" };
 
+function jobsHeading(jobs) {
+  const active = jobs.filter((job) => job.status === "queued" || job.status === "running").length;
+  if (active === jobs.length) return "In progress";
+  return active ? "Recent audits" : "Didn’t finish";
+}
+
 export function ReportsPage({ accountData, message, status, onRetry }) {
   const reportPages = useInfiniteQuery({
     queryKey: queryKeys.reports,
@@ -344,7 +350,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
       {Boolean(auditJobs.length) && (
         <section className="app-card" aria-labelledby="running-title">
           <div className="app-card-head">
-            <h2 id="running-title">In progress</h2>
+            <h2 id="running-title">{jobsHeading(auditJobs)}</h2>
           </div>
           <div className="app-table" role="table" aria-label="Audits in progress">
             {auditJobs.slice(0, 5).map((job) => (

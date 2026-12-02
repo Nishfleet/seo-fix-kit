@@ -152,7 +152,7 @@ export function createAuditEngine({
     });
     const competitorsPending = auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
-    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules);
+    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress);
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
       browser ? browser.close().catch(() => {}) : undefined
     );
@@ -317,6 +317,8 @@ export function createAuditEngine({
     adopt("localSeoAudit", localSeoAudit);
 
     if (options.keywordVolumes?.status === "ready") report.keywordVolumes = options.keywordVolumes;
+    if (options.keywordIdeas?.status === "ready") report.keywordIdeas = options.keywordIdeas;
+    if (options.linkProfile?.status === "ready") report.linkProfile = options.linkProfile;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
@@ -415,7 +417,7 @@ export function createAuditEngine({
     };
   }
 
-  async function crawlSite(startUrl, origin, maxPages, tabs, extractionRules = []) {
+  async function crawlSite(startUrl, origin, maxPages, tabs, extractionRules = [], onProgress = null) {
     let crawlOrigin = origin;
     const pages = [];
     const queue = [startUrl];
@@ -454,8 +456,12 @@ export function createAuditEngine({
       const page = await pending;
       if (!page.isHtml) continue;
       pages.push(page);
-      if (resourceValidationBudget > 0) {
-        resourceValidationBudget -= 1;
+      try {
+        onProgress?.(pages.length, maxPages);
+      } catch (error) {
+        console.error("Audit progress callback failed", error);
+      }
+      if (consumeResourceValidationBudget(resourceValidationBudget)) {
         const validation = validatePageResources(page.rendered).then((resources) => {
           page.linkChecks = resources.links;
           page.imageChecks = resources.images;

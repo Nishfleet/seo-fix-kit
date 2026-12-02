@@ -29,8 +29,9 @@ export function AiAnswerReadinessPanel({ audit }) {
         <p>
           Checks whether AI crawlers may read your site (robots.txt, key sections, subdomains and your CDN), and whether
           your pages show their text without JavaScript, state checkable facts up front, answer the searches that reach
-          them, name your brand one way, and give articles an author, a date and sources. If you import Search Console
-          rows, problems are ranked by their traffic. This does not track AI citations or sample AI answers.
+          them, name your brand one way, and give articles an author, a date and sources. If you connect Search Console,
+          or import its rows, problems are ranked by their traffic. Citations in AI answers are tracked on the AI
+          visibility page.
         </p>
       </div>
 

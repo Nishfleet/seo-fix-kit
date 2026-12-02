@@ -79,6 +79,7 @@ import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
+import { withD1Retry } from "./lib/d1-retry.js";
 import {
   aboutHtml,
   aiAnswerReadinessHtml,
@@ -165,6 +166,7 @@ import {
   apiUpdateRepairAction,
   apiListAudits,
   apiListProjects,
+  apiLinkProfile,
   apiPageCheck,
   createDeveloperApiToken,
   createDeveloperWebhook,
@@ -424,6 +426,7 @@ app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge
 app.all("/mcp", route(mcpEndpoint));
 app.post("/v1/page-check", route(apiPageCheck));
 app.get("/v1/projects", route(apiListProjects));
+app.get("/v1/links", route(apiLinkProfile));
 app.post("/v1/projects", route(apiCreateProject));
 app.get("/v1/audits", route(apiListAudits));
 app.post("/v1/audits", route(apiCreateAudit));
@@ -633,7 +636,8 @@ export default {
     ctx.waitUntil(runScheduledTasks(env, scheduledTasks(env)));
   },
 
-  async queue(batch, env) {
+  async queue(batch, rawEnv) {
+    const env = withRetryingDb(rawEnv);
     for (const message of batch.messages) {
       const body = message.body || {};
       try {
@@ -648,5 +652,9 @@ export default {
     }
   },
 
-  fetch: (request, env, ctx) => app.fetch(request, env, ctx)
+  fetch: (request, env, ctx) => app.fetch(request, withRetryingDb(env), ctx)
 };
+
+function withRetryingDb(env) {
+  return env?.WAITLIST_DB ? { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) } : env;
+}

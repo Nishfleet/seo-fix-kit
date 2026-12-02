@@ -6,6 +6,7 @@ import {
   apiGetAudit,
   apiGetAuditIssues,
   apiGetAuditReport,
+  apiLinkProfile,
   apiListAudits,
   apiPageCheck
 } from "./developer-api.js";
@@ -134,6 +135,26 @@ function createServer(request, env, ctx) {
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/report`, apiGetAuditReport)
+  );
+
+  server.registerTool(
+    "domain_links",
+    {
+      title: "Domain authority and links",
+      description:
+        "Authority score (0-100), referring-domain count and strongest referring domains for any domain, plus the link gap against up to 5 competitors (domains that link to them but not to you). From Common Crawl's monthly web graph. Needs an API key; without a paid plan it returns the score and counts only.",
+      inputSchema: z.object({
+        domain: z.string().describe("Domain or URL, like example.com"),
+        competitors: z.array(z.string()).max(5).optional().describe("Competitor domains, like rival.com")
+      })
+    },
+    ({ domain, competitors }) => {
+      const query = new URLSearchParams({
+        domain,
+        ...(competitors?.length ? { competitors: competitors.join(",") } : {})
+      });
+      return call(`/v1/links?${query}`, apiLinkProfile);
+    }
   );
 
   return server;

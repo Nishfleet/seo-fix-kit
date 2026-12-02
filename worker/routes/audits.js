@@ -45,7 +45,8 @@ import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-del
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
-import { keywordVolumesForAudit } from "../lib/keyword-volumes.js";
+import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
+import { linkProfile } from "../lib/link-graph.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -193,13 +194,6 @@ async function runPrivateAudit(request, env, ctx) {
       authorization.status || 403
     );
   }
-  if (authorization.lite) {
-    const liteQuota = await liteAuditQuotaStatus(env, access);
-    if (!liteQuota.ok) {
-      return jsonNoStore({ error: liteQuota.error, resetAt: liteQuota.resetAt }, 429);
-    }
-  }
-
   await failStaleRunningAuditJobs(env, access.ownerEmail);
   const existingJob = await activeAuditJobForTarget(
     env,
@@ -238,7 +232,7 @@ async function runPrivateAudit(request, env, ctx) {
     );
   }
 
-  const quota = await auditQuotaStatus(request, env, access, targetUrl);
+  const quota = await auditQuotaStatus(request, env, access, targetUrl, { lite: Boolean(authorization.lite) });
   if (!quota.ok) {
     return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
   }
@@ -752,6 +746,8 @@ const AUDIT_JOB_RUNNING_STALE_MINUTES = 20;
 
 const AUDIT_JOB_QUEUED_STALE_MINUTES = 10;
 
+const BROWSER_BUSY_RETRY_SECONDS = 60;
+
 const AUDIT_JOB_TIMEOUT_MESSAGE = "The audit timed out before finishing. Run it again.";
 
 async function failStaleRunningAuditJobs(env, ownerEmail = "") {
@@ -794,7 +790,7 @@ async function resumeStaleQueuedAuditJobs(env, context = {}) {
     `SELECT id FROM audit_jobs
      WHERE status = 'queued' AND created_at < ?
      ORDER BY created_at ASC
-     LIMIT 3`
+     LIMIT 20`
   )
     .bind(cutoff)
     .all();
@@ -820,6 +816,21 @@ async function enqueueAuditJob(env, ctx, jobId, appOrigin) {
   else await processing;
 }
 
+const PROGRESS_WRITE_MS = 4000;
+
+function auditProgressRecorder(env, jobId) {
+  let lastWrite = 0;
+  return (/** @type {number} */ pagesDone) => {
+    const now = Date.now();
+    if (now - lastWrite < PROGRESS_WRITE_MS) return;
+    lastWrite = now;
+    env.WAITLIST_DB.prepare(`UPDATE audit_jobs SET progress_pages = ? WHERE id = ? AND status = 'running'`)
+      .bind(pagesDone, jobId)
+      .run()
+      .catch((/** @type {unknown} */ error) => console.error("Audit progress write failed", jobId, error));
+  };
+}
+
 async function processAuditJob(env, jobId, context = {}) {
   if (!isSafeUuid(jobId)) return;
 
@@ -842,18 +853,23 @@ async function processAuditJob(env, jobId, context = {}) {
     }
     const importedKeywordRows = parseJson(row.keyword_rows_json, []);
     const importedBacklinkRows = parseJson(row.backlink_rows_json, []);
-    const [searchData, bingBacklinks] = await Promise.all([
+    const competitorUrls = parseJson(row.competitor_urls_json, []);
+    const [searchData, bingBacklinks, links] = await Promise.all([
       searchDataForAudit(env, row),
-      importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row)
+      importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
+      linkProfile(env, row.target_url, competitorUrls)
     ]);
-    const keywordVolumes = await keywordVolumesForAudit(env, row, {
-      keywordRows: importedKeywordRows,
-      searchConsoleRows: searchData.keywordRows
-    });
+    const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
+    const [keywordVolumes, keywordIdeas] = await Promise.all([
+      keywordVolumesForAudit(env, row, keywordInput),
+      keywordIdeasForAudit(env, row, keywordInput)
+    ]);
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       maxPages: clampPageLimit(row.max_pages || 10),
+      onProgress: auditProgressRecorder(env, jobId),
       appOrigin: context.appOrigin || "https://seofixkit.com",
-      competitorUrls: parseJson(row.competitor_urls_json, []),
+      competitorUrls,
+      linkProfile: links,
       backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
       backlinkSource:
         importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
@@ -863,13 +879,16 @@ async function processAuditJob(env, jobId, context = {}) {
       searchOpportunities: searchData.searchOpportunities,
       searchConsolePageKeys: searchData.searchConsolePageKeys,
       keywordVolumes,
+      keywordIdeas,
       extractionRules: parseJson(row.extraction_rules_json, []),
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
     const dataWarnings = [
       ...searchData.warnings,
       ...(bingBacklinks?.warnings || []),
-      ...(keywordVolumes?.warnings || [])
+      ...(keywordVolumes?.warnings || []),
+      ...(keywordIdeas?.warnings || []),
+      ...(links?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
@@ -953,17 +972,27 @@ async function processAuditJob(env, jobId, context = {}) {
       )
         .bind(new Date().toISOString(), jobId)
         .run();
+      if (env.AUDIT_QUEUE) {
+        await env.AUDIT_QUEUE.send(
+          { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
+          { delaySeconds: BROWSER_BUSY_RETRY_SECONDS }
+        ).catch((/** @type {unknown} */ sendError) => console.error("Audit retry could not be queued", sendError));
+      }
       return;
     }
     const completedAt = new Date().toISOString();
     const message = cleanText(error?.message || "The audit failed. Try another URL.", 260);
-    await env.WAITLIST_DB.prepare(
+    const failed = await env.WAITLIST_DB.prepare(
       `UPDATE audit_jobs
        SET status = 'failed', error = ?, completed_at = ?, updated_at = ?
-       WHERE id = ?`
+       WHERE id = ? AND status = 'running'`
     )
       .bind(message, completedAt, completedAt, jobId)
       .run();
+    if (Number(failed?.meta?.changes || 0) !== 1) {
+      console.error("Audit finished, but a step after saving the report failed", jobId, error);
+      return;
+    }
     if (row.schedule_id) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_schedules
@@ -1048,7 +1077,7 @@ async function auditUrl(inputUrl, env, options = {}) {
   return workerAuditEngine(env).auditUrl(inputUrl, options);
 }
 
-async function auditQuotaStatus(request, env, access, targetUrl) {
+async function auditQuotaStatus(request, env, access, targetUrl, { lite = false } = {}) {
   const now = new Date();
   const hour = hourWindow(now);
   const day = dayWindow(now);
@@ -1084,22 +1113,21 @@ async function auditQuotaStatus(request, env, access, targetUrl) {
       windowStart: hour.key,
       resetAt: hour.resetAt,
       error: "That site has already been audited several times this hour. Try again in an hour."
-    }
+    },
+    ...(lite ? [liteAuditQuota(access)] : [])
   ]);
 }
 
-async function liteAuditQuotaStatus(env, access) {
+function liteAuditQuota(access) {
   const day = dayWindow(new Date());
-  return checkQuotaSet(env, [
-    {
-      bucket: `audit:lite-day:${day.key}:${normalizeEmail(access.ownerEmail)}`,
-      limit: 3,
-      windowStart: day.key,
-      resetAt: day.resetAt,
-      error:
-        "You have run 3 audits on sites you have not connected today. Connect Search Console or your CMS to run more, or try again tomorrow."
-    }
-  ]);
+  return {
+    bucket: `audit:lite-day:${day.key}:${normalizeEmail(access.ownerEmail)}`,
+    limit: 3,
+    windowStart: day.key,
+    resetAt: day.resetAt,
+    error:
+      "You have run 3 audits on sites you have not connected today. Connect Search Console or your CMS to run more, or try again tomorrow."
+  };
 }
 
 function renderedFixture(origin) {
@@ -1152,7 +1180,6 @@ export {
   failStaleRunningAuditJobs,
   getAuditJob,
   listAuditSchedules,
-  liteAuditQuotaStatus,
   persistBacklinkImportHistory,
   persistKeywordImportHistory,
   processAuditJob,

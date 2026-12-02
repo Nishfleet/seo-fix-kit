@@ -67,6 +67,8 @@ import {
 } from "./audits.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { paidApiCheckQuotaChecks, runPageCheck } from "./public-check.js";
+import { linkProfile } from "../lib/link-graph.js";
+import { linkProfileTeaser } from "../../shared/link-graph.js";
 
 const DeveloperApiTokenBody = body({ label: text(80) });
 
@@ -1066,6 +1068,26 @@ async function apiPageCheck(request, env) {
   });
 }
 
+async function apiLinkProfile(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const domain = String(params.get("domain") || "").slice(0, 300);
+  const competitors = String(params.get("competitors") || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  if (!domain) return jsonNoStore({ error: "Pass ?domain=example.com." }, 400);
+  const profile = await linkProfile(env, domain, competitors);
+  if (!profile) return jsonNoStore({ error: "Link data is not published yet." }, 503);
+  if (profile.status !== "ready") return jsonNoStore({ error: profile.warnings?.[0] || "Link data failed." }, 502);
+  if (!(await hasFullReportAccess(env, access))) {
+    return jsonNoStore({ ok: true, ...teaserLock(request), links: linkProfileTeaser(profile) });
+  }
+  return jsonNoStore({ ok: true, links: profile });
+}
+
 function teaserLock(request) {
   return {
     teaser: true,
@@ -1081,6 +1103,7 @@ function randomApiTokenSecret() {
 
 export {
   apiAuditIdFromPath,
+  apiLinkProfile,
   apiPageCheck,
   apiCreateAudit,
   apiCreateProject,

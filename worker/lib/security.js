@@ -19,6 +19,7 @@ function workerLargeCrawlId(prefix = "lc") {
  */
 async function checkQuotaSet(env, checks) {
   const updatedAt = new Date().toISOString();
+  const counted = [];
   for (const check of checks) {
     const update = await env.WAITLIST_DB.prepare(
       `INSERT INTO audit_usage (bucket, count, window_start, updated_at)
@@ -31,13 +32,21 @@ async function checkQuotaSet(env, checks) {
       .bind(check.bucket, check.windowStart, updatedAt, check.limit)
       .run();
 
-    if (update.meta.changes !== 1) {
+    if (Number(update?.meta?.changes || 0) !== 1) {
+      for (const bucket of counted) {
+        await env.WAITLIST_DB.prepare(
+          `UPDATE audit_usage SET count = count - 1, updated_at = ? WHERE bucket = ? AND count > 0`
+        )
+          .bind(updatedAt, bucket)
+          .run();
+      }
       return {
         ok: false,
         error: check.error,
         resetAt: check.resetAt.toISOString()
       };
     }
+    counted.push(check.bucket);
   }
 
   return { ok: true };
