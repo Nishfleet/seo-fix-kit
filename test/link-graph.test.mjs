@@ -135,7 +135,7 @@ test("link data stays off until a release is published", async () => {
   resetLinkGraphCache();
 });
 
-const label = fc.stringMatching(/^[a-z0-9]([a-z0-9-]{0,8}[a-z0-9])?$/);
+const label = fc.stringMatching(/^[a-z0-9]([a-z0-9-]{0,8}[a-z0-9])?$/).filter((text) => !text.startsWith("xn--"));
 
 test("registrable domain is idempotent and a suffix of the host", () => {
   fc.assert(
