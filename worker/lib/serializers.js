@@ -19,6 +19,7 @@ function auditJobResponse(row = {}) {
     keywordRowsInput: keywordRowsSummary(parseJson(row.keyword_rows_json, [])),
     renderedCrawlTarget: renderedCrawlTargetSummary(row.rendered_crawl_target || 0),
     maxPages: Number(row.max_pages || 10),
+    pagesDone: Number(row.progress_pages || 0),
     crawlDepth: crawlDepthSummary(row.max_pages || 10),
     reportId,
     scheduleId: row.schedule_id || "",

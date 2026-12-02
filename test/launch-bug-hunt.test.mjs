@@ -117,7 +117,7 @@ test("a Pro subscriber can connect Google and Bing, as the plan promises", async
   assert.equal((await (await call(db, "/api/bing-webmaster", session, env)).json()).eligible, true, "Bing");
 });
 
-function seedRunningJob(db, id) {
+function seedRunningJob(db, id, { webhook = true } = {}) {
   db.insert("audit_jobs", {
     id,
     owner_email: OWNER,
@@ -131,6 +131,7 @@ function seedRunningJob(db, id) {
     updated_at: iso(0),
     expires_at: iso(-30)
   });
+  if (!webhook) return;
   db.insert("api_webhooks", {
     id: "wh-1",
     owner_email: OWNER,
@@ -288,4 +289,90 @@ test("a network blip neither signs the browser out nor abandons an audit in prog
     globalThis.fetch = realFetch;
     delete globalThis.sessionStorage;
   }
+});
+
+test("a running audit reports how many pages it has checked", async () => {
+  const db = createTestD1();
+  const jobId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+  seedRunningJob(db, jobId, { webhook: false });
+  const session = signIn(db);
+  let seen;
+  await processAuditJob({ WAITLIST_DB: db }, jobId, {
+    privateAddressResolver: async () => false,
+    runAudit: async (_url, _env, options) => {
+      options.onProgress(7, 10);
+      await new Promise((resolve) => setImmediate(resolve));
+      seen = await (await call(db, `/api/audit/jobs/${jobId}`, session)).json();
+      return structuredClone(REPORT);
+    }
+  });
+  assert.equal(seen.job.status, "running");
+  assert.equal(seen.job.pagesDone, 7);
+  const { auditProgressMessage } = await import("../src/lib/requests.js");
+  assert.equal(
+    auditProgressMessage({ status: "running", pagesDone: 7, maxPages: 30 }),
+    "Checked 7 of up to 30 pages in a real browser…"
+  );
+});
+
+test("a busy browser puts the audit back in the queue with a delay instead of waiting for the next cron", async () => {
+  const db = createTestD1();
+  const jobId = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+  seedRunningJob(db, jobId, { webhook: false });
+  const sent = [];
+  const queue = {
+    async send(message, options) {
+      sent.push({ message, options });
+    }
+  };
+  await processAuditJob({ WAITLIST_DB: db, AUDIT_QUEUE: queue }, jobId, {
+    privateAddressResolver: async () => false,
+    runAudit: async () => {
+      throw Object.assign(new Error("Audit capacity is busy right now."), { code: "BROWSER_BUSY" });
+    }
+  });
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", jobId)[0].status, "queued");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].message.jobId, jobId);
+  assert.ok(sent[0].options.delaySeconds > 0);
+});
+
+test("requests ride out a D1 overload instead of failing the user", async () => {
+  const { default: worker } = await import("../worker/index.js");
+  const db = createTestD1();
+  const session = signIn(db);
+  let overloads = 1;
+  db.beforeStatement = (sql) => {
+    if (/FROM beta_sessions/.test(sql) && overloads > 0) {
+      overloads -= 1;
+      throw new Error("D1_ERROR: D1 DB is overloaded. Requests queued for too long.");
+    }
+  };
+  const response = await worker.fetch(
+    new Request(`${ORIGIN}/api/beta/session`, { headers: { cookie: `sfk_beta_session=${session}` } }),
+    { WAITLIST_DB: db },
+    ctx
+  );
+  assert.equal(response.status, 200);
+  assert.equal(overloads, 0);
+});
+
+test("audits stuck in the queue page the founder", async () => {
+  const { sendUrgentOpsAlerts } = await import("../worker/routes/admin.js");
+  const db = createTestD1();
+  seedRunningJob(db, "3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f", { webhook: false });
+  db.rows("UPDATE audit_jobs SET created_at = ? RETURNING id", new Date(Date.now() - 45 * 60_000).toISOString());
+  const sent = [];
+  await sendUrgentOpsAlerts({
+    WAITLIST_DB: db,
+    EMAIL: {
+      async send(message) {
+        sent.push(message);
+      }
+    },
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
+    SEOFIXKIT_ADMIN_EMAIL: "founder@example.com"
+  });
+  assert.equal(sent.length, 1);
+  assert.match(JSON.stringify(sent[0]), /waited more than 30 minutes to start/);
 });

@@ -58,6 +58,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
   const [severityFilter, setSeverityFilter] = useState("all");
+  const [briefError, setBriefError] = useState("");
   const severityFilters = SEVERITY_FILTERS.map((filter) => ({
     ...filter,
     count: filter.key === "all" ? issues.length : issues.filter((issue) => issue.severity === filter.key).length
@@ -179,12 +180,20 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
               href={`/api/reports/${report.id}/brief.md`}
               onClick={(event) => {
                 event.preventDefault();
-                fetchBrief(report.id);
+                setBriefError("");
+                fetchBrief(report.id).catch((error) =>
+                  setBriefError(error?.message || "The brief didn’t download. Try again.")
+                );
               }}
             >
               Download brief
             </a>
           </div>
+          {briefError && (
+            <p className="report-rerun-status error" role="alert">
+              {briefError}
+            </p>
+          )}
           {onRerun && rerunMessage && (
             <p className={`report-rerun-status ${rerunStatus}`} role="status">
               {rerunMessage}
