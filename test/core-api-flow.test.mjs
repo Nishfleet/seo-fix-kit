@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import { recheckPendingSiteClaims } from "../worker/routes/access.js";
+import { siteVerificationText } from "../worker/lib/serializers.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -350,14 +352,14 @@ test("queueing an audit requires a signed-in session", async () => {
   assert.equal(world.queue.messages.length, 0);
 });
 
-test("a non-Lite audit of an unverified host is refused with verification instructions", async () => {
+test("an audit over 10 pages of an unverified host is refused with verification instructions", async () => {
   const world = createWorld();
   const session = signIn(world, OWNER);
   claimSite(world, OWNER, "pending.example.com", { status: "pending" });
   claimSite(world, OTHER, "theirs.example.com");
 
   for (const url of ["https://unclaimed.example.com/", "https://pending.example.com/", "https://theirs.example.com/"]) {
-    const response = await call(world, "/api/audit", { method: "POST", session, body: { url, maxPages: 10 } });
+    const response = await call(world, "/api/audit", { method: "POST", session, body: { url, maxPages: 25 } });
     assert.equal(response.status, 403, url);
     const body = await response.json();
     assert.equal(body.code, "SITE_VERIFICATION_REQUIRED");
@@ -389,24 +391,29 @@ test("a verified apex claim also authorizes the www host", async () => {
   assert.equal(world.db.rows("SELECT target_host FROM audit_jobs")[0].target_host, "www.shop.example.com");
 });
 
-test("a homepage-only 1-page Lite check runs without verification and is capped at 3 per day", async () => {
+test("a standard audit of up to 10 pages runs without verification and is capped at 3 per day", async () => {
   const world = createWorld();
   const session = signIn(world, OWNER);
 
   const hosts = ["lite-one.example.com", "lite-two.example.com", "lite-three.example.com"];
-  for (const host of hosts) {
+  const pages = [1, 10, 10];
+  for (const [index, host] of hosts.entries()) {
     const response = await call(world, "/api/audit", {
       method: "POST",
       session,
-      body: { url: `https://${host}/`, maxPages: 1 }
+      body: { url: `https://${host}/`, maxPages: pages[index] }
     });
     assert.equal(response.status, 202, host);
     const body = await response.json();
-    assert.equal(body.job.maxPages, 1);
+    assert.equal(body.job.maxPages, pages[index]);
   }
   const jobs = world.db.rows("SELECT target_host, max_pages, status FROM audit_jobs ORDER BY target_host");
   assert.equal(jobs.length, 3);
-  assert.ok(jobs.every((job) => job.max_pages === 1 && job.status === "queued"));
+  assert.deepEqual(
+    jobs.map((job) => job.max_pages),
+    [1, 10, 10]
+  );
+  assert.ok(jobs.every((job) => job.status === "queued"));
   assert.equal(world.queue.messages.length, 3);
 
   const secondSession = signIn(world, OWNER);
@@ -417,7 +424,7 @@ test("a homepage-only 1-page Lite check runs without verification and is capped 
   });
   assert.equal(fourth.status, 429);
   const fourthBody = await fourth.json();
-  assert.match(fourthBody.error, /Daily Lite check limit reached/);
+  assert.match(fourthBody.error, /3 audits on sites you have not connected today/);
   assert.ok(Date.parse(fourthBody.resetAt) > Date.now());
   assert.equal(world.db.rows("SELECT id FROM audit_jobs").length, 3);
   assert.equal(world.queue.messages.length, 3);
@@ -429,6 +436,53 @@ test("a homepage-only 1-page Lite check runs without verification and is capped 
     body: { url: "https://lite-four.example.com/", maxPages: 1 }
   });
   assert.equal(rival.status, 202);
+});
+
+test("a connected Search Console property or CMS verifies the host with no DNS step", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  const now = new Date().toISOString();
+  world.db.insert("google_site_links", {
+    owner_email: OWNER,
+    target_host: "gsc.example.com",
+    gsc_site_url: "sc-domain:gsc.example.com",
+    updated_at: now
+  });
+  world.db.insert("fix_connections", {
+    id: "conn-1",
+    owner_email: OWNER,
+    provider: "wordpress",
+    site_host: "www.cms.example.com",
+    account_label: "admin",
+    meta_json: "{}",
+    credentials_sealed: "sealed",
+    created_at: now,
+    updated_at: now
+  });
+  claimSite(world, OWNER, "gsc.example.com", { status: "pending" });
+
+  for (const [url, method] of [
+    ["https://gsc.example.com/", "search-console"],
+    ["https://cms.example.com/", "cms-wordpress"]
+  ]) {
+    const response = await call(world, "/api/audit", { method: "POST", session, body: { url, maxPages: 50 } });
+    assert.equal(response.status, 202, url);
+    const host = new URL(url).hostname;
+    const claims = world.db.rows(
+      "SELECT status, verification_method FROM site_claims WHERE owner_email = ? AND host = ?",
+      OWNER,
+      host
+    );
+    assert.deepEqual(claims, [{ status: "verified", verification_method: method }], url);
+  }
+
+  const rivalSession = signIn(world, OTHER);
+  const rival = await call(world, "/api/audit", {
+    method: "POST",
+    session: rivalSession,
+    body: { url: "https://gsc.example.com/", maxPages: 50 }
+  });
+  assert.equal(rival.status, 403, "another account's connection proves nothing for this one");
 });
 
 test("GET /api/reports/:id returns the owner's saved report from R2 and inline storage", async () => {
@@ -820,4 +874,29 @@ test("GET /api/account/summary returns only the signed-in owner's data", async (
   const expired = await call(world, "/api/account/summary", { session: expiredSession });
   assert.equal(expired.status, 401);
   assert.match(expired.headers.get("set-cookie") || "", /sfk_beta_session=;/);
+});
+
+test("a pending site claim verifies itself in the background once its DNS record appears", async () => {
+  const world = createWorld();
+  const claimId = claimSite(world, OWNER, "later.example.com", { status: "pending" });
+  const token = world.db.rows("SELECT verification_token FROM site_claims WHERE id = ?", claimId)[0].verification_token;
+  const original = globalThis.fetch;
+  let published = false;
+  globalThis.fetch = async (url) =>
+    String(url).includes("cloudflare-dns.com") && String(url).includes("_seofixkit") && published
+      ? Response.json({ Answer: [{ type: 16, data: `"${siteVerificationText(token)}"` }] })
+      : new Response("", { status: 404 });
+  try {
+    const first = await recheckPendingSiteClaims(world.env, { now: new Date() });
+    assert.deepEqual(first, { checked: 1, verified: 0 });
+    const quiet = await recheckPendingSiteClaims(world.env, { now: new Date(Date.now() + 60_000) });
+    assert.equal(quiet.checked, 0, "a claim checked a minute ago waits for the next tick");
+    published = true;
+    const later = await recheckPendingSiteClaims(world.env, { now: new Date(Date.now() + 20 * 60_000) });
+    assert.deepEqual(later, { checked: 1, verified: 1 });
+  } finally {
+    globalThis.fetch = original;
+  }
+  const [claim] = world.db.rows("SELECT status, verification_method FROM site_claims WHERE id = ?", claimId);
+  assert.deepEqual(claim, { status: "verified", verification_method: "dns-txt" });
 });

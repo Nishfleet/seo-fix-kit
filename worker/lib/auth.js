@@ -92,6 +92,8 @@ async function auditAuthorizationStatus(env, access, targetUrl, options = {}) {
     .bind(access.ownerEmail, host, siblingHost)
     .first();
   if (row?.id) return { ok: true, site: siteClaimResponse(row) };
+  const proved = await claimFromConnectedAccount(env, access.ownerEmail, host, siblingHost);
+  if (proved) return { ok: true, site: siteClaimResponse(proved) };
   if (options.allowLite) return { ok: true, lite: true };
   return {
     ok: false,
@@ -100,6 +102,58 @@ async function auditAuthorizationStatus(env, access, targetUrl, options = {}) {
     error: `Verify ${host} to run a full audit. Until then, you can run a homepage-only Lite check (1 page) without verification.`,
     site: siteClaimInstructions({ host, verification_token: "" })
   };
+}
+
+async function ownershipProof(env, ownerEmail, hosts) {
+  const marks = hosts.map(() => "?").join(", ");
+  const google = await env.WAITLIST_DB.prepare(
+    `SELECT target_host AS host FROM google_site_links
+     WHERE owner_email = ? AND target_host IN (${marks}) AND gsc_site_url != ''
+     LIMIT 1`
+  )
+    .bind(ownerEmail, ...hosts)
+    .first()
+    .catch(() => null);
+  if (google?.host) return { host: String(google.host), method: "search-console" };
+  const cms = await env.WAITLIST_DB.prepare(
+    `SELECT site_host AS host, provider FROM fix_connections
+     WHERE owner_email = ? AND site_host IN (${marks})
+     LIMIT 1`
+  )
+    .bind(ownerEmail, ...hosts)
+    .first()
+    .catch(() => null);
+  if (cms?.host) return { host: String(cms.host), method: `cms-${cms.provider}` };
+  return null;
+}
+
+async function claimFromConnectedAccount(env, ownerEmail, host, siblingHost) {
+  const proof = await ownershipProof(env, ownerEmail, [host, siblingHost]);
+  if (!proof) return null;
+  const now = new Date().toISOString();
+  const pending = await env.WAITLIST_DB.prepare(
+    `SELECT id FROM site_claims WHERE owner_email = ? AND host IN (?, ?) AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, host, siblingHost)
+    .first();
+  const id = pending?.id || crypto.randomUUID();
+  if (pending?.id) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE site_claims
+       SET status = 'verified', verification_method = ?, verified_at = COALESCE(verified_at, ?), last_checked_at = ?, updated_at = ?
+       WHERE id = ?`
+    )
+      .bind(proof.method, now, now, now, id)
+      .run();
+  } else {
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO site_claims (id, owner_email, host, verification_token, status, verification_method, created_at, updated_at, verified_at, last_checked_at)
+       VALUES (?, ?, ?, ?, 'verified', ?, ?, ?, ?, ?)`
+    )
+      .bind(id, ownerEmail, host, randomToken(), proof.method, now, now, now, now)
+      .run();
+  }
+  return env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(id).first();
 }
 
 function isAdminAuthorized(request, env) {

@@ -436,16 +436,16 @@ test("README competitor promise caps at five public homepages", () => {
   assert.equal(result.urls.length, 5, "competitor benchmarking accepts at most five URLs");
 });
 
-test("README Lite check promise matches the 1-page, 3/day quota", async () => {
-  assert.match(liveSection, /homepage-only Lite check \(1 page, 3\/day\)/i);
+test("README standard audit promise matches the 10-page, 3/day quota", async () => {
+  assert.match(liveSection, /standard audit \(up to 10 pages, 3\/day\)/i);
   assert.match(liveSection, /runs without verification/i);
   const beta = await privateBeta();
 
   const deep = await beta.call("/api/audit", {
     method: "POST",
-    body: { url: "https://unverified.example/", maxPages: 10 }
+    body: { url: "https://unverified.example/", maxPages: 25 }
   });
-  assert.equal(deep.status, 403, "a multi-page audit of an unverified host is refused");
+  assert.equal(deep.status, 403, "an audit over 10 pages of an unverified host is refused");
   assert.equal((await deep.json()).code, "SITE_VERIFICATION_REQUIRED");
   const withExtras = await beta.call("/api/audit", {
     method: "POST",
@@ -462,7 +462,7 @@ test("README Lite check promise matches the 1-page, 3/day quota", async () => {
     body: { url: "https://lite-four.example/", maxPages: 1 }
   });
   assert.equal(fourth.status, 429, "the fourth Lite check of the day is rejected");
-  assert.match((await fourth.json()).error, /Daily Lite check limit/);
+  assert.match((await fourth.json()).error, /3 audits on sites you have not connected today/);
   const liteBuckets = beta.db.rows("SELECT bucket, count FROM audit_usage WHERE bucket LIKE 'audit:lite-day:%'");
   assert.equal(liteBuckets.length, 1, "Lite quota uses one daily bucket per owner");
   assert.equal(liteBuckets[0].count, 3, "Lite checks are capped at three per day");
@@ -895,8 +895,8 @@ test("README growth-opportunity claim stays draft-only", async () => {
 
 test("README site-claim promise matches verified-host flow and apex/www folding", async () => {
   assert.match(liveSection, /Site ownership claims backed by D1 `site_claims`/i);
-  assert.match(liveSection, /non-founder audits require a verified host \(apex and www count as one site\)/i);
-  assert.match(liveSection, /homepage-only Lite check \(1 page, 3\/day\) runs without verification/i);
+  assert.match(liveSection, /monitoring require a verified host \(apex and www count as one site\)/i);
+  assert.match(liveSection, /standard audit \(up to 10 pages, 3\/day\) runs without verification/i);
   const beta = await privateBeta();
   const claimHost = async (host) => {
     const response = await beta.call("/api/sites/claim", { method: "POST", body: { host } });
@@ -941,9 +941,9 @@ test("README site-claim promise matches verified-host flow and apex/www folding"
   assert.equal(www.status, 202, "a claim on the apex domain also covers www");
   const unverified = await beta.call("/api/audit", {
     method: "POST",
-    body: { url: "https://other.example/", maxPages: 10 }
+    body: { url: "https://other.example/", maxPages: 25 }
   });
-  assert.equal(unverified.status, 403, "non-founder multi-page audits require a verified host");
+  assert.equal(unverified.status, 403, "non-founder audits over 10 pages require a verified host");
 });
 
 test("README beta-invite claim keeps the shared password a founder override", async () => {

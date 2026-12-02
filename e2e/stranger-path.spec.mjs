@@ -53,22 +53,22 @@ test("a stranger buys a Fix Pack from the free check without retyping the page",
   await expect(page.getByLabel("Email")).toBeVisible();
   mark("handoff into sign-up");
 
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  const audits = [];
+  await page.route("**/api/audit", (route) => {
+    audits.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...report, id, reportPath: `/beta/reports/${id}` } });
+  });
   await page.getByLabel("Email").fill(email);
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   mark("sign up and sign in");
 
-  await expect(page.locator("#audit-url")).toHaveValue(checkedPage.url);
-  mark("audit prefilled from the check");
-
-  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
-  await page.route("**/api/audit", (route) =>
-    route.fulfill({ json: { ...report, id, reportPath: `/beta/reports/${id}` } })
-  );
-  await page.getByRole("button", { name: "Run audit" }).click();
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}$`));
+  expect(audits).toHaveLength(1);
+  expect(audits[0].url).toBe(checkedPage.url);
+  mark("audit of the checked page started by itself, no button");
   const fixPack = page.locator(".paid-panel");
   await expect(fixPack.getByText("$99.00")).toBeVisible();
   mark("full report with the fixes");

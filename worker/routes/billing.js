@@ -1,3 +1,4 @@
+import { autoEnableWeeklyCheck } from "./audits.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,
@@ -3011,6 +3012,10 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     };
   }
 
+  if (nextStatus === "active" && !result.ignored) {
+    await startMonitoringAfterPurchase(env, identity.ownerEmail, now);
+  }
+
   return {
     ok: true,
     status: "processed",
@@ -3020,6 +3025,21 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     entitlementId: result.entitlementId || "",
     entitlementStatus: result.toStatus || nextStatus
   };
+}
+
+async function startMonitoringAfterPurchase(env, ownerEmail, now) {
+  try {
+    const job = await env.WAITLIST_DB.prepare(
+      `SELECT * FROM audit_jobs
+       WHERE owner_email = ? AND status = 'completed' AND access_mode != 'api'
+       ORDER BY completed_at DESC LIMIT 1`
+    )
+      .bind(ownerEmail)
+      .first();
+    if (job) await autoEnableWeeklyCheck(env, { ...job, schedule_id: null }, now);
+  } catch (error) {
+    console.error("Weekly monitoring was not turned on after purchase", error);
+  }
 }
 
 function shouldRevokeMonitoringOnProductIdentityFailure(reason = "") {
