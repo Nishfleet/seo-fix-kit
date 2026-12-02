@@ -92,6 +92,7 @@ import {
   termsHtml
 } from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
+import { mcpEndpoint } from "./routes/mcp.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import { getStatusJson, serviceStatus, statusHtml } from "./routes/status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
@@ -159,6 +160,7 @@ import {
   apiUpdateRepairAction,
   apiListAudits,
   apiListProjects,
+  apiPageCheck,
   createDeveloperApiToken,
   createDeveloperWebhook,
   getDeveloperApiSummary,
@@ -414,6 +416,8 @@ app.post("/api/large-crawls/:id/batches/process", route(processLargeRenderedCraw
 app.post("/api/large-crawls/:id/batches/:batchId/proof", route(saveLargeRenderedCrawlBatchProof));
 app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge));
 
+app.all("/mcp", route(mcpEndpoint));
+app.post("/v1/page-check", route(apiPageCheck));
 app.get("/v1/projects", route(apiListProjects));
 app.post("/v1/projects", route(apiCreateProject));
 app.get("/v1/audits", route(apiListAudits));

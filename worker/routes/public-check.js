@@ -22,6 +22,12 @@ export const PUBLIC_CHECK_LIMITS = {
   targetDay: 10
 };
 
+export const PAID_API_CHECK_LIMITS = {
+  keyHour: 60,
+  keyDay: 500,
+  keyTargetHour: 20
+};
+
 const NEXT_STEP_COPY =
   "To fix what this check found, create a free account: verify your site to audit up to 1,000 pages, save reports, and work through a repair checklist with one rerun to confirm the fixes. No ranking promise is made.";
 const BOUNDARY_COPY =
@@ -100,6 +106,39 @@ export async function publicCheckQuotaChecks(ipHash, targetHost) {
   ];
 }
 
+/** @param {string} tokenId
+ * @param {string} targetHost
+ */
+export async function paidApiCheckQuotaChecks(tokenId, targetHost) {
+  const now = new Date();
+  const hour = hourWindow(now);
+  const day = dayWindow(now);
+  const targetKey = await quotaTargetKey(targetHost);
+  return [
+    {
+      bucket: `check:key-hour:${hour.key}:${tokenId}`,
+      limit: PAID_API_CHECK_LIMITS.keyHour,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "This API key has reached this hour's page check limit. Try again in an hour."
+    },
+    {
+      bucket: `check:key-day:${day.key}:${tokenId}`,
+      limit: PAID_API_CHECK_LIMITS.keyDay,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "This API key has reached today's page check limit. Try again tomorrow."
+    },
+    {
+      bucket: `check:key-target-hour:${hour.key}:${tokenId}:${targetKey}`,
+      limit: PAID_API_CHECK_LIMITS.keyTargetHour,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "That site has already been checked many times this hour with this key. Try again in an hour."
+    }
+  ];
+}
+
 function crawlerSummary(access) {
   if (!access) return null;
   return [...(access.search || []), ...(access.ai || [])].map((bot) => ({
@@ -172,7 +211,15 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   };
 }
 
-export async function runPublicCheck(request, env) {
+export function runPublicCheck(request, env) {
+  return runPageCheck(request, env, { teaser: teaserReportsOn(env) });
+}
+
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ teaser: boolean, quotaChecks?: (hostname: string) => Promise<Record<string, unknown>[]> }} options
+ */
+export async function runPageCheck(request, env, { teaser, quotaChecks }) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const validated = validatePublicCheckUrl(parsed.data.url || "");
@@ -192,8 +239,10 @@ export async function runPublicCheck(request, env) {
     );
   }
 
-  const ipHash = await requestIpHash(request);
-  const quota = await checkQuotaSet(env, await publicCheckQuotaChecks(ipHash, hostname));
+  const checks = quotaChecks
+    ? await quotaChecks(hostname)
+    : await publicCheckQuotaChecks(await requestIpHash(request), hostname);
+  const quota = await checkQuotaSet(env, checks);
   if (!quota.ok) {
     return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
   }
@@ -203,7 +252,7 @@ export async function runPublicCheck(request, env) {
       maxPages: 1,
       appOrigin: new URL(request.url).origin
     });
-    return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserReportsOn(env) }));
+    return jsonNoStore(buildPublicCheckResponse(report, { teaser }));
   } catch (error) {
     if (error?.code === "BROWSER_BUSY") {
       return jsonNoStore({ error: "All check browsers are busy right now. Wait a minute and try again." }, 503);
