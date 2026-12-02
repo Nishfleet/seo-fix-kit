@@ -93,7 +93,7 @@ async function saveRepairQueueItems(env, access, reportId, report, body = {}) {
     reportId,
     access.ownerEmail
   );
-  const mutation = await runRepairMutationStatements(env.WAITLIST_DB, [statement]);
+  const mutation = await env.WAITLIST_DB.batch([statement]);
   if (mutationChangeCount(mutation, 0) !== 1) {
     return repairActionError("That repair item is no longer in this report. Refresh the report.", 409);
   }
@@ -185,7 +185,7 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
        AND report_id = ?
        AND owner_email = ?`
   ).bind(action.action_mode, now, access.ownerEmail, item.id, reportId, access.ownerEmail);
-  const mutation = await runRepairMutationStatements(env.WAITLIST_DB, [insertAction, updateQueue]);
+  const mutation = await env.WAITLIST_DB.batch([insertAction, updateQueue]);
   if (mutationChangeCount(mutation, 0) !== 1 || mutationChangeCount(mutation, 1) !== 1) {
     return repairActionError("That repair item is no longer in this report. Refresh the report.", 409);
   }
@@ -285,7 +285,7 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
     rerunReportId,
     now
   });
-  const mutation = await runRepairMutationStatements(env.WAITLIST_DB, [updateAction, updateQueue]);
+  const mutation = await env.WAITLIST_DB.batch([updateAction, updateQueue]);
   if (mutationChangeCount(mutation, 0) !== 1 || mutationChangeCount(mutation, 1) !== 1) {
     return repairActionError("This repair action changed while you were editing it. Refresh and try again.", 409);
   }
@@ -360,7 +360,7 @@ async function ensureRepairQueueRows(env, access, reportId, report) {
         access.ownerEmail
       )
     );
-    await runRepairMutationStatements(env.WAITLIST_DB, statements);
+    await env.WAITLIST_DB.batch(statements);
   }
 
   const [freshRows, freshActions] = await Promise.all([
@@ -415,13 +415,6 @@ function queueUpdateFromActionStateStatement(db, access, reportId, queueItemId, 
       reportId,
       access.ownerEmail
     );
-}
-
-async function runRepairMutationStatements(db, statements = []) {
-  if (statements.length && db.batch) return db.batch(statements);
-  const results = [];
-  for (const statement of statements) results.push(await statement.run());
-  return results;
 }
 
 function mutationChangeCount(results = [], index = 0) {

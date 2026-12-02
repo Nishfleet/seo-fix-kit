@@ -1470,14 +1470,9 @@ async function fixPackRepairContext(env, access, reportId, report = {}, body = {
 
 async function fixPackCheckoutSchemaStatus(env) {
   try {
-    const statement = env.WAITLIST_DB.prepare(
+    await env.WAITLIST_DB.prepare(
       "SELECT checkout_repair_json, checkout_lock_until, expected_amount, pre_dispute_status FROM fix_requests LIMIT 1"
-    );
-    if (typeof statement.first === "function") {
-      await statement.first();
-    } else {
-      await statement.bind().first();
-    }
+    ).first();
     return { ok: true };
   } catch (error) {
     return {
@@ -2057,22 +2052,10 @@ function createDodoMonitoringCheckout(request, env, access, context) {
 
 async function monitoringEntitlementSchemaStatus(env) {
   try {
-    const entitlementStatement = env.WAITLIST_DB.prepare(
+    await env.WAITLIST_DB.prepare(
       "SELECT owner_email, offer_key, subscription_id, limits_json, revoked_at FROM offer_entitlements LIMIT 1"
-    );
-    if (typeof entitlementStatement.first === "function") {
-      await entitlementStatement.first();
-    } else {
-      await entitlementStatement.bind().first();
-    }
-    const eventsStatement = env.WAITLIST_DB.prepare(
-      "SELECT owner_email, offer_key, event FROM offer_entitlement_events LIMIT 1"
-    );
-    if (typeof eventsStatement.first === "function") {
-      await eventsStatement.first();
-    } else {
-      await eventsStatement.bind().first();
-    }
+    ).first();
+    await env.WAITLIST_DB.prepare("SELECT owner_email, offer_key, event FROM offer_entitlement_events LIMIT 1").first();
     return { ok: true };
   } catch (error) {
     return {

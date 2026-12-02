@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { attachLiveTables, createTestD1 } from "../test/support/d1.mjs";
 import cloudflareConfig from "../cloudflare.config.ts";
 import worker from "./index.js";
 import { sha256Hex } from "./lib/security.js";
@@ -728,65 +729,13 @@ async function fakeWorkerEnv() {
     ],
     repairPlan: []
   };
+  const db = createTestD1();
   const env = {
+    WAITLIST_DB: db,
     reportId,
     auditId,
     sessionToken,
     apiToken,
-    betaSessions: [
-      {
-        token_hash: await sha256Hex(sessionToken),
-        owner_email: "owner@example.com",
-        invite_id: null,
-        access_mode: "founder-override",
-        expires_at: new Date(Date.now() + 60_000).toISOString(),
-        revoked_at: null
-      }
-    ],
-    apiTokens: [
-      {
-        id: "token-1",
-        owner_email: "owner@example.com",
-        token_hash: await sha256Hex(apiToken),
-        status: "active",
-        revoked_at: null
-      }
-    ],
-    reports: [
-      {
-        id: reportId,
-        owner_email: "owner@example.com",
-        owner_invite_id: null,
-        expires_at: new Date(Date.now() + 60_000).toISOString(),
-        url: "https://example.com/",
-        target_host: "example.com",
-        report_json: JSON.stringify(report),
-        summary_json: JSON.stringify({ totalFindings: 1 }),
-        created_at: now,
-        updated_at: now
-      }
-    ],
-    jobs: [
-      {
-        id: auditId,
-        owner_email: "owner@example.com",
-        status: "completed",
-        target_url: "https://example.com/",
-        target_host: "example.com",
-        competitor_urls_json: "[]",
-        backlink_rows_json: "[]",
-        local_seo_input_json: "{}",
-        keyword_rows_json: "[]",
-        rendered_crawl_target: 0,
-        max_pages: 1,
-        report_id: reportId,
-        created_at: now,
-        updated_at: now,
-        completed_at: now
-      }
-    ],
-    queueItems: [],
-    actions: [],
     BROWSER: {},
     AUDIT_QUEUE: {},
     REPORTS: {},
@@ -801,267 +750,76 @@ async function fakeWorkerEnv() {
     ASSETS: {
       fetch: async () => new Response("asset fallback", { status: 404 })
     },
-    ADMIN_EXPORT_TOKEN: "test-admin-token",
-    adminAuditLog: []
+    ADMIN_EXPORT_TOKEN: "test-admin-token"
   };
-  env.WAITLIST_DB = {
-    prepare(sql) {
-      return {
-        bind(...values) {
-          return statement(sql, values, env);
-        }
-      };
-    },
-    batch: async (statements) => Promise.all(statements.map((statement) => statement.run()))
-  };
-  return env;
-}
-
-function statement(sql, values, env) {
-  return {
-    first: async () => first(sql, values, env),
-    all: async () => all(sql, values, env),
-    run: async () => run(sql, values, env)
-  };
-}
-
-function first(sql, values, env) {
-  if (sql.includes("SELECT checkout_repair_json FROM fix_requests")) {
-    if (env.missingCheckoutRepairColumn) throw new Error("no such column: checkout_repair_json");
-    if (env.missingHealthTables?.has("fix_requests")) throw new Error("no such table: fix_requests");
-    return { checkout_repair_json: "" };
-  }
-  if (!values.length && /^SELECT\b/i.test(sql) && /\bLIMIT\s+1\b/i.test(sql)) {
-    const table = (sql.match(/FROM\s+([a-z_]+)/i) || [])[1] || "";
-    if (env.missingHealthTables?.has(table)) throw new Error(`no such table: ${table}`);
-    return { ok: 1 };
-  }
-  if (sql.includes("SELECT 1 AS ok FROM ")) {
-    const table = (sql.match(/FROM\s+([a-z_]+)/i) || [])[1] || "";
-    if (env.missingHealthTables?.has(table)) throw new Error(`no such table: ${table}`);
-    return { ok: 1 };
-  }
-  if (sql.includes("SELECT id FROM repair_queue_items")) {
-    return env.queueItems[0] || null;
-  }
-  if (sql.includes("SELECT id FROM repair_agent_actions")) {
-    return env.actions[0] || null;
-  }
-  if (sql.includes("FROM beta_sessions")) {
-    return env.betaSessions.find((row) => row.token_hash === values[0]) || null;
-  }
-  if (sql.includes("FROM api_tokens")) {
-    return env.apiTokens.find((row) => row.token_hash === values[0] && row.status === "active") || null;
-  }
-  if (sql.includes("FROM repair_agent_actions")) {
-    const [id, reportId, ownerEmail] = values;
-    const row = env.actions.find(
-      (row) => row.id === id && row.report_id === reportId && row.owner_email === ownerEmail
-    );
-    return row ? { ...row } : null;
-  }
-  if (sql.includes("FROM audit_reports")) {
-    const [id, ownerEmail] = values;
-    return env.reports.find((row) => row.id === id && (!ownerEmail || row.owner_email === ownerEmail)) || null;
-  }
-  if (sql.includes("FROM audit_jobs")) {
-    const [id, ownerEmail] = values;
-    return env.jobs.find((row) => row.id === id && row.owner_email === ownerEmail) || null;
-  }
-  throw new Error(`Unexpected first SQL: ${sql}`);
-}
-
-function all(sql, values, env) {
-  if (sql.includes("FROM repair_queue_items")) {
-    const [reportId, ownerEmail] = values;
-    return {
-      results: env.queueItems
-        .filter((row) => row.report_id === reportId && row.owner_email === ownerEmail)
-        .map((row) => ({ ...row }))
-    };
-  }
-  if (sql.includes("FROM repair_agent_actions")) {
-    const [reportId, ownerEmail] = values;
-    return {
-      results: env.actions
-        .filter((row) => row.report_id === reportId && row.owner_email === ownerEmail)
-        .map((row) => ({ ...row }))
-    };
-  }
-  if (sql.includes("FROM api_webhooks")) {
-    return { results: [] };
-  }
-  throw new Error(`Unexpected all SQL: ${sql}`);
-}
-
-function run(sql, values, env) {
-  if (sql.includes("UPDATE beta_sessions") || sql.includes("UPDATE api_tokens")) {
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO audit_usage")) {
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO beta_sessions")) {
-    env.betaSessions.push({
-      token_hash: values[0],
-      owner_email: values[1],
-      created_at: values[2],
-      expires_at: values[3],
-      last_seen_at: values[4],
-      ip_hash: values[5],
-      user_agent: values[6],
-      invite_id: values[7],
-      access_mode: values[8],
+  attachLiveTables(env, db, {
+    betaSessions: "beta_sessions",
+    apiTokens: "api_tokens",
+    reports: "audit_reports",
+    jobs: "audit_jobs",
+    queueItems: "repair_queue_items",
+    actions: "repair_agent_actions",
+    adminAuditLog: "admin_audit_log"
+  });
+  env.betaSessions = [
+    {
+      token_hash: await sha256Hex(sessionToken),
+      owner_email: "owner@example.com",
+      invite_id: null,
+      access_mode: "founder-override",
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
       revoked_at: null
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO admin_audit_log")) {
-    env.adminAuditLog.push({ values });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO repair_queue_items")) {
-    if (!env.queueItems.some((row) => row.report_id === values[1] && row.issue_id === values[3])) {
-      env.queueItems.push({
-        id: values[0],
-        report_id: values[1],
-        owner_email: values[2],
-        issue_id: values[3],
-        title: values[4],
-        severity: values[5],
-        page_url: values[6],
-        page_label: values[7],
-        proof: values[8],
-        fix: values[9],
-        snippet: values[10],
-        acceptance: values[11],
-        confidence: values[12],
-        source: values[13],
-        source_kind: values[14],
-        estimated_effort: values[15],
-        work_type: values[16],
-        action_mode: values[17],
-        status: values[18],
-        rerun_status: values[19],
-        last_rerun_report_id: values[20],
-        created_at: values[21],
-        updated_at: values[22],
-        updated_by_email: values[23]
-      });
     }
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE repair_queue_items") && sql.includes("SET status = ?,") && sql.includes("action_mode = ?")) {
-    const [status, actionMode, rerunStatus, rerunReportId, updatedAt, updatedByEmail, id, reportId, ownerEmail] =
-      values;
-    const row = env.queueItems.find(
-      (row) => row.id === id && row.report_id === reportId && row.owner_email === ownerEmail
-    );
-    if (!row) return { meta: { changes: 0 } };
-    Object.assign(row, {
-      status,
-      action_mode: actionMode,
-      rerun_status: rerunStatus,
-      last_rerun_report_id: rerunReportId || null,
-      updated_at: updatedAt,
-      updated_by_email: updatedByEmail
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO repair_agent_actions")) {
-    const queueItem = env.queueItems.find(
-      (row) => row.id === values[19] && row.report_id === values[20] && row.owner_email === values[21]
-    );
-    if (!queueItem) return { meta: { changes: 0 } };
-    env.actions.push({
-      id: values[0],
-      report_id: values[1],
-      owner_email: values[2],
-      queue_item_id: values[3],
-      issue_id: values[4],
-      action_mode: values[5],
-      action_type: values[6],
-      approval_state: values[7],
-      execution_state: values[8],
-      rerun_state: values[9],
-      source_proof: values[10],
-      proposed_change: values[11],
-      acceptance: values[12],
-      rerun_report_id: values[13],
-      created_at: values[14],
-      updated_at: values[15],
-      approved_at: values[16],
-      applied_at: values[17],
-      updated_by_email: values[18]
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE repair_queue_items") && sql.includes("status = 'drafted'")) {
-    const [actionMode, updatedAt, updatedByEmail, id, reportId, ownerEmail] = values;
-    const row = env.queueItems.find(
-      (row) => row.id === id && row.report_id === reportId && row.owner_email === ownerEmail
-    );
-    if (!row) return { meta: { changes: 0 } };
-    Object.assign(row, {
-      status: "drafted",
-      action_mode: actionMode,
-      rerun_status: "not_run",
-      last_rerun_report_id: null,
-      updated_at: updatedAt,
-      updated_by_email: updatedByEmail
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE repair_agent_actions")) {
-    const [
-      approvalState,
-      executionState,
-      rerunState,
-      rerunReportId,
-      updatedAt,
-      approvedAt,
-      appliedAt,
-      updatedByEmail,
-      id,
-      reportId,
-      ownerEmail,
-      queueItemId
-    ] = values;
-    const action = env.actions.find(
-      (row) => row.id === id && row.report_id === reportId && row.owner_email === ownerEmail
-    );
-    const queueItem = env.queueItems.find(
-      (row) => row.id === queueItemId && row.report_id === reportId && row.owner_email === ownerEmail
-    );
-    if (!action || !queueItem) return { meta: { changes: 0 } };
-    Object.assign(action, {
-      approval_state: approvalState,
-      execution_state: executionState,
-      rerun_state: rerunState,
-      rerun_report_id: rerunReportId || null,
-      updated_at: updatedAt,
-      approved_at: approvedAt,
-      applied_at: appliedAt,
-      updated_by_email: updatedByEmail
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE repair_queue_items") && sql.includes("rerun_status = ?")) {
-    const [status, rerunStatus, rerunReportId, updatedAt, updatedByEmail, id, reportId, ownerEmail] = values;
-    const row = env.queueItems.find(
-      (row) => row.id === id && row.report_id === reportId && row.owner_email === ownerEmail
-    );
-    if (!row) return { meta: { changes: 0 } };
-    Object.assign(row, {
-      status,
-      rerun_status: rerunStatus,
-      last_rerun_report_id: rerunReportId || null,
-      updated_at: updatedAt,
-      updated_by_email: updatedByEmail
-    });
-    return { meta: { changes: 1 } };
-  }
-  throw new Error(`Unexpected run SQL: ${sql}`);
+  ];
+  env.apiTokens = [
+    {
+      id: "token-1",
+      owner_email: "owner@example.com",
+      token_hash: await sha256Hex(apiToken),
+      status: "active",
+      revoked_at: null
+    }
+  ];
+  env.reports = [
+    {
+      id: reportId,
+      owner_email: "owner@example.com",
+      owner_invite_id: null,
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      url: "https://example.com/",
+      target_host: "example.com",
+      report_json: JSON.stringify(report),
+      summary_json: JSON.stringify({ totalFindings: 1 }),
+      created_at: now,
+      updated_at: now
+    }
+  ];
+  env.jobs = [
+    {
+      id: auditId,
+      owner_email: "owner@example.com",
+      status: "completed",
+      target_url: "https://example.com/",
+      target_host: "example.com",
+      competitor_urls_json: "[]",
+      backlink_rows_json: "[]",
+      local_seo_input_json: "{}",
+      keyword_rows_json: "[]",
+      rendered_crawl_target: 0,
+      max_pages: 1,
+      report_id: reportId,
+      created_at: now,
+      updated_at: now,
+      completed_at: now
+    }
+  ];
+  Object.defineProperty(env, "missingHealthTables", {
+    set: (tables) => {
+      db.sqlite.exec("PRAGMA foreign_keys = OFF");
+      for (const table of tables) db.sqlite.exec(`DROP TABLE ${table}`);
+    }
+  });
+  return env;
 }
 
 test("Worker rejects malformed JSON bodies with a clear 400 but allows empty ones", async () => {

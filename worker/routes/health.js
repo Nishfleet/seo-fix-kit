@@ -240,7 +240,7 @@ async function schemaStatus(env = {}) {
 
 async function runSchemaCheck(env, check) {
   try {
-    await firstPrepared(env.WAITLIST_DB.prepare(check.sql));
+    await env.WAITLIST_DB.prepare(check.sql).first();
     return {
       key: check.key,
       label: check.label,
@@ -256,11 +256,6 @@ async function runSchemaCheck(env, check) {
       error: safeHealthError(error)
     };
   }
-}
-
-function firstPrepared(statement) {
-  if (typeof statement?.first === "function") return statement.first();
-  return statement.bind().first();
 }
 
 function summarizeSchemaChecks(checks) {

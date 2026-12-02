@@ -25,6 +25,7 @@ class TestD1Statement {
   }
 
   execute() {
+    this.db.beforeStatement?.(this.sql, this.values);
     const statement = this.db.sqlite.prepare(this.sql);
     if (statement.columns().length) {
       const results = statement.all(...this.values).map((row) => ({ ...row }));
@@ -111,6 +112,55 @@ export class TestD1 {
       .map((row) => ({ ...row }));
   }
 
+  seed(table, row) {
+    const filled = { ...row };
+    for (const column of this.sqlite.prepare(`PRAGMA table_info(${table})`).all()) {
+      if (!column.notnull || column.dflt_value !== null || column.pk || filled[column.name] != null) continue;
+      if (column.name.endsWith("_at")) filled[column.name] = "2026-01-01T00:00:00.000Z";
+      else filled[column.name] = /INT|REAL|NUM/i.test(column.type) ? 0 : "";
+    }
+    this.insert(table, filled);
+  }
+
+  liveTable(table) {
+    const db = this;
+    const rowids = new WeakMap();
+    const liveRow = (row) => {
+      const { __rowid, ...values } = row;
+      const proxy = new Proxy(values, {
+        set(target, key, value) {
+          db.sqlite
+            .prepare(`UPDATE ${table} SET ${String(key)} = ? WHERE rowid = ?`)
+            .run(toSqliteValue(value ?? null), rowids.get(proxy));
+          target[key] = value;
+          return true;
+        }
+      });
+      rowids.set(proxy, __rowid);
+      return proxy;
+    };
+    const read = () =>
+      db.sqlite
+        .prepare(`SELECT rowid AS __rowid, * FROM ${table} ORDER BY rowid`)
+        .all()
+        .map((row) => liveRow({ ...row }));
+    return {
+      get: () =>
+        new Proxy([], {
+          get(_, key) {
+            if (key === "push") return (...rows) => rows.forEach((row) => db.seed(table, row));
+            const rows = read();
+            const value = Reflect.get(rows, key);
+            return typeof value === "function" ? value.bind(rows) : value;
+          }
+        }),
+      set: (rows) => {
+        db.sqlite.exec(`DELETE FROM ${table}`);
+        for (const row of rows) db.seed(table, row);
+      }
+    };
+  }
+
   insert(table, row) {
     const columns = Object.keys(row);
     this.sqlite
@@ -121,4 +171,21 @@ export class TestD1 {
 
 export function createTestD1() {
   return new TestD1();
+}
+
+export function attachLiveTables(env, db, tables) {
+  for (const [name, table] of Object.entries(tables)) {
+    const live = db.liveTable(table);
+    Object.defineProperty(env, name, { get: live.get, set: live.set, enumerable: false, configurable: true });
+  }
+  return env;
+}
+
+export function deleteRowsBefore(db, table, pattern, when = () => true) {
+  db.sqlite.exec("PRAGMA foreign_keys = OFF");
+  db.beforeStatement = (sql) => {
+    if (!pattern.test(sql) || !when(sql)) return;
+    db.beforeStatement = null;
+    db.sqlite.exec(`DELETE FROM ${table}`);
+  };
 }
