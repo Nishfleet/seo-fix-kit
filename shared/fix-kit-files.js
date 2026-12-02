@@ -1,7 +1,8 @@
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
-import { slug } from "./text.js";
+import { csv, slug } from "./text.js";
+import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -19,16 +20,6 @@ function pageSlug(url, origin) {
   } catch {
     return slug(url, "page", 60);
   }
-}
-
-function csvCell(value) {
-  const raw = String(value ?? "").replace(/\r?\n/g, " ");
-  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return /[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function csv(rows) {
-  return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
 
 export function groupedFixes(report = {}) {
@@ -231,7 +222,8 @@ function readme(report, files, groups) {
     "internal-links.csv":
       "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
     "pages.csv":
-      "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems."
+      "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems.",
+    "extraction.csv": "What your custom extraction rules found on each page, with the number of matches per rule."
   };
   const lines = [
     `# SEO Fix Kit files for ${report.url || report.origin}`,
@@ -312,6 +304,8 @@ export function buildFixKitFiles(report = {}) {
     });
   const pageRows = pagesCsvRows(report);
   if (pageRows.length) files.push({ path: "pages.csv", content: csv(pageRows) });
+  const extractionRows = extractionCsvRows(report.customExtraction);
+  if (extractionRows.length) files.push({ path: "extraction.csv", content: csv(extractionRows) });
   files.push(...headSnippetFiles(report));
   const playbook = buildGrowthPlaybook(report);
   if (playbook) files.push(playbook);

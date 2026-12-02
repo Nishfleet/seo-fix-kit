@@ -16,6 +16,9 @@ import { repairStatusLabel, statusLabel, auditJobDetail, auditScheduleDetail, up
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
 );
+const BingWebmasterCard = lazy(() =>
+  import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
+);
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const metrics = accountData?.metrics || {};
@@ -651,6 +654,7 @@ export function SitesPage({
       </section>
       <Suspense fallback={null}>
         <GoogleDataCard sites={sites} />
+        <BingWebmasterCard />
       </Suspense>
     </div>
   );

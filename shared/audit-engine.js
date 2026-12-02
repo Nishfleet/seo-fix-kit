@@ -13,6 +13,7 @@ import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
+import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
@@ -150,7 +151,8 @@ export function createAuditEngine({
       disabled: pagespeedDisabled
     });
     const competitorsPending = auditCompetitorUrls(startUrl, options, tabs);
-    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs);
+    const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
+    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules);
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
       browser ? browser.close().catch(() => {}) : undefined
     );
@@ -231,6 +233,9 @@ export function createAuditEngine({
       repairBrief: "",
       fixPack
     };
+    const customExtraction = buildCustomExtraction(extractionRules, pages);
+    if (customExtraction) report.customExtraction = customExtraction;
+    for (const page of pages) delete page.extraction;
 
     const [crawlInventory, backlinkAudit, localSeoAudit] = await Promise.all([
       buildCrawlInventory(startUrl, {
@@ -246,6 +251,7 @@ export function createAuditEngine({
       }),
       buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
         allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
+        source: options.backlinkSource,
         fetcher: fetchImpl,
         privateAddressResolver: privateDnsGuard
       }),
@@ -448,7 +454,7 @@ export function createAuditEngine({
     };
   }
 
-  async function crawlSite(startUrl, origin, maxPages, tabs) {
+  async function crawlSite(startUrl, origin, maxPages, tabs, extractionRules = []) {
     let crawlOrigin = origin;
     const pages = [];
     const queue = [startUrl];
@@ -461,7 +467,7 @@ export function createAuditEngine({
     let head = 0;
 
     const load = (url) => {
-      const pending = inspectPage(url, tabs);
+      const pending = inspectPage(url, tabs, extractionRules);
       pending.catch(() => {});
       loading.set(crawlKey(url), pending);
       return pending;
@@ -521,7 +527,7 @@ export function createAuditEngine({
     return pages;
   }
 
-  async function inspectPage(url, tabs) {
+  async function inspectPage(url, tabs, extractionRules = []) {
     const staticFetch = await fetchText(url);
     const isHtml = isHtmlResponse(staticFetch, url);
     const finalUrl = staticFetch.url || url;
@@ -532,7 +538,9 @@ export function createAuditEngine({
     const staticFacts = extractStaticFacts(staticFetch.body || "", finalUrl, staticFetch);
     const rendered =
       isHtml && safeToRender
-        ? await tabs.run((browser) => extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock }))
+        ? await tabs.run((browser) =>
+            extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock, extractionRules })
+          )
         : staticFacts;
     const resources = emptyResourceChecks();
     const resourceWaterfall = buildResourceWaterfall({
@@ -544,9 +552,13 @@ export function createAuditEngine({
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
+    const extraction = rendered.extraction || null;
+    delete rendered.extraction;
+
     return {
       url,
       finalUrl,
+      ...(extraction ? { extraction } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderSkippedReason:
         isHtml && !safeToRender
@@ -1460,8 +1472,11 @@ async function extractRenderedFacts(browser, url, options = {}) {
       };
     });
 
+    const extraction = await runPageExtraction(page, options.extractionRules);
+
     return {
       ...facts,
+      ...(extraction ? { extraction } : {}),
       status: response?.status() || null,
       loadSettled,
       loadDurationMs: clock.now() - started

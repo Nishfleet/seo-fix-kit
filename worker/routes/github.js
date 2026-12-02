@@ -1,3 +1,5 @@
+import { opsFromRepairItems } from "../../shared/fix-apply/ops.js";
+import { MAX_TEMPLATE_BYTES, templatePathsToRead } from "../../shared/fix-apply/repo-templates.js";
 import { fixBranchName, MAX_PLAN_BYTES, planBytes, planFixPullRequest } from "../../shared/github-fix-pr.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
@@ -8,12 +10,14 @@ import {
   openPullRequest,
   pushableRepos,
   readRepo,
+  readTextFiles,
   repoToken,
   revokeUserToken
 } from "../lib/github-app.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, sha256Hex } from "../lib/security.js";
 import { dayWindow, isoSecondsFromNow, isSafeReportId } from "../lib/text.js";
+import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
 import { fixKitContext } from "./fix-kit.js";
 
 export const STATE_COOKIE = "sfk_github_state";
@@ -155,6 +159,16 @@ export async function disconnectGitHub(request, env) {
   return jsonNoStore({ ok: true, repos: [] });
 }
 
+async function templateOps(env, access, reportId, report) {
+  try {
+    const { items } = await ensureRepairQueueRows(env, access, reportId, report);
+    return opsFromRepairItems(items || []);
+  } catch (error) {
+    console.warn("fix pull request: page fixes unavailable, sending fix files only", error?.message);
+    return [];
+  }
+}
+
 export async function createFixPullRequest(request, env, params) {
   if (!githubAppConfigured(env)) return notConfigured();
   const context = await fixKitContext(request, env, params);
@@ -197,7 +211,9 @@ export async function createFixPullRequest(request, env, params) {
   try {
     const token = await repoToken(env, grant.installation_id, repoId);
     const repo = await readRepo(token, repoId);
-    const plan = planFixPullRequest(context.report, { ...repo, reportUrl });
+    const ops = await templateOps(env, access, params.id, context.report);
+    const templates = await readTextFiles(token, repo, templatePathsToRead(ops, repo), MAX_TEMPLATE_BYTES);
+    const plan = planFixPullRequest(context.report, { ...repo, reportUrl, ops, templates });
     if (planBytes(plan) > MAX_PLAN_BYTES) {
       return jsonNoStore({ error: "The fix files are too large for one pull request. Download the zip instead." }, 413);
     }
@@ -223,7 +239,15 @@ export async function createFixPullRequest(request, env, params) {
       .run();
     return jsonNoStore({
       ok: true,
-      pullRequest: { ...pull, repo: repo.fullName, branch, live: plan.live, keptInKit: plan.keptInKit }
+      pullRequest: {
+        ...pull,
+        repo: repo.fullName,
+        branch,
+        live: plan.live,
+        edited: plan.edited.map((edit) => edit.path),
+        leftForYou: plan.templateSkipped.length,
+        keptInKit: plan.keptInKit
+      }
     });
   } catch (error) {
     if (error instanceof GitHubError && [401, 403, 404].includes(error.status)) {

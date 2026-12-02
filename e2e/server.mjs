@@ -71,7 +71,7 @@ const wordpress = fakeWordPress();
 globalThis.fetch = async (input, options = {}) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://cloudflare-dns.com/"))
-    return Response.json({ Answer: [{ type: 1, data: "203.0.113.10" }] });
+    return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
   if (url.startsWith("https://acme-widgets.example/")) return wordpress.handle(url, options);
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
@@ -142,6 +142,11 @@ function fakeGoogle(url, options) {
 }
 
 const githubPulls = [];
+const githubTrees = [];
+const githubSite = {
+  "index.html":
+    "<!doctype html>\n<html>\n  <head>\n    <title>Acme Widgets</title>\n  </head>\n  <body><h1>Acme Widgets</h1></body>\n</html>\n"
+};
 function fakeGitHub(url, options) {
   const { host, pathname } = new URL(url);
   if (host !== "api.github.com" && host !== "github.com") return null;
@@ -157,13 +162,22 @@ function fakeGitHub(url, options) {
     "GET api.github.com/repos/acme/widgets-site/git/ref/heads/main": { object: { sha: "base" } },
     "GET api.github.com/repos/acme/widgets-site/git/commits/base": { tree: { sha: "tree" } },
     "GET api.github.com/repos/acme/widgets-site/git/trees/tree": {
-      tree: [{ path: "public/favicon.ico", type: "blob" }]
+      tree: [
+        { path: "public/favicon.ico", type: "blob" },
+        ...Object.keys(githubSite).map((path) => ({ path, type: "blob" }))
+      ]
     },
     "POST api.github.com/repos/acme/widgets-site/git/trees": { sha: "new-tree" },
     "POST api.github.com/repos/acme/widgets-site/git/commits": { sha: "new-commit" },
     "POST api.github.com/repos/acme/widgets-site/git/refs": { ref: body.ref }
   };
   if (route === "DELETE api.github.com/applications/Iv23e2e/token") return new Response(null, { status: 204 });
+  const contents = /^GET api\.github\.com\/repos\/acme\/widgets-site\/contents\/(.+)$/.exec(route);
+  if (contents && decodeURIComponent(contents[1]) in githubSite) {
+    const bytes = Buffer.from(githubSite[decodeURIComponent(contents[1])]);
+    return Response.json({ type: "file", encoding: "base64", size: bytes.length, content: bytes.toString("base64") });
+  }
+  if (route === "POST api.github.com/repos/acme/widgets-site/git/trees") githubTrees.push(body);
   if (route === "POST api.github.com/repos/acme/widgets-site/pulls") {
     githubPulls.push(body);
     return Response.json({
@@ -285,6 +299,12 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === "/__e2e/github/pulls") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify(githubPulls));
+      return;
+    }
+
+    if (url.pathname === "/__e2e/github/trees") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(githubTrees));
       return;
     }
 

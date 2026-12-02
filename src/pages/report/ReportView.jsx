@@ -35,6 +35,7 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
+const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
 const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
@@ -361,6 +362,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
                 </div>
                 <PageSummaryTable pages={pageSummaries} />
               </section>
+              {report.customExtraction?.rules?.length > 0 && (
+                <Suspense fallback={null}>
+                  <ExtractionPanel extraction={report.customExtraction} />
+                </Suspense>
+              )}
               {["ready", "empty"].includes(crawlInventory?.status) && (
                 <CrawlInventoryPanel inventory={crawlInventory} />
               )}

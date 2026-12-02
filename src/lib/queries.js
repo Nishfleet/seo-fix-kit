@@ -28,6 +28,7 @@ export const queryKeys = {
   auditWidget: ["audit-widget"],
   google: ["google"],
   googleProperties: ["google", "properties"],
+  bingWebmaster: ["bing-webmaster"],
   fixPullRequests: (id) => ["report", id, "github-pr"],
   github: ["github"],
   cmsFixes: (id) => ["report", id, "cms-fixes"],
