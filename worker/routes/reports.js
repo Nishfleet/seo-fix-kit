@@ -322,7 +322,7 @@ async function teamMembersForOwner(env, ownerEmail) {
   )
     .bind(ownerEmail)
     .all();
-  return (rows.results || []).map(teamMemberResponse);
+  return rows.results.map(teamMemberResponse);
 }
 
 function teamMemberResponse(row = {}) {
@@ -349,7 +349,7 @@ async function reportCollaborationResponse(env, access, reportId, report) {
       .bind(reportId, access.ownerEmail)
       .all()
   ]);
-  const savedByIssue = new Map((saved.results || []).map((item) => [item.issue_id, item]));
+  const savedByIssue = new Map(saved.results.map((item) => [item.issue_id, item]));
   return {
     ok: true,
     members,
@@ -591,7 +591,7 @@ async function repairProposalsForReport(env, reportId, ownerEmail) {
     )
       .bind(reportId, ownerEmail)
       .all();
-    return (rows.results || []).map((row) => repairProposalResponse(row));
+    return rows.results.map((row) => repairProposalResponse(row));
   } catch {
     return [];
   }
@@ -615,7 +615,7 @@ async function seedRepairProposalsForReport(env, report, reportRow, ownerEmail) 
   )
     .bind(reportRow.id, ownerEmail)
     .all();
-  const existingIssueIds = new Set((saved.results || []).map((row) => row.issue_id).filter(Boolean));
+  const existingIssueIds = new Set(saved.results.map((row) => row.issue_id).filter(Boolean));
   const now = new Date().toISOString();
   for (const proposal of proposals) {
     if (existingIssueIds.has(proposal.issueId)) continue;

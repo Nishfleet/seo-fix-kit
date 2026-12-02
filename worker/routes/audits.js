@@ -291,8 +291,8 @@ async function listAuditSchedules(request, env) {
 
   return jsonNoStore({
     ok: true,
-    schedules: (rows.results || []).map(auditScheduleResponse),
-    monitoring: await monitoringAccessForOwner(env, access.ownerEmail, (rows.results || []).length)
+    schedules: rows.results.map(auditScheduleResponse),
+    monitoring: await monitoringAccessForOwner(env, access.ownerEmail, rows.results.length)
   });
 }
 
@@ -462,7 +462,7 @@ async function activeAuditJobForTarget(
   )
     .bind(access.ownerEmail, targetUrl, new Date().toISOString())
     .all();
-  const row = (rows.results || []).find(
+  const row = rows.results.find(
     (item) =>
       competitorUrlsKey(parseJson(item.competitor_urls_json, [])) === competitorKey &&
       backlinkRowsKey(parseJson(item.backlink_rows_json, [])) === backlinkKey &&
@@ -658,7 +658,7 @@ async function runDueAuditSchedules(env) {
     .bind(now)
     .all();
 
-  for (const schedule of rows.results || []) {
+  for (const schedule of rows.results) {
     await runAuditSchedule(env, schedule);
   }
 }
@@ -766,7 +766,7 @@ async function failStaleRunningAuditJobs(env, ownerEmail = "") {
     .bind(...params)
     .all();
   let failedCount = 0;
-  for (const job of rows.results || []) {
+  for (const job of rows.results) {
     const now = new Date().toISOString();
     const updated = await env.WAITLIST_DB.prepare(
       `UPDATE audit_jobs
@@ -799,7 +799,7 @@ async function resumeStaleQueuedAuditJobs(env, context = {}) {
     .bind(cutoff)
     .all();
   let resumed = 0;
-  for (const job of rows.results || []) {
+  for (const job of rows.results) {
     await enqueueAuditJob(env, null, job.id, context.appOrigin || "https://seofixkit.com");
     resumed += 1;
   }

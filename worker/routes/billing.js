@@ -50,7 +50,6 @@ import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js
 import { formatMinorCurrency, loadPublicPlans } from "../lib/plan-pricing.js";
 import { preserveFixRequestReports, reportJsonForRow } from "../lib/report-data.js";
 import { repairProposalSummariesForFixRequests } from "../lib/repair-proposal-summary.js";
-import { isRepairTablesMissingError } from "../lib/repair-tables.js";
 import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { billingFixRequestResponse, fixRequestResponse } from "../lib/serializers.js";
@@ -326,19 +325,6 @@ async function requestFixPack(request, env) {
 
   const repairContext = await fixPackRepairContext(env, access, row.id, report, body);
 
-  if (repairContext.unavailable) {
-    return jsonNoStore(
-      {
-        error: "Repair queue storage is being updated. Try again in a few minutes.",
-        code: "REPAIR_QUEUE_MIGRATION_MISSING",
-        checkoutAvailable: false,
-        offer: FIX_PACK_OFFER,
-        selectedRepair: null
-      },
-      503
-    );
-  }
-
   if (repairContext.selectionConflict) {
     return jsonNoStore(
       {
@@ -467,7 +453,7 @@ async function requestFixPack(request, env) {
       checkout.checkoutUrl,
       checkoutCreatedAt,
       dodoProductId(env),
-      checkoutRepairTargetJson(repairContext.selectedRepair),
+      JSON.stringify(checkoutRepairTarget(repairContext.selectedRepair)),
       expectedPrice.amount,
       expectedPrice.currency,
       checkoutCreatedAt,
@@ -888,7 +874,11 @@ async function requestAgencyCheckout(request, env) {
   try {
     checkout = await createDodoPlanCheckout(request, env, access, plan);
   } catch (error) {
-    await releasePlanCheckoutLock(env, access.ownerEmail, plan.offerKey);
+    await env.WAITLIST_DB.prepare(
+      "UPDATE plan_checkout_sessions SET lock_until = NULL WHERE owner_email = ? AND offer_key = ?"
+    )
+      .bind(access.ownerEmail, plan.offerKey)
+      .run();
     return jsonNoStore(
       {
         error: error?.message || "Dodo checkout could not be created.",
@@ -909,28 +899,19 @@ async function requestAgencyCheckout(request, env) {
   return checkoutResponse(checkout.checkoutUrl);
 }
 
-async function planCheckoutRow(env, ownerEmail, offerKey) {
-  return env.WAITLIST_DB.prepare("SELECT * FROM plan_checkout_sessions WHERE owner_email = ? AND offer_key = ? LIMIT 1")
-    .bind(ownerEmail, offerKey)
-    .first();
-}
-
-function freshPlanCheckoutUrl(row) {
-  if (!row?.checkout_url || !row.checkout_created_at) return "";
-  return row.checkout_created_at > isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60) ? row.checkout_url : "";
-}
-
-async function releasePlanCheckoutLock(env, ownerEmail, offerKey) {
-  await env.WAITLIST_DB.prepare(
-    "UPDATE plan_checkout_sessions SET lock_until = NULL WHERE owner_email = ? AND offer_key = ?"
+async function claimPlanCheckout(env, ownerEmail, offerKey) {
+  const row = await env.WAITLIST_DB.prepare(
+    "SELECT * FROM plan_checkout_sessions WHERE owner_email = ? AND offer_key = ? LIMIT 1"
   )
     .bind(ownerEmail, offerKey)
-    .run();
-}
-
-async function claimPlanCheckout(env, ownerEmail, offerKey) {
-  const cachedUrl = freshPlanCheckoutUrl(await planCheckoutRow(env, ownerEmail, offerKey));
-  if (cachedUrl) return { claimed: false, cachedUrl };
+    .first();
+  if (
+    row?.checkout_url &&
+    row.checkout_created_at &&
+    row.checkout_created_at > isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60)
+  ) {
+    return { claimed: false, cachedUrl: row.checkout_url };
+  }
   const now = new Date().toISOString();
   const result = await env.WAITLIST_DB.prepare(
     `INSERT INTO plan_checkout_sessions (owner_email, offer_key, lock_until, updated_at)
@@ -1105,7 +1086,7 @@ async function getBillingSummary(request, env) {
   )
     .bind(access.ownerEmail)
     .all();
-  const fixRows = rows.results || [];
+  const fixRows = rows.results;
   const proposalSummaries = await repairProposalSummariesForFixRequests(
     env,
     fixRows.map((row) => row.id),
@@ -1257,7 +1238,8 @@ function billingSubscriptionState(monitoring = {}, config = {}) {
 }
 
 async function monitoringCheckoutContext(env, access, body = {}) {
-  const requestedHost = requestedMonitoringHost(body);
+  const requestedHost =
+    cleanReportDomain(body.targetHost || body.host || "") || safeHostname(body.targetUrl || body.url || "");
   const [siteRows, scheduleRows] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT id, host, status, updated_at
@@ -1281,10 +1263,10 @@ async function monitoringCheckoutContext(env, access, body = {}) {
       .bind(access.ownerEmail)
       .all()
   ]);
-  const sites = (siteRows.results || [])
+  const sites = siteRows.results
     .map((row) => ({ ...row, host: cleanReportDomain(row.host || "") }))
     .filter((row) => row.host);
-  const schedules = (scheduleRows.results || [])
+  const schedules = scheduleRows.results
     .map((row) => ({
       ...row,
       target_host: cleanReportDomain(row.target_host || "") || safeHostname(row.target_url || "")
@@ -1315,12 +1297,6 @@ async function monitoringCheckoutContext(env, access, body = {}) {
     activeScheduleCount: schedules.length,
     eligibleSites: [...eligible.values()].slice(0, 20)
   };
-}
-
-function requestedMonitoringHost(body = {}) {
-  const host = cleanReportDomain(body.targetHost || body.host || "");
-  if (host) return host;
-  return safeHostname(body.targetUrl || body.url || "");
 }
 
 function monitoringCheckoutTargetResponse(context = {}) {
@@ -1440,11 +1416,10 @@ async function latestFixRequestForReport(env, reportId, ownerEmail) {
 }
 
 async function fixPackRepairContext(env, access, reportId, report = {}, body = {}) {
-  const { items, unavailable } = await ensureRepairQueueRows(env, access, reportId, report);
+  const items = await ensureRepairQueueRows(env, access, reportId, report);
   const selection = selectFixPackRepair(items, body);
   return {
     items,
-    unavailable: Boolean(unavailable),
     selectedRepair: selection.selectedRepair,
     selectionConflict: selection.conflict
   };
@@ -1471,10 +1446,6 @@ function checkoutRepairTarget(selectedRepair = null) {
     issueId: cleanText(selectedRepair.issueId || selectedRepair.issue_id || "", 160),
     status: selectedRepair.status ? cleanQueueStatus(selectedRepair.status) : ""
   };
-}
-
-function checkoutRepairTargetJson(selectedRepair = null) {
-  return JSON.stringify(checkoutRepairTarget(selectedRepair));
 }
 
 function checkoutRepairTargetFromJson(value = "") {
@@ -1558,7 +1529,7 @@ async function repairSprintProposalsForCheckout(env, reportId, ownerEmail) {
   )
     .bind(reportId, ownerEmail)
     .all();
-  return rows.results || [];
+  return rows.results;
 }
 
 function repairSprintProposalSummary(proposals = []) {
@@ -1653,7 +1624,7 @@ async function seedRepairProposalsForFixRequest(env, report, fixRequest, reportR
       .all();
     const existingIssueIds = new Set();
     const adoptableProposalIds = new Map();
-    for (const row of existing.results || []) {
+    for (const row of existing.results) {
       if (!row.issue_id) continue;
       if (row.fix_request_id === fixRequest.id) existingIssueIds.add(row.issue_id);
       else if (!row.fix_request_id && !adoptableProposalIds.has(row.issue_id)) {
@@ -2820,7 +2791,7 @@ async function replayPendingMoneyEvents(env, paymentId, currentWebhookId = "") {
   )
     .bind(paymentId, currentWebhookId)
     .all();
-  for (const row of rows.results || []) {
+  for (const row of rows.results) {
     const event = parseJson(row.payload_json, null);
     if (!event?.data) continue;
     const pending = extractDodoPayment(event.data);
@@ -2871,7 +2842,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
 
   const identity = dodoSubscriptionIdentityStatus(env, eventType, subscription);
   if (!identity.ok) {
-    if (shouldRevokeMonitoringOnProductIdentityFailure(identity.reason)) {
+    if (["product_mismatch", "missing_product_cart", "product_quantity_mismatch"].includes(identity.reason)) {
       const ownerEmail =
         identity.ownerEmail || normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
       if (ownerEmail) {
@@ -3007,10 +2978,6 @@ async function startMonitoringAfterPurchase(env, ownerEmail, now) {
   }
 }
 
-function shouldRevokeMonitoringOnProductIdentityFailure(reason = "") {
-  return new Set(["product_mismatch", "missing_product_cart", "product_quantity_mismatch"]).has(reason);
-}
-
 function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}) {
   const ownerEmail = normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
   if (!ownerEmail) return { ok: false, reason: "missing_owner_email", ownerEmail: "" };
@@ -3073,7 +3040,7 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
   });
   const limits = plan.limits();
   if (existing?.id) {
-    if (existing.revoked_at && !recoverableMonitoringStatus(existing.status)) {
+    if (existing.revoked_at && !["failed", "on_hold", "paused"].includes(String(existing.status || "").toLowerCase())) {
       return {
         entitlementId: existing.id,
         fromStatus: existing.status || "",
@@ -3169,10 +3136,6 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
     )
     .run();
   return { entitlementId: id, fromStatus: "", toStatus: "active" };
-}
-
-function recoverableMonitoringStatus(status = "") {
-  return new Set(["failed", "on_hold", "paused"]).has(String(status || "").toLowerCase());
 }
 
 async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, now, plan = MONITORING_PLAN) {
@@ -3403,22 +3366,16 @@ function dodoPaymentProductForKey(env, productKey = "") {
 
 async function checkoutRepairTargetFulfillmentState(env, fixRequest = {}, repairTarget = {}) {
   if (!repairTarget.queueItemId || !repairTarget.issueId) return { ok: false, reason: "repair_target_mismatch" };
-  let row;
-  try {
-    row = await env.WAITLIST_DB.prepare(
-      `SELECT id, issue_id, status
-       FROM repair_queue_items
-       WHERE id = ?
-         AND report_id = ?
-         AND owner_email = ?
-       LIMIT 1`
-    )
-      .bind(repairTarget.queueItemId, fixRequest.report_id, fixRequest.owner_email)
-      .first();
-  } catch (error) {
-    if (isRepairTablesMissingError(error)) return { ok: true, state: "unavailable", status: "" };
-    throw error;
-  }
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, issue_id, status
+     FROM repair_queue_items
+     WHERE id = ?
+       AND report_id = ?
+       AND owner_email = ?
+     LIMIT 1`
+  )
+    .bind(repairTarget.queueItemId, fixRequest.report_id, fixRequest.owner_email)
+    .first();
   if (!row?.id) return { ok: true, state: "missing", status: "" };
   if (row.issue_id !== repairTarget.issueId) return { ok: false, reason: "repair_target_mismatch" };
   const status = cleanQueueStatus(row.status);
@@ -3427,37 +3384,31 @@ async function checkoutRepairTargetFulfillmentState(env, fixRequest = {}, repair
 }
 
 async function checkoutRepairSprintFulfillmentState(env, fixRequest = {}, sprintTarget = {}) {
-  try {
-    const rows = await env.WAITLIST_DB.prepare(
-      `SELECT id, issue_id, approval_status, execution_mode
-       FROM repair_proposals
-       WHERE fix_request_id = ?
-         AND report_id = ?
-         AND owner_email = ?
-       ORDER BY priority ASC, updated_at DESC
-       LIMIT 50`
-    )
-      .bind(fixRequest.id, fixRequest.report_id, fixRequest.owner_email)
-      .all();
-    const proposals = rows.results || [];
-    const approved = proposals.filter(
-      (proposal) => proposal.approval_status === "approved" && proposal.execution_mode !== "unsupported"
-    );
-    const proposalIds = approved
-      .map((proposal) => cleanText(proposal.id || "", 160))
-      .filter(Boolean)
-      .sort();
-    if (!approved.length || approved.length < Number(sprintTarget.approved || 0)) {
-      return { ok: false, reason: "repair_sprint_approval_missing" };
-    }
-    if ((sprintTarget.proposalIds || []).some((id) => !proposalIds.includes(id))) {
-      return { ok: false, reason: "repair_sprint_approval_mismatch" };
-    }
-    return { ok: true, state: "active", status: "approved" };
-  } catch (error) {
-    if (isRepairTablesMissingError(error)) return { ok: true, state: "unavailable", status: "" };
-    throw error;
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, issue_id, approval_status, execution_mode
+     FROM repair_proposals
+     WHERE fix_request_id = ?
+       AND report_id = ?
+       AND owner_email = ?
+     ORDER BY priority ASC, updated_at DESC
+     LIMIT 50`
+  )
+    .bind(fixRequest.id, fixRequest.report_id, fixRequest.owner_email)
+    .all();
+  const approved = rows.results.filter(
+    (proposal) => proposal.approval_status === "approved" && proposal.execution_mode !== "unsupported"
+  );
+  const proposalIds = approved
+    .map((proposal) => cleanText(proposal.id || "", 160))
+    .filter(Boolean)
+    .sort();
+  if (!approved.length || approved.length < Number(sprintTarget.approved || 0)) {
+    return { ok: false, reason: "repair_sprint_approval_missing" };
   }
+  if ((sprintTarget.proposalIds || []).some((id) => !proposalIds.includes(id))) {
+    return { ok: false, reason: "repair_sprint_approval_mismatch" };
+  }
+  return { ok: true, state: "active", status: "approved" };
 }
 
 async function markDodoWebhookProcessed(env, webhookId, status, error = "", fixRequestId = "") {

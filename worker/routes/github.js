@@ -161,8 +161,7 @@ export async function disconnectGitHub(request, env) {
 
 async function templateOps(env, access, reportId, report) {
   try {
-    const { items } = await ensureRepairQueueRows(env, access, reportId, report);
-    return opsFromRepairItems(items || []);
+    return opsFromRepairItems(await ensureRepairQueueRows(env, access, reportId, report));
   } catch (error) {
     console.warn("fix pull request: page fixes unavailable, sending fix files only", error?.message);
     return [];

@@ -30,8 +30,8 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
       const before = previousByKey.get(issue.key);
       return deltaIssue({
         ...issue,
-        previousSeverity: before?.severity || "",
-        previousEvidence: before?.evidence || ""
+        previousSeverity: before.severity,
+        previousEvidence: before.evidence
       });
     });
 
@@ -47,9 +47,9 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
     source: "saved-report-history",
     note: "Compared with your last saved report of this site.",
     previous: {
-      id: previousReport.id || "",
+      id: previousReport.id,
       url: previousReport.url || "",
-      reportPath: previousReport.reportPath || (previousReport.id ? `/beta/reports/${previousReport.id}` : ""),
+      reportPath: previousReport.reportPath || `/beta/reports/${previousReport.id}`,
       scannedAt: previousReport.scannedAt || previousReport.createdAt || "",
       score: scoreBefore,
       issues: issuesBefore,
@@ -78,9 +78,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
   };
 }
 
-export function reportDeltaBriefLines(delta = {}) {
-  if (!["ready", "first_run"].includes(delta.status)) return [];
-  const summary = delta.summary || {};
+function reportDeltaBriefLines(delta) {
   if (delta.status === "first_run") {
     return [
       "## Audit history delta",
@@ -89,27 +87,26 @@ export function reportDeltaBriefLines(delta = {}) {
       ""
     ];
   }
-
+  const { summary } = delta;
   const lines = [
     "## Audit history delta",
     "",
-    `Previous report: ${delta.previous?.reportPath || delta.previous?.id || "available"}`,
-    `Score change: ${signed(summary.scoreDelta || 0)} (${summary.scoreBefore || 0} -> ${summary.scoreNow || 0})`,
-    `Issue change: ${signed(summary.issuesDelta || 0)} (${summary.issuesBefore || 0} -> ${summary.issuesNow || 0})`,
-    `Fixed issues: ${summary.fixedIssuesCount || 0}`,
-    `New issues: ${summary.newIssuesCount || 0}`,
-    `Still open: ${summary.persistentIssuesCount || 0}`,
+    `Previous report: ${delta.previous.reportPath}`,
+    `Score change: ${signed(summary.scoreDelta)} (${summary.scoreBefore} -> ${summary.scoreNow})`,
+    `Issue change: ${signed(summary.issuesDelta)} (${summary.issuesBefore} -> ${summary.issuesNow})`,
+    `Fixed issues: ${summary.fixedIssuesCount}`,
+    `New issues: ${summary.newIssuesCount}`,
+    `Still open: ${summary.persistentIssuesCount}`,
     ""
   ];
-
-  if (delta.fixedIssues?.length) {
+  if (delta.fixedIssues.length) {
     lines.push("### Fixed since previous run", "");
     for (const issue of delta.fixedIssues.slice(0, 8)) {
       lines.push(`- ${issue.title}${issue.pageLabel ? ` (${issue.pageLabel})` : ""}`);
     }
     lines.push("");
   }
-  if (delta.newIssues?.length) {
+  if (delta.newIssues.length) {
     lines.push("### New since previous run", "");
     for (const issue of delta.newIssues.slice(0, 8)) {
       lines.push(`- [${issue.severity}] ${issue.title}${issue.pageLabel ? ` (${issue.pageLabel})` : ""}`);
@@ -119,35 +116,29 @@ export function reportDeltaBriefLines(delta = {}) {
   return lines;
 }
 
-export function appendReportDeltaBrief(brief = "", delta = {}) {
-  const lines = reportDeltaBriefLines(delta);
-  if (!lines.length) return brief || "";
-  const section = lines.join("\n");
+export function appendReportDeltaBrief(brief, delta) {
+  if (brief.includes("## Audit history delta")) return brief;
+  const section = reportDeltaBriefLines(delta).join("\n");
   const closing = "Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.";
-  const text = String(brief || "");
-  if (text.includes("## Audit history delta")) return text;
-  if (!text.includes(closing)) return `${text.trim()}\n\n${section}`.trim();
-  return text.replace(closing, `${section}\n${closing}`);
+  if (!brief.includes(closing)) return `${brief.trim()}\n\n${section}`.trim();
+  return brief.replace(closing, `${section}\n${closing}`);
 }
 
 function issueRows(report = {}) {
   return (report.findings || [])
     .filter((finding) => finding?.severity && finding.severity !== "good")
-    .map((finding) => {
-      const row = {
-        key: issueKey(finding),
-        severity: finding.severity || "notice",
-        title: cleanText(finding.title || "Issue"),
-        pageUrl: finding.pageUrl || "",
-        pageLabel: finding.pageLabel || pageLabel(finding.pageUrl || report.url || ""),
-        evidence: cleanText(finding.evidence || ""),
-        fix: cleanText(finding.fix || ""),
-        confidence: finding.confidence || "verified",
-        source: finding.source || "",
-        type: finding.type || ""
-      };
-      return row;
-    });
+    .map((finding) => ({
+      key: issueKey(finding),
+      severity: finding.severity,
+      title: cleanText(finding.title || "Issue"),
+      pageUrl: finding.pageUrl || "",
+      pageLabel: finding.pageLabel || pageLabel(finding.pageUrl || report.url || ""),
+      evidence: cleanText(finding.evidence || ""),
+      fix: cleanText(finding.fix || ""),
+      confidence: finding.confidence || "verified",
+      source: finding.source || "",
+      type: finding.type || ""
+    }));
 }
 
 function mapByIssueKey(issues = []) {

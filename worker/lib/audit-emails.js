@@ -17,11 +17,13 @@ const LINE = "#e7e5df";
 async function emailPreferencesFor(env, ownerEmail) {
   const email = normalizeEmail(ownerEmail);
   if (!email) return null;
-  const existing = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
-  )
-    .bind(email)
-    .first();
+  const select = () =>
+    env.WAITLIST_DB.prepare(
+      `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
+    )
+      .bind(email)
+      .first();
+  const existing = await select();
   if (existing) return preferenceResponse(existing);
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
@@ -31,12 +33,7 @@ async function emailPreferencesFor(env, ownerEmail) {
   )
     .bind(email, randomHex(24), now, now)
     .run();
-  const created = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
-  )
-    .bind(email)
-    .first();
-  return created ? preferenceResponse(created) : null;
+  return preferenceResponse(await select());
 }
 
 function preferenceResponse(row) {
@@ -57,7 +54,7 @@ async function setAuditEmails(env, ownerEmail, enabled) {
 }
 
 async function preferencesForToken(env, token) {
-  if (!/^[a-f0-9]{48}$/.test(String(token || ""))) return null;
+  if (!/^[a-f0-9]{48}$/.test(token)) return null;
   const row = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE unsubscribe_token = ? LIMIT 1`
   )
@@ -66,7 +63,7 @@ async function preferencesForToken(env, token) {
   return row ? preferenceResponse(row) : null;
 }
 
-function shouldEmailAudit(job = {}, report = {}) {
+function shouldEmailAudit(job, report) {
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(job.owner_email || ""))) return false;
   if (job.access_mode === "api") return false;
   if (job.schedule_id) return true;
@@ -74,7 +71,7 @@ function shouldEmailAudit(job = {}, report = {}) {
   return report.reportDelta?.status !== "ready";
 }
 
-function reportHost(report = {}, job = {}) {
+function reportHost(report, job) {
   try {
     return new URL(report.url || job.target_url).hostname.replace(/^www\./, "");
   } catch {
@@ -82,7 +79,7 @@ function reportHost(report = {}, job = {}) {
   }
 }
 
-function topFixes(report = {}, limit = 3) {
+function topFixes(report) {
   const groups = new Map();
   for (const finding of report.findings || []) {
     if (!finding?.severity || finding.severity === "good") continue;
@@ -104,7 +101,7 @@ function topFixes(report = {}, limit = 3) {
   }
   return [...groups.values()]
     .sort((a, b) => (SEVERITY_RANK[a.severity] ?? 3) - (SEVERITY_RANK[b.severity] ?? 3) || b.pages.size - a.pages.size)
-    .slice(0, limit)
+    .slice(0, 3)
     .map(({ key, ...group }) => ({
       ...group,
       title: group.pages.size > 1 ? key : group.title,
@@ -112,7 +109,7 @@ function topFixes(report = {}, limit = 3) {
     }));
 }
 
-function lockedAreaLines(report = {}) {
+function lockedAreaLines(report) {
   return teaserSummary(report).areas.map((row) => {
     const count = row.critical + row.warning + row.notice;
     return {
@@ -123,11 +120,7 @@ function lockedAreaLines(report = {}) {
   });
 }
 
-function openIssueCount(report = {}) {
-  return (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
-}
-
-function uniqueTitles(issues = [], limit = 3) {
+function uniqueTitles(issues = []) {
   const seen = new Set();
   const titles = [];
   for (const issue of issues) {
@@ -135,19 +128,12 @@ function uniqueTitles(issues = [], limit = 3) {
     if (!title || seen.has(title)) continue;
     seen.add(title);
     titles.push(title);
-    if (titles.length === limit) break;
+    if (titles.length === 3) break;
   }
   return titles;
 }
 
-function buildAuditEmail({
-  report = {},
-  job = {},
-  autoSchedule = null,
-  appOrigin = "https://seofixkit.com",
-  unsubscribeUrl = "",
-  locked = false
-}) {
+function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked }) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const delta = report.reportDelta?.status === "ready" ? report.reportDelta : null;
@@ -156,7 +142,9 @@ function buildAuditEmail({
   const scoreDelta = Number(summary.scoreDelta || 0);
   const fixedCount = Number(summary.fixedIssuesCount || 0);
   const newCount = Number(summary.newIssuesCount || 0);
-  const openCount = openIssueCount(report);
+  const openCount = (report.findings || []).filter(
+    (finding) => finding?.severity && finding.severity !== "good"
+  ).length;
   const pagesScanned = Number(report.summary?.pagesScanned || report.pages?.length || 1);
   const reportUrl = `${appOrigin}${report.reportPath || `/beta/reports/${report.id || ""}`}`;
   const fixes = locked ? lockedAreaLines(report) : topFixes(report);
@@ -259,9 +247,7 @@ function buildAuditEmail({
   const why = scheduled
     ? `You get this because weekly checks are on for ${host}.`
     : "You get this when an audit you started finishes.";
-  const unsubscribeHtml = unsubscribeUrl
-    ? ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.`
-    : "";
+  const unsubscribeHtml = ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.`;
 
   const html = [
     `<p style="color:${GOOD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${kicker}</p>`,
@@ -294,7 +280,7 @@ function buildAuditEmail({
     "",
     ...(autoNote ? [autoNote, `Change this: ${appOrigin}/beta/sites`, ""] : []),
     why,
-    ...(unsubscribeUrl ? [`Stop audit emails: ${unsubscribeUrl}`] : [])
+    `Stop audit emails: ${unsubscribeUrl}`
   ].join("\n");
 
   const preheader = delta
@@ -306,10 +292,7 @@ function buildAuditEmail({
   return { subject, html, text, preheader, tag: scheduled ? "weekly-check" : "audit-ready" };
 }
 
-async function sendAuditCompletedEmail(
-  env,
-  { job = {}, report = {}, autoSchedule = null, appOrigin = "https://seofixkit.com" }
-) {
+async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrigin }) {
   try {
     if (!env.EMAIL || !emailSender(env)) return { sent: false, reason: "email-not-configured" };
     if (!shouldEmailAudit(job, report)) return { sent: false, reason: "not-needed" };
@@ -327,12 +310,4 @@ async function sendAuditCompletedEmail(
   }
 }
 
-export {
-  buildAuditEmail,
-  emailPreferencesFor,
-  preferencesForToken,
-  sendAuditCompletedEmail,
-  setAuditEmails,
-  shouldEmailAudit,
-  topFixes
-};
+export { emailPreferencesFor, preferencesForToken, sendAuditCompletedEmail, setAuditEmails };

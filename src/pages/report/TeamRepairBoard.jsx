@@ -2,14 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import {
-  repairActionApplyPatch,
-  repairActionApprovalPatch,
-  repairActionIgnorePatch,
   repairActionImplementationPackAvailable,
   repairActionImplementationPackUrl,
   repairActionProofReceiptAvailable,
-  repairActionProofReceiptUrl,
-  repairActionRerunPatch
+  repairActionProofReceiptUrl
 } from "../../repair-action-requests.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { Metric } from "../../components/Metric.jsx";
@@ -189,6 +185,16 @@ export function TeamRepairBoard({ report }) {
     }
   }
 
+  async function applyActionResult(payload, reloadMessage) {
+    if (payload.queue?.items) {
+      const collaborationPayload = await loadReportCollaboration(report.id);
+      setIssues(mergeRepairQueueWithCollaboration(payload.queue.items, collaborationPayload.issues || []));
+      queryClient.invalidateQueries({ queryKey: queryKeys.repairQueue(report.id), exact: true });
+    } else {
+      await reloadBoard(reloadMessage);
+    }
+  }
+
   async function onActionDraft(issue) {
     setActingIssueId(issue.issueId);
     setStatus("loading");
@@ -200,13 +206,7 @@ export function TeamRepairBoard({ report }) {
         actionType: actionTypeForMode(issue.actionMode),
         proposedChange: issue.proposedChange || ""
       });
-      if (payload.queue?.items) {
-        const collaborationPayload = await loadReportCollaboration(report.id);
-        setIssues(mergeRepairQueueWithCollaboration(payload.queue.items, collaborationPayload.issues || []));
-        queryClient.invalidateQueries({ queryKey: queryKeys.repairQueue(report.id), exact: true });
-      } else {
-        await reloadBoard("Draft saved.");
-      }
+      await applyActionResult(payload, "Draft saved.");
       setStatus("success");
       setMessage("Draft saved for review.");
     } catch (error) {
@@ -217,22 +217,16 @@ export function TeamRepairBoard({ report }) {
     }
   }
 
-  async function onActionUpdate(issue, patch, options = {}) {
+  async function onActionUpdate(issue, patch, { pendingMessage, successMessage }) {
     if (!issue.latestAction?.id) return;
     setActingIssueId(issue.issueId);
     setStatus("loading");
-    setMessage(options.pendingMessage || "Updating draft…");
+    setMessage(pendingMessage);
     try {
       const payload = await updateRepairAction(report.id, issue.latestAction.id, patch);
-      if (payload.queue?.items) {
-        const collaborationPayload = await loadReportCollaboration(report.id);
-        setIssues(mergeRepairQueueWithCollaboration(payload.queue.items, collaborationPayload.issues || []));
-        queryClient.invalidateQueries({ queryKey: queryKeys.repairQueue(report.id), exact: true });
-      } else {
-        await reloadBoard("Draft updated.");
-      }
+      await applyActionResult(payload, "Draft updated.");
       setStatus("success");
-      setMessage(options.successMessage || "Draft updated.");
+      setMessage(successMessage);
     } catch (error) {
       setStatus("error");
       setMessage(error.message || "The draft wasn’t updated. Try again.");
@@ -248,10 +242,14 @@ export function TeamRepairBoard({ report }) {
       setMessage("Paste the rerun report ID first.");
       return;
     }
-    await onActionUpdate(issue, repairActionRerunPatch(rerunState, rerunReportId), {
-      pendingMessage: "Saving rerun result…",
-      successMessage: rerunState === "fixed" ? "Marked fixed. The rerun confirms it." : "Rerun result saved."
-    });
+    await onActionUpdate(
+      issue,
+      { rerunState, rerunReportId },
+      {
+        pendingMessage: "Saving rerun result…",
+        successMessage: rerunState === "fixed" ? "Marked fixed. The rerun confirms it." : "Rerun result saved."
+      }
+    );
   }
 
   return (
@@ -353,7 +351,11 @@ export function TeamRepairBoard({ report }) {
                   <small>{issue.pageLabel || safeUrlLabel(issue.pageUrl)}</small>
                 </span>
                 <span className="issue-board-meta">
-                  {issue.assigneeEmail && <small>{teammateLabel(members, issue.assigneeEmail)}</small>}
+                  {issue.assigneeEmail && (
+                    <small>
+                      {members.find((member) => member.email === issue.assigneeEmail)?.name || issue.assigneeEmail}
+                    </small>
+                  )}
                   <span className={`status-pill ${issue.status}`}>{repairStatusLabel(issue.status)}</span>
                 </span>
               </summary>
@@ -480,10 +482,14 @@ export function TeamRepairBoard({ report }) {
                           className="action-link paid-action"
                           disabled={actingIssueId === issue.issueId || status === "loading"}
                           onClick={() =>
-                            onActionUpdate(issue, repairActionApprovalPatch(), {
-                              pendingMessage: "Approving…",
-                              successMessage: "Draft approved."
-                            })
+                            onActionUpdate(
+                              issue,
+                              { approvalState: "approved" },
+                              {
+                                pendingMessage: "Approving…",
+                                successMessage: "Draft approved."
+                              }
+                            )
                           }
                           type="button"
                         >
@@ -493,10 +499,14 @@ export function TeamRepairBoard({ report }) {
                           className="text-button"
                           disabled={actingIssueId === issue.issueId || status === "loading"}
                           onClick={() =>
-                            onActionUpdate(issue, repairActionIgnorePatch(), {
-                              pendingMessage: "Ignoring…",
-                              successMessage: "Draft ignored."
-                            })
+                            onActionUpdate(
+                              issue,
+                              { approvalState: "ignored" },
+                              {
+                                pendingMessage: "Ignoring…",
+                                successMessage: "Draft ignored."
+                              }
+                            )
                           }
                           type="button"
                         >
@@ -510,10 +520,14 @@ export function TeamRepairBoard({ report }) {
                           className="action-link paid-action"
                           disabled={actingIssueId === issue.issueId || status === "loading"}
                           onClick={() =>
-                            onActionUpdate(issue, repairActionApplyPatch(), {
-                              pendingMessage: "Marking as applied…",
-                              successMessage: "Marked as applied."
-                            })
+                            onActionUpdate(
+                              issue,
+                              { approvalState: "approved", executionState: "applied" },
+                              {
+                                pendingMessage: "Marking as applied…",
+                                successMessage: "Marked as applied."
+                              }
+                            )
                           }
                           type="button"
                         >
@@ -576,9 +590,4 @@ export function TeamRepairBoard({ report }) {
       </div>
     </section>
   );
-}
-
-function teammateLabel(members, email) {
-  const member = members.find((candidate) => candidate.email === email);
-  return member?.name || email;
 }

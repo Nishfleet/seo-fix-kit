@@ -20,7 +20,6 @@ import {
   rerunReportProvesIssue,
   validRerunProofReport
 } from "../../shared/repair-action-rules.js";
-import { repairTableAll } from "./repair-tables.js";
 import { reportJsonForRow } from "./report-data.js";
 import { cleanText, parseJson } from "./text.js";
 import { body, text, z } from "./validation.js";
@@ -66,8 +65,8 @@ const RepairActionPatchBody = body({
 });
 
 async function saveRepairQueueItems(env, access, reportId, report, body = {}) {
-  const ensured = await ensureRepairQueueRows(env, access, reportId, report);
-  const normalized = normalizeRepairQueuePatchItems(body, ensured.items);
+  const items = await ensureRepairQueueRows(env, access, reportId, report);
+  const normalized = normalizeRepairQueuePatchItems(body, items);
   if (!normalized.ok) return repairActionError(normalized.error, normalized.status || 400);
   const now = new Date().toISOString();
   const update = normalized.update;
@@ -102,9 +101,9 @@ async function saveRepairQueueItems(env, access, reportId, report, body = {}) {
 }
 
 async function createRepairActionRecord(env, access, reportId, report, body = {}) {
-  const ensured = await ensureRepairQueueRows(env, access, reportId, report);
+  const items = await ensureRepairQueueRows(env, access, reportId, report);
   const issueId = cleanText(body.issueId || body.issue_id || "", 160);
-  const item = ensured.items.find((candidate) => candidate.issueId === issueId);
+  const item = items.find((candidate) => candidate.issueId === issueId);
   if (!item?.id) return repairActionError("That repair item is no longer in this report. Refresh the report.", 400);
 
   const proposedChange = cleanText(
@@ -299,31 +298,28 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
 
 async function ensureRepairQueueRows(env, access, reportId, report) {
   const [savedRows, actionRows] = await Promise.all([
-    repairTableAll(
-      env.WAITLIST_DB.prepare(
-        `SELECT *
+    env.WAITLIST_DB.prepare(
+      `SELECT *
        FROM repair_queue_items
        WHERE report_id = ?
          AND owner_email = ?`
-      ).bind(reportId, access.ownerEmail)
-    ),
-    repairTableAll(
-      env.WAITLIST_DB.prepare(
-        `SELECT *
+    )
+      .bind(reportId, access.ownerEmail)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT *
        FROM repair_agent_actions
        WHERE report_id = ?
          AND owner_email = ?
        ORDER BY updated_at DESC
        LIMIT 200`
-      ).bind(reportId, access.ownerEmail)
     )
+      .bind(reportId, access.ownerEmail)
+      .all()
   ]);
 
-  const initialItems = deriveRepairQueueItems(report, savedRows.results || [], actionRows.results || []);
-  if (savedRows.repairTablesMissing || actionRows.repairTablesMissing) {
-    return { items: initialItems, unavailable: true };
-  }
-  const existingIds = new Set((savedRows.results || []).map((row) => row.issue_id));
+  const initialItems = deriveRepairQueueItems(report, savedRows.results, actionRows.results);
+  const existingIds = new Set(savedRows.results.map((row) => row.issue_id));
   const missing = initialItems.filter((item) => !existingIds.has(item.issueId));
   if (missing.length) {
     const now = new Date().toISOString();
@@ -364,31 +360,28 @@ async function ensureRepairQueueRows(env, access, reportId, report) {
   }
 
   const [freshRows, freshActions] = await Promise.all([
-    repairTableAll(
-      env.WAITLIST_DB.prepare(
-        `SELECT *
+    env.WAITLIST_DB.prepare(
+      `SELECT *
        FROM repair_queue_items
        WHERE report_id = ?
          AND owner_email = ?
        ORDER BY updated_at DESC`
-      ).bind(reportId, access.ownerEmail)
-    ),
-    repairTableAll(
-      env.WAITLIST_DB.prepare(
-        `SELECT *
+    )
+      .bind(reportId, access.ownerEmail)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT *
        FROM repair_agent_actions
        WHERE report_id = ?
          AND owner_email = ?
        ORDER BY updated_at DESC
        LIMIT 200`
-      ).bind(reportId, access.ownerEmail)
     )
+      .bind(reportId, access.ownerEmail)
+      .all()
   ]);
 
-  return {
-    items: deriveRepairQueueItems(report, freshRows.results || [], freshActions.results || []),
-    unavailable: Boolean(freshRows.repairTablesMissing || freshActions.repairTablesMissing)
-  };
+  return deriveRepairQueueItems(report, freshRows.results, freshActions.results);
 }
 
 function queueUpdateFromActionStateStatement(db, access, reportId, queueItemId, state) {

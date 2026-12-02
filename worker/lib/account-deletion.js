@@ -38,7 +38,7 @@ const BLOCKER_MESSAGES = {
   open_checkout: `This account has a checkout that is still open. Finish the payment, or wait for the checkout to expire (${CHECKOUT_URL_TTL_HOURS} hours after it was opened), then delete the account.`
 };
 
-function deletionBlockedMessage(blockers = []) {
+function deletionBlockedMessage(blockers) {
   return (
     blockers
       .map((blocker) => BLOCKER_MESSAGES[blocker])
@@ -113,15 +113,13 @@ async function accountDeletionBlockers(env, ownerEmail) {
       .first()
   ]);
   const blockers = [];
-  if (Number(openRequests?.count || 0)) blockers.push("open_fix_pack");
-  if (Number(subscriptions?.count || 0)) blockers.push("active_subscription");
-  if ([fixPackCheckouts, monitoringCheckouts, planCheckouts].some((row) => Number(row?.count || 0))) {
-    blockers.push("open_checkout");
-  }
+  if (openRequests.count) blockers.push("open_fix_pack");
+  if (subscriptions.count) blockers.push("active_subscription");
+  if (fixPackCheckouts.count || monitoringCheckouts.count || planCheckouts.count) blockers.push("open_checkout");
   return blockers;
 }
 
-function reportBlobKeys(reportRows = [], shareRows = []) {
+function reportBlobKeys(reportRows, shareRows) {
   const keys = [];
   for (const row of reportRows) {
     if (row.blob_key) keys.push({ reportId: row.id, key: row.blob_key });
@@ -349,7 +347,7 @@ async function clearReportBlobDeletionFailures(env, keys) {
 }
 
 async function deleteBlobs(env, keys) {
-  if (!env.REPORTS || !keys.length) return { deleted: 0, failed: 0 };
+  if (!keys.length) return { deleted: 0, failed: 0 };
   let deleted = 0;
   const confirmed = [];
   const stillPresent = [];
@@ -365,15 +363,14 @@ async function deleteBlobs(env, keys) {
       deleted += stored.length;
       confirmed.push(...stored.map((entry) => entry.key));
     } catch {
-      const message = "Report blob deletion failed.";
-      stillPresent.push(...stored.map((entry) => ({ entry, error: message })));
+      stillPresent.push(...stored);
     }
   }
-  for (const { entry, error } of stillPresent) {
+  for (const entry of stillPresent) {
     await recordReportBlobDeletionFailure(env, {
       reportId: "",
       key: `deleted:${await sha256Hex(entry.key)}`,
-      error
+      error: "Report blob deletion failed."
     });
   }
   await clearReportBlobDeletionFailures(env, confirmed);
@@ -395,15 +392,12 @@ async function recordDeletion(env, { deletionId, actor, now, summary }) {
   }
 }
 
-function paymentRecordsKeptMessage(paymentRecordsKept) {
-  if (!paymentRecordsKept) return "";
-  const records = paymentRecordsKept === 1 ? "1 payment record" : `${paymentRecordsKept} payment records`;
-  return `We kept the ${records} we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`;
-}
-
-async function sendDeletionConfirmation(env, ownerEmail, { paymentRecordsKept, storedFilesFailed = 0 }) {
+async function sendDeletionConfirmation(env, ownerEmail, { paymentRecordsKept, storedFilesFailed }) {
   if (!isEmailConfigured(env)) return false;
-  const kept = paymentRecordsKeptMessage(paymentRecordsKept);
+  const records = paymentRecordsKept === 1 ? "1 payment record" : `${paymentRecordsKept} payment records`;
+  const kept = paymentRecordsKept
+    ? `We kept the ${records} we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
+    : "";
   const files = storedFilesFailed
     ? `We could not remove ${storedFilesFailed} stored report file(s) just now. Email ${SUPPORT_EMAIL} and we will remove them for you.`
     : "";
@@ -438,7 +432,7 @@ async function sendDeletionConfirmation(env, ownerEmail, { paymentRecordsKept, s
   }
 }
 
-async function deleteAccount(env, rawEmail, { actor = "account-owner", notify = true } = {}) {
+async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
   const ownerEmail = normalizeEmail(rawEmail);
   if (!ownerEmail) return { ok: false, blockers: ["invalid_email"] };
   const blockers = await accountDeletionBlockers(env, ownerEmail);
@@ -461,24 +455,9 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner", notify = 
      + (SELECT COUNT(*) FROM large_crawl_jobs WHERE owner_email = ?)
      + (SELECT COUNT(*) FROM team_members WHERE owner_email = ?) AS count`
   )
-    .bind(
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail,
-      ownerEmail
-    )
+    .bind(...Array(14).fill(ownerEmail))
     .first();
-  if (!Number(known?.count || 0)) return { ok: false, blockers: ["no_account"] };
+  if (!known.count) return { ok: false, blockers: ["no_account"] };
 
   await disconnectGoogle(env, ownerEmail).catch((error) =>
     console.error("Google revoke on account deletion failed", error)
@@ -494,14 +473,11 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner", notify = 
     now,
     await sha256Hex(ownerEmail)
   );
-  const returned = (batchResults, statement) => batchResults[statements.indexOf(statement)]?.results || [];
+  const returned = (batchResults, statement) => batchResults[statements.indexOf(statement)].results;
   const firstPass = await env.WAITLIST_DB.batch(statements);
   const reportRows = returned(firstPass, reports);
   const blobKeys = reportBlobKeys(reportRows, returned(firstPass, shareLinks));
-  const rowsChanged = firstPass.reduce(
-    (total, result) => total + (Number(result?.meta?.changes || 0) || Number(result?.results?.length || 0)),
-    0
-  );
+  const rowsChanged = firstPass.reduce((total, result) => total + (result.meta.changes || result.results.length), 0);
   let reportCount = reportRows.length;
   let blobs = await deleteBlobs(env, blobKeys);
   for (let pass = 0; pass < LATE_WRITE_PASSES; pass += 1) {
@@ -519,7 +495,7 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner", notify = 
   )
     .bind(pseudonym, pseudonym)
     .first();
-  const paymentRecordsKept = Number(kept?.count || 0);
+  const paymentRecordsKept = kept.count;
 
   const summary = {
     reports: reportCount,
@@ -529,16 +505,11 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner", notify = 
     paymentRecordsKept
   };
   const auditRecorded = await recordDeletion(env, { deletionId, actor: cleanText(actor, 254), now, summary });
-  const confirmationSent = notify
-    ? await sendDeletionConfirmation(env, ownerEmail, { paymentRecordsKept, storedFilesFailed: blobs.failed })
-    : false;
+  const confirmationSent = await sendDeletionConfirmation(env, ownerEmail, {
+    paymentRecordsKept,
+    storedFilesFailed: blobs.failed
+  });
   return { ok: true, deletionId, deletedAt: now, confirmationSent, auditRecorded, ...summary };
 }
 
-export {
-  DELETED_ACCOUNT_PREFIX,
-  OPEN_FIX_REQUEST_STATUSES,
-  accountDeletionBlockers,
-  deleteAccount,
-  deletionBlockedMessage
-};
+export { deleteAccount, deletionBlockedMessage };

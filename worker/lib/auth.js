@@ -60,7 +60,7 @@ async function createAdminSession(request, env) {
 
 async function revokeAdminSession(request, env) {
   const token = cookieValue(request, ADMIN_SESSION_COOKIE);
-  if (token && env.WAITLIST_DB) {
+  if (token) {
     await env.WAITLIST_DB.prepare(`UPDATE admin_sessions SET revoked_at = ?, last_seen_at = ? WHERE token_hash = ?`)
       .bind(new Date().toISOString(), new Date().toISOString(), await sha256Hex(token))
       .run();
@@ -70,7 +70,7 @@ async function revokeAdminSession(request, env) {
   return response;
 }
 
-async function auditAuthorizationStatus(env, access, targetUrl, options = {}) {
+async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = false } = {}) {
   if (access.accessMode === "founder-override") return { ok: true };
   const host = safeHostname(targetUrl);
   if (!host) return { ok: false, status: 400, error: "Enter a valid public website URL." };
@@ -89,7 +89,7 @@ async function auditAuthorizationStatus(env, access, targetUrl, options = {}) {
   if (row?.id) return { ok: true, site: siteClaimResponse(row) };
   const proved = await claimFromConnectedAccount(env, access.ownerEmail, host, siblingHost);
   if (proved) return { ok: true, site: siteClaimResponse(proved) };
-  if (options.allowLite) return { ok: true, lite: true };
+  if (allowLite) return { ok: true, lite: true };
   return {
     ok: false,
     status: 403,
@@ -107,8 +107,7 @@ async function ownershipProof(env, ownerEmail, hosts) {
      LIMIT 1`
   )
     .bind(ownerEmail, ...hosts)
-    .first()
-    .catch(() => null);
+    .first();
   if (google?.host) return { host: String(google.host), method: "search-console" };
   const cms = await env.WAITLIST_DB.prepare(
     `SELECT site_host AS host, provider FROM fix_connections
@@ -116,8 +115,7 @@ async function ownershipProof(env, ownerEmail, hosts) {
      LIMIT 1`
   )
     .bind(ownerEmail, ...hosts)
-    .first()
-    .catch(() => null);
+    .first();
   if (cms?.host) return { host: String(cms.host), method: `cms-${cms.provider}` };
   return null;
 }
@@ -151,25 +149,19 @@ async function claimFromConnectedAccount(env, ownerEmail, host, siblingHost) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(id).first();
 }
 
+function bearerToken(request) {
+  const auth = request.headers.get("authorization") || "";
+  return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+}
+
 function isAdminAuthorized(request, env) {
   const expected = String(env.ADMIN_EXPORT_TOKEN || "");
-  if (!expected) return false;
-
-  const auth = request.headers.get("authorization") || "";
-  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  const token = bearer;
-  return constantTimeEqual(token, expected);
+  return Boolean(expected) && constantTimeEqual(bearerToken(request), expected);
 }
 
 async function betaAccessStatus(request, env) {
   const token = betaSessionTokenFromRequest(request);
-  if (!token) {
-    return {
-      ok: false,
-      status: 401,
-      error: "Sign in to continue. This browser has no active session."
-    };
-  }
+  if (!token) return { ok: false, status: 401, error: "Sign in to continue. This browser has no active session." };
 
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
@@ -183,11 +175,7 @@ async function betaAccessStatus(request, env) {
     .first();
 
   if (!row?.token_hash || row.revoked_at || row.expires_at <= now) {
-    return {
-      ok: false,
-      status: 401,
-      error: "Your session expired. Sign in again to continue."
-    };
+    return { ok: false, status: 401, error: "Your session expired. Sign in again to continue." };
   }
 
   await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET last_seen_at = ? WHERE token_hash = ?`)
@@ -206,15 +194,12 @@ async function betaAccessStatus(request, env) {
 
 function betaAccessResponse(access) {
   const response = jsonNoStore({ error: access.error }, access.status);
-  if (access.status === 401) {
-    response.headers.append("set-cookie", clearSessionCookie());
-  }
+  if (access.status === 401) response.headers.append("set-cookie", clearSessionCookie());
   return response;
 }
 
 async function apiAccessStatus(request, env) {
-  const auth = request.headers.get("authorization") || "";
-  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const bearer = bearerToken(request);
   if (!bearer)
     return { ok: false, status: 401, error: "API key required. Send it as Authorization: Bearer YOUR_API_KEY." };
   const tokenHash = await sha256Hex(bearer);
@@ -252,10 +237,7 @@ async function apiAccessStatus(request, env) {
 }
 
 function apiAccessResponse(access) {
-  return jsonNoStore(
-    { error: access.error || "API key required. Send it as Authorization: Bearer YOUR_API_KEY." },
-    access.status || 401
-  );
+  return jsonNoStore({ error: access.error }, access.status);
 }
 
 async function adminFailureQuotaStatus(request, env) {
@@ -275,17 +257,12 @@ async function adminFailureQuotaStatus(request, env) {
 async function adminAccessStatus(request, env, action) {
   const session = await adminSessionStatus(request, env);
   if (session.ok) return { ok: true, actorEmail: session.actorEmail };
-  const ok = isAdminAuthorized(request, env);
   const actorEmail = cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254) || "bearer-admin";
-  if (!ok) {
-    const quota = env.WAITLIST_DB ? await adminFailureQuotaStatus(request, env) : { ok: true };
-    await logAdminAction(request, env, action, false, actorEmail);
-    if (!quota.ok) {
-      return { ok: false, status: 429, error: quota.error, resetAt: quota.resetAt, actorEmail };
-    }
-    return { ok: false, status: 401, error: "Unauthorized", actorEmail };
-  }
-  return { ok: true, actorEmail };
+  if (isAdminAuthorized(request, env)) return { ok: true, actorEmail };
+  const quota = await adminFailureQuotaStatus(request, env);
+  await logAdminAction(request, env, action, false, actorEmail);
+  if (!quota.ok) return { ok: false, status: 429, error: quota.error, resetAt: quota.resetAt, actorEmail };
+  return { ok: false, status: 401, error: "Unauthorized", actorEmail };
 }
 
 async function adminSessionStatus(request, env) {
@@ -309,13 +286,7 @@ async function adminSessionStatus(request, env) {
 }
 
 function adminDeniedJson(admin) {
-  return jsonNoStore(
-    {
-      error: admin.error || "Unauthorized",
-      ...(admin.resetAt ? { resetAt: admin.resetAt } : {})
-    },
-    admin.status || 401
-  );
+  return jsonNoStore({ error: admin.error, ...(admin.resetAt ? { resetAt: admin.resetAt } : {}) }, admin.status);
 }
 
 async function logAdminAction(request, env, action, success, actorEmail = "", detail = "") {
@@ -346,9 +317,6 @@ async function createBetaSession(request, env, access) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const expiresAt = isoSecondsFromNow(BETA_SESSION_TTL_SECONDS);
-  const ipHash = await requestIpHash(request);
-  const userAgent = cleanText(request.headers.get("user-agent") || "", 500);
-
   await env.WAITLIST_DB.prepare(
     `INSERT INTO beta_sessions
       (token_hash, owner_email, created_at, expires_at, last_seen_at, ip_hash, user_agent, invite_id, access_mode)
@@ -360,17 +328,14 @@ async function createBetaSession(request, env, access) {
       now,
       expiresAt,
       now,
-      ipHash,
-      userAgent,
+      await requestIpHash(request),
+      cleanText(request.headers.get("user-agent") || "", 500),
       access.inviteId || null,
       cleanAccessMode(access.accessMode)
     )
     .run();
 
-  return {
-    expiresAt,
-    cookie: sessionCookie(request, token, BETA_SESSION_TTL_SECONDS)
-  };
+  return { expiresAt, cookie: sessionCookie(request, token, BETA_SESSION_TTL_SECONDS) };
 }
 
 function betaSessionTokenFromRequest(request) {
@@ -424,27 +389,17 @@ function clearAdminSessionCookie(request) {
 }
 
 export {
-  ADMIN_SESSION_COOKIE,
-  ADMIN_SESSION_TTL_SECONDS,
-  BETA_SESSION_TTL_SECONDS,
-  SESSION_COOKIE,
   adminAccessStatus,
   adminDeniedJson,
-  adminFailureQuotaStatus,
-  adminSessionCookie,
-  adminSessionStatus,
   apiAccessResponse,
   apiAccessStatus,
   auditAuthorizationStatus,
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,
-  clearAdminSessionCookie,
   clearSessionCookie,
   createAdminSession,
   createBetaSession,
-  isAdminAuthorized,
   logAdminAction,
-  revokeAdminSession,
-  sessionCookie
+  revokeAdminSession
 };

@@ -61,7 +61,7 @@ async function recentRuns(env, siteId, limit) {
   )
     .bind(siteId, limit)
     .all();
-  return (rows.results || []).map((row) => ({
+  return rows.results.map((row) => ({
     id: row.id,
     status: row.status,
     progress: { done: Math.min(row.cursor, row.total), total: row.total },
@@ -131,7 +131,7 @@ export async function getAiVisibility(request, env) {
     .bind(access.ownerEmail)
     .all();
   const sites = [];
-  for (const row of rows.results || []) sites.push(await siteView(env, row));
+  for (const row of rows.results) sites.push(await siteView(env, row));
   return jsonNoStore({ ...base, sites });
 }
 

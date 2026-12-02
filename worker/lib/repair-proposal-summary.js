@@ -25,7 +25,7 @@ async function repairProposalSummariesForFixRequests(env, fixRequestIds = [], ow
     )
       .bind(...ids, ...(ownerEmail ? [ownerEmail] : []))
       .all();
-    for (const row of rows.results || []) {
+    for (const row of rows.results) {
       summaries.set(row.fix_request_id, {
         status: "ready",
         total: Number(row.total || 0),

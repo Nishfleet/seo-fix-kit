@@ -86,12 +86,8 @@ export function ClientReportPanel({ report }) {
   }
   const setShares = (update) => updateTools("shares", update);
   const setDomains = (update) => updateTools("domains", update);
-  function setBranding(update) {
-    setBrandingDraft((current) => (typeof update === "function" ? update(current || branding) : update));
-  }
-
   function updateBranding(field, value) {
-    setBranding((current) => ({ ...current, [field]: value }));
+    setBrandingDraft((current) => ({ ...(current || branding), [field]: value }));
   }
 
   async function onBrandingSave(event) {
@@ -206,21 +202,7 @@ export function ClientReportPanel({ report }) {
         <StatusMessage tone={status}>{message}</StatusMessage>
       </div>
       <div className="client-report-grid">
-        {!brandingUnlocked && (
-          <div className="client-report-card client-report-locked">
-            <div className="client-report-card-head">
-              <strong>Your branding</strong>
-            </div>
-            <p>
-              Put your agency name, logo, colours and your own report domain on every client link and PDF. Included with
-              the Fix Pack: buy one on any report with open problems.
-            </p>
-            <a className="app-button-secondary" href="/pricing#plans">
-              See what the Fix Pack includes
-            </a>
-          </div>
-        )}
-        {brandingUnlocked && (
+        {brandingUnlocked ? (
           <>
             <form className="client-report-card" onSubmit={onBrandingSave}>
               <div className="client-report-card-head">
@@ -345,6 +327,19 @@ export function ClientReportPanel({ report }) {
               </div>
             </form>
           </>
+        ) : (
+          <div className="client-report-card client-report-locked">
+            <div className="client-report-card-head">
+              <strong>Your branding</strong>
+            </div>
+            <p>
+              Put your agency name, logo, colours and your own report domain on every client link and PDF. Included with
+              the Fix Pack: buy one on any report with open problems.
+            </p>
+            <a className="app-button-secondary" href="/pricing#plans">
+              See what the Fix Pack includes
+            </a>
+          </div>
         )}
 
         <form className="client-report-card" onSubmit={onShareCreate}>

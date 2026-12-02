@@ -126,9 +126,9 @@ export function largeRenderedCrawlResponse(job = {}, batches = [], frontierRows 
     crawlDelayMs: Number(job.crawlDelayMs || job.crawl_delay_ms || LARGE_RENDERED_CRAWL_MIN_DELAY_MS),
     maxRetries: Number(job.maxRetries || job.max_retries || LARGE_RENDERED_CRAWL_MAX_RETRIES),
     progress,
-    batches: (batches || []).slice(0, 100).map(largeRenderedCrawlBatchResponse),
-    sampleFrontier: (frontierRows || []).slice(0, 20).map(largeRenderedCrawlFrontierResponse),
-    sampleProof: (proofRows || []).slice(0, 20).map(largeRenderedCrawlProofResponse),
+    batches: batches.slice(0, 100).map(largeRenderedCrawlBatchResponse),
+    sampleFrontier: frontierRows.slice(0, 20).map(largeRenderedCrawlFrontierResponse),
+    sampleProof: proofRows.slice(0, 20).map(largeRenderedCrawlProofResponse),
     reportId: job.reportId || "",
     error: job.error || "",
     createdAt: job.createdAt || job.created_at || "",
@@ -179,7 +179,7 @@ export function claimNextLargeRenderedCrawlBatch(job = {}, batches = [], now = n
   if (!["queued", "running", "retrying"].includes(job.status || "queued")) {
     return { ok: false, error: "Large crawl job is not runnable." };
   }
-  const ordered = (batches || []).sort((a, b) => Number(a.batchIndex || 0) - Number(b.batchIndex || 0));
+  const ordered = batches.sort((a, b) => Number(a.batchIndex || 0) - Number(b.batchIndex || 0));
   const batch =
     ordered.find((item) => item.status === "queued") ||
     ordered.find((item) => item.status === "failed" && Number(item.retryCount || 0) < LARGE_RENDERED_CRAWL_MAX_RETRIES);
@@ -204,43 +204,6 @@ export function claimNextLargeRenderedCrawlBatch(job = {}, batches = [], now = n
   };
 }
 
-export function completeLargeRenderedCrawlBatch(
-  job = {},
-  batch = {},
-  batches = [],
-  frontierRows = [],
-  proofRows = [],
-  now = new Date().toISOString()
-) {
-  const batchFrontier = (frontierRows || []).filter((row) => row.batchId === batch.id);
-  const batchProof = (proofRows || []).filter((row) => row.batchId === batch.id);
-  const failedRows = batchFrontier.filter((row) => row.status === "failed").length;
-  const completedBatch = {
-    ...batch,
-    status: failedRows ? "failed" : "completed",
-    renderedUrlCount: batchProof.length,
-    failedUrlCount: failedRows,
-    completedAt: failedRows ? "" : now,
-    updatedAt: now,
-    error: failedRows ? `${failedRows} URL proofs failed in this batch.` : ""
-  };
-  const allBatches = [completedBatch, ...(batches || job.batches || []).filter((item) => item.id !== batch.id)];
-  const progress = largeRenderedCrawlProgress(job, allBatches, frontierRows, proofRows);
-  return {
-    job: {
-      ...job,
-      status: progress.readyToMerge ? "ready_to_merge" : failedRows ? "retrying" : "running",
-      renderedUrlCount: progress.renderedUrlCount,
-      failedUrlCount: progress.failedUrlCount,
-      completedBatchCount: progress.completedBatches,
-      updatedAt: now,
-      completedAt: progress.readyToMerge ? now : ""
-    },
-    batch: completedBatch,
-    progress
-  };
-}
-
 export function retryLargeRenderedCrawlFailures(
   job = {},
   batches = [],
@@ -248,14 +211,14 @@ export function retryLargeRenderedCrawlFailures(
   now = new Date().toISOString()
 ) {
   const retryableBatches = new Set(
-    (batches || [])
+    batches
       .filter((batch) => batch.status === "failed" && Number(batch.retryCount || 0) < LARGE_RENDERED_CRAWL_MAX_RETRIES)
       .map((batch) => batch.id)
   );
-  const updatedBatches = (batches || []).map((batch) =>
+  const updatedBatches = batches.map((batch) =>
     retryableBatches.has(batch.id) ? { ...batch, status: "queued", error: "", updatedAt: now } : batch
   );
-  const updatedFrontier = (frontierRows || []).map((row) =>
+  const updatedFrontier = frontierRows.map((row) =>
     retryableBatches.has(row.batchId) &&
     row.status === "failed" &&
     Number(row.retryCount || 0) < LARGE_RENDERED_CRAWL_MAX_RETRIES

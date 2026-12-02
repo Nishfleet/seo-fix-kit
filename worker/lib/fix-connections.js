@@ -90,7 +90,7 @@ export async function listConnections(env, ownerEmail) {
   )
     .bind(ownerEmail)
     .all();
-  return (rows.results || []).map(publicConnection);
+  return rows.results.map(publicConnection);
 }
 
 export function publicConnection(row = {}) {
@@ -140,5 +140,5 @@ export async function deleteConnectionRow(env, ownerEmail, connectionId) {
   const result = await env.WAITLIST_DB.prepare(`DELETE FROM fix_connections WHERE id = ? AND owner_email = ?`)
     .bind(connectionId, ownerEmail)
     .run();
-  return Number(result?.meta?.changes || 0);
+  return result.meta.changes;
 }

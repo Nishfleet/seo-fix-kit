@@ -31,7 +31,7 @@ async function checkQuotaSet(env, checks) {
       .bind(check.bucket, check.windowStart, updatedAt, check.limit)
       .run();
 
-    if (Number(update?.meta?.changes || 0) !== 1) {
+    if (update.meta.changes !== 1) {
       return {
         ok: false,
         error: check.error,

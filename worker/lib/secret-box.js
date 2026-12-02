@@ -16,7 +16,7 @@ function base64UrlDecode(text = "") {
 }
 
 function secretBytes(env) {
-  const raw = String(env?.FIX_APPLY_ENCRYPTION_KEY || "").trim();
+  const raw = String(env.FIX_APPLY_ENCRYPTION_KEY || "").trim();
   if (!raw) return null;
   try {
     const bytes = base64UrlDecode(raw);

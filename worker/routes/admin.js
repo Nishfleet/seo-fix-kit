@@ -135,7 +135,7 @@ async function exportLeadsCsv(request, env) {
   ];
   const rows = [columns.join(",")];
 
-  for (const lead of results || []) {
+  for (const lead of results) {
     rows.push(columns.map((column) => csvCell(lead[column])).join(","));
   }
 
@@ -260,9 +260,9 @@ async function getAdminSummary(request, env) {
     ).all(),
     buildOpsSnapshot(env, { includeTest })
   ]);
-  const notificationsByFixRequest = groupNotificationsByFixRequest(notificationRows.results || []);
-  const eventsByFixRequest = groupEventsByFixRequest(eventRows.results || []);
-  const fixQueueRows = fixQueue.results || [];
+  const notificationsByFixRequest = groupNotificationsByFixRequest(notificationRows.results);
+  const eventsByFixRequest = groupEventsByFixRequest(eventRows.results);
+  const fixQueueRows = fixQueue.results;
   const proposalSummaries = new Map(
     await Promise.all(
       fixQueueRows.map(async (row) => [row.id, await repairProposalSummaryForFixRequest(env, row.id, row.owner_email)])
@@ -281,7 +281,7 @@ async function getAdminSummary(request, env) {
       reportsExpiringSoon: expiring,
       fixRequests,
       fixRequestStatuses: Object.fromEntries(
-        (fixStatusCounts.results || []).map((row) => [row.status || "unknown", row.count || 0])
+        fixStatusCounts.results.map((row) => [row.status || "unknown", row.count || 0])
       ),
       emailNotificationsConfigured: isEmailConfigured(env)
     },
@@ -303,7 +303,7 @@ async function getAdminSummary(request, env) {
         missing: dodoConfigMissing(dodoConfig)
       }
     },
-    recentAudits: (recentAudits.results || []).map((row) => {
+    recentAudits: recentAudits.results.map((row) => {
       const summary = parseJson(row.summary_json, {});
       return {
         id: row.id,
@@ -320,9 +320,9 @@ async function getAdminSummary(request, env) {
       };
     }),
     issuePatterns: summarizeIssuePatterns(
-      await Promise.all((issuePatterns.results || []).map((row) => hydrateReportRow(env, row)))
+      await Promise.all(issuePatterns.results.map((row) => hydrateReportRow(env, row)))
     ),
-    invites: (recentInvites.results || []).map((invite) => ({
+    invites: recentInvites.results.map((invite) => ({
       id: invite.id,
       ownerEmail: invite.owner_email,
       label: invite.label,
@@ -585,8 +585,8 @@ async function updateFixRequestAdmin(request, env) {
     ok: true,
     request: fixRequestAdminResponse(
       updated,
-      notifications.results || [],
-      events.results || [],
+      notifications.results,
+      events.results,
       await repairProposalSummaryForFixRequest(env, id, updated.owner_email)
     )
   });

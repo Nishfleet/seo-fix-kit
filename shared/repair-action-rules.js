@@ -86,13 +86,13 @@ function normalizeRepairQueuePatchItems(itemInput, existingItems = []) {
   const existing = byIssue.get(issueId);
   if (!existing?.id) return repairActionInputError("Repair item no longer exists in this report.", 400);
 
-  const hasExplicitStatus = hasExplicitStatusField(item);
-  const hasExplicitActionMode = hasExplicitActionModeField(item);
-  const hasExplicitRerunStatus = hasExplicitRerunStatusField(item);
+  const hasExplicitStatus = hasField(item, "status");
+  const hasExplicitActionMode = hasField(item, "actionMode", "action_mode");
+  const hasExplicitRerunStatus = hasField(item, "rerunStatus", "rerun_status");
   if (!hasExplicitStatus && !hasExplicitActionMode && !hasExplicitRerunStatus) {
     return repairActionInputError("Repair queue update needs a mutable field.", 400);
   }
-  if (hasExplicitActionMode && !hasValidExplicitActionModeField(item)) {
+  if (!fieldsValid(item, ["actionMode", "action_mode"], isActionMode)) {
     return repairActionInputError("Repair action mode is not valid.", 400);
   }
   if (hasExplicitStatus && !canPatchRepairQueueStatus(item?.status)) {
@@ -126,10 +126,10 @@ function normalizeRepairQueuePatchItems(itemInput, existingItems = []) {
 }
 
 function normalizeRepairActionCreateInput(body = {}, item = {}) {
-  if (hasExplicitActionModeField(body) && !hasValidExplicitActionModeField(body)) {
+  if (!fieldsValid(body, ["actionMode", "action_mode"], isActionMode)) {
     return repairActionInputError("Repair action mode is not valid.", 400);
   }
-  if (hasExplicitActionTypeField(body) && !hasValidExplicitActionTypeField(body)) {
+  if (!fieldsValid(body, ["actionType", "action_type"], isActionType)) {
     return repairActionInputError("Repair action type is not valid.", 400);
   }
   return {
@@ -140,16 +140,24 @@ function normalizeRepairActionCreateInput(body = {}, item = {}) {
 }
 
 function normalizeRepairActionPatch(body = {}, action = {}, options = {}) {
-  if (!hasKnownActionPatchField(body)) {
+  if (
+    !hasField(body, "approvalState", "approval_state", "executionState", "execution_state", "rerunState", "rerun_state")
+  ) {
     return repairActionInputError("Repair action update needs a state field.", 400);
   }
-  if (hasExplicitApprovalStateField(body) && !isApprovalState(body.approvalState ?? body.approval_state)) {
+  if (
+    hasField(body, "approvalState", "approval_state") &&
+    !isApprovalState(body.approvalState ?? body.approval_state)
+  ) {
     return repairActionInputError("Repair approval state is not valid.", 400);
   }
-  if (hasExplicitExecutionStateField(body) && !isExecutionState(body.executionState ?? body.execution_state)) {
+  if (
+    hasField(body, "executionState", "execution_state") &&
+    !isExecutionState(body.executionState ?? body.execution_state)
+  ) {
     return repairActionInputError("Repair execution state is not valid.", 400);
   }
-  if (hasExplicitRerunStateField(body) && !isRerunState(body.rerunState ?? body.rerun_state)) {
+  if (hasField(body, "rerunState", "rerun_state") && !isRerunState(body.rerunState ?? body.rerun_state)) {
     return repairActionInputError("Repair rerun state is not valid.", 400);
   }
 
@@ -246,68 +254,12 @@ function rerunReportIdFromInput(value = {}, fallback = "") {
   );
 }
 
-function hasExplicitRerunStatusField(value = {}) {
-  return (
-    Object.prototype.hasOwnProperty.call(value, "rerunStatus") ||
-    Object.prototype.hasOwnProperty.call(value, "rerun_status")
-  );
+function hasField(value, ...keys) {
+  return keys.some((key) => Object.hasOwn(value, key));
 }
 
-function hasExplicitStatusField(value = {}) {
-  return Object.prototype.hasOwnProperty.call(value, "status");
-}
-
-function hasExplicitActionModeField(value = {}) {
-  return (
-    Object.prototype.hasOwnProperty.call(value, "actionMode") ||
-    Object.prototype.hasOwnProperty.call(value, "action_mode")
-  );
-}
-
-function hasExplicitActionTypeField(value = {}) {
-  return (
-    Object.prototype.hasOwnProperty.call(value, "actionType") ||
-    Object.prototype.hasOwnProperty.call(value, "action_type")
-  );
-}
-
-function hasValidExplicitActionModeField(value = {}) {
-  if (Object.prototype.hasOwnProperty.call(value, "actionMode") && !isActionMode(value.actionMode)) return false;
-  if (Object.prototype.hasOwnProperty.call(value, "action_mode") && !isActionMode(value.action_mode)) return false;
-  return true;
-}
-
-function hasValidExplicitActionTypeField(value = {}) {
-  if (Object.prototype.hasOwnProperty.call(value, "actionType") && !isActionType(value.actionType)) return false;
-  if (Object.prototype.hasOwnProperty.call(value, "action_type") && !isActionType(value.action_type)) return false;
-  return true;
-}
-
-function hasKnownActionPatchField(value = {}) {
-  return (
-    hasExplicitApprovalStateField(value) || hasExplicitExecutionStateField(value) || hasExplicitRerunStateField(value)
-  );
-}
-
-function hasExplicitApprovalStateField(value = {}) {
-  return (
-    Object.prototype.hasOwnProperty.call(value, "approvalState") ||
-    Object.prototype.hasOwnProperty.call(value, "approval_state")
-  );
-}
-
-function hasExplicitExecutionStateField(value = {}) {
-  return (
-    Object.prototype.hasOwnProperty.call(value, "executionState") ||
-    Object.prototype.hasOwnProperty.call(value, "execution_state")
-  );
-}
-
-function hasExplicitRerunStateField(value = {}) {
-  return (
-    Object.prototype.hasOwnProperty.call(value, "rerunState") ||
-    Object.prototype.hasOwnProperty.call(value, "rerun_state")
-  );
+function fieldsValid(value, keys, isValid) {
+  return keys.every((key) => !Object.hasOwn(value, key) || isValid(value[key]));
 }
 
 function repairActionInputError(error, status = 400) {

@@ -23,8 +23,7 @@ const BingWebmasterCard = lazy(() =>
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const metrics = accountData?.metrics || {};
   const reports = accountData?.recentReports || [];
-  const nextActions = accountData?.nextActions || [];
-  const primaryAction = nextActions[0] || null;
+  const primaryAction = accountData?.nextActions?.[0];
   const repairAgent = accountData?.repairAgent || {};
   const repairCounts = repairAgent.counts || {};
   const repairItems = repairAgent.nextItems || [];
@@ -145,7 +144,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
             />
           </section>
           <ProgressCard sites={accountData?.progress || []} />
-          <RepairAgentFeed items={repairItems} nextAction={primaryAction} reports={reports} />
+          <RepairAgentFeed items={repairItems} nextAction={primaryAction} />
           <section className="app-card" aria-labelledby="recent-reports-title">
             <div className="app-card-head">
               <h2 id="recent-reports-title">Recent reports</h2>
@@ -676,8 +675,7 @@ function VerificationRecord({ title, note = "", fields, recommended = false }) {
   );
 }
 
-export function RepairAgentFeed({ items = [], nextAction = null, reports = [] }) {
-  const hasReports = reports.length > 0;
+function RepairAgentFeed({ items, nextAction }) {
   return (
     <section className="repair-agent-panel" aria-label="Fixes to work on">
       <div className="repair-agent-heading">
@@ -686,9 +684,7 @@ export function RepairAgentFeed({ items = [], nextAction = null, reports = [] })
           <p>
             {items.length
               ? "The highest-priority open fixes across your reports."
-              : hasReports
-                ? "Open a report to start working through its problems."
-                : "Run your first audit to see what needs fixing."}
+              : "Open a report to start working through its problems."}
           </p>
         </div>
         {nextAction?.href && items.length > 0 && (
@@ -723,12 +719,8 @@ export function RepairAgentFeed({ items = [], nextAction = null, reports = [] })
         ))}
         {!items.length && (
           <div className="repair-agent-empty">
-            <strong>{hasReports ? "Nothing to fix right now." : "No reports yet."}</strong>
-            <span>
-              {hasReports
-                ? "New problems from your next audit will show up here."
-                : "Run an audit to see problems here."}
-            </span>
+            <strong>Nothing to fix right now.</strong>
+            <span>New problems from your next audit will show up here.</span>
           </div>
         )}
       </div>
@@ -821,8 +813,8 @@ export function DeveloperApiPanel({
   developerData,
   developerMessage,
   developerStatus,
-  loadError = "",
-  loading = false,
+  loadError,
+  loading,
   onApiTokenCreate,
   onApiTokenRevoke,
   onRetry,

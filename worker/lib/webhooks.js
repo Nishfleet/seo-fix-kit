@@ -8,7 +8,7 @@ const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
 const WEBHOOK_DELIVERY_EVENT_BUDGET_MS = 12000;
 const WEBHOOK_DELIVERY_RETRY_BASE_MS = 250;
 
-function cleanWebhookEvents(events = []) {
+function cleanWebhookEvents(events) {
   const allowed = new Set([
     "audit.completed",
     "audit.failed",
@@ -20,8 +20,7 @@ function cleanWebhookEvents(events = []) {
     "repair_action.fixed",
     "repair_action.regressed"
   ]);
-  const values = Array.isArray(events) ? events : [];
-  const cleaned = values.filter((event) => allowed.has(String(event)));
+  const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
 }
 
@@ -29,9 +28,7 @@ const SLACK_ALERT_EVENTS = ["audit.completed", "audit.failed", "repair_action.fi
 
 async function apiWebhookSigningSecret(env, webhookId) {
   const seed = String(env.SEOFIXKIT_API_WEBHOOK_SECRET || "");
-  if (!seed) {
-    throw new Error("Webhook signing is not configured. Set the SEOFIXKIT_API_WEBHOOK_SECRET secret.");
-  }
+  if (!seed) throw new Error("Webhook signing is not configured. Set the SEOFIXKIT_API_WEBHOOK_SECRET secret.");
   const digest = await hmacSha256Hex(seed, webhookId);
   return `whsec_${digest.slice(0, 32)}`;
 }
@@ -53,17 +50,11 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   )
     .bind(ownerEmail)
     .all();
-  const webhooks = (rows.results || []).filter((row) => parseJson(row.events_json, []).includes(eventType));
+  const webhooks = rows.results.filter((row) => parseJson(row.events_json, []).includes(eventType));
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
-    const payload = {
-      id: crypto.randomUUID(),
-      event: eventType,
-      created_at: now,
-      data
-    };
-    const body = JSON.stringify(payload);
-    const eventId = payload.id;
+    const eventId = crypto.randomUUID();
+    const body = JSON.stringify({ id: eventId, event: eventType, created_at: now, data });
     await env.WAITLIST_DB.prepare(
       `INSERT INTO api_webhook_events
         (id, webhook_id, owner_email, event_type, audit_job_id, report_id, status, http_status, error, payload_json, created_at, delivered_at)
@@ -90,11 +81,8 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
         ? JSON.stringify(slackMessage(eventType, data, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"))
         : body;
       const delivery = await deliverApiWebhook(env, webhook, eventType, deliveryBody, {
+        ...options,
         unsigned: slack,
-        // eslint-disable-next-line no-restricted-globals -- deliverApiWebhook checks publicWebhookUrlStatus and the private-address resolver, and never follows redirects
-        fetcher: options.fetcher || fetch,
-        resolvesToPrivateAddress: options.resolvesToPrivateAddress || resolvesToPrivateAddress,
-        sleep: options.sleep || sleep,
         maxAttempts: Math.min(
           Math.max(Number(env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1),
           5
@@ -153,22 +141,16 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
   let lastStatus = 0;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const remainingMs = Math.max(deadline - Date.now(), 0);
+    const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
-      return {
-        status: "failed",
-        httpStatus: lastStatus || 0,
-        error: lastError || "Webhook delivery budget exhausted."
-      };
+      return { status: "failed", httpStatus: lastStatus, error: lastError || "Webhook delivery budget exhausted." };
     }
     const urlStatus = publicWebhookUrlStatus(webhook.url);
-    if (!urlStatus.ok) {
-      return { status: "failed", httpStatus: lastStatus || 0, error: urlStatus.error };
-    }
+    if (!urlStatus.ok) return { status: "failed", httpStatus: lastStatus, error: urlStatus.error };
     if (await privateAddressResolver(new URL(urlStatus.url).hostname)) {
       return {
         status: "failed",
-        httpStatus: lastStatus || 0,
+        httpStatus: lastStatus,
         error: "Webhook host resolves to a private or internal address."
       };
     }
@@ -202,18 +184,13 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
       }
     } catch (error) {
       lastError = cleanText(error?.message || "Webhook delivery failed.", 500);
-      if (attempt === maxAttempts) {
-        return { status: "failed", httpStatus: lastStatus || 0, error: lastError };
-      }
+      if (attempt === maxAttempts) return { status: "failed", httpStatus: lastStatus, error: lastError };
     }
-    const sleepMs = Math.min(
-      Math.min(WEBHOOK_DELIVERY_RETRY_BASE_MS * 2 ** Math.max(attempt - 1, 0), 1000),
-      Math.max(deadline - Date.now(), 0)
-    );
+    const sleepMs = Math.min(WEBHOOK_DELIVERY_RETRY_BASE_MS * 2 ** (attempt - 1), 1000, deadline - Date.now());
     if (sleepMs > 0) await sleepFn(sleepMs);
   }
 
-  return { status: "failed", httpStatus: lastStatus || 0, error: lastError || "Webhook delivery failed." };
+  return { status: "failed", httpStatus: lastStatus, error: lastError || "Webhook delivery failed." };
 }
 
 async function fetchWithTimeout(fetcher, url, options, timeoutMs) {
@@ -242,14 +219,12 @@ function sleep(ms) {
 function publicWebhookUrlStatus(value) {
   let parsed;
   try {
-    parsed = new URL(String(value || ""));
+    parsed = new URL(value);
   } catch {
     return { ok: false, error: "Enter a valid webhook URL, like https://example.com/hooks/seo." };
   }
 
-  if (parsed.protocol !== "https:") {
-    return { ok: false, error: "Webhook URLs must start with https://." };
-  }
+  if (parsed.protocol !== "https:") return { ok: false, error: "Webhook URLs must start with https://." };
 
   const host = parsed.hostname.toLowerCase();
   if (
@@ -270,11 +245,9 @@ function publicWebhookUrlStatus(value) {
 
 export {
   SLACK_ALERT_EVENTS,
-  apiWebhookSignature,
   apiWebhookSigningSecret,
   cleanWebhookEvents,
   deliverApiWebhook,
   deliverApiWebhooks,
-  shouldRetryWebhookResponse,
   publicWebhookUrlStatus
 };
