@@ -25,7 +25,7 @@ import {
   stateContext
 } from "../lib/google.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { hasPaidFixPack, PAID_FEATURE_MESSAGE } from "../lib/paid-features.js";
+import { hasAnyPaidPlan, DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { constantTimeEqual } from "../lib/security.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 
@@ -70,7 +70,7 @@ function backToSites(request, outcome) {
  * @param {{ ownerEmail?: string, accessMode?: unknown }} access
  */
 async function eligible(env, access) {
-  return hasPaidFixPack(env, access.ownerEmail || "", access);
+  return hasAnyPaidPlan(env, access.ownerEmail || "", access);
 }
 
 /** @param {Record<string, any> | null} connection */
@@ -97,7 +97,7 @@ export async function getGoogleStatus(request, env) {
   return jsonNoStore({
     configured,
     eligible: await eligible(env, access),
-    lockedMessage: PAID_FEATURE_MESSAGE,
+    lockedMessage: DATA_CONNECTION_MESSAGE,
     connection: connectionResponse(connection),
     siteLinks: connection
       ? (await siteLinksFor(env, access.ownerEmail)).map((row) => ({
@@ -119,7 +119,7 @@ export async function startGoogleConnect(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   if (!googleConfigured(env)) return jsonNoStore({ error: NOT_CONFIGURED, code: "GOOGLE_NOT_CONFIGURED" }, 503);
   if (!(await eligible(env, access))) {
-    return jsonNoStore({ error: PAID_FEATURE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
+    return jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
   }
   const state = randomState();
   const { verifier, challenge } = await pkcePair();
@@ -167,7 +167,7 @@ export async function finishGoogleConnect(request, env) {
   if (params.get("error")) return backToSites(request, "denied");
   const code = params.get("code") || "";
   if (!code) return backToSites(request, "expired");
-  if (!(await hasPaidFixPack(env, pending.ownerEmail, { accessMode: pending.accessMode })))
+  if (!(await hasAnyPaidPlan(env, pending.ownerEmail, { accessMode: pending.accessMode })))
     return backToSites(request, "locked");
   try {
     const grant = await exchangeCode(env, { code, verifier: pending.verifier, redirectUri: redirectUri(request) });
@@ -196,7 +196,7 @@ async function connectedAccess(request, env) {
     return { response: jsonNoStore({ error: NOT_CONFIGURED, code: "GOOGLE_NOT_CONFIGURED" }, 503) };
   }
   if (!(await eligible(env, access))) {
-    return { response: jsonNoStore({ error: PAID_FEATURE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402) };
+    return { response: jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402) };
   }
   const connection = await loadGoogleConnection(env, access.ownerEmail);
   if (!connection) {

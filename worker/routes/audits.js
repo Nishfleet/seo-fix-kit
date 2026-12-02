@@ -193,13 +193,6 @@ async function runPrivateAudit(request, env, ctx) {
       authorization.status || 403
     );
   }
-  if (authorization.lite) {
-    const liteQuota = await liteAuditQuotaStatus(env, access);
-    if (!liteQuota.ok) {
-      return jsonNoStore({ error: liteQuota.error, resetAt: liteQuota.resetAt }, 429);
-    }
-  }
-
   await failStaleRunningAuditJobs(env, access.ownerEmail);
   const existingJob = await activeAuditJobForTarget(
     env,
@@ -238,7 +231,7 @@ async function runPrivateAudit(request, env, ctx) {
     );
   }
 
-  const quota = await auditQuotaStatus(request, env, access, targetUrl);
+  const quota = await auditQuotaStatus(request, env, access, targetUrl, { lite: Boolean(authorization.lite) });
   if (!quota.ok) {
     return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
   }
@@ -957,13 +950,17 @@ async function processAuditJob(env, jobId, context = {}) {
     }
     const completedAt = new Date().toISOString();
     const message = cleanText(error?.message || "The audit failed. Try another URL.", 260);
-    await env.WAITLIST_DB.prepare(
+    const failed = await env.WAITLIST_DB.prepare(
       `UPDATE audit_jobs
        SET status = 'failed', error = ?, completed_at = ?, updated_at = ?
-       WHERE id = ?`
+       WHERE id = ? AND status = 'running'`
     )
       .bind(message, completedAt, completedAt, jobId)
       .run();
+    if (Number(failed?.meta?.changes || 0) !== 1) {
+      console.error("Audit finished, but a step after saving the report failed", jobId, error);
+      return;
+    }
     if (row.schedule_id) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_schedules
@@ -1048,7 +1045,7 @@ async function auditUrl(inputUrl, env, options = {}) {
   return workerAuditEngine(env).auditUrl(inputUrl, options);
 }
 
-async function auditQuotaStatus(request, env, access, targetUrl) {
+async function auditQuotaStatus(request, env, access, targetUrl, { lite = false } = {}) {
   const now = new Date();
   const hour = hourWindow(now);
   const day = dayWindow(now);
@@ -1084,22 +1081,21 @@ async function auditQuotaStatus(request, env, access, targetUrl) {
       windowStart: hour.key,
       resetAt: hour.resetAt,
       error: "That site has already been audited several times this hour. Try again in an hour."
-    }
+    },
+    ...(lite ? [liteAuditQuota(access)] : [])
   ]);
 }
 
-async function liteAuditQuotaStatus(env, access) {
+function liteAuditQuota(access) {
   const day = dayWindow(new Date());
-  return checkQuotaSet(env, [
-    {
-      bucket: `audit:lite-day:${day.key}:${normalizeEmail(access.ownerEmail)}`,
-      limit: 3,
-      windowStart: day.key,
-      resetAt: day.resetAt,
-      error:
-        "You have run 3 audits on sites you have not connected today. Connect Search Console or your CMS to run more, or try again tomorrow."
-    }
-  ]);
+  return {
+    bucket: `audit:lite-day:${day.key}:${normalizeEmail(access.ownerEmail)}`,
+    limit: 3,
+    windowStart: day.key,
+    resetAt: day.resetAt,
+    error:
+      "You have run 3 audits on sites you have not connected today. Connect Search Console or your CMS to run more, or try again tomorrow."
+  };
 }
 
 function renderedFixture(origin) {
@@ -1152,7 +1148,6 @@ export {
   failStaleRunningAuditJobs,
   getAuditJob,
   listAuditSchedules,
-  liteAuditQuotaStatus,
   persistBacklinkImportHistory,
   persistKeywordImportHistory,
   processAuditJob,

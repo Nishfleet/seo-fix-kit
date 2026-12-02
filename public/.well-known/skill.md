@@ -17,8 +17,8 @@ SEO Fix Kit is a private-beta SEO audit and paid Fix Pack workflow.
 - The paid Fix Pack shows the Dodo checkout price before payment.
 - Fix Pack service is one proof-backed repair pass plus one rerun after fixes.
 - Paid Repair Agent and Growth Add-On package copy is roadmap until the required integrations, billing, and proof gates are live.
-- Implementation packs are private handoff documents only; they do not publish CMS changes, open GitHub pull requests, merge code, or call provider admin APIs.
-- SEO Fix Kit does not provide live AI-engine visibility tracking or AI citation monitoring.
+- Implementation packs are private handoff documents. SEO Fix Kit never merges code; GitHub fix pull requests and previewed CMS changes (WordPress, Shopify, Webflow) happen only when the owner asks.
+- Pro and Agency Workspace track AI visibility: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini.
 - SEO Fix Kit does not guarantee rankings, traffic, indexing, or revenue.
 - For support or security reports, email support@seofixkit.com.
 
@@ -30,7 +30,7 @@ Free installable SEO agent skills are useful for quick, single-page checks and r
 - Persistent repair queue: proven issues stay tracked across saved reports with approval state, acceptance checks, status, and fixed-rerun proof receipts.
 - Owner-approved implementation packs: private handoff documents with source proof and approval state for approved repair actions.
 - Paid Fix Pack fulfillment: one proof-backed repair pass per report plus one rerun after fixes, with Dodo as the checkout and visible-price source of truth.
-- Why not just use a free AI SEO agent skill? The plain answer is on the methodology page: https://seofixkit.com/methodology. The same boundaries apply to both: no live AI-engine sampling, no AI citation monitoring, and no ranking guarantees.
+- Why not just use a free AI SEO agent skill? The plain answer is on the methodology page: https://seofixkit.com/methodology. The same boundaries apply to both: no ranking or citation guarantees.
 
 ## Agent Action Catalog
 
