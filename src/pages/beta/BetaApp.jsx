@@ -158,6 +158,7 @@ export function BetaApp() {
   const [competitorUrls, setCompetitorUrls] = useState("");
   const [backlinkRows, setBacklinkRows] = useState("");
   const [keywordRows, setKeywordRows] = useState("");
+  const [extractionRules, setExtractionRules] = useState("");
   const [localBusinessName, setLocalBusinessName] = useState("");
   const [localPhone, setLocalPhone] = useState("");
   const [localAddress, setLocalAddress] = useState("");
@@ -441,6 +442,7 @@ export function BetaApp() {
       competitorUrls.trim() ||
         backlinkRows.trim() ||
         keywordRows.trim() ||
+        extractionRules.trim() ||
         Object.values(localSeo).some((value) => String(value || "").trim())
         ? "Loading your pages in a browser and checking the extra data you added…"
         : "Loading your pages in a browser and following links on your site…"
@@ -459,6 +461,7 @@ export function BetaApp() {
           competitorUrls,
           backlinkRows,
           keywordRows,
+          extractionRules,
           localSeo
         },
         requireOkFlag: false,
@@ -510,7 +513,11 @@ export function BetaApp() {
     try {
       const payload = await apiFetch("/api/audit", {
         method: "POST",
-        body: { url: source.url, maxPages: Number(source.summary?.maxPages || DEFAULT_CRAWL_PAGES) },
+        body: {
+          url: source.url,
+          maxPages: Number(source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
+          extractionRules: source.customExtraction?.rules || []
+        },
         requireOkFlag: false,
         fallbackError: "The check didn’t start. Try again."
       });
@@ -769,6 +776,18 @@ export function BetaApp() {
             rows="3"
             value={competitorUrls}
           />
+          <label htmlFor="extraction-rules">Custom extraction (one rule per line)</label>
+          <textarea
+            id="extraction-rules"
+            onChange={(event) => setExtractionRules(event.target.value)}
+            placeholder={"Price | .price\nSKU | [itemprop=sku] @content\nAnalytics ID | /G-[A-Z0-9]+/"}
+            rows="3"
+            value={extractionRules}
+          />
+          <p className="field-note">
+            Pull anything from every page: a CSS selector for the text, add @attribute for an attribute, or a /regex/ on
+            the page HTML. Up to 10 rules. Results show in the report and download as extraction.csv.
+          </p>
           <label htmlFor="backlink-rows">Backlinks (CSV rows)</label>
           <textarea
             id="backlink-rows"
