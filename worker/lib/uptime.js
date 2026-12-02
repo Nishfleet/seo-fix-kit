@@ -24,7 +24,7 @@ const PAID_OWNER_SQL = (owner) => `(
              WHERE e.owner_email = ${owner} AND e.status = 'active' AND e.revoked_at IS NULL)
 )`;
 
-async function uptimeAlertsIncluded(env, ownerEmail, access = null) {
+async function uptimeAlertsIncluded(env, ownerEmail, access) {
   if (!ownerEmail) return false;
   try {
     if (await hasPaidFixPack(env, ownerEmail, access)) return true;
@@ -40,18 +40,18 @@ async function uptimeAlertsIncluded(env, ownerEmail, access = null) {
   }
 }
 
-async function probe(url, fetchImpl, privateAddressResolver) {
+async function probe(url) {
   let response;
   try {
     ({ response } = await fetchPublicUrl(
-      fetchImpl,
+      undefined,
       url,
       {
         method: "GET",
         headers: { "user-agent": USER_AGENT, accept: "text/html,*/*" },
         signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
       },
-      { privateAddressResolver }
+      { privateAddressResolver: resolvesToPrivateAddress }
     ));
   } catch (error) {
     if (/private|internal|public website URL/i.test(String(error?.message || ""))) return { blocked: true };
@@ -75,7 +75,7 @@ function downFor(since, now) {
   return `${days} days`;
 }
 
-function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOrigin, unsubscribeUrl = "" }) {
+function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOrigin, unsubscribeUrl }) {
   const down = kind === "down";
   const subject = down ? `${host} is down` : `${host} is back up`;
   const headline = down
@@ -93,9 +93,7 @@ function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOri
     `<p style="color:${MUTED};font-size:13px;line-height:19px;margin:0">Checked: ${escapeHtml(url)}</p>`,
     emailButton(down ? url : sitesUrl, down ? "Open the site" : "See your sites"),
     `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
-      (unsubscribeUrl
-        ? ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.`
-        : "") +
+      ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.` +
       "</p>"
   ].join("");
   const text = [
@@ -107,7 +105,7 @@ function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOri
     `Your sites: ${sitesUrl}`,
     "",
     why,
-    ...(unsubscribeUrl ? [`Stop audit emails: ${unsubscribeUrl}`] : [])
+    `Stop audit emails: ${unsubscribeUrl}`
   ].join("\n");
   return { subject, html, text, preheader: headline, tag: down ? "uptime-down" : "uptime-up" };
 }
@@ -147,9 +145,9 @@ function freshState(schedule, now) {
   };
 }
 
-async function checkSchedule(env, storedSchedule, { fetchImpl, privateAddressResolver, now, appOrigin }) {
+async function checkSchedule(env, storedSchedule, now, appOrigin) {
   const schedule = freshState(storedSchedule, now);
-  const result = await probe(schedule.target_url, fetchImpl, privateAddressResolver);
+  const result = await probe(schedule.target_url);
   const db = env.WAITLIST_DB;
   const current = await db
     .prepare(`SELECT status, uptime_alerted FROM audit_schedules WHERE id = ? LIMIT 1`)
@@ -202,16 +200,10 @@ async function checkSchedule(env, storedSchedule, { fetchImpl, privateAddressRes
   return "up";
 }
 
-async function runUptimeChecks(
-  env,
-  {
-    fetchImpl,
-    privateAddressResolver = (hostname) => resolvesToPrivateAddress(hostname),
-    now = new Date().toISOString()
-  } = {}
-) {
+async function runUptimeChecks(env) {
+  const now = new Date().toISOString();
   const cutoff = new Date(Date.parse(now) - CHECK_EVERY_MINUTES * 60_000).toISOString();
-  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com");
+  const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
   const outcomes = [];
   for (let batch = 0; batch < MAX_BATCHES_PER_TICK; batch += 1) {
     const rows = await env.WAITLIST_DB.prepare(
@@ -223,10 +215,10 @@ async function runUptimeChecks(
     )
       .bind(cutoff, CHECK_BATCH)
       .all();
-    const due = rows.results || [];
+    const due = rows.results;
     if (!due.length) break;
     const results = await runBounded(due, CHECK_CONCURRENCY, (schedule) =>
-      checkSchedule(env, schedule, { fetchImpl, privateAddressResolver, now, appOrigin }).catch(async () => {
+      checkSchedule(env, schedule, now, appOrigin).catch(async () => {
         await env.WAITLIST_DB.prepare("UPDATE audit_schedules SET uptime_checked_at = ? WHERE id = ?")
           .bind(now, schedule.id)
           .run()
@@ -240,4 +232,4 @@ async function runUptimeChecks(
   return outcomes;
 }
 
-export { buildUptimeEmail, runUptimeChecks, uptimeAlertsIncluded };
+export { runUptimeChecks, uptimeAlertsIncluded };

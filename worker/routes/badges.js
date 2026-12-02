@@ -41,7 +41,7 @@ async function scoreHistory(env, badge, limit = HISTORY_LIMIT) {
   )
     .bind(badge.owner_email, badge.target_host, limit)
     .all();
-  return (rows.results || []).reverse();
+  return rows.results.reverse();
 }
 
 export function scoreTone(score) {

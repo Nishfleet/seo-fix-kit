@@ -5,7 +5,7 @@ const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
   "Answer the question the way you would for a buyer researching options. Name specific companies or products where relevant and cite your sources.";
 
-export const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini"];
+const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini"];
 
 /** @typedef {{ text: string, citations: { url: string, title: string }[] }} EngineAnswer */
 /** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
@@ -45,7 +45,7 @@ function uniqueCitations(list) {
     .slice(0, AI_VISIBILITY_LIMITS.citations);
 }
 
-export function parseOpenAi(payload) {
+function parseOpenAi(payload) {
   const parts = [];
   const citations = [];
   for (const item of payload?.output || []) {
@@ -61,7 +61,7 @@ export function parseOpenAi(payload) {
   return { text: parts.join("\n"), citations: uniqueCitations(citations) };
 }
 
-export function parseAnthropic(payload) {
+function parseAnthropic(payload) {
   const parts = [];
   const citations = [];
   for (const block of payload?.content || []) {
@@ -73,14 +73,14 @@ export function parseAnthropic(payload) {
   return { text: parts.join(""), citations: uniqueCitations(citations) };
 }
 
-export function parsePerplexity(payload) {
+function parsePerplexity(payload) {
   const text = String(payload?.choices?.[0]?.message?.content || "");
   const results = (payload?.search_results || []).map((row) => citation(row?.url, row?.title));
   const urls = (payload?.citations || []).map((url) => citation(url));
   return { text, citations: uniqueCitations([...results, ...urls]) };
 }
 
-export function parseGemini(payload) {
+function parseGemini(payload) {
   const candidate = payload?.candidates?.[0];
   const text = (candidate?.content?.parts || []).map((part) => String(part?.text || "")).join("");
   const citations = (candidate?.groundingMetadata?.groundingChunks || []).map((chunk) =>
@@ -178,24 +178,19 @@ const ENGINES = {
   }
 };
 
-function engineOn(env, key) {
-  return ENGINES[key].keys.every((name) => String(env?.[name] || "").trim());
-}
-
-export function configuredEngines(env) {
-  return ENGINE_KEYS.filter((key) => engineOn(env, key)).map((key) => ({
-    key,
-    model: cleanText(env?.[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
-  }));
-}
-
 export function engineStatus(env) {
   return ENGINE_KEYS.map((key) => ({
     key,
-    on: engineOn(env, key),
+    on: ENGINES[key].keys.every((name) => String(env[name] || "").trim()),
     secrets: ENGINES[key].keys,
-    model: cleanText(env?.[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
+    model: cleanText(env[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
   }));
+}
+
+export function configuredEngines(env) {
+  return engineStatus(env)
+    .filter((engine) => engine.on)
+    .map(({ key, model }) => ({ key, model }));
 }
 
 export function askEngine(env, engine, prompt, fetcher = vendorFetch) {

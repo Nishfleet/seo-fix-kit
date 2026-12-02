@@ -1,9 +1,8 @@
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { ApiError, apiErrorMessage, apiFetch, apiRequest, isAbortError } from "../api.js";
-import { developerWebhookRequest } from "../developer-webhooks.js";
+import { DEVELOPER_WEBHOOK_EVENTS } from "../developer-webhooks.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
-import { repairActionUpdateRequest } from "../repair-action-requests.js";
 import { trackingPayload } from "./browser.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY } from "./constants.js";
 
@@ -39,7 +38,7 @@ export async function postAccessRequest({ email, company = "", source, formStart
   });
 }
 
-export async function verifyAccessToken(token, funnelKey = "") {
+export async function verifyAccessToken(token, funnelKey) {
   return apiFetch("/api/access/verify", {
     method: "POST",
     headers: funnelKey ? { "x-seofixkit-funnel-key": funnelKey } : {},
@@ -52,7 +51,7 @@ export async function fetchAccountSummary() {
   return apiFetch("/api/account/summary", { fallbackError: "Your dashboard didn’t load. Try again." });
 }
 
-export async function fetchReportsPage(cursor = "") {
+export async function fetchReportsPage(cursor) {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
   return apiFetch(`/api/reports${query}`, { fallbackError: "Your reports didn’t load. Try again." });
 }
@@ -77,14 +76,10 @@ export async function postSiteVerify(claimId) {
   });
 }
 
-export async function postAuditSchedule(url, options = {}) {
+export async function postAuditSchedule(url) {
   return apiFetch("/api/audit/schedules", {
     method: "POST",
-    body: {
-      url,
-      intervalDays: options.intervalDays || 7,
-      maxPages: options.maxPages || DEFAULT_CRAWL_PAGES
-    },
+    body: { url, intervalDays: 7, maxPages: DEFAULT_CRAWL_PAGES },
     fallbackError: "Weekly checks didn’t turn on. Try again."
   });
 }
@@ -112,9 +107,9 @@ export async function deleteDeveloperToken(tokenId) {
 }
 
 export async function postDeveloperWebhook(url) {
-  const request = developerWebhookRequest(url);
-  return apiFetch(request.endpoint, {
-    init: request.init,
+  return apiFetch("/api/developer/webhooks", {
+    method: "POST",
+    body: { url, events: DEVELOPER_WEBHOOK_EVENTS },
     fallbackError: "The endpoint wasn’t added. Check the URL and try again."
   });
 }
@@ -223,8 +218,11 @@ export async function createRepairAction(reportId, body) {
 }
 
 export async function updateRepairAction(reportId, actionId, body) {
-  const request = repairActionUpdateRequest(reportId, actionId, body);
-  return apiFetch(request.endpoint, { init: request.init, fallbackError: "The draft wasn’t updated. Try again." });
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/repair-actions/${encodeURIComponent(actionId)}`, {
+    method: "PATCH",
+    body,
+    fallbackError: "The draft wasn’t updated. Try again."
+  });
 }
 
 export async function createTeamMember(member) {
@@ -306,19 +304,15 @@ export function auditProgressMessage(job = {}) {
 
 export function delay(milliseconds, signal) {
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
     const onAbort = () => {
       window.clearTimeout(timer);
       reject(signal.reason);
     };
     const timer = window.setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
+      signal.removeEventListener("abort", onAbort);
       resolve();
     }, milliseconds);
-    signal?.addEventListener("abort", onAbort, { once: true });
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -347,7 +341,7 @@ export async function fetchBrief(id) {
   URL.revokeObjectURL(url);
 }
 
-export async function requestFixQuote(reportId, selectedRepair = null) {
+export async function requestFixQuote(reportId, selectedRepair) {
   try {
     const { response, payload } = await apiRequest("/api/beta/fix-request", {
       method: "POST",
@@ -402,19 +396,19 @@ export async function fetchPublicPlans() {
   return apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
 }
 
-export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady = null) {
+export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady) {
   setAdminStatus("loading");
   setAdminMessage("");
   try {
     if (token) {
-      const session = await createAdminSession(token);
-      if (!session.ok) throw new Error(session.error || "Could not unlock admin session.");
-      onSessionReady?.();
+      await apiFetch("/admin/session", {
+        method: "POST",
+        body: { token },
+        fallbackError: "Could not unlock admin session."
+      });
+      onSessionReady();
     }
-    const payload = await apiFetch("/admin/summary", {
-      headers: adminRequestHeaders(""),
-      fallbackError: "Could not load ops."
-    });
+    const payload = await apiFetch("/admin/summary", { fallbackError: "Could not load ops." });
     setAdminData(payload);
     setAdminStatus("success");
     setAdminMessage("");
@@ -424,23 +418,11 @@ export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMes
   }
 }
 
-export async function createAdminSession(token) {
-  try {
-    return await apiFetch("/admin/session", {
-      method: "POST",
-      body: { token },
-      fallbackError: "Could not unlock admin session."
-    });
-  } catch (error) {
-    return { ok: false, error: error.message || "Could not unlock admin session." };
-  }
-}
-
 export async function postAdminInvite(token, body) {
   try {
     return await apiFetch("/admin/invites", {
       method: "POST",
-      headers: adminRequestHeaders(token, true),
+      headers: adminAuthHeaders(token),
       body,
       fallbackError: "Could not create invite."
     });
@@ -453,7 +435,7 @@ export async function patchAdminFixRequest(token, id, body) {
   try {
     return await apiFetch(`/admin/fix-requests/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      headers: adminRequestHeaders(token, true),
+      headers: adminAuthHeaders(token),
       body,
       fallbackError: "Could not update Fix Pack request."
     });
@@ -462,11 +444,8 @@ export async function patchAdminFixRequest(token, id, body) {
   }
 }
 
-export function adminRequestHeaders(token, json = false) {
-  const headers = {};
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (json) headers["content-type"] = "application/json";
-  return headers;
+function adminAuthHeaders(token) {
+  return token ? { authorization: `Bearer ${token}` } : {};
 }
 
 export async function fetchEmailPreferences() {
@@ -531,14 +510,10 @@ export function fixKitDownloadUrl(reportId) {
   return `/api/reports/${encodeURIComponent(reportId)}/fix-kit.zip`;
 }
 
-export async function readLogFile(file) {
-  if (!/\.gz$/i.test(file.name)) return file;
-  const stream = file.stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Response(stream).blob();
-}
-
 export async function analyzeLogFile(reportId, file) {
-  const body = await readLogFile(file);
+  const body = /\.gz$/i.test(file.name)
+    ? await new Response(file.stream().pipeThrough(new DecompressionStream("gzip"))).blob()
+    : file;
   return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/log-analysis`, {
     init: { method: "POST", credentials: "same-origin", headers: { "content-type": "text/plain" }, body },
     fallbackError: "The log didn’t upload. Try again."

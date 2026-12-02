@@ -33,7 +33,7 @@ async function cleanupExpiredRows(env) {
   )
     .bind(now)
     .all();
-  await deleteReportRowsWithBlobs(env, expiredReports.results || []);
+  await deleteReportRowsWithBlobs(env, expiredReports.results);
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(
       `DELETE FROM audit_jobs

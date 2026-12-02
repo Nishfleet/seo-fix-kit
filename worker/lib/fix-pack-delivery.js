@@ -47,7 +47,7 @@ async function deliverFixPackFromReport(env, fixRequest, reportId, appOrigin, no
   )
     .bind(customerNote, deliveryUrl, reportId, JSON.stringify(proof), now, now, fixRequest.id)
     .run();
-  if (Number(updated?.meta?.changes || 0) !== 1) return { status: "skipped", reason: "Already moved on." };
+  if (updated.meta.changes !== 1) return { status: "skipped", reason: "Already moved on." };
   await syncRepairProposalDeliveryState(env, {
     fixRequestId: fixRequest.id,
     status: "delivered",
@@ -85,7 +85,7 @@ async function deliverFixPacksForReport(env, report, appOrigin) {
     .bind(report.owner_email, host)
     .all();
   const results = [];
-  for (const fixRequest of open.results || []) {
+  for (const fixRequest of open.results) {
     results.push(await deliverFixPackFromReport(env, fixRequest, report.id, appOrigin));
   }
   return results;
@@ -114,7 +114,7 @@ async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 
     .bind(rerunBefore, isoDaysFromDate(now, -RERUN_FOR_DAYS), rerunBefore, limit)
     .all();
   const started = [];
-  for (const fixRequest of due.results || []) {
+  for (const fixRequest of due.results) {
     try {
       const job = await startAudit(fixRequest);
       started.push({ fixRequestId: fixRequest.id, jobId: job?.id || "" });

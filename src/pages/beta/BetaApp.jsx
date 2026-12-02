@@ -140,18 +140,14 @@ export function BetaApp() {
     staleTime: Infinity,
     gcTime: Infinity
   });
-  const signInStatus =
-    loginStatus === "idle" && accessToken && accessQuery.isPending
-      ? "submitting"
-      : loginStatus === "idle" && accessQuery.isError
-        ? "error"
-        : loginStatus;
-  const signInMessage =
-    loginStatus === "idle" && accessToken && accessQuery.isPending
-      ? "Signing you in…"
-      : loginStatus === "idle" && accessQuery.isError
-        ? accessQuery.error?.message || "This sign-in link expired or was already used. Send yourself a new one below."
-        : loginMessage;
+  const linkSigningIn = loginStatus === "idle" && accessToken && accessQuery.isPending;
+  const linkFailed = loginStatus === "idle" && accessQuery.isError;
+  const signInStatus = linkSigningIn ? "submitting" : linkFailed ? "error" : loginStatus;
+  const signInMessage = linkSigningIn
+    ? "Signing you in…"
+    : linkFailed
+      ? accessQuery.error?.message || "This sign-in link expired or was already used. Send yourself a new one below."
+      : loginMessage;
   const [targetUrl, setTargetUrl] = useState(() => handoffPageUrl(location.search, storageGet(CHECK_URL_KEY)));
   const [maxPages, setMaxPages] = useState(String(DEFAULT_CRAWL_PAGES));
   const [renderedCrawlTarget, setRenderedCrawlTarget] = useState("0");
@@ -174,8 +170,8 @@ export function BetaApp() {
   const [siteMessage, setSiteMessage] = useState("");
   const [scheduleStatus, setScheduleStatus] = useState("idle");
   const [scheduleMessage, setScheduleMessage] = useState("");
-  const [developerActionStatus, setDeveloperStatus] = useState("idle");
-  const [developerActionMessage, setDeveloperMessage] = useState("");
+  const [developerStatus, setDeveloperStatus] = useState("idle");
+  const [developerMessage, setDeveloperMessage] = useState("");
   const [apiTokenSecret, setApiTokenSecret] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
@@ -230,8 +226,6 @@ export function BetaApp() {
     enabled: isAuthed && !reportId && !isAdminRoute && !isBillingRoute
   });
   const developerData = developerQuery.data || null;
-  const developerStatus = developerActionStatus;
-  const developerMessage = developerActionMessage;
   const refreshDeveloper = () => queryClient.invalidateQueries({ queryKey: queryKeys.developer });
 
   const section = sectionFromPath(location.pathname);
@@ -357,7 +351,7 @@ export function BetaApp() {
     setScheduleStatus("loading");
     setScheduleMessage("Turning on weekly checks…");
     try {
-      const payload = await postAuditSchedule(url, { intervalDays: 7, maxPages: DEFAULT_CRAWL_PAGES });
+      const payload = await postAuditSchedule(url);
       setScheduleStatus("success");
       setScheduleMessage(`${payload.schedule?.targetHost || safeHostnameLabel(url)} will be checked weekly.`);
       await refreshAccount();
@@ -459,7 +453,7 @@ export function BetaApp() {
         backlinkRows.trim() ||
         keywordRows.trim() ||
         extractionRules.trim() ||
-        Object.values(localSeo).some((value) => String(value || "").trim())
+        Object.values(localSeo).some((value) => value.trim())
         ? "Loading your pages in a browser and checking the extra data you added…"
         : "Loading your pages in a browser and following links on your site…"
     );
@@ -484,27 +478,19 @@ export function BetaApp() {
         fallbackError: "The audit didn’t finish. Try again."
       });
       storageRemove(CHECK_URL_KEY);
+      let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
-        const jobId = payload.jobId || payload.job.id;
         setAuditMessage("Audit queued. Waiting to start…");
-        const job = await pollAuditJob(jobId, setAuditMessage, { signal: auditPoll.signal });
-        if (!job.reportId) {
-          throw new Error("The audit finished but the report didn’t save. Run it again.");
-        }
-        setAuditStatus("idle");
-        setAuditMessage("");
-        refreshAccount();
-        replaceUrl(job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`);
-        window.requestAnimationFrame(() => window.scrollTo(0, 0));
-        return;
+        const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, auditPoll.signal);
+        if (!job.reportId) throw new Error("The audit finished but the report didn’t save. Run it again.");
+        nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
+      } else if (payload.id) {
+        queryClient.setQueryData(queryKeys.report(payload.id), payload);
       }
-      if (payload.id) queryClient.setQueryData(queryKeys.report(payload.id), payload);
       setAuditStatus("idle");
       setAuditMessage("");
       refreshAccount();
-      if (payload.reportPath) {
-        replaceUrl(payload.reportPath);
-      }
+      if (nextPath) replaceUrl(nextPath);
       window.requestAnimationFrame(() => window.scrollTo(0, 0));
     } catch (error) {
       if (isAbortError(error) || auditPoll.signal.aborted) return;
@@ -532,7 +518,7 @@ export function BetaApp() {
       });
       let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
-        const job = await pollAuditJob(payload.jobId || payload.job.id, setRerunMessage, { signal: auditPoll.signal });
+        const job = await pollAuditJob(payload.jobId || payload.job.id, setRerunMessage, auditPoll.signal);
         if (!job.reportId) throw new Error("The check finished but the report didn’t save. Try again.");
         nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
       } else if (payload.id) {
@@ -589,9 +575,7 @@ export function BetaApp() {
           adminStatus={adminStatus}
           adminToken={adminToken}
           onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
-          onTokenChange={(value) => {
-            setAdminToken(value);
-          }}
+          onTokenChange={setAdminToken}
           onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
         />
       </div>

@@ -51,20 +51,18 @@ export class GoogleApiError extends Error {
 
 /** @param {Partial<Env>} env */
 export function googleConfigured(env) {
-  return Boolean(
-    env?.WAITLIST_DB && env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET && tokenKeyBytes(env).length >= 32
-  );
+  return Boolean(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET && sealingConfigured(env));
 }
 
 /** @param {Partial<Env>} env */
 export function sealingConfigured(env) {
-  return Boolean(env?.WAITLIST_DB) && tokenKeyBytes(env).length >= 32;
+  return tokenKeyBytes(env).length >= 32;
 }
 
 /** @param {Partial<Env>} env */
 function tokenKeyBytes(env) {
   try {
-    return base64UrlDecode(String(env?.GOOGLE_TOKEN_KEY || ""));
+    return base64UrlDecode(env.GOOGLE_TOKEN_KEY || "");
   } catch {
     return new Uint8Array();
   }
@@ -79,10 +77,7 @@ function base64Url(bytes) {
 
 /** @param {string} value */
 function base64UrlDecode(value) {
-  const padded = String(value || "")
-    .trim()
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
+  const padded = value.trim().replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
@@ -134,8 +129,8 @@ export async function openSecret(env, sealed, context) {
 }
 
 /** @param {string} ownerEmail */
-export function tokenContext(ownerEmail) {
-  return `google-refresh-token:${String(ownerEmail || "").toLowerCase()}`;
+function tokenContext(ownerEmail) {
+  return `google-refresh-token:${ownerEmail.toLowerCase()}`;
 }
 
 export function stateContext() {
@@ -238,25 +233,6 @@ export async function exchangeCode(env, { code, verifier, redirectUri }) {
   };
 }
 
-/** @param {Partial<Env>} env
- * @param {string} refreshToken
- */
-export async function refreshAccessToken(env, refreshToken) {
-  const payload = await tokenRequest(env, { grant_type: "refresh_token", refresh_token: refreshToken });
-  return { accessToken: String(payload.access_token || ""), scope: String(payload.scope || "") };
-}
-
-/** @param {string} token */
-export async function revokeToken(token) {
-  if (!token) return false;
-  const response = await googleFetch(REVOKE_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ token }).toString()
-  });
-  return response.ok || response.status === 400;
-}
-
 /** @param {string} accessToken
  * @param {string} url
  * @param {unknown} [body]
@@ -275,7 +251,7 @@ async function googleApi(accessToken, url, body) {
 }
 
 /** @param {string} scope */
-export function grantedScopes(scope = "") {
+export function grantedScopes(scope) {
   const granted = new Set(String(scope || "").split(/\s+/));
   return { searchConsole: granted.has(GOOGLE_SCOPES.searchConsole), analytics: granted.has(GOOGLE_SCOPES.analytics) };
 }
@@ -395,7 +371,6 @@ async function analyticsLandingPages(accessToken, property, range, host) {
  * @param {string} ownerEmail
  */
 export async function loadGoogleConnection(env, ownerEmail) {
-  if (!ownerEmail) return null;
   return env.WAITLIST_DB.prepare(`SELECT * FROM google_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();
@@ -441,27 +416,23 @@ async function markNeedsReconnect(env, ownerEmail, message) {
  */
 export async function accessTokenFor(env, connection) {
   const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
-  if (!refreshToken) {
-    await markNeedsReconnect(env, connection.owner_email, "The saved Google sign-in can no longer be read. Reconnect.");
-    throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
-      code: "needs_reconnect"
-    });
-  }
-  try {
-    const { accessToken } = await refreshAccessToken(env, refreshToken);
-    await env.WAITLIST_DB.prepare(`UPDATE google_connections SET last_used_at = ? WHERE owner_email = ?`)
-      .bind(new Date().toISOString(), connection.owner_email)
-      .run();
-    return accessToken;
-  } catch (error) {
-    if (error instanceof GoogleApiError && error.code === "invalid_grant") {
-      await markNeedsReconnect(env, connection.owner_email, "Google access was revoked or expired. Reconnect.");
-      throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
-        code: "needs_reconnect"
-      });
+  let reason = "The saved Google sign-in can no longer be read. Reconnect.";
+  if (refreshToken) {
+    try {
+      const payload = await tokenRequest(env, { grant_type: "refresh_token", refresh_token: refreshToken });
+      await env.WAITLIST_DB.prepare(`UPDATE google_connections SET last_used_at = ? WHERE owner_email = ?`)
+        .bind(new Date().toISOString(), connection.owner_email)
+        .run();
+      return String(payload.access_token || "");
+    } catch (error) {
+      if (!(error instanceof GoogleApiError && error.code === "invalid_grant")) throw error;
+      reason = "Google access was revoked or expired. Reconnect.";
     }
-    throw error;
   }
+  await markNeedsReconnect(env, connection.owner_email, reason);
+  throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
+    code: "needs_reconnect"
+  });
 }
 
 /** @param {Env} env
@@ -470,15 +441,17 @@ export async function accessTokenFor(env, connection) {
  */
 export async function disconnectGoogle(env, ownerEmail) {
   const connection = await loadGoogleConnection(env, ownerEmail);
-  let revokedAtGoogle = false;
-  if (connection?.refresh_token_enc) {
-    const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(ownerEmail));
-    try {
-      revokedAtGoogle = refreshToken ? await revokeToken(refreshToken) : false;
-    } catch {
-      revokedAtGoogle = false;
-    }
-  }
+  const refreshToken = connection && (await openSecret(env, connection.refresh_token_enc, tokenContext(ownerEmail)));
+  const revokedAtGoogle = refreshToken
+    ? await googleFetch(REVOKE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: refreshToken }).toString()
+      }).then(
+        (response) => response.ok || response.status === 400,
+        () => false
+      )
+    : false;
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM google_connections WHERE owner_email = ?`).bind(ownerEmail)
@@ -496,7 +469,7 @@ export async function siteLinksFor(env, ownerEmail) {
   )
     .bind(ownerEmail)
     .all();
-  return rows.results || [];
+  return rows.results;
 }
 
 /** @param {Env} env
@@ -564,10 +537,10 @@ async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
 
 /** @param {Env} env
  * @param {{ owner_email?: string, access_mode?: string, target_url?: string }} job
- * @param {{ now?: number }} [options]
  * @returns {Promise<{ keywordRows: Record<string, unknown>[], searchPerformance: ReturnType<typeof buildSearchPerformance> | null, searchOpportunities: ReturnType<typeof buildSearchOpportunities> | null, searchConsolePageKeys: Set<string> | null, warnings: string[] }>}
  */
-export async function searchDataForAudit(env, job, { now = Date.now() } = {}) {
+export async function searchDataForAudit(env, job) {
+  const now = Date.now();
   /** @type {{ keywordRows: Record<string, unknown>[], searchPerformance: ReturnType<typeof buildSearchPerformance> | null, searchOpportunities: ReturnType<typeof buildSearchOpportunities> | null, searchConsolePageKeys: Set<string> | null, warnings: string[] }} */
   const none = {
     keywordRows: [],
@@ -576,14 +549,14 @@ export async function searchDataForAudit(env, job, { now = Date.now() } = {}) {
     searchConsolePageKeys: null,
     warnings: []
   };
-  const ownerEmail = String(job?.owner_email || "");
+  const ownerEmail = String(job.owner_email || "");
   if (!googleConfigured(env) || !ownerEmail) return none;
-  const connection = await loadGoogleConnection(env, ownerEmail).catch(() => null);
+  const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;
   if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
   let host;
   try {
-    host = new URL(String(job.target_url || "")).hostname;
+    host = new URL(String(job.target_url)).hostname;
   } catch {
     return none;
   }
@@ -633,17 +606,17 @@ export async function searchDataForAudit(env, job, { now = Date.now() } = {}) {
     let searchOpportunities = null;
     /** @type {Set<string>} */
     const searchConsolePageKeys = new Set();
-    if (gsc && queries && gscPages) {
+    if (queries && gscPages) {
       for (const row of gscPages) if (Number(row?.impressions) > 0) searchConsolePageKeys.add(pageKey(row?.keys?.[0]));
       const candidates = inspectionCandidates({
         siteUrl: link.gscSiteUrl,
-        targetUrl: String(job.target_url || ""),
+        targetUrl: String(job.target_url),
         host,
         vanished: vanishedPages(gscPages, gscPagesPrevious || [], host),
         ga4Pages: analytics?.pages || [],
         gscPages
       });
-      const inspections = await inspectUrls(accessToken, link.gscSiteUrl, candidates).catch(() => null);
+      const inspections = await inspectUrls(accessToken, link.gscSiteUrl, candidates);
       searchOpportunities = buildSearchOpportunities({
         host,
         range: ranges.current,

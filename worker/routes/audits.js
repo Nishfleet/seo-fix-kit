@@ -48,6 +48,7 @@ import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
+import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -286,8 +287,8 @@ async function listAuditSchedules(request, env) {
 
   return jsonNoStore({
     ok: true,
-    schedules: (rows.results || []).map(auditScheduleResponse),
-    monitoring: await monitoringAccessForOwner(env, access.ownerEmail, (rows.results || []).length)
+    schedules: rows.results.map(auditScheduleResponse),
+    monitoring: await monitoringAccessForOwner(env, access.ownerEmail, rows.results.length)
   });
 }
 
@@ -457,7 +458,7 @@ async function activeAuditJobForTarget(
   )
     .bind(access.ownerEmail, targetUrl, new Date().toISOString())
     .all();
-  const row = (rows.results || []).find(
+  const row = rows.results.find(
     (item) =>
       competitorUrlsKey(parseJson(item.competitor_urls_json, [])) === competitorKey &&
       backlinkRowsKey(parseJson(item.backlink_rows_json, [])) === backlinkKey &&
@@ -653,7 +654,7 @@ async function runDueAuditSchedules(env) {
     .bind(now)
     .all();
 
-  for (const schedule of rows.results || []) {
+  for (const schedule of rows.results) {
     await runAuditSchedule(env, schedule);
   }
 }
@@ -765,7 +766,7 @@ async function failStaleRunningAuditJobs(env, ownerEmail = "") {
     .bind(...params)
     .all();
   let failedCount = 0;
-  for (const job of rows.results || []) {
+  for (const job of rows.results) {
     const now = new Date().toISOString();
     const updated = await env.WAITLIST_DB.prepare(
       `UPDATE audit_jobs
@@ -798,7 +799,7 @@ async function resumeStaleQueuedAuditJobs(env, context = {}) {
     .bind(cutoff)
     .all();
   let resumed = 0;
-  for (const job of rows.results || []) {
+  for (const job of rows.results) {
     await enqueueAuditJob(env, null, job.id, context.appOrigin || "https://seofixkit.com");
     resumed += 1;
   }
@@ -863,9 +864,10 @@ async function processAuditJob(env, jobId, context = {}) {
       linkProfile(env, row.target_url, competitorUrls)
     ]);
     const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
-    const [keywordVolumes, keywordIdeas] = await Promise.all([
+    const [keywordVolumes, keywordIdeas, rankTracking] = await Promise.all([
       keywordVolumesForAudit(env, row, keywordInput),
-      keywordIdeasForAudit(env, row, keywordInput)
+      keywordIdeasForAudit(env, row, keywordInput),
+      rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls })
     ]);
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       maxPages: clampPageLimit(row.max_pages || 10),
@@ -873,6 +875,7 @@ async function processAuditJob(env, jobId, context = {}) {
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls,
       linkProfile: links,
+      rankTracking,
       backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
       backlinkSource:
         importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
@@ -891,7 +894,8 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(bingBacklinks?.warnings || []),
       ...(keywordVolumes?.warnings || []),
       ...(keywordIdeas?.warnings || []),
-      ...(links?.warnings || [])
+      ...(links?.warnings || []),
+      ...(rankTracking?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)

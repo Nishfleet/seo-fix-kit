@@ -1,5 +1,4 @@
 import { appendReportDeltaBrief, buildReportDelta } from "../../shared/report-delta.js";
-import { isRepairTablesMissingError } from "./repair-tables.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
 
 const REPORT_RETENTION_DAYS = 30;
@@ -50,7 +49,7 @@ async function repairProposalReportIdsForFixRequest(env, fixRequestId) {
     )
       .bind(fixRequestId)
       .all();
-    return (rows.results || [])
+    return rows.results
       .flatMap((row) => [row.report_id, row.final_report_id])
       .map((value) => String(value || ""))
       .filter((value) => isSafeReportId(value));
@@ -377,41 +376,20 @@ async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceho
        WHERE report_id = ?
          AND ${cleanupAllowedPredicate}`
     ).bind(row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
-    guardedReportDeleteStatement(env, row.id, protectedStatusPlaceholders)
+    env.WAITLIST_DB.prepare(
+      `DELETE FROM audit_reports
+       WHERE id = ?
+         AND NOT EXISTS (
+           SELECT 1
+           FROM fix_requests
+           WHERE status IN (${protectedStatusPlaceholders})
+             AND (report_id = ? OR final_report_id = ?)
+         )`
+    ).bind(row.id, ...PRESERVED_FIX_REQUEST_STATUSES, row.id, row.id)
   ];
-  let results;
-  try {
-    results = await runReportDeletionBatch(env, statements);
-  } catch (error) {
-    if (!isRepairTablesMissingError(error)) throw error;
-    results = await runReportDeletionBatch(env, [
-      env.WAITLIST_DB.prepare(
-        `DELETE FROM audit_jobs
-         WHERE report_id = ?
-           AND ${cleanupAllowedPredicate}`
-      ).bind(row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
-      guardedReportDeleteStatement(env, row.id, protectedStatusPlaceholders)
-    ]);
-  }
+  const results = await env.WAITLIST_DB.batch(statements);
   const deleted = results[results.length - 1];
   return Number(deleted?.meta?.changes || 0) === 1;
-}
-
-function guardedReportDeleteStatement(env, reportId, protectedStatusPlaceholders) {
-  return env.WAITLIST_DB.prepare(
-    `DELETE FROM audit_reports
-     WHERE id = ?
-       AND NOT EXISTS (
-         SELECT 1
-         FROM fix_requests
-         WHERE status IN (${protectedStatusPlaceholders})
-           AND (report_id = ? OR final_report_id = ?)
-       )`
-  ).bind(reportId, ...PRESERVED_FIX_REQUEST_STATUSES, reportId, reportId);
-}
-
-async function runReportDeletionBatch(env, statements = []) {
-  return env.WAITLIST_DB.batch(statements);
 }
 
 async function recordReportBlobDeletionFailure(env, failure = {}) {

@@ -10,7 +10,7 @@ export const PLAN_REQUIRED_MESSAGE =
  * @returns {boolean}
  */
 export function teaserReportsOn(env) {
-  return String(env?.SEOFIXKIT_TEASER_REPORTS || "").toLowerCase() === "true";
+  return String(env.SEOFIXKIT_TEASER_REPORTS || "").toLowerCase() === "true";
 }
 
 /** @param {Env} env

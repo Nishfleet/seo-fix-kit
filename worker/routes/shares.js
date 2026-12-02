@@ -145,11 +145,11 @@ async function listReportShares(request, env) {
     .all();
   const customDomain = await primaryVerifiedReportDomain(env, access.ownerEmail);
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, {
-    clientLinks: (shares.results || []).length
+    clientLinks: shares.results.length
   });
   return jsonNoStore({
     ok: true,
-    shares: (shares.results || []).map((share) => reportShareResponse(share, url.origin, customDomain, env)),
+    shares: shares.results.map((share) => reportShareResponse(share, url.origin, customDomain, env)),
     agencyWorkspace
   });
 }
@@ -482,7 +482,7 @@ async function listReportDomains(request, env) {
     .all();
   return jsonNoStore({
     ok: true,
-    domains: (rows.results || []).map((row) => reportDomainResponse(row, env))
+    domains: rows.results.map((row) => reportDomainResponse(row, env))
   });
 }
 

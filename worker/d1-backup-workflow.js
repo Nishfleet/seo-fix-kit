@@ -8,9 +8,7 @@ export class D1BackupWorkflow extends WorkflowEntrypoint {
       throw new Error("D1 backup needs ACCOUNT_ID, DATABASE_ID and D1_REST_API_TOKEN");
     }
 
-    const headers = new Headers();
-    headers.append("Content-Type", "application/json");
-    headers.append("Authorization", `Bearer ${D1_REST_API_TOKEN}`);
+    const headers = { "Content-Type": "application/json", Authorization: `Bearer ${D1_REST_API_TOKEN}` };
     const url = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/d1/database/${DATABASE_ID}/export`;
 
     const bookmark = await step.do("Start D1 export", async () => {
@@ -21,9 +19,7 @@ export class D1BackupWorkflow extends WorkflowEntrypoint {
         body: JSON.stringify({ output_format: "polling" })
       });
       const { result } = await response.json();
-      if (!result?.at_bookmark) {
-        throw new Error("Missing at_bookmark");
-      }
+      if (!result?.at_bookmark) throw new Error("Missing at_bookmark");
       return result.at_bookmark;
     });
 
@@ -35,14 +31,10 @@ export class D1BackupWorkflow extends WorkflowEntrypoint {
         body: JSON.stringify({ current_bookmark: bookmark })
       });
       const { result } = await response.json();
-      if (!result?.signed_url || !result?.filename) {
-        throw new Error("Missing signed_url or filename");
-      }
+      if (!result?.signed_url || !result?.filename) throw new Error("Missing signed_url or filename");
       // eslint-disable-next-line no-restricted-globals -- Cloudflare API and its signed export URL, fixed vendor host, not a customer URL
       const dump = await fetch(result.signed_url);
-      if (!dump.ok) {
-        throw new Error("Failed to fetch dump file");
-      }
+      if (!dump.ok) throw new Error("Failed to fetch dump file");
       await BACKUP_BUCKET.put(`d1/${result.filename}`, dump.body);
     });
   }

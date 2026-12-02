@@ -26,7 +26,6 @@ import {
   betaAccessStatus
 } from "../lib/auth.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { repairTableAll, requireRepairTables } from "../lib/repair-tables.js";
 import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForRow } from "../lib/report-data.js";
 import { sha256Hex } from "../lib/security.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
@@ -124,8 +123,8 @@ async function getDeveloperApiSummary(request, env) {
     ok: true,
     apiBaseUrl: "/v1",
     authHeader: "Authorization: Bearer YOUR_API_KEY",
-    tokens: (tokens.results || []).map(apiTokenResponse),
-    webhooks: (webhooks.results || []).map(apiWebhookResponse),
+    tokens: tokens.results.map(apiTokenResponse),
+    webhooks: webhooks.results.map(apiWebhookResponse),
     mcp: {
       url: `${new URL(request.url).origin}/mcp`,
       tools: ["page_check", "start_audit", "list_audits", "get_audit", "get_audit_issues", "get_audit_report"]
@@ -375,7 +374,7 @@ async function apiListProjects(request, env) {
   )
     .bind(access.ownerEmail)
     .all();
-  return jsonNoStore({ ok: true, projects: (rows.results || []).map(apiProjectResponse) });
+  return jsonNoStore({ ok: true, projects: rows.results.map(apiProjectResponse) });
 }
 
 async function apiCreateProject(request, env) {
@@ -563,7 +562,7 @@ async function apiListAudits(request, env) {
   )
     .bind(access.ownerEmail, new Date().toISOString())
     .all();
-  return jsonNoStore({ ok: true, audits: (rows.results || []).map(apiAuditResponse) });
+  return jsonNoStore({ ok: true, audits: rows.results.map(apiAuditResponse) });
 }
 
 async function apiGetAudit(request, env) {
@@ -611,11 +610,7 @@ async function apiGetAuditIssues(request, env) {
     ok: true,
     auditId: resolved.job?.id || "",
     reportId: resolved.report.id,
-    issues: findings.map((finding) =>
-      apiIssueResponse(finding, queue.byIssue.get(finding.id), {
-        repairQueueUnavailable: queue.unavailable
-      })
-    ),
+    issues: findings.map((finding) => apiIssueResponse(finding, queue.byIssue.get(finding.id))),
     total: findings.length
   });
 }
@@ -636,10 +631,7 @@ async function apiGetAuditReport(request, env) {
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
   return jsonNoStore({
     ok: true,
-    report: apiReportResponse(resolved.report, {
-      repairQueueItems: queue.items,
-      repairQueueUnavailable: queue.unavailable
-    })
+    report: apiReportResponse(resolved.report, { repairQueueItems: queue.items })
   });
 }
 
@@ -650,13 +642,8 @@ async function apiGetRepairQueue(request, env) {
   const resolved = await resolveApiAuditReport(env, access, id);
   if (!resolved.ok)
     return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
-  const ensured = await ensureRepairQueueRows(env, access, resolved.report.id, resolved.report);
-  const queue = {
-    items: ensured.items,
-    byIssue: new Map(ensured.items.map((item) => [item.issueId, item])),
-    unavailable: Boolean(ensured.unavailable)
-  };
-  return jsonNoStore(apiRepairQueueResponseBody(resolved, queue));
+  const items = await ensureRepairQueueRows(env, access, resolved.report.id, resolved.report);
+  return jsonNoStore(apiRepairQueueResponseBody(resolved, { items }));
 }
 
 async function apiSaveRepairQueue(request, env) {
@@ -665,8 +652,6 @@ async function apiSaveRepairQueue(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
-  const repairTables = await requireRepairTables(env);
-  if (!repairTables.ok) return repairTables.response;
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-queue");
   const resolved = await resolveApiAuditReport(env, access, id);
   if (!resolved.ok)
@@ -686,8 +671,6 @@ async function apiCreateRepairAction(request, env, ctx = null) {
   if (!access.ok) return apiAccessResponse(access);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
-  const repairTables = await requireRepairTables(env);
-  if (!repairTables.ok) return repairTables.response;
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-actions");
   const resolved = await resolveApiAuditReport(env, access, id);
   if (!resolved.ok)
@@ -720,8 +703,6 @@ async function apiUpdateRepairAction(request, env, ctx = null) {
   if (!access.ok) return apiAccessResponse(access);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
-  const repairTables = await requireRepairTables(env);
-  if (!repairTables.ok) return repairTables.response;
   const { auditId, actionId } = apiRepairActionPathParts(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const resolved = await resolveApiAuditReport(env, access, auditId);
@@ -751,8 +732,6 @@ async function apiUpdateRepairAction(request, env, ctx = null) {
 async function apiGetRepairActionImplementationPack(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  const repairTables = await requireRepairTables(env);
-  if (!repairTables.ok) return repairTables.response;
   const { auditId, actionId } = apiRepairActionImplementationPathParts(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const resolved = await resolveApiAuditReport(env, access, auditId);
@@ -772,8 +751,8 @@ async function apiGetRepairActionImplementationPack(request, env) {
     .first();
   if (!action?.id) return json({ error: "Action not found." }, 404);
 
-  const ensured = await ensureRepairQueueRows(env, access, reportId, resolved.report);
-  const item = repairImplementationItemForAction(ensured.items || [], action);
+  const items = await ensureRepairQueueRows(env, access, reportId, resolved.report);
+  const item = repairImplementationItemForAction(items, action);
   if (!item) return jsonNoStore({ error: "Repair item not found." }, 409);
 
   const pack = buildRepairImplementationPack({ report: resolved.report, item, action });
@@ -793,8 +772,6 @@ async function apiGetRepairActionImplementationPack(request, env) {
 async function apiGetRepairActionProofReceipt(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  const repairTables = await requireRepairTables(env);
-  if (!repairTables.ok) return repairTables.response;
   const { auditId, actionId } = apiRepairActionProofPathParts(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const resolved = await resolveApiAuditReport(env, access, auditId);
@@ -814,8 +791,8 @@ async function apiGetRepairActionProofReceipt(request, env) {
     .first();
   if (!action?.id) return json({ error: "Action not found." }, 404);
 
-  const ensured = await ensureRepairQueueRows(env, access, reportId, resolved.report);
-  const item = repairImplementationItemForAction(ensured.items || [], action);
+  const items = await ensureRepairQueueRows(env, access, reportId, resolved.report);
+  const item = repairImplementationItemForAction(items, action);
   if (!item) return jsonNoStore({ error: "Repair item not found." }, 409);
 
   if (!action.rerun_report_id) {
@@ -996,31 +973,27 @@ async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = 
 async function apiRepairQueueOverlay(env, access, reportId, report = {}) {
   if (!isSafeReportId(reportId)) return { items: [], byIssue: new Map() };
   const [queueRows, actionRows] = await Promise.all([
-    repairTableAll(
-      env.WAITLIST_DB.prepare(
-        `SELECT *
+    env.WAITLIST_DB.prepare(
+      `SELECT *
        FROM repair_queue_items
        WHERE report_id = ?
          AND owner_email = ?`
-      ).bind(reportId, access.ownerEmail)
-    ),
-    repairTableAll(
-      env.WAITLIST_DB.prepare(
-        `SELECT *
+    )
+      .bind(reportId, access.ownerEmail)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT *
        FROM repair_agent_actions
        WHERE report_id = ?
          AND owner_email = ?
        ORDER BY updated_at DESC
        LIMIT 200`
-      ).bind(reportId, access.ownerEmail)
     )
+      .bind(reportId, access.ownerEmail)
+      .all()
   ]);
-  const items = deriveRepairQueueItems(report, queueRows.results || [], actionRows.results || []);
-  return {
-    items,
-    byIssue: new Map(items.map((item) => [item.issueId, item])),
-    unavailable: Boolean(queueRows.repairTablesMissing || actionRows.repairTablesMissing)
-  };
+  const items = deriveRepairQueueItems(report, queueRows.results, actionRows.results);
+  return { items, byIssue: new Map(items.map((item) => [item.issueId, item])) };
 }
 
 function apiRepairQueueResponseBody(resolved = {}, queue = {}) {
@@ -1030,7 +1003,7 @@ function apiRepairQueueResponseBody(resolved = {}, queue = {}) {
     report_id: resolved.report?.id || "",
     items: (queue.items || []).map(repairQueueItemDetailResponse),
     summary: apiRepairQueueSummary(queue.items || []),
-    unavailable: Boolean(queue.unavailable)
+    unavailable: false
   };
 }
 

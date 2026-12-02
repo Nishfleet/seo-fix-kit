@@ -3,7 +3,6 @@ import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookie } from "../lib/auth.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
-import { repairTableAll } from "../lib/repair-tables.js";
 import { agencyWorkspaceAccessForOwner, monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
 import {
@@ -88,17 +87,17 @@ async function getAccountSummary(request, env) {
       .all()
       .catch(() => ({ results: [] }))
   ]);
-  const reportRows = reports.results || [];
+  const reportRows = reports.results;
   const [repairQueueRows, repairActionRows] = await Promise.all([
-    accountRepairQueueRowsForReports(env, access, reportRows),
-    accountRepairActionRowsForReports(env, access, reportRows)
+    accountRepairRowsForReports(env, access, reportRows, "repair_queue_items"),
+    accountRepairRowsForReports(env, access, reportRows, "repair_agent_actions")
   ]);
   const fallbackReports = await accountFallbackRepairReports(
     env,
     access,
     reportRows,
-    repairQueueRows.results || [],
-    auditSchedules.results || []
+    repairQueueRows.results,
+    auditSchedules.results
   );
   const fallbackReportById = new Map(
     await Promise.all(fallbackReports.map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), {})]))
@@ -122,25 +121,21 @@ async function getAccountSummary(request, env) {
     return { row, report, response };
   });
   const recentReports = reportContexts.map((context) => context.response);
-  const requests = (fixRequests.results || []).map((row) => billingFixRequestResponse(row));
-  const recentAuditJobs = (auditJobs.results || []).map(auditJobResponse);
-  const sites = (siteClaims.results || []).map(siteClaimResponse);
-  const schedules = (auditSchedules.results || []).map(auditScheduleResponse);
+  const requests = fixRequests.results.map((row) => billingFixRequestResponse(row));
+  const recentAuditJobs = auditJobs.results.map(auditJobResponse);
+  const sites = siteClaims.results.map(siteClaimResponse);
+  const schedules = auditSchedules.results.map(auditScheduleResponse);
   const verifiedSites = sites.filter((site) => site.status === "verified").length;
-  const repairAgentUnavailable = Boolean(repairQueueRows.repairTablesMissing || repairActionRows.repairTablesMissing);
   const unlockedContexts = [];
   for (const context of reportContexts) {
     if (await hasFullReportAccess(env, access, context.response.id)) unlockedContexts.push(context);
   }
-  const repairAgent = {
-    ...accountRepairAgentSummary(
-      unlockedContexts,
-      repairQueueRows.results || [],
-      repairActionRows.results || [],
-      schedules
-    ),
-    unavailable: repairAgentUnavailable
-  };
+  const repairAgent = accountRepairAgentSummary(
+    unlockedContexts,
+    repairQueueRows.results,
+    repairActionRows.results,
+    schedules
+  );
   const offers = await offerCatalogForOwner(env, access.ownerEmail);
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, schedules.length);
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail);
@@ -169,7 +164,7 @@ async function getAccountSummary(request, env) {
     },
     recentReports,
     progress: buildSiteProgress(
-      (progressReports.results || []).map((row) => ({
+      progressReports.results.map((row) => ({
         url: row.url,
         score: row.score,
         totalFindings: row.total_findings,
@@ -191,38 +186,19 @@ async function getAccountSummary(request, env) {
   });
 }
 
-async function accountRepairQueueRowsForReports(env, access, reports = []) {
-  const reportIds = accountReportIds(reports);
+async function accountRepairRowsForReports(env, access, reports, table) {
+  const reportIds = [...new Set(reports.map((row) => row.id).filter(Boolean))];
   if (!reportIds.length) return { results: [] };
   const placeholders = reportIds.map(() => "?").join(", ");
-  return repairTableAll(
-    env.WAITLIST_DB.prepare(
-      `SELECT *
-     FROM repair_queue_items
+  return env.WAITLIST_DB.prepare(
+    `SELECT *
+     FROM ${table}
      WHERE owner_email = ?
        AND report_id IN (${placeholders})
      ORDER BY updated_at DESC`
-    ).bind(access.ownerEmail, ...reportIds)
-  );
-}
-
-async function accountRepairActionRowsForReports(env, access, reports = []) {
-  const reportIds = accountReportIds(reports);
-  if (!reportIds.length) return { results: [] };
-  const placeholders = reportIds.map(() => "?").join(", ");
-  return repairTableAll(
-    env.WAITLIST_DB.prepare(
-      `SELECT *
-     FROM repair_agent_actions
-     WHERE owner_email = ?
-       AND report_id IN (${placeholders})
-     ORDER BY updated_at DESC`
-    ).bind(access.ownerEmail, ...reportIds)
-  );
-}
-
-function accountReportIds(reports = []) {
-  return [...new Set((reports || []).map((row) => row.id).filter(Boolean))];
+  )
+    .bind(access.ownerEmail, ...reportIds)
+    .all();
 }
 
 async function accountFallbackRepairReports(env, access, reports = [], queueRows = [], schedules = []) {
@@ -248,7 +224,7 @@ async function accountFallbackRepairReports(env, access, reports = [], queueRows
   )
     .bind(access.ownerEmail, ...ids)
     .all();
-  return rows.results || [];
+  return rows.results;
 }
 
 function accountNextActions(reports, requests, sites = [], jobs = [], repairAgent = {}) {
@@ -280,15 +256,6 @@ function accountNextActions(reports, requests, sites = [], jobs = [], repairAgen
     ];
   }
   const nextRepair = repairAgent.nextItems?.[0];
-  if (repairAgent.unavailable && nextRepair) {
-    return [
-      {
-        id: "repair-queue-unavailable",
-        label: "Repair queue unavailable",
-        detail: "The repair queue is being updated. Try again in a few minutes."
-      }
-    ];
-  }
   if (nextRepair) {
     return [
       {
@@ -411,7 +378,7 @@ async function listReports(request, env) {
       REPORT_LIST_PAGE_SIZE + 1
     )
     .all();
-  const results = rows.results || [];
+  const results = rows.results;
   const page = results.slice(0, REPORT_LIST_PAGE_SIZE);
   const last = page.at(-1);
   return jsonNoStore({

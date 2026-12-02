@@ -122,8 +122,7 @@ async function unlockedReportContext(request, env, reportId) {
 }
 
 async function repairItems(env, context) {
-  const { items } = await ensureRepairQueueRows(env, context.access, context.reportId, context.report);
-  return items || [];
+  return ensureRepairQueueRows(env, context.access, context.reportId, context.report);
 }
 
 async function connectionForReport(env, context, connectionId) {
@@ -572,7 +571,7 @@ export async function getCmsFixes(request, env, params) {
     .bind(params.id, context.access.ownerEmail)
     .all();
   const applications = [];
-  for (const row of rows.results || []) applications.push(await withRerun(env, context, publicApplication(row)));
+  for (const row of rows.results) applications.push(await withRerun(env, context, publicApplication(row)));
   const candidates = unlocked ? opsFromRepairItems(await repairItems(env, context)) : [];
   return jsonNoStore({
     ok: true,

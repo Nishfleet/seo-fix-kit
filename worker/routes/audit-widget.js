@@ -70,7 +70,7 @@ async function widgetPayload(env, origin, ownerEmail, unlocked) {
     ok: true,
     unlocked: true,
     widget: { id: widget.id, url: `${origin}/embed/${widget.id}`, embedCode: widgetEmbedCode(origin, widget.id) },
-    leads: (leads.results || []).map((lead) => ({
+    leads: leads.results.map((lead) => ({
       email: lead.email,
       url: lead.url,
       score: lead.score,

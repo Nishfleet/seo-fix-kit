@@ -224,11 +224,6 @@ const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
 
 const API_PREFIXES = ["/api/", "/v1/", "/admin/"];
 
-function canonicalOrigin(url) {
-  const hostname = url.hostname.toLowerCase();
-  return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
-}
-
 function executionContext(c) {
   try {
     return c.executionCtx;
@@ -242,7 +237,9 @@ function route(handler) {
 }
 
 function originOf(c) {
-  return canonicalOrigin(new URL(c.req.url));
+  const url = new URL(c.req.url);
+  const hostname = url.hostname.toLowerCase();
+  return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
 }
 
 function textResponse(body, contentType, extraHeaders = {}) {
@@ -274,7 +271,7 @@ app.use("*", async (c, next) => {
   const { pathname } = new URL(c.req.url);
   if (
     JSON_BODY_METHODS.has(c.req.method) &&
-    (pathname.startsWith("/api/") || pathname.startsWith("/v1/") || pathname.startsWith("/admin/")) &&
+    API_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
     pathname !== "/api/webhooks/dodo" &&
     pathname !== "/api/webhooks/shopify" &&
     (c.req.header("content-type") || "").toLowerCase().includes("application/json")
@@ -595,9 +592,7 @@ for (const path of [
 }
 
 async function betaShell(c) {
-  const indexUrl = new URL("/beta-shell", c.req.url);
-  const response = await c.env.ASSETS.fetch(new Request(indexUrl, c.req.raw));
-  return withPrivateHeaders(response);
+  return withPrivateHeaders(await c.env.ASSETS.fetch(new Request(new URL("/beta-shell", c.req.url), c.req.raw)));
 }
 app.get("/beta", betaShell);
 app.get("/beta/*", betaShell);
@@ -638,7 +633,6 @@ export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 
 export default {
   async scheduled(_event, env, ctx) {
-    if (!env.WAITLIST_DB) return;
     ctx.waitUntil(runScheduledTasks(env, scheduledTasks(env)));
   },
 

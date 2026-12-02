@@ -119,7 +119,7 @@ async function summarizeAccessEvents(env, options = {}) {
     )
       .bind(sinceIso)
       .all();
-    rows = result?.results || [];
+    rows = result.results;
   } catch {
     return { ok: false, reason: "query_failed", steps: {}, totals: {} };
   }

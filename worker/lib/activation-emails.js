@@ -96,7 +96,7 @@ async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https:
       )
         .bind(row.owner_email, NUDGE_KIND, now.toISOString())
         .run();
-      if (!claim.meta?.changes) continue;
+      if (!claim.meta.changes) continue;
       try {
         const preferences = await emailPreferencesFor(env, row.owner_email);
         if (!preferences?.auditEmails) continue;
