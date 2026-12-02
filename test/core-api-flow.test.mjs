@@ -883,7 +883,7 @@ test("a pending site claim verifies itself in the background once its DNS record
   const original = globalThis.fetch;
   let published = false;
   globalThis.fetch = async (url) =>
-    String(url).includes("cloudflare-dns.com") && String(url).includes("_seofixkit") && published
+    new URL(String(url)).host === "cloudflare-dns.com" && String(url).includes("_seofixkit") && published
       ? Response.json({ Answer: [{ type: 16, data: `"${siteVerificationText(token)}"` }] })
       : new Response("", { status: 404 });
   try {
