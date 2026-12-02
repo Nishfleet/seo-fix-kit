@@ -51,7 +51,7 @@ function installFetch(wp) {
     const url = String(input instanceof Request ? input.url : input);
     const host = new URL(url).hostname;
     if (host === "cloudflare-dns.com") {
-      return Response.json({ Answer: [{ type: 1, data: "203.0.113.10" }] });
+      return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
     }
     if (host === "acme-widgets.example") return wp.handle(url, init);
     if (host === "acme.myshopify.com") return shopify(url, init);
