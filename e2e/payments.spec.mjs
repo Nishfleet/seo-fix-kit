@@ -75,6 +75,7 @@ test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", as
 
   await page.getByRole("button", { name: "Open pull request" }).click();
   await expect(page.getByText(/^Pull request #\d+ is open on acme\/widgets-site\./)).toBeVisible();
+  await expect(page.getByText(/It edits 1 page template \(index\.html\)\./)).toBeVisible();
   await expect(page.getByRole("link", { name: /^acme\/widgets-site #\d+$/ })).toBeVisible();
   const section = page.getByRole("region", { name: "Fix files" });
   await section.screenshot({ path: testInfo.outputPath("github-pull-request.png") });
@@ -83,4 +84,10 @@ test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", as
   expect(pull.base).toBe("main");
   expect(pull.head).toMatch(/^seo-fix-kit\/acme-widgets-example-/);
   expect(pull.body).toContain("Fix checklist");
+  expect(pull.body).toContain("- `index.html`: sets the meta description");
+  const home = (await (await request.get("/__e2e/github/trees")).json())
+    .at(-1)
+    .tree.find((entry) => entry.path === "index.html");
+  expect(home.content).toContain('<meta name="description" content="Acme Widgets builds hand-finished widgets');
+  expect(home.content).toContain("<title>Acme Widgets</title>");
 });
