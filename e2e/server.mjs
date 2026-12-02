@@ -71,7 +71,7 @@ const wordpress = fakeWordPress();
 globalThis.fetch = async (input, options = {}) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://cloudflare-dns.com/"))
-    return Response.json({ Answer: [{ type: 1, data: "203.0.113.10" }] });
+    return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
   if (url.startsWith("https://acme-widgets.example/")) return wordpress.handle(url, options);
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
