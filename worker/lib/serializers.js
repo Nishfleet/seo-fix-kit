@@ -148,6 +148,7 @@ function apiReportResponse(report = {}, options = {}) {
     backlink_audit: report.backlinkAudit || null,
     local_seo_audit: report.localSeoAudit || null,
     keyword_rank_audit: report.keywordRankAudit || null,
+    keyword_ideas: report.keywordIdeas || null,
     search_performance: report.searchPerformance || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,

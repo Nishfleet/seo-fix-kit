@@ -45,7 +45,7 @@ import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-del
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
-import { keywordVolumesForAudit } from "../lib/keyword-volumes.js";
+import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -839,10 +839,11 @@ async function processAuditJob(env, jobId, context = {}) {
       searchDataForAudit(env, row),
       importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row)
     ]);
-    const keywordVolumes = await keywordVolumesForAudit(env, row, {
-      keywordRows: importedKeywordRows,
-      searchConsoleRows: searchData.keywordRows
-    });
+    const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
+    const [keywordVolumes, keywordIdeas] = await Promise.all([
+      keywordVolumesForAudit(env, row, keywordInput),
+      keywordIdeasForAudit(env, row, keywordInput)
+    ]);
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       maxPages: clampPageLimit(row.max_pages || 10),
       appOrigin: context.appOrigin || "https://seofixkit.com",
@@ -856,13 +857,15 @@ async function processAuditJob(env, jobId, context = {}) {
       searchOpportunities: searchData.searchOpportunities,
       searchConsolePageKeys: searchData.searchConsolePageKeys,
       keywordVolumes,
+      keywordIdeas,
       extractionRules: parseJson(row.extraction_rules_json, []),
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
     const dataWarnings = [
       ...searchData.warnings,
       ...(bingBacklinks?.warnings || []),
-      ...(keywordVolumes?.warnings || [])
+      ...(keywordVolumes?.warnings || []),
+      ...(keywordIdeas?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
