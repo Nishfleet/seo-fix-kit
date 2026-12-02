@@ -137,6 +137,8 @@ export function TeaserReport({ report }) {
             {plural(report.linkProfile.referringDomains, "referring domain")}
             {report.linkProfile.linkGapCount > 0 &&
               `. ${plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you`}
+            {report.linkProfile.backlinkCount > 0 &&
+              `. ${plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text`}
             . Unlock to see which.
           </p>
         )}

@@ -49,7 +49,27 @@ export default function LinkProfilePanel({ profile }) {
             tone="is-lost"
           />
         ))}
+        {profile.backlinks?.links.slice(0, 20).map((link) => (
+          <KeywordRankRow
+            key={`backlink-${link.source} ${link.target}`}
+            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : ""}${link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}`}
+            title={link.source}
+            detail={`→ ${link.target}`}
+            proof={link.anchor ? `Anchor text: "${link.anchor}"` : "No anchor text (image or empty link)."}
+            tone={link.isNew ? "is-live" : ""}
+          />
+        ))}
       </div>
+      {profile.backlinks && (
+        <p>
+          {formatCount(profile.backlinks.total)} backlinks from {formatCount(profile.backlinks.sourceDomains)} domains
+          in Common Crawl's {profile.backlinks.crawl} sample
+          {profile.backlinks.lostSourceDomains.length
+            ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
+            : ""}
+          .
+        </p>
+      )}
     </section>
   );
 }

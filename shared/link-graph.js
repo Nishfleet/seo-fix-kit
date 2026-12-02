@@ -118,6 +118,7 @@ export function linkProfileTeaser(profile) {
     domain: profile.target.domain,
     authority: profile.target.authority,
     referringDomains: profile.target.referringDomains,
-    linkGapCount: profile.linkGap.length
+    linkGapCount: profile.linkGap.length,
+    ...(profile.backlinks ? { backlinkCount: Number(profile.backlinks.total || 0) } : {})
   };
 }

@@ -47,6 +47,7 @@ import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
+import { addPaidBacklinks } from "../lib/backlinks.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
@@ -860,6 +861,7 @@ async function processAuditJob(env, jobId, context = {}) {
       importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
       linkProfile(env, row.target_url, competitorUrls)
     ]);
+    await addPaidBacklinks(env, row, competitorUrls, links);
     const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
     const [keywordVolumes, keywordIdeas, rankTracking] = await Promise.all([
       keywordVolumesForAudit(env, row, keywordInput),

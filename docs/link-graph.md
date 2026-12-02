@@ -5,7 +5,8 @@ Every audit, the API (`GET /v1/links?domain=&competitors=`) and the MCP tool
 and the 50 strongest referring domains for any domain, plus the link gap
 against up to 5 competitors: domains that link to them but not to you. No data
 subscription: the source is Common Crawl's free domain-level web graph
-(about 118M domains and 2.8B domain-to-domain links per release).
+(about 118M domains and 2.8B domain-to-domain links per release). Paid sites
+also get page-level backlinks with anchor text: see [backlinks.md](backlinks.md).
 
 ## How it is built
 

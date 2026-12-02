@@ -69,6 +69,7 @@ import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { paidApiCheckQuotaChecks, runPageCheck } from "./public-check.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { linkProfileTeaser } from "../../shared/link-graph.js";
+import { backlinksFor, refPairs } from "../lib/backlinks.js";
 
 const DeveloperApiTokenBody = body({ label: text(80) });
 
@@ -1085,7 +1086,8 @@ async function apiLinkProfile(request, env) {
   if (!(await hasFullReportAccess(env, access))) {
     return jsonNoStore({ ok: true, ...teaserLock(request), links: linkProfileTeaser(profile) });
   }
-  return jsonNoStore({ ok: true, links: profile });
+  const backlinks = await backlinksFor(env, profile.target.domain, refPairs(profile));
+  return jsonNoStore({ ok: true, links: backlinks ? { ...profile, backlinks } : profile });
 }
 
 function teaserLock(request) {
