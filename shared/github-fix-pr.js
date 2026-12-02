@@ -51,15 +51,11 @@ function packageNames(packageJson) {
   );
 }
 
-function basename(path) {
-  return path.slice(path.lastIndexOf("/") + 1);
-}
-
 function ownsRootFile(name, paths, packages) {
   const rule = ROOT_FILES[name];
   for (const path of paths) {
     if (path.startsWith("node_modules/") || path.includes("/node_modules/")) continue;
-    if (basename(path) === name || rule.generator.test(path)) return true;
+    if (path.slice(path.lastIndexOf("/") + 1) === name || rule.generator.test(path)) return true;
   }
   return rule.packages.some((pkg) => packages.has(pkg));
 }

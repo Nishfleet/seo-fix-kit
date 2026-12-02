@@ -318,10 +318,6 @@ function withVolume(row, volumes) {
   };
 }
 
-function volumeSort(left, right) {
-  return positiveNumber(right.searchVolume) - positiveNumber(left.searchVolume) || opportunitySort(left, right);
-}
-
 function volumeProof(row) {
   if (!row.searchVolume) return "";
   return ` Estimated Google searches: ${volumeLabel({ monthly: row.searchVolume, low: row.searchVolumeLow, high: row.searchVolumeHigh, confidence: row.searchVolumeConfidence })}.`;
@@ -342,7 +338,10 @@ function buildKeywordChecks(rows) {
     .filter(
       (row) => row.impressions >= 50 && row.position > PAGE_TWO_MIN_POSITION && row.position <= PAGE_TWO_MAX_POSITION
     )
-    .sort(volumeSort);
+    .sort(
+      (left, right) =>
+        positiveNumber(right.searchVolume) - positiveNumber(left.searchVolume) || opportunitySort(left, right)
+    );
   const zeroClickRows = rows
     .filter(
       (row) =>

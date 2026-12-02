@@ -31,14 +31,6 @@ function normalizeOwnerEmail(value) {
   return EMAIL_RE.test(text) ? text.toLowerCase() : "";
 }
 
-function normalizeFunnelKey(value) {
-  return cleanText(value || "", 64).replace(/[^A-Za-z0-9._-]/g, "");
-}
-
-function normalizeSource(value) {
-  return cleanText(value || "", 80);
-}
-
 function normalizeLandingPath(value, fallback = "/") {
   const text = cleanText(value || fallback, 500);
   return text || "/";
@@ -71,9 +63,9 @@ async function recordAccessEvent(env, options = {}) {
   const step = cleanText(options.step || "", 40);
   if (!isFunnelStep(step)) return { ok: false, reason: "unknown_step" };
 
-  const funnelKey = normalizeFunnelKey(options.funnelKey);
+  const funnelKey = cleanText(options.funnelKey || "", 64).replace(/[^A-Za-z0-9._-]/g, "");
   const ownerEmail = normalizeOwnerEmail(options.ownerEmail);
-  const source = normalizeSource(options.source);
+  const source = cleanText(options.source || "", 80);
   const landingPath = normalizeLandingPath(options.landingPath, options.fallbackLandingPath || "/");
   const metadata = normalizeMetadata(options.metadata);
 

@@ -74,16 +74,15 @@ export function brandFromHost(value) {
     .join(" ");
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 export function firstMention(text, names) {
   let best = -1;
   for (const name of names) {
     const clean = cleanText(name, AI_VISIBILITY_LIMITS.nameLength);
     if (clean.length < 2) continue;
-    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(clean)}(?![\\p{L}\\p{N}])`, "iu");
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}])${clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+      "iu"
+    );
     const match = pattern.exec(text);
     if (match && (best === -1 || match.index < best)) best = match.index;
   }

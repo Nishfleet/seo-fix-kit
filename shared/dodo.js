@@ -308,7 +308,9 @@ export function extractDodoPayment(payment = {}) {
     productItems,
     productQuantity: productItems.reduce((sum, item) => sum + item.quantity, 0),
     amount: numberOrZero(payment.total_amount ?? payment.amount_total ?? payment.amount),
-    currency: normalizeCurrency(payment.currency),
+    currency: String(payment.currency || "")
+      .trim()
+      .toUpperCase(),
     refundReason: firstText(payment.reason, payment.refund_reason, payment.refundReason).slice(0, 500),
     refundStatus: String(payment.refund_status || payment.refundStatus || "").toLowerCase(),
     isPartialRefund: Boolean(payment.is_partial || payment.isPartial),
@@ -445,15 +447,6 @@ function objectOrEmpty(value) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? /** @type {Record<string, unknown>} */ (value)
     : {};
-}
-
-/** @param {unknown} value
- * @returns {string}
- */
-function normalizeCurrency(value) {
-  return String(value || "")
-    .trim()
-    .toUpperCase();
 }
 
 /** @param {unknown} value

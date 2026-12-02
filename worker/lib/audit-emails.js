@@ -14,10 +14,6 @@ const GOOD = "#0f7a56";
 const BAD = "#b42318";
 const LINE = "#e7e5df";
 
-function isDeliverableEmail(value) {
-  return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(value || ""));
-}
-
 async function emailPreferencesFor(env, ownerEmail) {
   const email = normalizeEmail(ownerEmail);
   if (!email) return null;
@@ -71,7 +67,7 @@ async function preferencesForToken(env, token) {
 }
 
 function shouldEmailAudit(job = {}, report = {}) {
-  if (!isDeliverableEmail(job.owner_email)) return false;
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(job.owner_email || ""))) return false;
   if (job.access_mode === "api") return false;
   if (job.schedule_id) return true;
   if (Number(job.max_pages || 1) > 1) return true;

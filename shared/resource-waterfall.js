@@ -27,7 +27,31 @@ export function buildResourceWaterfall(page = {}) {
         rendered.source === "static-fallback"
           ? "No browser timing data for this page."
           : "The browser returned no file timing data for this page.",
-      summary: emptySummary(),
+      summary: {
+        totalRequests: 0,
+        capturedRows: 0,
+        totalRows: 0,
+        totalTransferBytes: 0,
+        totalTransferDisplay: "0 B",
+        scriptRequests: 0,
+        scriptBytes: 0,
+        scriptBytesDisplay: "0 B",
+        stylesheetRequests: 0,
+        stylesheetBytes: 0,
+        stylesheetBytesDisplay: "0 B",
+        imageRequests: 0,
+        imageBytes: 0,
+        imageBytesDisplay: "0 B",
+        fontRequests: 0,
+        fontBytes: 0,
+        fontBytesDisplay: "0 B",
+        thirdPartyRequests: 0,
+        slowRequests: 0,
+        renderBlockingCandidates: 0,
+        largestResourceBytes: 0,
+        longestDurationMs: 0,
+        sizeCoverage: "bytes-unavailable"
+      },
       navigation,
       resources: [],
       slowResources: [],
@@ -65,7 +89,17 @@ export function buildResourceWaterfall(page = {}) {
     thirdPartyHosts: summarizeThirdPartyHosts(resources),
     repairOpportunities: []
   };
-  waterfall.repairOpportunities = buildRepairOpportunities(waterfall);
+  waterfall.repairOpportunities = resourceWaterfallFindings(waterfall, "home", "")
+    .map((finding, index) => ({
+      id: `waterfall-${index + 1}`,
+      title: finding.title.replace(/ on home$/, ""),
+      severity: finding.severity,
+      proof: finding.evidence,
+      fix: finding.fix,
+      estimatedEffort: finding.severity === "warning" ? "1-3 hours" : "30-90 min",
+      workType: "performance"
+    }))
+    .slice(0, 6);
   return waterfall;
 }
 
@@ -268,48 +302,6 @@ function buildSummary(resources, details = {}) {
   summary.imageBytesDisplay = formatWaterfallBytes(summary.imageBytes);
   summary.fontBytesDisplay = formatWaterfallBytes(summary.fontBytes);
   return summary;
-}
-
-function emptySummary() {
-  return {
-    totalRequests: 0,
-    capturedRows: 0,
-    totalRows: 0,
-    totalTransferBytes: 0,
-    totalTransferDisplay: "0 B",
-    scriptRequests: 0,
-    scriptBytes: 0,
-    scriptBytesDisplay: "0 B",
-    stylesheetRequests: 0,
-    stylesheetBytes: 0,
-    stylesheetBytesDisplay: "0 B",
-    imageRequests: 0,
-    imageBytes: 0,
-    imageBytesDisplay: "0 B",
-    fontRequests: 0,
-    fontBytes: 0,
-    fontBytesDisplay: "0 B",
-    thirdPartyRequests: 0,
-    slowRequests: 0,
-    renderBlockingCandidates: 0,
-    largestResourceBytes: 0,
-    longestDurationMs: 0,
-    sizeCoverage: "bytes-unavailable"
-  };
-}
-
-function buildRepairOpportunities(waterfall) {
-  return resourceWaterfallFindings(waterfall, "home", "")
-    .map((finding, index) => ({
-      id: `waterfall-${index + 1}`,
-      title: finding.title.replace(/ on home$/, ""),
-      severity: finding.severity,
-      proof: finding.evidence,
-      fix: finding.fix,
-      estimatedEffort: finding.severity === "warning" ? "1-3 hours" : "30-90 min",
-      workType: "performance"
-    }))
-    .slice(0, 6);
 }
 
 function isRenderBlockingCandidate(resource, navigation = {}) {

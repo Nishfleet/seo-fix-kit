@@ -95,9 +95,18 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
         fetcher: options.fetcher || fetch,
         resolvesToPrivateAddress: options.resolvesToPrivateAddress || resolvesToPrivateAddress,
         sleep: options.sleep || sleep,
-        maxAttempts: webhookDeliveryMaxAttempts(env),
-        timeoutMs: webhookDeliveryTimeoutMs(env),
-        eventBudgetMs: webhookDeliveryEventBudgetMs(env)
+        maxAttempts: Math.min(
+          Math.max(Number(env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1),
+          5
+        ),
+        timeoutMs: Math.min(
+          Math.max(Number(env.SEOFIXKIT_WEBHOOK_TIMEOUT_MS || WEBHOOK_DELIVERY_TIMEOUT_MS), 1000),
+          15000
+        ),
+        eventBudgetMs: Math.min(
+          Math.max(Number(env.SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS || WEBHOOK_DELIVERY_EVENT_BUDGET_MS), 1000),
+          30000
+        )
       });
       const deliveredAt = new Date().toISOString();
       await env.WAITLIST_DB.batch([
@@ -197,7 +206,10 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
         return { status: "failed", httpStatus: lastStatus || 0, error: lastError };
       }
     }
-    const sleepMs = Math.min(webhookRetryDelayMs(attempt), Math.max(deadline - Date.now(), 0));
+    const sleepMs = Math.min(
+      Math.min(WEBHOOK_DELIVERY_RETRY_BASE_MS * 2 ** Math.max(attempt - 1, 0), 1000),
+      Math.max(deadline - Date.now(), 0)
+    );
     if (sleepMs > 0) await sleepFn(sleepMs);
   }
 
@@ -221,25 +233,6 @@ async function fetchWithTimeout(fetcher, url, options, timeoutMs) {
 
 function shouldRetryWebhookResponse(status) {
   return status === 408 || status === 429 || (status >= 500 && status <= 599);
-}
-
-function webhookRetryDelayMs(attempt) {
-  return Math.min(WEBHOOK_DELIVERY_RETRY_BASE_MS * 2 ** Math.max(attempt - 1, 0), 1000);
-}
-
-function webhookDeliveryTimeoutMs(env) {
-  return Math.min(Math.max(Number(env.SEOFIXKIT_WEBHOOK_TIMEOUT_MS || WEBHOOK_DELIVERY_TIMEOUT_MS), 1000), 15000);
-}
-
-function webhookDeliveryMaxAttempts(env) {
-  return Math.min(Math.max(Number(env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1), 5);
-}
-
-function webhookDeliveryEventBudgetMs(env) {
-  return Math.min(
-    Math.max(Number(env.SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS || WEBHOOK_DELIVERY_EVENT_BUDGET_MS), 1000),
-    30000
-  );
 }
 
 function sleep(ms) {

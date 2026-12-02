@@ -189,10 +189,6 @@ export function rangesFromPublishedJson(json = {}) {
     .filter(Boolean);
 }
 
-function statusClass(status) {
-  return `${Math.floor(status / 100)}xx`;
-}
-
 function auditedPaths(report = {}) {
   const origin = (() => {
     try {
@@ -263,7 +259,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
     bot[verification] += 1;
     if (verification === "spoofed") continue;
     bot.hits += 1;
-    bot.statuses[statusClass(entry.status)] += 1;
+    bot.statuses[`${Math.floor(entry.status / 100)}xx`] += 1;
     bot.paths.add(entry.path);
     if (crawler.name === "Googlebot") {
       const current = googlePaths.get(entry.path) || { hits: 0, lastSeen: "", status: entry.status };

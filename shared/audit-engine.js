@@ -542,7 +542,7 @@ export function createAuditEngine({
             extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock, extractionRules })
           )
         : staticFacts;
-    const resources = emptyResourceChecks();
+    const resources = { links: [], images: [], canonical: null };
     const resourceWaterfall = buildResourceWaterfall({
       url,
       finalUrl,
@@ -2597,7 +2597,7 @@ function buildRepairBrief({
       lines.push(`   Fix: ${item.fix}`);
       lines.push(`   Acceptance check: ${item.acceptance}`);
       if (item.snippet) {
-        lines.push("", "```html", fenceSafe(item.snippet), "```", "");
+        lines.push("", "```html", String(item.snippet || "").replaceAll("```", "` ` `"), "```", "");
       }
     }
   }
@@ -2699,7 +2699,7 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
       body: "Use truthful schema that matches visible content.",
       snippet: buildSchemaSnippet(origin, page.rendered)
     }
-  ].filter(dedupeFix);
+  ].filter((fix, index, fixes) => fixes.findIndex((item) => item.snippet === fix.snippet) === index);
 }
 
 function acceptanceCheck(finding) {
@@ -2788,14 +2788,6 @@ function acceptanceCheck(finding) {
     return "/sitemap.xml loads and lists the pages you want in search.";
   }
   return "Rerun the audit. This problem is gone, or marked needs review with the reason shown.";
-}
-
-function dedupeFix(fix, index, fixes) {
-  return fixes.findIndex((item) => item.snippet === fix.snippet) === index;
-}
-
-function fenceSafe(value) {
-  return String(value || "").replaceAll("```", "` ` `");
 }
 
 function buildSocialSnippet(url, facts, declaredImages = []) {
@@ -3154,10 +3146,6 @@ function isSameSiteOrigin(originA = "", originB = "") {
   } catch {
     return false;
   }
-}
-
-function emptyResourceChecks() {
-  return { links: [], images: [], canonical: null };
 }
 
 function validateHreflang(hreflangs = [], pageUrl = "") {

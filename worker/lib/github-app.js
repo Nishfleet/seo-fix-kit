@@ -192,10 +192,6 @@ export async function repoToken(env, installationId, repoId) {
   return String(result.token);
 }
 
-function refPath(branch) {
-  return branch.split("/").map(encodeURIComponent).join("/");
-}
-
 /** @param {string} token
  * @param {number} repoId
  */
@@ -204,7 +200,9 @@ export async function readRepo(token, repoId) {
   if (repo.archived) throw new GitHubError("This repository is archived.", 409);
   const fullName = String(repo.full_name);
   const base = String(repo.default_branch);
-  const ref = await api(`/repos/${fullName}/git/ref/heads/${refPath(base)}`, { token });
+  const ref = await api(`/repos/${fullName}/git/ref/heads/${base.split("/").map(encodeURIComponent).join("/")}`, {
+    token
+  });
   const baseSha = String(ref.object.sha);
   const commit = await api(`/repos/${fullName}/git/commits/${baseSha}`, { token });
   const tree = await api(`/repos/${fullName}/git/trees/${commit.tree.sha}?recursive=1`, { token });

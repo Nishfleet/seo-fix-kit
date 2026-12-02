@@ -8,10 +8,6 @@ import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
-function hasFinding(report, pattern) {
-  return (report.findings || []).some((finding) => pattern.test(finding.title || ""));
-}
-
 function pageSlug(url, origin) {
   try {
     const parsed = new URL(url);
@@ -144,7 +140,7 @@ function robotsFile(report = {}) {
   const origin = report.origin || "";
   const sitemap = origin ? `${origin}/sitemap.xml` : "";
   const access = report.crawlerAccess;
-  if (!access || hasFinding(report, /^Robots\.txt not found/)) {
+  if (!access || (report.findings || []).some((finding) => /^Robots\.txt not found/.test(finding.title || ""))) {
     return {
       path: "robots.txt",
       content: robotsTxt({ access: "allow", sitemaps: sitemap }).code

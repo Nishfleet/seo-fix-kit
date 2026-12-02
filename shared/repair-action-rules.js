@@ -157,7 +157,7 @@ function normalizeRepairActionPatch(body = {}, action = {}, options = {}) {
   const executionState = cleanExecutionState(body.executionState || body.execution_state || action.execution_state);
   const rerunState = cleanRerunState(body.rerunState || body.rerun_state || action.rerun_state);
   const requestedRerunReportId = rerunReportIdFromInput(body, action.rerun_report_id);
-  const rerunReportId = needsRerunReport(rerunState) ? requestedRerunReportId : "";
+  const rerunReportId = proofBackedRerunState(cleanRerunState(rerunState)) ? requestedRerunReportId : "";
   const transitionError = repairActionTransitionError(
     { approvalState, executionState, rerunState, rerunReportId },
     options.messages || {}
@@ -226,10 +226,6 @@ function repairActionWebhookPayload(action = {}, report = {}, options = {}) {
 
 function proofBackedRerunState(state = "") {
   return cleanRerunState(state) !== "not_run";
-}
-
-function needsRerunReport(rerunStatus) {
-  return proofBackedRerunState(cleanRerunState(rerunStatus));
 }
 
 function queueStatusFromActionState(state = {}) {

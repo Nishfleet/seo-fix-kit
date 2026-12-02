@@ -49,7 +49,16 @@ export function whiteLabelReportFilename({ report = {}, branding = {}, share = {
   const brand = normalizeBrandingInput(branding);
   const host = bareHost(report.url || report.origin || "") || "seo-report";
   const client = cleanText(share.clientName || share.client_name || "", 80);
-  const pieces = [client || host, brand.agencyName, "seo-audit-report"].filter(Boolean).map(slugPart).filter(Boolean);
+  const pieces = [client || host, brand.agencyName, "seo-audit-report"]
+    .filter(Boolean)
+    .map((value) =>
+      String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 80)
+    )
+    .filter(Boolean);
   return `${pieces.join("-") || "seo-audit-report"}.pdf`;
 }
 
@@ -190,7 +199,21 @@ export function buildWhiteLabelReportHtml({
             <p class="eyebrow">Action plan</p>
             <h2>Fix these in order</h2>
           </div>
-          ${repairPlan.length ? `<ol class="repair-list">${repairPlan.map(repairItem).join("")}</ol>` : `<p class="muted">Nothing to fix from this audit.</p>`}
+          ${
+            repairPlan.length
+              ? `<ol class="repair-list">${repairPlan
+                  .map(
+                    (fix) => `
+    <li>
+      <strong>${escapeHtml(fix.title || "Repair")}</strong>
+      <span>${escapeHtml(fix.estimatedEffort || "15-30 min")} | ${escapeHtml(fix.workType || "review")}</span>
+      <p>${escapeHtml(fix.fix || fix.detail || "Make the smallest template or content change that fixes this.")}</p>
+    </li>
+  `
+                  )
+                  .join("")}</ol>`
+              : `<p class="muted">Nothing to fix from this audit.</p>`
+          }
         </section>
 
         <section class="section page-break">
@@ -512,18 +535,22 @@ function renderedCrawlScaleSection(plan = {}) {
         <div><strong>${escapeHtml(String(summary.inventoryUrlsAvailable || 0))}</strong><span>Inventory</span></div>
         <div><strong>${escapeHtml(String(summary.renderedCoveragePercent || 0))}%</strong><span>Coverage</span></div>
       </div>
-      ${repairs.length ? `<ol class="repair-list">${repairs.map(renderedCrawlScaleRepairItem).join("")}</ol>` : `<p class="muted">No large-crawl actions needed.</p>`}
-    </section>
-  `;
-}
-
-function renderedCrawlScaleRepairItem(item) {
-  return `
+      ${
+        repairs.length
+          ? `<ol class="repair-list">${repairs
+              .map(
+                (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Rendered crawl scale action")}</strong>
       <p>${escapeHtml(item.proof || item.fix || "Finish the queued batches, then rerun.")}</p>
       <small>${escapeHtml(item.acceptance || "Every batch has results for each page before you report the full crawl as done.")}</small>
     </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No large-crawl actions needed.</p>`
+      }
+    </section>
   `;
 }
 
@@ -545,18 +572,22 @@ function crawlIntelligenceSection(audit = {}) {
         ${metric("Duplicate pairs", summary.duplicateContentPairs || 0)}
         ${metric("Cannibalization", summary.cannibalizationGroups || 0)}
       </div>
-      ${repairs.length ? `<ol class="repair-list">${repairs.map(crawlIntelligenceRepairItem).join("")}</ol>` : `<p class="muted">No link structure problems found on the pages checked.</p>`}
-    </section>
-  `;
-}
-
-function crawlIntelligenceRepairItem(item) {
-  return `
+      ${
+        repairs.length
+          ? `<ol class="repair-list">${repairs
+              .map(
+                (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Crawl repair")}</strong>
       <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.workType || "technical")}</span>
       <p>${escapeHtml(item.proof || item.fix || "Fix this, then rerun the audit.")}</p>
     </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No link structure problems found on the pages checked.</p>`
+      }
+    </section>
   `;
 }
 
@@ -636,21 +667,25 @@ function resourceWaterfallSection(waterfall = {}) {
           ${metric("Images", formatWaterfallBytes(summary.imageBytes || 0))}
           ${metric("Blocking", summary.renderBlockingCandidates || 0)}
         </div>
-        ${repairs.length ? `<ol class="repair-list">${repairs.map(waterfallRepairItem).join("")}</ol>` : `<p class="muted">No slow or heavy files to fix.</p>`}
-      `
-          : ""
-      }
-    </section>
-  `;
-}
-
-function waterfallRepairItem(item) {
-  return `
+        ${
+          repairs.length
+            ? `<ol class="repair-list">${repairs
+                .map(
+                  (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Resource repair")}</strong>
       <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.workType || "performance")}</span>
       <p>${escapeHtml(item.proof || item.fix || "Fix this file, then rerun the audit.")}</p>
     </li>
+  `
+                )
+                .join("")}</ol>`
+            : `<p class="muted">No slow or heavy files to fix.</p>`
+        }
+      `
+          : ""
+      }
+    </section>
   `;
 }
 
@@ -672,19 +707,23 @@ function competitorBenchmarkSection(benchmark = {}) {
         ${metric("Avg rival", summary.competitorAverageScore || 0)}
         ${metric("Gap repairs", repairs.length)}
       </div>
-      ${repairs.length ? `<ol class="repair-list benchmark-list">${repairs.map(benchmarkRepairItem).join("")}</ol>` : `<p class="muted">No gaps found against the competitors checked.</p>`}
-      <p class="muted">Based on each competitor's public homepage only. Not backlink, keyword volume, traffic or rank data.</p>
-    </section>
-  `;
-}
-
-function benchmarkRepairItem(item) {
-  return `
+      ${
+        repairs.length
+          ? `<ol class="repair-list benchmark-list">${repairs
+              .map(
+                (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Competitor gap")}</strong>
       <span>${escapeHtml(item.estimatedEffort || "15-30 min")} | ${escapeHtml(item.workType || "review")}</span>
       <p>${escapeHtml(item.proof || item.fix || "Close this gap, then rerun the audit.")}</p>
     </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No gaps found against the competitors checked.</p>`
+      }
+      <p class="muted">Based on each competitor's public homepage only. Not backlink, keyword volume, traffic or rank data.</p>
+    </section>
   `;
 }
 
@@ -707,18 +746,22 @@ function backlinkAuditSection(audit = {}) {
         ${metric("Risky", summary.toxicRisk || 0)}
         ${metric("Broken", summary.brokenTargets || 0)}
       </div>
-      ${repairs.length ? `<ol class="repair-list">${repairs.map(backlinkRepairItem).join("")}</ol>` : `<p class="muted">No problems found in the imported backlinks.</p>`}
-    </section>
-  `;
-}
-
-function backlinkRepairItem(item) {
-  return `
+      ${
+        repairs.length
+          ? `<ol class="repair-list">${repairs
+              .map(
+                (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Backlink repair")}</strong>
       <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.workType || "review")}</span>
       <p>${escapeHtml(item.proof || item.fix || "Fix this link, then rerun the audit.")}</p>
     </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No problems found in the imported backlinks.</p>`
+      }
+    </section>
   `;
 }
 
@@ -740,7 +783,21 @@ function localSeoAuditSection(audit = {}) {
         ${metric("Citations", `${summary.citationRowsPassed || 0}/${summary.citationRowsChecked || 0}`)}
         ${metric("Keywords", `${summary.localKeywordsCovered || 0}/${summary.localKeywordsChecked || 0}`)}
       </div>
-      ${repairs.length ? `<ol class="repair-list">${repairs.map(localSeoRepairItem).join("")}</ol>` : `<p class="muted">No local SEO problems found in the details you entered.</p>`}
+      ${
+        repairs.length
+          ? `<ol class="repair-list">${repairs
+              .map(
+                (item) => `
+    <li>
+      <strong>${escapeHtml(item.title || "Local SEO repair")}</strong>
+      <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.workType || "review")}</span>
+      <p>${escapeHtml(item.proof || item.fix || "Fix this, then rerun the audit.")}</p>
+    </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No local SEO problems found in the details you entered.</p>`
+      }
     </section>
   `;
 }
@@ -762,18 +819,22 @@ function keywordRankAuditSection(audit = {}) {
         <div><strong>${escapeHtml(String(summary.pageTwoOpportunities || 0))}</strong><span>Page-two</span></div>
         <div><strong>${escapeHtml(String(summary.lowCtrOpportunities || 0))}</strong><span>Low CTR</span></div>
       </div>
-      ${repairs.length ? `<ol class="repair-list">${repairs.map(keywordRankRepairItem).join("")}</ol>` : `<p class="muted">No problems found in the imported keywords.</p>`}
-    </section>
-  `;
-}
-
-function keywordRankRepairItem(item) {
-  return `
+      ${
+        repairs.length
+          ? `<ol class="repair-list">${repairs
+              .map(
+                (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Keyword repair")}</strong>
       <p>${escapeHtml(item.proof || item.fix || "Fix this page, then import fresh Search Console data and rerun.")}</p>
       <small>${escapeHtml(item.acceptance || "Fresh Search Console data shows the problem improved.")}</small>
     </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No problems found in the imported keywords.</p>`
+      }
+    </section>
   `;
 }
 
@@ -795,18 +856,22 @@ function platformSeoAuditSection(audit = {}) {
         ${metric("Faceted links", summary.facetedLinks || 0)}
         ${metric("WP plugins", summary.wordpressPlugins || 0)}
       </div>
-      ${repairs.length ? `<ol class="repair-list">${repairs.map(platformSeoRepairItem).join("")}</ol>` : `<p class="muted">No platform-specific problems found.</p>`}
-    </section>
-  `;
-}
-
-function platformSeoRepairItem(item) {
-  return `
+      ${
+        repairs.length
+          ? `<ol class="repair-list">${repairs
+              .map(
+                (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Platform SEO repair")}</strong>
       <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.workType || "technical")}</span>
       <p>${escapeHtml(item.proof || item.fix || "Fix this, then rerun the audit.")}</p>
     </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No platform-specific problems found.</p>`
+      }
+    </section>
   `;
 }
 
@@ -829,19 +894,23 @@ function aiAnswerReadinessSection(audit = {}) {
         ${metric("llms.txt", summary.llmsTxtStatus === "reachable" ? "Yes" : "No")}
         ${metric("Order", summary.trafficRanked ? "By traffic" : "As found")}
       </div>
-      ${repairs.length ? `<ol class="repair-list">${repairs.map(aiAnswerReadinessRepairItem).join("")}</ol>` : `<p class="muted">No AI Answer Readiness problems found.</p>`}
-      <p class="muted">This section checks your own pages only. It does not sample answer engines or monitor AI citations.</p>
-    </section>
-  `;
-}
-
-function aiAnswerReadinessRepairItem(item) {
-  return `
+      ${
+        repairs.length
+          ? `<ol class="repair-list">${repairs
+              .map(
+                (item) => `
     <li>
       <strong>${escapeHtml(item.title || "AI Answer Readiness repair")}</strong>
       <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.workType || "content")}</span>
       <p>${escapeHtml(item.proof || item.fix || "Fix this, then rerun the audit.")}</p>
     </li>
+  `
+              )
+              .join("")}</ol>`
+          : `<p class="muted">No AI Answer Readiness problems found.</p>`
+      }
+      <p class="muted">This section checks your own pages only. It does not sample answer engines or monitor AI citations.</p>
+    </section>
   `;
 }
 
@@ -863,40 +932,20 @@ function growthOpportunitiesSection(growth = {}) {
         ${metric("Crawl", summary.crawlBacked || 0)}
         ${metric("Mode", "Draft")}
       </div>
-      <ol class="repair-list">${opportunities.map(growthOpportunityItem).join("")}</ol>
-      <p class="muted">These are content briefs for you to review. They do not publish content or open pull requests, and they do not guarantee rankings, traffic, citations or revenue.</p>
-    </section>
-  `;
-}
-
-function growthOpportunityItem(item) {
-  return `
+      <ol class="repair-list">${opportunities
+        .map(
+          (item) => `
     <li>
       <strong>${escapeHtml(item.title || "Growth brief")}</strong>
       <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.type || "draft")}</span>
       <p>${escapeHtml(item.proof || "The data behind this brief is attached.")}</p>
       <p>${escapeHtml(item.draftBrief?.summary || item.suggestedAction || "Write a content brief from this data and review it before publishing.")}</p>
     </li>
-  `;
-}
-
-function localSeoRepairItem(item) {
-  return `
-    <li>
-      <strong>${escapeHtml(item.title || "Local SEO repair")}</strong>
-      <span>${escapeHtml(item.estimatedEffort || "30-90 min")} | ${escapeHtml(item.workType || "review")}</span>
-      <p>${escapeHtml(item.proof || item.fix || "Fix this, then rerun the audit.")}</p>
-    </li>
-  `;
-}
-
-function repairItem(fix) {
-  return `
-    <li>
-      <strong>${escapeHtml(fix.title || "Repair")}</strong>
-      <span>${escapeHtml(fix.estimatedEffort || "15-30 min")} | ${escapeHtml(fix.workType || "review")}</span>
-      <p>${escapeHtml(fix.fix || fix.detail || "Make the smallest template or content change that fixes this.")}</p>
-    </li>
+  `
+        )
+        .join("")}</ol>
+      <p class="muted">These are content briefs for you to review. They do not publish content or open pull requests, and they do not guarantee rankings, traffic, citations or revenue.</p>
+    </section>
   `;
 }
 
@@ -995,14 +1044,6 @@ function initials(name) {
       .map((word) => word[0]?.toUpperCase() || "")
       .join("") || "S"
   );
-}
-
-function slugPart(value) {
-  return String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
 }
 
 function cleanColor(value) {

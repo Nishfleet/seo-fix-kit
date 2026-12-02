@@ -176,14 +176,6 @@ function metaTags(source, head, match) {
   return found;
 }
 
-function selfClosing(head) {
-  return /<(meta|link)\b[^>]*\/>/i.test(head.masked.slice(head.start, head.end));
-}
-
-function replaceAttr(tag, attr, value) {
-  return `${tag.text.slice(0, attr.start)}${attr.name}="${escapeAttr(value)}"${tag.text.slice(attr.end)}`;
-}
-
 const HTML_TAGS = {
   description: { element: "meta", attr: "name", name: "description", valueAttr: "content" },
   "og:title": { element: "meta", attr: "property", name: "og:title", valueAttr: "content" },
@@ -211,7 +203,7 @@ export function editHtml(source, key, value) {
   if (/<div\b[^>]*\bid\s*=\s*["'](root|app|__next|svelte)["'][^>]*>\s*<\/div>/i.test(head.masked)) {
     return { reason: "This file is the app shell for every route, so a per-page change would leak to all pages." };
   }
-  const close = selfClosing(head) ? " />" : ">";
+  const close = /<(meta|link)\b[^>]*\/>/i.test(head.masked.slice(head.start, head.end)) ? " />" : ">";
 
   if (key === "title") {
     const titles = [...head.masked.slice(head.start, head.end).matchAll(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/gi)];
@@ -251,7 +243,7 @@ export function editHtml(source, key, value) {
     const tag = tags[0];
     const attr = tag.attrs[spec.valueAttr];
     if (!attr) return { reason: `The ${fieldLabel(key)} tag has no ${spec.valueAttr} attribute.` };
-    const edited = replaceAttr(tag, attr, value);
+    const edited = `${tag.text.slice(0, attr.start)}${attr.name}="${escapeAttr(value)}"${tag.text.slice(attr.end)}`;
     return { source: `${source.slice(0, tag.start)}${edited}${source.slice(tag.start + tag.text.length)}` };
   }
   const markup = `<${spec.element} ${spec.attr}="${spec.name}" ${spec.valueAttr}="${escapeAttr(value)}"${close}`;

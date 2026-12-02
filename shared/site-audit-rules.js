@@ -172,10 +172,6 @@ function asList(value) {
   return value === undefined || value === null ? [] : [value];
 }
 
-function typesOf(node) {
-  return asList(node?.["@type"]).map(String);
-}
-
 function missingFields(node, fields) {
   return fields.filter((field) => !present(node[field]));
 }
@@ -251,7 +247,7 @@ export function structuredDataProblems(jsonTexts = []) {
       return;
     }
     if (!node || typeof node !== "object") return;
-    const types = typesOf(node);
+    const types = asList(node?.["@type"]).map(String);
     for (const type of types) {
       const rule = RICH_RESULT_RULES[type];
       if (!rule) continue;

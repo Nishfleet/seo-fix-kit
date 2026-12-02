@@ -322,14 +322,7 @@ function sellableOffers(offers = []) {
 function parseLimits(value) {
   const parsed = typeof value === "string" ? parseJson(value) : value;
   if (!parsed || typeof parsed !== "object") return {};
-  return Object.fromEntries(Object.entries(parsed).filter(isNumberEntry));
-}
-
-/** @param {[string, unknown]} entry
- * @returns {entry is [string, number]}
- */
-function isNumberEntry(entry) {
-  return typeof entry[1] === "number";
+  return Object.fromEntries(Object.entries(parsed).filter((entry) => typeof entry[1] === "number"));
 }
 
 /** @param {string} text

@@ -12,16 +12,6 @@ function isRepairTablesMissingError(error) {
   );
 }
 
-function repairTablesMissingResponse() {
-  return jsonNoStore(
-    {
-      error: "Repair queue storage has not been migrated yet.",
-      code: REPAIR_TABLES_MISSING_CODE
-    },
-    503
-  );
-}
-
 async function repairTableAll(statement) {
   try {
     return await statement.all();
@@ -38,7 +28,17 @@ async function requireRepairTables(env) {
     return { ok: true };
   } catch (error) {
     if (isRepairTablesMissingError(error)) {
-      return { ok: false, response: repairTablesMissingResponse(), code: REPAIR_TABLES_MISSING_CODE };
+      return {
+        ok: false,
+        response: jsonNoStore(
+          {
+            error: "Repair queue storage has not been migrated yet.",
+            code: REPAIR_TABLES_MISSING_CODE
+          },
+          503
+        ),
+        code: REPAIR_TABLES_MISSING_CODE
+      };
     }
     throw error;
   }
