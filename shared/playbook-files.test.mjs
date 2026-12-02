@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFixKitFiles, fixKitManifest } from "./fix-kit-files.js";
+import { staleTitleYear } from "./page-content-rules.js";
 import {
   PLAYBOOKS,
+  dataSections,
+  refreshGaps,
   GROWTH_PLAYBOOK_PATH,
   buildGrowthPlaybook,
   competitorLabel,
@@ -53,7 +56,16 @@ function forAll(property) {
 
 function randomReport(r) {
   const origin = `https://${r.word()}.example`;
-  const paths = ["/", "/pricing", "/blog/how-to-fix-it", "/vs/rival", "/features", `/${r.word()}`];
+  const paths = [
+    "/",
+    "/pricing",
+    "/blog/how-to-fix-it",
+    "/blog/best-tools-2023",
+    "/directory/acme",
+    "/vs/rival",
+    "/features",
+    `/${r.word()}`
+  ];
   const pages = Array.from({ length: r.int(0, 6) }, () => {
     const path = r.pick(paths);
     return {
@@ -66,7 +78,11 @@ function randomReport(r) {
         leadText: r.pick(["", "In today's world " + r.text(), r.text(5, 40)]),
         bodyText: r.pick(["", r.text(0, 50), `Starter $${r.int(1, 999)}/month ${r.text(0, 10)}`]),
         wordCount: r.int(0, 3000),
-        headings: Array.from({ length: r.int(0, 4) }, () => ({ level: r.pick(["h2", "h3"]), text: r.text(1, 5) })),
+        headings: Array.from({ length: r.int(0, 4) }, () => ({
+          level: r.pick(["h2", "h3"]),
+          text: r.pick([r.text(1, 5), "Overview", "How does it work?"])
+        })),
+        tableCount: r.int(0, 2),
         videoEmbeds: r.bool() ? [`https://www.youtube.com/embed/${r.word()}`] : []
       }
     };
@@ -76,7 +92,14 @@ function randomReport(r) {
     origin,
     scannedAt: "2026-12-01T00:00:00.000Z",
     pages,
-    findings: [],
+    findings: r.bool()
+      ? [
+          {
+            title: "AI Answer Readiness: articles not updated in over two years",
+            affectedPages: pages.slice(0, 2).map((page) => ({ url: page.url, lastDate: "2022-01-01" }))
+          }
+        ]
+      : [],
     repairPlan: pages.map((page) => ({
       title: `${r.pick(["Missing H1", "Generic title", "Vague link text"])} on ${r.word()}`,
       severity: r.pick(["critical", "warning", "notice", "good"]),
@@ -122,7 +145,8 @@ test("property: the growth playbook is total, deterministic and well formed", ()
     assert.ok(playbook.content.startsWith("# Growth playbook for "));
     assert.ok(playbook.content.endsWith("\n") && !playbook.content.endsWith("\n\n"));
     assert.equal(/undefined|NaN|\[object Object\]/.test(playbook.content), false, "leaked a bad value");
-    assert.equal(playbook.content.match(/^# /gm).length, 1, "one top-level heading");
+    const prose = playbook.content.replace(/^```[\s\S]*?^```$/gm, "");
+    assert.equal(prose.match(/^# /gm).length, 1, "one top-level heading outside code blocks");
     const known = PLAYBOOKS.map((spec) => spec.title);
     assert.ok(playbook.sections.length >= 8);
     assert.deepEqual(
@@ -237,7 +261,74 @@ test("the paid fix kit carries one growth playbook, and the locked manifest does
   assert.equal(JSON.stringify(manifest).includes("45 milliseconds"), false);
 });
 
-test("every one of the 16 writing and outreach skills has a playbook", () => {
+test("a refresh plan lists the structural gaps and none for a page that already passes", () => {
+  const page = {
+    path: "/blog/best-crm-2023",
+    title: "Best CRM tools in 2023",
+    lead: "Welcome to our guide to picking a CRM for a small team",
+    headings: ["Overview", "Pricing"],
+    wordCount: 900,
+    tableCount: 0
+  };
+  const gaps = refreshGaps(page, 2026);
+  assert.ok(gaps.includes("Title still says 2023"));
+  assert.ok(gaps.includes("Opening paragraph warms up instead of answering"));
+  assert.ok(gaps.some((gap) => gap.startsWith("Vague H2s: Overview")));
+  assert.ok(gaps.includes("No H2 is phrased as a question buyers ask"));
+  assert.ok(gaps.includes("No HTML table to compare options, prices or steps"));
+  const fixed = {
+    ...page,
+    title: "Best CRM tools in 2026",
+    lead: "HubSpot, Pipedrive and Attio cover most small teams for under $50 a seat.",
+    headings: ["Which CRM is cheapest?", "How do they compare?"],
+    tableCount: 1
+  };
+  assert.deepEqual(refreshGaps(fixed, 2026), []);
+});
+
+test("property: the refresh plan flags a title year exactly when the title rule does", () => {
+  forAll((r) => {
+    const title =
+      `${r.pick(["Best", "Top", "Guide to", ""])} ${r.text(1, 3)} ${r.pick(["", r.int(2010, 2030)])}`.trim();
+    const page = { path: "/blog/x", title, lead: "", headings: [], wordCount: 100, tableCount: 0 };
+    const year = r.int(2020, 2030);
+    assert.equal(
+      refreshGaps(page, year).some((gap) => gap.startsWith("Title still says")),
+      Boolean(staleTitleYear(title, year))
+    );
+  });
+});
+
+test("property: scraper protection appears only for data sections the crawl actually found", () => {
+  forAll((r) => {
+    const report = randomReport(r);
+    const playbook = buildGrowthPlaybook(report);
+    if (!playbook) return;
+    const pages = report.pages.map((page) => ({ path: new URL(page.url).pathname }));
+    const sections = dataSections(pages);
+    assert.equal(playbook.sections.includes("Scraper protection that keeps search traffic"), sections.length > 0);
+    for (const prefix of sections)
+      assert.ok(pages.some((page) => page.path.startsWith(`${prefix}/`) || page.path === prefix));
+    assert.deepEqual(dataSections([...pages].reverse()), sections, "order does not matter");
+    assert.ok(!sections.includes("/blog") && !sections.includes("/pricing"));
+  });
+});
+
+test("the site move kit lists crawled URLs and a redirect checker, and opens no URL of its own", () => {
+  const report = {
+    url: "https://a.example/",
+    pages: [
+      { url: "https://a.example/", rendered: { finalUrl: "https://a.example/", title: "Acme" } },
+      { url: "https://a.example/a,b", rendered: { finalUrl: "https://a.example/a,b", title: "Comma" } }
+    ]
+  };
+  const content = buildGrowthPlaybook(report).content;
+  assert.match(content, /old_url,new_url\nhttps:\/\/a\.example\/,\n"https:\/\/a\.example\/a,b",/);
+  assert.match(content, /verify-redirects\.sh/);
+  assert.match(content, /MAX_HOPS/);
+});
+
+test("every writing, outreach and site-change skill has a playbook", () => {
   const covered = new Set(PLAYBOOKS.flatMap((spec) => spec.skills));
   for (const skill of [
     "intro",
@@ -255,7 +346,11 @@ test("every one of the 16 writing and outreach skills has a playbook", () => {
     "reddit-serp",
     "linkdr",
     "directory-submissions",
-    "awesome-tools"
+    "awesome-tools",
+    "blog-refresher",
+    "seo-title-optimization",
+    "domain-migration",
+    "block-ai-scrapers"
   ]) {
     assert.ok(covered.has(skill), skill);
   }
