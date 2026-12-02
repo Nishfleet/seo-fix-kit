@@ -73,11 +73,25 @@ function createServer(request, env, ctx) {
         "Start a multi-page audit of a site you verified in your SEO Fix Kit account. Needs an API key. Returns an audit_id; poll get_audit until status is complete, then read get_audit_issues or get_audit_report.",
       inputSchema: z.object({
         url: z.string().describe("Site URL to audit, like https://example.com/"),
-        max_pages: z.number().int().min(1).optional().describe("Most pages to crawl; your plan's limit applies")
+        max_pages: z.number().int().min(1).optional().describe("Most pages to crawl; your plan's limit applies"),
+        extraction_rules: z
+          .array(z.string())
+          .max(10)
+          .optional()
+          .describe(
+            'Custom extraction rules, one per item, like "Price | .price", "Canonical | link[rel=canonical] @href" or "GA ID | /G-[A-Z0-9]+/". Results appear in the report\'s custom_extraction.'
+          )
       })
     },
-    ({ url, max_pages }) =>
-      call("/v1/audits", apiCreateAudit, { method: "POST", body: { url, ...(max_pages ? { max_pages } : {}) } })
+    ({ url, max_pages, extraction_rules }) =>
+      call("/v1/audits", apiCreateAudit, {
+        method: "POST",
+        body: {
+          url,
+          ...(max_pages ? { max_pages } : {}),
+          ...(extraction_rules?.length ? { extraction_rules } : {})
+        }
+      })
   );
 
   server.registerTool(

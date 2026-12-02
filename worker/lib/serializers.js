@@ -85,6 +85,7 @@ function apiAuditResponse(row = {}) {
     local_seo_input: localSeoInputSummary(parseJson(row.local_seo_input_json, { enabled: false })),
     keyword_rows_input: keywordRowsSummary(parseJson(row.keyword_rows_json, [])),
     rendered_crawl_target: renderedCrawlTargetSummary(row.rendered_crawl_target || 0),
+    extraction_rules: parseJson(row.extraction_rules_json, []),
     max_pages: Number(row.max_pages || 10),
     crawl_depth: crawlDepthSummary(row.max_pages || 10),
     report_id: reportId,

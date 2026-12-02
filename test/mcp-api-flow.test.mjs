@@ -250,11 +250,36 @@ test("MCP start_audit queues an audit of a verified site", async () => {
     updated_at: now,
     verified_at: now
   });
-  const result = await tool(world, "start_audit", { url: "https://shop.example.com/", max_pages: 5 }, { bearer });
+  const bad = await tool(
+    world,
+    "start_audit",
+    { url: "https://shop.example.com/", extraction_rules: ["/(/"] },
+    { bearer }
+  );
+  assert.equal(bad.isError, true);
+  assert.match(bad.payload.error, /not a valid regex/);
+  assert.equal(world.queued.length, 0);
+
+  const result = await tool(
+    world,
+    "start_audit",
+    {
+      url: "https://shop.example.com/",
+      max_pages: 5,
+      extraction_rules: ["Price | .price", "Canonical | link[rel=canonical] @href"]
+    },
+    { bearer }
+  );
   assert.equal(result.isError, false, JSON.stringify(result.payload));
   assert.equal(result.payload.audit.status, "queued");
   assert.equal(result.payload.audit.max_pages, 5);
+  assert.deepEqual(
+    result.payload.audit.extraction_rules.map((rule) => rule.name),
+    ["Price", "Canonical"]
+  );
   assert.equal(world.queued.length, 1);
+  const [job] = world.db.rows("SELECT extraction_rules_json FROM audit_jobs");
+  assert.equal(JSON.parse(job.extraction_rules_json)[1].attribute, "href");
 });
 
 test("the page check refuses private addresses with or without a key", async () => {

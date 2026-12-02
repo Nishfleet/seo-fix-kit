@@ -6,6 +6,7 @@ import {
   publicAuditUrlStatus
 } from "../../shared/audit-engine.js";
 import { parseBacklinkRows } from "../../shared/backlink-audit.js";
+import { parseExtractionRules } from "../../shared/custom-extraction.js";
 import { parseKeywordRows } from "../../shared/keyword-rank-audit.js";
 import { parseLocalSeoInput } from "../../shared/local-seo-audit.js";
 import { deriveRepairQueueItems, apiRepairQueueSummary } from "../../shared/repair-queue.js";
@@ -501,6 +502,11 @@ async function apiCreateAudit(request, env, ctx) {
     return jsonNoStore({ error: keywordInput.error }, 400);
   }
   const keywordRows = keywordInput.rows;
+  const extractionInput = parseExtractionRules(body.extraction_rules ?? body.extractionRules ?? []);
+  if (!extractionInput.ok) {
+    return jsonNoStore({ error: extractionInput.error }, 400);
+  }
+  const extractionRules = extractionInput.rules;
   const renderedCrawlTarget = normalizeRenderedCrawlTarget(
     body.rendered_crawl_target || body.renderedCrawlTarget || body.crawlScaleTarget || 0
   );
@@ -515,7 +521,8 @@ async function apiCreateAudit(request, env, ctx) {
     localSeo,
     keywordRows,
     renderedCrawlTarget,
-    maxPages
+    maxPages,
+    extractionRules
   );
   if (existingJob) {
     return jsonNoStore(
@@ -550,7 +557,8 @@ async function apiCreateAudit(request, env, ctx) {
     backlinkRows,
     localSeo,
     keywordRows,
-    renderedCrawlTarget
+    renderedCrawlTarget,
+    extractionRules
   });
   await enqueueAuditJob(env, ctx, job.id, new URL(request.url).origin);
   return jsonNoStore(
