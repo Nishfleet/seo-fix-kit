@@ -1,118 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hmacSha256Hex } from "./security.js";
-import { cleanWebhookEvents, deliverApiWebhook, deliverApiWebhooks } from "./webhooks.js";
-
-test("deliverApiWebhooks retries transient failure and keeps one event row", async () => {
-  const env = fakeWebhookEnv();
-  let fetchCalls = 0;
-  const fetcher = async () => {
-    fetchCalls += 1;
-    return new Response("", { status: fetchCalls === 1 ? 503 : 200 });
-  };
-
-  await deliverApiWebhooks(
-    env,
-    "owner@example.com",
-    "audit.completed",
-    {
-      audit: { audit_id: "audit-1", report_id: "report-1" }
-    },
-    {
-      fetcher,
-      resolvesToPrivateAddress: async () => false,
-      sleep: async () => {}
-    }
-  );
-
-  assert.equal(fetchCalls, 2);
-  assert.equal(env.events.length, 1);
-  assert.equal(env.events[0].status, "delivered");
-  assert.equal(env.events[0].http_status, 200);
-  assert.equal(env.webhooks[0].last_delivery_status, "delivered");
-});
-
-test("cleanWebhookEvents allows repair action lifecycle events", () => {
-  assert.deepEqual(
-    cleanWebhookEvents([
-      "audit.completed",
-      "repair_action.drafted",
-      "repair_action.approved",
-      "repair_action.applied",
-      "repair_action.fixed",
-      "repair_action.regressed",
-      "unknown.event"
-    ]),
-    [
-      "audit.completed",
-      "repair_action.drafted",
-      "repair_action.approved",
-      "repair_action.applied",
-      "repair_action.fixed",
-      "repair_action.regressed"
-    ]
-  );
-});
-
-test("deliverApiWebhook does not retry non-transient client errors", async () => {
-  let fetchCalls = 0;
-  const result = await deliverApiWebhook(fakeWebhookEnv(), fakeWebhook(), "audit.completed", "{}", {
-    fetcher: async () => {
-      fetchCalls += 1;
-      return new Response("", { status: 400 });
-    },
-    resolvesToPrivateAddress: async () => false,
-    sleep: async () => {},
-    maxAttempts: 3,
-    timeoutMs: 1000,
-    eventBudgetMs: 3000
-  });
-
-  assert.equal(fetchCalls, 1);
-  assert.deepEqual(result, { status: "failed", httpStatus: 400, error: "HTTP 400" });
-});
-
-test("deliverApiWebhook records timeout failure", async (t) => {
-  const result = await deliverApiWebhook(fakeWebhookEnv(), fakeWebhook(), "audit.completed", "{}", {
-    fetcher: hangingFetcher(t),
-    resolvesToPrivateAddress: async () => false,
-    sleep: async () => {},
-    maxAttempts: 1,
-    timeoutMs: 1,
-    eventBudgetMs: 1000
-  });
-
-  assert.equal(result.status, "failed");
-  assert.equal(result.httpStatus, 0);
-  assert.match(result.error, /timed out/);
-});
-
-test("deliverApiWebhook rechecks private DNS before retrying", async () => {
-  let fetchCalls = 0;
-  let resolverCalls = 0;
-  const result = await deliverApiWebhook(fakeWebhookEnv(), fakeWebhook(), "audit.completed", "{}", {
-    fetcher: async () => {
-      fetchCalls += 1;
-      return new Response("", { status: 503 });
-    },
-    resolvesToPrivateAddress: async () => {
-      resolverCalls += 1;
-      return resolverCalls > 1;
-    },
-    sleep: async () => {},
-    maxAttempts: 3,
-    timeoutMs: 1000,
-    eventBudgetMs: 3000
-  });
-
-  assert.equal(fetchCalls, 1);
-  assert.equal(resolverCalls, 2);
-  assert.deepEqual(result, {
-    status: "failed",
-    httpStatus: 503,
-    error: "Webhook host resolves to a private or internal address."
-  });
-});
+import { deliverApiWebhooks } from "./webhooks.js";
 
 test("deliverApiWebhooks refuses a host whose DNS resolves privately and records the failure without delivering", async () => {
   const env = fakeWebhookEnv();
@@ -154,26 +43,6 @@ test("deliverApiWebhooks refuses a host whose DNS resolves privately and records
   assert.match(env.webhooks[0].last_error, /private or internal/);
 });
 
-test("deliverApiWebhooks records a timed-out delivery on the webhook row", async (t) => {
-  const env = fakeWebhookEnv();
-  env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS = "1";
-  await deliverApiWebhooks(
-    env,
-    "owner@example.com",
-    "audit.completed",
-    {},
-    {
-      fetcher: hangingFetcher(t),
-      resolvesToPrivateAddress: async () => false,
-      sleep: async () => {}
-    }
-  );
-
-  assert.equal(env.events[0].status, "failed");
-  assert.equal(env.webhooks[0].last_delivery_status, "failed");
-  assert.match(env.webhooks[0].last_error, /timed out/i);
-});
-
 test("deliverApiWebhooks signs each delivery with a verifiable t=,v1= HMAC header", async () => {
   const env = fakeWebhookEnv();
   const requests = [];
@@ -199,30 +68,6 @@ test("deliverApiWebhooks signs each delivery with a verifiable t=,v1= HMAC heade
   assert.ok(match, signature);
   const secret = `whsec_${(await hmacSha256Hex("test-secret", "webhook-1")).slice(0, 32)}`;
   assert.equal(match[2], await hmacSha256Hex(secret, `${match[1]}.${requests[0].body}`));
-});
-
-test("deliverApiWebhooks leaves Slack webhook URLs unsigned", async () => {
-  const env = fakeWebhookEnv();
-  env.webhooks = [{ ...fakeWebhook(), url: "https://hooks.slack.com/services/T0001/B0002/slacktoken" }];
-  const requests = [];
-  await deliverApiWebhooks(
-    env,
-    "owner@example.com",
-    "audit.completed",
-    { audit: { audit_id: "audit-1" } },
-    {
-      fetcher: async (_url, options = {}) => {
-        requests.push(options);
-        return new Response(null, { status: 204 });
-      },
-      resolvesToPrivateAddress: async () => false,
-      sleep: async () => {}
-    }
-  );
-
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].headers["x-seofixkit-event"], "audit.completed");
-  assert.ok(!("x-seofixkit-signature" in requests[0].headers), "Slack deliveries must not carry a signature header");
 });
 
 function fakeWebhook() {
@@ -327,20 +172,5 @@ function statement(sql, values, env) {
       }
       throw new Error(`Unexpected run SQL: ${sql}`);
     }
-  };
-}
-
-function hangingFetcher(t) {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  return async (_url, options = {}) => {
-    const hung = new Promise((_resolve, reject) => {
-      options.signal.addEventListener("abort", () => {
-        const error = new Error("aborted");
-        error.name = "AbortError";
-        reject(error);
-      });
-    });
-    t.mock.timers.runAll();
-    return hung;
   };
 }

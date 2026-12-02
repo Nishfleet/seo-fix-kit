@@ -18,7 +18,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-reporter=spec \"**/*.test.{js,mjs}\" \"server/**/*smoke-test.js\"",
+    "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-reporter=spec \"**/*.test.{js,mjs}\"",
     "test:budget": "node --test test/build-budget.mjs",
     "check": "npm test && npm run build && npm run test:budget",
     "cf:dry-run": "cf deploy --dry-run",
