@@ -246,6 +246,7 @@ export function createAuditEngine({
       }),
       buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
         allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
+        source: options.backlinkSource,
         fetcher: fetchImpl,
         privateAddressResolver: privateDnsGuard
       }),

@@ -225,6 +225,12 @@ function seedEverything(world) {
     created_at: NOW,
     updated_at: NOW
   });
+  db.insert("bing_webmaster_connections", {
+    owner_email: e,
+    api_key_enc: "v1.sealed.key",
+    created_at: NOW,
+    updated_at: NOW
+  });
   db.insert("google_site_links", {
     owner_email: e,
     target_host: host,

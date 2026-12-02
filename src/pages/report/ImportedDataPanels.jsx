@@ -76,23 +76,30 @@ export function BacklinkAuditPanel({ audit }) {
   const rows = audit.rows || [];
   const repairs = audit.repairOpportunities || [];
   const highestPriority = repairs[0];
+  const fromBing = audit.source === "bing-webmaster";
 
   return (
     <section className="backlink-audit-panel">
       <div className="section-heading">
-        <p className="beta-eyebrow">Backlinks you imported</p>
+        <p className="beta-eyebrow">
+          {fromBing ? "Backlinks from your Bing Webmaster Tools" : "Backlinks you imported"}
+        </p>
         <h2>
           {summary.repairOpportunityCount
             ? `${summary.repairOpportunityCount} backlink ${summary.repairOpportunityCount === 1 ? "problem" : "problems"} to fix`
-            : "No problems with your imported backlinks"}
+            : fromBing
+              ? "No problems with your backlinks"
+              : "No problems with your imported backlinks"}
         </h2>
         <p>
-          We load each linking page you imported and check the link is still there. We don’t find new backlinks for you.
+          {fromBing
+            ? "We pulled the links Bing has found to your most-linked pages, loaded each linking page and checked the link is still there."
+            : "We load each linking page you imported and check the link is still there. We don’t find new backlinks for you."}
         </p>
       </div>
 
       <div className="backlink-metrics" aria-label="Backlink audit summary">
-        <Metric label="Imported" value={summary.imported || rows.length} />
+        <Metric label={fromBing ? "From Bing" : "Imported"} value={summary.imported || rows.length} />
         <Metric label="Live" value={summary.live || 0} />
         <Metric label="Lost" value={summary.lost || 0} />
         <Metric label="Risky" value={summary.toxicRisk || 0} />

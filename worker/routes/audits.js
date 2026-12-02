@@ -39,6 +39,7 @@ import {
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
+import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
 import { keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 
@@ -875,7 +876,11 @@ async function processAuditJob(env, jobId, context = {}) {
       throw new Error("This URL points at a private or internal address and cannot be audited.");
     }
     const importedKeywordRows = parseJson(row.keyword_rows_json, []);
-    const searchData = await searchDataForAudit(env, row);
+    const importedBacklinkRows = parseJson(row.backlink_rows_json, []);
+    const [searchData, bingBacklinks] = await Promise.all([
+      searchDataForAudit(env, row),
+      importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row)
+    ]);
     const keywordVolumes = await keywordVolumesForAudit(env, row, {
       keywordRows: importedKeywordRows,
       searchConsoleRows: searchData.keywordRows
@@ -884,7 +889,9 @@ async function processAuditJob(env, jobId, context = {}) {
       maxPages: clampPageLimit(row.max_pages || 10),
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls: parseJson(row.competitor_urls_json, []),
-      backlinkRows: parseJson(row.backlink_rows_json, []),
+      backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
+      backlinkSource:
+        importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
       localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
       keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
       searchPerformance: searchData.searchPerformance,
@@ -893,7 +900,11 @@ async function processAuditJob(env, jobId, context = {}) {
       keywordVolumes,
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
-    const dataWarnings = [...searchData.warnings, ...(keywordVolumes?.warnings || [])];
+    const dataWarnings = [
+      ...searchData.warnings,
+      ...(bingBacklinks?.warnings || []),
+      ...(keywordVolumes?.warnings || [])
+    ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
       .bind(jobId)
