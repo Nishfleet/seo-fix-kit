@@ -70,6 +70,10 @@ curl https://seofixkit.com/v1/audits/$AUDIT_ID -H "Authorization: Bearer $SEOFIX
 curl https://seofixkit.com/v1/audits/$AUDIT_ID/issues -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
 ```
 
+Add `"extraction_rules": ["Price | .price", "GA ID | /G-[A-Z0-9]+/"]` to pull your own
+fields from every page (CSS selector, optional `@attribute`, or `/regex/`); results come
+back in the report's `custom_extraction`. `start_audit` takes the same list.
+
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of
 endpoints is returned by `GET /api/developer`.
