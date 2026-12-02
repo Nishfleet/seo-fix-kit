@@ -77,7 +77,7 @@ In priority order. None of these is built as of 2026-12-01.
    (`OAI-SearchBot`, `ChatGPT-User`, `Claude-SearchBot`, `Claude-User`,
    `PerplexityBot`) versus training-only crawlers (`GPTBot`, `ClaudeBot`,
    `Google-Extended`).
-6. An MCP server exposing the audit (Juma, Ahrefs).
+6. An MCP server exposing the audit (Juma, Ahrefs). Shipped December 2026 at `/mcp`.
 7. Signed-in app polish on the v2 design tokens (dashboard, report, billing,
    emails, empty and error states) and a performance budget in CI. This was batch 2
    of the October 2026 design benchmark; batch 1 shipped.
