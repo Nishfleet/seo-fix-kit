@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
+import { attachLiveTables, createTestD1 } from "../../test/support/d1.mjs";
 import {
   getBillingSummary,
   fixRequestNotificationRecipients,
@@ -539,8 +540,8 @@ test("Dodo payment from an older matching checkout is recorded for follow-up", a
       status: "approved"
     }),
     product_id: "pdt_fix_pack",
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
   });
@@ -620,8 +621,8 @@ test("Dodo payment with matching checkout session but wrong repair target is rej
       status: "approved"
     }),
     product_id: "pdt_fix_pack",
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
@@ -651,7 +652,7 @@ test("Dodo payment with matching checkout session but wrong repair target is rej
   assert.equal(result.status, "ignored");
   assert.equal(result.reason, "repair_target_mismatch");
   assert.equal(env.fixRequests[0].status, "checkout_created");
-  assert.equal(env.fixRequests[0].payment_id, "");
+  assert.equal(env.fixRequests[0].payment_id, null);
   const rejectedEvent = env.events.find((event) => event.event === "payment_identity_rejected");
   assert.ok(rejectedEvent);
   assert.equal(rejectedEvent.reason, "repair_target_mismatch");
@@ -679,8 +680,8 @@ test("Dodo payment still validates customer email when checkout repair target ma
       status: "approved"
     }),
     product_id: "pdt_fix_pack",
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
@@ -712,7 +713,7 @@ test("Dodo payment still validates customer email when checkout repair target ma
   assert.equal(result.adminAlert.reason, "customer_email_mismatch");
   assert.equal(result.reason, "customer_email_mismatch");
   assert.equal(env.fixRequests[0].status, "checkout_created");
-  assert.equal(env.fixRequests[0].payment_id, "");
+  assert.equal(env.fixRequests[0].payment_id, null);
   const rejectedEvent = env.events.find((event) => event.event === "payment_identity_rejected");
   assert.ok(rejectedEvent);
   assert.equal(rejectedEvent.reason, "customer_email_mismatch");
@@ -741,8 +742,8 @@ test("Dodo payment for a checkout target missing after checkout is recorded for 
       status: "approved"
     }),
     product_id: "pdt_fix_pack",
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
@@ -802,8 +803,8 @@ test("Dodo payment is recorded when repair queue lookup is unavailable after che
       status: "approved"
     }),
     product_id: "pdt_fix_pack",
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
@@ -864,8 +865,8 @@ test("Dodo payment for a checkout target closed after checkout is recorded for f
       status: "approved"
     }),
     product_id: "pdt_fix_pack",
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
@@ -926,8 +927,8 @@ test("Dodo payment success event preserves selected repair metadata", async () =
       issueId: "issue-1",
       status: "approved"
     }),
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
@@ -990,7 +991,7 @@ test("Dodo webhook drill marker cannot pay a non-test Fix Pack request", async (
   assert.equal(result.status, "ignored");
   assert.equal(result.reason, "webhook_drill_requires_test_request");
   assert.equal(env.fixRequests[0].status, "checkout_created");
-  assert.equal(env.fixRequests[0].payment_id, "");
+  assert.equal(env.fixRequests[0].payment_id, null);
   const rejectedEvent = env.events.find((event) => event.event === "payment_identity_rejected");
   assert.ok(rejectedEvent);
   assert.equal(rejectedEvent.reason, "webhook_drill_requires_test_request");
@@ -1663,7 +1664,7 @@ test("Dodo payment webhook rejects stale Fix Pack payment after Repair Sprint ch
 
   assert.equal(result.ok, false);
   assert.equal(result.reason, "checkout_product_mismatch");
-  assert.equal(env.fixRequests[0].payment_id, "");
+  assert.equal(env.fixRequests[0].payment_id, null);
   const rejectedEvent = env.events.find((event) => event.event === "payment_identity_rejected");
   assert.equal(rejectedEvent.reason, "checkout_product_mismatch");
 });
@@ -1707,7 +1708,7 @@ test("signed payment webhook records an unattributable product mismatch as a web
   assert.equal(body.received, true);
   assert.equal(body.ignored, true);
   assert.equal(body.reason, "checkout_product_mismatch");
-  assert.equal(env.fixRequests[0].payment_id, "");
+  assert.equal(env.fixRequests[0].payment_id, null);
   assert.equal(env.dodoWebhookEvents.at(-1).status, "error");
   assert.match(env.dodoWebhookEvents.at(-1).error, /checkout_product_mismatch/);
 });
@@ -1753,7 +1754,7 @@ test("Dodo payment webhook rejects a Repair Sprint payment with no stored checko
   assert.equal(result.ok, false);
   assert.equal(result.reason, "repair_sprint_checkout_target_missing");
   assert.equal(result.status, "error");
-  assert.equal(env.fixRequests[0].payment_id, "");
+  assert.equal(env.fixRequests[0].payment_id, null);
   assert.equal(env.fixRequests[0].status, "checkout_created");
 });
 
@@ -1957,7 +1958,7 @@ test("Dodo payment webhook rejects Repair Sprint when approved proposals no long
 
   assert.equal(result.ok, false);
   assert.equal(result.reason, "repair_sprint_approval_missing");
-  assert.equal(env.fixRequests[0].payment_id, "");
+  assert.equal(env.fixRequests[0].payment_id, null);
   const rejectedEvent = env.events.find((event) => event.event === "payment_identity_rejected");
   assert.equal(rejectedEvent.reason, "repair_sprint_approval_missing");
 });
@@ -2517,6 +2518,7 @@ test("billing summary uses customer-safe payment history references", async () =
   env.fixRequests.push(
     checkoutFixRequest(env, {
       id: "fix-request-payment",
+      report_id: "report-payment",
       status: "paid",
       payment_id: "payment-secret",
       paid_at: "2026-06-20T00:00:00.000Z"
@@ -2525,6 +2527,7 @@ test("billing summary uses customer-safe payment history references", async () =
   env.fixRequests.push(
     checkoutFixRequest(env, {
       id: "fix-request-refund",
+      report_id: "report-refund",
       status: "refunded",
       payment_id: "payment-refund-secret",
       refund_id: "refund-secret",
@@ -2535,6 +2538,7 @@ test("billing summary uses customer-safe payment history references", async () =
   env.fixRequests.push(
     checkoutFixRequest(env, {
       id: "fix-request-dispute",
+      report_id: "report-dispute",
       status: "disputed",
       payment_id: "payment-dispute-secret",
       dispute_event: "chargeback",
@@ -2545,6 +2549,7 @@ test("billing summary uses customer-safe payment history references", async () =
   env.fixRequests.push(
     checkoutFixRequest(env, {
       id: "fix-request-failed",
+      report_id: "report-failed",
       status: "payment_failed",
       checkout_session_id: "checkout-failed-secret"
     })
@@ -2589,7 +2594,7 @@ test("signed payment.failed marks an unpaid Fix Pack payment_failed and grants n
   assert.equal(fixRequest.status, "payment_failed");
   assert.equal(fixRequest.payment_id, "payment-failed-1");
   assert.equal(fixRequest.checkout_session_id, "dodo-session-1");
-  assert.equal(fixRequest.paid_at, "");
+  assert.equal(fixRequest.paid_at, null);
 
   const failureEvent = env.events.find((event) => event.event === "payment_failed");
   assert.ok(failureEvent);
@@ -2874,8 +2879,8 @@ test("signed refund and dispute webhooks with mismatched payment identity mutate
     const fixRequest = env.fixRequests[0];
     assert.equal(fixRequest.status, "paid", eventType);
     assert.equal(fixRequest.payment_id, "payment-paid", eventType);
-    assert.equal(fixRequest.refund_id, undefined, eventType);
-    assert.equal(fixRequest.dispute_event, undefined, eventType);
+    assert.equal(fixRequest.refund_id, null, eventType);
+    assert.equal(fixRequest.dispute_event, null, eventType);
     const rejectedEvent = env.events.find((event) => event.event === "payment_identity_rejected");
     assert.equal(rejectedEvent.reason, "payment_id_mismatch", eventType);
     assert.equal(env.dodoWebhookEvents.at(-1).status, "error", eventType);
@@ -3130,7 +3135,9 @@ async function fakeBillingEnv() {
     ],
     repairPlan: []
   };
+  const db = createTestD1();
   const env = {
+    WAITLIST_DB: db,
     sessionToken,
     reportId,
     DODO_SEOFIXKIT_API_KEY: "dodo-key",
@@ -3140,118 +3147,146 @@ async function fakeBillingEnv() {
     DODO_SEOFIXKIT_CHECKOUT_HOST_ALLOWLIST: "checkout.example.com",
     DODO_SEOFIXKIT_BRAND_ID: "brand-1",
     DODO_SEOFIXKIT_ENVIRONMENT: "test",
-    DODO_SEOFIXKIT_WEBHOOK_SECRET: "whsec_test",
-    sessions: [
-      {
-        token_hash: tokenHash,
-        owner_email: "owner@example.com",
-        invite_id: null,
-        access_mode: "founder-override",
-        expires_at: new Date(Date.now() + 60_000).toISOString(),
-        revoked_at: null
-      }
-    ],
-    reports: [
-      {
-        id: reportId,
-        url: "https://example.com/",
-        target_host: "example.com",
-        owner_email: "owner@example.com",
-        owner_invite_id: null,
-        score: 81,
-        summary_json: JSON.stringify(report.summary),
-        report_json: JSON.stringify(report),
-        expires_at: new Date(Date.now() + 60_000).toISOString()
-      }
-    ],
-    queueItems: [
-      {
-        id: "queue-1",
-        report_id: reportId,
-        owner_email: "owner@example.com",
-        issue_id: "issue-1",
-        title: "Missing title",
-        severity: "critical",
-        page_url: "https://example.com/",
-        page_label: "home",
-        proof: "Rendered title is missing.",
-        fix: "Add a descriptive title.",
-        snippet: "",
-        acceptance: "Rendered title exists.",
-        confidence: "verified",
-        source: "rendered",
-        source_kind: "finding",
-        estimated_effort: "",
-        work_type: "",
-        action_mode: "cms_draft",
-        status: "approved",
-        rerun_status: "not_run",
-        last_rerun_report_id: "",
-        created_at: now,
-        updated_at: now,
-        updated_by_email: "owner@example.com"
-      }
-    ],
-    actions: [
-      {
-        id: "action-1",
-        report_id: reportId,
-        owner_email: "owner@example.com",
-        queue_item_id: "queue-1",
-        issue_id: "issue-1",
-        action_mode: "cms_draft",
-        action_type: "metadata_copy",
-        approval_state: "approved",
-        execution_state: "not_started",
-        rerun_state: "not_run",
-        source_proof: "Rendered title is missing.",
-        proposed_change: "Private draft title copy",
-        acceptance: "Rendered title exists.",
-        rerun_report_id: "",
-        created_at: now,
-        updated_at: now,
-        approved_at: now,
-        applied_at: "",
-        updated_by_email: "owner@example.com"
-      }
-    ],
-    siteClaims: [
-      {
-        id: "site-claim-1",
-        owner_email: "owner@example.com",
-        host: "example.com",
-        status: "verified",
-        revoked_at: null,
-        updated_at: now
-      }
-    ],
-    auditSchedules: [
-      {
-        id: "schedule-1",
-        owner_email: "owner@example.com",
-        target_url: "https://example.com/",
-        target_host: "example.com",
-        status: "active",
-        interval_days: 7,
-        max_pages: 10,
-        updated_at: now
-      }
-    ],
-    fixRequests: [],
-    repairProposals: [],
-    entitlements: [],
-    entitlementEvents: [],
-    dodoWebhookEvents: [],
-    events: []
+    DODO_SEOFIXKIT_WEBHOOK_SECRET: "whsec_test"
   };
-  env.WAITLIST_DB = {
-    prepare(sql) {
-      return {
-        bind(...values) {
-          return statement(sql, values, env);
-        }
-      };
+  attachLiveTables(env, db, {
+    sessions: "beta_sessions",
+    reports: "audit_reports",
+    queueItems: "repair_queue_items",
+    actions: "repair_agent_actions",
+    siteClaims: "site_claims",
+    auditSchedules: "audit_schedules",
+    fixRequests: "fix_requests",
+    repairProposals: "repair_proposals",
+    proposalEvents: "repair_proposal_events",
+    entitlements: "offer_entitlements",
+    entitlementEvents: "offer_entitlement_events",
+    dodoWebhookEvents: "dodo_webhook_events",
+    payments: "fix_request_payments",
+    monitoringCheckouts: "monitoring_checkout_sessions",
+    events: "fix_request_events"
+  });
+  env.sessions = [
+    {
+      token_hash: tokenHash,
+      owner_email: "owner@example.com",
+      invite_id: null,
+      access_mode: "founder-override",
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      revoked_at: null
     }
+  ];
+  env.reports = [
+    {
+      id: reportId,
+      url: "https://example.com/",
+      target_host: "example.com",
+      owner_email: "owner@example.com",
+      owner_invite_id: null,
+      score: 81,
+      summary_json: JSON.stringify(report.summary),
+      report_json: JSON.stringify(report),
+      expires_at: new Date(Date.now() + 60_000).toISOString()
+    }
+  ];
+  env.queueItems = [
+    {
+      id: "queue-1",
+      report_id: reportId,
+      owner_email: "owner@example.com",
+      issue_id: "issue-1",
+      title: "Missing title",
+      severity: "critical",
+      page_url: "https://example.com/",
+      page_label: "home",
+      proof: "Rendered title is missing.",
+      fix: "Add a descriptive title.",
+      snippet: "",
+      acceptance: "Rendered title exists.",
+      confidence: "verified",
+      source: "rendered",
+      source_kind: "finding",
+      estimated_effort: "",
+      work_type: "",
+      action_mode: "cms_draft",
+      status: "approved",
+      rerun_status: "not_run",
+      last_rerun_report_id: "",
+      created_at: now,
+      updated_at: now,
+      updated_by_email: "owner@example.com"
+    }
+  ];
+  env.actions = [
+    {
+      id: "action-1",
+      report_id: reportId,
+      owner_email: "owner@example.com",
+      queue_item_id: "queue-1",
+      issue_id: "issue-1",
+      action_mode: "cms_draft",
+      action_type: "metadata_copy",
+      approval_state: "approved",
+      execution_state: "not_started",
+      rerun_state: "not_run",
+      source_proof: "Rendered title is missing.",
+      proposed_change: "Private draft title copy",
+      acceptance: "Rendered title exists.",
+      rerun_report_id: "",
+      created_at: now,
+      updated_at: now,
+      approved_at: now,
+      applied_at: "",
+      updated_by_email: "owner@example.com"
+    }
+  ];
+  env.siteClaims = [
+    {
+      id: "site-claim-1",
+      owner_email: "owner@example.com",
+      host: "example.com",
+      status: "verified",
+      revoked_at: null,
+      updated_at: now
+    }
+  ];
+  env.auditSchedules = [
+    {
+      id: "schedule-1",
+      owner_email: "owner@example.com",
+      target_url: "https://example.com/",
+      target_host: "example.com",
+      status: "active",
+      interval_days: 7,
+      max_pages: 10,
+      updated_at: now
+    }
+  ];
+  const dropOnSet = (flag, tables) =>
+    Object.defineProperty(env, flag, {
+      set: (missing) => {
+        if (!missing) return;
+        db.sqlite.exec("PRAGMA foreign_keys = OFF");
+        for (const table of tables) db.sqlite.exec(`DROP TABLE IF EXISTS ${table}`);
+      }
+    });
+  dropOnSet("repairTablesMissing", ["repair_agent_actions", "repair_queue_items"]);
+  dropOnSet("repairProposalsMissing", ["repair_proposal_events", "repair_proposals"]);
+  dropOnSet("missingEntitlementEventsSchema", ["offer_entitlement_events"]);
+  dropOnSet("missingEntitlementSchema", ["offer_entitlement_events", "offer_entitlements"]);
+  Object.defineProperty(env, "missingCheckoutRepairColumn", {
+    set: () => {
+      db.sqlite.exec("ALTER TABLE fix_requests DROP COLUMN checkout_repair_json");
+    }
+  });
+  env.proposalAttachWrites = 0;
+  db.beforeStatement = (sql) => {
+    if (
+      sql.includes("UPDATE repair_proposals") &&
+      sql.includes("SET fix_request_id") &&
+      !sql.includes("COALESCE(fix_request_id, '') = ''")
+    )
+      env.proposalAttachWrites += 1;
   };
   return env;
 }
@@ -3277,8 +3312,8 @@ function checkoutFixRequest(env, overrides = {}) {
       status: "approved"
     }),
     product_id: "pdt_fix_pack",
-    payment_id: "",
-    paid_at: "",
+    payment_id: null,
+    paid_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     ...overrides
@@ -3397,690 +3432,6 @@ function dodoWebhookSecretBytes(secret) {
   } catch {
     return Buffer.from(secret);
   }
-}
-
-function statement(sql, values, env) {
-  return {
-    first: async () => first(sql, values, env),
-    all: async () => all(sql, values, env),
-    run: async () => run(sql, values, env)
-  };
-}
-
-function snapshot(row) {
-  return row ? { ...row } : row;
-}
-
-function first(sql, values, env) {
-  if (sql.includes("FROM beta_sessions")) {
-    return snapshot(env.sessions.find((row) => row.token_hash === values[0])) || null;
-  }
-  if (sql.includes("SELECT checkout_repair_json")) {
-    if (env.missingCheckoutRepairColumn) throw new Error("no such column: checkout_repair_json");
-    return env.fixRequests[0] ? { checkout_repair_json: env.fixRequests[0].checkout_repair_json || "" } : null;
-  }
-  if (sql.includes("FROM fix_request_payments")) {
-    env.payments = env.payments || [];
-    const [paymentId, fixRequestId] = values;
-    return (
-      snapshot(
-        env.payments.find(
-          (row) => row.payment_id === paymentId && (!fixRequestId || row.fix_request_id === fixRequestId)
-        )
-      ) || null
-    );
-  }
-  if (sql.includes("FROM monitoring_checkout_sessions")) {
-    env.monitoringCheckouts = env.monitoringCheckouts || [];
-    return snapshot(env.monitoringCheckouts.find((row) => row.owner_email === values[0])) || null;
-  }
-  if (sql.includes("FROM dodo_webhook_events")) {
-    return snapshot(env.dodoWebhookEvents.find((row) => row.webhook_id === values[0])) || null;
-  }
-  if (sql.includes("FROM fix_requests") && sql.includes("WHERE id = ?")) {
-    return snapshot(env.fixRequests.find((row) => row.id === values[0])) || null;
-  }
-  if (sql.includes("FROM fix_requests") && sql.includes("WHERE checkout_session_id = ?")) {
-    return snapshot(env.fixRequests.find((row) => row.checkout_session_id === values[0])) || null;
-  }
-  if (sql.includes("FROM fix_requests") && sql.includes("WHERE payment_id = ?")) {
-    return snapshot(env.fixRequests.find((row) => row.payment_id === values[0])) || null;
-  }
-  if (sql.includes("SELECT COUNT(*) AS count") && sql.includes("FROM audit_schedules")) {
-    const [ownerEmail] = values;
-    return {
-      count: env.auditSchedules.filter((row) => row.owner_email === ownerEmail && row.status === "active").length
-    };
-  }
-  if (sql.includes("FROM offer_entitlements") && sql.includes("provider = 'dodo'")) {
-    if (env.missingEntitlementSchema) throw new Error("no such table: offer_entitlements");
-    const [subscriptionId, offerKey] = values;
-    return (
-      snapshot(
-        env.entitlements.find(
-          (row) => row.provider === "dodo" && row.subscription_id === subscriptionId && row.offer_key === offerKey
-        )
-      ) || null
-    );
-  }
-  if (sql.includes("FROM offer_entitlements") && sql.includes("owner_email = ?")) {
-    if (env.missingEntitlementSchema) throw new Error("no such table: offer_entitlements");
-    const excludesRevoked = sql.includes("AND revoked_at IS NULL");
-    const [ownerEmail, offerKey] = values;
-    return (
-      snapshot(
-        env.entitlements.find(
-          (row) => row.owner_email === ownerEmail && row.offer_key === offerKey && (!excludesRevoked || !row.revoked_at)
-        )
-      ) || null
-    );
-  }
-  if (sql.includes("FROM offer_entitlements")) {
-    if (env.missingEntitlementSchema) throw new Error("no such table: offer_entitlements");
-    return snapshot(env.entitlements[0]) || null;
-  }
-  if (sql.includes("FROM offer_entitlement_events")) {
-    if (env.missingEntitlementEventsSchema) throw new Error("no such table: offer_entitlement_events");
-    return env.entitlementEvents[0] || null;
-  }
-  if (sql.includes("FROM audit_reports")) {
-    return env.reports.find((row) => row.id === values[0]) || null;
-  }
-  if (sql.includes("FROM repair_proposals") && sql.includes("WHERE id = ?")) {
-    if (env.repairProposalsMissing) throw new Error("no such table: repair_proposals");
-    const [proposalId, reportId, ownerEmail] = values;
-    return (
-      env.repairProposals.find(
-        (row) =>
-          row.id === proposalId &&
-          (!reportId || row.report_id === reportId) &&
-          (!ownerEmail || row.owner_email === ownerEmail)
-      ) || null
-    );
-  }
-  if (sql.includes("FROM repair_queue_items")) {
-    if (env.repairTablesMissing) throw new Error("no such table: repair_queue_items");
-    const [id, reportId, ownerEmail] = values;
-    return (
-      snapshot(
-        env.queueItems.find((row) => row.id === id && row.report_id === reportId && row.owner_email === ownerEmail)
-      ) || null
-    );
-  }
-  if (sql.includes("FROM fix_requests")) {
-    const [reportId, ownerEmail] = values;
-    return (
-      snapshot(env.fixRequests.find((row) => row.report_id === reportId && row.owner_email === ownerEmail)) || null
-    );
-  }
-  throw new Error(`Unexpected first SQL: ${sql}`);
-}
-
-function all(sql, values, env) {
-  if (sql.includes("FROM dodo_webhook_events") && sql.includes("status = 'error'")) {
-    const [paymentId, webhookId] = values;
-    return {
-      results: env.dodoWebhookEvents.filter(
-        (row) =>
-          row.payment_id === paymentId &&
-          row.status === "error" &&
-          row.webhook_id !== webhookId &&
-          /^(refund|dispute)\./.test(row.event_type)
-      )
-    };
-  }
-  if (sql.includes("FROM fix_requests") && sql.includes("WHERE owner_email = ?")) {
-    const [ownerEmail] = values;
-    return {
-      results: env.fixRequests
-        .filter((row) => row.owner_email === ownerEmail && Number(row.is_test || 0) === 0)
-        .sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))
-    };
-  }
-  if (sql.includes("FROM repair_proposals") && sql.includes("GROUP BY fix_request_id")) {
-    if (env.repairProposalsMissing) throw new Error("no such table: repair_proposals");
-    const ownerFiltered = sql.includes("owner_email = ?");
-    const ownerEmail = ownerFiltered ? values[values.length - 1] : "";
-    const ids = new Set(ownerFiltered ? values.slice(0, -1) : values);
-    const grouped = new Map();
-    for (const proposal of env.repairProposals.filter(
-      (row) => ids.has(row.fix_request_id) && (!ownerEmail || row.owner_email === ownerEmail)
-    )) {
-      const current = grouped.get(proposal.fix_request_id) || {
-        fix_request_id: proposal.fix_request_id,
-        total: 0,
-        approved: 0,
-        approved_executable: 0,
-        dismissed: 0,
-        executable: 0,
-        delivered: 0
-      };
-      current.total += 1;
-      if (proposal.approval_status === "approved") current.approved += 1;
-      if (proposal.approval_status === "approved" && proposal.execution_mode !== "unsupported") {
-        current.approved_executable += 1;
-      }
-      if (proposal.approval_status === "dismissed") current.dismissed += 1;
-      if (proposal.execution_mode !== "unsupported") current.executable += 1;
-      if (proposal.delivery_status === "delivered") current.delivered += 1;
-      grouped.set(proposal.fix_request_id, current);
-    }
-    return { results: [...grouped.values()] };
-  }
-  if (sql.includes("FROM repair_queue_items")) {
-    if (env.repairTablesMissing) throw new Error("no such table: repair_queue_items");
-    const [reportId, ownerEmail] = values;
-    return { results: env.queueItems.filter((row) => row.report_id === reportId && row.owner_email === ownerEmail) };
-  }
-  if (sql.includes("FROM repair_agent_actions")) {
-    if (env.repairTablesMissing) throw new Error("no such table: repair_agent_actions");
-    const [reportId, ownerEmail] = values;
-    return { results: env.actions.filter((row) => row.report_id === reportId && row.owner_email === ownerEmail) };
-  }
-  if (sql.includes("FROM repair_proposals") && sql.includes("WHERE report_id = ?")) {
-    if (env.repairProposalsMissing) throw new Error("no such table: repair_proposals");
-    const [reportId, ownerEmail] = values;
-    return {
-      results: env.repairProposals.filter((row) => row.report_id === reportId && row.owner_email === ownerEmail)
-    };
-  }
-  if (sql.includes("FROM repair_proposals")) {
-    if (env.repairProposalsMissing) throw new Error("no such table: repair_proposals");
-    const [fixRequestId, reportId, ownerEmail] = values;
-    return {
-      results: env.repairProposals
-        .filter(
-          (row) =>
-            row.fix_request_id === fixRequestId &&
-            (!reportId || row.report_id === reportId) &&
-            (!ownerEmail || row.owner_email === ownerEmail)
-        )
-        .sort(
-          (a, b) =>
-            Number(a.priority || 0) - Number(b.priority || 0) ||
-            String(b.updated_at || "").localeCompare(String(a.updated_at || ""))
-        )
-        .slice(0, 50)
-    };
-  }
-  if (sql.includes("FROM site_claims")) {
-    const [ownerEmail] = values;
-    return {
-      results: env.siteClaims.filter(
-        (row) => row.owner_email === ownerEmail && row.status === "verified" && !row.revoked_at
-      )
-    };
-  }
-  if (sql.includes("FROM audit_schedules")) {
-    const [ownerEmail] = values;
-    return {
-      results: env.auditSchedules.filter((row) => row.owner_email === ownerEmail && row.status === "active")
-    };
-  }
-  if (sql.includes("FROM offer_entitlements")) {
-    if (env.missingEntitlementSchema) throw new Error("no such table: offer_entitlements");
-    const [ownerEmail] = values;
-    return {
-      results: env.entitlements.filter((row) => row.owner_email === ownerEmail && !row.revoked_at)
-    };
-  }
-  throw new Error(`Unexpected all SQL: ${sql}`);
-}
-
-function run(sql, values, env) {
-  if (sql.includes("UPDATE beta_sessions")) return { meta: { changes: 1 } };
-  if (sql.includes("INSERT INTO audit_usage")) {
-    env.usage = env.usage || {};
-    const [bucket, , , limit] = values;
-    if ((env.usage[bucket] || 0) >= limit) return { meta: { changes: 0 } };
-    env.usage[bucket] = (env.usage[bucket] || 0) + 1;
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE fix_requests") && sql.includes("SET checkout_lock_until = ?")) {
-    const row = env.fixRequests.find((item) => item.id === values[1]);
-    if (!row || (row.checkout_lock_until && row.checkout_lock_until > values[2])) return { meta: { changes: 0 } };
-    row.checkout_lock_until = values[0];
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE fix_requests SET checkout_lock_until = NULL")) {
-    const row = env.fixRequests.find((item) => item.id === values[0]);
-    if (row) row.checkout_lock_until = null;
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("INSERT INTO monitoring_checkout_sessions")) {
-    env.monitoringCheckouts = env.monitoringCheckouts || [];
-    const [ownerEmail, lockUntil, updatedAt, now] = values;
-    const row = env.monitoringCheckouts.find((item) => item.owner_email === ownerEmail);
-    if (!row) {
-      env.monitoringCheckouts.push({ owner_email: ownerEmail, lock_until: lockUntil, updated_at: updatedAt });
-      return { meta: { changes: 1 } };
-    }
-    if (row.lock_until && row.lock_until > now) return { meta: { changes: 0 } };
-    row.lock_until = lockUntil;
-    row.updated_at = updatedAt;
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE monitoring_checkout_sessions")) {
-    const row = (env.monitoringCheckouts || []).find((item) => item.owner_email === values.at(-1));
-    if (row && sql.includes("checkout_url = ?")) {
-      Object.assign(row, {
-        target_host: values[0],
-        checkout_session_id: values[1],
-        checkout_url: values[2],
-        checkout_created_at: values[3],
-        lock_until: null,
-        updated_at: values[4]
-      });
-    } else if (row) {
-      row.lock_until = null;
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("INSERT OR IGNORE INTO fix_request_payments")) {
-    env.payments = env.payments || [];
-    if (env.payments.some((row) => row.payment_id === values[0])) return { meta: { changes: 0 } };
-    env.payments.push({
-      payment_id: values[0],
-      fix_request_id: values[1],
-      role: values[2],
-      status: "paid",
-      checkout_session_id: values[3],
-      amount: values[4],
-      currency: values[5],
-      webhook_id: values[6]
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE fix_request_payments")) {
-    const row = (env.payments || []).find((item) => item.payment_id === values.at(-1));
-    if (row) row.status = values[0];
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("INSERT OR IGNORE INTO dodo_webhook_events")) {
-    if (values.some((value) => value === undefined)) {
-      throw new Error("D1_TYPE_ERROR: undefined bind value");
-    }
-    const existing = env.dodoWebhookEvents.find((row) => row.webhook_id === values[0]);
-    if (existing) return { meta: { changes: 0 } };
-    env.dodoWebhookEvents.push({
-      webhook_id: values[0],
-      event_type: values[1],
-      payment_id: values[2],
-      fix_request_id: values[3],
-      status: "received",
-      error: "",
-      payload_hash: values[4],
-      payload_json: values[5],
-      received_count: 1,
-      first_received_at: values[6],
-      last_received_at: values[7],
-      processed_at: "",
-      created_at: values[8],
-      updated_at: values[9]
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE dodo_webhook_events") && sql.includes("received_count = received_count + 1")) {
-    const row = env.dodoWebhookEvents.find((item) => item.webhook_id === values[2]);
-    if (row) {
-      row.received_count += 1;
-      row.last_received_at = values[0];
-      row.updated_at = values[1];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE dodo_webhook_events") && sql.includes("SET status = ?")) {
-    const row = env.dodoWebhookEvents.find((item) => item.webhook_id === values[5]);
-    if (row) {
-      row.status = values[0];
-      row.error = values[1];
-      row.fix_request_id = row.fix_request_id || values[2];
-      row.processed_at = values[3];
-      row.updated_at = values[4];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("INSERT INTO repair_queue_items")) {
-    if (!env.queueItems.some((row) => row.report_id === values[1] && row.issue_id === values[3])) {
-      env.queueItems.push({
-        id: values[0],
-        report_id: values[1],
-        owner_email: values[2],
-        issue_id: values[3],
-        title: values[4],
-        severity: values[5],
-        page_url: values[6],
-        page_label: values[7],
-        proof: values[8],
-        fix: values[9],
-        snippet: values[10],
-        acceptance: values[11],
-        confidence: values[12],
-        source: values[13],
-        source_kind: values[14],
-        estimated_effort: values[15],
-        work_type: values[16],
-        action_mode: values[17],
-        status: values[18],
-        rerun_status: values[19],
-        last_rerun_report_id: values[20],
-        created_at: values[21],
-        updated_at: values[22],
-        updated_by_email: values[23]
-      });
-    }
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE repair_proposals") && sql.includes("SET approval_status")) {
-    const [
-      approvalStatus,
-      ownerNote,
-      approvedAt,
-      approvedByEmail,
-      dismissedAt,
-      updatedAt,
-      proposalId,
-      reportId,
-      ownerEmail
-    ] = values;
-    const row = env.repairProposals.find(
-      (item) =>
-        item.id === proposalId &&
-        item.report_id === reportId &&
-        item.owner_email === ownerEmail &&
-        item.delivery_status === "draft"
-    );
-    if (!row) return { meta: { changes: 0 } };
-    if (row.fix_request_id) {
-      const fixRequest = env.fixRequests.find((item) => item.id === row.fix_request_id);
-      if (!fixRequest || !["paid", "in_progress"].includes(fixRequest.status)) return { meta: { changes: 0 } };
-    }
-    row.approval_status = approvalStatus;
-    row.owner_note = ownerNote;
-    row.approved_at = approvedAt;
-    row.approved_by_email = approvedByEmail;
-    row.dismissed_at = dismissedAt;
-    row.updated_at = updatedAt;
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO repair_proposal_events")) {
-    env.proposalEvents = env.proposalEvents || [];
-    env.proposalEvents.push({
-      id: values[0],
-      proposal_id: values[1],
-      fix_request_id: values[2],
-      event: values[3],
-      actor_type: values[4],
-      actor_email: values[5],
-      from_status: values[6],
-      to_status: values[7],
-      detail_json: values[8],
-      created_at: values[9]
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO fix_requests")) {
-    env.fixRequests.push({
-      id: values[0],
-      report_id: values[1],
-      owner_email: values[2],
-      target_url: values[3],
-      target_host: values[4],
-      score: values[5],
-      issue_count: values[6],
-      status: "new",
-      note: values[7],
-      is_test: values[8],
-      created_at: values[9],
-      updated_at: values[10],
-      checkout_session_id: "",
-      checkout_url: "",
-      checkout_created_at: "",
-      product_id: "",
-      checkout_repair_json: ""
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT INTO fix_request_events")) {
-    env.events.push({
-      id: values[0],
-      fix_request_id: values[1],
-      event: values[2],
-      actor_type: values[3],
-      actor_email: values[4],
-      from_status: values[5],
-      to_status: values[6],
-      reason: values[7],
-      detail_json: values[8],
-      created_at: values[9]
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("INSERT OR IGNORE INTO repair_proposals")) {
-    const conflicts =
-      Boolean(values[1]) &&
-      env.repairProposals.some((row) => row.fix_request_id === values[1] && row.issue_id === values[4]);
-    if (!conflicts) {
-      env.repairProposals.push({
-        id: values[0],
-        fix_request_id: values[1],
-        report_id: values[2],
-        owner_email: values[3],
-        issue_id: values[4],
-        issue_title: values[5],
-        target_url: values[6],
-        target_host: values[7],
-        severity: values[8],
-        source: values[9],
-        priority: values[10],
-        execution_mode: values[11],
-        approval_status: values[12],
-        delivery_status: values[13],
-        generated_title: values[14],
-        generated_summary: values[15],
-        proof_json: values[16],
-        proposal_json: values[17],
-        acceptance_json: values[18],
-        created_at: values[19],
-        updated_at: values[20]
-      });
-      return { meta: { changes: 1 } };
-    }
-    return { meta: { changes: 0 } };
-  }
-  if (sql.includes("UPDATE repair_proposals") && sql.includes("COALESCE(fix_request_id, '') = ''")) {
-    env.proposalAdoptWrites = Number(env.proposalAdoptWrites || 0) + 1;
-    const [fixRequestId, updatedAt, id, reportId, ownerEmail] = values;
-    const row = env.repairProposals.find(
-      (item) => item.id === id && item.report_id === reportId && item.owner_email === ownerEmail && !item.fix_request_id
-    );
-    if (!row) return { meta: { changes: 0 } };
-    row.fix_request_id = fixRequestId;
-    row.updated_at = updatedAt;
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE repair_proposals") && sql.includes("SET fix_request_id")) {
-    env.proposalAttachWrites = Number(env.proposalAttachWrites || 0) + 1;
-    const [fixRequestId, updatedAt, id, reportId, ownerEmail] = values;
-    const row = env.repairProposals.find(
-      (item) =>
-        item.id === id &&
-        item.report_id === reportId &&
-        item.owner_email === ownerEmail &&
-        item.approval_status === "approved" &&
-        item.execution_mode !== "unsupported"
-    );
-    if (row && !row.fix_request_id) {
-      row.fix_request_id = fixRequestId;
-      row.updated_at = updatedAt;
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("INSERT INTO offer_entitlements")) {
-    env.entitlements.push({
-      id: values[0],
-      owner_email: values[1],
-      offer_key: values[2],
-      status: "active",
-      source: "dodo_subscription",
-      provider: "dodo",
-      product_id: values[3],
-      subscription_id: values[4],
-      limits_json: values[5],
-      current_period_start: values[6],
-      current_period_end: values[7],
-      created_at: values[8],
-      updated_at: values[9],
-      revoked_at: null
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE offer_entitlements") && sql.includes("status = 'active'")) {
-    const row = env.entitlements.find((item) => item.id === values[6]);
-    if (row) {
-      row.status = "active";
-      row.source = "dodo_subscription";
-      row.provider = "dodo";
-      row.product_id = values[0];
-      row.subscription_id = values[1];
-      row.limits_json = values[2];
-      row.current_period_start = values[3];
-      row.current_period_end = values[4];
-      row.revoked_at = null;
-      row.updated_at = values[5];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE offer_entitlements") && sql.includes("revoked_at")) {
-    const row = env.entitlements.find((item) => item.id === values[4]);
-    if (row) {
-      row.status = values[0];
-      row.revoked_at = row.revoked_at || values[1];
-      row.current_period_end = values[2] || row.current_period_end;
-      row.updated_at = values[3];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("INSERT INTO offer_entitlement_events")) {
-    if (env.missingEntitlementEventsSchema) throw new Error("no such table: offer_entitlement_events");
-    env.entitlementEvents.push({
-      id: values[0],
-      entitlement_id: values[1],
-      owner_email: values[2],
-      offer_key: values[3],
-      event: values[4],
-      from_status: values[5],
-      to_status: values[6],
-      detail_json: values[7],
-      created_at: values[8]
-    });
-    return { meta: { changes: 1 } };
-  }
-  if (sql.includes("UPDATE fix_requests") && sql.includes("checkout_url")) {
-    const row = env.fixRequests.find((row) => row.id === values.at(-1));
-    if (row) {
-      row.status = "checkout_created";
-      row.checkout_session_id = values[0];
-      row.checkout_url = values[1];
-      row.checkout_created_at = values[2];
-      row.product_id = values[3];
-      row.checkout_repair_json = values[4];
-      if (sql.includes("expected_amount = ?")) {
-        row.expected_amount = values[5];
-        row.expected_currency = values[6];
-      }
-      row.checkout_lock_until = null;
-      row.updated_at = values.at(-2);
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE fix_requests") && sql.includes("payment_amount = ?")) {
-    const row = env.fixRequests.find((row) => row.id === values[12]);
-    if (row) {
-      row.status = ["in_progress", "delivered", "refunded", "disputed"].includes(row.status) ? row.status : "paid";
-      row.payment_id = values[0];
-      row.checkout_session_id = row.checkout_session_id || values[1];
-      row.payment_amount = values[2];
-      row.payment_currency = values[3];
-      row.payment_customer_email = values[4];
-      row.dodo_business_id = values[5];
-      row.dodo_brand_id = values[6];
-      row.paid_at = row.paid_at || values[7];
-      row.due_at = row.due_at || values[8];
-      row.next_update_at = row.next_update_at || values[9];
-      row.status_reason = values[10] || row.status_reason || "";
-      row.updated_at = values[11];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE fix_requests") && sql.includes("WHEN paid_at")) {
-    const row = env.fixRequests.find((item) => item.id === values[3]);
-    if (row) {
-      const paidPreservesStatus = sql.includes("WHEN paid_at IS NOT NULL");
-      const failureStatus = (sql.match(/ELSE '([^']+)'/) || [])[1] || "payment_failed";
-      row.status = paidPreservesStatus
-        ? row.paid_at
-          ? row.status
-          : failureStatus
-        : row.paid_at
-          ? failureStatus
-          : row.status;
-      row.payment_id = sql.includes("COALESCE(payment_id,") ? row.payment_id || values[0] : values[0];
-      row.checkout_session_id = sql.includes("COALESCE(checkout_session_id,")
-        ? row.checkout_session_id || values[1]
-        : values[1];
-      row.updated_at = values[2];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE fix_requests") && sql.includes("refund_id = ?")) {
-    const row = env.fixRequests.find((item) => item.id === values.at(-1));
-    if (row) {
-      const full = sql.includes("status = 'refunded'");
-      if (full) row.status = "refunded";
-      row.refund_id = values[0];
-      row.refund_amount = full ? values[1] : Number(row.refund_amount || 0) + values[1];
-      row.refund_currency = values[2];
-      row.refund_reason = values[3];
-      if (full) row.refunded_at = row.refunded_at || values[4];
-      row.updated_at = values.at(-2);
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE fix_requests") && sql.includes("refund_failed")) {
-    const row = env.fixRequests.find((item) => item.id === values[4]);
-    if (row) {
-      row.status = sql.includes("WHEN status = 'refunded'")
-        ? row.status === "refunded"
-          ? "refunded"
-          : "refund_failed"
-        : "refund_failed";
-      row.refund_id = sql.includes("COALESCE(refund_id,") ? row.refund_id || values[0] : values[0];
-      row.refund_amount = sql.includes("COALESCE(refund_amount,") ? row.refund_amount || values[1] : values[1];
-      row.refund_currency = sql.includes("COALESCE(refund_currency,") ? row.refund_currency || values[2] : values[2];
-      row.updated_at = values[3];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE fix_requests") && sql.includes("dispute_event")) {
-    const row = env.fixRequests.find((item) => item.id === values[3]);
-    if (row) {
-      const disputeStatus = sql.includes("ELSE 'disputed'") ? "disputed" : "paid";
-      row.status = sql.includes("WHEN status = 'delivered'")
-        ? row.status === "delivered"
-          ? "delivered"
-          : disputeStatus
-        : disputeStatus;
-      row.dispute_event = values[0];
-      row.disputed_at = sql.includes("COALESCE(disputed_at,") ? row.disputed_at || values[1] : values[1];
-      row.updated_at = values[2];
-    }
-    return { meta: { changes: row ? 1 : 0 } };
-  }
-  if (sql.includes("UPDATE audit_reports") || sql.includes("UPDATE audit_jobs")) {
-    return { meta: { changes: 1 } };
-  }
-  throw new Error(`Unexpected run SQL: ${sql}`);
 }
 
 test("a Fix Pack notification never goes to a deleted account's pseudonym", () => {

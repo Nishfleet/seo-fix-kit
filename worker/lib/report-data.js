@@ -411,14 +411,7 @@ function guardedReportDeleteStatement(env, reportId, protectedStatusPlaceholders
 }
 
 async function runReportDeletionBatch(env, statements = []) {
-  if (typeof env.WAITLIST_DB.batch === "function") {
-    return env.WAITLIST_DB.batch(statements);
-  }
-  const results = [];
-  for (const statement of statements) {
-    results.push(await statement.run());
-  }
-  return results;
+  return env.WAITLIST_DB.batch(statements);
 }
 
 async function recordReportBlobDeletionFailure(env, failure = {}) {

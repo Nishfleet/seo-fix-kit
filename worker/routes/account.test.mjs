@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createHash } from "node:crypto";
+import { createTestD1 } from "../../test/support/d1.mjs";
 import { getAccountSummary } from "./account.js";
 
 test("account summary exposes owner-scoped drafted repair actions", async () => {
@@ -168,8 +170,9 @@ test("account summary keeps capped-out saved repairs from reopening", async () =
       status: "open"
     })
   );
+  const olderReports = olderRows.map((row) => reportRow({ id: row.report_id, created_at: "2025-01-01T00:00:00.000Z" }));
   const env = fakeAccountEnv({
-    reports: [reportRow()],
+    reports: [reportRow(), ...olderReports],
     queueItems: [
       ...olderRows,
       repairQueueRow({ status: "fixed", rerun_status: "fixed", last_rerun_report_id: "rerun-report-1" })
@@ -370,6 +373,8 @@ test("account summary does not invent delivery readiness without proposal state"
   assert.equal(body.fixRequests[0].repairProposalSummary, undefined);
 });
 
+const TEST_SESSION_HASH = createHash("sha256").update("test-session").digest("hex");
+
 function sessionRequest(path) {
   return new Request(`https://seofixkit.test${path}`, {
     headers: {
@@ -379,137 +384,61 @@ function sessionRequest(path) {
 }
 
 function fakeAccountEnv(overrides = {}) {
-  const env = {
-    ownerEmail: "owner@example.com",
-    reports: overrides.reports || [reportRow()],
-    fixRequests: overrides.fixRequests || [],
-    auditJobs: overrides.auditJobs || [],
-    siteClaims: overrides.siteClaims || [
-      {
-        id: "site-1",
-        owner_email: "owner@example.com",
-        host: "example.com",
-        status: "verified",
-        verification_method: "dns",
-        verification_token: "token",
-        created_at: nowIso(),
-        updated_at: nowIso(),
-        verified_at: nowIso(),
-        revoked_at: null
-      }
-    ],
-    schedules: overrides.schedules || [],
-    queueItems: overrides.queueItems || [repairQueueRow()],
-    actions: overrides.actions || [],
-    entitlements: overrides.entitlements || [],
-    reportBlobs: overrides.reportBlobs || {},
-    missingRepairTables: Boolean(overrides.missingRepairTables),
-    missingEntitlementSchema: Boolean(overrides.missingEntitlementSchema),
-    missingEntitlementEventsSchema: Boolean(overrides.missingEntitlementEventsSchema),
+  const db = createTestD1();
+  db.insert("beta_sessions", {
+    token_hash: TEST_SESSION_HASH,
+    owner_email: "owner@example.com",
+    access_mode: "founder-override",
+    created_at: nowIso(),
+    last_seen_at: nowIso(),
+    expires_at: futureIso()
+  });
+  const tables = {
+    audit_reports: overrides.reports || [reportRow()],
+    fix_requests: overrides.fixRequests || [],
+    audit_jobs: overrides.auditJobs || [],
+    site_claims: overrides.siteClaims || SITE_CLAIMS,
+    audit_schedules: overrides.schedules || [],
+    repair_queue_items: overrides.queueItems || [repairQueueRow()],
+    repair_agent_actions: overrides.actions || [],
+    offer_entitlements: overrides.entitlements || []
+  };
+  for (const [table, rows] of Object.entries(tables)) for (const row of rows) db.seed(table, row);
+  const drop = [
+    ...(overrides.missingRepairTables ? ["repair_agent_actions", "repair_queue_items"] : []),
+    ...(overrides.missingEntitlementEventsSchema || overrides.missingEntitlementSchema
+      ? ["offer_entitlement_events"]
+      : []),
+    ...(overrides.missingEntitlementSchema ? ["offer_entitlements"] : [])
+  ];
+  db.sqlite.exec("PRAGMA foreign_keys = OFF");
+  for (const table of drop) db.sqlite.exec(`DROP TABLE ${table}`);
+  const reportBlobs = overrides.reportBlobs || {};
+  return {
+    WAITLIST_DB: db,
+    REPORTS: { get: async (key) => (reportBlobs[key] ? { text: async () => reportBlobs[key] } : null) },
     DODO_SEOFIXKIT_API_KEY: "test-api-key",
     DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: "pdt_monitoring",
     DODO_SEOFIXKIT_BRAND_ID: "brand_seofixkit",
     DODO_SEOFIXKIT_ENVIRONMENT: "test",
     DODO_SEOFIXKIT_WEBHOOK_SECRET: "whsec_test"
   };
-  env.REPORTS = {
-    get: async (key) => {
-      const value = env.reportBlobs[key];
-      if (!value) return null;
-      return { text: async () => value };
-    }
-  };
-  env.WAITLIST_DB = {
-    prepare(sql) {
-      return {
-        first: async () => first(sql, [], env),
-        all: async () => all(sql, [], env),
-        run: async () => run(sql, [], env),
-        bind(...values) {
-          return statement(sql, values, env);
-        }
-      };
-    }
-  };
-  return env;
 }
 
-function statement(sql, values, env) {
-  return {
-    first: async () => first(sql, values, env),
-    all: async () => all(sql, values, env),
-    run: async () => run(sql, values, env)
-  };
-}
-
-function first(sql, values, env) {
-  if (sql.includes("FROM beta_sessions")) {
-    return {
-      token_hash: values[0],
-      owner_email: env.ownerEmail,
-      invite_id: null,
-      access_mode: "founder-override",
-      expires_at: futureIso(),
-      revoked_at: null
-    };
+const SITE_CLAIMS = [
+  {
+    id: "site-1",
+    owner_email: "owner@example.com",
+    host: "example.com",
+    status: "verified",
+    verification_method: "dns",
+    verification_token: "token",
+    created_at: nowIso(),
+    updated_at: nowIso(),
+    verified_at: nowIso(),
+    revoked_at: null
   }
-  if (sql.includes("FROM offer_entitlements")) {
-    if (env.missingEntitlementSchema) throw new Error("no such table: offer_entitlements");
-    return env.entitlements[0] || null;
-  }
-  if (sql.includes("FROM offer_entitlement_events")) {
-    if (env.missingEntitlementEventsSchema) throw new Error("no such table: offer_entitlement_events");
-    return null;
-  }
-  throw new Error(`Unexpected first SQL: ${sql}`);
-}
-
-function all(sql, values, env) {
-  const ownerEmail = values[0];
-  if (sql.includes("FROM audit_reports")) {
-    return { results: env.reports.filter((row) => row.owner_email === ownerEmail) };
-  }
-  if (sql.includes("FROM fix_requests")) {
-    return { results: env.fixRequests.filter((row) => row.owner_email === ownerEmail) };
-  }
-  if (sql.includes("FROM audit_jobs")) {
-    return { results: env.auditJobs.filter((row) => row.owner_email === ownerEmail) };
-  }
-  if (sql.includes("FROM site_claims")) {
-    return { results: env.siteClaims.filter((row) => row.owner_email === ownerEmail && !row.revoked_at) };
-  }
-  if (sql.includes("FROM audit_schedules")) {
-    return { results: env.schedules.filter((row) => row.owner_email === ownerEmail && row.status === "active") };
-  }
-  if (sql.includes("FROM offer_entitlements")) {
-    if (env.missingEntitlementSchema) throw new Error("no such table: offer_entitlements");
-    return { results: env.entitlements.filter((row) => row.owner_email === ownerEmail && !row.revoked_at) };
-  }
-  if (sql.includes("FROM repair_queue_items")) {
-    if (env.missingRepairTables) throw new Error("no such table: repair_queue_items");
-    const reportIds = sql.includes("report_id IN") ? new Set(values.slice(1)) : null;
-    const rows = env.queueItems.filter((row) => {
-      if (row.owner_email !== ownerEmail) return false;
-      return reportIds ? reportIds.has(row.report_id) : true;
-    });
-    return { results: reportIds ? rows : rows.slice(0, 200) };
-  }
-  if (sql.includes("FROM repair_agent_actions")) {
-    if (env.missingRepairTables) throw new Error("no such table: repair_agent_actions");
-    const reportIds = sql.includes("report_id IN") ? new Set(values.slice(1)) : null;
-    const rows = env.actions.filter((row) => {
-      if (row.owner_email !== ownerEmail) return false;
-      return reportIds ? reportIds.has(row.report_id) : true;
-    });
-    return { results: reportIds ? rows : rows.slice(0, 200) };
-  }
-  throw new Error(`Unexpected all SQL: ${sql}`);
-}
-
-function run(sql) {
-  if (sql.includes("UPDATE beta_sessions")) return { meta: { changes: 1 } };
-  throw new Error(`Unexpected run SQL: ${sql}`);
-}
+];
 
 function reportRow(overrides = {}) {
   return {

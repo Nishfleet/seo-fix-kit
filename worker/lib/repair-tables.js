@@ -33,8 +33,8 @@ async function repairTableAll(statement) {
 
 async function requireRepairTables(env) {
   try {
-    await firstPrepared(env.WAITLIST_DB.prepare("SELECT id FROM repair_queue_items LIMIT 1"));
-    await firstPrepared(env.WAITLIST_DB.prepare("SELECT id FROM repair_agent_actions LIMIT 1"));
+    await env.WAITLIST_DB.prepare("SELECT id FROM repair_queue_items LIMIT 1").first();
+    await env.WAITLIST_DB.prepare("SELECT id FROM repair_agent_actions LIMIT 1").first();
     return { ok: true };
   } catch (error) {
     if (isRepairTablesMissingError(error)) {
@@ -42,11 +42,6 @@ async function requireRepairTables(env) {
     }
     throw error;
   }
-}
-
-function firstPrepared(statement) {
-  if (statement?.first) return statement.first();
-  return statement.bind().first();
 }
 
 export { isRepairTablesMissingError, repairTableAll, requireRepairTables };
