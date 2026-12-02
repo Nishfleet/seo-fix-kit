@@ -125,6 +125,15 @@ export function TeaserReport({ report }) {
             <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
           </p>
         )}
+        {report.linkProfile && (
+          <p className="teaser-gain">
+            Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
+            {plural(report.linkProfile.referringDomains, "referring domain")}
+            {report.linkProfile.linkGapCount > 0 &&
+              `. ${plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you`}
+            . Unlock to see which.
+          </p>
+        )}
       </section>
 
       {locked.total > 0 && (

@@ -1,3 +1,5 @@
+import { linkProfileTeaser } from "./link-graph.js";
+
 const AREAS = [
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
   ["AI answers", /\bAI Answer Readiness\b/],
@@ -96,6 +98,7 @@ function teaseReport(report = {}, extra = {}) {
             monthly: report.keywordIdeas.ideas.reduce((sum, idea) => sum + idea.monthly, 0)
           }
         : null,
+    linkProfile: linkProfileTeaser(report.linkProfile),
     ...extra
   };
 }
