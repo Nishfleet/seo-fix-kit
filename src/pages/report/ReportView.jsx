@@ -36,6 +36,7 @@ const LogAnalysisPanel = lazy(() =>
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -77,6 +78,7 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit || null;
   const keywordVolumes = report.keywordVolumes || null;
   const linkProfile = report.linkProfile || report.link_profile || null;
+  const rankTracking = report.rankTracking || report.rank_tracking || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
@@ -124,6 +126,11 @@ export function ReportView({ report, onRerun, rerunStatus = "idle", rerunMessage
     ),
     growthOpportunities?.status === "ready" && <GrowthOpportunitiesPanel key="growth" growth={growthOpportunities} />,
     geoReadiness?.status === "ready" && <GeoReadinessPanel key="geo" audit={geoReadiness} />,
+    rankTracking?.status === "ready" && (
+      <Suspense key="ranks" fallback={null}>
+        <RankTrackingPanel tracking={rankTracking} />
+      </Suspense>
+    ),
     linkProfile?.status === "ready" && (
       <Suspense key="links" fallback={null}>
         <LinkProfilePanel profile={linkProfile} />

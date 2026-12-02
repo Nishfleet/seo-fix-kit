@@ -1,4 +1,5 @@
 import { linkProfileTeaser } from "./link-graph.js";
+import { rankTrackingTeaser } from "./rank-tracking.js";
 
 const AREAS = [
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
@@ -91,6 +92,7 @@ function teaseReport(report = {}, extra = {}) {
     },
     locked: teaserSummary(report),
     linkProfile: linkProfileTeaser(report.linkProfile),
+    rankTracking: rankTrackingTeaser(report.rankTracking),
     ...extra
   };
 }

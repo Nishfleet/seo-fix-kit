@@ -80,9 +80,9 @@ export function keywordVolumeProviders(env) {
   return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
 }
 
-/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] */
-export async function keywordVolumeCap(env, ownerEmail, accessMode = "") {
-  if (accessMode === "founder-override") return KEYWORD_VOLUME_CAPS.founder;
+/** @param {Env} env @param {string} ownerEmail @param {string} accessMode @param {Readonly<Record<string, number>>} caps */
+export async function paidPlanCap(env, ownerEmail, accessMode, caps) {
+  if (accessMode === "founder-override") return caps.founder;
   if (!ownerEmail) return 0;
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT offer_key FROM offer_entitlements
@@ -91,9 +91,14 @@ export async function keywordVolumeCap(env, ownerEmail, accessMode = "") {
   )
     .bind(ownerEmail)
     .all();
-  const plans = (rows.results || []).map((row) => KEYWORD_VOLUME_CAPS[row.offer_key] || 0);
+  const plans = (rows.results || []).map((row) => caps[row.offer_key] || 0);
   if (plans.length) return Math.max(...plans);
-  return (await hasPaidFixPack(env, ownerEmail)) ? KEYWORD_VOLUME_CAPS.fix_pack : 0;
+  return (await hasPaidFixPack(env, ownerEmail)) ? caps.fix_pack : 0;
+}
+
+/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] */
+export function keywordVolumeCap(env, ownerEmail, accessMode = "") {
+  return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS);
 }
 
 /** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */

@@ -330,6 +330,7 @@ export function createAuditEngine({
 
     if (options.keywordVolumes?.status === "ready") report.keywordVolumes = options.keywordVolumes;
     if (options.linkProfile?.status === "ready") report.linkProfile = options.linkProfile;
+    if (options.rankTracking?.status === "ready") report.rankTracking = options.rankTracking;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {

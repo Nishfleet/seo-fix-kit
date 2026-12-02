@@ -44,6 +44,7 @@ interface EnvSecrets {
   AI_VISIBILITY_GEMINI_MODEL?: string;
   // Keyword search volumes (worker/lib/keyword-volumes.js, docs/keyword-volumes.md).
   MSADS_DEVELOPER_TOKEN?: string;
+  SERPER_API_KEY?: string;
   MSADS_CLIENT_ID?: string;
   MSADS_CLIENT_SECRET?: string;
   MSADS_REFRESH_TOKEN?: string;

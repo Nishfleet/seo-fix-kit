@@ -119,6 +119,12 @@ export function TeaserReport({ report }) {
         {locked.locked.length > 8 && (
           <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
         )}
+        {report.rankTracking && (
+          <p className="teaser-gain">
+            You rank in Google's top 10 for <strong>{report.rankTracking.top10}</strong> of{" "}
+            {plural(report.rankTracking.tracked, "tracked keyword")}. Unlock to see which, and who outranks you.
+          </p>
+        )}
         {report.linkProfile && (
           <p className="teaser-gain">
             Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
