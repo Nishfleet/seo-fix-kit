@@ -1,0 +1,253 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { gunzipSync, gzipSync } from "node:zlib";
+import fc from "fast-check";
+import { mergeBacklinkParts, pickFiles, scanWatFiles } from "../server/build-backlinks.js";
+import {
+  BACKLINKS_POINTER_KEY,
+  BACKLINKS_TARGETS_KEY,
+  backlinksKey,
+  mergeBacklinkTargets,
+  pageBacklinks
+} from "../shared/backlinks.js";
+import { linkProfileTeaser, registrableDomain } from "../shared/link-graph.js";
+import { backlinksFor, rememberBacklinkTargets, resetBacklinksCache } from "../worker/lib/backlinks.js";
+
+const TARGETS = ["site.com", "rival.com", "shop.co.uk"];
+
+function watRecord(uri, links, { head = {}, type = "response", escapeSlashes = false } = {}) {
+  const payload = {
+    Container: { Filename: "test.warc.gz", Compressed: true },
+    Envelope: {
+      Format: "WARC",
+      "WARC-Header-Metadata": { "WARC-Type": type, "WARC-Target-URI": uri },
+      "Payload-Metadata": {
+        "Actual-Content-Type": "application/http; msgtype=response",
+        "HTTP-Response-Metadata": {
+          "Response-Message": { Status: "200" },
+          "HTML-Metadata": { Head: { Title: "Page", ...head }, Links: links }
+        }
+      }
+    }
+  };
+  let json = JSON.stringify(payload);
+  if (escapeSlashes) json = json.replaceAll("/", "\\/");
+  const header = `WARC/1.0\r\nWARC-Type: metadata\r\nWARC-Target-URI: ${uri}\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(json)}\r\n\r\n`;
+  return gzipSync(`${header}${json}\r\n\r\n`);
+}
+
+function watFile(dir, name, records) {
+  const info = gzipSync("WARC/1.0\r\nWARC-Type: warcinfo\r\nContent-Length: 2\r\n\r\nok\r\n\r\n");
+  writeFileSync(join(dir, name), Buffer.concat([info, ...records]));
+  return join(dir, name);
+}
+
+function writeWat(dir) {
+  return [
+    watFile(dir, "a.wat.gz", [
+      watRecord("https://blog.net/post", [
+        { path: "A@/href", url: "https://www.site.com/pricing", text: "  best   pricing tool " },
+        { path: "A@/href", url: "/about", text: "About" },
+        { path: "IMG@/src", url: "https://site.com/logo.png", alt: "logo" },
+        { path: "A@/href", url: "https://rival.com/", text: "rival", rel: "nofollow noopener" },
+        { path: "A@/href", url: "//shop.co.uk/x#top", text: "shop" },
+        { path: "A@/href", url: "javascript:void(0)", text: "js" }
+      ]),
+      watRecord("https://site.com/blog", [
+        { path: "A@/href", url: "https://site.com/", text: "home" },
+        { path: "A@/href", url: "https://rival.com/compare", text: "compare" }
+      ])
+    ]),
+    watFile(dir, "b.wat.gz", [
+      watRecord("http://a.b.shop.co.uk/page", [{ path: "A@/href", url: "https://shop.co.uk/", text: "home" }]),
+      watRecord("https://blog.net/post", [{ path: "A@/href", url: "https://www.site.com/pricing", text: "dupe" }]),
+      watRecord("https://news.org/a", [{ path: "A@/href", url: "https://site.com/docs", text: "docs" }], {
+        escapeSlashes: true
+      })
+    ]),
+    watFile(dir, "c.wat.gz", [
+      Buffer.from(gzipSync('WARC/1.0\r\nContent-Length: 20\r\n\r\n{"HTML-Metadata": nope\r\n\r\n')),
+      watRecord("https://spam.biz/", [{ path: "A@/href", url: "https://site.com/" }], { type: "request" }),
+      watRecord("https://forum.io/t/1", [{ path: "A@/href", url: "img/x", text: "rel" }], {
+        head: { Base: "https://site.com/" }
+      })
+    ])
+  ];
+}
+
+function bucketFor(files) {
+  return {
+    async get(key) {
+      let bytes;
+      try {
+        bytes = readFileSync(files.get(key) || "/nonexistent");
+      } catch {
+        return null;
+      }
+      const copy = new Uint8Array(bytes);
+      return {
+        body: new Blob([copy]).stream(),
+        json: async () => JSON.parse(Buffer.from(copy).toString("utf8"))
+      };
+    }
+  };
+}
+
+test("builds page-level backlinks from WAT files and serves them from R2", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "backlinks-"));
+  try {
+    const files = writeWat(dir);
+    const parts = [];
+    for (const shard of ["0/2", "1/2"]) {
+      parts.push(
+        await scanWatFiles({
+          files: pickFiles(files, 0, shard),
+          targets: TARGETS,
+          crawl: "test-1",
+          shard,
+          log: () => {}
+        })
+      );
+    }
+    assert.equal(
+      parts.reduce((total, part) => total + part.files, 0),
+      3
+    );
+    const out = join(dir, "out");
+    const pointer = mergeBacklinkParts({ parts, crawl: "test-1", previous: "test-0", out });
+    assert.equal(pointer.targets, 3);
+    assert.equal(pointer.withLinks, 3);
+
+    const read = (domain) => JSON.parse(gunzipSync(readFileSync(join(out, `${domain}.json.gz`))).toString("utf8"));
+    const site = read("site.com");
+    assert.deepEqual(site.links.map((link) => [link.source, link.target, link.anchor]).sort(), [
+      ["https://blog.net/post", "https://www.site.com/pricing", "best pricing tool"],
+      ["https://forum.io/t/1", "https://site.com/img/x", "rel"],
+      ["https://news.org/a", "https://site.com/docs", "docs"]
+    ]);
+    assert.equal(site.total, 3, "the same link seen in two files is counted once");
+    const rival = read("rival.com");
+    assert.deepEqual(rival.links.map((link) => [link.source, link.nofollow]).sort(), [
+      ["https://blog.net/post", true],
+      ["https://site.com/blog", false]
+    ]);
+    assert.deepEqual(
+      read("shop.co.uk").links.map((link) => link.target),
+      ["https://shop.co.uk/x"],
+      "subdomains of the target are internal links"
+    );
+
+    const old = join(dir, "old");
+    mergeBacklinkParts({
+      parts: [
+        {
+          targets: ["site.com"],
+          links: { "site.com": [["https://gone.org/", "https://site.com/", "old", 0]] }
+        },
+        { targets: [], links: { "site.com": [["https://blog.net/post", "https://site.com/", "x", 0]] } }
+      ],
+      crawl: "test-0",
+      out: old
+    });
+    resetBacklinksCache();
+    const env = {
+      REPORTS: bucketFor(
+        new Map([
+          [BACKLINKS_POINTER_KEY, join(out, "current.json")],
+          [backlinksKey("test-1", "site.com"), join(out, "site.com.json.gz")],
+          [backlinksKey("test-0", "site.com"), join(old, "site.com.json.gz")]
+        ])
+      )
+    };
+    const backlinks = await backlinksFor(env, "site.com", [["news.org", 60]]);
+    assert.equal(backlinks.crawl, "test-1");
+    assert.equal(backlinks.previousCrawl, "test-0");
+    assert.equal(backlinks.links[0].source, "https://news.org/a", "strongest referrer first");
+    assert.equal(backlinks.links[0].authority, 60);
+    assert.deepEqual(
+      backlinks.links.filter((link) => link.isNew).map((link) => registrableDomain(link.source)),
+      ["news.org", "forum.io"]
+    );
+    assert.deepEqual(backlinks.lostSourceDomains, ["gone.org"]);
+    assert.equal(await backlinksFor(env, "rival.com"), null, "no file means not tracked");
+
+    const teaser = linkProfileTeaser({
+      status: "ready",
+      target: { domain: "site.com", authority: 30, referringDomains: 3 },
+      linkGap: [],
+      backlinks
+    });
+    assert.equal(teaser.backlinkCount, 3);
+    assert.ok(!JSON.stringify(teaser).includes("http"), "teasers carry counts only");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetBacklinksCache();
+  }
+});
+
+test("backlinks stay off until a crawl is published, and paid audits record their targets", async () => {
+  resetBacklinksCache();
+  assert.equal(await backlinksFor({ REPORTS: { get: async () => null } }, "site.com"), null);
+  assert.equal(await backlinksFor({}, "site.com"), null);
+
+  const stored = new Map();
+  const bucket = {
+    get: async (key) => (stored.has(key) ? { json: async () => JSON.parse(stored.get(key)) } : null),
+    put: async (key, value) => stored.set(key, value)
+  };
+  await rememberBacklinkTargets(
+    { REPORTS: bucket },
+    ["https://www.site.com/x", "https://rival.com", "bad"],
+    "2026-12-01"
+  );
+  assert.deepEqual(Object.keys(JSON.parse(stored.get(BACKLINKS_TARGETS_KEY)).domains).sort(), [
+    "rival.com",
+    "site.com"
+  ]);
+  const { changed } = mergeBacklinkTargets(JSON.parse(stored.get(BACKLINKS_TARGETS_KEY)), ["site.com"], "2026-12-03");
+  assert.equal(changed, false, "a domain seen this week is not rewritten");
+  const later = mergeBacklinkTargets(JSON.parse(stored.get(BACKLINKS_TARGETS_KEY)), [], "2027-06-01");
+  assert.deepEqual(later.file.domains, {}, "targets nobody audited for 120 days drop out");
+  resetBacklinksCache();
+});
+
+test("only external links to a target domain are kept", () => {
+  const host = fc
+    .tuple(
+      fc.constantFrom("", "www.", "blog.", "a.b."),
+      fc.constantFrom("site.com", "rival.com", "shop.co.uk", "other.net", "co.uk", "news.org")
+    )
+    .map(([sub, domain]) => `${sub}${domain}`);
+  const link = fc.record({
+    path: fc.constantFrom("A@/href", "AREA@/href", "IMG@/src", "LINK@/href"),
+    url: fc.oneof(
+      fc
+        .tuple(fc.constantFrom("https://", "http://", "//"), host, fc.constantFrom("", "/", "/p?q=1"))
+        .map((p) => p.join("")),
+      fc.constantFrom("/x", "x.html", "mailto:a@site.com", "#top")
+    ),
+    text: fc.string({ maxLength: 20 })
+  });
+  const targets = new Set(TARGETS);
+  fc.assert(
+    fc.property(host, fc.array(link, { maxLength: 8 }), (sourceHost, links) => {
+      const source = `https://${sourceHost}/page`;
+      const record = {
+        Envelope: {
+          "WARC-Header-Metadata": { "WARC-Target-URI": source },
+          "Payload-Metadata": { "HTTP-Response-Metadata": { "HTML-Metadata": { Links: links } } }
+        }
+      };
+      for (const row of pageBacklinks(record, targets)) {
+        const domain = registrableDomain(row.target);
+        assert.ok(targets.has(domain));
+        assert.equal(row.domain, domain);
+        assert.notEqual(domain, registrableDomain(source));
+        assert.ok(row.anchor.length <= 200);
+      }
+    })
+  );
+});

@@ -74,7 +74,7 @@ async function gunzipEdges(source, onEdge) {
   if (field === 1 && digits) onEdge(a, b);
 }
 
-async function fetchOk(url, init) {
+export async function fetchOk(url, init) {
   for (let attempt = 1; ; attempt += 1) {
     // eslint-disable-next-line no-restricted-globals -- fixed hosts: data.commoncrawl.org and api.cloudflare.com
     const response = await fetch(url, init);
