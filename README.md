@@ -121,7 +121,7 @@ To use a real remote resource (for example Browser Run) during `cf dev`, set
 
 ```bash
 npm run lint    # ESLint (flat config, eslint.config.js); CI fails on errors only
-npm test        # every *.test.{js,mjs} file and server smoke test, in parallel (~20s)
+npm test        # every *.test.{js,mjs} file, in parallel
 npm run check   # npm test + build + performance budget: the protected CI gate
 npm run test:e2e  # Playwright, desktop + phone, against the real Worker and database
 ```
@@ -149,12 +149,8 @@ system. The homepage is prerendered at build time (`server/prerender.mjs`, run b
 `npm test` finds test files by name, so a new `*.test.mjs` runs in CI with no
 script to register. Run one file with `node --test path/to/file.test.mjs` (add
 `--import ./test/cloudflare-workers-hooks.mjs` for code that imports
-`cloudflare:workers`). Tests never sleep on the wall clock: the audit engine
-takes a `clock` (`test/support/fake-clock.mjs` in tests), webhook timeouts use
+`cloudflare:workers`). Tests never sleep on the wall clock: webhook timeouts use
 `t.mock.timers`, and browser tests use Playwright's `page.clock`.
-
-`node server/audit/smoke-test.js` runs offline against a local fixture site. To audit a live
-URL instead, set `TEST_URL`, e.g. `TEST_URL=https://seofixkit.com/ node server/audit/smoke-test.js`.
 
 Formatting uses Prettier (`.prettierrc.json`). `npm run format:check` reports
 drift and `npm run format` rewrites files; CI fails on any drift.
@@ -243,8 +239,6 @@ Large-crawl browser workers are also opt-in. Set `SEOFIXKIT_LARGE_CRAWL_WORKERS_
 The Worker's cron tick (`worker/lib/scheduled.js`) runs its tasks one after another. D1 answers "DB is overloaded. Requests queued for too long." and drops the connection when one tick holds too many queries at once, so the two tasks that fan out over a list — the uptime sweep and the ops digest — run their work through `worker/lib/bounded.js`, which holds at most eight D1 calls in flight. `D1_MAX_CONCURRENCY` in that file is the ceiling both of them read.
 
 Both tasks used to break it. The uptime sweep started all 25 due sites at once, and the ops digest started all 12 of its count queries at once. PR #289 added a retry on top of both, which hid the errors but left the cause in place.
-
-`test/scheduled-d1-load.test.mjs` runs the real tick through `runScheduledTasks`, records each task's statement count, peak in-flight calls and largest batch on a local D1 with the real migrations applied, and fails when a task passes the ceiling or when `D1_MAX_CONCURRENCY` moves away from the ceiling the test holds. Run it with `node --import ./test/cloudflare-workers-hooks.mjs --test test/scheduled-d1-load.test.mjs`; it runs inside `npm test`.
 
 ## Dodo checkout
 

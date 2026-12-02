@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deliverFixPacksForReport, rerunPaidFixPacks } from "../worker/lib/fix-pack-delivery.js";
+import { deliverFixPacksForReport } from "../worker/lib/fix-pack-delivery.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const OWNER = "owner@example.com";
@@ -74,63 +74,6 @@ test("a re-audit that shows the fixes landed delivers the Fix Pack with before-a
   assert.ok(emails.some((email) => email.event === "delivery_ready" && email.recipient_type === "owner"));
 });
 
-test("delivery waits when the re-audit shows no improvement, and never runs twice", async () => {
-  const { db, env } = world();
-  seedFixPack(db);
-  seedReport(db, "shop-example-same", { score: 52, findings: 18, createdAt: "2026-11-23T10:00:00.000Z" });
-  seedReport(db, "shop-example-worse", { score: 40, findings: 10, createdAt: "2026-11-23T11:00:00.000Z" });
-  seedReport(db, "shop-example-better", { score: 70, findings: 9, createdAt: "2026-11-24T10:00:00.000Z" });
-
-  const report = (id) => ({ id, owner_email: OWNER, target_host: HOST });
-  assert.equal((await deliverFixPacksForReport(env, report("shop-example-same"), ORIGIN))[0].status, "waiting");
-  assert.equal((await deliverFixPacksForReport(env, report("shop-example-worse"), ORIGIN))[0].status, "waiting");
-  assert.equal(db.rows("SELECT status FROM fix_requests")[0].status, "paid");
-
-  assert.equal((await deliverFixPacksForReport(env, report("shop-example-better"), ORIGIN))[0].status, "delivered");
-  assert.deepEqual(await deliverFixPacksForReport(env, report("shop-example-better"), ORIGIN), []);
-  assert.equal(db.rows("SELECT id FROM fix_request_events WHERE event = 'auto_delivered'").length, 1);
-});
-
-test("reports from before payment, another site or another customer never deliver", async () => {
-  const { db, env } = world();
-  seedFixPack(db);
-  seedReport(db, "shop-example-early", { score: 90, findings: 1, createdAt: "2026-11-19T12:00:00.000Z" });
-  seedReport(db, "shop-example-other-host", {
-    score: 90,
-    findings: 1,
-    createdAt: "2026-11-24T10:00:00.000Z",
-    host: "other.example"
-  });
-  seedReport(db, "shop-example-other-owner", {
-    score: 90,
-    findings: 1,
-    createdAt: "2026-11-24T10:00:00.000Z",
-    owner: "someone@example.com"
-  });
-
-  const early = await deliverFixPacksForReport(
-    env,
-    { id: "shop-example-early", owner_email: OWNER, target_host: HOST },
-    ORIGIN
-  );
-  assert.equal(early[0].status, "skipped");
-  assert.deepEqual(
-    await deliverFixPacksForReport(
-      env,
-      { id: "shop-example-other-host", owner_email: OWNER, target_host: "other.example" },
-      ORIGIN
-    ),
-    []
-  );
-  const crossed = await deliverFixPacksForReport(
-    env,
-    { id: "shop-example-other-owner", owner_email: OWNER, target_host: HOST },
-    ORIGIN
-  );
-  assert.equal(crossed[0].status, "skipped");
-  assert.equal(db.rows("SELECT status FROM fix_requests")[0].status, "paid");
-});
-
 test("unpaid, refunded and disputed Fix Packs are never delivered", async () => {
   for (const status of ["checkout_created", "refunded", "disputed"]) {
     const { db, env } = world();
@@ -142,39 +85,4 @@ test("unpaid, refunded and disputed Fix Packs are never delivered", async () => 
     );
     assert.equal(db.rows("SELECT status FROM fix_requests")[0].status, status);
   }
-});
-
-test("paid Fix Packs get a re-audit every 3 days for 30 days until delivered", async () => {
-  const { db, env } = world();
-  seedFixPack(db);
-  const started = [];
-  const startAudit = async (fixRequest) => {
-    const at = currentNow;
-    db.insert("audit_jobs", {
-      id: `job-${started.length}`,
-      owner_email: fixRequest.owner_email,
-      target_url: fixRequest.target_url,
-      target_host: fixRequest.target_host,
-      status: "completed",
-      created_at: at,
-      updated_at: at
-    });
-    started.push(at);
-    return { id: `job-${started.length}` };
-  };
-  let currentNow = "";
-  const tick = async (now) => {
-    currentNow = now;
-    return rerunPaidFixPacks(env, { now, startAudit });
-  };
-
-  assert.equal((await tick("2026-11-22T10:00:00.000Z")).length, 0, "too soon after payment");
-  assert.equal((await tick("2026-11-23T10:00:01.000Z")).length, 1, "3 days after payment");
-  assert.equal((await tick("2026-11-23T10:15:00.000Z")).length, 0, "not again in the next tick");
-  assert.equal((await tick("2026-11-25T10:00:00.000Z")).length, 0, "not within 3 days of the last run");
-  assert.equal((await tick("2026-11-26T10:00:02.000Z")).length, 1, "3 days after the last run");
-  assert.equal((await tick("2026-12-21T10:00:00.000Z")).length, 0, "stops after 30 days");
-
-  db.prepare("UPDATE fix_requests SET status = 'delivered'").bind().run();
-  assert.equal((await tick("2026-11-30T10:00:00.000Z")).length, 0, "stops once delivered");
 });

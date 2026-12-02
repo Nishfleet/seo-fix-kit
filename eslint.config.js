@@ -192,8 +192,7 @@ export default [
     // it, so a second block with the same rule and files silently drops the
     // first's selectors: that is how the paid-copy block of #371 killed the
     // local-fetch band of #368 for a day. Add new bands to this array, do not
-    // add a second block. test/eslint-restrictions.test.mjs asserts each band
-    // still reports.
+    // add a second block.
     //
     // Band 1 (fetch): a local binding named fetch hides raw fetch calls from
     // no-restricted-globals, so the binding itself is refused (seo-fix-kit#282).

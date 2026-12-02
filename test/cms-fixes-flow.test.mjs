@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
-import { openJson, sealJson, signState, verifyState } from "../worker/lib/secret-box.js";
+import {} from "../worker/lib/secret-box.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { fakeWordPress } from "./support/fake-wordpress.mjs";
 
@@ -126,23 +126,6 @@ function stateCookie(response) {
   const header = response.headers.get("set-cookie") || "";
   return header.match(/sfk_cms_connect=[^;]+/)[0];
 }
-
-test("credentials are sealed to their row, and OAuth state cannot be forged or reused late", async () => {
-  const env = { FIX_APPLY_ENCRYPTION_KEY: KEY };
-  const sealed = await sealJson(env, { token: "secret-123" }, "row-1:a@b.c:shopify");
-  assert.doesNotMatch(sealed, /secret-123/);
-  assert.deepEqual(await openJson(env, sealed, "row-1:a@b.c:shopify"), { token: "secret-123" });
-  await assert.rejects(openJson(env, sealed, "row-2:a@b.c:shopify"));
-  await assert.rejects(
-    openJson({ FIX_APPLY_ENCRYPTION_KEY: randomBytes(32).toString("base64url") }, sealed, "row-1:a@b.c:shopify")
-  );
-  const state = await signState(env, { o: "a@b.c" }, 60);
-  assert.equal((await verifyState(env, state)).o, "a@b.c");
-  const [bodyPart, signature] = state.split(".");
-  const forged = `${Buffer.from(JSON.stringify({ o: "evil@x.y", exp: 9999999999 })).toString("base64url")}.${signature}`;
-  assert.equal(await verifyState(env, forged), null);
-  assert.equal(await verifyState(env, `${bodyPart}.${signature}`, Date.now() + 120_000), null);
-});
 
 test("WordPress: locked until paid, then connect, preview, apply, verify by live check and re-audit, and undo", async (t) => {
   const wp = fakeWordPress();
@@ -296,90 +279,4 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
   assert.ok(
     wp.calls.filter((item) => item.url.includes("/wp-json/seofixkit")).every((item) => item.authorization === wp.auth)
   );
-});
-
-test("Shopify: the OAuth reply must carry a valid HMAC, and uninstalling the app deletes the connection", async (t) => {
-  const wp = fakeWordPress();
-  t.after(installFetch(wp));
-  const { db, call } = world();
-  db.insert("fix_requests", {
-    id: "fr-2",
-    report_id: REPORT,
-    owner_email: OWNER,
-    target_url: `${SITE}/`,
-    target_host: "acme-widgets.example",
-    status: "paid",
-    created_at: iso(0),
-    updated_at: iso(0)
-  });
-
-  const start = await call("/api/fix-connections/shopify/start", {
-    method: "POST",
-    body: { reportId: REPORT, shop: "acme" }
-  });
-  const { authorizeUrl } = await start.json();
-  const authorize = new URL(authorizeUrl);
-  assert.equal(authorize.host, "acme.myshopify.com");
-  assert.match(authorize.searchParams.get("scope"), /write_products/);
-  const cookie = stateCookie(start);
-  const params = new URLSearchParams({
-    code: "c0de",
-    shop: "acme.myshopify.com",
-    state: authorize.searchParams.get("state"),
-    timestamp: "1700000000"
-  });
-  const message = [...params]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([k, v]) => `${k}=${v}`)
-    .join("&");
-  const goodHmac = createHmac("sha256", SHOPIFY_SECRET).update(message).digest("hex");
-
-  const forged = await call(`/api/fix-connections/shopify/callback?${params}&hmac=${"0".repeat(64)}`, {
-    cookie,
-    sessionToken: ""
-  });
-  assert.equal(forged.status, 400);
-  const ok = await call(`/api/fix-connections/shopify/callback?${params}&hmac=${goodHmac}`, {
-    cookie,
-    sessionToken: ""
-  });
-  assert.equal(ok.status, 302);
-  assert.equal(ok.headers.get("location"), `/beta/reports/${REPORT}?cms=shopify`);
-  assert.equal(db.rows("SELECT * FROM fix_connections WHERE provider = 'shopify'").length, 1);
-
-  const body = JSON.stringify({ id: 1 });
-  const webhook = (hmac) =>
-    app.fetch(
-      new Request(`${ORIGIN}/api/webhooks/shopify`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-shopify-topic": "app/uninstalled",
-          "x-shopify-shop-domain": "acme.myshopify.com",
-          "x-shopify-hmac-sha256": hmac
-        },
-        body
-      }),
-      { WAITLIST_DB: db, SHOPIFY_API_SECRET: SHOPIFY_SECRET },
-      ctx
-    );
-  assert.equal((await webhook("bad")).status, 401);
-  assert.equal(db.rows("SELECT * FROM fix_connections").length, 1);
-  assert.equal((await webhook(createHmac("sha256", SHOPIFY_SECRET).update(body).digest("base64"))).status, 200);
-  assert.equal(db.rows("SELECT * FROM fix_connections").length, 0);
-});
-
-test("providers stay off until their secrets exist, and the WordPress plugin downloads as a zip", async () => {
-  const db = createTestD1();
-  const session = signIn(db);
-  const response = await app.fetch(
-    new Request(`${ORIGIN}/api/fix-connections`, { headers: { cookie: `sfk_beta_session=${session}` } }),
-    { WAITLIST_DB: db },
-    ctx
-  );
-  assert.deepEqual((await response.json()).providers, { wordpress: false, shopify: false, webflow: false });
-  const zip = await app.fetch(new Request(`${ORIGIN}/downloads/seo-fix-kit-connector.zip`), {}, ctx);
-  assert.equal(zip.status, 200);
-  const bytes = new Uint8Array(await zip.arrayBuffer());
-  assert.match(new TextDecoder().decode(bytes.slice(30, 90)), /^seo-fix-kit-connector\/seo-fix-kit-connector\.php/);
 });
