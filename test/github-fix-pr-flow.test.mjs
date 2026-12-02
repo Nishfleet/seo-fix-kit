@@ -5,6 +5,7 @@ import test from "node:test";
 import { withScoreGains } from "../shared/audit-engine.js";
 import { buildFixKitFiles } from "../shared/fix-kit-files.js";
 import { detectWebRoot, fixBranchName, KIT_FOLDER, planFixPullRequest } from "../shared/github-fix-pr.js";
+import { readHeadFields } from "../shared/fix-apply/ops.js";
 import { appJwt, pemToPkcs8 } from "../worker/lib/github-app.js";
 import { PULL_REQUESTS_PER_DAY, STATE_COOKIE } from "../worker/routes/github.js";
 import { app } from "../worker/index.js";
@@ -219,7 +220,7 @@ function markPaid(db) {
   });
 }
 
-function fakeGitHub({ failPullWith = 0 } = {}) {
+function fakeGitHub({ failPullWith = 0, site = null } = {}) {
   const calls = [];
   const repos = [
     { id: 101, full_name: "acme/site", archived: false, permissions: { push: true } },
@@ -257,6 +258,19 @@ function fakeGitHub({ failPullWith = 0 } = {}) {
       return reply({ object: { sha: "base-sha" } });
     if (route === "GET api.github.com/repos/acme/site/git/commits/base-sha")
       return reply({ tree: { sha: "base-tree" } });
+    if (site && route === "GET api.github.com/repos/acme/site/git/trees/base-tree") {
+      return reply({
+        truncated: false,
+        tree: Object.keys(site).map((path) => ({ path, type: "blob", mode: "100644" }))
+      });
+    }
+    const contents = /^GET api\.github\.com\/repos\/acme\/site\/contents\/(.+)$/.exec(route);
+    if (site && contents) {
+      const path = decodeURIComponent(contents[1]);
+      if (!(path in site)) return reply({ message: "Not Found" }, 404);
+      const bytes = Buffer.from(site[path]);
+      return reply({ type: "file", encoding: "base64", size: bytes.length, content: bytes.toString("base64") });
+    }
     if (route === "GET api.github.com/repos/acme/site/git/trees/base-tree") {
       return reply({
         truncated: false,
@@ -460,6 +474,83 @@ test("a fix pull request needs the report's Fix Pack, a pushable repo, and puts 
   ]);
   const list = await call(db, `/api/reports/${REPORT_ID}/github-pr`, { session });
   assert.equal((await list.json()).pullRequests[0].number, 42);
+});
+
+const STATIC_PAGE = (title, description) => `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>${title}</title>
+    <meta name="description" content="${description}">
+  </head>
+  <body><h1>${title}</h1></body>
+</html>
+`;
+
+test("a fix pull request edits the site's own page templates and lists what it couldn't edit", async () => {
+  const db = createTestD1();
+  const report = fixture({ missing: false });
+  seedReport(db, report);
+  markPaid(db);
+  const session = signIn(db);
+  const site = {
+    "index.html": STATIC_PAGE("Acme Widgets", "Widgets."),
+    "about/index.html": STATIC_PAGE("About {{ site.name }}", "Old about"),
+    "logo.png": "binary"
+  };
+  const github = fakeGitHub({ site });
+  let pullRequest;
+  await withFetch(github.handler, async () => {
+    await connect(db, session);
+    const created = await call(db, `/api/reports/${REPORT_ID}/github-pr`, {
+      session,
+      method: "POST",
+      body: { repoId: 101 }
+    });
+    assert.equal(created.status, 200);
+    pullRequest = (await created.json()).pullRequest;
+  });
+  assert.deepEqual(pullRequest.edited, ["index.html"]);
+  assert.equal(pullRequest.leftForYou, 1, "the templated about page is left for a person");
+
+  const reads = github.calls.filter((entry) => entry.path.includes("/contents/")).map((entry) => entry.path);
+  assert.deepEqual(reads.sort(), [
+    "/repos/acme/site/contents/about/index.html",
+    "/repos/acme/site/contents/index.html"
+  ]);
+  assert.ok(
+    github.calls.filter((entry) => entry.path.includes("/contents/")).every((entry) => entry.search === "?ref=base-sha")
+  );
+
+  const tree = github.calls.find((entry) => entry.method === "POST" && entry.path.endsWith("/git/trees"));
+  const home = tree.body.tree.find((entry) => entry.path === "index.html");
+  assert.equal(home.mode, "100644");
+  const fields = readHeadFields(home.content);
+  assert.equal(fields.description, "Acme Widgets builds hand-finished widgets that last for years in busy workshops.");
+  assert.equal(fields["og:title"], "Acme Widgets | Durable widgets for small workshops");
+  assert.equal(fields.title, "Acme Widgets", "fields the audit didn't flag are left alone");
+  assert.equal(home.content.split("</head>")[1], site["index.html"].split("</head>")[1]);
+  assert.ok(!tree.body.tree.some((entry) => entry.path === "about/index.html"));
+  for (const entry of tree.body.tree) {
+    assert.ok(entry.path.startsWith("seo-fix-kit/") || entry.path === "index.html", `${entry.path} was written`);
+  }
+
+  const pull = github.calls.find((entry) => entry.path.endsWith("/pulls"));
+  assert.match(
+    pull.body.body,
+    /- `index\.html`: sets the meta description, social share title, social share description for `https:\/\/acme-widgets\.example\/`\./
+  );
+  assert.match(pull.body.body, / {2}- meta description: `Widgets\.` → `Acme Widgets builds/);
+  assert.match(
+    pull.body.body,
+    /### Left for you[\s\S]*meta description on `https:\/\/acme-widgets\.example\/about`: The head uses template tags/
+  );
+  const commit = github.calls.find((entry) => entry.method === "POST" && entry.path.endsWith("/git/commits"));
+  assert.match(commit.body.message, /Edits 1 page template: index\.html\./);
+  assert.deepEqual(
+    JSON.parse(db.rows("SELECT files_json FROM github_fix_pull_requests")[0].files_json).includes("index.html"),
+    true
+  );
 });
 
 test("another account can't open a pull request on someone else's connected repo", async () => {

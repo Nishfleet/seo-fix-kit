@@ -208,7 +208,9 @@ export async function readRepo(token, repoId) {
   const baseSha = String(ref.object.sha);
   const commit = await api(`/repos/${fullName}/git/commits/${baseSha}`, { token });
   const tree = await api(`/repos/${fullName}/git/trees/${commit.tree.sha}?recursive=1`, { token });
-  const paths = (tree.tree || []).filter((entry) => entry.type === "blob").map((entry) => String(entry.path));
+  const blobs = (tree.tree || []).filter((entry) => entry.type === "blob");
+  const paths = blobs.map((entry) => String(entry.path));
+  const modes = new Map(blobs.map((entry) => [String(entry.path), String(entry.mode || "100644")]));
   let packageJson = null;
   if (paths.includes("package.json")) {
     try {
@@ -225,14 +227,46 @@ export async function readRepo(token, repoId) {
     baseSha,
     baseTreeSha: String(commit.tree.sha),
     paths,
+    modes,
     truncated: Boolean(tree.truncated),
     packageJson
   };
 }
 
+const TEMPLATE_READS_AT_ONCE = 6;
+
+/** @param {string} token
+ * @param {{ fullName: string, baseSha: string, modes?: Map<string, string> }} repo
+ * @param {string[]} paths
+ * @param {number} maxBytes
+ * @returns {Promise<Map<string, string>>}
+ */
+export async function readTextFiles(token, repo, paths, maxBytes) {
+  const files = new Map();
+  const readable = paths.filter((path) => /^100(644|755)$/.test(repo.modes?.get(path) || "100644"));
+  for (let start = 0; start < readable.length; start += TEMPLATE_READS_AT_ONCE) {
+    await Promise.all(
+      readable.slice(start, start + TEMPLATE_READS_AT_ONCE).map(async (path) => {
+        try {
+          const encoded = path.split("/").map(encodeURIComponent).join("/");
+          const file = await api(`/repos/${repo.fullName}/contents/${encoded}?ref=${repo.baseSha}`, { token });
+          if (file?.type !== "file" || file.encoding !== "base64" || Number(file.size) > maxBytes) return;
+          const bytes = Uint8Array.from(atob(String(file.content || "").replace(/\s+/g, "")), (char) =>
+            char.charCodeAt(0)
+          );
+          files.set(path, new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+        } catch (error) {
+          if (error instanceof GitHubError && [401, 403].includes(error.status)) throw error;
+        }
+      })
+    );
+  }
+  return files;
+}
+
 /** @param {string} token
  * @param {{ fullName: string, base: string, baseSha: string, baseTreeSha: string }} repo
- * @param {{ files: { path: string, content: string }[], title: string, body: string, commitMessage: string }} plan
+ * @param {{ files: { path: string, content: string, mode?: string }[], title: string, body: string, commitMessage: string }} plan
  * @param {string} branch
  */
 export async function openPullRequest(token, repo, plan, branch) {
@@ -241,7 +275,12 @@ export async function openPullRequest(token, repo, plan, branch) {
     token,
     body: {
       base_tree: repo.baseTreeSha,
-      tree: plan.files.map((file) => ({ path: file.path, mode: "100644", type: "blob", content: file.content }))
+      tree: plan.files.map((file) => ({
+        path: file.path,
+        mode: file.mode || "100644",
+        type: "blob",
+        content: file.content
+      }))
     }
   });
   const commit = await api(`/repos/${repo.fullName}/git/commits`, {

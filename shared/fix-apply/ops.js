@@ -59,7 +59,7 @@ function cleanValue(value = "") {
 }
 
 export function readHeadFields(html = "") {
-  const source = String(html || "");
+  const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
   const head = source.split(/<\/head\s*>/i)[0];
   const fields = {};
   const title = head.match(/<title[^>]*>([\s\S]*?)<\/title\s*>/i);

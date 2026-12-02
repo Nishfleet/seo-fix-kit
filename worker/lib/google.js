@@ -57,6 +57,11 @@ export function googleConfigured(env) {
 }
 
 /** @param {Partial<Env>} env */
+export function sealingConfigured(env) {
+  return Boolean(env?.WAITLIST_DB) && tokenKeyBytes(env).length >= 32;
+}
+
+/** @param {Partial<Env>} env */
 function tokenKeyBytes(env) {
   try {
     return base64UrlDecode(String(env?.GOOGLE_TOKEN_KEY || ""));

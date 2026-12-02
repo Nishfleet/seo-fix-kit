@@ -16,6 +16,7 @@ import {
 import { buildRepairProofReceipt } from "../../shared/repair-proof-receipt.js";
 import { repairActionDetailResponse, repairQueueItemDetailResponse } from "../../shared/repair-api-serializers.js";
 import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.js";
+import { teaseReport, teaserSummary } from "../../shared/report-teaser.js";
 import {
   apiAccessResponse,
   apiAccessStatus,
@@ -65,6 +66,7 @@ import {
   failStaleRunningAuditJobs
 } from "./audits.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
+import { paidApiCheckQuotaChecks, runPageCheck } from "./public-check.js";
 
 const DeveloperApiTokenBody = body({ label: text(80) });
 
@@ -126,7 +128,12 @@ async function getDeveloperApiSummary(request, env) {
     authHeader: "Authorization: Bearer YOUR_API_KEY",
     tokens: (tokens.results || []).map(apiTokenResponse),
     webhooks: (webhooks.results || []).map(apiWebhookResponse),
+    mcp: {
+      url: `${new URL(request.url).origin}/mcp`,
+      tools: ["page_check", "start_audit", "list_audits", "get_audit", "get_audit_issues", "get_audit_report"]
+    },
     docs: {
+      pageCheck: "POST /v1/page-check",
       startAudit: "POST /v1/audits",
       getAudit: "GET /v1/audits/{audit_id}",
       getIssues: "GET /v1/audits/{audit_id}/issues",
@@ -596,8 +603,19 @@ async function apiGetAuditIssues(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/issues");
-  const resolved = await resolveApiAuditReport(env, access, id);
+  const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser: true });
   if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status || 404);
+  if (resolved.locked) {
+    const locked = teaserSummary(resolved.report);
+    return jsonNoStore({
+      ok: true,
+      auditId: resolved.job?.id || "",
+      reportId: resolved.report.id,
+      ...teaserLock(request),
+      issues: locked.locked,
+      total: locked.total
+    });
+  }
   const findings = (resolved.report.findings || []).filter((finding) => finding.severity !== "good");
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
   return jsonNoStore({
@@ -617,8 +635,11 @@ async function apiGetAuditReport(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/report");
-  const resolved = await resolveApiAuditReport(env, access, id);
+  const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser: true });
   if (!resolved.ok) return jsonNoStore({ error: resolved.error }, resolved.status || 404);
+  if (resolved.locked) {
+    return jsonNoStore({ ok: true, ...teaserLock(request), report: teaseReport(resolved.report) });
+  }
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
   return jsonNoStore({
     ok: true,
@@ -908,7 +929,7 @@ function apiAuditIdFromPath(rawUrl, prefix, suffix = "") {
   return decodeURIComponent(value.replace(/^\/|\/$/g, ""));
 }
 
-async function resolveApiAuditReport(env, access, id) {
+async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = {}) {
   let job = null;
   let reportId = id;
   if (isSafeUuid(id)) {
@@ -932,7 +953,8 @@ async function resolveApiAuditReport(env, access, id) {
     };
   }
   if (!isSafeReportId(reportId)) return { ok: false, status: 404, error: "Report not found." };
-  if (!(await hasFullReportAccess(env, access, reportId))) {
+  const locked = !(await hasFullReportAccess(env, access, reportId));
+  if (locked && !allowTeaser) {
     return { ok: false, status: 402, error: PLAN_REQUIRED_MESSAGE };
   }
   const row = await env.WAITLIST_DB.prepare(
@@ -961,7 +983,7 @@ async function resolveApiAuditReport(env, access, id) {
       if (!reportJson) return { ok: false, status: 404, error: "Report not found." };
       const parsedReport = parseJson(reportJson, null);
       if (!parsedReport) return { ok: false, status: 404, error: "Report not found." };
-      return { ok: true, job, report: reportWithAuditRow(parsedReport, row, reportId) };
+      return { ok: true, locked, job, report: reportWithAuditRow(parsedReport, row, reportId) };
     }
     return { ok: false, status: 404, error: "This report expired. Run a new audit to get a fresh report." };
   }
@@ -969,7 +991,7 @@ async function resolveApiAuditReport(env, access, id) {
   if (!reportJson) return { ok: false, status: 404, error: "Report not found." };
   const parsedReport = parseJson(reportJson, null);
   if (!parsedReport) return { ok: false, status: 404, error: "Report not found." };
-  return { ok: true, job, report: reportWithAuditRow(parsedReport, row, reportId) };
+  return { ok: true, locked, job, report: reportWithAuditRow(parsedReport, row, reportId) };
 }
 
 async function apiRepairQueueOverlay(env, access, reportId, report = {}) {
@@ -1077,12 +1099,33 @@ function scheduleApiRepairActionWebhook(env, access, ctx, eventType, action = {}
   if (ctx?.waitUntil) ctx.waitUntil(delivery);
 }
 
+async function apiPageCheck(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const fullAccess = await hasFullReportAccess(env, access);
+  if (!fullAccess) return runPageCheck(request, env, { teaser: true });
+  return runPageCheck(request, env, {
+    teaser: false,
+    quotaChecks: (hostname) => paidApiCheckQuotaChecks(access.apiTokenId, hostname)
+  });
+}
+
+function teaserLock(request) {
+  return {
+    teaser: true,
+    code: "PLAN_REQUIRED",
+    message: PLAN_REQUIRED_MESSAGE,
+    upgrade_url: `${new URL(request.url).origin}/pricing`
+  };
+}
+
 function randomApiTokenSecret() {
   return `sfk_live_${randomHex(24)}`;
 }
 
 export {
   apiAuditIdFromPath,
+  apiPageCheck,
   apiCreateAudit,
   apiCreateProject,
   apiCreateRepairAction,

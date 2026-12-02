@@ -73,3 +73,15 @@ export function splitDelimitedLine(line = "") {
   cells.push(current.trim());
   return cells;
 }
+
+/** @param {unknown} value @returns {string} */
+export function csvCell(value) {
+  const raw = String(value ?? "").replace(/\r?\n/g, " ");
+  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** @param {unknown[][]} rows @returns {string} */
+export function csv(rows) {
+  return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
+}

@@ -545,6 +545,28 @@ export async function disconnectGoogle() {
   return apiFetch("/api/google", { method: "DELETE", fallbackError: "Google didn’t disconnect. Try again." });
 }
 
+export async function fetchBingWebmasterStatus() {
+  return apiFetch("/api/bing-webmaster", {
+    requireOkFlag: false,
+    fallbackError: "Your Bing Webmaster connection didn’t load."
+  });
+}
+
+export async function saveBingWebmasterKey(apiKey) {
+  return apiFetch("/api/bing-webmaster", {
+    method: "PUT",
+    body: { apiKey },
+    fallbackError: "That API key didn’t save. Try again."
+  });
+}
+
+export async function disconnectBingWebmaster() {
+  return apiFetch("/api/bing-webmaster", {
+    method: "DELETE",
+    fallbackError: "Bing Webmaster didn’t disconnect. Try again."
+  });
+}
+
 export async function loadGitHubConnection() {
   return apiFetch("/api/github", { fallbackError: "GitHub status didn’t load. Try again." });
 }

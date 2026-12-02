@@ -63,8 +63,9 @@ export function GitHubPullRequest({ reportId }) {
     <div className="github-pr" aria-label="GitHub pull request">
       <p className="fix-kit-label">Or get the fixes as a pull request</p>
       <p className="github-pr-note">
-        SEO Fix Kit opens a pull request on your repository with these files. Nothing changes on your site until you
-        review and merge it, and only new files are added.
+        SEO Fix Kit opens a pull request that fixes titles, descriptions, canonicals and structured data in your page
+        templates where it safely can, and adds these files for the rest. Nothing changes on your site until you review
+        and merge it.
       </p>
       {arrived && <StatusMessage tone={arrived[0]}>{arrived[1]}</StatusMessage>}
       {repos.length ? (
@@ -111,7 +112,14 @@ export function GitHubPullRequest({ reportId }) {
           <a href={opened.url} rel="noreferrer" target="_blank">
             Review it on GitHub
           </a>
+          .
+          {opened.edited?.length
+            ? ` It edits ${opened.edited.length === 1 ? "1 page template" : `${opened.edited.length} page templates`} (${opened.edited.join(", ")}).`
+            : ""}
           {opened.live.length ? ` Merging adds ${opened.live.join(", ")}.` : ""}
+          {opened.leftForYou
+            ? ` ${opened.leftForYou} page ${opened.leftForYou === 1 ? "change is" : "changes are"} listed for you to make by hand.`
+            : ""}
         </StatusMessage>
       )}
       {history.data?.pullRequests?.length > 0 && (
