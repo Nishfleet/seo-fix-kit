@@ -147,7 +147,7 @@ export function buildPaymentNotificationEmail({ appOrigin, fixRequest, report, p
     amount ? `Amount: ${amount}` : "",
     payment?.paymentId ? `Payment ID: ${payment.paymentId}` : "",
     "",
-    "Next: we start the repair and email you when work begins.",
+    offer.next,
     "Your report stays in your workspace. It does not expire.",
     offer.scope
   ]
@@ -164,7 +164,7 @@ export function buildPaymentNotificationEmail({ appOrigin, fixRequest, report, p
       : "",
     "</ul>",
     emailButton(reportUrl, "Open report"),
-    '<p style="margin:0 0 8px">Next: we start the repair and email you when work begins.</p>',
+    `<p style="margin:0 0 8px">${escapeHtml(offer.next)}</p>`,
     '<p style="margin:0 0 8px">Your report stays in your workspace. It does not expire.</p>',
     `<p style="color:#6b6f6c;font-size:13px;margin:0">${offer.scope}</p>`
   ]
@@ -187,6 +187,7 @@ function paymentNotificationOffer(offerKey) {
       name: "Repair Sprint",
       adminIntro: "Repair Sprint payment received.",
       ownerIntro: "We received your Repair Sprint payment.",
+      next: "Next: we start the repair and email you when work begins.",
       scope:
         "This covers carrying out the repairs you approved for this report, with delivery proof for each one. We don't promise rankings."
     };
@@ -195,6 +196,7 @@ function paymentNotificationOffer(offerKey) {
     name: "Fix Pack",
     adminIntro: "Fix Pack payment received.",
     ownerIntro: "We received your Fix Pack payment.",
+    next: "Next: apply the fixes in your report. We re-check your site every 3 days and email you the before-and-after once they land.",
     scope: FIX_PACK_SCOPE
   };
 }

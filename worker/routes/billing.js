@@ -1,4 +1,4 @@
-import { autoEnableWeeklyCheck } from "./audits.js";
+import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,

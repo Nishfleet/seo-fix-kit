@@ -1,7 +1,12 @@
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { withD1Retry } from "./d1-retry.js";
 import { cleanupExpiredRows } from "./db.js";
-import { failStaleRunningAuditJobs, resumeStaleQueuedAuditJobs, runDueAuditSchedules } from "../routes/audits.js";
+import {
+  failStaleRunningAuditJobs,
+  rerunFixPackAudits,
+  resumeStaleQueuedAuditJobs,
+  runDueAuditSchedules
+} from "../routes/audits.js";
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
 import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
@@ -20,6 +25,7 @@ function scheduledTasks(env) {
     ],
     ["recheckPendingSiteClaims", recheckPendingSiteClaims],
     ["runDueAuditSchedules", runDueAuditSchedules],
+    ["rerunFixPackAudits", rerunFixPackAudits],
     ["runUptimeChecks", runUptimeChecks]
   ];
   tasks.push(
