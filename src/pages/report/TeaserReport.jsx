@@ -119,6 +119,12 @@ export function TeaserReport({ report }) {
         {locked.locked.length > 8 && (
           <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
         )}
+        {report.keywordIdeas && (
+          <p className="teaser-gain">
+            We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
+            <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
+          </p>
+        )}
         {report.linkProfile && (
           <p className="teaser-gain">
             Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}

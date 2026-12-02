@@ -45,7 +45,7 @@ import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-del
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
-import { keywordVolumesForAudit } from "../lib/keyword-volumes.js";
+import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
@@ -859,10 +859,11 @@ async function processAuditJob(env, jobId, context = {}) {
       importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
       linkProfile(env, row.target_url, competitorUrls)
     ]);
-    const keywordVolumes = await keywordVolumesForAudit(env, row, {
-      keywordRows: importedKeywordRows,
-      searchConsoleRows: searchData.keywordRows
-    });
+    const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
+    const [keywordVolumes, keywordIdeas] = await Promise.all([
+      keywordVolumesForAudit(env, row, keywordInput),
+      keywordIdeasForAudit(env, row, keywordInput)
+    ]);
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       maxPages: clampPageLimit(row.max_pages || 10),
       onProgress: auditProgressRecorder(env, jobId),
@@ -878,6 +879,7 @@ async function processAuditJob(env, jobId, context = {}) {
       searchOpportunities: searchData.searchOpportunities,
       searchConsolePageKeys: searchData.searchConsolePageKeys,
       keywordVolumes,
+      keywordIdeas,
       extractionRules: parseJson(row.extraction_rules_json, []),
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
@@ -885,6 +887,7 @@ async function processAuditJob(env, jobId, context = {}) {
       ...searchData.warnings,
       ...(bingBacklinks?.warnings || []),
       ...(keywordVolumes?.warnings || []),
+      ...(keywordIdeas?.warnings || []),
       ...(links?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
