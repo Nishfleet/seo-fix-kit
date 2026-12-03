@@ -63,10 +63,7 @@ const DOCS = {
   coreWebVitals: "https://developers.google.com/search/docs/appearance/core-web-vitals",
   linkBestPractices: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
 };
-const MAX_HTML_BYTES = 1_000_000;
-const SITEMAP_PROBE_LIMIT = 10;
 
-const PAGESPEED_EXTRA_PAGES = 2;
 const RESOURCE_LIMITS = {
   linksPerPage: 50,
   imagesPerPage: 25,
@@ -77,13 +74,9 @@ const RESOURCE_LIMITS = {
   slowRenderMs: 4000
 };
 const RENDER_TABS = 16;
-const MAX_RENDER_TABS = 8;
-const DNS_CACHE_TTL_MS = 10_000;
 const NETWORK_IDLE_WAIT_MS = 10_000;
 const NETWORK_BUSY_REQUESTS = 2;
 const NETWORK_QUIET_MS = 500;
-const DOM_QUIET_MS = 150;
-const DOM_QUIET_MAX_MS = 1500;
 const PERFORMANCE_LIMITS = {
   poorScore: 50,
   needsImprovementScore: 75,
@@ -115,7 +108,7 @@ export function createAuditEngine({
   const urlGuard = allowLocalAudits ? localAuditUrlStatus : publicAuditUrlStatus;
   const freshDnsGuard =
     allowLocalAudits || typeof privateAddressResolver !== "function" ? null : privateAddressResolver;
-  const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, DNS_CACHE_TTL_MS) : null;
+  const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, 10_000) : null;
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
@@ -152,14 +145,20 @@ export function createAuditEngine({
       tabs = createTabPool(browserPending, RENDER_TABS);
     }
 
+    const pageSpeedOptions = {
+      pageSpeed: options.pageSpeed,
+      pageSpeedApiKey: pagespeedApiKey,
+      pageSpeedFetcher: options.pageSpeedFetcher,
+      disabled: pagespeedDisabled
+    };
     const pageSpeedPending = Promise.resolve(browserPending).then(
       () =>
-        startPageSpeedInsights(startUrl, {
-          pageSpeed: options.pageSpeed,
-          pageSpeedApiKey: pagespeedApiKey,
-          pageSpeedFetcher: options.pageSpeedFetcher,
-          disabled: pagespeedDisabled
-        }),
+        shouldRunPageSpeed(startUrl, pageSpeedOptions)
+          ? fetchPageSpeedInsights(startUrl, pageSpeedOptions).then(
+              (raw) => ({ raw }),
+              (error) => ({ error })
+            )
+          : null,
       () => null
     );
     const resume = options.crawlResume || null;
@@ -236,12 +235,7 @@ export function createAuditEngine({
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
       collectPerformanceInsights(pages[0], pageSpeedPending),
-      collectTopPagePerformance(startUrl, pages, {
-        pageSpeed: options.pageSpeed,
-        pageSpeedApiKey: pagespeedApiKey,
-        pageSpeedFetcher: options.pageSpeedFetcher,
-        disabled: pagespeedDisabled
-      }),
+      collectTopPagePerformance(startUrl, pages, pageSpeedOptions),
       checkDeclaredImages(pages, checkUrl),
       validated
     ]);
@@ -406,29 +400,7 @@ export function createAuditEngine({
     );
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
-    report.repairBrief = buildRepairBrief({
-      startUrl,
-      score,
-      summary,
-      pages,
-      findings,
-      repairPlan: report.repairPlan,
-      performance,
-      searchPerformance: report.searchPerformance,
-      searchOpportunities: report.searchOpportunities,
-      competitorBenchmark: report.competitorBenchmark,
-      crawlInventory: report.crawlInventory,
-      renderedCrawlScale: report.renderedCrawlScale,
-      crawlIntelligence: report.crawlIntelligence,
-      backlinkAudit: report.backlinkAudit,
-      localSeoAudit: report.localSeoAudit,
-      keywordRankAudit: report.keywordRankAudit,
-      keywordVolumes: report.keywordVolumes,
-      platformSeoAudit: report.platformSeoAudit,
-      aiAnswerReadiness: report.aiAnswerReadiness,
-      growthOpportunities: report.growthOpportunities,
-      geoReadiness: report.geoReadiness
-    });
+    report.repairBrief = buildRepairBrief(report);
 
     return report;
   }
@@ -448,7 +420,7 @@ export function createAuditEngine({
 
   async function openRenderSession({ tabs: tabCount = RENDER_TABS } = {}) {
     const browser = await launchAuditBrowser();
-    const tabs = createTabPool(browser, Math.min(Math.max(Math.trunc(tabCount) || 1, 1), MAX_RENDER_TABS));
+    const tabs = createTabPool(browser, Math.min(Math.max(Math.trunc(tabCount) || 1, 1), 8));
     return {
       concurrency: tabs.size,
       async renderPage(inputUrl) {
@@ -670,7 +642,7 @@ export function createAuditEngine({
 
   async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending) {
     const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
-    const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, SITEMAP_PROBE_LIMIT);
+    const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, 10);
     const variants = hostVariantProbes(startUrl);
     const [sitemapResults, variantResults, aiReach] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
@@ -777,14 +749,6 @@ export function createAuditEngine({
     return { reports, warnings };
   }
 
-  function startPageSpeedInsights(startUrl, options = {}) {
-    if (!shouldRunPageSpeed(startUrl, options)) return null;
-    return fetchPageSpeedInsights(startUrl, options).then(
-      (raw) => ({ raw }),
-      (error) => ({ error })
-    );
-  }
-
   async function collectPerformanceInsights(homePage, pageSpeedPending) {
     const fallback = buildRenderedPerformanceSummary(homePage);
     const pageSpeed = await pageSpeedPending;
@@ -796,13 +760,11 @@ export function createAuditEngine({
         ...fallback
       };
     }
-
     try {
-      const { raw, error } = pageSpeed;
-      if (error) throw error;
+      if (pageSpeed.error) throw pageSpeed.error;
       return {
         ...fallback,
-        ...parsePageSpeedResult(raw),
+        ...parsePageSpeedResult(pageSpeed.raw),
         status: "success",
         source: "pagespeed-insights-v5",
         strategy: "mobile"
@@ -824,7 +786,7 @@ export function createAuditEngine({
       .slice(1)
       .filter((page) => page.indexability?.indexable)
       .sort((a, b) => (b.linkScore || 0) - (a.linkScore || 0))
-      .slice(0, PAGESPEED_EXTRA_PAGES);
+      .slice(0, 2);
     const settled = await Promise.allSettled(
       candidates.map(async (page) =>
         parsePageSpeedResult(await fetchPageSpeedInsights(page.finalUrl || page.url, options))
@@ -1026,23 +988,22 @@ export function createAuditEngine({
   }
 
   async function fetchText(url, { userAgent = "" } = {}) {
+    const failed = (error, responseTimeMs = null) => ({
+      ok: false,
+      status: null,
+      url,
+      contentType: "",
+      body: "",
+      headers: {},
+      redirectChain: [],
+      responseTimeMs,
+      contentLength: 0,
+      error
+    });
     try {
       const started = clock.now();
       const status = urlGuard(url);
-      if (!status.ok) {
-        return {
-          ok: false,
-          status: null,
-          url,
-          contentType: "",
-          body: "",
-          headers: {},
-          redirectChain: [],
-          responseTimeMs: clock.now() - started,
-          contentLength: 0,
-          error: status.error
-        };
-      }
+      if (!status.ok) return failed(status.error, clock.now() - started);
       const { response, finalUrl, redirectChain } = await fetchPublicUrl(
         fetchImpl,
         url,
@@ -1058,7 +1019,7 @@ export function createAuditEngine({
       const contentType = response.headers.get("content-type") || "";
       const body =
         contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
-          ? await readTextLimited(response, MAX_HTML_BYTES)
+          ? await readTextLimited(response, 1_000_000)
           : "";
       return {
         ok: response.ok,
@@ -1072,18 +1033,7 @@ export function createAuditEngine({
         contentLength: Number(response.headers.get("content-length")) || byteLength(body)
       };
     } catch (error) {
-      return {
-        ok: false,
-        status: null,
-        url,
-        contentType: "",
-        body: "",
-        headers: {},
-        redirectChain: [],
-        responseTimeMs: null,
-        contentLength: 0,
-        error: error.message
-      };
+      return failed(error.message);
     }
   }
 
@@ -1105,16 +1055,7 @@ function discoveryFileSummary(file = {}) {
 }
 
 function localAuditUrlStatus(value) {
-  let parsed;
-  try {
-    parsed = new URL(value);
-  } catch {
-    return publicAuditUrlStatus(value);
-  }
-  if (["http:", "https:"].includes(parsed.protocol) && isLocalhost(parsed.hostname)) {
-    return { ok: true };
-  }
-  return publicAuditUrlStatus(value);
+  return isHttpResourceUrl(value) && isLocalhost(new URL(value).hostname) ? { ok: true } : publicAuditUrlStatus(value);
 }
 
 function memoized(compute) {
@@ -1355,18 +1296,11 @@ async function extractRenderedFacts(browser, url, options = {}) {
         .filter(visible)
         .filter((node) => !accessibleName(node) && !(node.getAttribute("value") || "").trim())
         .map(describe);
-      const unnamedLinks = [...document.querySelectorAll("a[href]")]
-        .filter(visible)
-        .filter((node) => !accessibleName(node))
-        .map(describe);
-      const emptyHeadings = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")]
-        .filter(visible)
-        .filter((node) => !accessibleName(node))
-        .map(describe);
-      const untitledFrames = [...document.querySelectorAll("iframe")]
-        .filter(visible)
-        .filter((node) => !accessibleName(node))
-        .map(describe);
+      const unnamed = (selector) =>
+        [...document.querySelectorAll(selector)]
+          .filter(visible)
+          .filter((node) => !accessibleName(node))
+          .map(describe);
       const positiveTabindex = [...document.querySelectorAll("[tabindex]")]
         .filter((node) => Number(node.getAttribute("tabindex")) > 0)
         .map(describe);
@@ -1429,9 +1363,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
       const accessibility = {
         unlabeledControls: sample(unlabeledControls),
         unnamedButtons: sample(unnamedButtons),
-        unnamedLinks: sample(unnamedLinks),
-        emptyHeadings: sample(emptyHeadings),
-        untitledFrames: sample(untitledFrames),
+        unnamedLinks: sample(unnamed("a[href]")),
+        emptyHeadings: sample(unnamed("h1,h2,h3,h4,h5,h6")),
+        untitledFrames: sample(unnamed("iframe")),
         positiveTabindex: sample(positiveTabindex),
         lowContrast: sample(lowContrast),
         zoomBlocked,
@@ -1627,41 +1561,25 @@ async function waitForDomQuiet(page) {
           quiet = setTimeout(done, quietMs);
           const cap = setTimeout(done, maxMs);
         }),
-      { quietMs: DOM_QUIET_MS, maxMs: DOM_QUIET_MAX_MS }
+      { quietMs: 150, maxMs: 1500 }
     )
     .catch(() => false);
 }
 
 async function installRenderRequestGuard(page, options = {}) {
+  const intercept = async (target, request) => {
+    const requestUrl = typeof request?.url === "function" ? request.url() : String(request?.url || "");
+    const allowed = await isAllowedRenderRequest(requestUrl, options);
+    const action = allowed ? target?.continue : target?.abort;
+    if (typeof action === "function") await action.call(target);
+  };
   if (typeof page?.route === "function") {
-    await page.route("**/*", async (route) => {
-      const request = typeof route.request === "function" ? route.request() : null;
-      const requestUrl = requestUrlFor(request);
-      if (await isAllowedRenderRequest(requestUrl, options)) {
-        await continueInterceptedRequest(route);
-        return;
-      }
-      await abortInterceptedRequest(route);
-    });
+    await page.route("**/*", (route) => intercept(route, typeof route.request === "function" ? route.request() : null));
     return;
   }
-
   if (typeof page?.setRequestInterception !== "function" || typeof page?.on !== "function") return;
-
   await page.setRequestInterception(true);
-  page.on("request", async (request) => {
-    if (await isAllowedRenderRequest(requestUrlFor(request), options)) {
-      await continueInterceptedRequest(request);
-      return;
-    }
-    await abortInterceptedRequest(request);
-  });
-}
-
-function requestUrlFor(request) {
-  if (!request) return "";
-  if (typeof request.url === "function") return request.url();
-  return String(request.url || "");
+  page.on("request", (request) => intercept(request, request));
 }
 
 async function isAllowedRenderRequest(requestUrl = "", options = {}) {
@@ -1671,24 +1589,10 @@ async function isAllowedRenderRequest(requestUrl = "", options = {}) {
   } catch {
     return false;
   }
-
-  if (!["http:", "https:"].includes(parsed.protocol)) {
-    return ["about:", "blob:", "data:"].includes(parsed.protocol);
-  }
-
+  if (!["http:", "https:"].includes(parsed.protocol)) return ["about:", "blob:", "data:"].includes(parsed.protocol);
   const status =
     typeof options.urlGuard === "function" ? options.urlGuard(parsed.href) : publicAuditUrlStatus(parsed.href);
-  if (!status.ok) return false;
-  if (options.privateDnsGuard && (await options.privateDnsGuard(parsed.hostname))) return false;
-  return true;
-}
-
-async function continueInterceptedRequest(target) {
-  if (typeof target?.continue === "function") await target.continue();
-}
-
-async function abortInterceptedRequest(target) {
-  if (typeof target?.abort === "function") await target.abort();
+  return status.ok && !(options.privateDnsGuard && (await options.privateDnsGuard(parsed.hostname)));
 }
 
 export function extractStaticFacts(html, url, fetchResult = {}) {
@@ -1933,12 +1837,20 @@ function buildFindings({
     const nonHttpsResources = [...(rendered.links || []), ...(rendered.images || [])].filter(
       (resource) => finalUrlObject.protocol === "https:" && (resource.href || resource.src || "").startsWith("http:")
     );
-    const addRenderedGuard = ({ title, evidence, fix, source }) =>
+    const issue = (severity, title, why, evidence, fix, extra) =>
+      add({ type: "issue", severity, title: `${title} on ${label}`, why, evidence, fix, ...extra });
+    const addRenderedGuard = ({
+      title,
+      why = "The raw HTML lacks this, but the page has it once the browser runs its JavaScript. Nothing to fix.",
+      evidence,
+      fix,
+      source
+    }) =>
       add({
         type: "guard",
         severity: "good",
         title: `False positive guarded on ${label}: ${title}`,
-        why: "The raw HTML lacks this, but the page has it once the browser runs its JavaScript. Nothing to fix.",
+        why,
         evidence,
         fix,
         source: source || DOCS.javascript
@@ -1950,248 +1862,194 @@ function buildFindings({
       addPerformanceFindings(add, pagePerformance.get(page.url), label);
     }
 
-    for (const finding of resourceWaterfallFindings(page.resourceWaterfall, label, DOCS.coreWebVitals)) {
-      add(finding);
-    }
+    for (const finding of resourceWaterfallFindings(page.resourceWaterfall, label, DOCS.coreWebVitals)) add(finding);
 
-    if (brokenInternalLinks.length) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `Broken internal links on ${label}`,
-        why: "Visitors who click these links land on an error page, and search engines hit a dead end.",
-        evidence: formatResourceEvidence(brokenInternalLinks),
-        fix: "Point each link at a page that loads, bring the missing page back, or delete the link.",
-        source: DOCS.linkBestPractices
-      });
-    }
+    if (brokenInternalLinks.length)
+      issue(
+        "critical",
+        "Broken internal links",
+        "Visitors who click these links land on an error page, and search engines hit a dead end.",
+        formatResourceEvidence(brokenInternalLinks),
+        "Point each link at a page that loads, bring the missing page back, or delete the link.",
+        { source: DOCS.linkBestPractices }
+      );
 
-    if (brokenExternalLinks.length) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Broken external links on ${label}`,
-        why: "Links to other sites that error out make the page look neglected.",
-        evidence: formatResourceEvidence(brokenExternalLinks),
-        fix: "Swap each broken link for a working source, or remove it.",
-        source: DOCS.linkBestPractices,
-        confidence: "needs-review"
-      });
-    }
+    if (brokenExternalLinks.length)
+      issue(
+        "warning",
+        "Broken external links",
+        "Links to other sites that error out make the page look neglected.",
+        formatResourceEvidence(brokenExternalLinks),
+        "Swap each broken link for a working source, or remove it.",
+        { source: DOCS.linkBestPractices, confidence: "needs-review" }
+      );
 
-    if (redirectedInternalLinks.length) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Redirecting internal links on ${label}`,
-        why: "Each of these links goes through a redirect before reaching the page. Linking to the final canonical URL saves a hop for visitors and crawlers.",
-        evidence: formatResourceEvidence(redirectedInternalLinks),
-        fix: "Change each link to the URL it ends up at."
-      });
-    }
+    if (redirectedInternalLinks.length)
+      issue(
+        "notice",
+        "Redirecting internal links",
+        "Each of these links goes through a redirect before reaching the page. Linking to the final canonical URL saves a hop for visitors and crawlers.",
+        formatResourceEvidence(redirectedInternalLinks),
+        "Change each link to the URL it ends up at."
+      );
 
-    if (brokenImages.length) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Broken images on ${label}`,
-        why: "Visitors see an empty box, and the image can't show up in image search or share previews.",
-        evidence: formatResourceEvidence(brokenImages),
-        fix: "Upload the missing files again, point the tags at images that exist, or remove the tags."
-      });
-    }
+    if (brokenImages.length)
+      issue(
+        "warning",
+        "Broken images",
+        "Visitors see an empty box, and the image can't show up in image search or share previews.",
+        formatResourceEvidence(brokenImages),
+        "Upload the missing files again, point the tags at images that exist, or remove the tags."
+      );
 
-    if (oversizedImages.length) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Large image files on ${label}`,
-        why: "Big image files make the page load slower, most of all on phones.",
-        evidence: formatResourceEvidence(oversizedImages),
-        fix: "Resize each image to the size it shows on screen, compress it, and save it as WebP or AVIF.",
-        source: DOCS.coreWebVitals,
-        confidence: "needs-review"
-      });
-    }
+    if (oversizedImages.length)
+      issue(
+        "notice",
+        "Large image files",
+        "Big image files make the page load slower, most of all on phones.",
+        formatResourceEvidence(oversizedImages),
+        "Resize each image to the size it shows on screen, compress it, and save it as WebP or AVIF.",
+        { source: DOCS.coreWebVitals, confidence: "needs-review" }
+      );
 
-    if (nonHttpsResources.length) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Non-HTTPS resources on ${label}`,
-        why: "Browsers block or warn about http:// files on an https:// page, so parts of the page may break.",
-        evidence: `${nonHttpsResources.length} rendered resources use http://, including ${formatResourceUrl(nonHttpsResources[0].href || nonHttpsResources[0].src)}.`,
-        fix: "Change every http:// link, script, image and canonical URL on the page to https://."
-      });
-    }
+    if (nonHttpsResources.length)
+      issue(
+        "warning",
+        "Non-HTTPS resources",
+        "Browsers block or warn about http:// files on an https:// page, so parts of the page may break.",
+        `${nonHttpsResources.length} rendered resources use http://, including ${formatResourceUrl(nonHttpsResources[0].href || nonHttpsResources[0].src)}.`,
+        "Change every http:// link, script, image and canonical URL on the page to https://."
+      );
 
-    if (page.redirected || crawlKey(rendered.finalUrl || page.finalUrl || page.url) !== crawlKey(page.url)) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `URL redirects before rendering on ${label}`,
-        why: "This URL redirects. That is fine, but your links, canonical and sitemap should use the final URL.",
-        evidence: `Requested ${page.url}; final URL ${rendered.finalUrl || page.finalUrl}.`,
-        fix: "Use the final URL in the canonical tag, internal links and sitemap.",
-        confidence: "needs-review"
-      });
-    }
+    if (page.redirected || crawlKey(rendered.finalUrl || page.finalUrl || page.url) !== crawlKey(page.url))
+      issue(
+        "notice",
+        "URL redirects before rendering",
+        "This URL redirects. That is fine, but your links, canonical and sitemap should use the final URL.",
+        `Requested ${page.url}; final URL ${rendered.finalUrl || page.finalUrl}.`,
+        "Use the final URL in the canonical tag, internal links and sitemap.",
+        { confidence: "needs-review" }
+      );
 
-    if (page.redirectChain?.length > 1) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Long redirect chain before rendering on ${label}`,
-        why: "Each extra redirect adds a round trip before the page starts loading.",
-        evidence: formatRedirectChain(page.redirectChain),
-        fix: "Make the first URL redirect straight to the final canonical URL in one step."
-      });
-    }
+    if (page.redirectChain?.length > 1)
+      issue(
+        "warning",
+        "Long redirect chain before rendering",
+        "Each extra redirect adds a round trip before the page starts loading.",
+        formatRedirectChain(page.redirectChain),
+        "Make the first URL redirect straight to the final canonical URL in one step."
+      );
 
     const neverSettled = rendered.loadSettled === false;
-    if (neverSettled || rendered.loadDurationMs > RESOURCE_LIMITS.slowRenderMs) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Slow rendered load on ${label}`,
-        why: "Visitors wait longer before they can use the page, and some leave.",
-        evidence: neverSettled
+    if (neverSettled || rendered.loadDurationMs > RESOURCE_LIMITS.slowRenderMs)
+      issue(
+        "warning",
+        "Slow rendered load",
+        "Visitors wait longer before they can use the page, and some leave.",
+        neverSettled
           ? `The page was still making more than ${NETWORK_BUSY_REQUESTS} requests at once ${NETWORK_IDLE_WAIT_MS / 1000}s after it loaded.`
           : `Rendered audit reached network almost-idle in ${rendered.loadDurationMs}ms.`,
-        fix: "Defer render-blocking scripts the first view doesn't need, compress large files, then rerun the audit to compare load time.",
-        source: DOCS.coreWebVitals,
-        confidence: "needs-review"
-      });
-    }
+        "Defer render-blocking scripts the first view doesn't need, compress large files, then rerun the audit to compare load time.",
+        { source: DOCS.coreWebVitals, confidence: "needs-review" }
+      );
 
-    if (page.transferSize > RESOURCE_LIMITS.largeHtmlBytes) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Large HTML response on ${label}`,
-        why: "A heavy HTML file takes longer to download and usually carries data the page doesn't need inline.",
-        evidence: `Initial HTML response was about ${formatBytes(page.transferSize)}.`,
-        fix: "Move large inline data and scripts into separate files, remove unused markup, and turn on gzip or Brotli compression.",
-        source: DOCS.coreWebVitals,
-        confidence: "needs-review"
-      });
-    }
+    if (page.transferSize > RESOURCE_LIMITS.largeHtmlBytes)
+      issue(
+        "notice",
+        "Large HTML response",
+        "A heavy HTML file takes longer to download and usually carries data the page doesn't need inline.",
+        `Initial HTML response was about ${formatBytes(page.transferSize)}.`,
+        "Move large inline data and scripts into separate files, remove unused markup, and turn on gzip or Brotli compression.",
+        { source: DOCS.coreWebVitals, confidence: "needs-review" }
+      );
 
-    if (staticFacts.h1s.length === 0 && rendered.h1s.length > 0) {
-      add({
-        type: "guard",
-        severity: "good",
-        title: `False positive guarded on ${label}: H1 exists after render`,
+    if (staticFacts.h1s.length === 0 && rendered.h1s.length > 0)
+      addRenderedGuard({
+        title: "H1 exists after render",
         why: "The H1 is added by JavaScript. Tools that only read raw HTML would call it missing. The page is fine.",
         evidence: `Rendered H1: "${rendered.h1s[0]}"`,
-        fix: "No change needed. Don't add a second H1.",
-        source: DOCS.javascript
+        fix: "No change needed. Don't add a second H1."
       });
-    }
 
-    if (staticFacts.internalLinks.length === 0 && rendered.internalLinks.length > 0) {
-      add({
-        type: "guard",
-        severity: "good",
-        title: `False positive guarded on ${label}: internal links exist after render`,
+    if (staticFacts.internalLinks.length === 0 && rendered.internalLinks.length > 0)
+      addRenderedGuard({
+        title: "internal links exist after render",
         why: "The links are added by JavaScript. Raw HTML has none, but the loaded page does.",
         evidence: `${rendered.internalLinks.length} rendered internal links found.`,
-        fix: "No change needed. Keep them as normal <a href> links.",
-        source: DOCS.javascript
+        fix: "No change needed. Keep them as normal <a href> links."
       });
-    }
 
-    if (staticFacts.wordCount < 50 && rendered.wordCount >= 250) {
-      add({
-        type: "guard",
-        severity: "good",
-        title: `False positive guarded on ${label}: rendered content is not thin`,
+    if (staticFacts.wordCount < 50 && rendered.wordCount >= 250)
+      addRenderedGuard({
+        title: "rendered content is not thin",
         why: "Google runs the JavaScript, so the page is not thin for Google Search. Most AI crawlers read only the raw HTML; AI Answer Readiness covers that.",
         evidence: `${rendered.wordCount} rendered words found.`,
-        fix: "No change needed.",
-        source: DOCS.javascript
+        fix: "No change needed."
       });
-    }
 
-    if (!staticFacts.title && rendered.title) {
+    if (!staticFacts.title && rendered.title)
       addRenderedGuard({
         title: "title exists after render",
         evidence: `Rendered title: "${rendered.title}"`,
         fix: "No change needed. Don't add a second title.",
         source: DOCS.title
       });
-    }
 
-    if (!staticFacts.description && rendered.description) {
+    if (!staticFacts.description && rendered.description)
       addRenderedGuard({
         title: "meta description exists after render",
         evidence: `Rendered description: "${rendered.description}"`,
         fix: "No change needed. Keep the description matching what the page says."
       });
-    }
 
-    if (!staticFacts.canonical && rendered.canonical) {
+    if (!staticFacts.canonical && rendered.canonical)
       addRenderedGuard({
         title: "canonical exists after render",
         evidence: `Rendered canonical: ${rendered.canonical}`,
         fix: "No change needed. Don't add a second canonical tag."
       });
-    }
 
-    if (!staticFacts.viewport && rendered.viewport) {
+    if (!staticFacts.viewport && rendered.viewport)
       addRenderedGuard({
         title: "viewport exists after render",
         evidence: `Rendered viewport: "${rendered.viewport}"`,
         fix: "No change needed. Don't add a second viewport tag."
       });
-    }
 
     if (
       (!staticFacts.openGraph.image || !staticFacts.twitter.image) &&
       rendered.openGraph.image &&
       rendered.twitter.image
-    ) {
+    )
       addRenderedGuard({
         title: "social images exist after render",
         evidence: `Rendered og:image: ${rendered.openGraph.image}; twitter:image: ${rendered.twitter.image}`,
         fix: "No change needed. Don't add a second set of social tags."
       });
-    }
 
-    if ((staticFacts.schemaTypes || []).length === 0 && rendered.schemaTypes.length > 0) {
+    if ((staticFacts.schemaTypes || []).length === 0 && rendered.schemaTypes.length > 0)
       addRenderedGuard({
         title: "structured data exists after render",
         evidence: `Rendered schema types: ${rendered.schemaTypes.join(", ")}`,
         fix: "No change needed. Don't add a second copy of the schema.",
         source: DOCS.structuredData
       });
-    }
 
-    if (rendered.schemaErrors?.length) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Structured data JSON is invalid on ${label}`,
-        why: "Search engines skip schema they can't parse, so this markup does nothing right now.",
-        evidence: rendered.schemaErrors.slice(0, 3).join(" "),
-        fix: "Fix the JSON syntax error, and make sure each block has @context and an @type that matches what the page shows.",
-        source: DOCS.structuredData
-      });
-    }
+    if (rendered.schemaErrors?.length)
+      issue(
+        "warning",
+        "Structured data JSON is invalid",
+        "Search engines skip schema they can't parse, so this markup does nothing right now.",
+        rendered.schemaErrors.slice(0, 3).join(" "),
+        "Fix the JSON syntax error, and make sure each block has @context and an @type that matches what the page shows.",
+        { source: DOCS.structuredData }
+      );
 
-    const hreflangIssues = validateHreflang(rendered.hreflangs || [], finalUrl);
-    for (const issue of hreflangIssues) {
-      add({
-        type: "issue",
-        severity: issue.severity,
-        title: `${issue.title} on ${label}`,
-        why: issue.why,
-        evidence: issue.evidence,
-        fix: issue.fix,
+    for (const tag of validateHreflang(rendered.hreflangs || [], finalUrl))
+      issue(tag.severity, tag.title, tag.why, tag.evidence, tag.fix, {
         source: DOCS.hreflang,
-        confidence: issue.confidence || "verified"
+        confidence: tag.confidence || "verified"
       });
-    }
 
     const canonicalProbeFailedTransiently = isTransientCanonicalProbeFailure(page.canonicalCheck);
     if (
@@ -2200,281 +2058,234 @@ function buildFindings({
       isBrokenResource(page.canonicalCheck) &&
       !canonicalProbeFailedTransiently
     ) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Canonical URL is not reachable on ${label}`,
-        why: "The canonical tag points at a URL that doesn't load, so search engines can't follow it.",
-        evidence: formatResourceEvidence([page.canonicalCheck]),
-        fix: "Change the canonical href to the live URL of this page, or bring the target page back.",
-        source: DOCS.javascript
-      });
+      issue(
+        "warning",
+        "Canonical URL is not reachable",
+        "The canonical tag points at a URL that doesn't load, so search engines can't follow it.",
+        formatResourceEvidence([page.canonicalCheck]),
+        "Change the canonical href to the live URL of this page, or bring the target page back.",
+        { source: DOCS.javascript }
+      );
     } else if (rendered.canonical && page.canonicalCheck?.redirected && !canonicalProbeFailedTransiently) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Canonical URL redirects on ${label}`,
-        why: "The canonical tag points at a URL that redirects. It should name the final URL.",
-        evidence: formatResourceEvidence([page.canonicalCheck]),
-        fix: "Change the canonical href to the URL the redirect ends at."
-      });
+      issue(
+        "notice",
+        "Canonical URL redirects",
+        "The canonical tag points at a URL that redirects. It should name the final URL.",
+        formatResourceEvidence([page.canonicalCheck]),
+        "Change the canonical href to the URL the redirect ends at."
+      );
     }
 
     if (
       rendered.canonical &&
       rendered.openGraph?.url &&
       canonicalKey(rendered.canonical) !== canonicalKey(rendered.openGraph.url)
-    ) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Canonical and og:url disagree on ${label}`,
-        why: "The canonical tag and og:url name different URLs for the same page.",
-        evidence: `Canonical: ${rendered.canonical}; og:url: ${rendered.openGraph.url}.`,
-        fix: "Set og:url to the same URL as the canonical tag.",
-        confidence: "needs-review"
-      });
-    }
+    )
+      issue(
+        "notice",
+        "Canonical and og:url disagree",
+        "The canonical tag and og:url name different URLs for the same page.",
+        `Canonical: ${rendered.canonical}; og:url: ${rendered.openGraph.url}.`,
+        "Set og:url to the same URL as the canonical tag.",
+        { confidence: "needs-review" }
+      );
 
-    if (rendered.canonical && (rendered.robots || "").toLowerCase().includes("noindex")) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `Canonical conflicts with noindex on ${label}`,
-        why: "The page points search engines to a preferred URL and also tells them not to index it. Those two tags contradict each other.",
-        evidence: `Canonical: ${rendered.canonical}; robots meta: "${rendered.robots}".`,
-        fix: "If the page should be in search, remove noindex. If it shouldn't, remove the canonical tag."
-      });
-    }
+    if (rendered.canonical && (rendered.robots || "").toLowerCase().includes("noindex"))
+      issue(
+        "critical",
+        "Canonical conflicts with noindex",
+        "The page points search engines to a preferred URL and also tells them not to index it. Those two tags contradict each other.",
+        `Canonical: ${rendered.canonical}; robots meta: "${rendered.robots}".`,
+        "If the page should be in search, remove noindex. If it shouldn't, remove the canonical tag."
+      );
 
     if (!rendered.title || rendered.title.length < 12) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `Missing or weak title on ${label}`,
-        why: "The title is the clickable headline in search results and the text on the browser tab.",
-        evidence: rendered.title ? `Current title: "${rendered.title}"` : "No title found.",
-        fix: "Write a title that names what this page offers, used on no other page.",
-        source: DOCS.title,
-        snippet: `<title>${escapeHtml(suggestTitle(page.url, rendered))}</title>`
-      });
+      issue(
+        "critical",
+        "Missing or weak title",
+        "The title is the clickable headline in search results and the text on the browser tab.",
+        rendered.title ? `Current title: "${rendered.title}"` : "No title found.",
+        "Write a title that names what this page offers, used on no other page.",
+        { source: DOCS.title, snippet: `<title>${escapeHtml(suggestTitle(page.url, rendered))}</title>` }
+      );
     } else if (rendered.title.length > 65) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Long title on ${label}`,
-        why: "Search results cut off long titles, so the end of this one won't show.",
-        evidence: `${rendered.title.length} characters: "${rendered.title}"`,
-        fix: "Cut the title to about 60 characters and put the main topic first.",
-        source: DOCS.title,
-        snippet: `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>`
-      });
+      issue(
+        "warning",
+        "Long title",
+        "Search results cut off long titles, so the end of this one won't show.",
+        `${rendered.title.length} characters: "${rendered.title}"`,
+        "Cut the title to about 60 characters and put the main topic first.",
+        { source: DOCS.title, snippet: `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>` }
+      );
     }
 
     if (!rendered.description) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `Missing meta description on ${label}`,
-        why: "Search engines often use the meta description as the text under your link in results.",
-        evidence: "No meta description found in the rendered page.",
-        fix: "Add a meta description of 1 to 2 sentences that says what this page offers.",
-        source: DOCS.snippets,
-        snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
-      });
+      issue(
+        "critical",
+        "Missing meta description",
+        "Search engines often use the meta description as the text under your link in results.",
+        "No meta description found in the rendered page.",
+        "Add a meta description of 1 to 2 sentences that says what this page offers.",
+        {
+          source: DOCS.snippets,
+          snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
+        }
+      );
     } else if (rendered.description.length < 70 || rendered.description.length > 165) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Meta description needs tightening on ${label}`,
-        why: "Search engines may rewrite your description, but they start from yours when it's clear.",
-        evidence: `${rendered.description.length} characters: "${rendered.description}"`,
-        fix: "Rewrite it in 1 to 2 sentences that say what the page offers and who it's for.",
-        source: DOCS.snippets,
-        snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
-      });
+      issue(
+        "warning",
+        "Meta description needs tightening",
+        "Search engines may rewrite your description, but they start from yours when it's clear.",
+        `${rendered.description.length} characters: "${rendered.description}"`,
+        "Rewrite it in 1 to 2 sentences that say what the page offers and who it's for.",
+        {
+          source: DOCS.snippets,
+          snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
+        }
+      );
     }
 
     if (!rendered.h1s.length) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `Missing H1 on ${label}`,
-        why: "The H1 is the main heading. It tells visitors and search engines what the page is about.",
-        evidence: "No rendered H1 found.",
-        fix: "Add one H1 at the top of the page that names its topic.",
-        source: DOCS.javascript,
-        snippet: `<h1>${escapeHtml(suggestTitle(page.url, rendered))}</h1>`
-      });
+      issue(
+        "critical",
+        "Missing H1",
+        "The H1 is the main heading. It tells visitors and search engines what the page is about.",
+        "No rendered H1 found.",
+        "Add one H1 at the top of the page that names its topic.",
+        { source: DOCS.javascript, snippet: `<h1>${escapeHtml(suggestTitle(page.url, rendered))}</h1>` }
+      );
     } else if (rendered.h1s.length > 1) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Multiple H1s on ${label}`,
-        why: "More than one H1 makes it less clear which heading is the page's main topic.",
-        evidence: `${rendered.h1s.length} rendered H1s: ${rendered.h1s.join(" | ")}`,
-        fix: "Keep one H1 and change the other headings to H2."
-      });
+      issue(
+        "warning",
+        "Multiple H1s",
+        "More than one H1 makes it less clear which heading is the page's main topic.",
+        `${rendered.h1s.length} rendered H1s: ${rendered.h1s.join(" | ")}`,
+        "Keep one H1 and change the other headings to H2."
+      );
     }
 
     const hierarchyIssue = headingHierarchyIssue(rendered.headings || []);
-    if (hierarchyIssue) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Heading hierarchy needs cleanup on ${label}`,
-        why: "Headings skip levels or start below H1, so screen readers and search engines get a muddled outline of the page.",
-        evidence: hierarchyIssue,
-        fix: "Use one H1, then H2 for sections and H3 inside them. Don't skip a level.",
-        confidence: "needs-review"
-      });
-    }
+    if (hierarchyIssue)
+      issue(
+        "warning",
+        "Heading hierarchy needs cleanup",
+        "Headings skip levels or start below H1, so screen readers and search engines get a muddled outline of the page.",
+        hierarchyIssue,
+        "Use one H1, then H2 for sections and H3 inside them. Don't skip a level.",
+        { confidence: "needs-review" }
+      );
 
-    if (rendered.wordCount < 250) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Thin rendered content on ${label}`,
-        why: "The page has very little text. That is a rule of thumb, not a ranking rule, but short pages often don't answer what the searcher wanted.",
-        evidence: `${rendered.wordCount} rendered words found.`,
-        fix: "Add the details a buyer needs: what it is, who it's for, price or process, and what to do next.",
-        confidence: "needs-review"
-      });
-    }
+    if (rendered.wordCount < 250)
+      issue(
+        "warning",
+        "Thin rendered content",
+        "The page has very little text. That is a rule of thumb, not a ranking rule, but short pages often don't answer what the searcher wanted.",
+        `${rendered.wordCount} rendered words found.`,
+        "Add the details a buyer needs: what it is, who it's for, price or process, and what to do next.",
+        { confidence: "needs-review" }
+      );
 
-    if (!rendered.internalLinks.length) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `No rendered internal links on ${label}`,
-        why: "Search engines find your other pages by following links. This page links to none.",
-        evidence: "No internal anchor links found in the rendered DOM.",
-        fix: "Add normal <a href> links to your main related pages.",
-        source: DOCS.javascript
-      });
-    }
+    if (!rendered.internalLinks.length)
+      issue(
+        "critical",
+        "No rendered internal links",
+        "Search engines find your other pages by following links. This page links to none.",
+        "No internal anchor links found in the rendered DOM.",
+        "Add normal <a href> links to your main related pages.",
+        { source: DOCS.javascript }
+      );
 
-    if (!rendered.canonical) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Missing canonical URL on ${label}`,
-        why: "A canonical tag tells search engines which URL to show when the same page is reachable at more than one address.",
-        evidence: "No rendered rel=canonical tag found.",
-        fix: "Add a canonical tag with this page's preferred URL.",
-        source: DOCS.javascript,
-        snippet: `<link rel="canonical" href="${finalUrl}" />`
-      });
-    }
+    if (!rendered.canonical)
+      issue(
+        "warning",
+        "Missing canonical URL",
+        "A canonical tag tells search engines which URL to show when the same page is reachable at more than one address.",
+        "No rendered rel=canonical tag found.",
+        "Add a canonical tag with this page's preferred URL.",
+        { source: DOCS.javascript, snippet: `<link rel="canonical" href="${finalUrl}" />` }
+      );
 
-    if (!rendered.viewport) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Viewport meta tag missing on ${label}`,
-        why: "Without a viewport tag, mobile phones show the page zoomed out at desktop width.",
-        evidence: "No rendered viewport meta tag found.",
-        fix: "Add a viewport meta tag set to width=device-width, initial-scale=1 in the head.",
-        snippet: '<meta name="viewport" content="width=device-width, initial-scale=1" />'
-      });
-    }
+    if (!rendered.viewport)
+      issue(
+        "warning",
+        "Viewport meta tag missing",
+        "Without a viewport tag, mobile phones show the page zoomed out at desktop width.",
+        "No rendered viewport meta tag found.",
+        "Add a viewport meta tag set to width=device-width, initial-scale=1 in the head.",
+        { snippet: '<meta name="viewport" content="width=device-width, initial-scale=1" />' }
+      );
 
-    if (!rendered.lang) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `HTML language missing on ${label}`,
-        why: "The lang attribute tells browsers, screen readers and translation tools what language the page is in.",
-        evidence: "No lang attribute found on the rendered html element.",
-        fix: 'Add a truthful language code such as <html lang="en">.',
-        snippet: '<html lang="en">'
-      });
-    }
+    if (!rendered.lang)
+      issue(
+        "notice",
+        "HTML language missing",
+        "The lang attribute tells browsers, screen readers and translation tools what language the page is in.",
+        "No lang attribute found on the rendered html element.",
+        'Add a truthful language code such as <html lang="en">.',
+        { snippet: '<html lang="en">' }
+      );
 
-    if (!rendered.charset) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Character encoding missing on ${label}`,
-        why: "Without a charset, some browsers show accented letters and symbols as garbled text.",
-        evidence: "No rendered charset could be confirmed.",
-        fix: "Declare UTF-8 as the first tag in the head.",
-        snippet: '<meta charset="utf-8" />'
-      });
-    }
+    if (!rendered.charset)
+      issue(
+        "notice",
+        "Character encoding missing",
+        "Without a charset, some browsers show accented letters and symbols as garbled text.",
+        "No rendered charset could be confirmed.",
+        "Declare UTF-8 as the first tag in the head.",
+        { snippet: '<meta charset="utf-8" />' }
+      );
 
-    if (!rendered.doctype) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `HTML doctype missing on ${label}`,
-        why: "Without a doctype, browsers fall back to an old layout mode and the page can display differently.",
-        evidence: "No HTML doctype was found before rendering.",
-        fix: "Start the document with <!doctype html>.",
-        snippet: "<!doctype html>"
-      });
-    }
+    if (!rendered.doctype)
+      issue(
+        "notice",
+        "HTML doctype missing",
+        "Without a doctype, browsers fall back to an old layout mode and the page can display differently.",
+        "No HTML doctype was found before rendering.",
+        "Start the document with <!doctype html>.",
+        { snippet: "<!doctype html>" }
+      );
 
     for (const finding of pageRuleFindings(page, label)) add(finding);
 
     const robotsHeader = headerValue(page.headers, "x-robots-tag");
-    if ((rendered.robots || "").toLowerCase().includes("noindex")) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `Noindex found on ${label}`,
-        why: "This tag tells search engines to keep the page out of results.",
-        evidence: `Robots meta: "${rendered.robots}"`,
-        fix: "If this page should show up in search, remove the noindex tag or header."
-      });
-    } else if (robotsHeader.toLowerCase().includes("noindex")) {
-      add({
-        type: "issue",
-        severity: "critical",
-        title: `Noindex found on ${label}`,
-        why: "Your server sends a header that tells search engines to keep the page out of results. It's invisible in the page source, so it's easy to miss.",
-        evidence: `X-Robots-Tag response header: "${robotsHeader}"`,
-        fix: "If this page should show up in search, remove the noindex tag or header."
-      });
-    }
+    const metaNoindex = (rendered.robots || "").toLowerCase().includes("noindex");
+    if (metaNoindex || robotsHeader.toLowerCase().includes("noindex"))
+      issue(
+        "critical",
+        "Noindex found",
+        metaNoindex
+          ? "This tag tells search engines to keep the page out of results."
+          : "Your server sends a header that tells search engines to keep the page out of results. It's invisible in the page source, so it's easy to miss.",
+        metaNoindex ? `Robots meta: "${rendered.robots}"` : `X-Robots-Tag response header: "${robotsHeader}"`,
+        "If this page should show up in search, remove the noindex tag or header."
+      );
 
     if (!rendered.openGraph.image || !rendered.twitter.image) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Social share image incomplete on ${label}`,
-        why: "Links to this page shared on social apps or in chats show no image. This doesn't affect rankings.",
-        evidence: `og:image: ${rendered.openGraph.image || "missing"}; twitter:image: ${
-          rendered.twitter.image || "missing"
-        }`,
-        fix: "Add og:image and twitter:image tags pointing at a 1200x630 image.",
-        snippet: buildSocialSnippet(page.url, rendered, declaredImages)
-      });
+      issue(
+        "warning",
+        "Social share image incomplete",
+        "Links to this page shared on social apps or in chats show no image. This doesn't affect rankings.",
+        `og:image: ${rendered.openGraph.image || "missing"}; twitter:image: ${rendered.twitter.image || "missing"}`,
+        "Add og:image and twitter:image tags pointing at a 1200x630 image.",
+        { snippet: buildSocialSnippet(page.url, rendered, declaredImages) }
+      );
     } else {
       const brokenSocialImages = declaredImages.filter(
         (check) => check.pageUrl === page.url && (check.key === "og" || check.key === "twitter") && !check.ok
       );
       if (brokenSocialImages.length) {
-        const reasons = brokenSocialImages
-          .map((check) => {
-            const label = check.key === "og" ? "og:image" : "twitter:image";
-            if (check.error) return `${label} (${check.url}): ${check.error}`;
-            if (!check.ok && check.contentType) {
-              return `${label} (${check.url}): returned ${check.status || "no status"} with content-type ${check.contentType}`;
-            }
-            return `${label} (${check.url}): returned ${check.status || "no status"}`;
-          })
-          .join("; ");
-        add({
-          type: "issue",
-          severity: "warning",
-          title: `Social share image is not loadable on ${label}`,
-          why: "The share image tag points at a file that doesn't load as an image, so share previews show no picture. This doesn't affect rankings.",
-          evidence: reasons,
-          fix: "Point each share image tag at a 1200x630 image that loads, or remove the tag.",
-          snippet: buildSocialSnippet(page.url, rendered, declaredImages),
-          confidence: "needs-review"
-        });
+        issue(
+          "warning",
+          "Social share image is not loadable",
+          "The share image tag points at a file that doesn't load as an image, so share previews show no picture. This doesn't affect rankings.",
+          brokenSocialImages
+            .map(
+              (check) => `${check.key === "og" ? "og:image" : "twitter:image"} (${check.url}): ${loadFailure(check)}`
+            )
+            .join("; "),
+          "Point each share image tag at a 1200x630 image that loads, or remove the tag.",
+          { snippet: buildSocialSnippet(page.url, rendered, declaredImages), confidence: "needs-review" }
+        );
       }
     }
 
@@ -2482,50 +2293,38 @@ function buildFindings({
       ? declaredImages.find((check) => check.key === "apple-touch-icon" && check.url === rendered.appleTouchIcon)
       : null;
     if (!rendered.appleTouchIcon) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Apple touch icon missing on ${label}`,
-        why: "When someone saves the page to a mobile home screen, it shows a blank tile. This doesn't affect rankings.",
-        evidence: "No apple-touch-icon link found.",
-        fix: 'Add a 180x180 PNG icon and link it with <link rel="apple-touch-icon">.',
-        snippet: buildAppleTouchIconSnippet(page.url, declaredImages)
-      });
+      issue(
+        "notice",
+        "Apple touch icon missing",
+        "When someone saves the page to a mobile home screen, it shows a blank tile. This doesn't affect rankings.",
+        "No apple-touch-icon link found.",
+        'Add a 180x180 PNG icon and link it with <link rel="apple-touch-icon">.',
+        { snippet: buildAppleTouchIconSnippet(page.url, declaredImages) }
+      );
     } else if (declaredAppleIcon && !declaredAppleIcon.ok) {
-      const reason = declaredAppleIcon.error
-        ? declaredAppleIcon.error
-        : declaredAppleIcon.contentType
-          ? `returned ${declaredAppleIcon.status || "no status"} with content-type ${declaredAppleIcon.contentType}`
-          : `returned ${declaredAppleIcon.status || "no status"}`;
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `Apple touch icon is not loadable on ${label}`,
-        why: "The icon tag points at a file that doesn't load as an image, so the home-screen tile is blank. This doesn't affect rankings.",
-        evidence: `apple-touch-icon (${declaredAppleIcon.url}): ${reason}`,
-        fix: "Point the apple-touch-icon link at a square PNG that loads, or remove the tag.",
-        snippet: buildAppleTouchIconSnippet(page.url, declaredImages),
-        confidence: "needs-review"
-      });
+      issue(
+        "notice",
+        "Apple touch icon is not loadable",
+        "The icon tag points at a file that doesn't load as an image, so the home-screen tile is blank. This doesn't affect rankings.",
+        `apple-touch-icon (${declaredAppleIcon.url}): ${loadFailure(declaredAppleIcon)}`,
+        "Point the apple-touch-icon link at a square PNG that loads, or remove the tag.",
+        { snippet: buildAppleTouchIconSnippet(page.url, declaredImages), confidence: "needs-review" }
+      );
     }
 
-    if (rendered.images.length > 0 && rendered.imagesMissingAlt.length > 0) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Images missing alt attributes on ${label}`,
-        why: "Screen readers read alt text aloud, and search engines use it to understand the image.",
-        evidence: `${rendered.imagesMissingAlt.length}/${rendered.images.length} images have no alt attribute. Intentionally empty alt="" images are treated as decorative, not scored.`,
-        fix: 'Describe each meaningful image in a few words. Give purely decorative images alt="".',
-        confidence: "needs-review"
-      });
-    }
+    if (rendered.images.length > 0 && rendered.imagesMissingAlt.length > 0)
+      issue(
+        "warning",
+        "Images missing alt attributes",
+        "Screen readers read alt text aloud, and search engines use it to understand the image.",
+        `${rendered.imagesMissingAlt.length}/${rendered.images.length} images have no alt attribute. Intentionally empty alt="" images are treated as decorative, not scored.`,
+        'Describe each meaningful image in a few words. Give purely decorative images alt="".',
+        { confidence: "needs-review" }
+      );
 
-    for (const finding of pageContentFindings(page, { label, currentYear })) {
-      add(finding);
-    }
+    for (const finding of pageContentFindings(page, { label, currentYear })) add(finding);
 
-    if (!rendered.schemaTypes.length || rendered.schemaTypes.every((type) => type === "invalid-json")) {
+    if (!rendered.schemaTypes.length || rendered.schemaTypes.every((type) => type === "invalid-json"))
       add({
         type: "enhancement",
         severity: "notice",
@@ -2536,24 +2335,21 @@ function buildFindings({
         source: DOCS.structuredData,
         snippet: buildSchemaSnippet(page.url, rendered)
       });
-    }
 
-    if (finalUrlObject.protocol === "http:" && !isLocalhost(finalUrlObject.hostname)) {
-      add({
-        type: "issue",
-        severity: "warning",
-        title: `Page is not served over HTTPS on ${label}`,
-        why: 'Browsers mark http:// pages as "Not secure", which puts visitors off.',
-        evidence: `Final rendered URL uses ${finalUrlObject.protocol}//.`,
-        fix: "Turn on HTTPS, redirect every http:// URL to https://, and use https:// in the canonical tag and sitemap."
-      });
-    }
+    if (finalUrlObject.protocol === "http:" && !isLocalhost(finalUrlObject.hostname))
+      issue(
+        "warning",
+        "Page is not served over HTTPS",
+        'Browsers mark http:// pages as "Not secure", which puts visitors off.',
+        `Final rendered URL uses ${finalUrlObject.protocol}//.`,
+        "Turn on HTTPS, redirect every http:// URL to https://, and use https:// in the canonical tag and sitemap."
+      );
 
     const capturedHeaderCount = Object.keys(page.headers).length;
     const missingSecurityHeaders = capturedHeaderCount
       ? BASIC_SECURITY_HEADERS.filter((item) => !item.present(page.headers))
       : [];
-    if (page === pages[0] && missingSecurityHeaders.length) {
+    if (page === pages[0] && missingSecurityHeaders.length)
       add({
         type: "issue",
         severity: "notice",
@@ -2566,26 +2362,23 @@ function buildFindings({
         acceptance:
           "The homepage response includes X-Content-Type-Options, a frame-ancestors or X-Frame-Options rule, and a Referrer-Policy."
       });
-    }
     if (
       capturedHeaderCount > 0 &&
       finalUrlObject.protocol === "https:" &&
       !headerValue(page.headers, "strict-transport-security")
-    ) {
-      add({
-        type: "issue",
-        severity: "notice",
-        title: `HSTS security header missing on ${label}`,
-        why: "This header tells browsers to always use HTTPS for your site, even if someone types http://.",
-        evidence: "The initial HTML response did not include a strict-transport-security header.",
-        fix: "First confirm every page on the domain works over HTTPS. Then add a Strict-Transport-Security header.",
-        confidence: "needs-review"
-      });
-    }
+    )
+      issue(
+        "notice",
+        "HSTS security header missing",
+        "This header tells browsers to always use HTTPS for your site, even if someone types http://.",
+        "The initial HTML response did not include a strict-transport-security header.",
+        "First confirm every page on the domain works over HTTPS. Then add a Strict-Transport-Security header.",
+        { confidence: "needs-review" }
+      );
   }
   activePage = null;
 
-  if (!robots.ok) {
+  if (!robots.ok)
     add({
       type: "issue",
       severity: "warning",
@@ -2595,10 +2388,9 @@ function buildFindings({
       fix: "Add a robots.txt file at the site root with a Sitemap: line.",
       snippet: "User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml"
     });
-  }
 
   const access = robotsAccess(robots, pages[0]?.url || startUrl);
-  if (access?.blockedSearch.length) {
+  if (access?.blockedSearch.length)
     add({
       type: "issue",
       severity: "critical",
@@ -2609,8 +2401,7 @@ function buildFindings({
       snippet: `User-agent: *\nAllow: /\n\nSitemap: ${new URL("/sitemap.xml", startUrl).href}`,
       acceptance: "The robots.txt tester shows Googlebot and Bingbot allowed on your homepage."
     });
-  }
-  if (access && sitemap.ok && !access.sitemaps.length) {
+  if (access && sitemap.ok && !access.sitemaps.length)
     add({
       type: "issue",
       severity: "notice",
@@ -2620,9 +2411,8 @@ function buildFindings({
       fix: "Add a Sitemap: line with the full URL of your sitemap to the end of robots.txt.",
       snippet: `Sitemap: ${new URL("/sitemap.xml", startUrl).href}`
     });
-  }
 
-  if (!sitemap.ok) {
+  if (!sitemap.ok)
     add({
       type: "issue",
       severity: "warning",
@@ -2631,12 +2421,17 @@ function buildFindings({
       evidence: `GET /sitemap.xml returned ${sitemap.status || "no response"}.`,
       fix: "Publish /sitemap.xml listing your public pages, and add its URL to robots.txt."
     });
-  }
 
   const softNotFound = softNotFoundFinding(notFoundProbe, notFoundProbeUrl);
   if (softNotFound) add(softNotFound);
 
   return findings;
+}
+
+function loadFailure(check) {
+  if (check.error) return check.error;
+  const status = `returned ${check.status || "no status"}`;
+  return check.contentType ? `${status} with content-type ${check.contentType}` : status;
 }
 
 function buildRepairPlan(findings) {
@@ -2654,43 +2449,24 @@ function buildRepairPlan(findings) {
       confidence: finding.confidence || "verified",
       source: finding.source || null,
       snippet: finding.snippet || null,
-      estimatedEffort: finding.estimatedEffort || finding.effort || estimatedEffort(finding),
-      workType: finding.workType || workType(finding),
-      acceptance: finding.acceptance || acceptanceCheck(finding)
+      estimatedEffort: finding.estimatedEffort || finding.effort || titleMatch(EFFORT_RULES, finding, "15-30 min"),
+      workType: finding.workType || titleMatch(WORK_TYPE_RULES, finding, "review"),
+      acceptance:
+        finding.acceptance ||
+        titleMatch(
+          ACCEPTANCE_CHECKS,
+          finding,
+          "Rerun the audit. This problem is gone, or marked needs review with the reason shown."
+        )
     }));
 }
 
 function mergeRepairPlans(basePlan = [], extraItems = []) {
-  const merged = [...basePlan, ...(extraItems || [])];
-  return merged.map((item, index) => ({
-    ...item,
-    priority: index + 1
-  }));
+  return [...basePlan, ...(extraItems || [])].map((item, index) => ({ ...item, priority: index + 1 }));
 }
 
-function buildRepairBrief({
-  startUrl,
-  score,
-  summary,
-  pages,
-  findings,
-  repairPlan,
-  performance,
-  competitorBenchmark,
-  crawlInventory,
-  renderedCrawlScale,
-  crawlIntelligence,
-  backlinkAudit,
-  localSeoAudit,
-  keywordRankAudit,
-  keywordVolumes,
-  searchPerformance,
-  searchOpportunities,
-  platformSeoAudit,
-  aiAnswerReadiness,
-  growthOpportunities,
-  geoReadiness
-}) {
+function buildRepairBrief(report) {
+  const { url: startUrl, score, summary, pages, findings, repairPlan, performance } = report;
   const lines = [
     "# SEO Fix Kit repair brief",
     "",
@@ -2707,10 +2483,12 @@ function buildRepairBrief({
   } else {
     lines.push("## Fix order", "");
     for (const item of repairPlan) {
-      lines.push(`${item.priority}. [${item.severity}] ${item.title}`);
-      lines.push(`   Proof: ${item.proof}`);
-      lines.push(`   Fix: ${item.fix}`);
-      lines.push(`   Acceptance check: ${item.acceptance}`);
+      lines.push(
+        `${item.priority}. [${item.severity}] ${item.title}`,
+        `   Proof: ${item.proof}`,
+        `   Fix: ${item.fix}`,
+        `   Acceptance check: ${item.acceptance}`
+      );
       if (item.snippet) {
         lines.push("", "```html", String(item.snippet || "").replaceAll("```", "` ` `"), "```", "");
       }
@@ -2728,19 +2506,20 @@ function buildRepairBrief({
 
   if (pages[0]?.rendered) {
     const facts = pages[0].rendered;
-    lines.push("## Rendered proof snapshot", "");
-    lines.push(`- Rendered title: ${facts.title || "missing"}`);
-    lines.push(`- Rendered description: ${facts.description || "missing"}`);
-    lines.push(`- Rendered H1s: ${facts.h1s?.join(" | ") || "none"}`);
-    lines.push(`- Rendered word count: ${facts.wordCount ?? "unknown"}`);
-    lines.push(`- Rendered internal links: ${facts.internalLinks?.length ?? 0}`);
-    lines.push(`- Broken rendered links: ${pages[0].linkChecks?.filter(isBrokenResource).length ?? 0}`);
-    lines.push(`- Broken rendered images: ${pages[0].imageChecks?.filter(isBrokenResource).length ?? 0}`);
     lines.push(
-      `- Rendered load time: ${facts.loadDurationMs ?? "unknown"}ms${facts.loadSettled === false ? " (network never went almost idle; snapshot taken at the audit's 10s ceiling)" : ""}`
+      "## Rendered proof snapshot",
+      "",
+      `- Rendered title: ${facts.title || "missing"}`,
+      `- Rendered description: ${facts.description || "missing"}`,
+      `- Rendered H1s: ${facts.h1s?.join(" | ") || "none"}`,
+      `- Rendered word count: ${facts.wordCount ?? "unknown"}`,
+      `- Rendered internal links: ${facts.internalLinks?.length ?? 0}`,
+      `- Broken rendered links: ${pages[0].linkChecks?.filter(isBrokenResource).length ?? 0}`,
+      `- Broken rendered images: ${pages[0].imageChecks?.filter(isBrokenResource).length ?? 0}`,
+      `- Rendered load time: ${facts.loadDurationMs ?? "unknown"}ms${facts.loadSettled === false ? " (network never went almost idle; snapshot taken at the audit's 10s ceiling)" : ""}`,
+      `- Rendered schema types: ${facts.schemaTypes?.join(", ") || "none"}`,
+      ""
     );
-    lines.push(`- Rendered schema types: ${facts.schemaTypes?.join(", ") || "none"}`);
-    lines.push("");
   }
 
   if (performance && performance.status !== "skipped") {
@@ -2767,20 +2546,23 @@ function buildRepairBrief({
   }
 
   lines.push(...resourceWaterfallBriefLines(pages[0]?.resourceWaterfall));
-  lines.push(...competitorBenchmarkBriefLines(competitorBenchmark));
-  lines.push(...crawlInventoryBriefLines(crawlInventory));
-  lines.push(...renderedCrawlScaleBriefLines(renderedCrawlScale));
-  lines.push(...crawlIntelligenceBriefLines(crawlIntelligence));
-  lines.push(...backlinkAuditBriefLines(backlinkAudit));
-  lines.push(...localSeoAuditBriefLines(localSeoAudit));
-  lines.push(...searchPerformanceBriefLines(searchPerformance));
-  lines.push(...searchOpportunityBriefLines(searchOpportunities));
-  lines.push(...keywordRankAuditBriefLines(keywordRankAudit));
-  lines.push(...keywordVolumeBriefLines(keywordVolumes));
-  lines.push(...platformSeoAuditBriefLines(platformSeoAudit));
-  lines.push(...aiAnswerReadinessBriefLines(aiAnswerReadiness));
-  lines.push(...growthOpportunitiesBriefLines(growthOpportunities));
-  lines.push(...geoReadinessBriefLines(geoReadiness));
+  for (const [key, briefLines] of [
+    ["competitorBenchmark", competitorBenchmarkBriefLines],
+    ["crawlInventory", crawlInventoryBriefLines],
+    ["renderedCrawlScale", renderedCrawlScaleBriefLines],
+    ["crawlIntelligence", crawlIntelligenceBriefLines],
+    ["backlinkAudit", backlinkAuditBriefLines],
+    ["localSeoAudit", localSeoAuditBriefLines],
+    ["searchPerformance", searchPerformanceBriefLines],
+    ["searchOpportunities", searchOpportunityBriefLines],
+    ["keywordRankAudit", keywordRankAuditBriefLines],
+    ["keywordVolumes", keywordVolumeBriefLines],
+    ["platformSeoAudit", platformSeoAuditBriefLines],
+    ["aiAnswerReadiness", aiAnswerReadinessBriefLines],
+    ["growthOpportunities", growthOpportunitiesBriefLines],
+    ["geoReadiness", geoReadinessBriefLines]
+  ])
+    lines.push(...briefLines(report[key]));
 
   lines.push("Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.");
   return lines.join("\n");
@@ -2817,92 +2599,59 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
   ].filter((fix, index, fixes) => fixes.findIndex((item) => item.snippet === fix.snippet) === index);
 }
 
-function acceptanceCheck(finding) {
+const PAGESPEED_WORDS = ["pagespeed", "largest contentful paint", "total blocking time", "layout shift"];
+const EFFORT_RULES = [
+  [["broken link", "broken image"], "15-45 min"],
+  [PAGESPEED_WORDS, "45-120 min"],
+  [["robots", "sitemap"], "15-30 min"],
+  [["title", "description", "canonical"], "5-15 min"],
+  [["social", "schema", "viewport"], "15-45 min"],
+  [["hreflang", "security", "https"], "30-90 min"],
+  [["slow", "large"], "45-120 min"],
+  [["thin", "internal links", "heading"], "30-90 min"]
+];
+const WORK_TYPE_RULES = [
+  [["title", "description", "thin", "alt"], "content"],
+  [["schema", "canonical", "viewport", "social"], "code"],
+  [["broken link", "broken image"], "content"],
+  [["robots", "sitemap", "redirect", "hreflang", "https", "security", "slow", "large", ...PAGESPEED_WORDS], "technical"]
+];
+const ACCEPTANCE_CHECKS = [
+  [["title"], "The page has its own title that names its topic and isn't cut off in search results."],
+  [["description"], "The page has one meta description of about 70 to 165 characters."],
+  [["h1"], "The page shows one H1 that names its main topic."],
+  [["internal links"], "The loaded page has normal <a href> links to your important pages."],
+  [[["broken", "link"]], "Every link listed here now loads, or you removed it on purpose."],
+  [[["broken", "image"]], "Every image listed here now loads, or you removed it on purpose."],
+  [["redirecting internal"], "Internal links go straight to the final URL with no redirect."],
+  [["canonical conflicts"], "The page has either noindex or a canonical tag pointing elsewhere, not both."],
+  [["noindex"], "Pages you want in search have no noindex tag or header."],
+  [["canonical"], "The page has one canonical tag with its preferred URL."],
+  [["hreflang"], "Each hreflang code appears once, is valid, includes this page, and points at a page that loads."],
+  [["json"], "The JSON-LD parses without errors and has @context and an @type that matches the page."],
+  [["https", "hsts", "security"], "The page loads over HTTPS, sends the security headers, and loads no http:// files."],
+  [PAGESPEED_WORDS, "A rerun shows the PageSpeed numbers in the passing range and this problem gone."],
+  [
+    ["slow", "large image", "large html"],
+    "A rerun shows a smaller download or faster load. Then check real-user Core Web Vitals in Search Console."
+  ],
+  [["social share"], "The page has og:image and twitter:image tags pointing at a 1200x630 image."],
+  [["apple touch"], "The page links an Apple touch icon that loads."],
+  [["alt"], 'Meaningful images have alt text. Decorative images have alt="".'],
+  [["structured data"], "The JSON-LD is valid and describes only what the page shows."],
+  [["viewport"], "The page has a viewport meta tag with width=device-width."],
+  [["language"], "The <html> tag has the right lang attribute."],
+  [["encoding"], 'The page declares UTF-8 with <meta charset="utf-8">.'],
+  [["doctype"], "The HTML starts with <!doctype html>."],
+  [["redirect"], "The canonical tag, sitemap and internal links all use the final URL."],
+  [["robots.txt"], "/robots.txt loads and includes a Sitemap: line."],
+  [["sitemap"], "/sitemap.xml loads and lists the pages you want in search."]
+];
+
+function titleMatch(rules, finding, fallback) {
   const title = finding.title.toLowerCase();
-  if (title.includes("title")) {
-    return "The page has its own title that names its topic and isn't cut off in search results.";
-  }
-  if (title.includes("description")) {
-    return "The page has one meta description of about 70 to 165 characters.";
-  }
-  if (title.includes("h1")) {
-    return "The page shows one H1 that names its main topic.";
-  }
-  if (title.includes("internal links")) {
-    return "The loaded page has normal <a href> links to your important pages.";
-  }
-  if (title.includes("broken") && title.includes("link")) {
-    return "Every link listed here now loads, or you removed it on purpose.";
-  }
-  if (title.includes("broken") && title.includes("image")) {
-    return "Every image listed here now loads, or you removed it on purpose.";
-  }
-  if (title.includes("redirecting internal")) {
-    return "Internal links go straight to the final URL with no redirect.";
-  }
-  if (title.includes("canonical conflicts")) {
-    return "The page has either noindex or a canonical tag pointing elsewhere, not both.";
-  }
-  if (title.includes("noindex")) {
-    return "Pages you want in search have no noindex tag or header.";
-  }
-  if (title.includes("canonical")) {
-    return "The page has one canonical tag with its preferred URL.";
-  }
-  if (title.includes("hreflang")) {
-    return "Each hreflang code appears once, is valid, includes this page, and points at a page that loads.";
-  }
-  if (title.includes("json")) {
-    return "The JSON-LD parses without errors and has @context and an @type that matches the page.";
-  }
-  if (title.includes("https") || title.includes("hsts") || title.includes("security")) {
-    return "The page loads over HTTPS, sends the security headers, and loads no http:// files.";
-  }
-  if (
-    title.includes("pagespeed") ||
-    title.includes("largest contentful paint") ||
-    title.includes("total blocking time") ||
-    title.includes("layout shift")
-  ) {
-    return "A rerun shows the PageSpeed numbers in the passing range and this problem gone.";
-  }
-  if (title.includes("slow") || title.includes("large image") || title.includes("large html")) {
-    return "A rerun shows a smaller download or faster load. Then check real-user Core Web Vitals in Search Console.";
-  }
-  if (title.includes("social share")) {
-    return "The page has og:image and twitter:image tags pointing at a 1200x630 image.";
-  }
-  if (title.includes("apple touch")) {
-    return "The page links an Apple touch icon that loads.";
-  }
-  if (title.includes("alt")) {
-    return 'Meaningful images have alt text. Decorative images have alt="".';
-  }
-  if (title.includes("structured data")) {
-    return "The JSON-LD is valid and describes only what the page shows.";
-  }
-  if (title.includes("viewport")) {
-    return "The page has a viewport meta tag with width=device-width.";
-  }
-  if (title.includes("language")) {
-    return "The <html> tag has the right lang attribute.";
-  }
-  if (title.includes("encoding")) {
-    return 'The page declares UTF-8 with <meta charset="utf-8">.';
-  }
-  if (title.includes("doctype")) {
-    return "The HTML starts with <!doctype html>.";
-  }
-  if (title.includes("redirect")) {
-    return "The canonical tag, sitemap and internal links all use the final URL.";
-  }
-  if (title.includes("robots.txt")) {
-    return "/robots.txt loads and includes a Sitemap: line.";
-  }
-  if (title.includes("sitemap")) {
-    return "/sitemap.xml loads and lists the pages you want in search.";
-  }
-  return "Rerun the audit. This problem is gone, or marked needs review with the reason shown.";
+  const has = (word) => (Array.isArray(word) ? word.every(has) : title.includes(word));
+  return rules.find(([words]) => words.some(has))?.[1] ?? fallback;
 }
 
 function buildSocialSnippet(url, facts, declaredImages = []) {
@@ -2978,7 +2727,7 @@ function parsePageSpeedResult(raw = {}) {
     cumulativeLayoutShift: metricFromAudit(audits["cumulative-layout-shift"]),
     speedIndex: metricFromAudit(audits["speed-index"])
   };
-  const fieldMetrics = parseFieldMetrics(raw.loadingExperience);
+  const fieldMetrics = raw.loadingExperience === undefined ? {} : raw.loadingExperience.metrics || {};
   return {
     analysisTimestamp: raw.analysisUTCTimestamp || "",
     finalUrl: raw.id || "",
@@ -2987,7 +2736,12 @@ function parsePageSpeedResult(raw = {}) {
     fieldData: {
       overallCategory: raw.loadingExperience?.overall_category || "",
       originFallback: Boolean(raw.loadingExperience?.origin_fallback),
-      metrics: fieldMetrics
+      metrics: {
+        largestContentfulPaint: fieldMetric(fieldMetrics.LARGEST_CONTENTFUL_PAINT_MS, "ms"),
+        interactionToNextPaint: fieldMetric(fieldMetrics.INTERACTION_TO_NEXT_PAINT, "ms"),
+        cumulativeLayoutShift: fieldMetric(fieldMetrics.CUMULATIVE_LAYOUT_SHIFT_SCORE, "ratio"),
+        firstContentfulPaint: fieldMetric(fieldMetrics.FIRST_CONTENTFUL_PAINT_MS, "ms")
+      }
     },
     labMetrics,
     opportunities: topPageSpeedOpportunities(audits)
@@ -3000,16 +2754,6 @@ function metricFromAudit(audit = {}) {
     value: Number(audit.numericValue || 0),
     display: audit.displayValue || formatMetricValue(audit.numericValue),
     score: typeof audit.score === "number" ? Math.round(audit.score * 100) : null
-  };
-}
-
-function parseFieldMetrics(loadingExperience = {}) {
-  const metrics = loadingExperience.metrics || {};
-  return {
-    largestContentfulPaint: fieldMetric(metrics.LARGEST_CONTENTFUL_PAINT_MS, "ms"),
-    interactionToNextPaint: fieldMetric(metrics.INTERACTION_TO_NEXT_PAINT, "ms"),
-    cumulativeLayoutShift: fieldMetric(metrics.CUMULATIVE_LAYOUT_SHIFT_SCORE, "ratio"),
-    firstContentfulPaint: fieldMetric(metrics.FIRST_CONTENTFUL_PAINT_MS, "ms")
   };
 }
 
@@ -3091,55 +2835,73 @@ function buildRenderedPerformanceSummary(homePage) {
   };
 }
 
-export const FIELD_VITALS = [
-  ["largestContentfulPaint", "LCP", 2500, 4000, "ms"],
-  ["interactionToNextPaint", "INP", 200, 500, "ms"],
-  ["cumulativeLayoutShift", "CLS", 0.1, 0.25, "ratio"]
+const LAB_VITALS = [
+  {
+    key: "largestContentfulPaint",
+    warn: PERFORMANCE_LIMITS.lcpNeedsImprovementMs,
+    poor: PERFORMANCE_LIMITS.lcpPoorMs,
+    title: "Slow Largest Contentful Paint",
+    why: "LCP is when the biggest thing on screen, usually the hero image or headline, finishes loading. Here it takes too long.",
+    evidence: (metric) => `PageSpeed lab LCP is ${metric.display || `${Math.round(metric.value)}ms`}.`,
+    fix: "Compress and resize the hero image, preload it, and defer scripts and styles the first view doesn't need."
+  },
+  {
+    key: "totalBlockingTime",
+    warn: PERFORMANCE_LIMITS.tbtNeedsImprovementMs,
+    poor: PERFORMANCE_LIMITS.tbtPoorMs,
+    title: "High Total Blocking Time",
+    why: "JavaScript keeps the page busy, so taps and clicks respond late.",
+    evidence: (metric) => `PageSpeed lab TBT is ${metric.display || `${Math.round(metric.value)}ms`}.`,
+    fix: "Remove scripts you don't use, defer the rest, and cut third-party widgets you can live without."
+  },
+  {
+    key: "cumulativeLayoutShift",
+    warn: PERFORMANCE_LIMITS.clsNeedsImprovement,
+    poor: PERFORMANCE_LIMITS.clsPoor,
+    title: "Layout shift risk",
+    why: "Content jumps around while the page loads, so visitors tap the wrong thing.",
+    evidence: (metric) => `PageSpeed lab CLS is ${metric.display || metric.value.toFixed(2)}.`,
+    fix: "Set width and height on images, ads and embeds so the space is held before they load."
+  }
 ];
 
-export function fieldVitalsVerdict(fieldData = {}) {
+function addPerformanceFindings(add, performance = {}, label) {
+  if (!performance || performance.status === "skipped" || performance.status === "unavailable") return;
+  const addPerformance = (finding) =>
+    add({ type: "performance", ...finding, source: DOCS.coreWebVitals, confidence: "needs-review" });
+  if (
+    Number.isFinite(performance.performanceScore) &&
+    performance.performanceScore < PERFORMANCE_LIMITS.needsImprovementScore
+  ) {
+    addPerformance({
+      severity: performance.performanceScore < PERFORMANCE_LIMITS.poorScore ? "critical" : "warning",
+      title: `Low mobile PageSpeed performance on ${label}`,
+      why: "Slow pages lose visitors, and Google uses page experience as one ranking signal.",
+      evidence: `Mobile PageSpeed performance score is ${performance.performanceScore}/100 (${performance.category || "unknown"}).`,
+      fix: "Work through the PageSpeed items in this report, then rerun until the mobile score is 75 or higher."
+    });
+  }
+
   const failing = [];
   let poor = false;
-  for (const [key, name, good, bad, unit] of FIELD_VITALS) {
-    const metric = fieldData?.metrics?.[key];
+  for (const [key, name, good, bad, unit] of [
+    ["largestContentfulPaint", "LCP", 2500, 4000, "ms"],
+    ["interactionToNextPaint", "INP", 200, 500, "ms"],
+    ["cumulativeLayoutShift", "CLS", 0.1, 0.25, "ratio"]
+  ]) {
+    const metric = performance.fieldData?.metrics?.[key];
     if (!metric || !Number.isFinite(metric.percentile) || metric.percentile <= good) continue;
     if (metric.percentile > bad) poor = true;
     const shown = unit === "ratio" ? metric.percentile.toFixed(2) : `${Math.round(metric.percentile)}ms`;
     failing.push(`${name} ${shown} (good is ${unit === "ratio" ? good : `${good}ms`} or less)`);
   }
-  return { failing, poor, originLevel: Boolean(fieldData?.originFallback) };
-}
-
-function addPerformanceFindings(add, performance = {}, label) {
-  if (!performance || performance.status === "skipped") return;
-  if (performance.status === "unavailable") {
-    return;
-  }
-
-  if (
-    Number.isFinite(performance.performanceScore) &&
-    performance.performanceScore < PERFORMANCE_LIMITS.needsImprovementScore
-  ) {
+  if (failing.length) {
     add({
       type: "performance",
-      severity: performance.performanceScore < PERFORMANCE_LIMITS.poorScore ? "critical" : "warning",
-      title: `Low mobile PageSpeed performance on ${label}`,
-      why: "Slow pages lose visitors, and Google uses page experience as one ranking signal.",
-      evidence: `Mobile PageSpeed performance score is ${performance.performanceScore}/100 (${performance.category || "unknown"}).`,
-      fix: "Work through the PageSpeed items in this report, then rerun until the mobile score is 75 or higher.",
-      source: DOCS.coreWebVitals,
-      confidence: "needs-review"
-    });
-  }
-
-  const field = fieldVitalsVerdict(performance.fieldData);
-  if (field.failing.length) {
-    add({
-      type: "performance",
-      severity: field.poor ? "critical" : "warning",
+      severity: poor ? "critical" : "warning",
       title: `Core Web Vitals fail for real visitors on ${label}`,
       why: "Google judges page experience on real Chrome users at the 75th percentile, not on lab tests. These numbers are what Google sees.",
-      evidence: `Chrome UX Report${field.originLevel ? " (whole-site data, this page has too few visits of its own)" : ""}: ${field.failing.join("; ")}.`,
+      evidence: `Chrome UX Report${performance.fieldData?.originFallback ? " (whole-site data, this page has too few visits of its own)" : ""}: ${failing.join("; ")}.`,
       fix: "Fix the slowest metric first: LCP by speeding up the hero image and server response, INP by breaking up long JavaScript tasks, CLS by reserving space for images, ads and embeds.",
       acceptance:
         "PageSpeed Insights shows Core Web Vitals assessment: Passed for real users (this takes up to 28 days of new data).",
@@ -3148,58 +2910,25 @@ function addPerformanceFindings(add, performance = {}, label) {
     });
   }
 
-  const lcp = performance.labMetrics?.largestContentfulPaint;
-  if (lcp?.value > PERFORMANCE_LIMITS.lcpNeedsImprovementMs) {
-    add({
-      type: "performance",
-      severity: lcp.value > PERFORMANCE_LIMITS.lcpPoorMs ? "critical" : "warning",
-      title: `Slow Largest Contentful Paint on ${label}`,
-      why: "LCP is when the biggest thing on screen, usually the hero image or headline, finishes loading. Here it takes too long.",
-      evidence: `PageSpeed lab LCP is ${lcp.display || `${Math.round(lcp.value)}ms`}.`,
-      fix: "Compress and resize the hero image, preload it, and defer scripts and styles the first view doesn't need.",
-      source: DOCS.coreWebVitals,
-      confidence: "needs-review"
-    });
-  }
-
-  const tbt = performance.labMetrics?.totalBlockingTime;
-  if (tbt?.value > PERFORMANCE_LIMITS.tbtNeedsImprovementMs) {
-    add({
-      type: "performance",
-      severity: tbt.value > PERFORMANCE_LIMITS.tbtPoorMs ? "critical" : "warning",
-      title: `High Total Blocking Time on ${label}`,
-      why: "JavaScript keeps the page busy, so taps and clicks respond late.",
-      evidence: `PageSpeed lab TBT is ${tbt.display || `${Math.round(tbt.value)}ms`}.`,
-      fix: "Remove scripts you don't use, defer the rest, and cut third-party widgets you can live without.",
-      source: DOCS.coreWebVitals,
-      confidence: "needs-review"
-    });
-  }
-
-  const cls = performance.labMetrics?.cumulativeLayoutShift;
-  if (cls?.value > PERFORMANCE_LIMITS.clsNeedsImprovement) {
-    add({
-      type: "performance",
-      severity: cls.value > PERFORMANCE_LIMITS.clsPoor ? "critical" : "warning",
-      title: `Layout shift risk on ${label}`,
-      why: "Content jumps around while the page loads, so visitors tap the wrong thing.",
-      evidence: `PageSpeed lab CLS is ${cls.display || cls.value.toFixed(2)}.`,
-      fix: "Set width and height on images, ads and embeds so the space is held before they load.",
-      source: DOCS.coreWebVitals,
-      confidence: "needs-review"
+  for (const vital of LAB_VITALS) {
+    const metric = performance.labMetrics?.[vital.key];
+    if (!(metric?.value > vital.warn)) continue;
+    addPerformance({
+      severity: metric.value > vital.poor ? "critical" : "warning",
+      title: `${vital.title} on ${label}`,
+      why: vital.why,
+      evidence: vital.evidence(metric),
+      fix: vital.fix
     });
   }
 
   for (const opportunity of performance.opportunities || []) {
-    add({
-      type: "performance",
+    addPerformance({
       severity: opportunity.savingsMs > 1000 || opportunity.savingsBytes > 250_000 ? "warning" : "notice",
       title: `${opportunity.title} on ${label}`,
       why: "Google PageSpeed measured this as slowing the page down.",
       evidence: performanceOpportunityEvidence(opportunity),
-      fix: performanceOpportunityFix(opportunity),
-      source: DOCS.coreWebVitals,
-      confidence: "needs-review"
+      fix: performanceOpportunityFix(opportunity)
     });
   }
 }
@@ -3315,25 +3044,18 @@ function validateHreflang(hreflangs = [], pageUrl = "") {
     });
   }
 
-  const keys = new Set();
-  return issues.filter((issue) => {
-    const key = `${issue.title}:${issue.evidence}`;
-    if (keys.has(key)) return false;
-    keys.add(key);
-    return true;
-  });
+  const keys = issues.map((issue) => `${issue.title}:${issue.evidence}`);
+  return issues.filter((issue, index) => keys.indexOf(keys[index]) === index);
 }
 
-const THROTTLED_STATUSES = new Set([408, 425, 429, 503]);
-
-const CLOUDFLARE_ORIGIN_ERRORS = new Set([520, 521, 522, 523, 524, 525, 526]);
-
 export function isThrottledResource(check) {
-  return Boolean(check && check.status && THROTTLED_STATUSES.has(check.status));
+  return Boolean(check && check.status && [408, 425, 429, 503].includes(check.status));
 }
 
 export function isSameOriginInfraFailure(check) {
-  return Boolean(check && check.kind === "internal" && check.status && CLOUDFLARE_ORIGIN_ERRORS.has(check.status));
+  return Boolean(
+    check && check.kind === "internal" && check.status && [520, 521, 522, 523, 524, 525, 526].includes(check.status)
+  );
 }
 
 export function isTransientCanonicalProbeFailure(check) {
@@ -3585,71 +3307,10 @@ export function projectedScore(plan = [], findings = [], score = scoreFindings(f
 }
 
 function headingHierarchyIssue(headings = []) {
-  if (!headings.length) return "";
   const levels = headings.map((heading) => Number(String(heading.level).replace("h", "")));
-  if (levels[0] !== 1) {
-    return `First rendered heading is H${levels[0]} instead of H1.`;
-  }
-  for (let index = 1; index < levels.length; index += 1) {
-    if (levels[index] - levels[index - 1] > 1) {
-      return `Heading jumps from H${levels[index - 1]} to H${levels[index]}.`;
-    }
-  }
-  return "";
-}
-
-function estimatedEffort(finding) {
-  const title = finding.title.toLowerCase();
-  if (title.includes("broken link") || title.includes("broken image")) return "15-45 min";
-  if (
-    title.includes("pagespeed") ||
-    title.includes("largest contentful paint") ||
-    title.includes("total blocking time") ||
-    title.includes("layout shift")
-  )
-    return "45-120 min";
-  if (title.includes("robots") || title.includes("sitemap")) return "15-30 min";
-  if (title.includes("title") || title.includes("description") || title.includes("canonical")) return "5-15 min";
-  if (title.includes("social") || title.includes("schema") || title.includes("viewport")) return "15-45 min";
-  if (title.includes("hreflang") || title.includes("security") || title.includes("https")) return "30-90 min";
-  if (title.includes("slow") || title.includes("large")) return "45-120 min";
-  if (title.includes("thin") || title.includes("internal links") || title.includes("heading")) return "30-90 min";
-  return "15-30 min";
-}
-
-function workType(finding) {
-  const title = finding.title.toLowerCase();
-  if (title.includes("title") || title.includes("description") || title.includes("thin") || title.includes("alt")) {
-    return "content";
-  }
-  if (
-    title.includes("schema") ||
-    title.includes("canonical") ||
-    title.includes("viewport") ||
-    title.includes("social")
-  ) {
-    return "code";
-  }
-  if (title.includes("broken link") || title.includes("broken image")) {
-    return "content";
-  }
-  if (
-    title.includes("robots") ||
-    title.includes("sitemap") ||
-    title.includes("redirect") ||
-    title.includes("hreflang") ||
-    title.includes("https") ||
-    title.includes("security") ||
-    title.includes("slow") ||
-    title.includes("large") ||
-    title.includes("pagespeed") ||
-    title.includes("largest contentful paint") ||
-    title.includes("total blocking time") ||
-    title.includes("layout shift")
-  ) {
-    return "technical";
-  }
-  return "review";
+  if (levels.length && levels[0] !== 1) return `First rendered heading is H${levels[0]} instead of H1.`;
+  const jump = levels.findIndex((level, index) => index > 0 && level - levels[index - 1] > 1);
+  return jump > 0 ? `Heading jumps from H${levels[jump - 1]} to H${levels[jump]}.` : "";
 }
 
 function attr(html, name) {
@@ -3752,9 +3413,7 @@ function normalizedHostname(value = "") {
   }
 }
 
-export function clampPageLimit(value) {
-  return normalizeCrawlLimit(value);
-}
+export const clampPageLimit = (value) => normalizeCrawlLimit(value);
 
 export { issuePatternKey };
 
@@ -3847,10 +3506,7 @@ function trimSentence(value, max) {
   return `${cleaned.slice(0, max - 1).trim()}...`;
 }
 
-const SYSTEM_CLOCK = Object.freeze({
-  now: () => Date.now(),
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-});
+const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });
 
 export const ROOT_PUBLIC_PATHS = [
   "/",

@@ -283,12 +283,11 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   const wordCount = Number(rendered.wordCount || 0);
   const topic = `${pathOf(pageUrl)} ${title} ${h1}`;
   const findings = [];
+  const add = (type, severity, title, finding) =>
+    findings.push({ type, severity, title: `${title} on ${label}`, ...finding });
   const generic = title.length >= PAGE_CONTENT_LIMITS.weakTitleLength ? genericTitleSegment(title) : "";
-  if (generic) {
-    findings.push({
-      type: "issue",
-      severity: "warning",
-      title: `Generic title on ${label}`,
+  if (generic)
+    add("issue", "warning", "Generic title", {
       why: "A title made of a placeholder word tells searchers nothing, so they click a result that names what they want.",
       evidence: `Current title: "${title}". "${generic}" is a placeholder, not a topic.`,
       fix: "Lead the title with what the page offers and who it's for, then the brand. Keep it to about 40 to 55 characters.",
@@ -297,13 +296,9 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "5-15 min",
       workType: "content"
     });
-  }
   const staleYear = staleTitleYear(title, currentYear);
-  if (staleYear) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Outdated year in title on ${label}`,
+  if (staleYear)
+    add("issue", "notice", "Outdated year in title", {
       why: "Searchers skip results that look out of date. A past year in a list, guide or comparison title signals that.",
       evidence: `Title says ${staleYear}; the audit ran in ${currentYear}: "${title}".`,
       fix: "Refresh the facts on the page, then update the year in the title and H1. Leave the URL slug alone.",
@@ -313,12 +308,8 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "30-90 min",
       workType: "content"
     });
-  }
-  if (title && h1 && titleH1Disagree(title, h1)) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Title and H1 name different topics on ${label}`,
+  if (title && h1 && titleH1Disagree(title, h1))
+    add("issue", "notice", "Title and H1 name different topics", {
       why: "When the title and main heading share no words, search engines get two answers to what the page is about, and searchers who click land on a heading that doesn't match the result.",
       evidence: `Title: "${title}". H1: "${h1}". They share no topic words.`,
       fix: "Pick the one search the page should win and use its main words in both the title and the H1.",
@@ -328,13 +319,9 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "5-15 min",
       workType: "content"
     });
-  }
   const opener = preambleOpener(rendered.leadText);
-  if (opener) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Opening content delays the answer on ${label}`,
+  if (opener)
+    add("issue", "notice", "Opening content delays the answer", {
       why: "Search snippets and AI answers quote the first lines under a heading. A warm-up sentence there gets quoted instead of what the page offers.",
       evidence: `The first paragraph opens with "${opener}": "${clean(rendered.leadText).slice(0, 160)}".`,
       fix: "Start the first paragraph with the direct answer: what this is, who it's for, and one concrete number or fact. Move the backstory below it.",
@@ -344,13 +331,9 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "15-30 min",
       workType: "content"
     });
-  }
   const slop = slopHits(`${rendered.leadText || ""} ${rendered.bodyText || ""}`);
-  if (slop.phrases.length >= PAGE_CONTENT_LIMITS.minSlopHits) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Boilerplate content reads as AI-written on ${label}`,
+  if (slop.phrases.length >= PAGE_CONTENT_LIMITS.minSlopHits)
+    add("issue", "notice", "Boilerplate content reads as AI-written", {
       why: "Buyers and editors recognise stock AI phrasing and leave. Adjectives like these could sit on any competitor's page, so they give search engines and AI answers nothing specific to quote.",
       evidence: `${slop.phrases.length} stock phrases: ${quoteList(slop.phrases)}.${slop.emDashes ? ` ${slop.emDashes} em dashes.` : ""}`,
       fix: 'Replace each phrase with the mechanism or number behind it ("builds in 11 seconds", not "blazing-fast"). Delete sentences that could appear unchanged on a competitor\'s site.',
@@ -360,13 +343,9 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "30-90 min",
       workType: "content"
     });
-  }
   const vague = vagueHeadings(headings);
-  if (vague.length >= PAGE_CONTENT_LIMITS.minVagueHeadings) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Vague section headings on ${label}`,
+  if (vague.length >= PAGE_CONTENT_LIMITS.minVagueHeadings)
+    add("issue", "notice", "Vague section headings", {
       why: 'Search snippets and AI answers lift a section by its heading. "Overview" or "Conclusion" matches nothing anyone searches for.',
       evidence: `${vague.length} H2s say nothing about the topic: ${quoteList(vague)}.`,
       fix: 'Rewrite each as the question a buyer types, such as "How much does it cost?" or "How does it compare to X?", and answer it in the first sentence below.',
@@ -375,13 +354,9 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "15-30 min",
       workType: "content"
     });
-  }
   const h2Count = headings.filter((heading) => heading?.level === "h2").length;
-  if (wordCount >= PAGE_CONTENT_LIMITS.longFormWords && h2Count < PAGE_CONTENT_LIMITS.longFormMinH2) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Long page has too few section headings on ${label}`,
+  if (wordCount >= PAGE_CONTENT_LIMITS.longFormWords && h2Count < PAGE_CONTENT_LIMITS.longFormMinH2)
+    add("issue", "notice", "Long page has too few section headings", {
       why: "Search engines and AI tools split long pages into sections at each H2. With few sections, each one covers too much to be quoted as an answer.",
       evidence: `${wordCount} rendered words under ${h2Count} H2 ${h2Count === 1 ? "heading" : "headings"}.`,
       fix: "Break the page into at least 5 H2 sections, each answering one question, with the answer in its first sentence.",
@@ -391,16 +366,12 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "30-90 min",
       workType: "content"
     });
-  }
   if (
     COMPARISON_PAGE.test(topic) &&
     Number(rendered.tableCount || 0) === 0 &&
     wordCount >= PAGE_CONTENT_LIMITS.tableMinWords
-  ) {
-    findings.push({
-      type: "enhancement",
-      severity: "notice",
-      title: `Pricing or comparison content has no HTML table on ${label}`,
+  )
+    add("enhancement", "notice", "Pricing or comparison content has no HTML table", {
       why: "Pages cited in AI answers and featured snippets usually show plans, specs or comparisons in a real HTML table. Card grids and icon lists are harder to read as data.",
       evidence: `This looks like a pricing or comparison page ("${clean(title || pathOf(pageUrl)).slice(0, 80)}") but has no <table>.`,
       fix: "Add a semantic <table> with a <caption>, <th> headers and real numbers (prices, limits, features) in the top half of the page. Keep the cards if you like them.",
@@ -410,18 +381,14 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "30-90 min",
       workType: "content"
     });
-  }
   if (
     staticFacts &&
     PRICING_PAGE.test(topic) &&
     hasPriceText(rendered.bodyText) &&
     !hasPriceText(staticFacts.bodyText) &&
     !hasPriceText(staticFacts.description)
-  ) {
-    findings.push({
-      type: "issue",
-      severity: "warning",
-      title: `Pricing content needs JavaScript on ${label}`,
+  )
+    add("issue", "warning", "Pricing content needs JavaScript", {
       why: "Prices appear only after JavaScript runs. Most AI crawlers (ChatGPT, Claude, Perplexity) read the raw HTML, so they see no price and may recommend a competitor whose price they can read.",
       evidence: "The loaded page shows prices, but the HTML the server sends has none.",
       fix: "Render plan names, prices and limits in the server HTML (SSR or prerender), and add Product or Offer JSON-LD with the same prices.",
@@ -430,17 +397,13 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "45-120 min",
       workType: "technical"
     });
-  }
   const ogImage = rendered.openGraph?.image || "";
   const lazyHero = images.find(
     (image) =>
       image?.loading === "lazy" && (image.fetchpriority === "high" || (ogImage && sameImage(image.src, ogImage)))
   );
-  if (lazyHero) {
-    findings.push({
-      type: "issue",
-      severity: "warning",
-      title: `Lazy-loaded hero image slows Largest Contentful Paint on ${label}`,
+  if (lazyHero)
+    add("issue", "warning", "Lazy-loaded hero image slows Largest Contentful Paint", {
       why: "The browser waits until layout to fetch a lazy image. On the page's main image that delays the largest paint, which is a Core Web Vital.",
       evidence: `${lazyHero.src} has loading="lazy"${lazyHero.fetchpriority === "high" ? ' and fetchpriority="high"' : " and is the page's share image"}.`,
       fix: 'Remove loading="lazy" from the hero image and add fetchpriority="high". Keep loading="lazy" on images below the fold.',
@@ -450,13 +413,9 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "5-15 min",
       workType: "technical"
     });
-  }
   const unsized = images.filter((image) => image?.src && !isDecorative(image) && !(image.width && image.height));
-  if (unsized.length) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Images without width and height risk layout shift on ${label}`,
+  if (unsized.length)
+    add("issue", "notice", "Images without width and height risk layout shift", {
       why: "Without width and height the browser can't reserve space, so text jumps when the image loads. That is layout shift, a Core Web Vital.",
       evidence: `${unsized.length}/${images.length} images lack width or height attributes, including ${unsized
         .slice(0, 3)
@@ -469,14 +428,10 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "15-45 min",
       workType: "technical"
     });
-  }
   const genericNames = images.filter((image) => !isDecorative(image) && isGenericImageName(image?.src));
   const weakAlts = images.filter((image) => !isDecorative(image) && isWeakAlt(image?.alt));
-  if (genericNames.length || weakAlts.length) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Image file names and alt text say nothing on ${label}`,
+  if (genericNames.length || weakAlts.length)
+    add("issue", "notice", "Image file names and alt text say nothing", {
       why: 'Image search reads the file name and alt text. "IMG_2034.jpg" or alt="Image of chart" tells it nothing, and screen readers already announce that it is an image.',
       evidence: [
         genericNames.length
@@ -495,13 +450,9 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "15-45 min",
       workType: "content"
     });
-  }
   const vagueLinks = vagueAnchors([...(rendered.internalLinks || []), ...(rendered.externalLinks || [])]);
-  if (vagueLinks.length >= PAGE_CONTENT_LIMITS.minVagueAnchors) {
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Vague link text on ${label}`,
+  if (vagueLinks.length >= PAGE_CONTENT_LIMITS.minVagueAnchors)
+    add("issue", "notice", "Vague link text", {
       why: 'Search engines use link text to learn what the target page is about. "Click here" and "Read more" pass on nothing.',
       evidence: `${vagueLinks.length} links use text like ${quoteList([...new Set(vagueLinks)])}.`,
       fix: 'Rewrite each link so its text names the page it opens, such as "see pricing for teams" instead of "learn more".',
@@ -511,14 +462,10 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "15-30 min",
       workType: "content"
     });
-  }
   const videos = (rendered.videoEmbeds || []).filter((src) => VIDEO_EMBED.test(String(src)));
   const schemaTypes = (rendered.schemaTypes || []).map((type) => String(type).toLowerCase());
-  if (videos.length && !schemaTypes.includes("videoobject")) {
-    findings.push({
-      type: "enhancement",
-      severity: "notice",
-      title: `Embedded video has no VideoObject schema on ${label}`,
+  if (videos.length && !schemaTypes.includes("videoobject"))
+    add("enhancement", "notice", "Embedded video has no VideoObject schema", {
       why: "VideoObject structured data lets Google show the video, its thumbnail and key moments in search and AI Overviews. Without it the embed is just an iframe.",
       evidence: `${videos.length} video ${videos.length === 1 ? "embed" : "embeds"} (${videos
         .slice(0, 2)
@@ -530,7 +477,6 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       estimatedEffort: "15-45 min",
       workType: "code"
     });
-  }
 
   return findings;
 }
