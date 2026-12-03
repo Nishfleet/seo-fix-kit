@@ -507,7 +507,7 @@ function AccessForm() {
           autoComplete="off"
           id="company"
           onChange={(event) => setCompany(event.target.value)}
-          tabIndex="-1"
+          tabIndex={-1}
           type="text"
           value={company}
         />

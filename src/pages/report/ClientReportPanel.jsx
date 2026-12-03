@@ -79,10 +79,13 @@ export function ClientReportPanel({ report }) {
         : "");
 
   function updateTools(field, update) {
-    queryClient.setQueryData(toolsKey, (current = { branding: {}, shares: [], domains: [] }) => ({
-      ...current,
-      [field]: typeof update === "function" ? update(current[field] || []) : update
-    }));
+    queryClient.setQueryData(
+      toolsKey,
+      (/** @type {Record<string, any>} */ current = { branding: {}, shares: [], domains: [] }) => ({
+        ...current,
+        [field]: typeof update === "function" ? update(current[field] || []) : update
+      })
+    );
   }
   const setShares = (update) => updateTools("shares", update);
   const setDomains = (update) => updateTools("domains", update);

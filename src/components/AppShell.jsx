@@ -60,6 +60,13 @@ export function AppShell({ section, ownerEmail, onSignOut, showOps = false, chil
   );
 }
 
+/** @param {{
+ *   eyebrow?: import("react").ReactNode,
+ *   title: import("react").ReactNode,
+ *   description?: import("react").ReactNode,
+ *   actions?: import("react").ReactNode
+ * }} props
+ */
 export function PageHeader({ eyebrow, title, description, actions }) {
   return (
     <header className="app-page-header">

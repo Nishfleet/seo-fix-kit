@@ -34,7 +34,8 @@ function ConnectForm({ reportId, siteHost, providers }) {
   const [shop, setShop] = useState("");
   const [error, setError] = useState("");
   const start = useMutation({
-    mutationFn: ({ provider, body }) => startCmsConnection(provider, { reportId, ...body }),
+    mutationFn: (/** @type {{ provider: string, body: Record<string, string> }} */ { provider, body }) =>
+      startCmsConnection(provider, { reportId, ...body }),
     onSuccess: (data) => window.location.assign(data.authorizeUrl),
     onError: (caught) => setError(caught.message)
   });
@@ -230,7 +231,7 @@ function Preview({ reportId, connection, preview, onApplied }) {
 function Application({ reportId, application, onChange }) {
   const [error, setError] = useState("");
   const act = useMutation({
-    mutationFn: (action) => cmsFixAction(reportId, `${application.id}/${action}`),
+    mutationFn: (/** @type {string} */ action) => cmsFixAction(reportId, `${application.id}/${action}`),
     onSuccess: onChange,
     onError: (caught) => setError(caught.message)
   });
