@@ -21,7 +21,7 @@ export const CRAWL_DEPTH_TIERS = [
     id: "deep",
     label: "Deep crawl",
     pages: 1000,
-    description: "Up to 1,000 pages for larger sites. Takes longer to run."
+    description: "Up to 1,000 pages for larger sites. Runs in the background and emails you when it is done."
   }
 ];
 
