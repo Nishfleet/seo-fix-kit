@@ -752,6 +752,34 @@ const AUDIT_JOB_RUNNING_STALE_MINUTES = 20;
 const AUDIT_JOB_QUEUED_STALE_MINUTES = 10;
 
 const BROWSER_BUSY_RETRY_SECONDS = 60;
+const AUDIT_CHUNK_MS = 8 * 60 * 1000;
+
+/** @param {string} jobId */
+function auditCheckpointKey(jobId) {
+  return `audit-checkpoints/${jobId}.json`;
+}
+
+async function readAuditCheckpoint(env, jobId) {
+  if (!env.REPORTS) return null;
+  const object = await env.REPORTS.get(auditCheckpointKey(jobId));
+  return object ? parseJson(await object.text(), null) : null;
+}
+
+async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }) {
+  const [searchData, bingBacklinks, links] = await Promise.all([
+    searchDataForAudit(env, row),
+    importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
+    linkProfile(env, row.target_url, competitorUrls)
+  ]);
+  await addPaidBacklinks(env, row, competitorUrls, links);
+  const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
+  const [keywordVolumes, keywordIdeas, rankTracking] = await Promise.all([
+    keywordVolumesForAudit(env, row, keywordInput),
+    keywordIdeasForAudit(env, row, keywordInput),
+    rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls })
+  ]);
+  return { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking };
+}
 const AUDITS_RUNNING_PER_OWNER = 2;
 const OWNER_BUSY_RETRY_SECONDS = 20;
 
@@ -874,19 +902,14 @@ async function processAuditJob(env, jobId, context = {}) {
     const importedKeywordRows = parseJson(row.keyword_rows_json, []);
     const importedBacklinkRows = parseJson(row.backlink_rows_json, []);
     const competitorUrls = parseJson(row.competitor_urls_json, []);
-    const [searchData, bingBacklinks, links] = await Promise.all([
-      searchDataForAudit(env, row),
-      importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
-      linkProfile(env, row.target_url, competitorUrls)
-    ]);
-    await addPaidBacklinks(env, row, competitorUrls, links);
-    const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
-    const [keywordVolumes, keywordIdeas, rankTracking] = await Promise.all([
-      keywordVolumesForAudit(env, row, keywordInput),
-      keywordIdeasForAudit(env, row, keywordInput),
-      rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls })
-    ]);
+    const checkpoint = await readAuditCheckpoint(env, jobId);
+    const inputs =
+      checkpoint?.inputs ||
+      (await gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }));
+    const { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking } = inputs;
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
+      crawlResume: checkpoint?.crawl || null,
+      crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
       maxPages: clampPageLimit(row.max_pages || 10),
       onProgress: auditProgressRecorder(env, jobId),
       appOrigin: context.appOrigin || "https://seofixkit.com",
@@ -906,6 +929,21 @@ async function processAuditJob(env, jobId, context = {}) {
       extractionRules: parseJson(row.extraction_rules_json, []),
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
+    if (report?.checkpoint) {
+      await env.REPORTS.put(auditCheckpointKey(jobId), JSON.stringify({ inputs, crawl: report.checkpoint }));
+      await env.WAITLIST_DB.prepare(
+        `UPDATE audit_jobs SET status = 'queued', started_at = NULL, updated_at = ? WHERE id = ? AND status = 'running'`
+      )
+        .bind(new Date().toISOString(), jobId)
+        .run();
+      await env.AUDIT_QUEUE?.send({
+        kind: "audit-job",
+        jobId,
+        appOrigin: context.appOrigin || "https://seofixkit.com"
+      });
+      return;
+    }
+    await env.REPORTS?.delete(auditCheckpointKey(jobId)).catch(() => {});
     const dataWarnings = [
       ...searchData.warnings,
       ...(bingBacklinks?.warnings || []),
@@ -1020,6 +1058,7 @@ async function processAuditJob(env, jobId, context = {}) {
       console.error("Audit finished, but a step after saving the report failed", jobId, error);
       return;
     }
+    await env.REPORTS?.delete(auditCheckpointKey(jobId)).catch(() => {});
     if (row.schedule_id) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_schedules
