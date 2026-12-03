@@ -79,7 +79,9 @@ const RESOURCE_LIMITS = {
 const RENDER_TABS = 16;
 const MAX_RENDER_TABS = 8;
 const DNS_CACHE_TTL_MS = 10_000;
-const NETWORK_IDLE_WAIT_MS = 5000;
+const NETWORK_IDLE_WAIT_MS = 10_000;
+const NETWORK_BUSY_REQUESTS = 2;
+const NETWORK_QUIET_MS = 500;
 const DOM_QUIET_MS = 150;
 const DOM_QUIET_MAX_MS = 1500;
 const PERFORMANCE_LIMITS = {
@@ -1166,9 +1168,10 @@ async function extractRenderedFacts(browser, url, options = {}) {
   const started = clock.now();
 
   try {
+    const network = trackRequests(page);
     await installRenderRequestGuard(page, options);
 
-    // upstream: https://pptr.dev/api/puppeteer.page.goto — networkidle0 waits for zero in-flight requests, so a page with analytics beacons, polling or websockets never settles.
+    // upstream: https://chromedevtools.github.io/devtools-protocol/tot/Page/#event-lifecycleEvent — networkAlmostIdle is at most 2 requests in flight for 500ms; beacons, polling and chat widgets keep a request or two open, so waiting for zero would hold every such page to the ceiling.
     const navigationTimeoutMs = Number(options.navigationTimeoutMs) > 0 ? Number(options.navigationTimeoutMs) : 25_000;
     let loadSettled = true;
     let response;
@@ -1177,7 +1180,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         waitUntil: "load",
         timeout: navigationTimeoutMs
       });
-      loadSettled = await waitForNetworkIdle(page, NETWORK_IDLE_WAIT_MS);
+      loadSettled = await waitForNetworkAlmostIdle(page, network, NETWORK_IDLE_WAIT_MS);
     } catch (navigationError) {
       if (!/timeout/i.test(String(navigationError?.message || ""))) throw navigationError;
       loadSettled = false;
@@ -1556,14 +1559,52 @@ async function extractRenderedFacts(browser, url, options = {}) {
   }
 }
 
-async function waitForNetworkIdle(page, timeoutMs) {
-  if (typeof page.waitForNetworkIdle !== "function") return true;
-  try {
-    await page.waitForNetworkIdle({ idleTime: 500, timeout: timeoutMs });
-    return true;
-  } catch {
-    return false;
+function trackRequests(page) {
+  if (typeof page.on !== "function") return null;
+  const inFlight = new Set();
+  const listeners = new Set();
+  const changed = () => listeners.forEach((listener) => listener());
+  page.on("request", (request) => {
+    inFlight.add(request);
+    changed();
+  });
+  for (const event of ["requestfinished", "requestfailed"]) {
+    page.on(event, (request) => {
+      inFlight.delete(request);
+      changed();
+    });
   }
+  return { inFlight, listeners };
+}
+
+async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
+  if (!network) {
+    if (typeof page.waitForNetworkIdle !== "function") return true;
+    return page.waitForNetworkIdle({ idleTime: NETWORK_QUIET_MS, timeout: timeoutMs }).then(
+      () => true,
+      () => false
+    );
+  }
+  return new Promise((resolve) => {
+    let quiet = null;
+    const finish = (settled) => {
+      clearTimeout(quiet);
+      clearTimeout(ceiling);
+      network.listeners.delete(check);
+      resolve(settled);
+    };
+    const check = () => {
+      if (network.inFlight.size > NETWORK_BUSY_REQUESTS) {
+        clearTimeout(quiet);
+        quiet = null;
+      } else if (!quiet) {
+        quiet = setTimeout(() => finish(true), NETWORK_QUIET_MS);
+      }
+    };
+    const ceiling = setTimeout(() => finish(false), timeoutMs);
+    network.listeners.add(check);
+    check();
+  });
 }
 
 async function waitForDomQuiet(page) {
@@ -2007,13 +2048,16 @@ function buildFindings({
       });
     }
 
-    if (rendered.loadSettled !== false && rendered.loadDurationMs > RESOURCE_LIMITS.slowRenderMs) {
+    const neverSettled = rendered.loadSettled === false;
+    if (neverSettled || rendered.loadDurationMs > RESOURCE_LIMITS.slowRenderMs) {
       add({
         type: "issue",
         severity: "warning",
         title: `Slow rendered load on ${label}`,
         why: "Visitors wait longer before they can use the page, and some leave.",
-        evidence: `Rendered audit reached network idle in ${rendered.loadDurationMs}ms.`,
+        evidence: neverSettled
+          ? `The page was still making more than ${NETWORK_BUSY_REQUESTS} requests at once ${NETWORK_IDLE_WAIT_MS / 1000}s after it loaded.`
+          : `Rendered audit reached network almost-idle in ${rendered.loadDurationMs}ms.`,
         fix: "Defer render-blocking scripts the first view doesn't need, compress large files, then rerun the audit to compare load time.",
         source: DOCS.coreWebVitals,
         confidence: "needs-review"
@@ -2693,7 +2737,7 @@ function buildRepairBrief({
     lines.push(`- Broken rendered links: ${pages[0].linkChecks?.filter(isBrokenResource).length ?? 0}`);
     lines.push(`- Broken rendered images: ${pages[0].imageChecks?.filter(isBrokenResource).length ?? 0}`);
     lines.push(
-      `- Rendered load time: ${facts.loadDurationMs ?? "unknown"}ms${facts.loadSettled === false ? " (network idle never reached; snapshot taken after the audit's fallback wait)" : ""}`
+      `- Rendered load time: ${facts.loadDurationMs ?? "unknown"}ms${facts.loadSettled === false ? " (network never went almost idle; snapshot taken at the audit's 10s ceiling)" : ""}`
     );
     lines.push(`- Rendered schema types: ${facts.schemaTypes?.join(", ") || "none"}`);
     lines.push("");
