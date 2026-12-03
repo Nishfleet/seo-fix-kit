@@ -317,16 +317,15 @@ function examples(items = [], limit = EXAMPLE_LIMIT) {
 
 export function pageRuleFindings(page = {}, label = page.url) {
   const findings = [];
+  const add = (type, severity, title, finding) =>
+    findings.push({ type, severity, title: `${title} on ${label}`, ...finding });
   const rendered = page.rendered || {};
   const staticFacts = page.static || {};
   const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
 
   for (const change of renderChanges(staticFacts, rendered)) {
     if (change.field === "canonical") {
-      findings.push({
-        type: "issue",
-        severity: "warning",
-        title: `Canonical changed by JavaScript on ${label}`,
+      add("issue", "warning", "Canonical changed by JavaScript", {
         why: "Google reads the canonical in the raw HTML first and may ignore one that JavaScript rewrites. AI crawlers that don't run JavaScript only ever see the raw one.",
         evidence: `Raw HTML canonical: ${change.before}. After rendering: ${change.after}.`,
         fix: "Put the final canonical URL in the server HTML and stop changing it in JavaScript.",
@@ -335,10 +334,7 @@ export function pageRuleFindings(page = {}, label = page.url) {
         workType: "code"
       });
     } else if (change.field === "noindex") {
-      findings.push({
-        type: "issue",
-        severity: "critical",
-        title: `Noindex in raw HTML on ${label}`,
+      add("issue", "critical", "Noindex in raw HTML", {
         why: "Google stops at a noindex in the raw HTML and never runs the JavaScript that removes it, so the page stays out of search.",
         evidence: `Raw HTML robots meta: "${change.before}". After rendering: ${change.after}.`,
         fix: "Remove noindex from the server HTML. Don't rely on JavaScript to take it away.",
@@ -347,10 +343,7 @@ export function pageRuleFindings(page = {}, label = page.url) {
         workType: "code"
       });
     } else if (change.field === "title") {
-      findings.push({
-        type: "issue",
-        severity: "notice",
-        title: `Title changed by JavaScript on ${label}`,
+      add("issue", "notice", "Title changed by JavaScript", {
         why: "Google uses the rendered title, but link previews and AI crawlers that don't run JavaScript show the raw one.",
         evidence: `Raw HTML title: "${change.before}". After rendering: "${change.after}".`,
         fix: "Render the final title on the server so every crawler sees the same one.",
@@ -362,11 +355,8 @@ export function pageRuleFindings(page = {}, label = page.url) {
   }
 
   const tags = headTagProblems(rendered.headTags || staticFacts.headTags || {});
-  if (tags.duplicates.length) {
-    findings.push({
-      type: "issue",
-      severity: tags.conflictingCanonicals ? "critical" : "warning",
-      title: `Duplicate head tags on ${label}`,
+  if (tags.duplicates.length)
+    add("issue", tags.conflictingCanonicals ? "critical" : "warning", "Duplicate head tags", {
       why: tags.conflictingCanonicals
         ? "When a page declares more than one canonical URL, Google ignores all of them and picks one itself."
         : "Duplicate head tags leave search engines to guess which one you meant.",
@@ -377,12 +367,8 @@ export function pageRuleFindings(page = {}, label = page.url) {
       effort: "15-45 min",
       workType: "code"
     });
-  }
-  if (tags.inBody.length) {
-    findings.push({
-      type: "issue",
-      severity: "warning",
-      title: `Head tags placed in the body on ${label}`,
+  if (tags.inBody.length)
+    add("issue", "warning", "Head tags placed in the body", {
       why: "Google ignores a canonical tag outside <head>. A stray element in <head> ends it early, which pushes every tag after it into the body.",
       evidence: `In <body>: ${tags.inBody.join(", ")}.`,
       fix: "Move these tags into <head>, and remove any <div>, <img> or text inside <head> that closes it early.",
@@ -390,7 +376,6 @@ export function pageRuleFindings(page = {}, label = page.url) {
       effort: "15-45 min",
       workType: "code"
     });
-  }
 
   const refresh = rendered.metaRefresh || staticFacts.metaRefresh || "";
   if (refresh) {
@@ -413,10 +398,7 @@ export function pageRuleFindings(page = {}, label = page.url) {
   const nofollow = (rendered.internalLinks || []).filter(isNofollow);
   if (nofollow.length) {
     const targets = [...new Set(nofollow.map((link) => link.href))];
-    findings.push({
-      type: "issue",
-      severity: "notice",
-      title: `Nofollow on internal links on ${label}`,
+    add("issue", "notice", "Nofollow on internal links", {
       why: "Nofollow tells Google not to follow or credit a link. On your own links it wastes internal link value and can hide pages.",
       evidence: `${nofollow.length} internal link${nofollow.length === 1 ? "" : "s"} with rel="nofollow": ${examples(targets)}.`,
       fix: 'Remove rel="nofollow" from links to your own pages. To keep a page out of search, use noindex on that page instead.',
@@ -430,11 +412,8 @@ export function pageRuleFindings(page = {}, label = page.url) {
   if (access) findings.push(access);
 
   const schema = page.schemaProblems || [];
-  if (schema.length) {
-    findings.push({
-      type: "issue",
-      severity: "warning",
-      title: `Structured data missing required properties on ${label}`,
+  if (schema.length)
+    add("issue", "warning", "Structured data missing required properties", {
       why: "Google only shows rich results when every required property is present, so this markup earns nothing in search as it stands.",
       evidence: schema.map((item) => `${item.type} is missing ${item.missing.join(", ")}`).join(". ") + ".",
       fix: "Add the missing properties with values that match what the page shows. Leave out any you can't fill truthfully.",
@@ -443,7 +422,6 @@ export function pageRuleFindings(page = {}, label = page.url) {
       effort: "15-45 min",
       workType: "code"
     });
-  }
 
   return findings;
 }
