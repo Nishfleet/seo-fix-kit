@@ -33,8 +33,8 @@ export async function aiVisibilityPlan(env, access) {
   if (access.accessMode === "founder-override") return { included: true, siteLimit: FOUNDER_SITE_LIMIT };
   if (!access.ownerEmail) return { included: false, siteLimit: 0 };
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT offer_key FROM offer_entitlements
-     WHERE owner_email = ? AND offer_key IN (${OFFER_LIST}) AND status = 'active' AND revoked_at IS NULL`
+    `SELECT offer_key FROM offer_entitlements WHERE owner_email = ? AND offer_key IN (${OFFER_LIST}) AND status =
+      'active' AND revoked_at IS NULL`
   )
     .bind(access.ownerEmail)
     .all();
@@ -42,7 +42,6 @@ export async function aiVisibilityPlan(env, access) {
   return { included: siteLimit > 0, siteLimit };
 }
 
-/** @param {Record<string, any>} row */
 export function siteFromRow(row) {
   const brand = parseJson(row.brand_json, {});
   return {
@@ -59,19 +58,15 @@ export function siteFromRow(row) {
   };
 }
 
-function addDays(iso, days) {
-  return new Date(Date.parse(iso) + days * DAY_MS).toISOString();
-}
+const addDays = (iso, days) => new Date(Date.parse(iso) + days * DAY_MS).toISOString();
 
 async function startDueRuns(env, engines, now) {
   const db = env.WAITLIST_DB;
   const due = await db
     .prepare(
-      `SELECT * FROM ai_visibility_sites s
-       WHERE s.status = 'active' AND s.next_run_at <= ? AND ${PLAN_SQL("s")}
-         AND NOT EXISTS (SELECT 1 FROM ai_visibility_runs r WHERE r.site_id = s.id AND r.status = 'running')
-       ORDER BY s.next_run_at ASC
-       LIMIT ?`
+      `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.next_run_at <= ? AND ${PLAN_SQL("s")} AND
+        NOT EXISTS (SELECT 1 FROM ai_visibility_runs r WHERE r.site_id = s.id AND r.status = 'running') ORDER BY
+        s.next_run_at ASC LIMIT ?`
     )
     .bind(now, STARTS_PER_TICK)
     .all();
@@ -83,8 +78,8 @@ async function startDueRuns(env, engines, now) {
     const id = crypto.randomUUID();
     const moved = await db
       .prepare(
-        `UPDATE ai_visibility_sites SET next_run_at = ?, last_run_id = ?, updated_at = ?
-         WHERE id = ? AND next_run_at = ? AND status = 'active'`
+        `UPDATE ai_visibility_sites SET next_run_at = ?, last_run_id = ?, updated_at = ? WHERE id = ? AND next_run_at =
+          ? AND status = 'active'`
       )
       .bind(next, prompts.length ? id : row.last_run_id, now, row.id, row.next_run_at)
       .run();
@@ -92,8 +87,8 @@ async function startDueRuns(env, engines, now) {
     const plan = { prompts, engines, brand: site.brand, competitors: site.competitors };
     await db
       .prepare(
-        `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at)
-         VALUES (?, ?, ?, 'running', ?, ?, 0, ?)`
+        `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
+          (?, ?, ?, 'running', ?, ?, 0, ?)`
       )
       .bind(id, row.id, row.owner_email, JSON.stringify(plan), prompts.length * engines.length, now)
       .run();
@@ -119,10 +114,9 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
   }
   const scored = answer ? analyzeAnswer(answer, plan) : null;
   await env.WAITLIST_DB.prepare(
-    `INSERT OR IGNORE INTO ai_visibility_samples
-       (run_id, item_index, site_id, provider, model, prompt, answer_excerpt, citations_json,
-        mentioned, cited, position, competitors_json, cited_hosts_json, error, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT OR IGNORE INTO ai_visibility_samples (run_id, item_index, site_id, provider, model, prompt, answer_excerpt,
+      citations_json, mentioned, cited, position, competitors_json, cited_hosts_json, error, created_at) VALUES (?, ?,
+      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       run.id,
@@ -153,9 +147,8 @@ async function sampleRuns(env, fetcher, now) {
   while (budget > 0 && Date.now() < stopAt) {
     const runs = await db
       .prepare(
-        `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id
-         WHERE r.status = 'running' AND r.cursor < r.total AND ${PLAN_SQL("s")}
-         ORDER BY r.started_at ASC LIMIT 4`
+        `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id WHERE r.status = 'running'
+          AND r.cursor < r.total AND ${PLAN_SQL("s")} ORDER BY r.started_at ASC LIMIT 4`
       )
       .all();
     const claims = [];
@@ -187,10 +180,8 @@ async function finishRuns(env, now) {
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
     .prepare(
-      `SELECT r.*, (SELECT COUNT(*) FROM ai_visibility_samples x WHERE x.run_id = r.id) AS answered
-       FROM ai_visibility_runs r
-       WHERE r.status = 'running' AND r.cursor >= r.total
-       LIMIT 20`
+      `SELECT r.*, (SELECT COUNT(*) FROM ai_visibility_samples x WHERE x.run_id = r.id) AS answered FROM
+        ai_visibility_runs r WHERE r.status = 'running' AND r.cursor >= r.total LIMIT 20`
     )
     .all();
   let finished = 0;
@@ -213,7 +204,6 @@ async function finishRuns(env, now) {
   return finished;
 }
 
-/** @param {Env} env @param {string} runId */
 export async function runSamples(env, runId) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM ai_visibility_samples WHERE run_id = ? ORDER BY item_index ASC`
@@ -223,22 +213,20 @@ export async function runSamples(env, runId) {
   return rows.results.map(sampleFromRow);
 }
 
-function sampleFromRow(row) {
-  return {
-    index: row.item_index,
-    provider: row.provider,
-    model: row.model,
-    prompt: row.prompt,
-    error: row.error || null,
-    mentioned: Boolean(row.mentioned),
-    cited: Boolean(row.cited),
-    position: row.position ?? null,
-    competitors: parseJson(row.competitors_json, []),
-    citedHosts: parseJson(row.cited_hosts_json, []),
-    citations: parseJson(row.citations_json, []),
-    excerpt: row.answer_excerpt || ""
-  };
-}
+const sampleFromRow = (row) => ({
+  index: row.item_index,
+  provider: row.provider,
+  model: row.model,
+  prompt: row.prompt,
+  error: row.error || null,
+  mentioned: Boolean(row.mentioned),
+  cited: Boolean(row.cited),
+  position: row.position ?? null,
+  competitors: parseJson(row.competitors_json, []),
+  citedHosts: parseJson(row.cited_hosts_json, []),
+  citations: parseJson(row.citations_json, []),
+  excerpt: row.answer_excerpt || ""
+});
 
 export async function runAiVisibility(env, { fetcher } = {}) {
   const now = new Date().toISOString();
@@ -251,8 +239,8 @@ export async function runAiVisibility(env, { fetcher } = {}) {
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
     .run();
   await env.WAITLIST_DB.prepare(
-    `DELETE FROM ai_visibility_runs
-     WHERE started_at < ? AND NOT EXISTS (SELECT 1 FROM ai_visibility_sites s WHERE s.id = ai_visibility_runs.site_id)`
+    `DELETE FROM ai_visibility_runs WHERE started_at < ? AND NOT EXISTS (SELECT 1 FROM ai_visibility_sites s WHERE s.id
+      = ai_visibility_runs.site_id)`
   )
     .bind(addDays(now, -1))
     .run();

@@ -36,9 +36,7 @@ function urlPath(pageUrl = "") {
   }
 }
 
-function nullable(value) {
-  return value === undefined || value === null || value === "" ? null : String(value);
-}
+const nullable = (value) => (value === undefined || value === null || value === "" ? null : String(value));
 
 export function webflowSiteHosts(site = {}) {
   const hosts = (site.customDomains || []).map((domain) => comparableHost(domain.url || ""));
@@ -66,9 +64,8 @@ export function createWebflowAdapter({ request }) {
     return pages;
   }
 
-  async function readPage(connection, target) {
-    return webflowJson(request, connection, "GET", `/pages/${encodeURIComponent(target.id)}`);
-  }
+  const readPage = async (connection, target) =>
+    webflowJson(request, connection, "GET", `/pages/${encodeURIComponent(target.id)}`);
 
   return {
     provider: "webflow",

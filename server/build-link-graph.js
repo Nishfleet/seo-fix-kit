@@ -30,11 +30,8 @@ const STRONG_SOURCE = 25;
 const GROUPS = 256;
 const PACK_BYTES = 90 * 1024 * 1024;
 
-/** @param {string} source a local path or an https URL, gzipped */
 async function gunzipLines(source, onLine) {
-  const input = /^https?:\/\//.test(source)
-    ? Readable.fromWeb(/** @type {any} */ ((await fetchOk(source)).body))
-    : createReadStream(source);
+  const input = /^https?:\/\//.test(source) ? Readable.fromWeb((await fetchOk(source)).body) : createReadStream(source);
   const stream = input.pipe(createGunzip());
   let rest = "";
   for await (const chunk of stream) {
@@ -47,9 +44,7 @@ async function gunzipLines(source, onLine) {
 }
 
 async function gunzipEdges(source, onEdge) {
-  const input = /^https?:\/\//.test(source)
-    ? Readable.fromWeb(/** @type {any} */ ((await fetchOk(source)).body))
-    : createReadStream(source);
+  const input = /^https?:\/\//.test(source) ? Readable.fromWeb((await fetchOk(source)).body) : createReadStream(source);
   let a = 0;
   let b = 0;
   let field = 0;
@@ -130,7 +125,6 @@ class NameTable {
   }
 }
 
-/** @param {{ vertices: string, edges: string, ranks: string, release: string, out: string, log?: (line: string) => void }} options */
 export async function buildLinkGraph({ vertices, edges, ranks, release, out, log = console.log }) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, "groups"), { recursive: true });
@@ -223,7 +217,6 @@ export async function buildLinkGraph({ vertices, edges, ranks, release, out, log
   for (let group = 0; group < GROUPS; group += 1) {
     const raw = readFileSync(join(out, "groups", `${group}.bin`));
     const pairs = new Uint32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
-    /** @type {Map<number, number[]>} */
     const refs = new Map();
     for (let i = 0; i < pairs.length; i += 2) {
       const list = refs.get(pairs[i]);
@@ -231,7 +224,6 @@ export async function buildLinkGraph({ vertices, edges, ranks, release, out, log
       else refs.set(pairs[i], [pairs[i + 1]]);
     }
     for (let shard = group; shard < LINK_GRAPH_SHARDS; shard += GROUPS) {
-      /** @type {Record<string, unknown>} */
       const entries = {};
       for (let i = shardStart[shard]; i < shardStart[shard + 1]; i += 1) {
         const id = byShard[i];

@@ -32,11 +32,7 @@ export const PLAYBOOKS = Object.freeze([
   { id: "customer-research", title: "Customer research brief", skills: ["understand-customers"] },
   { id: "customer-journey", title: "Customer journey map", skills: ["customer-journey"] },
   { id: "comparison-pages", title: "Comparison and alternative pages", skills: ["vs-and-alternatives"] },
-  {
-    id: "proof-kb",
-    title: "First-hand proof knowledge base",
-    skills: ["proof-kb"]
-  },
+  { id: "proof-kb", title: "First-hand proof knowledge base", skills: ["proof-kb"] },
   { id: "30-day-sprint", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
   { id: "link-outreach", title: "Link outreach batch", skills: ["honest-link-outreach", "linkdr"] },
   { id: "reddit-threads", title: "Reddit threads to answer", skills: ["reddit-serp"] },
@@ -55,8 +51,6 @@ export const PLAYBOOKS = Object.freeze([
 
 const NEEDS = (what) => `[NEEDS FACT: ${what}]`;
 
-/** @param {unknown} value
- * @param {number} [max] */
 function clean(value, max = 300) {
   const text = String(value ?? "")
     .replace(/\s+/g, " ")
@@ -64,12 +58,6 @@ function clean(value, max = 300) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** @param {unknown} value */
-function words(value) {
-  return clean(value, 100_000).split(" ").filter(Boolean);
-}
-
-/** @param {unknown} url */
 function pathOf(url) {
   try {
     return new URL(String(url)).pathname || "/";
@@ -78,7 +66,6 @@ function pathOf(url) {
   }
 }
 
-/** @param {unknown} url */
 function hostOf(url) {
   try {
     return new URL(String(url)).hostname.replace(/^www\./, "");
@@ -87,7 +74,6 @@ function hostOf(url) {
   }
 }
 
-/** @param {string} host */
 export function competitorLabel(host = "") {
   const parts = String(host)
     .toLowerCase()
@@ -99,7 +85,6 @@ export function competitorLabel(host = "") {
   return stem.replace(/[^a-z0-9-]/g, "");
 }
 
-/** @param {string[][]} rows */
 function table(rows) {
   const [head, ...body] = rows;
   const cell = (value) =>
@@ -113,7 +98,6 @@ function table(rows) {
   ].join("\n");
 }
 
-/** @param {Record<string, any>} report */
 export function playbookPages(report = {}) {
   const seen = new Set();
   return (report.pages || [])
@@ -139,8 +123,6 @@ export function playbookPages(report = {}) {
     .filter((page) => page.url && !seen.has(page.url) && seen.add(page.url));
 }
 
-/** @param {{ path: string, title: string, h1: string }} page
- * @returns {number} the awareness stage index (0-4) the page serves, or -1 */
 export function pageStage(page) {
   const text = `${page.path.replace(/[-_/]+/g, " ")} ${page.title} ${page.h1}`.toLowerCase();
   for (let index = STAGES.length - 1; index >= 0; index -= 1) {
@@ -149,15 +131,12 @@ export function pageStage(page) {
   return -1;
 }
 
-/** @param {Record<string, any>} report */
 export function siteName(report = {}) {
   const home = playbookPages(report)[0];
   const first = clean((home?.title || "").split(SEPARATOR)[0], 60);
   return first || hostOf(report.url || report.origin) || "your site";
 }
 
-/** @param {string} text
- * @returns {string[]} distinct prices with a few words of context */
 export function priceMentions(text = "") {
   const found = [];
   const tokens = new Set();
@@ -171,9 +150,8 @@ export function priceMentions(text = "") {
   return found;
 }
 
-/** @param {Record<string, any>} report */
-function keywordRows(report = {}) {
-  return (report.keywordRankAudit?.rows || [])
+const keywordRows = (report = {}) =>
+  (report.keywordRankAudit?.rows || [])
     .filter((row) => row && row.query)
     .map((row) => ({
       query: clean(row.query, 120),
@@ -182,10 +160,7 @@ function keywordRows(report = {}) {
       impressions: Number(row.impressions || 0),
       position: Number(row.position || 0)
     }));
-}
 
-/** @param {Record<string, any>} report
- * @returns {{ url: string, reason: string }} */
 export function moneyPage(report = {}) {
   const striking = keywordRows(report)
     .filter((row) => row.pageUrl && row.position >= 8 && row.position <= 20)
@@ -209,8 +184,6 @@ export function moneyPage(report = {}) {
   };
 }
 
-/** @param {Record<string, any>} report
- * @param {string} url */
 function openProblemsFor(report, url) {
   const seen = new Set();
   return (report.repairPlan || [])
@@ -220,7 +193,6 @@ function openProblemsFor(report, url) {
     .slice(0, 8);
 }
 
-/** @param {Record<string, any>} report */
 function topicQueries(report) {
   const rows = keywordRows(report).sort((a, b) => b.impressions - a.impressions);
   const commercial = rows.filter((row) => COMMERCIAL_QUERY.test(row.query)).map((row) => row.query);
@@ -235,16 +207,14 @@ function topicQueries(report) {
   };
 }
 
-function header(report, title, skills, intro) {
-  return [
-    `# ${title}`,
-    "",
-    `_Method adapted from the ${skills.join(" and ")} playbook${skills.length > 1 ? "s" : ""} in seo-skills._`,
-    "",
-    intro,
-    ""
-  ];
-}
+const header = (report, title, skills, intro) => [
+  `# ${title}`,
+  "",
+  `_Method adapted from the ${skills.join(" and ")} playbook${skills.length > 1 ? "s" : ""} in seo-skills._`,
+  "",
+  intro,
+  ""
+];
 
 function introRewrites(report, pages, spec) {
   const flagged = new Set(
@@ -272,7 +242,7 @@ function introRewrites(report, pages, spec) {
     ""
   );
   rows.forEach((page, index) => {
-    const opening = words(page.lead).slice(0, 40).join(" ");
+    const opening = clean(page.lead, 100_000).split(" ").filter(Boolean).slice(0, 40).join(" ");
     lines.push(`## ${index + 1}. ${page.path}${flagged.has(page.url) ? " (flagged by the audit)" : ""}`, "");
     lines.push(`- Page title: ${page.title || NEEDS("page title")}`);
     lines.push(`- H1: ${page.h1 || NEEDS("main heading")}`);
@@ -802,14 +772,11 @@ function videoRepurposing(report, pages, spec) {
 const ARTICLE_PATH = /\/(blog|posts?|articles?|guides?|learn|resources|news|insights|academy|library)\//i;
 const QUESTION_HEADING = /\?$|^(how|what|why|when|which|who|where|can|does|do|is|are|should)\b/i;
 
-/** @param {Record<string, any>} report */
 function auditYear(report) {
   const year = Number(String(report.scannedAt || "").slice(0, 4));
   return Number.isInteger(year) && year > 2000 ? year : new Date().getUTCFullYear();
 }
 
-/** @param {Record<string, any>} report
- * @returns {Map<string, string>} article URL to the date it was last updated */
 function staleArticles(report) {
   const stale = new Map();
   for (const finding of report.findings || []) {
@@ -927,11 +894,6 @@ done < <(tail -n +2 "\${1:?pass the redirect-map.csv path}")
 exit $fail
 `;
 
-/** @param {string} url */
-function csvCell(url) {
-  return /[",\n]/.test(url) ? `"${url.replace(/"/g, '""')}"` : url;
-}
-
 function siteMove(report, pages, spec) {
   const backlinks = (report.backlinkAudit?.rows || []).filter((row) => row?.sourceUrl).slice(0, 10);
   const lines = header(
@@ -956,7 +918,13 @@ function siteMove(report, pages, spec) {
     ""
   );
   lines.push("## 2. redirect-map.csv (fill the new_url column)", "");
-  lines.push("```csv", "old_url,new_url", ...pages.slice(0, 50).map((page) => `${csvCell(page.url)},`), "```", "");
+  lines.push(
+    "```csv",
+    "old_url,new_url",
+    ...pages.slice(0, 50).map((page) => `${/[",\n]/.test(page.url) ? `"${page.url.replace(/"/g, '""')}"` : page.url},`),
+    "```",
+    ""
+  );
   lines.push("## 3. Redirect rules for your host", "");
   lines.push(
     "Cloudflare Pages or Netlify (`_redirects`):",
@@ -1137,7 +1105,6 @@ const GENERATORS = {
   "scraper-protection": scraperProtection
 };
 
-/** @param {string} markdown */
 function demoteHeadings(markdown) {
   let fenced = false;
   return markdown
@@ -1151,8 +1118,6 @@ function demoteHeadings(markdown) {
 
 export const GROWTH_PLAYBOOK_PATH = "GROWTH-PLAYBOOK.md";
 
-/** @param {Record<string, any>} report
- * @returns {{ path: string, content: string, sections: string[] } | null} */
 export function buildGrowthPlaybook(report = {}) {
   const pages = playbookPages(report);
   if (!pages.length) return null;

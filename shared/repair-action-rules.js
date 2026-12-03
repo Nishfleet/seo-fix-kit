@@ -50,13 +50,10 @@ function rerunProofFreshAfterMs(action = {}, referenceReport = {}) {
   return Math.max(reportTimestampMs(referenceReport), Number.isFinite(appliedAtMs) ? appliedAtMs : 0);
 }
 
-function rerunProofBlockedByNewApply(action = {}, executionState = "", rerunState = "") {
-  return (
-    proofBackedRerunState(rerunState) &&
-    cleanExecutionState(executionState) === "applied" &&
-    cleanExecutionState(action.execution_state || action.executionState) !== "applied"
-  );
-}
+const rerunProofBlockedByNewApply = (action = {}, executionState = "", rerunState = "") =>
+  proofBackedRerunState(rerunState) &&
+  cleanExecutionState(executionState) === "applied" &&
+  cleanExecutionState(action.execution_state || action.executionState) !== "applied";
 
 function repairActionTransitionError(state = {}, messages = {}) {
   const approvalState = cleanApprovalState(state.approvalState || state.approval_state);
@@ -172,13 +169,7 @@ function normalizeRepairActionPatch(body = {}, action = {}, options = {}) {
   );
   if (transitionError) return repairActionInputError(transitionError, 400);
 
-  return {
-    ok: true,
-    approvalState,
-    executionState,
-    rerunState,
-    rerunReportId
-  };
+  return { ok: true, approvalState, executionState, rerunState, rerunReportId };
 }
 
 function repairActionTransitionEvents(before = {}, after = {}) {
@@ -186,15 +177,9 @@ function repairActionTransitionEvents(before = {}, after = {}) {
   if (before.approval_state !== "approved" && after.approval_state === "approved") {
     events.push("repair_action.approved");
   }
-  if (before.execution_state !== "applied" && after.execution_state === "applied") {
-    events.push("repair_action.applied");
-  }
-  if (before.rerun_state !== "fixed" && after.rerun_state === "fixed") {
-    events.push("repair_action.fixed");
-  }
-  if (before.rerun_state !== "regressed" && after.rerun_state === "regressed") {
-    events.push("repair_action.regressed");
-  }
+  if (before.execution_state !== "applied" && after.execution_state === "applied") events.push("repair_action.applied");
+  if (before.rerun_state !== "fixed" && after.rerun_state === "fixed") events.push("repair_action.fixed");
+  if (before.rerun_state !== "regressed" && after.rerun_state === "regressed") events.push("repair_action.regressed");
   return events;
 }
 
@@ -223,18 +208,11 @@ function repairActionWebhookPayload(action = {}, report = {}, options = {}) {
       applied_at: action.applied_at || "",
       report_path: reportPath
     },
-    report: {
-      id: reportId,
-      url: report.url || "",
-      report_path: reportPath,
-      report_url: report.reportUrl || ""
-    }
+    report: { id: reportId, url: report.url || "", report_path: reportPath, report_url: report.reportUrl || "" }
   };
 }
 
-function proofBackedRerunState(state = "") {
-  return cleanRerunState(state) !== "not_run";
-}
+const proofBackedRerunState = (state = "") => cleanRerunState(state) !== "not_run";
 
 function queueStatusFromActionState(state = {}) {
   const rerunState = cleanRerunState(state.rerunState || state.rerun_state);
@@ -248,27 +226,20 @@ function queueStatusFromActionState(state = {}) {
   return "drafted";
 }
 
-function rerunReportIdFromInput(value = {}, fallback = "") {
-  return cleanRerunReportId(
+const rerunReportIdFromInput = (value = {}, fallback = "") =>
+  cleanRerunReportId(
     value.rerunReportId ?? value.rerun_report_id ?? value.lastRerunReportId ?? value.last_rerun_report_id ?? fallback
   );
-}
 
-function hasField(value, ...keys) {
-  return keys.some((key) => Object.hasOwn(value, key));
-}
+const hasField = (value, ...keys) => keys.some((key) => Object.hasOwn(value, key));
 
-function fieldsValid(value, keys, isValid) {
-  return keys.every((key) => !Object.hasOwn(value, key) || isValid(value[key]));
-}
+const fieldsValid = (value, keys, isValid) => keys.every((key) => !Object.hasOwn(value, key) || isValid(value[key]));
 
-function repairActionInputError(error, status = 400) {
-  return { ok: false, error, status };
-}
+const repairActionInputError = (error, status = 400) => ({ ok: false, error, status });
 
 function cleanRerunReportId(value) {
   const reportId = cleanText(value || "", 140);
-  return reportId && isSafeReportId(reportId) ? reportId : "";
+  return reportId && /^[a-z0-9][a-z0-9.-]{12,120}$/i.test(reportId) ? reportId : "";
 }
 
 function validRerunProofReport(report = null) {
@@ -297,14 +268,12 @@ function rerunReportProvesIssue(proofReport = {}, issue = {}, rerunState = "") {
   return currentIssueMatch;
 }
 
-function repairProofIssueForAction(report = {}, action = {}) {
-  return {
-    id: action.issue_id || "",
-    issue_id: action.issue_id || "",
-    source_proof: action.source_proof || "",
-    ...reportIssueForAction(report, action)
-  };
-}
+const repairProofIssueForAction = (report = {}, action = {}) => ({
+  id: action.issue_id || "",
+  issue_id: action.issue_id || "",
+  source_proof: action.source_proof || "",
+  ...reportIssueForAction(report, action)
+});
 
 function comparableReportHost(report = {}) {
   const candidates = [report.targetHost, report.target_host, report.url, report.targetUrl, report.target_url];
@@ -321,15 +290,12 @@ function comparableReportHost(report = {}) {
   return "";
 }
 
-function reportIssueForAction(report = {}, action = {}) {
-  return (
-    (report.findings || []).find((finding) => finding.id === action.issue_id) ||
-    reportRepairPlanItems(report).find(
-      (item, index) => (item.issueId || item.issue_id || fallbackIssueId(item, index, "repair")) === action.issue_id
-    ) ||
-    {}
-  );
-}
+const reportIssueForAction = (report = {}, action = {}) =>
+  (report.findings || []).find((finding) => finding.id === action.issue_id) ||
+  reportRepairPlanItems(report).find(
+    (item, index) => (item.issueId || item.issue_id || fallbackIssueId(item, index, "repair")) === action.issue_id
+  ) ||
+  {};
 
 function reportProofIssues(report = {}) {
   const findings = Array.isArray(report.findings) ? report.findings : [];
@@ -340,12 +306,10 @@ function reportProofIssues(report = {}) {
   return [...findings.filter((finding) => finding?.severity !== "good"), ...repairPlan];
 }
 
-function reportRepairPlanItems(report = {}) {
-  return [
-    ...(Array.isArray(report.repairPlan) ? report.repairPlan : []),
-    ...(Array.isArray(report.repair_plan) ? report.repair_plan : [])
-  ];
-}
+const reportRepairPlanItems = (report = {}) => [
+  ...(Array.isArray(report.repairPlan) ? report.repairPlan : []),
+  ...(Array.isArray(report.repair_plan) ? report.repair_plan : [])
+];
 
 function fixedProofIssues(report = {}) {
   const delta = report.reportDelta || report.report_delta || {};
@@ -364,9 +328,7 @@ function issueMatches(candidate = {}, issue = {}) {
   return false;
 }
 
-function cleanIssueId(issue = {}) {
-  return cleanText(issue.id || issue.issueId || issue.issue_id || "", 180);
-}
+const cleanIssueId = (issue = {}) => cleanText(issue.id || issue.issueId || issue.issue_id || "", 180);
 
 function issueProofKey(issue = {}) {
   const title = normalizeProofText(issue.title || "");
@@ -391,12 +353,11 @@ function proofReportCoversIssuePage(report = {}, issue = {}) {
   return pages.some((page) => normalizeProofUrl(page?.url || page?.pageUrl || page?.page_url || "") === pageKey);
 }
 
-function normalizeProofText(value = "") {
-  return String(value || "")
+const normalizeProofText = (value = "") =>
+  String(value || "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
-}
 
 function normalizeProofUrl(value = "") {
   const text = String(value || "").trim();
@@ -409,10 +370,6 @@ function normalizeProofUrl(value = "") {
   } catch {
     return normalizeProofText(text);
   }
-}
-
-function isSafeReportId(value) {
-  return /^[a-z0-9][a-z0-9.-]{12,120}$/i.test(value);
 }
 
 export {

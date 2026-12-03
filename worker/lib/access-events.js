@@ -16,9 +16,7 @@ const KNOWN_FUNNEL_STEPS = new Set(FUNNEL_STEPS);
 
 const EMAIL_RE = /\S+@\S+\.\S+/;
 
-function isFunnelStep(value) {
-  return typeof value === "string" && KNOWN_FUNNEL_STEPS.has(value);
-}
+const isFunnelStep = (value) => typeof value === "string" && KNOWN_FUNNEL_STEPS.has(value);
 
 function stepIndex(step) {
   const index = FUNNEL_STEPS.indexOf(step);
@@ -47,9 +45,7 @@ function normalizeMetadata(value) {
 }
 
 function deriveRequestFields(request) {
-  if (!request) {
-    return { referrer: "", userAgent: "", country: "" };
-  }
+  if (!request) return { referrer: "", userAgent: "", country: "" };
   return {
     referrer: cleanText(request.headers?.get?.("referer") || "", 500),
     userAgent: cleanText(request.headers?.get?.("user-agent") || "", 500),
@@ -87,9 +83,8 @@ async function recordAccessEvent(env, options = {}) {
 
   try {
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO access_events
-        (step, funnel_key, owner_email, source, landing_path, referrer, user_agent, country, ip_hash, metadata_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO access_events (step, funnel_key, owner_email, source, landing_path, referrer, user_agent, country,
+        ip_hash, metadata_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(step, funnelKey, ownerEmail, source, landingPath, referrer, userAgent, country, ipHash, metadata, now)
       .run();
@@ -112,10 +107,7 @@ async function summarizeAccessEvents(env, options = {}) {
   let rows;
   try {
     const result = await env.WAITLIST_DB.prepare(
-      `SELECT step, COUNT(*) AS count
-       FROM access_events
-       WHERE created_at >= ?
-       GROUP BY step`
+      `SELECT step, COUNT(*) AS count FROM access_events WHERE created_at >= ? GROUP BY step`
     )
       .bind(sinceIso)
       .all();
@@ -126,36 +118,24 @@ async function summarizeAccessEvents(env, options = {}) {
 
   const counts = Object.fromEntries(FUNNEL_STEPS.map((step) => [step, 0]));
   for (const row of rows) {
-    if (isFunnelStep(row.step)) {
-      counts[row.step] = Number(row.count || 0);
-    }
+    if (isFunnelStep(row.step)) counts[row.step] = Number(row.count || 0);
   }
 
   const baseline = counts[FUNNEL_STEPS[0]] || 0;
   const conversions = {};
   for (const step of FUNNEL_STEPS) {
-    if (baseline <= 0) {
-      conversions[step] = 0;
-    } else {
+    if (baseline <= 0) conversions[step] = 0;
+    else {
       conversions[step] = Number(((counts[step] / baseline) * 100).toFixed(1));
     }
   }
 
-  const totals = {
-    sinceIso,
-    windowMs,
-    baseline,
-    uniqueFunnelKeys: 0,
-    uniqueEmails: 0
-  };
+  const totals = { sinceIso, windowMs, baseline, uniqueFunnelKeys: 0, uniqueEmails: 0 };
 
   try {
     const uniqueRows = await env.WAITLIST_DB.prepare(
-      `SELECT
-        COUNT(DISTINCT CASE WHEN funnel_key != '' THEN funnel_key END) AS uniqueFunnelKeys,
-        COUNT(DISTINCT CASE WHEN owner_email != '' THEN owner_email END) AS uniqueEmails
-       FROM access_events
-       WHERE created_at >= ?`
+      `SELECT COUNT(DISTINCT CASE WHEN funnel_key != '' THEN funnel_key END) AS uniqueFunnelKeys, COUNT(DISTINCT CASE
+        WHEN owner_email != '' THEN owner_email END) AS uniqueEmails FROM access_events WHERE created_at >= ?`
     )
       .bind(sinceIso)
       .first();
@@ -167,13 +147,7 @@ async function summarizeAccessEvents(env, options = {}) {
     console.error("Access funnel unique counts failed", error);
   }
 
-  return {
-    ok: true,
-    steps: counts,
-    conversionPct: conversions,
-    totals,
-    order: FUNNEL_STEPS.slice()
-  };
+  return { ok: true, steps: counts, conversionPct: conversions, totals, order: FUNNEL_STEPS.slice() };
 }
 
 export { FUNNEL_STEPS, isFunnelStep, stepIndex, recordAccessEvent, summarizeAccessEvents };

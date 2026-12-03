@@ -186,12 +186,7 @@ export function claimNextLargeRenderedCrawlBatch(job = {}, batches = [], now = n
   if (!batch) return { ok: false, error: "No runnable batch is available." };
   return {
     ok: true,
-    job: {
-      ...job,
-      status: "running",
-      startedAt: job.startedAt || now,
-      updatedAt: now
-    },
+    job: { ...job, status: "running", startedAt: job.startedAt || now, updatedAt: now },
     batch: {
       ...batch,
       status: "running",
@@ -226,11 +221,7 @@ export function retryLargeRenderedCrawlFailures(
       : row
   );
   return {
-    job: {
-      ...job,
-      status: retryableBatches.size ? "queued" : job.status,
-      updatedAt: now
-    },
+    job: { ...job, status: retryableBatches.size ? "queued" : job.status, updatedAt: now },
     batches: updatedBatches,
     frontierRows: updatedFrontier,
     retryableBatchCount: retryableBatches.size
@@ -288,11 +279,7 @@ export function largeRenderedCrawlMergeReadiness(job = {}, batches = [], frontie
     blockers.push("Failed batches or URLs need retry or explicit exclusion.");
   if (progress.renderedUrlCount < progress.frontierUrlCount)
     blockers.push("Not every frontier URL has lightweight render proof.");
-  return {
-    ready: blockers.length === 0,
-    blockers,
-    progress
-  };
+  return { ready: blockers.length === 0, blockers, progress };
 }
 
 function buildLargeCrawlFrontier({
@@ -367,65 +354,52 @@ function assignFrontierBatches(rows, jobId, batchSize, idFactory, now) {
   return rows.map((row, index) => {
     const batchIndex = Math.floor(index / batchSize) + 1;
     if (!batchIds.has(batchIndex)) batchIds.set(batchIndex, idFactory("lcb"));
-    return {
-      ...row,
-      crawlJobId: jobId,
-      batchId: batchIds.get(batchIndex),
-      batchIndex,
-      updatedAt: now
-    };
+    return { ...row, crawlJobId: jobId, batchId: batchIds.get(batchIndex), batchIndex, updatedAt: now };
   });
 }
 
-function largeRenderedCrawlBatchResponse(batch = {}) {
-  return {
-    id: batch.id || "",
-    batchIndex: Number(batch.batchIndex || batch.batch_index || 0),
-    startIndex: Number(batch.startIndex || batch.start_index || 0),
-    endIndex: Number(batch.endIndex || batch.end_index || 0),
-    plannedUrlCount: Number(batch.plannedUrlCount || batch.planned_url_count || 0),
-    renderedUrlCount: Number(batch.renderedUrlCount || batch.rendered_url_count || 0),
-    failedUrlCount: Number(batch.failedUrlCount || batch.failed_url_count || 0),
-    status: batch.status || "queued",
-    retryCount: Number(batch.retryCount || batch.retry_count || 0),
-    error: batch.error || "",
-    updatedAt: batch.updatedAt || batch.updated_at || ""
-  };
-}
+const largeRenderedCrawlBatchResponse = (batch = {}) => ({
+  id: batch.id || "",
+  batchIndex: Number(batch.batchIndex || batch.batch_index || 0),
+  startIndex: Number(batch.startIndex || batch.start_index || 0),
+  endIndex: Number(batch.endIndex || batch.end_index || 0),
+  plannedUrlCount: Number(batch.plannedUrlCount || batch.planned_url_count || 0),
+  renderedUrlCount: Number(batch.renderedUrlCount || batch.rendered_url_count || 0),
+  failedUrlCount: Number(batch.failedUrlCount || batch.failed_url_count || 0),
+  status: batch.status || "queued",
+  retryCount: Number(batch.retryCount || batch.retry_count || 0),
+  error: batch.error || "",
+  updatedAt: batch.updatedAt || batch.updated_at || ""
+});
 
-function largeRenderedCrawlFrontierResponse(row = {}) {
-  return {
-    id: row.id || "",
-    batchId: row.batchId || row.batch_id || "",
-    url: row.url || "",
-    status: row.status || "queued",
-    retryCount: Number(row.retryCount || row.retry_count || 0),
-    lastError: row.lastError || row.last_error || ""
-  };
-}
+const largeRenderedCrawlFrontierResponse = (row = {}) => ({
+  id: row.id || "",
+  batchId: row.batchId || row.batch_id || "",
+  url: row.url || "",
+  status: row.status || "queued",
+  retryCount: Number(row.retryCount || row.retry_count || 0),
+  lastError: row.lastError || row.last_error || ""
+});
 
-function largeRenderedCrawlProofResponse(row = {}) {
-  return {
-    id: row.id || "",
-    batchId: row.batchId || row.batch_id || "",
-    url: row.url || "",
-    finalUrl: row.finalUrl || row.final_url || "",
-    statusCode: Number(row.statusCode || row.status_code || 0),
-    title: row.title || "",
-    canonical: row.canonical || "",
-    renderedAt: row.renderedAt || row.rendered_at || ""
-  };
-}
+const largeRenderedCrawlProofResponse = (row = {}) => ({
+  id: row.id || "",
+  batchId: row.batchId || row.batch_id || "",
+  url: row.url || "",
+  finalUrl: row.finalUrl || row.final_url || "",
+  statusCode: Number(row.statusCode || row.status_code || 0),
+  title: row.title || "",
+  canonical: row.canonical || "",
+  renderedAt: row.renderedAt || row.rendered_at || ""
+});
 
-function normalizeInventoryUrls(items = []) {
-  return (items || [])
+const normalizeInventoryUrls = (items = []) =>
+  (items || [])
     .map((item) => ({
       url: normalizeHttpUrl(item.url || item.loc || item),
       source: item.source || "sitemap",
       discoveredFrom: item.discoveredFrom || "sitemap"
     }))
     .filter((item) => item.url);
-}
 
 function normalizeSeedUrls(items = [], targetUrl = "") {
   const values = Array.isArray(items) ? items : String(items || "").split(/\r?\n|,/);
@@ -449,8 +423,6 @@ function isoDaysFromDate(value, days) {
 }
 
 function defaultIdFactory(prefix = "id") {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return `${prefix}_${crypto.randomUUID()}`;
-  }
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return `${prefix}_${crypto.randomUUID()}`;
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }

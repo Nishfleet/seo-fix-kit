@@ -38,14 +38,11 @@ const BLOCKER_MESSAGES = {
   open_checkout: `This account has a checkout that is still open. Finish the payment, or wait for the checkout to expire (${CHECKOUT_URL_TTL_HOURS} hours after it was opened), then delete the account.`
 };
 
-function deletionBlockedMessage(blockers) {
-  return (
-    blockers
-      .map((blocker) => BLOCKER_MESSAGES[blocker])
-      .filter(Boolean)
-      .join(" ") || BLOCKER_MESSAGES.invalid_email
-  );
-}
+const deletionBlockedMessage = (blockers) =>
+  blockers
+    .map((blocker) => BLOCKER_MESSAGES[blocker])
+    .filter(Boolean)
+    .join(" ") || BLOCKER_MESSAGES.invalid_email;
 
 async function accountDeletionBlockers(env, ownerEmail) {
   const placeholders = OPEN_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
@@ -54,60 +51,35 @@ async function accountDeletionBlockers(env, ownerEmail) {
   const [openRequests, subscriptions, fixPackCheckouts, monitoringCheckouts, planCheckouts] = await Promise.all([
     env.WAITLIST_DB.prepare(
       // eslint-disable-next-line no-restricted-syntax -- counts open orders that block account deletion, not whether the owner has paid
-      `SELECT COUNT(*) AS count FROM fix_requests
-       WHERE owner_email = ? AND is_test = 0 AND status IN (${placeholders})`
+      `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND status IN (${placeholders})`
     )
       .bind(ownerEmail, ...OPEN_FIX_REQUEST_STATUSES)
       .first(),
     env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM offer_entitlements
-       WHERE owner_email = ? AND source = 'dodo_subscription' AND revoked_at IS NULL`
+      `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND source = 'dodo_subscription' AND
+        revoked_at IS NULL`
     )
       .bind(ownerEmail)
       .first(),
     env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM fix_requests
-       WHERE owner_email = ? AND is_test = 0 AND ${UNPAID_FIX_REQUEST}
-         AND (
-           checkout_lock_until > ?
-           OR (COALESCE(checkout_session_id, '') != '' AND checkout_created_at > ?)
-         )`
+      `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND ${UNPAID_FIX_REQUEST} AND (
+        checkout_lock_until > ? OR (COALESCE(checkout_session_id, '') != '' AND checkout_created_at > ?) )`
     )
       .bind(ownerEmail, now, cutoff)
       .first(),
     env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM monitoring_checkout_sessions s
-       WHERE s.owner_email = ?
-         AND (
-           s.lock_until > ?
-           OR (
-             COALESCE(s.checkout_session_id, '') != ''
-             AND s.checkout_created_at > ?
-             AND NOT EXISTS (
-               SELECT 1 FROM offer_entitlements e
-               WHERE e.owner_email = s.owner_email AND e.source = 'dodo_subscription'
-                 AND e.updated_at >= s.checkout_created_at
-             )
-           )
-         )`
+      `SELECT COUNT(*) AS count FROM monitoring_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
+        COALESCE(s.checkout_session_id, '') != '' AND s.checkout_created_at > ? AND NOT EXISTS ( SELECT 1 FROM
+        offer_entitlements e WHERE e.owner_email = s.owner_email AND e.source = 'dodo_subscription' AND e.updated_at
+        >= s.checkout_created_at ) ) )`
     )
       .bind(ownerEmail, now, cutoff)
       .first(),
     env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM plan_checkout_sessions s
-       WHERE s.owner_email = ?
-         AND (
-           s.lock_until > ?
-           OR (
-             COALESCE(s.checkout_session_id, '') != ''
-             AND s.checkout_created_at > ?
-             AND NOT EXISTS (
-               SELECT 1 FROM offer_entitlements e
-               WHERE e.owner_email = s.owner_email AND e.offer_key = s.offer_key
-                 AND e.source = 'dodo_subscription' AND e.updated_at >= s.checkout_created_at
-             )
-           )
-         )`
+      `SELECT COUNT(*) AS count FROM plan_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
+        COALESCE(s.checkout_session_id, '') != '' AND s.checkout_created_at > ? AND NOT EXISTS ( SELECT 1 FROM
+        offer_entitlements e WHERE e.owner_email = s.owner_email AND e.offer_key = s.offer_key AND e.source =
+        'dodo_subscription' AND e.updated_at >= s.checkout_created_at ) ) )`
     )
       .bind(ownerEmail, now, cutoff)
       .first()
@@ -143,8 +115,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     e
   );
   const reports = run(
-    `DELETE FROM audit_reports WHERE owner_email = ?
-     RETURNING id, CASE WHEN substr(report_json, 1, 3) = 'r2:' THEN substr(report_json, 4) ELSE '' END AS blob_key`,
+    `DELETE FROM audit_reports WHERE owner_email = ? RETURNING id, CASE WHEN substr(report_json, 1, 3) = 'r2:' THEN
+      substr(report_json, 4) ELSE '' END AS blob_key`,
     e
   );
 
@@ -163,16 +135,10 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
       e
     ),
     run(
-      `DELETE FROM audit_report_blob_deletion_failures
-       WHERE blob_key IN (
-         SELECT 'reports/' || id || '.json' FROM audit_reports WHERE owner_email = ?
-         UNION ALL
-         SELECT 'report-pdfs/owner/' || id || '.pdf' FROM audit_reports WHERE owner_email = ?
-         UNION ALL
-         SELECT 'report-pdfs/shares/' || id || '.pdf'
-         FROM report_share_links
-         WHERE owner_email = ? OR report_id IN (SELECT id FROM audit_reports WHERE owner_email = ?)
-       )`,
+      `DELETE FROM audit_report_blob_deletion_failures WHERE blob_key IN ( SELECT 'reports/' || id || '.json' FROM
+        audit_reports WHERE owner_email = ? UNION ALL SELECT 'report-pdfs/owner/' || id || '.pdf' FROM audit_reports
+        WHERE owner_email = ? UNION ALL SELECT 'report-pdfs/shares/' || id || '.pdf' FROM report_share_links WHERE
+        owner_email = ? OR report_id IN (SELECT id FROM audit_reports WHERE owner_email = ?) )`,
       e,
       e,
       e,
@@ -217,8 +183,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM keyword_import_batches WHERE owner_email = ?`, e),
 
     run(
-      `DELETE FROM api_webhook_events
-       WHERE owner_email = ? OR webhook_id IN (SELECT id FROM api_webhooks WHERE owner_email = ?)`,
+      `DELETE FROM api_webhook_events WHERE owner_email = ? OR webhook_id IN (SELECT id FROM api_webhooks WHERE
+        owner_email = ?)`,
       e,
       e
     ),
@@ -230,59 +196,32 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM dodo_webhook_events WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
     run(`DELETE FROM fix_requests WHERE owner_email = ? AND ${DELETABLE_FIX_REQUEST} AND created_at <= ?`, e, now),
     run(
-      `UPDATE fix_request_events
-       SET actor_email = NULL, detail_json = NULL, reason = NULL
-       WHERE fix_request_id IN (${ownedFixRequests})`,
+      `UPDATE fix_request_events SET actor_email = NULL, detail_json = NULL, reason = NULL WHERE fix_request_id IN
+        (${ownedFixRequests})`,
       e
     ),
+    run(`UPDATE fix_request_events SET actor_email = NULL, detail_json = NULL, reason = NULL WHERE actor_email = ?`, e),
     run(
-      `UPDATE fix_request_events
-       SET actor_email = NULL, detail_json = NULL, reason = NULL
-       WHERE actor_email = ?`,
-      e
-    ),
-    run(
-      `UPDATE fix_request_notifications
-       SET recipient_email = NULL, error = NULL, provider_message_id = NULL
-       WHERE fix_request_id IN (${ownedFixRequests})`,
+      `UPDATE fix_request_notifications SET recipient_email = NULL, error = NULL, provider_message_id = NULL WHERE
+        fix_request_id IN (${ownedFixRequests})`,
       e
     ),
     run(`UPDATE fix_request_notifications SET recipient_email = NULL WHERE recipient_email = ?`, e),
     run(
-      `UPDATE dodo_webhook_events
-       SET payload_json = NULL, error = NULL, updated_at = ?
-       WHERE fix_request_id IN (${ownedFixRequests})
-          OR (COALESCE(fix_request_id, '') = ''
-              AND instr(lower(COALESCE(payload_json, '')), '"' || lower(?) || '"') > 0)`,
+      `UPDATE dodo_webhook_events SET payload_json = NULL, error = NULL, updated_at = ? WHERE fix_request_id IN
+        (${ownedFixRequests}) OR (COALESCE(fix_request_id, '') = '' AND instr(lower(COALESCE(payload_json, '')), '"'
+        || lower(?) || '"') > 0)`,
       now,
       e,
       e
     ),
     run(
-      `UPDATE fix_requests
-       SET owner_email = ?,
-           report_id = 'deleted-report:' || id,
-           final_report_id = NULL,
-           payment_customer_email = NULL,
-           note = NULL,
-           customer_note = NULL,
-           admin_note = NULL,
-           assigned_to = NULL,
-           status_reason = NULL,
-           refund_reason = NULL,
-           target_url = '',
-           target_host = '',
-           score = NULL,
-           issue_count = NULL,
-           checkout_url = NULL,
-           checkout_repair_json = NULL,
-           checkout_lock_until = NULL,
-           before_after_summary_json = NULL,
-           delivery_url = NULL,
-           notification_error = NULL,
-           delivery_notification_error = NULL,
-           updated_at = ?
-       WHERE owner_email = ?`,
+      `UPDATE fix_requests SET owner_email = ?, report_id = 'deleted-report:' || id, final_report_id = NULL,
+        payment_customer_email = NULL, note = NULL, customer_note = NULL, admin_note = NULL, assigned_to = NULL,
+        status_reason = NULL, refund_reason = NULL, target_url = '', target_host = '', score = NULL, issue_count =
+        NULL, checkout_url = NULL, checkout_repair_json = NULL, checkout_lock_until = NULL, before_after_summary_json
+        = NULL, delivery_url = NULL, notification_error = NULL, delivery_notification_error = NULL, updated_at = ?
+        WHERE owner_email = ?`,
       pseudonym,
       now,
       e
@@ -311,8 +250,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM beta_invites WHERE owner_email = ?`, e),
     run(`DELETE FROM waitlist_leads WHERE email = ?`, e),
     run(
-      `DELETE FROM audit_usage
-       WHERE substr(bucket, -length(?)) = ? OR substr(bucket, -length(?)) = ?`,
+      `DELETE FROM audit_usage WHERE substr(bucket, -length(?)) = ? OR substr(bucket, -length(?)) = ?`,
       `:${e}`,
       `:${e}`,
       `:${loginBucketHash}`,
@@ -380,8 +318,8 @@ async function deleteBlobs(env, keys) {
 async function recordDeletion(env, { deletionId, actor, now, summary }) {
   try {
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO admin_audit_log (id, action, success, actor_email, ip_hash, user_agent, detail, created_at)
-       VALUES (?, 'account-deleted', 1, ?, '', '', ?, ?)`
+      `INSERT INTO admin_audit_log (id, action, success, actor_email, ip_hash, user_agent, detail, created_at) VALUES
+        (?, 'account-deleted', 1, ?, '', '', ?, ?)`
     )
       .bind(deletionId, actor, JSON.stringify(summary), now)
       .run();
@@ -439,21 +377,15 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
   if (blockers.length) return { ok: false, blockers };
 
   const known = await env.WAITLIST_DB.prepare(
-    `SELECT
-       (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM audit_reports WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM audit_jobs WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM audit_schedules WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM beta_sessions WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM access_events WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM offer_entitlements WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM waitlist_leads WHERE email = ?)
-     + (SELECT COUNT(*) FROM monitoring_checkout_sessions WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM api_tokens WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM email_preferences WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM site_claims WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM large_crawl_jobs WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM team_members WHERE owner_email = ?) AS count`
+    `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM audit_reports WHERE
+      owner_email = ?) + (SELECT COUNT(*) FROM audit_jobs WHERE owner_email = ?) + (SELECT COUNT(*) FROM
+      audit_schedules WHERE owner_email = ?) + (SELECT COUNT(*) FROM beta_sessions WHERE owner_email = ?) + (SELECT
+      COUNT(*) FROM access_events WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE owner_email
+      = ?) + (SELECT COUNT(*) FROM waitlist_leads WHERE email = ?) + (SELECT COUNT(*) FROM
+      monitoring_checkout_sessions WHERE owner_email = ?) + (SELECT COUNT(*) FROM api_tokens WHERE owner_email = ?) +
+      (SELECT COUNT(*) FROM email_preferences WHERE owner_email = ?) + (SELECT COUNT(*) FROM site_claims WHERE
+      owner_email = ?) + (SELECT COUNT(*) FROM large_crawl_jobs WHERE owner_email = ?) + (SELECT COUNT(*) FROM
+      team_members WHERE owner_email = ?) AS count`
   )
     .bind(...Array(14).fill(ownerEmail))
     .first();
@@ -489,9 +421,8 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     blobs = { deleted: blobs.deleted + lateBlobs.deleted, failed: blobs.failed + lateBlobs.failed };
   }
   const kept = await env.WAITLIST_DB.prepare(
-    `SELECT
-       (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?)
-     + (SELECT COUNT(*) FROM offer_entitlements WHERE owner_email = ?) AS count`
+    `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE
+      owner_email = ?) AS count`
   )
     .bind(pseudonym, pseudonym)
     .first();

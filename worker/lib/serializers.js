@@ -61,18 +61,16 @@ function auditScheduleResponse(row = {}) {
   };
 }
 
-function apiProjectResponse(row = {}) {
-  return {
-    id: row.id || "",
-    host: row.host || "",
-    status: row.status || "pending",
-    verification_method: row.verification_method || "",
-    verified_at: row.verified_at || "",
-    created_at: row.created_at || "",
-    updated_at: row.updated_at || "",
-    verification: siteClaimInstructions(row)
-  };
-}
+const apiProjectResponse = (row = {}) => ({
+  id: row.id || "",
+  host: row.host || "",
+  status: row.status || "pending",
+  verification_method: row.verification_method || "",
+  verified_at: row.verified_at || "",
+  created_at: row.created_at || "",
+  updated_at: row.updated_at || "",
+  verification: siteClaimInstructions(row)
+});
 
 function apiAuditResponse(row = {}) {
   const reportId = row.report_id || "";
@@ -198,36 +196,32 @@ function siteClaimInstructions(row = {}) {
   };
 }
 
-function siteVerificationText(token) {
-  return `seofixkit-site-verification=${token}`;
-}
+const siteVerificationText = (token) => `seofixkit-site-verification=${token}`;
 
-function fixRequestResponse(row, now = new Date().toISOString()) {
-  return {
-    id: row.id,
-    status: row.status || "new",
-    statusLabel: fixRequestStatusLabel(row.status || "new"),
-    targetUrl: row.target_url,
-    targetHost: row.target_host,
-    score: row.score,
-    issueCount: row.issue_count,
-    checkoutSessionId: row.checkout_session_id || "",
-    customerNote: row.customer_note || "",
-    deliveryUrl: row.delivery_url || "",
-    finalReportId: row.final_report_id || "",
-    inProgressAt: row.in_progress_at || "",
-    deliveredAt: row.delivered_at || "",
-    paidAt: row.paid_at || "",
-    dueAt: row.due_at || "",
-    nextUpdateAt: row.next_update_at || "",
-    statusReason: row.status_reason || "",
-    isTest: Boolean(row.is_test),
-    refundedAt: row.refunded_at || "",
-    beforeAfterSummary: parseJson(row.before_after_summary_json, null),
-    createdAt: row.created_at || now,
-    updatedAt: row.updated_at || now
-  };
-}
+const fixRequestResponse = (row, now = new Date().toISOString()) => ({
+  id: row.id,
+  status: row.status || "new",
+  statusLabel: fixRequestStatusLabel(row.status || "new"),
+  targetUrl: row.target_url,
+  targetHost: row.target_host,
+  score: row.score,
+  issueCount: row.issue_count,
+  checkoutSessionId: row.checkout_session_id || "",
+  customerNote: row.customer_note || "",
+  deliveryUrl: row.delivery_url || "",
+  finalReportId: row.final_report_id || "",
+  inProgressAt: row.in_progress_at || "",
+  deliveredAt: row.delivered_at || "",
+  paidAt: row.paid_at || "",
+  dueAt: row.due_at || "",
+  nextUpdateAt: row.next_update_at || "",
+  statusReason: row.status_reason || "",
+  isTest: Boolean(row.is_test),
+  refundedAt: row.refunded_at || "",
+  beforeAfterSummary: parseJson(row.before_after_summary_json, null),
+  createdAt: row.created_at || now,
+  updatedAt: row.updated_at || now
+});
 
 function repairExecutionModeLabel(mode = "") {
   const labels = {
@@ -281,9 +275,7 @@ function billingFixRequestResponse(row, now = new Date().toISOString(), proposal
     briefPath: `/api/reports/${row.report_id}/brief.md`
   };
   delete response.checkoutSessionId;
-  if (proposalSummary) {
-    response.deliveryReadiness = customerDeliveryReadiness(row, proposalSummary);
-  }
+  if (proposalSummary) response.deliveryReadiness = customerDeliveryReadiness(row, proposalSummary);
   return response;
 }
 

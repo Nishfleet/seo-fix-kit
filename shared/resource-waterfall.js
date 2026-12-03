@@ -107,13 +107,7 @@ export function resourceWaterfallFindings(waterfall = {}, pageLabel = "home", so
   if (waterfall.status !== "ready") return [];
   const summary = waterfall.summary || {};
   const findings = [];
-  const add = (finding) =>
-    findings.push({
-      type: "performance",
-      source,
-      confidence: "needs-review",
-      ...finding
-    });
+  const add = (finding) => findings.push({ type: "performance", source, confidence: "needs-review", ...finding });
 
   if ((waterfall.renderBlockingCandidates || []).length >= 2) {
     add({
@@ -221,9 +215,7 @@ export function resourceWaterfallBriefLines(waterfall = {}) {
 }
 
 export function resourceWaterfallSummaryCopy(waterfall = {}) {
-  if (waterfall.status !== "ready") {
-    return waterfall.reason || "No file timing data for this page.";
-  }
+  if (waterfall.status !== "ready") return waterfall.reason || "No file timing data for this page.";
   const summary = waterfall.summary || {};
   return `${summary.totalRequests} browser-loaded resources were captured with ${formatWaterfallBytes(summary.totalTransferBytes)} observed transfer, including ${summary.renderBlockingCandidates} render-blocking candidate${summary.renderBlockingCandidates === 1 ? "" : "s"} and ${summary.slowRequests} slow request${summary.slowRequests === 1 ? "" : "s"}.`;
 }
@@ -317,12 +309,7 @@ function summarizeThirdPartyHosts(resources) {
   const hosts = new Map();
   for (const resource of resources) {
     if (resource.firstParty || !resource.host) continue;
-    const current = hosts.get(resource.host) || {
-      host: resource.host,
-      requests: 0,
-      transferBytes: 0,
-      slowRequests: 0
-    };
+    const current = hosts.get(resource.host) || { host: resource.host, requests: 0, transferBytes: 0, slowRequests: 0 };
     current.requests += 1;
     current.transferBytes += resource.sizeBytes || 0;
     if (resource.durationMs >= SLOW_RESOURCE_MS) current.slowRequests += 1;
@@ -331,10 +318,7 @@ function summarizeThirdPartyHosts(resources) {
   return [...hosts.values()]
     .sort((a, b) => b.requests - a.requests || b.transferBytes - a.transferBytes)
     .slice(0, 10)
-    .map((host) => ({
-      ...host,
-      transferDisplay: formatWaterfallBytes(host.transferBytes)
-    }));
+    .map((host) => ({ ...host, transferDisplay: formatWaterfallBytes(host.transferBytes) }));
 }
 
 function classifyResource(initiatorType = "", pathname = "") {
@@ -349,8 +333,8 @@ function classifyResource(initiatorType = "", pathname = "") {
   return type || "other";
 }
 
-function formatResourceList(resources = [], mode = "size") {
-  return resources
+const formatResourceList = (resources = [], mode = "size") =>
+  resources
     .slice(0, 3)
     .map((resource) => {
       const value =
@@ -358,20 +342,14 @@ function formatResourceList(resources = [], mode = "size") {
       return `${resourceLabel(resource)} (${value})`;
     })
     .join("; ");
-}
 
-function formatThirdPartyHosts(hosts = []) {
-  return (
-    hosts
-      .slice(0, 3)
-      .map((host) => `${host.host} (${host.requests})`)
-      .join(", ") || "third-party hosts"
-  );
-}
+const formatThirdPartyHosts = (hosts = []) =>
+  hosts
+    .slice(0, 3)
+    .map((host) => `${host.host} (${host.requests})`)
+    .join(", ") || "third-party hosts";
 
-function resourceLabel(resource = {}) {
-  return resource.label || resource.host || resource.url || "resource";
-}
+const resourceLabel = (resource = {}) => resource.label || resource.host || resource.url || "resource";
 
 function resourceLabelFromUrl(url, fallback = "") {
   if (!url) return fallback.slice(0, 120);
@@ -384,6 +362,4 @@ function rounded(value) {
   return Number.isFinite(number) && number > 0 ? Math.round(number) : 0;
 }
 
-function sum(values) {
-  return values.reduce((total, value) => total + (Number(value) || 0), 0);
-}
+const sum = (values) => values.reduce((total, value) => total + (Number(value) || 0), 0);

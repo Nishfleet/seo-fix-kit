@@ -6,9 +6,9 @@ import { isoDaysFromDate, safeHostname } from "./text.js";
 
 async function insertAuditSchedule(env, schedule) {
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO audit_schedules
-    (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, max_pages, interval_days, status, next_run_at, last_run_at, last_job_id, last_report_id, last_error, created_at, updated_at, paused_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO audit_schedules (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url,
+      target_host, max_pages, interval_days, status, next_run_at, last_run_at, last_job_id, last_report_id,
+      last_error, created_at, updated_at, paused_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       schedule.id,

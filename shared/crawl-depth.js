@@ -1,22 +1,7 @@
 export const CRAWL_DEPTH_TIERS = [
-  {
-    id: "lite",
-    label: "Lite check",
-    pages: 1,
-    description: "Your homepage only. No site verification needed."
-  },
-  {
-    id: "quick",
-    label: "Quick check",
-    pages: 10,
-    description: "Your homepage and up to 9 more pages."
-  },
-  {
-    id: "site",
-    label: "Site crawl",
-    pages: 100,
-    description: "Up to 100 pages. Fits most small sites."
-  },
+  { id: "lite", label: "Lite check", pages: 1, description: "Your homepage only. No site verification needed." },
+  { id: "quick", label: "Quick check", pages: 10, description: "Your homepage and up to 9 more pages." },
+  { id: "site", label: "Site crawl", pages: 100, description: "Up to 100 pages. Fits most small sites." },
   {
     id: "deep",
     label: "Deep crawl",

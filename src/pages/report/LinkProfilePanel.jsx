@@ -1,24 +1,22 @@
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 
-function SiteRow({ row, label }) {
-  return (
-    <KeywordRankRow
-      label={label}
-      title={`${row.domain}: authority ${row.authority}/100`}
-      detail={`${formatCount(row.referringDomains)} referring domains${row.rank ? ` · #${formatCount(row.rank)} on the web` : ""}`}
-      proof={
-        row.topReferringDomains.length
-          ? `Strongest links: ${row.topReferringDomains
-              .slice(0, 5)
-              .map((ref) => `${ref.domain} (${ref.authority})`)
-              .join(", ")}.`
-          : "No referring domains found in this month's crawl."
-      }
-      tone="is-live"
-    />
-  );
-}
+const SiteRow = ({ row, label }) => (
+  <KeywordRankRow
+    label={label}
+    title={`${row.domain}: authority ${row.authority}/100`}
+    detail={`${formatCount(row.referringDomains)} referring domains${row.rank ? ` · #${formatCount(row.rank)} on the web` : ""}`}
+    proof={
+      row.topReferringDomains.length
+        ? `Strongest links: ${row.topReferringDomains
+            .slice(0, 5)
+            .map((ref) => `${ref.domain} (${ref.authority})`)
+            .join(", ")}.`
+        : "No referring domains found in this month's crawl."
+    }
+    tone="is-live"
+  />
+);
 
 export default function LinkProfilePanel({ profile }) {
   const month = profile.builtAt

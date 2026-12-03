@@ -27,22 +27,19 @@ async function emailPreferencesFor(env, ownerEmail) {
   if (existing) return preferenceResponse(existing);
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO email_preferences (owner_email, audit_emails, unsubscribe_token, created_at, updated_at)
-     VALUES (?, 'on', ?, ?, ?)
-     ON CONFLICT(owner_email) DO NOTHING`
+    `INSERT INTO email_preferences (owner_email, audit_emails, unsubscribe_token, created_at, updated_at) VALUES (?,
+      'on', ?, ?, ?) ON CONFLICT(owner_email) DO NOTHING`
   )
     .bind(email, randomHex(24), now, now)
     .run();
   return preferenceResponse(await select());
 }
 
-function preferenceResponse(row) {
-  return {
-    ownerEmail: row.owner_email,
-    auditEmails: row.audit_emails !== "off",
-    unsubscribeToken: row.unsubscribe_token
-  };
-}
+const preferenceResponse = (row) => ({
+  ownerEmail: row.owner_email,
+  auditEmails: row.audit_emails !== "off",
+  unsubscribeToken: row.unsubscribe_token
+});
 
 async function setAuditEmails(env, ownerEmail, enabled) {
   const preferences = await emailPreferencesFor(env, ownerEmail);
@@ -109,8 +106,8 @@ function topFixes(report) {
     }));
 }
 
-function lockedAreaLines(report) {
-  return teaserSummary(report).areas.map((row) => {
+const lockedAreaLines = (report) =>
+  teaserSummary(report).areas.map((row) => {
     const count = row.critical + row.warning + row.notice;
     return {
       title: `${plural(count, "problem")} in ${row.area}${row.critical ? ` (${row.critical} critical)` : ""}`,
@@ -118,7 +115,6 @@ function lockedAreaLines(report) {
       fix: ""
     };
   });
-}
 
 function uniqueTitles(issues = []) {
   const seen = new Set();

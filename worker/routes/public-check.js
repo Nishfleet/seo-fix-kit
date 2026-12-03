@@ -10,23 +10,11 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
 import { SOCIAL_IMAGE_PATH, publicAssetHead, siteFooter, siteHeader, socialImageMeta } from "./pages.js";
 
-export const CHECK_PAGE_PATH = "/check";
-export const PUBLIC_CHECK_API_PATH = "/api/public-check";
-
 const PublicCheckBody = body({ url: z.string().nullish() });
 
-export const PUBLIC_CHECK_LIMITS = {
-  ipHour: 6,
-  ipDay: 15,
-  targetHour: 3,
-  targetDay: 10
-};
+export const PUBLIC_CHECK_LIMITS = { ipHour: 6, ipDay: 15, targetHour: 3, targetDay: 10 };
 
-export const PAID_API_CHECK_LIMITS = {
-  keyHour: 60,
-  keyDay: 500,
-  keyTargetHour: 20
-};
+export const PAID_API_CHECK_LIMITS = { keyHour: 60, keyDay: 500, keyTargetHour: 20 };
 
 const NEXT_STEP_COPY =
   "To fix what this check found, create a free account: verify your site to audit up to 1,000 pages, save reports, and work through a repair checklist with one rerun to confirm the fixes. No ranking promise is made.";
@@ -48,12 +36,8 @@ export function friendlyCheckError(raw) {
   if (/ERR_CERT|ERR_SSL|SSL:|TLS|CERT_HAS_EXPIRED/i.test(message)) {
     return "The site has a certificate problem, so the check browser could not open it securely. Try another public URL.";
   }
-  if (/ERR_ABORTED/i.test(message)) {
-    return "The page did not finish loading. Try again in a moment.";
-  }
-  if (/net::ERR/i.test(message)) {
-    return "The page could not be loaded from that address. Check the URL and try again.";
-  }
+  if (/ERR_ABORTED/i.test(message)) return "The page did not finish loading. Try again in a moment.";
+  if (/net::ERR/i.test(message)) return "The page could not be loaded from that address. Check the URL and try again.";
   return message;
 }
 
@@ -106,9 +90,6 @@ export async function publicCheckQuotaChecks(ipHash, targetHost) {
   ];
 }
 
-/** @param {string} tokenId
- * @param {string} targetHost
- */
 export async function paidApiCheckQuotaChecks(tokenId, targetHost) {
   const now = new Date();
   const hour = hourWindow(now);
@@ -215,17 +196,11 @@ export function runPublicCheck(request, env) {
   return runPageCheck(request, env, { teaser: teaserReportsOn(env) });
 }
 
-/** @param {Request} request
- * @param {Env} env
- * @param {{ teaser: boolean, quotaChecks?: (hostname: string) => Promise<Record<string, unknown>[]> }} options
- */
 export async function runPageCheck(request, env, { teaser, quotaChecks }) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const validated = validatePublicCheckUrl(parsed.data.url || "");
-  if (!validated.ok) {
-    return jsonNoStore({ error: validated.error }, 400);
-  }
+  if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
 
   const hostname = new URL(validated.url).hostname;
   if (await resolvesToPrivateAddress(hostname)) {
@@ -236,15 +211,10 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
     ? await quotaChecks(hostname)
     : await publicCheckQuotaChecks(await requestIpHash(request), hostname);
   const quota = await checkQuotaSet(env, checks);
-  if (!quota.ok) {
-    return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
-  }
+  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   try {
-    const report = await auditUrl(validated.url, env, {
-      maxPages: 1,
-      appOrigin: new URL(request.url).origin
-    });
+    const report = await auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin });
     return jsonNoStore(buildPublicCheckResponse(report, { teaser }));
   } catch (error) {
     await releaseQuotaSet(env, checks).catch((releaseError) =>

@@ -535,12 +535,9 @@ function renderedPageMap(pages = []) {
   return map;
 }
 
-function opportunitySort(left, right) {
-  return (
-    positiveNumber(right.impressions) - positiveNumber(left.impressions) ||
-    positiveNumber(left.position) - positiveNumber(right.position)
-  );
-}
+const opportunitySort = (left, right) =>
+  positiveNumber(right.impressions) - positiveNumber(left.impressions) ||
+  positiveNumber(left.position) - positiveNumber(right.position);
 
 function groupBy(items, keyFn) {
   const grouped = new Map();
@@ -554,16 +551,13 @@ function groupBy(items, keyFn) {
   return grouped;
 }
 
-function sumImpressions(rows = []) {
-  return rows.reduce((sum, row) => sum + positiveNumber(row.impressions), 0);
-}
+const sumImpressions = (rows = []) => rows.reduce((sum, row) => sum + positiveNumber(row.impressions), 0);
 
-function meaningfulTokens(value = "") {
-  return normalizeSearchText(value)
+const meaningfulTokens = (value = "") =>
+  normalizeSearchText(value)
     .split(" ")
     .filter((token) => token.length >= 3 && !STOP_WORDS.has(token))
     .slice(0, 8);
-}
 
 function tokenCoverage(tokens = [], text = "") {
   if (!tokens.length) return 0;
@@ -573,18 +567,15 @@ function tokenCoverage(tokens = [], text = "") {
   return matched / tokens.length;
 }
 
-function normalizeQuery(value = "") {
-  return normalizeSearchText(value).slice(0, 180);
-}
+const normalizeQuery = (value = "") => normalizeSearchText(value).slice(0, 180);
 
-function normalizeSearchText(value = "") {
-  return String(value || "")
+const normalizeSearchText = (value = "") =>
+  String(value || "")
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
 
 function parseMetric(value) {
   if (value === null || value === undefined || value === "") return 0;
@@ -605,8 +596,8 @@ function parseCtr(value, clicks, impressions, looksFractional = false) {
   return impressions > 0 ? clicks / impressions : 0;
 }
 
-function ctrValuesLookFractional(rows = []) {
-  return rows.some((row) => {
+const ctrValuesLookFractional = (rows = []) =>
+  rows.some((row) => {
     const values = [row.ctr || row.currentCtr || row.current_ctr, row.previousCtr || row.previous_ctr];
     return values.some((value) => {
       if (value === null || value === undefined || value === "") return false;
@@ -616,11 +607,8 @@ function ctrValuesLookFractional(rows = []) {
       return parsed > 0 && parsed < 1;
     });
   });
-}
 
-function metricKey(value) {
-  return Number.isFinite(Number(value)) ? String(Number(value)) : "";
-}
+const metricKey = (value) => (Number.isFinite(Number(value)) ? String(Number(value)) : "");
 
 function safePathLabel(value = "") {
   try {
@@ -631,13 +619,9 @@ function safePathLabel(value = "") {
   }
 }
 
-function formatCount(value) {
-  return Math.round(positiveNumber(value)).toLocaleString("en-US");
-}
+const formatCount = (value) => Math.round(positiveNumber(value)).toLocaleString("en-US");
 
-function formatPercent(value) {
-  return `${Math.round(positiveNumber(value) * 1000) / 10}%`;
-}
+const formatPercent = (value) => `${Math.round(positiveNumber(value) * 1000) / 10}%`;
 
 function formatPosition(value) {
   const number = positiveNumber(value);

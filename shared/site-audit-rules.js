@@ -29,9 +29,7 @@ export function robotsAllows(rules, url) {
   return rules.isAllowed(url, GOOGLEBOT) !== false;
 }
 
-function hasNoindex(value = "") {
-  return /\b(noindex|none)\b/i.test(String(value || ""));
-}
+const hasNoindex = (value = "") => /\b(noindex|none)\b/i.test(String(value || ""));
 
 function headerValue(headers = {}, name) {
   const key = Object.keys(headers || {}).find((item) => item.toLowerCase() === name);
@@ -47,15 +45,11 @@ export function indexabilityOf(page = {}, rules = null) {
   if (!(status >= 200 && status < 300)) {
     reasons.push({ code: "status", label: status ? `Returns HTTP ${status}` : "No response" });
   }
-  if (page.redirected) {
-    reasons.push({ code: "redirect", label: `Redirects to ${finalUrl}` });
-  }
+  if (page.redirected) reasons.push({ code: "redirect", label: `Redirects to ${finalUrl}` });
   const robotsHeader = headerValue(page.headers, "x-robots-tag");
   if (hasNoindex(staticFacts.robots) || hasNoindex(rendered.robots)) {
     reasons.push({ code: "noindex", label: "Robots meta tag says noindex" });
-  } else if (hasNoindex(robotsHeader)) {
-    reasons.push({ code: "noindex", label: "X-Robots-Tag header says noindex" });
-  }
+  } else if (hasNoindex(robotsHeader)) reasons.push({ code: "noindex", label: "X-Robots-Tag header says noindex" });
   const canonical = comparableUrl(rendered.canonical || staticFacts.canonical || "");
   if (canonical && canonical !== comparableUrl(finalUrl)) {
     reasons.push({ code: "canonicalised", label: `Canonical points to ${canonical}` });
@@ -66,13 +60,10 @@ export function indexabilityOf(page = {}, rules = null) {
   return { indexable: reasons.length === 0, reasons };
 }
 
-function pageAliases(page = {}) {
-  return [page.url, page.finalUrl, page.rendered?.finalUrl].map(comparableUrl).filter(Boolean);
-}
+const pageAliases = (page = {}) =>
+  [page.url, page.finalUrl, page.rendered?.finalUrl].map(comparableUrl).filter(Boolean);
 
-function isNofollow(link = {}) {
-  return /\bnofollow\b/i.test(String(link.rel || ""));
-}
+const isNofollow = (link = {}) => /\bnofollow\b/i.test(String(link.rel || ""));
 
 export function linkGraph(pages = []) {
   const index = new Map();
@@ -170,15 +161,9 @@ function asList(value) {
   return value === undefined || value === null ? [] : [value];
 }
 
-function missingFields(node, fields) {
-  return fields.filter((field) => !present(node[field]));
-}
+const missingFields = (node, fields) => fields.filter((field) => !present(node[field]));
 
-const SOFTWARE_RULE = {
-  doc: "software-app",
-  required: ["name", "offers"],
-  oneOf: [["aggregateRating", "review"]]
-};
+const SOFTWARE_RULE = { doc: "software-app", required: ["name", "offers"], oneOf: [["aggregateRating", "review"]] };
 
 export const RICH_RESULT_RULES = {
   Product: { doc: "product-snippet", required: ["name"], oneOf: [["offers", "review", "aggregateRating"]] },
@@ -278,11 +263,10 @@ export function structuredDataProblems(jsonTexts = []) {
   return problems;
 }
 
-function cleanTitle(value = "") {
-  return String(value || "")
+const cleanTitle = (value = "") =>
+  String(value || "")
     .replace(/\s+/g, " ")
     .trim();
-}
 
 export function renderChanges(staticFacts = {}, rendered = {}) {
   if (rendered.source !== "rendered-dom" || staticFacts.source !== "static-html") return [];
@@ -711,12 +695,11 @@ function hreflangFindings(pages = [], rules = null) {
 const SUGGESTION_LIMIT = 30;
 const WEAK_LINK_SCORE = 40;
 
-function normalizeText(value = "") {
-  return ` ${String(value || "")
+const normalizeText = (value = "") =>
+  ` ${String(value || "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()} `;
-}
 
 function targetPhrases(page = {}) {
   const rendered = page.rendered || {};

@@ -12,9 +12,7 @@ function groupByPage(items = []) {
   return groups;
 }
 
-function errorMessage(error) {
-  return String(error?.message || error || "Unknown error").slice(0, 500);
-}
+const errorMessage = (error) => String(error?.message || error || "Unknown error").slice(0, 500);
 
 async function resolvePages(adapter, connection, ops) {
   const resolved = [];
@@ -189,9 +187,7 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
   return { ok: true, changes, afterApply };
 }
 
-function valuesOf(changes, side) {
-  return Object.fromEntries(changes.map((change) => [change.key, change[side]]));
-}
+const valuesOf = (changes, side) => Object.fromEntries(changes.map((change) => [change.key, change[side]]));
 
 async function restorePages(adapter, connection, pages) {
   const errors = [];

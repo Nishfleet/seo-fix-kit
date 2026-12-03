@@ -1,10 +1,8 @@
-function repairActionImplementationPackUrl(reportId, actionId) {
-  return `/api/reports/${encodeURIComponent(reportId)}/repair-actions/${encodeURIComponent(actionId)}/implementation.md`;
-}
+const repairActionImplementationPackUrl = (reportId, actionId) =>
+  `/api/reports/${encodeURIComponent(reportId)}/repair-actions/${encodeURIComponent(actionId)}/implementation.md`;
 
-function repairActionProofReceiptUrl(reportId, actionId) {
-  return `/api/reports/${encodeURIComponent(reportId)}/repair-actions/${encodeURIComponent(actionId)}/proof.md`;
-}
+const repairActionProofReceiptUrl = (reportId, actionId) =>
+  `/api/reports/${encodeURIComponent(reportId)}/repair-actions/${encodeURIComponent(actionId)}/proof.md`;
 
 function repairActionImplementationPackAvailable(maybeAction) {
   const action = maybeAction || {};

@@ -42,21 +42,17 @@ export function stripTags(value = "") {
     const character = text[index];
     if (inTag) {
       if (character === ">") inTag = false;
-    } else if (character === "<") {
-      inTag = /[a-zA-Z/!]/.test(text[index + 1] || "");
-    } else if (character !== ">") {
-      out += character;
-    }
+    } else if (character === "<") inTag = /[a-zA-Z/!]/.test(text[index + 1] || "");
+    else if (character !== ">") out += character;
   }
   return out;
 }
 
-function cleanValue(value = "") {
-  return String(value)
+const cleanValue = (value = "") =>
+  String(value)
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-}
 
 export function readHeadFields(html = "") {
   const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");

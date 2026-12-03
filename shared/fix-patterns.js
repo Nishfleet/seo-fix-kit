@@ -78,20 +78,10 @@ export function scoreBreakdown(findings = []) {
       severityPenalty(group.notice, "notice");
     penalty += groupPenalty;
     const count = group.critical + group.warning + group.notice;
-    if (count > 1) {
-      repeated.push({
-        key: group.key,
-        count,
-        penalty: Number(groupPenalty.toFixed(2))
-      });
-    }
+    if (count > 1) repeated.push({ key: group.key, count, penalty: Number(groupPenalty.toFixed(2)) });
   }
 
-  return {
-    method: "deduped-template-penalty-v1",
-    penalty: Number(penalty.toFixed(2)),
-    repeated
-  };
+  return { method: "deduped-template-penalty-v1", penalty: Number(penalty.toFixed(2)), repeated };
 }
 
 const SEVERITY_PENALTIES = {

@@ -13,9 +13,6 @@ const MULTI_LABEL_SUFFIXES = new Set(
   ).split(" ")
 );
 
-/** @param {unknown} value
- * @returns {string} the host lower-cased, without a port, trailing dot or "www."
- */
 export function cleanHost(value) {
   let host = String(value || "")
     .trim()
@@ -59,7 +56,6 @@ export function fnv1a(text) {
   return hash >>> 0;
 }
 
-/** @param {string} domain */
 export function shardOf(domain) {
   return fnv1a(domain) % LINK_GRAPH_SHARDS;
 }
@@ -81,12 +77,10 @@ export function shardLocation(index, shard) {
   };
 }
 
-/** @param {number} pack */
 export function packKey(release, pack) {
   return `${LINK_GRAPH_PREFIX}/${release}/pack-${String(pack).padStart(4, "0")}.bin`;
 }
 
-/** @param {string} release */
 export function indexKey(release) {
   return `${LINK_GRAPH_PREFIX}/${release}/index.bin`;
 }
@@ -94,7 +88,6 @@ export function indexKey(release) {
 export function linkGap(target, competitors, limit = 25) {
   const own = new Set((target?.refs || []).map(([domain]) => domain));
   if (target?.domain) own.add(target.domain);
-  /** @type {Map<string, { domain: string, authority: number, linksTo: string[] }>} */
   const gap = new Map();
   for (const competitor of competitors) {
     for (const [domain, authority] of competitor.refs || []) {

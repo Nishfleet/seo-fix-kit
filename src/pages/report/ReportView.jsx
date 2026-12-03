@@ -448,18 +448,18 @@ const SEVERITY_FILTERS = [
   { key: "notice", label: "Notices" }
 ];
 
-function fixTitle(fix) {
-  return fix.sameIssueCount > 1 ? issuePatternKey(fix.title) : fix.title;
-}
+const fixTitle = (fix) => (fix.sameIssueCount > 1 ? issuePatternKey(fix.title) : fix.title);
 
 function openFinding(anchor) {
   const row = document.getElementById(anchor);
   if (row && "open" in row) row.open = true;
 }
 
-function tabPanelProps(key) {
-  return { id: `report-panel-${key}`, role: "tabpanel", "aria-labelledby": `report-tab-${key}` };
-}
+const tabPanelProps = (key) => ({
+  id: `report-panel-${key}`,
+  role: "tabpanel",
+  "aria-labelledby": `report-tab-${key}`
+});
 
 function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   const summary = delta.summary || {};

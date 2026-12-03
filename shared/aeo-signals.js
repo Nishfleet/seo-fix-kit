@@ -39,7 +39,6 @@ const LEGAL_SUFFIX =
   /\b(inc|llc|ltd|limited|gmbh|co|corp|corporation|company|plc|sa|ag|bv|pty|official site|\.com|\.io|\.ai|\.co)\b\.?/g;
 const TITLE_SPLIT = /\s+[|\-–—·•»:]\s+/;
 
-/** @param {unknown} word */
 function stem(word) {
   const value = String(word);
   if (value.length > 4 && value.endsWith("ies")) return `${value.slice(0, -3)}y`;
@@ -61,7 +60,6 @@ export function contentTokens(value) {
   ];
 }
 
-/** @param {unknown} text */
 export function sentences(text) {
   return String(text ?? "")
     .split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)
@@ -81,7 +79,6 @@ export function claimSentences(text) {
   return sentences(text).filter((sentence) => CLAIM.test(sentence));
 }
 
-/** @param {{ href?: string }[]} links */
 export function sourceLinks(links = []) {
   return links.filter((link) => {
     try {
@@ -93,12 +90,10 @@ export function sourceLinks(links = []) {
   });
 }
 
-/** @param {unknown} text */
 export function hasVisibleDate(text) {
   return MONTH_DATE.test(String(text ?? ""));
 }
 
-/** @param {unknown} text */
 export function hasByline(text) {
   return BYLINE.test(String(text ?? ""));
 }
@@ -133,7 +128,6 @@ export function schemaNodes(jsonTexts = []) {
   return nodes;
 }
 
-/** @param {unknown} text */
 function parseJson(text) {
   try {
     return JSON.parse(String(text || ""));
@@ -142,7 +136,6 @@ function parseJson(text) {
   }
 }
 
-/** @param {{ types: string[], node: Record<string, any> }[]} nodes */
 export function articleMeta(nodes = []) {
   const articles = nodes.filter((item) => item.types.some((type) => ARTICLE_TYPES.has(type)));
   const dates = articles
@@ -157,8 +150,6 @@ export function articleMeta(nodes = []) {
   return { isArticle: articles.length > 0, author, newestDate: dates.length ? Math.max(...dates) : null };
 }
 
-/** @param {string} path
- * @param {string[]} types lowercased schema types */
 export function looksLikeArticle(path, types = []) {
   return types.some((type) => ARTICLE_TYPES.has(type)) || ARTICLE_PATH.test(String(path || ""));
 }
@@ -194,7 +185,6 @@ export function brandNames(page = {}) {
   return { schema: [...new Set(schema)], suffix };
 }
 
-/** @param {unknown} name */
 export function brandKey(name) {
   return String(name ?? "")
     .toLowerCase()
@@ -210,7 +200,6 @@ export function sameBrand(a, b) {
 }
 
 export function brandGroups(pages = [], minPages = 2) {
-  /** @type {{ key: string, label: string, pages: Set<string>, counts: Map<string, number> }[]} */
   const groups = [];
   for (const page of pages) {
     for (const name of page.names || []) {
@@ -244,7 +233,6 @@ export function queryCoverage(query, pageTokens, ignore = new Set()) {
 
 export const FAN_OUT_LIMITS = Object.freeze({ pages: 5, questionsPerPage: 8, questionLength: 160, minCoverage: 0.5 });
 
-/** @param {unknown} seed */
 export function fanOutPrompt(seed) {
   const question = String(seed ?? "")
     .replace(/\s+/g, " ")
@@ -279,9 +267,6 @@ export function parseFanOut(text) {
   return out;
 }
 
-/** @param {string[]} questions
- * @param {Set<string>} pageTokens
- * @param {Set<string>} [ignore] */
 export function fanOutCoverage(questions, pageTokens, ignore = new Set()) {
   return questions.map((query) => {
     const coverage = Math.round(queryCoverage(query, pageTokens, ignore) * 100) / 100;

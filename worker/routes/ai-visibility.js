@@ -25,9 +25,7 @@ async function signedIn(request, env) {
   return { access };
 }
 
-function planLocked() {
-  return json({ error: PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
-}
+const planLocked = () => json({ error: PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
 
 function siteIdFrom(request) {
   const match = new URL(request.url).pathname.match(/^\/api\/ai-visibility\/sites\/([^/]+)/);
@@ -44,9 +42,7 @@ async function ownedSite(env, access, id) {
 
 async function latestReport(env, access, host) {
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id FROM audit_reports
-     WHERE owner_email = ? AND target_host IN (?, ?)
-     ORDER BY created_at DESC LIMIT 1`
+    `SELECT id FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY created_at DESC LIMIT 1`
   )
     .bind(access.ownerEmail, host, `www.${host}`)
     .first();
@@ -56,8 +52,8 @@ async function latestReport(env, access, host) {
 
 async function recentRuns(env, siteId, limit) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, status, total, cursor, summary_json, started_at, finished_at
-     FROM ai_visibility_runs WHERE site_id = ? ORDER BY started_at DESC LIMIT ?`
+    `SELECT id, status, total, cursor, summary_json, started_at, finished_at FROM ai_visibility_runs WHERE site_id = ?
+      ORDER BY started_at DESC LIMIT ?`
   )
     .bind(siteId, limit)
     .all();
@@ -71,9 +67,8 @@ async function recentRuns(env, siteId, limit) {
   }));
 }
 
-function recentlyStarted(run, now = Date.now()) {
-  return Boolean(run) && now - Date.parse(run.startedAt) < RUN_NOW_COOLDOWN_HOURS * 3_600_000;
-}
+const recentlyStarted = (run, now = Date.now()) =>
+  Boolean(run) && now - Date.parse(run.startedAt) < RUN_NOW_COOLDOWN_HOURS * 3_600_000;
 
 function trendPoint(run) {
   const brand = run.summary?.shareOfVoice?.find((row) => row.isBrand);
@@ -100,9 +95,7 @@ async function siteView(env, row, { detail = false } = {}) {
       .reverse()
       .map(trendPoint)
   };
-  if (detail && latest) {
-    view.answers = await runSamples(env, latest.id);
-  }
+  if (detail && latest) view.answers = await runSamples(env, latest.id);
   return view;
 }
 
@@ -193,9 +186,9 @@ export async function createAiVisibilitySite(request, env) {
     .first();
   const firstRunAt = Number(recent?.n || 0) >= plan.siteLimit ? new Date(Date.parse(now) + DAY_MS).toISOString() : now;
   const inserted = await env.WAITLIST_DB.prepare(
-    `INSERT OR IGNORE INTO ai_visibility_sites
-       (id, owner_email, access_mode, target_host, brand_json, competitors_json, prompts_json, status, cadence_days, next_run_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
+    `INSERT OR IGNORE INTO ai_visibility_sites (id, owner_email, access_mode, target_host, brand_json,
+      competitors_json, prompts_json, status, cadence_days, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?,
+      ?, ?, ?, 'active', ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -234,9 +227,8 @@ export async function updateAiVisibilitySite(request, env) {
   if (!settings.prompts?.length) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
   const status = input.status === "paused" || input.status === "active" ? input.status : current.status;
   await env.WAITLIST_DB.prepare(
-    `UPDATE ai_visibility_sites
-     SET brand_json = ?, competitors_json = ?, prompts_json = ?, status = ?, updated_at = ?
-     WHERE id = ? AND owner_email = ?`
+    `UPDATE ai_visibility_sites SET brand_json = ?, competitors_json = ?, prompts_json = ?, status = ?, updated_at = ?
+      WHERE id = ? AND owner_email = ?`
   )
     .bind(
       JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
@@ -295,9 +287,8 @@ export async function deleteAiVisibilitySite(request, env) {
       .bind(row.id, new Date(Date.parse(now) - DAY_MS).toISOString()),
     db
       .prepare(
-        `UPDATE ai_visibility_runs
-         SET status = 'done', plan_json = '{}', summary_json = NULL, finished_at = COALESCE(finished_at, ?)
-         WHERE site_id = ?`
+        `UPDATE ai_visibility_runs SET status = 'done', plan_json = '{}', summary_json = NULL, finished_at =
+          COALESCE(finished_at, ?) WHERE site_id = ?`
       )
       .bind(now, row.id),
     db.prepare(`DELETE FROM ai_visibility_sites WHERE id = ?`).bind(row.id)

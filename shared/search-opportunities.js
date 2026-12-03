@@ -16,9 +16,6 @@ export const CTR_FLOORS = [
   { maxPosition: 8, floor: 0.012 }
 ];
 
-/** @param {number} position
- * @returns {number} the expected minimum CTR at this position, or 0 past position 8
- */
 export function ctrFloor(position) {
   if (!(position >= 1)) return 0;
   return CTR_FLOORS.find((band) => position <= band.maxPosition)?.floor || 0;
@@ -26,8 +23,6 @@ export function ctrFloor(position) {
 
 const SECOND_LEVEL = new Set(["co", "com", "net", "org", "gov", "ac", "edu"]);
 
-/** @param {string} host
- */
 export function brandToken(host) {
   const parts = hostKey(host).split(".").filter(Boolean);
   if (parts.length < 2) return "";
@@ -38,9 +33,6 @@ export function brandToken(host) {
   return token.length >= 3 ? token : "";
 }
 
-/** @param {string} query
- * @param {string} brand
- */
 export function isBrandQuery(query, brand) {
   if (!brand) return false;
   return String(query || "")
@@ -49,13 +41,11 @@ export function isBrandQuery(query, brand) {
     .includes(brand);
 }
 
-/** @param {unknown} value */
 function metric(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
-/** @param {string} query */
 export function wordCount(query) {
   return String(query || "")
     .trim()
@@ -63,7 +53,6 @@ export function wordCount(query) {
     .filter(Boolean).length;
 }
 
-/** @param {unknown} url */
 function hostOf(url) {
   try {
     return new URL(String(url || "")).hostname;
@@ -72,12 +61,8 @@ function hostOf(url) {
   }
 }
 
-/** @param {{ keys?: unknown[], clicks?: unknown, impressions?: unknown, position?: unknown }[]} rows
- * @param {string} host
- */
 export function queryPageRows(rows = [], host = "") {
   const wanted = hostKey(host);
-  /** @type {Map<string, { query: string, page: string, clicks: number, impressions: number, position: number }>} */
   const merged = new Map();
   for (const row of Array.isArray(rows) ? rows : []) {
     const query = String(row?.keys?.[0] || "")
@@ -103,9 +88,7 @@ export function queryPageRows(rows = [], host = "") {
   return [...merged.values()];
 }
 
-/** @param {ReturnType<typeof queryPageRows>} rows */
 function byQuery(rows) {
-  /** @type {Map<string, { query: string, clicks: number, impressions: number, weighted: number, pages: ReturnType<typeof queryPageRows> }>} */
   const queries = new Map();
   for (const row of rows) {
     const entry = queries.get(row.query) || { query: row.query, clicks: 0, impressions: 0, weighted: 0, pages: [] };
@@ -121,11 +104,7 @@ function byQuery(rows) {
 const round1 = (value) => Math.round(value * 10) / 10;
 const topBy = (items, score, limit = LIST_LIMIT) => [...items].sort((a, b) => score(b) - score(a)).slice(0, limit);
 
-/** @param {ReturnType<typeof queryPageRows>} rows
- * @param {{ brand?: string, minImpressions?: number }} options
- */
 export function strikingDistancePages(rows, { brand = "", minImpressions = 100 } = {}) {
-  /** @type {Map<string, { url: string, impressions: number, clicks: number, queries: { query: string, impressions: number, position: number }[] }>} */
   const pages = new Map();
   for (const row of rows) {
     if (row.position < 5 || row.position > 20 || row.impressions < minImpressions) continue;
@@ -143,9 +122,6 @@ export function strikingDistancePages(rows, { brand = "", minImpressions = 100 }
   }));
 }
 
-/** @param {ReturnType<typeof queryPageRows>} rows
- * @param {{ brand?: string, minImpressions?: number }} options
- */
 export function ctrLeaks(rows, { brand = "", minImpressions = 200 } = {}) {
   const leaks = [];
   for (const row of rows) {
@@ -168,10 +144,6 @@ export function ctrLeaks(rows, { brand = "", minImpressions = 200 } = {}) {
   return topBy(leaks, (leak) => leak.missedClicks);
 }
 
-/** @param {ReturnType<typeof queryPageRows>} current
- * @param {ReturnType<typeof queryPageRows>} previous
- * @param {{ previousComplete?: boolean }} options
- */
 export function breakoutQueries(current, previous, { previousComplete = true } = {}) {
   const before = byQuery(previous);
   const breakouts = [];
@@ -192,14 +164,9 @@ export function breakoutQueries(current, previous, { previousComplete = true } =
     if (isNew || spiked) breakouts.push({ ...item, kind: isNew ? "new" : "spike" });
     if (wordCount(entry.query) >= 5 && entry.impressions >= 20) fanOut.push(item);
   }
-  return {
-    breakouts: topBy(breakouts, (item) => item.impressions),
-    fanOut: topBy(fanOut, (item) => item.impressions)
-  };
+  return { breakouts: topBy(breakouts, (item) => item.impressions), fanOut: topBy(fanOut, (item) => item.impressions) };
 }
 
-/** @param {ReturnType<typeof queryPageRows>} rows a 90-day window, so short Google tests do not look like conflicts
- */
 export function cannibalization(rows) {
   const groups = [];
   for (const entry of byQuery(rows).values()) {
@@ -229,17 +196,12 @@ export function cannibalization(rows) {
   return topBy(groups, (group) => group.impressions, 10);
 }
 
-/** @param {{ keys?: unknown[], impressions?: unknown }[]} currentPages
- * @param {typeof currentPages} previousPages
- * @param {string} host
- */
 export function vanishedPages(currentPages = [], previousPages = [], host = "", { minImpressions = 50 } = {}) {
   const wanted = hostKey(host);
   const now = new Set();
   for (const row of currentPages || []) {
     if (metric(row?.impressions) > 0) now.add(pageKey(row?.keys?.[0]));
   }
-  /** @type {Map<string, { url: string, previousImpressions: number, previousClicks: number }>} */
   const lost = new Map();
   for (const row of previousPages || []) {
     const url = String(row?.keys?.[0] || "");
@@ -247,7 +209,7 @@ export function vanishedPages(currentPages = [], previousPages = [], host = "", 
     if (!key || now.has(key) || hostKey(hostOf(url)) !== wanted) continue;
     const page = lost.get(key) || { url, previousImpressions: 0, previousClicks: 0 };
     page.previousImpressions += metric(row.impressions);
-    page.previousClicks += metric(/** @type {any} */ (row).clicks);
+    page.previousClicks += metric(row.clicks);
     lost.set(key, page);
   }
   return topBy(
@@ -256,9 +218,6 @@ export function vanishedPages(currentPages = [], previousPages = [], host = "", 
   );
 }
 
-/** @param {string} siteUrl
- * @param {string} url
- */
 export function inPropertyScope(siteUrl, url) {
   const site = String(siteUrl || "");
   if (!pageKey(url)) return false;
@@ -270,8 +229,6 @@ export function inPropertyScope(siteUrl, url) {
   return Boolean(site) && String(url).startsWith(site);
 }
 
-/** @param {{ siteUrl: string, targetUrl: string, vanished?: { url: string }[], ga4Pages?: { path?: string, keyEvents?: unknown }[], gscPages?: { keys?: unknown[], impressions?: unknown }[], host: string, limit?: number }} input
- */
 export function inspectionCandidates(input) {
   const limit = input.limit ?? INSPECTION_LIMIT;
   const host = hostKey(input.host);
@@ -311,9 +268,6 @@ const FETCH_PROBLEMS = {
   INVALID_URL: "has an invalid URL"
 };
 
-/** @param {string} url
- * @param {any} result the `inspectionResult` object
- */
 export function classifyInspection(url, result) {
   const status = result?.indexStatusResult || {};
   const verdict = String(status.verdict || "VERDICT_UNSPECIFIED");
@@ -344,9 +298,6 @@ export function classifyInspection(url, result) {
   };
 }
 
-/** @param {any[]} sitemaps the `sitemap` array from the Sitemaps API
- * @param {number} now
- */
 export function sitemapProblems(sitemaps = [], now = Date.now()) {
   const list = Array.isArray(sitemaps) ? sitemaps : [];
   if (!list.length) return [{ path: "", problem: "No sitemap is submitted in Search Console" }];
@@ -366,15 +317,6 @@ export function sitemapProblems(sitemaps = [], now = Date.now()) {
   return problems;
 }
 
-/** @param {{
- *   host: string,
- *   range?: { startDate: string, endDate: string } | null,
- *   queries?: any[], previousQueries?: any[], longQueries?: any[],
- *   gscPages?: any[], gscPagesPrevious?: any[],
- *   inspections?: { url: string, result: any }[] | null,
- *   sitemaps?: any[] | null,
- *   now?: number
- */
 export function buildSearchOpportunities(input) {
   const host = input.host;
   const brand = brandToken(host);
@@ -405,15 +347,12 @@ export function buildSearchOpportunities(input) {
       checked: input.inspections != null
     },
     sitemaps: input.sitemaps == null ? null : sitemapProblems(input.sitemaps, input.now ?? Date.now()),
-    unseenCrawledPages: /** @type {string[]} */ ([])
+    unseenCrawledPages: []
   };
   const empty = !current.length && !report.vanishedPages.length && !inspected.length && !(report.sitemaps || []).length;
   return { ...report, status: empty ? "empty" : "ready" };
 }
 
-/** @param {{ url?: string, finalUrl?: string, status?: number, isHtml?: boolean, headers?: Record<string, string>, rendered?: { robots?: string }, static?: { robots?: string } }[]} pages
- * @param {Set<string> | null | undefined} seenKeys pageKey() of every page with impressions
- */
 export function unseenCrawledPages(pages = [], seenKeys = null) {
   if (!seenKeys?.size) return [];
   const unseen = new Map();
@@ -439,7 +378,6 @@ const path = (url) => {
   }
 };
 
-/** @param {ReturnType<typeof buildSearchOpportunities> | null | undefined} report */
 export function searchOpportunityRepairs(report) {
   if (report?.status !== "ready") return [];
   const items = [];
@@ -565,7 +503,6 @@ export function searchOpportunityRepairs(report) {
   return items;
 }
 
-/** @param {ReturnType<typeof buildSearchOpportunities> | null | undefined} report */
 export function searchOpportunityBriefLines(report) {
   if (report?.status !== "ready") return [];
   const lines = ["## Search Console opportunities", ""];

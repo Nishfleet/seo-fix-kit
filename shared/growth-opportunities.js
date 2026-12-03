@@ -29,10 +29,9 @@ export function buildGrowthOpportunities(report = {}) {
   addAiReadinessBrief(report.aiAnswerReadiness || report.ai_answer_readiness, add);
   addCrawlProofBrief(report.crawlIntelligence || report.crawl_intelligence, add);
 
-  const trimmed = opportunities.slice(0, MAX_GROWTH_OPPORTUNITIES).map((item, index) => ({
-    ...item,
-    priority: index + 1
-  }));
+  const trimmed = opportunities
+    .slice(0, MAX_GROWTH_OPPORTUNITIES)
+    .map((item, index) => ({ ...item, priority: index + 1 }));
 
   return {
     status: trimmed.length ? "ready" : "skipped",
@@ -66,9 +65,7 @@ export function growthOpportunitiesBriefLines(growth = {}) {
     lines.push(
       `   Draft: ${item.draftBrief?.summary || item.suggestedAction || item.fix || "Write a draft from this data and review it."}`
     );
-    if (item.draftBrief?.sections?.length) {
-      lines.push(`   Sections: ${item.draftBrief.sections.join(" | ")}`);
-    }
+    if (item.draftBrief?.sections?.length) lines.push(`   Sections: ${item.draftBrief.sections.join(" | ")}`);
     lines.push(`   Guardrail: ${item.guardrail || "Keep it a draft until someone reviews and approves it."}`);
     lines.push(`   Acceptance check: ${item.acceptance}`);
   }
@@ -77,9 +74,7 @@ export function growthOpportunitiesBriefLines(growth = {}) {
 }
 
 export function growthOpportunitiesSummaryCopy(growth = {}) {
-  if (growth.status !== "ready" || !growth.opportunities?.length) {
-    return "No growth briefs from this report.";
-  }
+  if (growth.status !== "ready" || !growth.opportunities?.length) return "No growth briefs from this report.";
   const summary = growth.summary || {};
   return `${summary.opportunityCount || growth.opportunities.length} draft-only growth ${summary.opportunityCount === 1 ? "brief" : "briefs"} were created from verified keyword, competitor, AI-readiness, or crawl gaps.`;
 }
@@ -295,13 +290,10 @@ function addCrawlProofBrief(audit = {}, add) {
   });
 }
 
-function cleanLabel(value = "") {
-  return (
-    String(value || "growth")
-      .replace(/^Competitor gap:\s*/i, "")
-      .trim() || "growth"
-  );
-}
+const cleanLabel = (value = "") =>
+  String(value || "growth")
+    .replace(/^Competitor gap:\s*/i, "")
+    .trim() || "growth";
 
 function formatCount(value) {
   const number = Number(value || 0);

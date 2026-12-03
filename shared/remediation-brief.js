@@ -1,11 +1,6 @@
 import { hostname } from "./url.js";
 
-const SEVERITY_RANK = {
-  critical: 0,
-  warning: 1,
-  notice: 2,
-  good: 3
-};
+const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2, good: 3 };
 
 export function buildRemediationBrief(report = {}) {
   const issues = issueQueue(report);
@@ -61,28 +56,25 @@ export function buildRemediationBrief(report = {}) {
   };
 }
 
-function repairQueueItem({ issue = {}, plan = {}, index = 0, report = {} }) {
-  return {
-    id: issue.id || plan.id || `repair-${index + 1}`,
-    priority: index + 1,
-    title: plan.title || issue.title || "SEO repair",
-    severity: issue.severity || plan.severity || "notice",
-    pageUrl: issue.pageUrl || plan.pageUrl || "",
-    pageLabel: issue.pageLabel || plan.pageLabel || "",
-    proof: issue.evidence || plan.proof || plan.why || "",
-    fix: plan.fix || issue.fix || "",
-    workType: plan.workType || "repair",
-    estimatedEffort: plan.estimatedEffort || "15-30 min",
-    source: issue.source || plan.source || "",
-    acceptanceChecks: acceptanceChecksFor(issue, plan, report)
-  };
-}
+const repairQueueItem = ({ issue = {}, plan = {}, index = 0, report = {} }) => ({
+  id: issue.id || plan.id || `repair-${index + 1}`,
+  priority: index + 1,
+  title: plan.title || issue.title || "SEO repair",
+  severity: issue.severity || plan.severity || "notice",
+  pageUrl: issue.pageUrl || plan.pageUrl || "",
+  pageLabel: issue.pageLabel || plan.pageLabel || "",
+  proof: issue.evidence || plan.proof || plan.why || "",
+  fix: plan.fix || issue.fix || "",
+  workType: plan.workType || "repair",
+  estimatedEffort: plan.estimatedEffort || "15-30 min",
+  source: issue.source || plan.source || "",
+  acceptanceChecks: acceptanceChecksFor(issue, plan, report)
+});
 
-function issueQueue(report = {}) {
-  return (report.findings || [])
+const issueQueue = (report = {}) =>
+  (report.findings || [])
     .filter((finding) => finding?.severity && finding.severity !== "good")
     .sort((a, b) => (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9));
-}
 
 function sameIssue(plan = {}, issue = {}) {
   const planIssueId = clean(plan.findingId || plan.issueId);
@@ -102,15 +94,12 @@ function sameIssue(plan = {}, issue = {}) {
   return true;
 }
 
-function hasIssue(issue = {}) {
-  return Boolean(issue.id || issue.title || issue.pageUrl || issue.evidence);
-}
+const hasIssue = (issue = {}) => Boolean(issue.id || issue.title || issue.pageUrl || issue.evidence);
 
-function clean(value = "") {
-  return String(value || "")
+const clean = (value = "") =>
+  String(value || "")
     .trim()
     .toLowerCase();
-}
 
 function acceptanceChecksFor(issue = {}, plan = {}, report = {}) {
   const checks = [

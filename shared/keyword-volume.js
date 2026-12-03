@@ -97,7 +97,6 @@ export const KEYWORD_MARKETS = Object.freeze({
 
 const TLD_COUNTRY = { uk: "GB", gb: "GB" };
 
-/** @param {string} host @param {string} [fallback] */
 export function marketFor(host = "", fallback = "US") {
   const tld = String(host || "")
     .toLowerCase()
@@ -109,7 +108,6 @@ export function marketFor(host = "", fallback = "US") {
   return KEYWORD_MARKETS[chosen] ? chosen : "US";
 }
 
-/** @param {unknown} value */
 export function normalizeKeyword(value) {
   return String(value || "")
     .toLowerCase()
@@ -121,9 +119,6 @@ export function normalizeKeyword(value) {
     .trim();
 }
 
-/** @param {{ query?: unknown, keyword?: unknown, impressions?: unknown }[]} rows
- * @param {number} cap
- */
 export function pickVolumeKeywords(rows = [], cap = 0) {
   const best = new Map();
   for (const row of rows || []) {
@@ -138,8 +133,6 @@ export function pickVolumeKeywords(rows = [], cap = 0) {
     .map(([keyword]) => keyword);
 }
 
-/** @param {{ year: number, month: number, count: number }[]} series
- */
 export function summarizeSeries(series = []) {
   const months = [...(series || [])]
     .filter((row) => Number.isInteger(row?.year) && row.month >= 1 && row.month <= 12)
@@ -168,9 +161,6 @@ export function summarizeSeries(series = []) {
   return summary;
 }
 
-/** @param {{ query?: unknown, impressions?: unknown, position?: unknown, source?: unknown }[]} rows
- * @returns {Map<string, number>} keyword -> monthly searches
- */
 export function measuredGoogleVolumes(rows = []) {
   const measured = new Map();
   for (const row of rows || []) {
@@ -186,9 +176,6 @@ export function measuredGoogleVolumes(rows = []) {
   return measured;
 }
 
-/** @param {Map<string, number>} measured
- * @param {Map<string, { latest: number }>} bing
- */
 export function calibrationLogRatios(measured, bing) {
   const ratios = [];
   for (const [keyword, google] of measured) {
@@ -199,8 +186,6 @@ export function calibrationLogRatios(measured, bing) {
   return ratios.sort((a, b) => a - b);
 }
 
-/** @param {{ siteLogRatios?: number[], pooledLogRatios?: number[], prior: number }} input
- */
 export function calibrate({ siteLogRatios = [], pooledLogRatios = [], prior }) {
   const site = finite(siteLogRatios).sort((a, b) => a - b);
   const pooled = finite(pooledLogRatios).sort((a, b) => a - b);
@@ -222,9 +207,6 @@ export function calibrate({ siteLogRatios = [], pooledLogRatios = [], prior }) {
   };
 }
 
-/** @param {number} bing monthly Microsoft network searches
- * @param {{ multiplier: number, low: number, high: number, source: string }} calibration
- */
 export function estimateFromBing(bing, calibration) {
   const base = positive(bing);
   const low = Math.min(calibration.low, calibration.multiplier);
@@ -243,7 +225,6 @@ export function estimateFromBing(bing, calibration) {
   };
 }
 
-/** @param {number} monthly */
 export function estimateFromMeasured(monthly) {
   return {
     monthly: roundVolume(monthly),
@@ -254,7 +235,6 @@ export function estimateFromMeasured(monthly) {
   };
 }
 
-/** @param {number} monthly */
 export function estimateFromGoogleAds(monthly) {
   return {
     monthly: roundVolume(monthly),
@@ -265,9 +245,6 @@ export function estimateFromGoogleAds(monthly) {
   };
 }
 
-/** @param {number} value
- * @param {"nearest" | "down" | "up"} [mode]
- */
 export function roundVolume(value, mode = "nearest") {
   const number = positive(value);
   if (!number) return 0;
@@ -277,18 +254,6 @@ export function roundVolume(value, mode = "nearest") {
   return whole * step;
 }
 
-/** @param {{
- *   market: string,
- *   keywords: string[],
- *   bing?: Map<string, ReturnType<typeof summarizeSeries>>,
- *   googleAds?: Map<string, ReturnType<typeof summarizeSeries>>,
- *   searchConsoleRows?: Record<string, unknown>[],
- *   pooledLogRatios?: number[],
- *   cap?: number,
- *   providers?: string[],
- *   warnings?: string[]
- * }} input
- */
 export function buildKeywordVolumes(input) {
   const market = KEYWORD_MARKETS[input.market] ? input.market : "US";
   const bing = input.bing || new Map();
@@ -333,7 +298,6 @@ export function buildKeywordVolumes(input) {
   };
 }
 
-/** @param {ReturnType<typeof buildKeywordVolumes> | null | undefined} volumes */
 export function volumeIndex(volumes) {
   const index = new Map();
   if (volumes?.status !== "ready") return index;
@@ -341,14 +305,12 @@ export function volumeIndex(volumes) {
   return index;
 }
 
-/** @param {{ monthly: number, low: number, high: number, confidence: string }} row */
 export function volumeLabel(row) {
   if (!row) return "";
   const range = row.low === row.high ? "" : ` (${formatCount(row.low)}-${formatCount(row.high)})`;
   return `~${formatCount(row.monthly)}/mo${range}, ${row.confidence} confidence`;
 }
 
-/** @param {ReturnType<typeof buildKeywordVolumes> | null | undefined} volumes */
 export function keywordVolumeBriefLines(volumes) {
   if (volumes?.status !== "ready") return [];
   const calibration = volumes.calibration;
@@ -366,7 +328,6 @@ export function keywordVolumeBriefLines(volumes) {
   return lines;
 }
 
-/** @param {{ source: string, samples: number, sites: number }} calibration */
 export function calibrationSourceLabel(calibration) {
   switch (calibration?.source) {
     case "search_console":
@@ -387,9 +348,7 @@ function magnitude(number) {
   return exponent;
 }
 
-function spreadOf(sorted) {
-  return (quantile(sorted, 0.8) - quantile(sorted, 0.2)) / 2;
-}
+const spreadOf = (sorted) => (quantile(sorted, 0.8) - quantile(sorted, 0.2)) / 2;
 
 function quantile(sorted, q) {
   if (!sorted.length) return 0;
@@ -399,23 +358,15 @@ function quantile(sorted, q) {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (at - lower);
 }
 
-function finite(values) {
-  return (values || []).map(Number).filter(Number.isFinite);
-}
+const finite = (values) => (values || []).map(Number).filter(Number.isFinite);
 
 function positive(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function round2(value) {
-  return Math.round(value * 100) / 100;
-}
+const round2 = (value) => Math.round(value * 100) / 100;
 
-function formatCount(value) {
-  return Number(value || 0).toLocaleString("en-US");
-}
+const formatCount = (value) => Number(value || 0).toLocaleString("en-US");

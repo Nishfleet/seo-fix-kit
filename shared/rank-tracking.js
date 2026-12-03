@@ -21,14 +21,10 @@ const LANGUAGE_CODES = {
   Finnish: "fi"
 };
 
-/** @param {string} language */
 export function languageCode(language) {
   return LANGUAGE_CODES[language] || "en";
 }
 
-/** @param {unknown} payload a Google results API answer
- * @returns {{ position: number, url: string, domain: string, title: string }[]}
- */
 export function parseOrganic(payload) {
   const rows = Array.isArray(payload?.organic) ? payload.organic : [];
   return rows
@@ -60,7 +56,6 @@ export function keywordDifficulty(authorities) {
   return weights ? Math.round(total / weights) : null;
 }
 
-/** @param {{ keyword: string, position: number, difficulty: number | null }[]} rows */
 export function rankSummary(rows) {
   const ranked = rows.filter((row) => row.position > 0);
   const known = rows.filter((row) => row.difficulty !== null);

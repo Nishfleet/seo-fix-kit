@@ -4,11 +4,10 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { createScoreBadge, loadScoreBadge, revokeScoreBadge } from "../../lib/requests.js";
 
-function shareText(score, scoreDelta) {
-  return scoreDelta > 0
+const shareText = (score, scoreDelta) =>
+  scoreDelta > 0
     ? `My site's SEO score went up ${scoreDelta} points to ${score}/100. Checked by SEO Fix Kit:`
     : `My site's SEO score is ${score}/100. Checked by SEO Fix Kit:`;
-}
 
 export function ScoreBadgePanel({ report }) {
   const queryClient = useQueryClient();

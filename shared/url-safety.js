@@ -68,33 +68,18 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
       throw new Error("This URL points at a private or internal address and cannot be audited.");
     }
 
-    const response = await fetcher(currentStatus.url, {
-      ...init,
-      redirect: "manual"
-    });
+    const response = await fetcher(currentStatus.url, { ...init, redirect: "manual" });
 
     if (![301, 302, 303, 307, 308].includes(Number(response.status || 0))) {
-      return {
-        response,
-        finalUrl: currentStatus.url,
-        redirectChain
-      };
+      return { response, finalUrl: currentStatus.url, redirectChain };
     }
 
     const location = response.headers?.get?.("location") || "";
-    if (!location) {
-      return {
-        response,
-        finalUrl: currentStatus.url,
-        redirectChain
-      };
-    }
+    if (!location) return { response, finalUrl: currentStatus.url, redirectChain };
 
     const nextUrl = absoluteUrl(location, currentStatus.url);
     const nextStatus = httpUrlStatus(nextUrl, { allowPrivate });
-    if (!nextStatus.ok) {
-      throw new Error("Redirect target must be a public website URL.");
-    }
+    if (!nextStatus.ok) throw new Error("Redirect target must be a public website URL.");
     redirectChain.push({ status: response.status, from: currentStatus.url, to: nextStatus.url });
     currentUrl = nextStatus.url;
   }
@@ -172,14 +157,13 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
 /** @param {unknown} [input]
  * @returns {string}
  */
-function normalizeHostname(input = "") {
-  return String(input || "")
+const normalizeHostname = (input = "") =>
+  String(input || "")
     .trim()
     .toLowerCase()
     .replace(/^\[/, "")
     .replace(/\]$/, "")
     .replace(/\.$/, "");
-}
 
 /** @param {string} host
  * @returns {number[] | null}
@@ -235,9 +219,7 @@ function parseIpv6(host) {
  * @param {number} low
  * @returns {number[]}
  */
-function wordsToIpv4(high, low) {
-  return [high >> 8, high & 255, low >> 8, low & 255];
-}
+const wordsToIpv4 = (high, low) => [high >> 8, high & 255, low >> 8, low & 255];
 
 /** @param {number[]} octets
  * @returns {boolean}
@@ -268,9 +250,7 @@ export function isPrivateIpv6(words) {
     if (e === 0xffff && f === 0) return isPrivateIpv4(embedded);
     return true;
   }
-  if (a === 0x64 && b === 0xff9b) {
-    return c === 0 && d === 0 && e === 0 && f === 0 ? isPrivateIpv4(embedded) : true;
-  }
+  if (a === 0x64 && b === 0xff9b) return c === 0 && d === 0 && e === 0 && f === 0 ? isPrivateIpv4(embedded) : true;
   if (a === 0x2002) return isPrivateIpv4(wordsToIpv4(b, c));
   if (a === 0x2001 && (b < 0x200 || b === 0xdb8)) return true;
   if (a === 0x3fff && b < 0x1000) return true;

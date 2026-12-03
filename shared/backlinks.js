@@ -8,12 +8,10 @@ export const BACKLINKS_SHOWN = 50;
 export const BACKLINK_TARGETS_MAX = 5000;
 export const BACKLINK_TARGET_DAYS = 120;
 
-/** @param {string} crawl @param {string} domain */
 export function backlinksKey(crawl, domain) {
   return `${BACKLINKS_PREFIX}/${crawl}/${domain}.json.gz`;
 }
 
-/** @param {unknown} value */
 function cleanUrl(value, base = undefined) {
   try {
     const url = new URL(String(value || "").trim(), base);
@@ -25,18 +23,12 @@ function cleanUrl(value, base = undefined) {
   }
 }
 
-/** @param {unknown} value */
-function cleanAnchor(value) {
-  return String(value || "")
+const cleanAnchor = (value) =>
+  String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 200);
-}
 
-/** @param {any} record one parsed WAT metadata record
- * @param {Set<string>} targets registrable domains to keep links to
- * @returns {{ source: string, target: string, domain: string, anchor: string, nofollow: boolean }[]}
- */
 export function pageBacklinks(record, targets) {
   const envelope = record?.Envelope || {};
   const warc = envelope["WARC-Header-Metadata"] || {};
@@ -69,15 +61,9 @@ export function pageBacklinks(record, targets) {
   return out;
 }
 
-/** @param {{ domains?: Record<string, string> } | null} current
- * @param {string[]} inputs
- * @param {string} today YYYY-MM-DD
- * @returns {{ changed: boolean, file: { updatedAt: string, domains: Record<string, string> } }}
- */
 export function mergeBacklinkTargets(current, inputs, today) {
   const cutoff = new Date(Date.parse(today) - BACKLINK_TARGET_DAYS * 86_400_000).toISOString().slice(0, 10);
   const staleAfter = new Date(Date.parse(today) - 7 * 86_400_000).toISOString().slice(0, 10);
-  /** @type {Record<string, string>} */
   const domains = {};
   for (const [domain, seen] of Object.entries(current?.domains || {})) if (seen >= cutoff) domains[domain] = seen;
   let changed = Object.keys(domains).length !== Object.keys(current?.domains || {}).length;
@@ -93,11 +79,7 @@ export function mergeBacklinkTargets(current, inputs, today) {
   return { changed, file: { updatedAt: today, domains: Object.fromEntries(kept) } };
 }
 
-/** @param {{ source: string, target: string, anchor: string, nofollow: boolean }[]} links
- * @param {number} cap
- */
 export function diverseLinks(links, cap) {
-  /** @type {Map<string, typeof links>} */
   const bySource = new Map();
   for (const link of links) {
     const domain = registrableDomain(new URL(link.source).hostname);

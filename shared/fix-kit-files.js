@@ -141,10 +141,7 @@ function robotsFile(report = {}) {
   const sitemap = origin ? `${origin}/sitemap.xml` : "";
   const access = report.crawlerAccess;
   if (!access || (report.findings || []).some((finding) => /^Robots\.txt not found/.test(finding.title || ""))) {
-    return {
-      path: "robots.txt",
-      content: robotsTxt({ access: "allow", sitemaps: sitemap }).code
-    };
+    return { path: "robots.txt", content: robotsTxt({ access: "allow", sitemaps: sitemap }).code };
   }
   const lines = [];
   const blockedAnswers = access.blockedAnswerBots || [];

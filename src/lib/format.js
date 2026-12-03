@@ -48,10 +48,7 @@ export function beforeAfterText(summary) {
 
 export function formatDate(value) {
   if (!value) return "";
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short"
-  }).format(new Date(value));
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
 export const COUNT_FORMAT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });

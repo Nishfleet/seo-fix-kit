@@ -67,9 +67,7 @@ const ApplyBody = body({
 });
 const StartBody = body({ reportId: text(120), siteUrl: text(500), shop: text(200) });
 
-function appOrigin(request) {
-  return new URL(request.url).origin;
-}
+const appOrigin = (request) => new URL(request.url).origin;
 
 const STATE_COOKIE = "sfk_cms_connect";
 
@@ -94,9 +92,8 @@ async function connectStart(env, payload, authorizeUrl, extra = {}) {
   return response;
 }
 
-function reportPath(reportId, query) {
-  return `/beta/reports/${encodeURIComponent(reportId || "")}?${new URLSearchParams(query)}`;
-}
+const reportPath = (reportId, query) =>
+  `/beta/reports/${encodeURIComponent(reportId || "")}?${new URLSearchParams(query)}`;
 
 async function session(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -121,9 +118,8 @@ async function unlockedReportContext(request, env, reportId) {
   return context;
 }
 
-async function repairItems(env, context) {
-  return ensureRepairQueueRows(env, context.access, context.reportId, context.report);
-}
+const repairItems = async (env, context) =>
+  ensureRepairQueueRows(env, context.access, context.reportId, context.report);
 
 async function connectionForReport(env, context, connectionId) {
   const connection = await loadConnection(env, context.access.ownerEmail, connectionId);
@@ -168,20 +164,17 @@ function publicApplication(row = {}) {
   };
 }
 
-async function loadApplication(env, context, applicationId) {
-  return env.WAITLIST_DB.prepare(
-    `SELECT * FROM fix_applications WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
-  )
+const loadApplication = async (env, context, applicationId) =>
+  env.WAITLIST_DB.prepare(`SELECT * FROM fix_applications WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`)
     .bind(String(applicationId || ""), context.reportId, context.access.ownerEmail)
     .first();
-}
 
 async function setQueueStatus(env, context, issueIds, status) {
   const ids = [...new Set(issueIds.filter(Boolean))];
   if (!ids.length) return;
   await env.WAITLIST_DB.prepare(
-    `UPDATE repair_queue_items SET status = ?, action_mode = 'cms_draft', updated_at = ?, updated_by_email = ?
-     WHERE report_id = ? AND owner_email = ? AND issue_id IN (${ids.map(() => "?").join(", ")})`
+    `UPDATE repair_queue_items SET status = ?, action_mode = 'cms_draft', updated_at = ?, updated_by_email = ? WHERE
+      report_id = ? AND owner_email = ? AND issue_id IN (${ids.map(() => "?").join(", ")})`
   )
     .bind(
       status,
@@ -194,9 +187,8 @@ async function setQueueStatus(env, context, issueIds, status) {
     .run();
 }
 
-function cmsError(error) {
-  return jsonNoStore({ error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` }, 502);
-}
+const cmsError = (error) =>
+  jsonNoStore({ error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` }, 502);
 
 export async function listFixConnections(request, env) {
   const base = await session(request, env);
@@ -348,11 +340,7 @@ export async function finishWordPressConnection(request, env) {
   if (!userLogin || !appPassword || comparableHost(siteUrl) !== state.h) {
     return redirectTo(reportPath(state.r, { cms_error: "WordPress did not send back a usable login." }));
   }
-  const connection = {
-    id: "pending",
-    meta: { restRoot: state.root },
-    credentials: { userLogin, appPassword }
-  };
+  const connection = { id: "pending", meta: { restRoot: state.root }, credentials: { userLogin, appPassword } };
   let user;
   let info;
   try {
@@ -664,8 +652,8 @@ export async function applyCmsFixes(request, env, params) {
       publishAll: Boolean(parsed.data.publishAll),
       saveSnapshot: async (changes) => {
         await env.WAITLIST_DB.prepare(
-          `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status, changes_json, published, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'applying', ?, ?, ?, ?)`
+          `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status,
+            changes_json, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'applying', ?, ?, ?, ?)`
         )
           .bind(
             applicationId,
@@ -731,8 +719,9 @@ async function finishApplication(
   { error = "", result = null, appliedAt = null, rolledBackAt = null, changes = null } = {}
 ) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE fix_applications SET status = ?, error = ?, result_json = COALESCE(?, result_json), applied_at = COALESCE(?, applied_at),
-       rolled_back_at = COALESCE(?, rolled_back_at), changes_json = COALESCE(?, changes_json), updated_at = ? WHERE id = ?`
+    `UPDATE fix_applications SET status = ?, error = ?, result_json = COALESCE(?, result_json), applied_at =
+      COALESCE(?, applied_at), rolled_back_at = COALESCE(?, rolled_back_at), changes_json = COALESCE(?, changes_json),
+      updated_at = ? WHERE id = ?`
   )
     .bind(
       status,

@@ -9,30 +9,21 @@ export function FixPackQueue({ adminToken, emailConfigured, requests, opsHealth,
   const [savingId, setSavingId] = useState("");
   const [message, setMessage] = useState("");
 
-  function draftFor(request) {
-    return (
-      drafts[request.id] || {
-        status: request.status || "checkout_created",
-        assignedTo: request.assignedTo || "",
-        deliveryUrl: request.deliveryUrl || "",
-        finalReportId: request.finalReportId || "",
-        dueAt: request.dueAt || "",
-        nextUpdateAt: request.nextUpdateAt || "",
-        statusReason: request.statusReason || "",
-        customerNote: request.customerNote || "",
-        adminNote: request.adminNote || ""
-      }
-    );
-  }
+  const draftFor = (request) =>
+    drafts[request.id] || {
+      status: request.status || "checkout_created",
+      assignedTo: request.assignedTo || "",
+      deliveryUrl: request.deliveryUrl || "",
+      finalReportId: request.finalReportId || "",
+      dueAt: request.dueAt || "",
+      nextUpdateAt: request.nextUpdateAt || "",
+      statusReason: request.statusReason || "",
+      customerNote: request.customerNote || "",
+      adminNote: request.adminNote || ""
+    };
 
   function updateDraft(id, patch) {
-    setDrafts((current) => ({
-      ...current,
-      [id]: {
-        ...(current[id] || {}),
-        ...patch
-      }
-    }));
+    setDrafts((current) => ({ ...current, [id]: { ...(current[id] || {}), ...patch } }));
   }
 
   async function save(request) {

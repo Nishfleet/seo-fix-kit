@@ -139,9 +139,7 @@ const SCHEMA_CHECKS = [
 ];
 
 async function getDeepHealth(_request, env = {}) {
-  if (!["GET", "HEAD"].includes(_request.method)) {
-    return jsonNoStore({ error: "Method not allowed." }, 405);
-  }
+  if (!["GET", "HEAD"].includes(_request.method)) return jsonNoStore({ error: "Method not allowed." }, 405);
 
   const bindings = bindingStatus(env);
   const schema = await schemaStatus(env);
@@ -198,26 +196,20 @@ async function getDeepHealth(_request, env = {}) {
   );
 
   if (_request.method === "HEAD") {
-    return new Response(null, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers
-    });
+    return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers });
   }
 
   return response;
 }
 
-function bindingStatus(env = {}) {
-  return {
-    waitlistDb: Boolean(env.WAITLIST_DB),
-    browserRun: Boolean(env.BROWSER),
-    auditQueue: Boolean(env.AUDIT_QUEUE),
-    reportStorage: Boolean(env.REPORTS),
-    assets: Boolean(env.ASSETS),
-    emailNotifications: isEmailConfigured(env)
-  };
-}
+const bindingStatus = (env = {}) => ({
+  waitlistDb: Boolean(env.WAITLIST_DB),
+  browserRun: Boolean(env.BROWSER),
+  auditQueue: Boolean(env.AUDIT_QUEUE),
+  reportStorage: Boolean(env.REPORTS),
+  assets: Boolean(env.ASSETS),
+  emailNotifications: isEmailConfigured(env)
+});
 
 async function schemaStatus(env = {}) {
   if (!env.WAITLIST_DB) {
@@ -241,20 +233,9 @@ async function schemaStatus(env = {}) {
 async function runSchemaCheck(env, check) {
   try {
     await env.WAITLIST_DB.prepare(check.sql).first();
-    return {
-      key: check.key,
-      label: check.label,
-      ok: true,
-      critical: check.critical
-    };
+    return { key: check.key, label: check.label, ok: true, critical: check.critical };
   } catch (error) {
-    return {
-      key: check.key,
-      label: check.label,
-      ok: false,
-      critical: check.critical,
-      error: safeHealthError(error)
-    };
+    return { key: check.key, label: check.label, ok: false, critical: check.critical, error: safeHealthError(error) };
   }
 }
 

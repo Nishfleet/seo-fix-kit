@@ -36,10 +36,7 @@ export async function apiFetch(path, options = {}) {
   const { fallbackError = "Request failed.", errorKeys = ["error"], requireOkFlag = true } = options;
   const { response, payload } = await apiRequest(path, options);
   if (!response.ok || (requireOkFlag && payload.ok !== true)) {
-    throw new ApiError(apiErrorMessage(payload, fallbackError, errorKeys), {
-      status: response.status,
-      payload
-    });
+    throw new ApiError(apiErrorMessage(payload, fallbackError, errorKeys), { status: response.status, payload });
   }
   return payload;
 }

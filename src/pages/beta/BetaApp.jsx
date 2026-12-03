@@ -484,9 +484,7 @@ export function BetaApp() {
         const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, auditPoll.signal);
         if (!job.reportId) throw new Error("The audit finished but the report didn’t save. Run it again.");
         nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
-      } else if (payload.id) {
-        queryClient.setQueryData(queryKeys.report(payload.id), payload);
-      }
+      } else if (payload.id) queryClient.setQueryData(queryKeys.report(payload.id), payload);
       setAuditStatus("idle");
       setAuditMessage("");
       refreshAccount();
@@ -521,9 +519,7 @@ export function BetaApp() {
         const job = await pollAuditJob(payload.jobId || payload.job.id, setRerunMessage, auditPoll.signal);
         if (!job.reportId) throw new Error("The check finished but the report didn’t save. Try again.");
         nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
-      } else if (payload.id) {
-        queryClient.setQueryData(queryKeys.report(payload.id), payload);
-      }
+      } else if (payload.id) queryClient.setQueryData(queryKeys.report(payload.id), payload);
       setRerunStatus("idle");
       setRerunMessage("");
       refreshAccount();
@@ -606,9 +602,7 @@ export function BetaApp() {
     );
   }
 
-  if (isBillingRoute) {
-    return shell(<BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} />);
-  }
+  if (isBillingRoute) return shell(<BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} />);
 
   if (section === "report") {
     return shell(

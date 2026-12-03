@@ -47,11 +47,7 @@ function repairAccountSummaryFromItems(contexts, schedules) {
     }
   );
 
-  return {
-    counts,
-    nextItems,
-    updatedAt: new Date().toISOString()
-  };
+  return { counts, nextItems, updatedAt: new Date().toISOString() };
 }
 
 function accountRepairAwaitingApply(item) {
@@ -66,26 +62,24 @@ function accountRepairNeedsRerun(item) {
   return item.status === "applied" || item.latestAction?.executionState === "applied";
 }
 
-function accountRepairItemResponse(item, report) {
-  return {
-    id: `${report.id}:${item.issueId}`,
-    kind: "repair_queue",
-    reportId: report.id,
-    reportPath: report.reportPath,
-    targetHost: report.targetHost || hostname(report.url),
-    issueId: item.issueId,
-    title: item.title,
-    severity: item.severity,
-    status: item.status,
-    actionMode: item.actionMode,
-    rerunStatus: item.rerunStatus,
-    proof: item.proof,
-    acceptance: item.acceptance,
-    priority: Number(item.priority || 999),
-    latestAction: item.latestAction,
-    ...repairNextAction(item)
-  };
-}
+const accountRepairItemResponse = (item, report) => ({
+  id: `${report.id}:${item.issueId}`,
+  kind: "repair_queue",
+  reportId: report.id,
+  reportPath: report.reportPath,
+  targetHost: report.targetHost || hostname(report.url),
+  issueId: item.issueId,
+  title: item.title,
+  severity: item.severity,
+  status: item.status,
+  actionMode: item.actionMode,
+  rerunStatus: item.rerunStatus,
+  proof: item.proof,
+  acceptance: item.acceptance,
+  priority: Number(item.priority || 999),
+  latestAction: item.latestAction,
+  ...repairNextAction(item)
+});
 
 function repairNextAction(item) {
   if (item.status === "regressed" || item.rerunStatus === "regressed") {
@@ -195,8 +189,6 @@ function urlKey(value) {
   }
 }
 
-function severityRank(severity) {
-  return { critical: 0, warning: 1, notice: 2 }[severity] ?? 3;
-}
+const severityRank = (severity) => ({ critical: 0, warning: 1, notice: 2 })[severity] ?? 3;
 
 export { repairAccountSummaryFromItems };

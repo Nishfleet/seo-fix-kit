@@ -35,20 +35,17 @@ export function isSlackWebhookUrl(value) {
 /** @param {unknown} value
  * @returns {string}
  */
-function esc(value) {
-  return String(value ?? "")
+const esc = (value) =>
+  String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-}
 
 /** @param {string} url
  * @param {unknown} label
  * @returns {string}
  */
-function link(url, label) {
-  return `<${url}|${esc(label).replace(/\|/g, "¦")}>`;
-}
+const link = (url, label) => `<${url}|${esc(label).replace(/\|/g, "¦")}>`;
 
 /** @param {unknown} url
  * @returns {string}
