@@ -1219,7 +1219,7 @@ function prioritizeReadinessRepairs(items, trafficIndex) {
   });
 }
 
-function normalizePageKey(value = "") {
+export function normalizePageKey(value = "") {
   try {
     const url = new URL(String(value || "").trim());
     url.hash = "";

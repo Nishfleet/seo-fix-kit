@@ -536,3 +536,101 @@ test("one customer's audits never take more than two of the shared audit slots",
   release();
   await Promise.all([first, second]);
 });
+
+test("a Pro customer opens Dodo's billing page to cancel, change card or get invoices", async () => {
+  const db = createTestD1();
+  const session = signIn(db);
+  const env = { DODO_SEOFIXKIT_ENVIRONMENT: "test", DODO_SEOFIXKIT_API_KEY: "dodo_test_key" };
+  const portal = () => call(db, "/api/billing/portal", session, env, { method: "POST", body: "{}" });
+  const none = await portal();
+  assert.equal(none.status, 404);
+  assert.equal((await none.json()).code, "NO_BILLING_ACCOUNT");
+
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    provider: "dodo",
+    subscription_id: "sub_123",
+    created_at: iso(5),
+    updated_at: iso(5)
+  });
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || "GET", auth: init.headers?.authorization });
+    if (String(url).endsWith("/subscriptions/sub_123")) return Response.json({ customer: { customer_id: "cus_9" } });
+    return Response.json({ link: "https://test.customer.dodopayments.com/session/abc" });
+  };
+  try {
+    const opened = await portal();
+    assert.equal(opened.status, 200);
+    assert.equal((await opened.json()).url, "https://test.customer.dodopayments.com/session/abc");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(calls[1].method, "POST");
+  assert.match(calls[1].url, /\/customers\/cus_9\/customer-portal\/session\?return_url=/);
+  assert.ok(calls.every((call) => call.auth === "Bearer dodo_test_key"));
+  const summary = await (await call(db, "/api/billing/summary", session, env)).json();
+  assert.equal(summary.manageBilling, true);
+});
+
+test("a deep crawl that outlasts one run picks up where it stopped and never pays for data twice", async () => {
+  const db = createTestD1();
+  const jobId = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+  seedRunningJob(db, jobId, { webhook: false });
+  const objects = new Map();
+  const r2 = {
+    async put(key, value) {
+      objects.set(key, String(value));
+    },
+    async get(key) {
+      return objects.has(key) ? { text: async () => objects.get(key) } : null;
+    },
+    async delete(key) {
+      objects.delete(key);
+    }
+  };
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    REPORTS: r2,
+    AUDIT_QUEUE: {
+      async send(message) {
+        sent.push(message);
+      }
+    }
+  };
+  const resumes = [];
+  const runAudit = async (url, _env, options) => {
+    resumes.push(options.crawlResume);
+    assert.ok(options.crawlStopAt > 0, "every run has a time budget");
+    if (resumes.length < 3) return { checkpoint: { pages: [{ url }], head: resumes.length, queue: [url] } };
+    return { ...structuredClone(REPORT), warnings: [] };
+  };
+  const checkpointKey = `audit-checkpoints/${jobId}.json`;
+  for (let run = 0; run < 3; run += 1) {
+    await processAuditJob(env, jobId, { runAudit, privateAddressResolver: async () => false });
+    const [job] = db.rows("SELECT status FROM audit_jobs WHERE id = ?", jobId);
+    assert.equal(job.status, run < 2 ? "queued" : "completed");
+    if (run === 0) {
+      const saved = JSON.parse(objects.get(checkpointKey));
+      assert.ok(saved.inputs?.searchData, "Search Console, backlink and keyword data are kept for the next run");
+      saved.inputs.searchData.warnings = ["reused"];
+      objects.set(checkpointKey, JSON.stringify(saved));
+    }
+  }
+  assert.equal(resumes[0], null);
+  assert.equal(resumes[1].head, 1);
+  assert.equal(resumes[2].head, 2);
+  assert.equal(sent.length, 2, "each unfinished run puts the audit straight back in the queue");
+  assert.equal(objects.has(checkpointKey), false, "the checkpoint is removed once the report is saved");
+  assert.match(
+    [...objects.values()].join("\n"),
+    /reused/,
+    "the last run used the data gathered by the first, not a second paid lookup"
+  );
+});

@@ -181,6 +181,14 @@ function sites() {
       description: BASE_DESCRIPTION,
       body: redirectLinkBody
     }),
+    "/broken-images": pageHtml({
+      origin,
+      path: "/broken-images",
+      title: BASE_TITLE,
+      description: BASE_DESCRIPTION
+    })
+      .replaceAll(`${origin}/og-image.svg`, `${origin}/missing-share.png`)
+      .replace('href="/apple-icon.svg"', 'href="/about"'),
     "/short-page": pageHtml({
       origin,
       path: "/short-page",
@@ -661,6 +669,29 @@ const FIXTURES = [
       { describe: "GEO readiness flags the short content", title: /^Make core answer content crawlable$/ }
     ],
     allowedAddresses: (origin) => [`${origin}/short-page`, `${origin}/sitemap.xml`],
+    knownBug: null
+  },
+  {
+    name: "declared-images-that-do-not-load",
+    site: "well-formed",
+    path: "/broken-images",
+    faults: [
+      {
+        describe: "og:image and twitter:image point at a file that returns 404 (#132)",
+        title: /^Social share image is not loadable on/
+      },
+      {
+        describe: "the declared apple-touch-icon is an HTML page, not an image (b92e57f)",
+        title: /^Apple touch icon is not loadable on/
+      }
+    ],
+    nonFaults: [/^Apple touch icon missing on/],
+    allowedAddresses: (origin) => [
+      `${origin}/broken-images`,
+      `${origin}/sitemap.xml`,
+      `${origin}/og-image.png`,
+      `${origin}/apple-touch-icon.png`
+    ],
     knownBug: null
   },
   {

@@ -293,9 +293,13 @@ export async function pollAuditJob(jobId, setMessage, { signal, wait = delay } =
 }
 
 export function auditProgressMessage(job = {}) {
-  if (job.status === "queued") return "Audit queued. Waiting to start…";
   const done = Number(job.pagesDone || 0);
   const total = Number(job.maxPages || 0);
+  if (job.status === "queued") {
+    return done > 0 && total > 0
+      ? `Checked ${Math.min(done, total)} of up to ${total} pages. Continuing where it left off…`
+      : "Audit queued. Waiting to start…";
+  }
   if (done > 0 && total > 0) {
     return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser…`;
   }

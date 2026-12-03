@@ -116,7 +116,7 @@ export function createAuditEngine({
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, DNS_CACHE_TTL_MS) : null;
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
-    const startedAt = clock.now();
+    const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
     const origin = new URL(startUrl).origin;
     const maxPages = clampPageLimit(options.maxPages || 10);
@@ -160,23 +160,35 @@ export function createAuditEngine({
         }),
       () => null
     );
-    const competitorsPending = auditCompetitorUrls(startUrl, options, tabs);
+    const resume = options.crawlResume || null;
+    const stopAt = Number(options.crawlStopAt || 0);
+    const competitorsPending = resume?.competitors
+      ? Promise.resolve(resume.competitors)
+      : auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
     const checkUrl = memoized(fetchResourceResult);
-    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, checkUrl);
-    const inventoryPending = Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
-      buildCrawlInventory(startUrl, {
-        robots,
-        sitemap,
-        pages: crawlPending.then((crawl) => crawl.pages),
-        maxUrls: options.crawlInventoryMaxUrls,
-        maxSitemaps: options.crawlInventoryMaxSitemaps,
-        allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
-        fetcher: fetchImpl,
-        privateAddressResolver: privateDnsGuard,
-        includeUrls: true
-      })
-    );
+    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, {
+      resume,
+      stopAt,
+      checkUrl
+    });
+    const startInventory = () =>
+      Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
+        buildCrawlInventory(startUrl, {
+          robots,
+          sitemap,
+          pages: crawlPending.then((crawl) => crawl.pages),
+          maxUrls: options.crawlInventoryMaxUrls,
+          maxSitemaps: options.crawlInventoryMaxSitemaps,
+          allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
+          fetcher: fetchImpl,
+          privateAddressResolver: privateDnsGuard,
+          includeUrls: true
+        })
+      );
+    const inventoryPending = stopAt
+      ? crawlPending.then((crawl) => (crawl.checkpoint ? null : startInventory()))
+      : startInventory();
     inventoryPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
       browserPending?.then((browser) => browser.close()).catch(() => {})
@@ -184,7 +196,13 @@ export function createAuditEngine({
     let pages;
     let validated;
     try {
-      ({ pages, validated } = await crawlPending);
+      const crawl = await crawlPending;
+      if (crawl.checkpoint) {
+        const competitors = await competitorsPending;
+        await browserReleased;
+        return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
+      }
+      ({ pages, validated } = crawl);
     } catch (error) {
       await browserReleased;
       throw error;
@@ -440,21 +458,29 @@ export function createAuditEngine({
     };
   }
 
-  async function crawlSite(startUrl, origin, maxPages, tabs, extractionRules = [], onProgress = null, checkUrl) {
-    let crawlOrigin = origin;
+  async function crawlSite(
+    startUrl,
+    origin,
+    maxPages,
+    tabs,
+    extractionRules = [],
+    onProgress = null,
+    { resume = null, stopAt = 0, checkUrl } = {}
+  ) {
+    let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
-    const pages = [];
-    const queue = [startUrl];
-    const queued = new Set([crawlKey(startUrl)]);
-    const visited = new Set();
+    const pages = resume?.pages || [];
+    const queue = resume?.queue || [startUrl];
+    const queued = new Set(queue.map(crawlKey));
+    const visited = new Set(resume?.visited || []);
     const loading = new Map();
     const speculative = new Set();
     const linkLists = [];
     const lookahead = tabs.size * 2;
     let inFlight = 0;
     let finished = false;
-    let resourceValidationBudget = maxPages > 50 ? 10 : maxPages;
-    const validateEarly = resourceValidationBudget >= maxPages;
+    let resourceValidationBudget = resume ? Number(resume.validationBudget || 0) : maxPages > 50 ? 10 : maxPages;
+    const validateEarly = resourceValidationBudget >= maxPages - pages.length;
     const validations = [];
     const validationFor = memoized((page) => {
       prefetchDeclaredImages(page, checkUrl);
@@ -465,7 +491,8 @@ export function createAuditEngine({
       });
     });
     const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
-    let head = 0;
+    let head = Number(resume?.head || 0);
+    const pagesAtStart = pages.length;
 
     const load = (url) => {
       inFlight += 1;
@@ -513,6 +540,20 @@ export function createAuditEngine({
 
     try {
       while (head < queue.length && pages.length < maxPages) {
+        if (stopAt && pages.length > pagesAtStart && clock.now() >= stopAt) {
+          await Promise.all(validations);
+          return {
+            pages,
+            checkpoint: {
+              pages,
+              queue,
+              head,
+              visited: [...visited],
+              crawlOrigin,
+              validationBudget: Math.max(0, resourceValidationBudget)
+            }
+          };
+        }
         const nextUrl = withoutHash(queue[head]);
         const nextKey = crawlKey(nextUrl);
         head += 1;
@@ -565,7 +606,7 @@ export function createAuditEngine({
       finished = true;
     }
 
-    return { pages, validated: Promise.all(validations) };
+    return { pages, validated: Promise.all(validations), checkpoint: null };
   }
 
   async function inspectPage(url, tabs, extractionRules = [], { wanted = () => true, onLinks = null } = {}) {
@@ -1609,7 +1650,7 @@ async function abortInterceptedRequest(target) {
   if (typeof target?.abort === "function") await target.abort();
 }
 
-function extractStaticFacts(html, url, fetchResult = {}) {
+export function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
   const staticMarkup = stripRawTextBlocks(html, ["script", "style"]);
