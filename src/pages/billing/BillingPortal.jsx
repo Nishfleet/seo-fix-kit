@@ -23,6 +23,38 @@ function paymentTypeLabel(type = "") {
   return text ? text[0].toUpperCase() + text.slice(1) : "Payment";
 }
 
+function ManageBillingButton() {
+  const open = useMutation({
+    mutationFn: async () => {
+      const { response, payload } = await apiRequest("/api/billing/portal", {
+        method: "POST",
+        credentials: "include",
+        headers: { accept: "application/json" },
+        body: {}
+      });
+      if (!response.ok || !payload.url)
+        throw new Error(apiErrorMessage(payload, "The billing page didn’t open. Try again.", ["error"]));
+      window.location.href = payload.url;
+    }
+  });
+  return (
+    <div>
+      <button
+        className="app-button-secondary"
+        disabled={open.isPending || open.isSuccess}
+        onClick={() => open.mutate()}
+        type="button"
+      >
+        {open.isPending || open.isSuccess ? "Opening billing…" : "Manage billing"}
+      </button>
+      <p className="app-footnote">
+        Cancel or change your plan, update your card and download invoices on the secure Dodo Payments page.
+      </p>
+      {open.isError && <StatusMessage tone="error">{open.error.message}</StatusMessage>}
+    </div>
+  );
+}
+
 function DeleteAccountCard({ ownerEmail, onDeleted }) {
   const [confirmEmail, setConfirmEmail] = useState("");
   const remove = useMutation({ mutationFn: deleteOwnAccount, onSuccess: onDeleted });
@@ -139,11 +171,20 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
   }
 
   const monitoringActive = monitoring.status === "active";
+  const planName = agencyActive ? "Agency" : monitoringActive ? "Pro" : billing?.teaser ? "No plan" : "Free beta";
+  const renewsAt = (billing?.subscriptions || [])[0]?.currentPeriodEnd || "";
+  const planText = agencyActive
+    ? "Agency Workspace is on. Every report is unlocked, with client links and white-label reports."
+    : monitoringActive
+      ? `Pro is on. Every report is unlocked and your verified sites are rerun every week.${renewsAt ? ` Renews ${formatDate(renewsAt)}.` : ""}`
+      : billing?.teaser
+        ? "You can run audits and see what they find. Get Pro to unlock every report, or buy a Fix Pack for one report."
+        : "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack.";
   return (
     <div className="app-page">
       <PageHeader
-        title="Billing"
-        description="Your plan, Fix Packs and payments. Dodo Payments handles checkout as the merchant of record."
+        title="Account and billing"
+        description="Your plan, Fix Packs, payments and account. Dodo Payments handles checkout as the merchant of record."
       />
 
       {billingQuery.isError && (
@@ -162,14 +203,13 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
           <section className="app-card" aria-labelledby="plan-title">
             <div className="app-card-head">
               <h2 id="plan-title">Your plan</h2>
-              <Badge tone={monitoringActive ? "good" : "info"}>{monitoringActive ? "Pro" : "Free beta"}</Badge>
+              <Badge tone={monitoringActive || agencyActive ? "good" : "info"}>{planName}</Badge>
             </div>
             <p className="app-card-text">
-              {monitoringActive
-                ? "Pro is on. Your verified sites are rerun every week."
-                : "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack."}
+              Signed in as <strong>{billing.owner?.email || ownerEmail}</strong>. {planText}
             </p>
-            {monitoring.checkoutReady && !monitoringActive && (
+            {billing.manageBilling && <ManageBillingButton />}
+            {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
               <div>
                 <button
                   className="app-button"
