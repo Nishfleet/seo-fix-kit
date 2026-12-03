@@ -76,10 +76,12 @@ const RESOURCE_LIMITS = {
   largeImageBytes: 500_000,
   slowRenderMs: 4000
 };
-const RENDER_TABS = 6;
+const RENDER_TABS = 16;
 const MAX_RENDER_TABS = 8;
 const DNS_CACHE_TTL_MS = 10_000;
-const NETWORK_IDLE_WAIT_MS = 5000;
+const NETWORK_IDLE_WAIT_MS = 10_000;
+const NETWORK_BUSY_REQUESTS = 2;
+const NETWORK_QUIET_MS = 500;
 const DOM_QUIET_MS = 150;
 const DOM_QUIET_MAX_MS = 1500;
 const PERFORMANCE_LIMITS = {
@@ -137,32 +139,64 @@ export function createAuditEngine({
     const notFoundProbeUrl = `${origin}/seo-fix-kit-missing-page-${startedAt.toString(36)}`;
     const notFoundProbePending = isAppOrigin ? Promise.resolve(null) : fetchText(notFoundProbeUrl);
 
+    const skipSiteProbes = options.skipSiteProbes || isAppOrigin;
+    const variantProbesPending = skipSiteProbes
+      ? null
+      : Promise.all(hostVariantProbes(startUrl).map((variant) => fetchText(variant.url)));
+
     let tabs = shared.tabs;
-    let browser = null;
+    let browserPending = null;
     if (!tabs) {
-      browser = await launchAuditBrowser();
-      tabs = createTabPool(browser, RENDER_TABS);
+      browserPending = launchAuditBrowser();
+      browserPending.catch(() => {});
+      tabs = createTabPool(browserPending, RENDER_TABS);
     }
 
-    const pageSpeedPending = startPageSpeedInsights(startUrl, {
-      pageSpeed: options.pageSpeed,
-      pageSpeedApiKey: pagespeedApiKey,
-      pageSpeedFetcher: options.pageSpeedFetcher,
-      disabled: pagespeedDisabled
-    });
+    const pageSpeedPending = Promise.resolve(browserPending).then(
+      () =>
+        startPageSpeedInsights(startUrl, {
+          pageSpeed: options.pageSpeed,
+          pageSpeedApiKey: pagespeedApiKey,
+          pageSpeedFetcher: options.pageSpeedFetcher,
+          disabled: pagespeedDisabled
+        }),
+      () => null
+    );
     const resume = options.crawlResume || null;
+    const stopAt = Number(options.crawlStopAt || 0);
     const competitorsPending = resume?.competitors
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
+    const checkUrl = memoized(fetchResourceResult);
     const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, {
       resume,
-      stopAt: Number(options.crawlStopAt || 0)
+      stopAt,
+      checkUrl
     });
+    const startInventory = () =>
+      Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
+        buildCrawlInventory(startUrl, {
+          robots,
+          sitemap,
+          pages: crawlPending.then((crawl) => crawl.pages),
+          maxUrls: options.crawlInventoryMaxUrls,
+          maxSitemaps: options.crawlInventoryMaxSitemaps,
+          allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
+          fetcher: fetchImpl,
+          privateAddressResolver: privateDnsGuard,
+          includeUrls: true
+        })
+      );
+    const inventoryPending = stopAt
+      ? crawlPending.then((crawl) => (crawl.checkpoint ? null : startInventory()))
+      : startInventory();
+    inventoryPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
-      browser ? browser.close().catch(() => {}) : undefined
+      browserPending?.then((browser) => browser.close()).catch(() => {})
     );
     let pages;
+    let validated;
     try {
       const crawl = await crawlPending;
       if (crawl.checkpoint) {
@@ -170,7 +204,7 @@ export function createAuditEngine({
         await browserReleased;
         return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
       }
-      pages = crawl.pages;
+      ({ pages, validated } = crawl);
     } catch (error) {
       await browserReleased;
       throw error;
@@ -194,16 +228,23 @@ export function createAuditEngine({
       page.inlinks = linkScores[position].inlinks;
     });
 
-    const performance = await collectPerformanceInsights(pages[0], pageSpeedPending);
-
-    const pagePerformance = await collectTopPagePerformance(startUrl, pages, {
-      pageSpeed: options.pageSpeed,
-      pageSpeedApiKey: pagespeedApiKey,
-      pageSpeedFetcher: options.pageSpeedFetcher,
-      disabled: pagespeedDisabled
-    });
-
-    const declaredImages = await checkDeclaredImages(pages);
+    const crawlInventory = await inventoryPending;
+    const sitemapUrls = (crawlInventory.urls || []).map((item) => item.url);
+    const siteProbesPending = skipSiteProbes
+      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null })
+      : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
+    siteProbesPending.catch(() => {});
+    const [performance, pagePerformance, declaredImages] = await Promise.all([
+      collectPerformanceInsights(pages[0], pageSpeedPending),
+      collectTopPagePerformance(startUrl, pages, {
+        pageSpeed: options.pageSpeed,
+        pageSpeedApiKey: pagespeedApiKey,
+        pageSpeedFetcher: options.pageSpeedFetcher,
+        disabled: pagespeedDisabled
+      }),
+      checkDeclaredImages(pages, checkUrl),
+      validated
+    ]);
     let findings = buildFindings({
       pages,
       startUrl,
@@ -253,18 +294,7 @@ export function createAuditEngine({
     if (customExtraction) report.customExtraction = customExtraction;
     for (const page of pages) delete page.extraction;
 
-    const [crawlInventory, backlinkAudit, localSeoAudit] = await Promise.all([
-      buildCrawlInventory(startUrl, {
-        robots,
-        sitemap,
-        pages,
-        maxUrls: options.crawlInventoryMaxUrls,
-        maxSitemaps: options.crawlInventoryMaxSitemaps,
-        allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
-        fetcher: fetchImpl,
-        privateAddressResolver: privateDnsGuard,
-        includeUrls: true
-      }),
+    const [backlinkAudit, localSeoAudit] = await Promise.all([
       buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
         allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
         source: options.backlinkSource,
@@ -278,7 +308,6 @@ export function createAuditEngine({
       })
     ]);
     report.crawlInventory = crawlInventory;
-    const sitemapUrls = (report.crawlInventory.urls || []).map((item) => item.url);
     const adopt = (key, result) => {
       if (result.status !== "ready") return false;
       report[key] = result;
@@ -288,10 +317,7 @@ export function createAuditEngine({
     };
     delete report.crawlInventory.urls;
 
-    const siteProbes =
-      options.skipSiteProbes || origin === (options.appOrigin || appOrigin)
-        ? { sitemapProbes: [], hostVariants: [], aiReach: null }
-        : await probeSite(startUrl, pages, sitemapUrls, robots);
+    const siteProbes = await siteProbesPending;
     if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
@@ -441,122 +467,170 @@ export function createAuditEngine({
     tabs,
     extractionRules = [],
     onProgress = null,
-    { resume = null, stopAt = 0 } = {}
+    { resume = null, stopAt = 0, checkUrl } = {}
   ) {
     let crawlOrigin = resume?.crawlOrigin || origin;
+    let startOrigin = origin;
     const pages = resume?.pages || [];
     const queue = resume?.queue || [startUrl];
     const queued = new Set(queue.map(crawlKey));
     const visited = new Set(resume?.visited || []);
     const loading = new Map();
+    const speculative = new Set();
+    const linkLists = [];
     const lookahead = tabs.size * 2;
+    let inFlight = 0;
+    let finished = false;
     let resourceValidationBudget = resume ? Number(resume.validationBudget || 0) : maxPages > 50 ? 10 : maxPages;
+    const validateEarly = resourceValidationBudget >= maxPages - pages.length;
     const validations = [];
+    const validationFor = memoized((page) => {
+      prefetchDeclaredImages(page, checkUrl);
+      return validatePageResources(page.rendered, checkUrl).then((resources) => {
+        page.linkChecks = resources.links;
+        page.imageChecks = resources.images;
+        page.canonicalCheck = resources.canonical;
+      });
+    });
+    const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
     let head = Number(resume?.head || 0);
     const pagesAtStart = pages.length;
 
     const load = (url) => {
-      const pending = inspectPage(url, tabs, extractionRules);
-      pending.catch(() => {});
-      loading.set(crawlKey(url), pending);
+      inFlight += 1;
+      const pending = inspectPage(url, tabs, extractionRules, {
+        wanted: () => !finished,
+        onLinks: (links, finalUrl) => {
+          if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
+          linkLists.push(links);
+          loadAhead();
+        }
+      });
+      const key = crawlKey(url);
+      loading.set(key, { url, pending });
+      if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
+      pending
+        .then((page) => {
+          if (page?.isHtml) linkLists.push(page.rendered.internalLinks || []);
+        })
+        .catch(() => {})
+        .finally(() => {
+          inFlight -= 1;
+          loadAhead();
+        });
       return pending;
     };
     const loadAhead = () => {
-      for (let index = head; index < queue.length && loading.size < lookahead; index += 1) {
+      if (finished) return;
+      for (let index = head; index < queue.length && inFlight < lookahead; index += 1) {
         const url = withoutHash(queue[index]);
         const key = crawlKey(url);
         if (!visited.has(key) && !loading.has(key)) load(url);
       }
-    };
-
-    while (head < queue.length && pages.length < maxPages) {
-      if (stopAt && pages.length > pagesAtStart && clock.now() >= stopAt) {
-        await Promise.all(validations);
-        return {
-          pages,
-          checkpoint: {
-            pages,
-            queue,
-            head,
-            visited: [...visited],
-            crawlOrigin,
-            validationBudget: Math.max(0, resourceValidationBudget)
-          }
-        };
-      }
-      const nextUrl = withoutHash(queue[head]);
-      const nextKey = crawlKey(nextUrl);
-      head += 1;
-      if (visited.has(nextKey)) continue;
-      visited.add(nextKey);
-
-      const pending = loading.get(nextKey) || load(nextUrl);
-      loading.delete(nextKey);
-      loadAhead();
-      let page;
-      try {
-        page = await pending;
-      } catch (error) {
-        if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
-        console.warn("Audit skipped a page that failed to load", nextUrl, error?.message);
-        continue;
-      }
-      if (!page?.isHtml) continue;
-      pages.push(page);
-      try {
-        onProgress?.(pages.length, maxPages);
-      } catch (error) {
-        console.error("Audit progress callback failed", error);
-      }
-      if (resourceValidationBudget-- > 0) {
-        const validation = validatePageResources(page.rendered).then((resources) => {
-          page.linkChecks = resources.links;
-          page.imageChecks = resources.images;
-          page.canonicalCheck = resources.canonical;
-        });
-        validation.catch(() => {});
-        validations.push(validation);
-      }
-      if (pages.length === 1 && page.rendered?.finalUrl) {
-        crawlOrigin = new URL(page.rendered.finalUrl).origin;
-      }
-
-      for (const link of page.rendered.internalLinks) {
-        const href = withoutHash(link.href);
-        const hrefKey = crawlKey(href);
-        if (!href.startsWith(crawlOrigin)) continue;
-        if (
-          isLikelyHtmlUrl(href) &&
-          !visited.has(hrefKey) &&
-          !queued.has(hrefKey) &&
-          queue.length - head + pages.length < maxPages
-        ) {
-          queue.push(href);
-          queued.add(hrefKey);
+      for (const links of linkLists) {
+        for (const link of links) {
+          if (inFlight >= lookahead || visited.size + queue.length - head + speculative.size >= maxPages) return;
+          const href = withoutHash(link.href);
+          if (!href.startsWith(pages.length ? crawlOrigin : startOrigin) || !isLikelyHtmlUrl(href)) continue;
+          const key = crawlKey(href);
+          if (visited.has(key) || loading.has(key)) continue;
+          speculative.add(key);
+          load(href);
         }
       }
-      loadAhead();
+    };
+
+    try {
+      while (head < queue.length && pages.length < maxPages) {
+        if (stopAt && pages.length > pagesAtStart && clock.now() >= stopAt) {
+          await Promise.all(validations);
+          return {
+            pages,
+            checkpoint: {
+              pages,
+              queue,
+              head,
+              visited: [...visited],
+              crawlOrigin,
+              validationBudget: Math.max(0, resourceValidationBudget)
+            }
+          };
+        }
+        const nextUrl = withoutHash(queue[head]);
+        const nextKey = crawlKey(nextUrl);
+        head += 1;
+        if (visited.has(nextKey)) continue;
+        visited.add(nextKey);
+
+        const loaded = loading.get(nextKey);
+        const pending = loaded?.url === nextUrl ? loaded.pending : load(nextUrl);
+        loading.delete(nextKey);
+        loadAhead();
+        let page;
+        try {
+          page = await pending;
+        } catch (error) {
+          if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
+          console.warn("Audit skipped a page that failed to load", nextUrl, error?.message);
+          continue;
+        }
+        if (!page?.isHtml) continue;
+        pages.push(page);
+        try {
+          onProgress?.(pages.length, maxPages);
+        } catch (error) {
+          console.error("Audit progress callback failed", error);
+        }
+        if (resourceValidationBudget-- > 0) validations.push(validationFor(page));
+        if (pages.length === 1 && page.rendered?.finalUrl) {
+          crawlOrigin = new URL(page.rendered.finalUrl).origin;
+        }
+
+        for (const link of page.rendered.internalLinks) {
+          const href = withoutHash(link.href);
+          const hrefKey = crawlKey(href);
+          if (!href.startsWith(crawlOrigin)) continue;
+          if (
+            isLikelyHtmlUrl(href) &&
+            !visited.has(hrefKey) &&
+            !queued.has(hrefKey) &&
+            queue.length - head + pages.length < maxPages
+          ) {
+            queue.push(href);
+            queued.add(hrefKey);
+            const loaded = speculative.delete(hrefKey) && loading.get(hrefKey);
+            if (loaded && validateEarly) validateWhenLoaded(loaded.pending);
+          }
+        }
+        loadAhead();
+      }
+    } finally {
+      finished = true;
     }
 
-    await Promise.all(validations);
-    return { pages, checkpoint: null };
+    return { pages, validated: Promise.all(validations), checkpoint: null };
   }
 
-  async function inspectPage(url, tabs, extractionRules = []) {
+  async function inspectPage(url, tabs, extractionRules = [], { wanted = () => true, onLinks = null } = {}) {
+    const renderAt = (target) =>
+      tabs.run(async (browser) => {
+        if (!wanted()) throw new Error("The crawl no longer needs this page.");
+        if (freshDnsGuard && (await freshDnsGuard(new URL(target).hostname))) return null;
+        return extractRenderedFacts(browser, target, { urlGuard, privateDnsGuard, clock, extractionRules });
+      });
+    const early = urlGuard(url).ok && isLikelyHtmlUrl(url) ? renderAt(url) : null;
+    early?.catch(() => {});
     const staticFetch = await fetchText(url);
     const isHtml = isHtmlResponse(staticFetch, url);
     const finalUrl = staticFetch.url || url;
     const finalUrlCheck = urlGuard(finalUrl);
-    const renderPrivateDnsBlocked =
-      finalUrlCheck.ok && freshDnsGuard ? await freshDnsGuard(new URL(finalUrl).hostname) : false;
-    const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
     const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
-    const rendered =
-      isHtml && safeToRender
-        ? await tabs.run((browser) =>
-            extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock, extractionRules })
-          )
-        : staticFacts;
+    if (isHtml) onLinks?.(staticFacts.internalLinks || [], finalUrl);
+    const renderPending = isHtml && finalUrlCheck.ok ? (finalUrl === url && early) || renderAt(finalUrl) : null;
+    const renderedFacts = renderPending ? await renderPending : null;
+    const renderPrivateDnsBlocked = Boolean(renderPending) && !renderedFacts;
+    const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
+    const rendered = renderedFacts || staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
@@ -594,13 +668,13 @@ export function createAuditEngine({
     };
   }
 
-  async function probeSite(startUrl, pages, sitemapUrls = [], robots = null) {
+  async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending) {
     const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
     const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, SITEMAP_PROBE_LIMIT);
     const variants = hostVariantProbes(startUrl);
     const [sitemapResults, variantResults, aiReach] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
-      Promise.all(variants.map((variant) => fetchText(variant.url))),
+      variantResultsPending,
       probeAiReach(startUrl, pages, sitemapUrls, robots)
     ]);
     const factsFor = (result, url) =>
@@ -713,7 +787,8 @@ export function createAuditEngine({
 
   async function collectPerformanceInsights(homePage, pageSpeedPending) {
     const fallback = buildRenderedPerformanceSummary(homePage);
-    if (!pageSpeedPending) {
+    const pageSpeed = await pageSpeedPending;
+    if (!pageSpeed) {
       return {
         status: "skipped",
         source: "rendered-lab",
@@ -723,7 +798,7 @@ export function createAuditEngine({
     }
 
     try {
-      const { raw, error } = await pageSpeedPending;
+      const { raw, error } = pageSpeed;
       if (error) throw error;
       return {
         ...fallback,
@@ -786,7 +861,7 @@ export function createAuditEngine({
     return response.json();
   }
 
-  async function validatePageResources(rendered = {}) {
+  async function validatePageResources(rendered = {}, checkUrl = fetchResourceResult) {
     const pageUrl = rendered.finalUrl || "";
     const pageOrigin = pageUrl ? new URL(pageUrl).origin : "";
     const links = uniqueResources(rendered.links || [], "href")
@@ -811,6 +886,7 @@ export function createAuditEngine({
     const canonicalKind =
       canonicalOrigin && pageOrigin && isSameSiteOrigin(canonicalOrigin, pageOrigin) ? "internal" : "canonical";
 
+    const checkResource = async (resource) => withResult(resource, await checkUrl(resource.url));
     const [linkChecks, imageChecks, canonicalCheck] = await Promise.all([
       Promise.all(links.map(checkResource)),
       Promise.all(images.map(checkResource)),
@@ -826,10 +902,6 @@ export function createAuditEngine({
     };
   }
 
-  async function checkResource(resource) {
-    return withResult(resource, await fetchResourceResult(resource.url));
-  }
-
   function withResult(resource, result) {
     return {
       ...resource,
@@ -843,20 +915,18 @@ export function createAuditEngine({
     return checked.status === 403 || checked.status === 405 ? fetchResource(url, "GET") : checked;
   }
 
-  async function checkDeclaredImages(pages) {
+  function prefetchDeclaredImages({ url, rendered }, checkUrl) {
+    for (const image of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
+      if (image) checkUrl(image);
+    }
+    if (!rendered.appleTouchIcon && safeOrigin(url)) checkUrl(`${safeOrigin(url)}/apple-touch-icon.png`);
+  }
+
+  async function checkDeclaredImages(pages, fetchOnce) {
     const results = [];
     const seen = new Set();
     const probedOrigins = new Set();
-    const fetched = new Map();
-    const fetchOnce = (url) => {
-      if (!fetched.has(url)) fetched.set(url, fetchResourceResult(url));
-      return fetched.get(url);
-    };
-    for (const { rendered } of pages) {
-      for (const url of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
-        if (url) fetchOnce(url);
-      }
-    }
+    for (const page of pages) prefetchDeclaredImages(page, fetchOnce);
 
     const checkCandidate = async (page, candidate) => {
       if (!candidate.url || seen.has(candidate.url)) return null;
@@ -1047,6 +1117,14 @@ function localAuditUrlStatus(value) {
   return publicAuditUrlStatus(value);
 }
 
+function memoized(compute) {
+  const results = new Map();
+  return (key) => {
+    if (!results.has(key)) results.set(key, compute(key));
+    return results.get(key);
+  };
+}
+
 function createTabPool(browser, size) {
   let active = 0;
   const waiting = [];
@@ -1056,7 +1134,7 @@ function createTabPool(browser, size) {
       if (active < size) active += 1;
       else await new Promise((resolve) => waiting.push(resolve));
       try {
-        return await task(browser);
+        return await task(await browser);
       } finally {
         const next = waiting.shift();
         if (next) next();
@@ -1090,9 +1168,10 @@ async function extractRenderedFacts(browser, url, options = {}) {
   const started = clock.now();
 
   try {
+    const network = trackRequests(page);
     await installRenderRequestGuard(page, options);
 
-    // upstream: https://pptr.dev/api/puppeteer.page.goto — networkidle0 waits for zero in-flight requests, so a page with analytics beacons, polling or websockets never settles.
+    // upstream: https://chromedevtools.github.io/devtools-protocol/tot/Page/#event-lifecycleEvent — networkAlmostIdle is at most 2 requests in flight for 500ms; beacons, polling and chat widgets keep a request or two open, so waiting for zero would hold every such page to the ceiling.
     const navigationTimeoutMs = Number(options.navigationTimeoutMs) > 0 ? Number(options.navigationTimeoutMs) : 25_000;
     let loadSettled = true;
     let response;
@@ -1101,7 +1180,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         waitUntil: "load",
         timeout: navigationTimeoutMs
       });
-      loadSettled = await waitForNetworkIdle(page, NETWORK_IDLE_WAIT_MS);
+      loadSettled = await waitForNetworkAlmostIdle(page, network, NETWORK_IDLE_WAIT_MS);
     } catch (navigationError) {
       if (!/timeout/i.test(String(navigationError?.message || ""))) throw navigationError;
       loadSettled = false;
@@ -1480,14 +1559,52 @@ async function extractRenderedFacts(browser, url, options = {}) {
   }
 }
 
-async function waitForNetworkIdle(page, timeoutMs) {
-  if (typeof page.waitForNetworkIdle !== "function") return true;
-  try {
-    await page.waitForNetworkIdle({ idleTime: 500, timeout: timeoutMs });
-    return true;
-  } catch {
-    return false;
+function trackRequests(page) {
+  if (typeof page.on !== "function") return null;
+  const inFlight = new Set();
+  const listeners = new Set();
+  const changed = () => listeners.forEach((listener) => listener());
+  page.on("request", (request) => {
+    inFlight.add(request);
+    changed();
+  });
+  for (const event of ["requestfinished", "requestfailed"]) {
+    page.on(event, (request) => {
+      inFlight.delete(request);
+      changed();
+    });
   }
+  return { inFlight, listeners };
+}
+
+async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
+  if (!network) {
+    if (typeof page.waitForNetworkIdle !== "function") return true;
+    return page.waitForNetworkIdle({ idleTime: NETWORK_QUIET_MS, timeout: timeoutMs }).then(
+      () => true,
+      () => false
+    );
+  }
+  return new Promise((resolve) => {
+    let quiet = null;
+    const finish = (settled) => {
+      clearTimeout(quiet);
+      clearTimeout(ceiling);
+      network.listeners.delete(check);
+      resolve(settled);
+    };
+    const check = () => {
+      if (network.inFlight.size > NETWORK_BUSY_REQUESTS) {
+        clearTimeout(quiet);
+        quiet = null;
+      } else if (!quiet) {
+        quiet = setTimeout(() => finish(true), NETWORK_QUIET_MS);
+      }
+    };
+    const ceiling = setTimeout(() => finish(false), timeoutMs);
+    network.listeners.add(check);
+    check();
+  });
 }
 
 async function waitForDomQuiet(page) {
@@ -1931,13 +2048,16 @@ function buildFindings({
       });
     }
 
-    if (rendered.loadSettled !== false && rendered.loadDurationMs > RESOURCE_LIMITS.slowRenderMs) {
+    const neverSettled = rendered.loadSettled === false;
+    if (neverSettled || rendered.loadDurationMs > RESOURCE_LIMITS.slowRenderMs) {
       add({
         type: "issue",
         severity: "warning",
         title: `Slow rendered load on ${label}`,
         why: "Visitors wait longer before they can use the page, and some leave.",
-        evidence: `Rendered audit reached network idle in ${rendered.loadDurationMs}ms.`,
+        evidence: neverSettled
+          ? `The page was still making more than ${NETWORK_BUSY_REQUESTS} requests at once ${NETWORK_IDLE_WAIT_MS / 1000}s after it loaded.`
+          : `Rendered audit reached network almost-idle in ${rendered.loadDurationMs}ms.`,
         fix: "Defer render-blocking scripts the first view doesn't need, compress large files, then rerun the audit to compare load time.",
         source: DOCS.coreWebVitals,
         confidence: "needs-review"
@@ -2617,7 +2737,7 @@ function buildRepairBrief({
     lines.push(`- Broken rendered links: ${pages[0].linkChecks?.filter(isBrokenResource).length ?? 0}`);
     lines.push(`- Broken rendered images: ${pages[0].imageChecks?.filter(isBrokenResource).length ?? 0}`);
     lines.push(
-      `- Rendered load time: ${facts.loadDurationMs ?? "unknown"}ms${facts.loadSettled === false ? " (network idle never reached; snapshot taken after the audit's fallback wait)" : ""}`
+      `- Rendered load time: ${facts.loadDurationMs ?? "unknown"}ms${facts.loadSettled === false ? " (network never went almost idle; snapshot taken at the audit's 10s ceiling)" : ""}`
     );
     lines.push(`- Rendered schema types: ${facts.schemaTypes?.join(", ") || "none"}`);
     lines.push("");
