@@ -76,7 +76,7 @@ const RESOURCE_LIMITS = {
   largeImageBytes: 500_000,
   slowRenderMs: 4000
 };
-const RENDER_TABS = 6;
+const RENDER_TABS = 16;
 const MAX_RENDER_TABS = 8;
 const DNS_CACHE_TTL_MS = 10_000;
 const NETWORK_IDLE_WAIT_MS = 5000;
@@ -137,28 +137,54 @@ export function createAuditEngine({
     const notFoundProbeUrl = `${origin}/seo-fix-kit-missing-page-${startedAt.toString(36)}`;
     const notFoundProbePending = isAppOrigin ? Promise.resolve(null) : fetchText(notFoundProbeUrl);
 
+    const skipSiteProbes = options.skipSiteProbes || isAppOrigin;
+    const variantProbesPending = skipSiteProbes
+      ? null
+      : Promise.all(hostVariantProbes(startUrl).map((variant) => fetchText(variant.url)));
+
     let tabs = shared.tabs;
-    let browser = null;
+    let browserPending = null;
     if (!tabs) {
-      browser = await launchAuditBrowser();
-      tabs = createTabPool(browser, RENDER_TABS);
+      browserPending = launchAuditBrowser();
+      browserPending.catch(() => {});
+      tabs = createTabPool(browserPending, RENDER_TABS);
     }
 
-    const pageSpeedPending = startPageSpeedInsights(startUrl, {
-      pageSpeed: options.pageSpeed,
-      pageSpeedApiKey: pagespeedApiKey,
-      pageSpeedFetcher: options.pageSpeedFetcher,
-      disabled: pagespeedDisabled
-    });
+    const pageSpeedPending = Promise.resolve(browserPending).then(
+      () =>
+        startPageSpeedInsights(startUrl, {
+          pageSpeed: options.pageSpeed,
+          pageSpeedApiKey: pagespeedApiKey,
+          pageSpeedFetcher: options.pageSpeedFetcher,
+          disabled: pagespeedDisabled
+        }),
+      () => null
+    );
     const competitorsPending = auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
-    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress);
+    const checkUrl = memoized(fetchResourceResult);
+    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, checkUrl);
+    const inventoryPending = Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
+      buildCrawlInventory(startUrl, {
+        robots,
+        sitemap,
+        pages: crawlPending.then((crawl) => crawl.pages),
+        maxUrls: options.crawlInventoryMaxUrls,
+        maxSitemaps: options.crawlInventoryMaxSitemaps,
+        allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
+        fetcher: fetchImpl,
+        privateAddressResolver: privateDnsGuard,
+        includeUrls: true
+      })
+    );
+    inventoryPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
-      browser ? browser.close().catch(() => {}) : undefined
+      browserPending?.then((browser) => browser.close()).catch(() => {})
     );
     let pages;
+    let validated;
     try {
-      pages = await crawlPending;
+      ({ pages, validated } = await crawlPending);
     } catch (error) {
       await browserReleased;
       throw error;
@@ -182,16 +208,23 @@ export function createAuditEngine({
       page.inlinks = linkScores[position].inlinks;
     });
 
-    const performance = await collectPerformanceInsights(pages[0], pageSpeedPending);
-
-    const pagePerformance = await collectTopPagePerformance(startUrl, pages, {
-      pageSpeed: options.pageSpeed,
-      pageSpeedApiKey: pagespeedApiKey,
-      pageSpeedFetcher: options.pageSpeedFetcher,
-      disabled: pagespeedDisabled
-    });
-
-    const declaredImages = await checkDeclaredImages(pages);
+    const crawlInventory = await inventoryPending;
+    const sitemapUrls = (crawlInventory.urls || []).map((item) => item.url);
+    const siteProbesPending = skipSiteProbes
+      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null })
+      : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
+    siteProbesPending.catch(() => {});
+    const [performance, pagePerformance, declaredImages] = await Promise.all([
+      collectPerformanceInsights(pages[0], pageSpeedPending),
+      collectTopPagePerformance(startUrl, pages, {
+        pageSpeed: options.pageSpeed,
+        pageSpeedApiKey: pagespeedApiKey,
+        pageSpeedFetcher: options.pageSpeedFetcher,
+        disabled: pagespeedDisabled
+      }),
+      checkDeclaredImages(pages, checkUrl),
+      validated
+    ]);
     let findings = buildFindings({
       pages,
       startUrl,
@@ -241,18 +274,7 @@ export function createAuditEngine({
     if (customExtraction) report.customExtraction = customExtraction;
     for (const page of pages) delete page.extraction;
 
-    const [crawlInventory, backlinkAudit, localSeoAudit] = await Promise.all([
-      buildCrawlInventory(startUrl, {
-        robots,
-        sitemap,
-        pages,
-        maxUrls: options.crawlInventoryMaxUrls,
-        maxSitemaps: options.crawlInventoryMaxSitemaps,
-        allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
-        fetcher: fetchImpl,
-        privateAddressResolver: privateDnsGuard,
-        includeUrls: true
-      }),
+    const [backlinkAudit, localSeoAudit] = await Promise.all([
       buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
         allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
         source: options.backlinkSource,
@@ -266,7 +288,6 @@ export function createAuditEngine({
       })
     ]);
     report.crawlInventory = crawlInventory;
-    const sitemapUrls = (report.crawlInventory.urls || []).map((item) => item.url);
     const adopt = (key, result) => {
       if (result.status !== "ready") return false;
       report[key] = result;
@@ -276,10 +297,7 @@ export function createAuditEngine({
     };
     delete report.crawlInventory.urls;
 
-    const siteProbes =
-      options.skipSiteProbes || origin === (options.appOrigin || appOrigin)
-        ? { sitemapProbes: [], hostVariants: [], aiReach: null }
-        : await probeSite(startUrl, pages, sitemapUrls, robots);
+    const siteProbes = await siteProbesPending;
     if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
@@ -422,106 +440,154 @@ export function createAuditEngine({
     };
   }
 
-  async function crawlSite(startUrl, origin, maxPages, tabs, extractionRules = [], onProgress = null) {
+  async function crawlSite(startUrl, origin, maxPages, tabs, extractionRules = [], onProgress = null, checkUrl) {
     let crawlOrigin = origin;
+    let startOrigin = origin;
     const pages = [];
     const queue = [startUrl];
     const queued = new Set([crawlKey(startUrl)]);
     const visited = new Set();
     const loading = new Map();
+    const speculative = new Set();
+    const linkLists = [];
     const lookahead = tabs.size * 2;
+    let inFlight = 0;
+    let finished = false;
     let resourceValidationBudget = maxPages > 50 ? 10 : maxPages;
+    const validateEarly = resourceValidationBudget >= maxPages;
     const validations = [];
+    const validationFor = memoized((page) => {
+      prefetchDeclaredImages(page, checkUrl);
+      return validatePageResources(page.rendered, checkUrl).then((resources) => {
+        page.linkChecks = resources.links;
+        page.imageChecks = resources.images;
+        page.canonicalCheck = resources.canonical;
+      });
+    });
+    const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
     let head = 0;
 
     const load = (url) => {
-      const pending = inspectPage(url, tabs, extractionRules);
-      pending.catch(() => {});
-      loading.set(crawlKey(url), pending);
+      inFlight += 1;
+      const pending = inspectPage(url, tabs, extractionRules, {
+        wanted: () => !finished,
+        onLinks: (links, finalUrl) => {
+          if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
+          linkLists.push(links);
+          loadAhead();
+        }
+      });
+      const key = crawlKey(url);
+      loading.set(key, { url, pending });
+      if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
+      pending
+        .then((page) => {
+          if (page?.isHtml) linkLists.push(page.rendered.internalLinks || []);
+        })
+        .catch(() => {})
+        .finally(() => {
+          inFlight -= 1;
+          loadAhead();
+        });
       return pending;
     };
     const loadAhead = () => {
-      for (let index = head; index < queue.length && loading.size < lookahead; index += 1) {
+      if (finished) return;
+      for (let index = head; index < queue.length && inFlight < lookahead; index += 1) {
         const url = withoutHash(queue[index]);
         const key = crawlKey(url);
         if (!visited.has(key) && !loading.has(key)) load(url);
       }
-    };
-
-    while (head < queue.length && pages.length < maxPages) {
-      const nextUrl = withoutHash(queue[head]);
-      const nextKey = crawlKey(nextUrl);
-      head += 1;
-      if (visited.has(nextKey)) continue;
-      visited.add(nextKey);
-
-      const pending = loading.get(nextKey) || load(nextUrl);
-      loading.delete(nextKey);
-      loadAhead();
-      let page;
-      try {
-        page = await pending;
-      } catch (error) {
-        if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
-        console.warn("Audit skipped a page that failed to load", nextUrl, error?.message);
-        continue;
-      }
-      if (!page?.isHtml) continue;
-      pages.push(page);
-      try {
-        onProgress?.(pages.length, maxPages);
-      } catch (error) {
-        console.error("Audit progress callback failed", error);
-      }
-      if (resourceValidationBudget-- > 0) {
-        const validation = validatePageResources(page.rendered).then((resources) => {
-          page.linkChecks = resources.links;
-          page.imageChecks = resources.images;
-          page.canonicalCheck = resources.canonical;
-        });
-        validation.catch(() => {});
-        validations.push(validation);
-      }
-      if (pages.length === 1 && page.rendered?.finalUrl) {
-        crawlOrigin = new URL(page.rendered.finalUrl).origin;
-      }
-
-      for (const link of page.rendered.internalLinks) {
-        const href = withoutHash(link.href);
-        const hrefKey = crawlKey(href);
-        if (!href.startsWith(crawlOrigin)) continue;
-        if (
-          isLikelyHtmlUrl(href) &&
-          !visited.has(hrefKey) &&
-          !queued.has(hrefKey) &&
-          queue.length - head + pages.length < maxPages
-        ) {
-          queue.push(href);
-          queued.add(hrefKey);
+      for (const links of linkLists) {
+        for (const link of links) {
+          if (inFlight >= lookahead || visited.size + queue.length - head + speculative.size >= maxPages) return;
+          const href = withoutHash(link.href);
+          if (!href.startsWith(pages.length ? crawlOrigin : startOrigin) || !isLikelyHtmlUrl(href)) continue;
+          const key = crawlKey(href);
+          if (visited.has(key) || loading.has(key)) continue;
+          speculative.add(key);
+          load(href);
         }
       }
-      loadAhead();
+    };
+
+    try {
+      while (head < queue.length && pages.length < maxPages) {
+        const nextUrl = withoutHash(queue[head]);
+        const nextKey = crawlKey(nextUrl);
+        head += 1;
+        if (visited.has(nextKey)) continue;
+        visited.add(nextKey);
+
+        const loaded = loading.get(nextKey);
+        const pending = loaded?.url === nextUrl ? loaded.pending : load(nextUrl);
+        loading.delete(nextKey);
+        loadAhead();
+        let page;
+        try {
+          page = await pending;
+        } catch (error) {
+          if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
+          console.warn("Audit skipped a page that failed to load", nextUrl, error?.message);
+          continue;
+        }
+        if (!page?.isHtml) continue;
+        pages.push(page);
+        try {
+          onProgress?.(pages.length, maxPages);
+        } catch (error) {
+          console.error("Audit progress callback failed", error);
+        }
+        if (resourceValidationBudget-- > 0) validations.push(validationFor(page));
+        if (pages.length === 1 && page.rendered?.finalUrl) {
+          crawlOrigin = new URL(page.rendered.finalUrl).origin;
+        }
+
+        for (const link of page.rendered.internalLinks) {
+          const href = withoutHash(link.href);
+          const hrefKey = crawlKey(href);
+          if (!href.startsWith(crawlOrigin)) continue;
+          if (
+            isLikelyHtmlUrl(href) &&
+            !visited.has(hrefKey) &&
+            !queued.has(hrefKey) &&
+            queue.length - head + pages.length < maxPages
+          ) {
+            queue.push(href);
+            queued.add(hrefKey);
+            const loaded = speculative.delete(hrefKey) && loading.get(hrefKey);
+            if (loaded && validateEarly) validateWhenLoaded(loaded.pending);
+          }
+        }
+        loadAhead();
+      }
+    } finally {
+      finished = true;
     }
 
-    await Promise.all(validations);
-    return pages;
+    return { pages, validated: Promise.all(validations) };
   }
 
-  async function inspectPage(url, tabs, extractionRules = []) {
+  async function inspectPage(url, tabs, extractionRules = [], { wanted = () => true, onLinks = null } = {}) {
+    const renderAt = (target) =>
+      tabs.run(async (browser) => {
+        if (!wanted()) throw new Error("The crawl no longer needs this page.");
+        if (freshDnsGuard && (await freshDnsGuard(new URL(target).hostname))) return null;
+        return extractRenderedFacts(browser, target, { urlGuard, privateDnsGuard, clock, extractionRules });
+      });
+    const early = urlGuard(url).ok && isLikelyHtmlUrl(url) ? renderAt(url) : null;
+    early?.catch(() => {});
     const staticFetch = await fetchText(url);
     const isHtml = isHtmlResponse(staticFetch, url);
     const finalUrl = staticFetch.url || url;
     const finalUrlCheck = urlGuard(finalUrl);
-    const renderPrivateDnsBlocked =
-      finalUrlCheck.ok && freshDnsGuard ? await freshDnsGuard(new URL(finalUrl).hostname) : false;
-    const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
     const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
-    const rendered =
-      isHtml && safeToRender
-        ? await tabs.run((browser) =>
-            extractRenderedFacts(browser, finalUrl, { urlGuard, privateDnsGuard, clock, extractionRules })
-          )
-        : staticFacts;
+    if (isHtml) onLinks?.(staticFacts.internalLinks || [], finalUrl);
+    const renderPending = isHtml && finalUrlCheck.ok ? (finalUrl === url && early) || renderAt(finalUrl) : null;
+    const renderedFacts = renderPending ? await renderPending : null;
+    const renderPrivateDnsBlocked = Boolean(renderPending) && !renderedFacts;
+    const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
+    const rendered = renderedFacts || staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
@@ -559,13 +625,13 @@ export function createAuditEngine({
     };
   }
 
-  async function probeSite(startUrl, pages, sitemapUrls = [], robots = null) {
+  async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending) {
     const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
     const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, SITEMAP_PROBE_LIMIT);
     const variants = hostVariantProbes(startUrl);
     const [sitemapResults, variantResults, aiReach] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
-      Promise.all(variants.map((variant) => fetchText(variant.url))),
+      variantResultsPending,
       probeAiReach(startUrl, pages, sitemapUrls, robots)
     ]);
     const factsFor = (result, url) =>
@@ -678,7 +744,8 @@ export function createAuditEngine({
 
   async function collectPerformanceInsights(homePage, pageSpeedPending) {
     const fallback = buildRenderedPerformanceSummary(homePage);
-    if (!pageSpeedPending) {
+    const pageSpeed = await pageSpeedPending;
+    if (!pageSpeed) {
       return {
         status: "skipped",
         source: "rendered-lab",
@@ -688,7 +755,7 @@ export function createAuditEngine({
     }
 
     try {
-      const { raw, error } = await pageSpeedPending;
+      const { raw, error } = pageSpeed;
       if (error) throw error;
       return {
         ...fallback,
@@ -751,7 +818,7 @@ export function createAuditEngine({
     return response.json();
   }
 
-  async function validatePageResources(rendered = {}) {
+  async function validatePageResources(rendered = {}, checkUrl = fetchResourceResult) {
     const pageUrl = rendered.finalUrl || "";
     const pageOrigin = pageUrl ? new URL(pageUrl).origin : "";
     const links = uniqueResources(rendered.links || [], "href")
@@ -776,6 +843,7 @@ export function createAuditEngine({
     const canonicalKind =
       canonicalOrigin && pageOrigin && isSameSiteOrigin(canonicalOrigin, pageOrigin) ? "internal" : "canonical";
 
+    const checkResource = async (resource) => withResult(resource, await checkUrl(resource.url));
     const [linkChecks, imageChecks, canonicalCheck] = await Promise.all([
       Promise.all(links.map(checkResource)),
       Promise.all(images.map(checkResource)),
@@ -791,10 +859,6 @@ export function createAuditEngine({
     };
   }
 
-  async function checkResource(resource) {
-    return withResult(resource, await fetchResourceResult(resource.url));
-  }
-
   function withResult(resource, result) {
     return {
       ...resource,
@@ -808,20 +872,18 @@ export function createAuditEngine({
     return checked.status === 403 || checked.status === 405 ? fetchResource(url, "GET") : checked;
   }
 
-  async function checkDeclaredImages(pages) {
+  function prefetchDeclaredImages({ url, rendered }, checkUrl) {
+    for (const image of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
+      if (image) checkUrl(image);
+    }
+    if (!rendered.appleTouchIcon && safeOrigin(url)) checkUrl(`${safeOrigin(url)}/apple-touch-icon.png`);
+  }
+
+  async function checkDeclaredImages(pages, fetchOnce) {
     const results = [];
     const seen = new Set();
     const probedOrigins = new Set();
-    const fetched = new Map();
-    const fetchOnce = (url) => {
-      if (!fetched.has(url)) fetched.set(url, fetchResourceResult(url));
-      return fetched.get(url);
-    };
-    for (const { rendered } of pages) {
-      for (const url of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
-        if (url) fetchOnce(url);
-      }
-    }
+    for (const page of pages) prefetchDeclaredImages(page, fetchOnce);
 
     const checkCandidate = async (page, candidate) => {
       if (!candidate.url || seen.has(candidate.url)) return null;
@@ -1012,6 +1074,14 @@ function localAuditUrlStatus(value) {
   return publicAuditUrlStatus(value);
 }
 
+function memoized(compute) {
+  const results = new Map();
+  return (key) => {
+    if (!results.has(key)) results.set(key, compute(key));
+    return results.get(key);
+  };
+}
+
 function createTabPool(browser, size) {
   let active = 0;
   const waiting = [];
@@ -1021,7 +1091,7 @@ function createTabPool(browser, size) {
       if (active < size) active += 1;
       else await new Promise((resolve) => waiting.push(resolve));
       try {
-        return await task(browser);
+        return await task(await browser);
       } finally {
         const next = waiting.shift();
         if (next) next();

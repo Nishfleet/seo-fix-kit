@@ -97,7 +97,8 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
   }
 
   if (queue.length || seenSitemaps.size >= maxSitemaps) truncated = true;
-  const renderedUrls = new Set((options.pages || []).map((page) => stripHash(page.url || "")));
+  const pages = (await options.pages) || [];
+  const renderedUrls = new Set(pages.map((page) => stripHash(page.url || "")));
   const renderedInventoryUrls = urls.filter((item) => renderedUrls.has(stripHash(item.url))).length;
   const summary = {
     urlsDiscovered: urls.length,
@@ -105,7 +106,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
     sitemapsFetched: sitemaps.length,
     sitemapSeeds: seeds.length,
     renderedPagesCovered: renderedInventoryUrls,
-    renderedPagesScanned: (options.pages || []).length,
+    renderedPagesScanned: pages.length,
     coveragePercent: urls.length ? Math.round((renderedInventoryUrls / urls.length) * 100) : 0,
     uncrawledInventoryUrls: Math.max(urls.length - renderedInventoryUrls, 0),
     truncated,
