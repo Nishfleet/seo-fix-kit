@@ -577,3 +577,60 @@ test("a Pro customer opens Dodo's billing page to cancel, change card or get inv
   const summary = await (await call(db, "/api/billing/summary", session, env)).json();
   assert.equal(summary.manageBilling, true);
 });
+
+test("a deep crawl that outlasts one run picks up where it stopped and never pays for data twice", async () => {
+  const db = createTestD1();
+  const jobId = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+  seedRunningJob(db, jobId, { webhook: false });
+  const objects = new Map();
+  const r2 = {
+    async put(key, value) {
+      objects.set(key, String(value));
+    },
+    async get(key) {
+      return objects.has(key) ? { text: async () => objects.get(key) } : null;
+    },
+    async delete(key) {
+      objects.delete(key);
+    }
+  };
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    REPORTS: r2,
+    AUDIT_QUEUE: {
+      async send(message) {
+        sent.push(message);
+      }
+    }
+  };
+  const resumes = [];
+  const runAudit = async (url, _env, options) => {
+    resumes.push(options.crawlResume);
+    assert.ok(options.crawlStopAt > 0, "every run has a time budget");
+    if (resumes.length < 3) return { checkpoint: { pages: [{ url }], head: resumes.length, queue: [url] } };
+    return { ...structuredClone(REPORT), warnings: [] };
+  };
+  const checkpointKey = `audit-checkpoints/${jobId}.json`;
+  for (let run = 0; run < 3; run += 1) {
+    await processAuditJob(env, jobId, { runAudit, privateAddressResolver: async () => false });
+    const [job] = db.rows("SELECT status FROM audit_jobs WHERE id = ?", jobId);
+    assert.equal(job.status, run < 2 ? "queued" : "completed");
+    if (run === 0) {
+      const saved = JSON.parse(objects.get(checkpointKey));
+      assert.ok(saved.inputs?.searchData, "Search Console, backlink and keyword data are kept for the next run");
+      saved.inputs.searchData.warnings = ["reused"];
+      objects.set(checkpointKey, JSON.stringify(saved));
+    }
+  }
+  assert.equal(resumes[0], null);
+  assert.equal(resumes[1].head, 1);
+  assert.equal(resumes[2].head, 2);
+  assert.equal(sent.length, 2, "each unfinished run puts the audit straight back in the queue");
+  assert.equal(objects.has(checkpointKey), false, "the checkpoint is removed once the report is saved");
+  assert.match(
+    [...objects.values()].join("\n"),
+    /reused/,
+    "the last run used the data gathered by the first, not a second paid lookup"
+  );
+});

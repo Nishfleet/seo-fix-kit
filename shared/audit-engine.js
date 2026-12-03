@@ -116,7 +116,7 @@ export function createAuditEngine({
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, DNS_CACHE_TTL_MS) : null;
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
-    const startedAt = clock.now();
+    const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
     const origin = new URL(startUrl).origin;
     const maxPages = clampPageLimit(options.maxPages || 10);
@@ -150,15 +150,27 @@ export function createAuditEngine({
       pageSpeedFetcher: options.pageSpeedFetcher,
       disabled: pagespeedDisabled
     });
-    const competitorsPending = auditCompetitorUrls(startUrl, options, tabs);
+    const resume = options.crawlResume || null;
+    const competitorsPending = resume?.competitors
+      ? Promise.resolve(resume.competitors)
+      : auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
-    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress);
+    const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, {
+      resume,
+      stopAt: Number(options.crawlStopAt || 0)
+    });
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
       browser ? browser.close().catch(() => {}) : undefined
     );
     let pages;
     try {
-      pages = await crawlPending;
+      const crawl = await crawlPending;
+      if (crawl.checkpoint) {
+        const competitors = await competitorsPending;
+        await browserReleased;
+        return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
+      }
+      pages = crawl.pages;
     } catch (error) {
       await browserReleased;
       throw error;
@@ -422,17 +434,26 @@ export function createAuditEngine({
     };
   }
 
-  async function crawlSite(startUrl, origin, maxPages, tabs, extractionRules = [], onProgress = null) {
-    let crawlOrigin = origin;
-    const pages = [];
-    const queue = [startUrl];
-    const queued = new Set([crawlKey(startUrl)]);
-    const visited = new Set();
+  async function crawlSite(
+    startUrl,
+    origin,
+    maxPages,
+    tabs,
+    extractionRules = [],
+    onProgress = null,
+    { resume = null, stopAt = 0 } = {}
+  ) {
+    let crawlOrigin = resume?.crawlOrigin || origin;
+    const pages = resume?.pages || [];
+    const queue = resume?.queue || [startUrl];
+    const queued = new Set(queue.map(crawlKey));
+    const visited = new Set(resume?.visited || []);
     const loading = new Map();
     const lookahead = tabs.size * 2;
-    let resourceValidationBudget = maxPages > 50 ? 10 : maxPages;
+    let resourceValidationBudget = resume ? Number(resume.validationBudget || 0) : maxPages > 50 ? 10 : maxPages;
     const validations = [];
-    let head = 0;
+    let head = Number(resume?.head || 0);
+    const pagesAtStart = pages.length;
 
     const load = (url) => {
       const pending = inspectPage(url, tabs, extractionRules);
@@ -449,6 +470,20 @@ export function createAuditEngine({
     };
 
     while (head < queue.length && pages.length < maxPages) {
+      if (stopAt && pages.length > pagesAtStart && clock.now() >= stopAt) {
+        await Promise.all(validations);
+        return {
+          pages,
+          checkpoint: {
+            pages,
+            queue,
+            head,
+            visited: [...visited],
+            crawlOrigin,
+            validationBudget: Math.max(0, resourceValidationBudget)
+          }
+        };
+      }
       const nextUrl = withoutHash(queue[head]);
       const nextKey = crawlKey(nextUrl);
       head += 1;
@@ -504,7 +539,7 @@ export function createAuditEngine({
     }
 
     await Promise.all(validations);
-    return pages;
+    return { pages, checkpoint: null };
   }
 
   async function inspectPage(url, tabs, extractionRules = []) {
