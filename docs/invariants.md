@@ -30,20 +30,23 @@ Every rule the product relies on, and how strongly it is held. Run them all with
 | 20 | Dodo event classes (payment, refund, dispute, subscription) are disjoint, and the disputes that keep paid access are exactly Dodo's resolved ones | Proved: exhaustive over every event the code knows | `test/proofs/product.proof.test.mjs` |
 | 21 | The `paid_owners` view and the per-report unlock agree on every order state: status, refund, every dispute event, test mode | Proved: exhaustive, all 320 order states on real SQLite with every migration | same |
 | 22 | No customer runs more than 2 audits at once; the running rows are exactly the audits executing; no queued audit is left without a queue message; every audit finishes (#496) | Model-checked: random schedules of deliveries, at-least-once redeliveries, busy browsers and failures against the real `processAuditJob` and SQLite | same |
-| 23 | No GET page or API a signed-in free customer can reach, by cookie or API key, shows a locked report's details (MCP forwards to the same `/v1` handlers) | Checked over every GET route of the app | `test/bug-history.test.mjs` |
+| 23 | No route a signed-in free customer can call, by cookie or API key, shows a locked report's details: every GET route, and every write route under `/api/` and `/v1/` (MCP forwards to the same `/v1` handlers) | Checked over every such route of the app | `test/bug-history.test.mjs` |
 | 24 | A teaser never contains a problem's details, keyword ideas, link gap, backlinks or tracked keywords | Property-tested | same |
 
 ## Bug history
 
 `test/bug-history.test.mjs` holds past fixes as one table, one row per fix, each named after the PR or commit it guards. Fixes also held elsewhere are listed with their file.
 
-Of the 53 product-logic bug fixes found in `git log` (copy, CSS, CI, docs and dependency fixes left out), **27 are held by a test**:
+Of the 53 product-logic bug fixes found in `git log` (copy, CSS, CI, docs and dependency fixes left out), **49 are held by a test**:
 
-- **Bug-history rows (17):** #453, #55, #91, #109, #143, #197, #83, #456, #471, e8ec4c1, 6949643, 8c23d2f, #491, 945c105, cfa6d70, #101, #107 (#453, #489 and #495 also by the route scan).
+- **Bug-history rows (36):** #453, #55, #91, #109, #143, #197, #83, #456, #471, e8ec4c1, 6949643, 8c23d2f, #368, 78f3660, #58, #59, b3e0ca2, 21301bb, 94de12d, e91c5d4, 70af351, a8df21d, 18cead8, 292c949, 0b443c7, #491, 945c105, cfa6d70, #101, #107, and the front-end fixes whose logic is a plain function: c635cb8, ffd733d, 78c2f81, c215011, #335, #141. The route scan also holds #453, #489 and #495.
 - **Proofs and invariants (8):** #473 (address guard), #451 and #446 (invariants 5, 15-17), #106 and #88 (invariant 16), b74f046 (invariant 12), #489 (invariants 18, 21), #496 (invariant 22).
-- **Other tests:** #118 (`worker/routes/public-check.test.mjs`), #489, #491, #495, #496 (`test/launch-bug-hunt.test.mjs`).
+- **Benchmark fixtures (2):** #132 and b92e57f (`test/benchmark-fixtures.test.mjs`, fixture `declared-images-that-do-not-load`).
+- **Other tests:** #118 (`worker/routes/public-check.test.mjs`), #495 (`test/launch-bug-hunt.test.mjs`, which also holds #489, #491 and #496), #336 (`e2e/account.spec.mjs` opens a report at `#share`).
 
-Not held by a test (26): #368 (held by the `no-restricted-globals` lint rule instead), 78f3660, b92e57f, #132, #59, #58, d6faa5c, 0b443c7, b3e0ca2, 21301bb, 94de12d, e91c5d4, 70af351, a8df21d, 18cead8, 292c949, and ten front-end fixes (#335, #336, 2d9521d, c215011, 9574965, c635cb8, ffd733d, 14286fa, 78c2f81, #141). Most need a browser, a live page or a helper the code no longer exports.
+18cead8 and 292c949 were broad hardening commits; their rows hold the rules that survive (only Dodo sets paid, refunded or disputed; checkout never defaults to live mode or opens with config missing), not every line they touched.
+
+Not held by a test (4): d6faa5c (its script, `scripts/run-live-audit-batch.mjs`, no longer exists), and three front-end fixes that live inside React effects and render code: 2d9521d (per-user query cache), 9574965 (polling stops on unmount) and 14286fa (dashboard loading and error states).
 
 ## Counterexamples found
 
@@ -64,5 +67,5 @@ Not held by a test (26): #368 (held by the `no-restricted-globals` lint rule ins
 
 - **Regex-based text helpers** (`issuePatternKey`, `stripRawTextBlocks`) are property-tested only. JavaScript regex semantics, such as lookahead, are not in Z3's string theory.
 - **The fair share (22)** is model-checked, not proved: it rests on the claim being one SQL statement, which D1 runs atomically, so deliveries are explored one at a time. A worker the stale-job sweep marks failed after 20 minutes may still be running, so the limit counts rows, not processes.
-- **Write routes** are fuzzed for server errors, not scanned for paywall leaks; the GET scan covers every read.
+- **The route scan** sends one plausible body to each write route; it shows no write route echoes locked details for that input, not for every input.
 - **The crawler's output** depends on live pages, so it is held by the benchmark fixtures (`test/benchmark-fixtures.test.mjs`) rather than by proofs.
