@@ -501,3 +501,44 @@ test("a Dodo webhook already being processed is not processed twice at once", as
   assert.equal(response.status, 503, "Dodo retries later instead of a second copy running alongside the first");
   assert.equal(db.rows("SELECT received_count FROM dodo_webhook_events")[0].received_count, 1);
 });
+
+test("a Pro customer opens Dodo's billing page to cancel, change card or get invoices", async () => {
+  const db = createTestD1();
+  const session = signIn(db);
+  const env = { DODO_SEOFIXKIT_ENVIRONMENT: "test", DODO_SEOFIXKIT_API_KEY: "dodo_test_key" };
+  const portal = () => call(db, "/api/billing/portal", session, env, { method: "POST", body: "{}" });
+  const none = await portal();
+  assert.equal(none.status, 404);
+  assert.equal((await none.json()).code, "NO_BILLING_ACCOUNT");
+
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    provider: "dodo",
+    subscription_id: "sub_123",
+    created_at: iso(5),
+    updated_at: iso(5)
+  });
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || "GET", auth: init.headers?.authorization });
+    if (String(url).endsWith("/subscriptions/sub_123")) return Response.json({ customer: { customer_id: "cus_9" } });
+    return Response.json({ link: "https://test.customer.dodopayments.com/session/abc" });
+  };
+  try {
+    const opened = await portal();
+    assert.equal(opened.status, 200);
+    assert.equal((await opened.json()).url, "https://test.customer.dodopayments.com/session/abc");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(calls[1].method, "POST");
+  assert.match(calls[1].url, /\/customers\/cus_9\/customer-portal\/session\?return_url=/);
+  assert.ok(calls.every((call) => call.auth === "Bearer dodo_test_key"));
+  const summary = await (await call(db, "/api/billing/summary", session, env)).json();
+  assert.equal(summary.manageBilling, true);
+});
