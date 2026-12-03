@@ -966,7 +966,7 @@ const ROWS = [
     }
   ],
   [
-    "reportid",
+    "#507",
     "two audits of one host saved in the same millisecond get distinct, unguessable report ids",
     async (t) => {
       t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-01T00:00:00Z") });
