@@ -752,6 +752,8 @@ const AUDIT_JOB_RUNNING_STALE_MINUTES = 20;
 const AUDIT_JOB_QUEUED_STALE_MINUTES = 10;
 
 const BROWSER_BUSY_RETRY_SECONDS = 60;
+const AUDITS_RUNNING_PER_OWNER = 2;
+const OWNER_BUSY_RETRY_SECONDS = 20;
 
 const AUDIT_JOB_TIMEOUT_MESSAGE = "The audit timed out before finishing. Run it again.";
 
@@ -843,11 +845,24 @@ async function processAuditJob(env, jobId, context = {}) {
   const claimed = await env.WAITLIST_DB.prepare(
     `UPDATE audit_jobs
      SET status = 'running', started_at = ?, updated_at = ?
-     WHERE id = ? AND status = 'queued'`
+     WHERE id = ? AND status = 'queued'
+       AND (SELECT count(*) FROM audit_jobs AS busy
+            WHERE busy.owner_email = audit_jobs.owner_email AND busy.status = 'running') < ?`
   )
-    .bind(startedAt, startedAt, jobId)
+    .bind(startedAt, startedAt, jobId, AUDITS_RUNNING_PER_OWNER)
     .run();
-  if (Number(claimed?.meta?.changes || 0) !== 1) return;
+  if (Number(claimed?.meta?.changes || 0) !== 1) {
+    const waiting = await env.WAITLIST_DB.prepare(`SELECT status FROM audit_jobs WHERE id = ? LIMIT 1`)
+      .bind(jobId)
+      .first();
+    if (waiting?.status === "queued" && env.AUDIT_QUEUE) {
+      await env.AUDIT_QUEUE.send(
+        { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
+        { delaySeconds: OWNER_BUSY_RETRY_SECONDS }
+      );
+    }
+    return;
+  }
 
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_jobs WHERE id = ? LIMIT 1`).bind(jobId).first();
   if (!row?.id) return;

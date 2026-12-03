@@ -36,7 +36,7 @@ export default defineConfig(({ isPreview }) => ({
           triggers.queue({
             deadLetterQueue: "seofixkit-audit-dlq",
             maxBatchSize: 1,
-            maxConcurrency: 2,
+            maxConcurrency: 20,
             maxRetries: 2,
             name: "seofixkit-audit-jobs"
           })
