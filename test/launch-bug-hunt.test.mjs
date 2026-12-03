@@ -501,3 +501,38 @@ test("a Dodo webhook already being processed is not processed twice at once", as
   assert.equal(response.status, 503, "Dodo retries later instead of a second copy running alongside the first");
   assert.equal(db.rows("SELECT received_count FROM dodo_webhook_events")[0].received_count, 1);
 });
+
+test("one customer's audits never take more than two of the shared audit slots", async () => {
+  const db = createTestD1();
+  const ids = [
+    "4d5e6f7a-8b9c-4d0e-8f1a-2b3c4d5e6f7a",
+    "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+    "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c"
+  ];
+  for (const id of ids) seedRunningJob(db, id, { webhook: false });
+  const sent = [];
+  const queue = {
+    async send(message, options) {
+      sent.push({ message, options });
+    }
+  };
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const runAudit = async () => {
+    await gate;
+    throw new Error("stop here");
+  };
+  const env = { WAITLIST_DB: db, AUDIT_QUEUE: queue };
+  const context = { privateAddressResolver: async () => false, runAudit };
+  const first = processAuditJob(env, ids[0], context);
+  const second = processAuditJob(env, ids[1], context);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await processAuditJob(env, ids[2], context);
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", ids[2])[0].status, "queued");
+  assert.equal(sent.length, 1, "the third audit waits its turn in the queue");
+  assert.equal(sent[0].message.jobId, ids[2]);
+  release();
+  await Promise.all([first, second]);
+});
