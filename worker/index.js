@@ -195,6 +195,7 @@ import {
   getFixPackPricingPreview,
   getPublicPlanPricing,
   handleDodoWebhook,
+  openBillingPortal,
   requestFixPack,
   requestAgencyCheckout,
   requestMonitoringCheckout,
@@ -329,6 +330,7 @@ app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout))
 app.get("/api/pricing-preview", route(getFixPackPricingPreview));
 app.get("/api/public-pricing", route(getPublicPlanPricing));
 app.get("/api/billing/summary", route(getBillingSummary));
+app.post("/api/billing/portal", route(openBillingPortal));
 app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 
 app.get("/api/account/summary", route(getAccountSummary));

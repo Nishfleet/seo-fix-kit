@@ -1,4 +1,4 @@
-import { hasFullReportAccess } from "../lib/plan-access.js";
+import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import {
   DODO_DISPUTE_EVENTS,
@@ -1106,6 +1106,8 @@ async function getBillingSummary(request, env) {
 
   return jsonNoStore({
     ok: true,
+    teaser: teaserReportsOn(env),
+    manageBilling: Boolean(await billingPortalReference(env, access.ownerEmail)),
     owner: {
       email: access.ownerEmail
     },
@@ -1161,6 +1163,63 @@ async function getBillingSummary(request, env) {
     payments,
     generatedAt: now
   });
+}
+
+async function billingPortalReference(env, ownerEmail) {
+  const subscription = await env.WAITLIST_DB.prepare(
+    `SELECT subscription_id FROM offer_entitlements
+     WHERE owner_email = ? AND source = 'dodo_subscription' AND subscription_id IS NOT NULL AND subscription_id != ''
+     ORDER BY updated_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail)
+    .first();
+  if (subscription?.subscription_id) return { kind: "subscriptions", id: String(subscription.subscription_id) };
+  const payment = await env.WAITLIST_DB.prepare(
+    `SELECT payment_id FROM fix_requests
+     WHERE owner_email = ? AND is_test = 0 AND payment_id IS NOT NULL AND payment_id != ''
+     ORDER BY updated_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail)
+    .first();
+  if (payment?.payment_id) return { kind: "payments", id: String(payment.payment_id) };
+  return null;
+}
+
+async function openBillingPortal(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const base = dodoBaseUrl(env);
+  const apiKey = dodoApiKey(env);
+  if (!base || !apiKey) {
+    return jsonNoStore({ error: "Billing management isn't set up yet. Email support@seofixkit.com." }, 503);
+  }
+  const reference = await billingPortalReference(env, access.ownerEmail);
+  if (!reference) {
+    return jsonNoStore(
+      { error: "You haven't paid for anything yet, so there is nothing to manage.", code: "NO_BILLING_ACCOUNT" },
+      404
+    );
+  }
+  const headers = { authorization: `Bearer ${apiKey}` };
+  try {
+    const found = await fetchDodoJson(`${base}/${reference.kind}/${encodeURIComponent(reference.id)}`, { headers });
+    const customerId = String(found.payload?.customer?.customer_id || found.payload?.customer_id || "");
+    if (!found.response.ok || !customerId) throw new Error(`Dodo ${reference.kind} lookup ${found.response.status}`);
+    const returnUrl = new URL("/beta/billing", request.url).toString();
+    const session = await fetchDodoJson(
+      `${base}/customers/${encodeURIComponent(customerId)}/customer-portal/session?return_url=${encodeURIComponent(returnUrl)}`,
+      { method: "POST", headers }
+    );
+    const url = safeDodoCheckoutUrl(session.payload?.link, env);
+    if (!session.response.ok || !url) throw new Error(`Dodo portal session ${session.response.status}`);
+    return jsonNoStore({ ok: true, url });
+  } catch (error) {
+    console.error("billing portal failed", error?.message);
+    return jsonNoStore(
+      { error: "Dodo Payments didn't open the billing page. Try again in a minute, or email support@seofixkit.com." },
+      502
+    );
+  }
 }
 
 async function billingPricingState(request, env, access, config) {
@@ -3718,6 +3777,7 @@ async function reportForNotification(env, reportId) {
 
 export {
   AGENCY_OFFER,
+  openBillingPortal,
   CHECKOUT_URL_TTL_HOURS,
   FIX_PACK_DUE_DAYS,
   FIX_PACK_NEXT_UPDATE_DAYS,

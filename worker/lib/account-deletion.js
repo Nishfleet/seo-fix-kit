@@ -34,7 +34,7 @@ const BLOCKER_MESSAGES = {
   open_fix_pack:
     "A Fix Pack on this account is paid, in progress, or has an open refund or dispute. Delete the account once it is delivered or refunded, or email support@seofixkit.com.",
   active_subscription:
-    "This account has a paid subscription. Cancel it first (email support@seofixkit.com if you need help), then delete the account.",
+    "This account has a paid subscription. Cancel it under Billing, Manage billing, then delete the account.",
   open_checkout: `This account has a checkout that is still open. Finish the payment, or wait for the checkout to expire (${CHECKOUT_URL_TTL_HOURS} hours after it was opened), then delete the account.`
 };
 
