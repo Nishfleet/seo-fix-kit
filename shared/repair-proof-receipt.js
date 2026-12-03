@@ -14,6 +14,7 @@ import {
   validRerunProofReport
 } from "./repair-action-rules.js";
 import { signed, slug } from "./text.js";
+import { actionModeLabel, actionTypeLabel, block, bullet, fencedBlock, text } from "./repair-implementation-pack.js";
 
 const REPAIR_PROOF_RECEIPT_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
@@ -53,9 +54,7 @@ function buildRepairProofReceipt({ report = {}, item = {}, action = {}, rerunRep
   }
 
   const rerunReportId = text(action.rerun_report_id || action.rerunReportId, 160);
-  if (!rerunReportId) {
-    return receiptError("Attach the fixed rerun report before creating a proof receipt.", 409);
-  }
+  if (!rerunReportId) return receiptError("Attach the fixed rerun report before creating a proof receipt.", 409);
 
   if (!validRerunProofReport(rerunReport)) {
     return receiptError("The rerun report is missing or invalid. Run the audit again and attach the new report.", 409);
@@ -206,13 +205,11 @@ function repairProofReceiptFilename(reportId = "", actionId = "") {
   return `${report}-${action}-repair-proof.md`.slice(0, 180);
 }
 
-function observedOutcomeLines(report = {}, rerunReport = {}) {
-  return [
-    `- Score: ${scoreOutcome(report.score, rerunReport.score)}`,
-    `- Issues (excluding confirmed false positives): ${issueCountOutcome(report, rerunReport)}`,
-    `- Fixed issues recorded by the rerun report: ${fixedIssuesRecorded(rerunReport)}`
-  ];
-}
+const observedOutcomeLines = (report = {}, rerunReport = {}) => [
+  `- Score: ${scoreOutcome(report.score, rerunReport.score)}`,
+  `- Issues (excluding confirmed false positives): ${issueCountOutcome(report, rerunReport)}`,
+  `- Fixed issues recorded by the rerun report: ${fixedIssuesRecorded(rerunReport)}`
+];
 
 function scoreOutcome(sourceScore, rerunScore) {
   const before = finiteNumber(sourceScore);
@@ -248,82 +245,17 @@ function finiteNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-function issueFromQueueItem(item = {}, action = {}) {
-  return {
-    ...item,
-    id: item.id || item.issueId || item.issue_id || action.issue_id || action.issueId || "",
-    issueId: item.issueId || item.issue_id || action.issue_id || action.issueId || "",
-    issue_id: item.issue_id || item.issueId || action.issue_id || action.issueId || "",
-    source_proof: action.source_proof || action.sourceProof || item.proof || item.evidence || ""
-  };
-}
+const issueFromQueueItem = (item = {}, action = {}) => ({
+  ...item,
+  id: item.id || item.issueId || item.issue_id || action.issue_id || action.issueId || "",
+  issueId: item.issueId || item.issue_id || action.issue_id || action.issueId || "",
+  issue_id: item.issue_id || item.issueId || action.issue_id || action.issueId || "",
+  source_proof: action.source_proof || action.sourceProof || item.proof || item.evidence || ""
+});
 
-function actionModeLabel(mode = "") {
-  return (
-    {
-      self_serve: "Self-serve implementation",
-      teammate: "Teammate handoff",
-      fix_pack: "Fix Pack fulfillment",
-      cms_draft: "CMS draft",
-      github_pr: "GitHub PR draft"
-    }[mode] || "Self-serve implementation"
-  );
-}
+const receiptError = (error, status = 400) => ({ ok: false, status, error });
 
-function actionTypeLabel(type = "") {
-  return (
-    {
-      draft_fix: "Draft fix",
-      metadata_copy: "Metadata copy",
-      schema_snippet: "Schema snippet",
-      fix_pack_handoff: "Fix Pack handoff",
-      cms_draft: "CMS draft",
-      github_pr_draft: "GitHub PR draft"
-    }[type] || "Draft fix"
-  );
-}
-
-function receiptError(error, status = 400) {
-  return { ok: false, status, error };
-}
-
-function timestampLabel(timestampMs = 0) {
-  return Number.isFinite(timestampMs) && timestampMs > 0 ? new Date(timestampMs).toISOString() : "";
-}
-
-function bullet(label, value) {
-  return `- ${label}: ${text(value, 1000) || "n/a"}`;
-}
-
-function block(value = "", max = 4000) {
-  return sanitizeMarkdown(value, max, { multiline: true });
-}
-
-function text(value = "", max = 500) {
-  return sanitizeMarkdown(value, max, { multiline: false });
-}
-
-function fencedBlock(value = "", max = 4000) {
-  const content = block(value, max);
-  const longestFence = Math.max(2, ...Array.from(content.matchAll(/`+/g), (match) => match[0].length));
-  const fence = "`".repeat(Math.max(3, longestFence + 1));
-  return `${fence}\n${content}\n${fence}`;
-}
-
-function sanitizeMarkdown(value = "", max = 500, options = {}) {
-  const source = String(value || "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
-    .replace(/[<>]/g, "");
-  const cleaned = options.multiline
-    ? source
-        .split("\n")
-        .map((line) => line.replace(/[ \t]+/g, " ").trimEnd())
-        .join("\n")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim()
-    : source.replace(/\s+/g, " ").trim();
-  return cleaned.slice(0, max);
-}
+const timestampLabel = (timestampMs = 0) =>
+  Number.isFinite(timestampMs) && timestampMs > 0 ? new Date(timestampMs).toISOString() : "";
 
 export { REPAIR_PROOF_RECEIPT_CONTENT_TYPE, buildRepairProofReceipt, repairProofReceiptFilename };

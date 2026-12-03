@@ -156,8 +156,8 @@ export function aiAnswerReadinessSummaryCopy(audit = {}) {
   return `${repairCount} readiness ${repairCount === 1 ? "problem" : "problems"} found across ${summary.pagesChecked || 0} ${summary.pagesChecked === 1 ? "page" : "pages"}. This checks your pages, not AI answers. It is not live answer-engine sampling or citation monitoring.${trafficNote}`;
 }
 
-function pageEvidenceRows(pages = []) {
-  return pages.map((page) => {
+const pageEvidenceRows = (pages = []) =>
+  pages.map((page) => {
     const rendered = page.rendered || {};
     const staticFacts = page.static || {};
     const url = rendered.finalUrl || page.finalUrl || page.url || "";
@@ -192,7 +192,6 @@ function pageEvidenceRows(pages = []) {
       nodes: schemaNodes(rendered.schemaJson || staticFacts.schemaJson || [])
     };
   });
-}
 
 function contentDepthCheck(pages = []) {
   const indexablePages = pages.filter(isIndexable);
@@ -337,9 +336,7 @@ export function aeoChecks(pages = [], report = {}, options = {}) {
   };
 }
 
-function quotable(sentence = "") {
-  return cleanText(sentence, 160).replace(/[.!?]+$/, "");
-}
+const quotable = (sentence = "") => cleanText(sentence, 160).replace(/[.!?]+$/, "");
 
 function pathOf(url = "") {
   try {
@@ -349,9 +346,7 @@ function pathOf(url = "") {
   }
 }
 
-function isPricingPage(page) {
-  return /^\/(pricing|plans|prices)(\/|$)/i.test(pathOf(page.url));
-}
+const isPricingPage = (page) => /^\/(pricing|plans|prices)(\/|$)/i.test(pathOf(page.url));
 
 function jsDependenceCheck(pages = []) {
   const affected = pages
@@ -566,7 +561,6 @@ function hostLabel(url = "") {
 }
 
 function topQueriesByPage(rows, limit) {
-  /** @type {Map<string, { query: string, impressions: number, clicks: number }[]>} */
   const byPage = new Map();
   for (const row of rows) {
     const key = normalizePageKey(row.pageUrl || row.page_url || row.page || row.url || "");
@@ -1004,26 +998,24 @@ function addAeoRepairs(checks = {}, add) {
   }
 }
 
-function repairToFinding(item = {}, index = 0) {
-  return {
-    id: item.issueId || `ai-answer-readiness-${index + 1}`,
-    type: "ai-answer-readiness",
-    severity: item.severity || "notice",
-    title: item.title || "AI Answer Readiness repair",
-    why: item.why || "Found by checking your pages. This is not live answer-engine monitoring.",
-    evidence: item.proof || "",
-    fix: item.fix || "",
-    acceptance: item.acceptance || "",
-    snippet: item.snippet || null,
-    confidence: item.confidence || "needs-review",
-    source: item.source || "ai-answer-readiness-proof",
-    pageUrl: item.pageUrl || null,
-    pageLabel: item.pageLabel || null,
-    trafficRanked: Boolean(item.trafficRanked),
-    trafficClicks: Number(item.trafficClicks || 0),
-    trafficImpressions: Number(item.trafficImpressions || 0)
-  };
-}
+const repairToFinding = (item = {}, index = 0) => ({
+  id: item.issueId || `ai-answer-readiness-${index + 1}`,
+  type: "ai-answer-readiness",
+  severity: item.severity || "notice",
+  title: item.title || "AI Answer Readiness repair",
+  why: item.why || "Found by checking your pages. This is not live answer-engine monitoring.",
+  evidence: item.proof || "",
+  fix: item.fix || "",
+  acceptance: item.acceptance || "",
+  snippet: item.snippet || null,
+  confidence: item.confidence || "needs-review",
+  source: item.source || "ai-answer-readiness-proof",
+  pageUrl: item.pageUrl || null,
+  pageLabel: item.pageLabel || null,
+  trafficRanked: Boolean(item.trafficRanked),
+  trafficClicks: Number(item.trafficClicks || 0),
+  trafficImpressions: Number(item.trafficImpressions || 0)
+});
 
 function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
   const penalty =
@@ -1072,9 +1064,7 @@ function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
   };
 }
 
-function hasHelpfulSchema(page) {
-  return page.schemaTypes.some((type) => HELPFUL_SCHEMA_TYPES.has(type));
-}
+const hasHelpfulSchema = (page) => page.schemaTypes.some((type) => HELPFUL_SCHEMA_TYPES.has(type));
 
 function hasQuestionStructure(page) {
   if (page.schemaTypes.some((type) => ["faqpage", "howto"].includes(type))) return true;
@@ -1089,38 +1079,33 @@ function isIndexable(page) {
   return !String(page.robots).toLowerCase().includes("noindex");
 }
 
-function pageSummary(page) {
-  return {
-    url: page.pageUrl,
-    label: page.pageLabel,
-    title: page.title,
-    wordCount: page.wordCount || 0,
-    schemaTypes: page.schemaTypes
-  };
-}
+const pageSummary = (page) => ({
+  url: page.pageUrl,
+  label: page.pageLabel,
+  title: page.title,
+  wordCount: page.wordCount || 0,
+  schemaTypes: page.schemaTypes
+});
 
-function normalizeSchemaTypes(types) {
-  return types
+const normalizeSchemaTypes = (types) =>
+  types
     .flatMap((type) => String(type || "").split(","))
     .map((type) => type.trim().toLowerCase())
     .filter(Boolean);
-}
 
-function normalizeDiscoveryFile(file = {}) {
-  return {
-    ok: Boolean(file.ok),
-    status: file.status ?? null,
-    url: cleanText(file.url || "", 600),
-    contentType: cleanText(file.contentType || file.content_type || "", 120),
-    contentLength: Number(
-      file.contentLength ||
-        file.content_length ||
-        new TextEncoder().encode(file.body || file.bodySample || file.body_sample || "").length
-    ),
-    bodySample: cleanText(file.bodySample || file.body_sample || file.body || "", 500),
-    error: cleanText(file.error || "", 300)
-  };
-}
+const normalizeDiscoveryFile = (file = {}) => ({
+  ok: Boolean(file.ok),
+  status: file.status ?? null,
+  url: cleanText(file.url || "", 600),
+  contentType: cleanText(file.contentType || file.content_type || "", 120),
+  contentLength: Number(
+    file.contentLength ||
+      file.content_length ||
+      new TextEncoder().encode(file.body || file.bodySample || file.body_sample || "").length
+  ),
+  bodySample: cleanText(file.bodySample || file.body_sample || file.body || "", 500),
+  error: cleanText(file.error || "", 300)
+});
 
 function safePathLabel(value = "") {
   try {
@@ -1150,9 +1135,8 @@ function buildTrafficIndex(rows) {
   return { rowCount, byUrl };
 }
 
-function pageTraffic(page, trafficIndex) {
-  return trafficIndex.byUrl.get(normalizePageKey(page.url || page.pageUrl || "")) || { clicks: 0, impressions: 0 };
-}
+const pageTraffic = (page, trafficIndex) =>
+  trafficIndex.byUrl.get(normalizePageKey(page.url || page.pageUrl || "")) || { clicks: 0, impressions: 0 };
 
 function sumPageTraffic(pages, trafficIndex) {
   const seen = new Set();
@@ -1170,13 +1154,12 @@ function sumPageTraffic(pages, trafficIndex) {
   return total;
 }
 
-function sortPagesByTraffic(pages, trafficIndex) {
-  return [...pages].sort((left, right) => {
+const sortPagesByTraffic = (pages, trafficIndex) =>
+  [...pages].sort((left, right) => {
     const a = pageTraffic(left, trafficIndex);
     const b = pageTraffic(right, trafficIndex);
     return b.clicks - a.clicks || b.impressions - a.impressions;
   });
-}
 
 function uniquePages(pages) {
   const seen = new Set();
@@ -1246,9 +1229,7 @@ function positiveMetric(value) {
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
-function formatCount(value) {
-  return Math.round(value).toLocaleString("en-US");
-}
+const formatCount = (value) => Math.round(value).toLocaleString("en-US");
 
 export function fanOutSeeds(report = {}, limit = FAN_OUT_LIMITS.pages) {
   const pages = pageEvidenceRows(report.pages || []).filter(isIndexable);

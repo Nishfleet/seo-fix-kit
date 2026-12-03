@@ -67,26 +67,24 @@ function buildRepairProposalsFromReport(report = {}, context = {}) {
   return proposals;
 }
 
-function normalizeRepairItem(raw = {}, index, report = {}, context = {}, kind = "finding") {
-  return {
-    kind,
-    priority: Number(raw.priority || index + 1),
-    issueId: compactText(raw.id || raw.issueId || raw.issue_id || "", 160),
-    title: compactText(raw.title || raw.name || "", 180),
-    severity: compactText(raw.severity || "notice", 40),
-    source: compactText(raw.source || "", 240),
-    pageUrl: compactText(raw.pageUrl || raw.page_url || raw.url || "", 500),
-    pageLabel: compactText(raw.pageLabel || raw.page_label || "", 120),
-    proof: compactText(raw.evidence || raw.proof || raw.why || "", 1000),
-    fix: compactText(raw.fix || raw.recommendation || raw.body || "", 1000),
-    confidence: compactText(raw.confidence || "verified", 80),
-    snippet: compactText(raw.snippet || "", 4000),
-    estimatedEffort: compactText(raw.estimatedEffort || raw.estimated_effort || "", 80),
-    workType: compactText(raw.workType || raw.work_type || "", 80),
-    acceptance: compactText(raw.acceptance || raw.acceptanceCheck || raw.acceptance_check || "", 500),
-    reportUrl: context.targetUrl || report.url || ""
-  };
-}
+const normalizeRepairItem = (raw = {}, index, report = {}, context = {}, kind = "finding") => ({
+  kind,
+  priority: Number(raw.priority || index + 1),
+  issueId: compactText(raw.id || raw.issueId || raw.issue_id || "", 160),
+  title: compactText(raw.title || raw.name || "", 180),
+  severity: compactText(raw.severity || "notice", 40),
+  source: compactText(raw.source || "", 240),
+  pageUrl: compactText(raw.pageUrl || raw.page_url || raw.url || "", 500),
+  pageLabel: compactText(raw.pageLabel || raw.page_label || "", 120),
+  proof: compactText(raw.evidence || raw.proof || raw.why || "", 1000),
+  fix: compactText(raw.fix || raw.recommendation || raw.body || "", 1000),
+  confidence: compactText(raw.confidence || "verified", 80),
+  snippet: compactText(raw.snippet || "", 4000),
+  estimatedEffort: compactText(raw.estimatedEffort || raw.estimated_effort || "", 80),
+  workType: compactText(raw.workType || raw.work_type || "", 80),
+  acceptance: compactText(raw.acceptance || raw.acceptanceCheck || raw.acceptance_check || "", 500),
+  reportUrl: context.targetUrl || report.url || ""
+});
 
 function classifyRepairItem(item = {}) {
   const haystack = `${item.title} ${item.fix} ${item.source} ${item.workType}`.toLowerCase();
@@ -200,16 +198,13 @@ function normalizeRepairExecutionMode(value, fallback = "manual_task") {
   return REPAIR_EXECUTION_MODES.has(mode) ? mode : fallback;
 }
 
-function hasAny(value = "", needles = []) {
-  return needles.some((needle) => value.includes(needle));
-}
+const hasAny = (value = "", needles = []) => needles.some((needle) => value.includes(needle));
 
-function compactText(value = "", max = 500) {
-  return String(value || "")
+const compactText = (value = "", max = 500) =>
+  String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
-}
 
 function slugify(value = "") {
   const slug = String(value || "")

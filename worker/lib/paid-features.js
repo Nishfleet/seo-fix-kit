@@ -36,10 +36,8 @@ export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
   if (!ownerEmail || !reportId) return false;
   const row = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- unlocks one report for its own order, which the per-owner view cannot answer
-    `SELECT status FROM fix_requests
-     WHERE report_id = ? AND owner_email = ? AND status IN (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")})
-       AND ${MONEY_KEPT_SQL}
-     LIMIT 1`
+    `SELECT status FROM fix_requests WHERE report_id = ? AND owner_email = ? AND status IN
+      (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} LIMIT 1`
   )
     .bind(reportId, ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES)
     .first();
@@ -59,9 +57,8 @@ export async function hasAnyPaidPlan(env, ownerEmail, access = null) {
   if (await hasPaidFixPack(env, ownerEmail, access)) return true;
   if (!ownerEmail) return false;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT 1 AS paid FROM offer_entitlements
-     WHERE owner_email = ? AND offer_key = 'proof_monitoring' AND status = 'active' AND revoked_at IS NULL
-     LIMIT 1`
+    `SELECT 1 AS paid FROM offer_entitlements WHERE owner_email = ? AND offer_key = 'proof_monitoring' AND status =
+      'active' AND revoked_at IS NULL LIMIT 1`
   )
     .bind(ownerEmail)
     .first();

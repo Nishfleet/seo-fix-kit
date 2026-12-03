@@ -17,9 +17,12 @@ import {
   reportWithAuditRow,
   rerunProofBlockedByNewApply,
   rerunProofFreshAfterMs,
+  repairActionWebhookPayload,
   rerunReportProvesIssue,
   validRerunProofReport
 } from "../../shared/repair-action-rules.js";
+import { deliverApiWebhooks } from "./webhooks.js";
+import { secureHeaders } from "./http.js";
 import { reportJsonForRow } from "./report-data.js";
 import { cleanText, parseJson } from "./text.js";
 import { body, text, z } from "./validation.js";
@@ -34,10 +37,7 @@ const repairQueueItemFields = {
   rerun_status: z.unknown().optional()
 };
 
-const RepairQueuePatchBody = body({
-  ...repairQueueItemFields,
-  items: z.array(body(repairQueueItemFields)).nullish()
-});
+const RepairQueuePatchBody = body({ ...repairQueueItemFields, items: z.array(body(repairQueueItemFields)).nullish() });
 
 const RepairActionCreateBody = body({
   issueId: text(160),
@@ -71,16 +71,8 @@ async function saveRepairQueueItems(env, access, reportId, report, body = {}) {
   const now = new Date().toISOString();
   const update = normalized.update;
   const statement = env.WAITLIST_DB.prepare(
-    `UPDATE repair_queue_items
-     SET status = ?,
-         action_mode = ?,
-         rerun_status = ?,
-         last_rerun_report_id = ?,
-         updated_at = ?,
-         updated_by_email = ?
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?`
+    `UPDATE repair_queue_items SET status = ?, action_mode = ?, rerun_status = ?, last_rerun_report_id = ?, updated_at
+      = ?, updated_by_email = ? WHERE id = ? AND report_id = ? AND owner_email = ?`
   ).bind(
     update.status,
     update.actionMode,
@@ -138,16 +130,11 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
   };
 
   const insertAction = env.WAITLIST_DB.prepare(
-    `INSERT INTO repair_agent_actions
-      (id, report_id, owner_email, queue_item_id, issue_id, action_mode, action_type, approval_state, execution_state, rerun_state, source_proof, proposed_change, acceptance, rerun_report_id, created_at, updated_at, approved_at, applied_at, updated_by_email)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-     WHERE EXISTS (
-       SELECT 1
-       FROM repair_queue_items
-       WHERE id = ?
-         AND report_id = ?
-         AND owner_email = ?
-     )`
+    `INSERT INTO repair_agent_actions (id, report_id, owner_email, queue_item_id, issue_id, action_mode, action_type,
+      approval_state, execution_state, rerun_state, source_proof, proposed_change, acceptance, rerun_report_id,
+      created_at, updated_at, approved_at, applied_at, updated_by_email) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ? WHERE EXISTS ( SELECT 1 FROM repair_queue_items WHERE id = ? AND report_id = ? AND owner_email
+      = ? )`
   ).bind(
     action.id,
     action.report_id,
@@ -173,16 +160,8 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
     access.ownerEmail
   );
   const updateQueue = env.WAITLIST_DB.prepare(
-    `UPDATE repair_queue_items
-     SET status = 'drafted',
-         action_mode = ?,
-         rerun_status = 'not_run',
-         last_rerun_report_id = NULL,
-         updated_at = ?,
-         updated_by_email = ?
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?`
+    `UPDATE repair_queue_items SET status = 'drafted', action_mode = ?, rerun_status = 'not_run', last_rerun_report_id
+      = NULL, updated_at = ?, updated_by_email = ? WHERE id = ? AND report_id = ? AND owner_email = ?`
   ).bind(action.action_mode, now, access.ownerEmail, item.id, reportId, access.ownerEmail);
   const mutation = await env.WAITLIST_DB.batch([insertAction, updateQueue]);
   if (mutationChangeCount(mutation, 0) !== 1 || mutationChangeCount(mutation, 1) !== 1) {
@@ -194,12 +173,7 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
 
 async function updateRepairActionRecord(env, access, reportId, report, actionId, body = {}) {
   const action = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM repair_agent_actions
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     LIMIT 1`
+    `SELECT * FROM repair_agent_actions WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
     .bind(actionId, reportId, access.ownerEmail)
     .first();
@@ -241,25 +215,10 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
   };
 
   const updateAction = env.WAITLIST_DB.prepare(
-    `UPDATE repair_agent_actions
-     SET approval_state = ?,
-         execution_state = ?,
-         rerun_state = ?,
-         rerun_report_id = ?,
-         updated_at = ?,
-         approved_at = ?,
-         applied_at = ?,
-         updated_by_email = ?
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-       AND EXISTS (
-         SELECT 1
-         FROM repair_queue_items
-         WHERE id = ?
-           AND report_id = ?
-           AND owner_email = ?
-       )`
+    `UPDATE repair_agent_actions SET approval_state = ?, execution_state = ?, rerun_state = ?, rerun_report_id = ?,
+      updated_at = ?, approved_at = ?, applied_at = ?, updated_by_email = ? WHERE id = ? AND report_id = ? AND
+      owner_email = ? AND EXISTS ( SELECT 1 FROM repair_queue_items WHERE id = ? AND report_id = ? AND owner_email = ?
+      )`
   ).bind(
     approvalState,
     executionState,
@@ -289,30 +248,16 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
     return repairActionError("This repair action changed while you were editing it. Refresh and try again.", 409);
   }
 
-  return {
-    ok: true,
-    action: patchedAction,
-    events: repairActionTransitionEvents(action, patchedAction)
-  };
+  return { ok: true, action: patchedAction, events: repairActionTransitionEvents(action, patchedAction) };
 }
 
 async function ensureRepairQueueRows(env, access, reportId, report) {
   const [savedRows, actionRows] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM repair_queue_items
-       WHERE report_id = ?
-         AND owner_email = ?`
-    )
+    env.WAITLIST_DB.prepare(`SELECT * FROM repair_queue_items WHERE report_id = ? AND owner_email = ?`)
       .bind(reportId, access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM repair_agent_actions
-       WHERE report_id = ?
-         AND owner_email = ?
-       ORDER BY updated_at DESC
-       LIMIT 200`
+      `SELECT * FROM repair_agent_actions WHERE report_id = ? AND owner_email = ? ORDER BY updated_at DESC LIMIT 200`
     )
       .bind(reportId, access.ownerEmail)
       .all()
@@ -325,10 +270,10 @@ async function ensureRepairQueueRows(env, access, reportId, report) {
     const now = new Date().toISOString();
     const statements = missing.slice(0, REPAIR_QUEUE_ITEM_LIMIT).map((item) =>
       env.WAITLIST_DB.prepare(
-        `INSERT INTO repair_queue_items
-          (id, report_id, owner_email, issue_id, title, severity, page_url, page_label, proof, fix, snippet, acceptance, confidence, source, source_kind, estimated_effort, work_type, action_mode, status, rerun_status, last_rerun_report_id, created_at, updated_at, updated_by_email)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(report_id, issue_id) DO NOTHING`
+        `INSERT INTO repair_queue_items (id, report_id, owner_email, issue_id, title, severity, page_url, page_label,
+          proof, fix, snippet, acceptance, confidence, source, source_kind, estimated_effort, work_type, action_mode,
+          status, rerun_status, last_rerun_report_id, created_at, updated_at, updated_by_email) VALUES (?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(report_id, issue_id) DO NOTHING`
       ).bind(
         crypto.randomUUID(),
         reportId,
@@ -361,21 +306,12 @@ async function ensureRepairQueueRows(env, access, reportId, report) {
 
   const [freshRows, freshActions] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM repair_queue_items
-       WHERE report_id = ?
-         AND owner_email = ?
-       ORDER BY updated_at DESC`
+      `SELECT * FROM repair_queue_items WHERE report_id = ? AND owner_email = ? ORDER BY updated_at DESC`
     )
       .bind(reportId, access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM repair_agent_actions
-       WHERE report_id = ?
-         AND owner_email = ?
-       ORDER BY updated_at DESC
-       LIMIT 200`
+      `SELECT * FROM repair_agent_actions WHERE report_id = ? AND owner_email = ? ORDER BY updated_at DESC LIMIT 200`
     )
       .bind(reportId, access.ownerEmail)
       .all()
@@ -388,15 +324,8 @@ function queueUpdateFromActionStateStatement(db, access, reportId, queueItemId, 
   const status = queueStatusFromActionState(state);
   return db
     .prepare(
-      `UPDATE repair_queue_items
-     SET status = ?,
-         rerun_status = ?,
-         last_rerun_report_id = ?,
-         updated_at = ?,
-         updated_by_email = ?
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?`
+      `UPDATE repair_queue_items SET status = ?, rerun_status = ?, last_rerun_report_id = ?, updated_at = ?,
+        updated_by_email = ? WHERE id = ? AND report_id = ? AND owner_email = ?`
     )
     .bind(
       status,
@@ -410,9 +339,8 @@ function queueUpdateFromActionStateStatement(db, access, reportId, queueItemId, 
     );
 }
 
-function mutationChangeCount(results = [], index = 0) {
-  return Number(results?.[index]?.meta?.changes ?? results?.[index]?.changes ?? 0);
-}
+const mutationChangeCount = (results = [], index = 0) =>
+  Number(results?.[index]?.meta?.changes ?? results?.[index]?.changes ?? 0);
 
 async function ownerHasReport(env, access, reportId, referenceReport = {}, sourceReportId = "", options = {}) {
   if (!cleanRerunReportId(reportId)) return false;
@@ -421,12 +349,8 @@ async function ownerHasReport(env, access, reportId, referenceReport = {}, sourc
   );
   if (reportId === sourceReportId || (referenceReportId && reportId === referenceReportId)) return false;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, url, target_host, created_at, updated_at, report_json
-     FROM audit_reports
-     WHERE id = ?
-       AND owner_email = ?
-       AND (expires_at IS NULL OR expires_at > ?)
-     LIMIT 1`
+    `SELECT id, url, target_host, created_at, updated_at, report_json FROM audit_reports WHERE id = ? AND owner_email =
+      ? AND (expires_at IS NULL OR expires_at > ?) LIMIT 1`
   )
     .bind(reportId, access.ownerEmail, new Date().toISOString())
     .first();
@@ -451,11 +375,49 @@ async function ownerHasReport(env, access, reportId, referenceReport = {}, sourc
   return true;
 }
 
-function repairActionError(error, status = 400) {
-  return { ok: false, error, status };
+const repairActionError = (error, status = 400) => ({ ok: false, error, status });
+
+function repairActionPathParts(rawUrl, prefix, suffix) {
+  const pathname = new URL(rawUrl).pathname;
+  const marker = "/repair-actions/";
+  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix) || !pathname.includes(marker)) return ["", ""];
+  const rest = pathname.slice(prefix.length, -suffix.length);
+  const markerIndex = rest.indexOf(marker);
+  if (markerIndex === -1) return ["", ""];
+  return [rest.slice(0, markerIndex), rest.slice(markerIndex + marker.length)].map((part) =>
+    decodeURIComponent(part.replace(/^\/|\/$/g, ""))
+  );
+}
+
+const markdownDownload = (doc) =>
+  new Response(doc.markdown, {
+    status: 200,
+    headers: secureHeaders({
+      "cache-control": "no-store",
+      "content-disposition": `attachment; filename="${doc.filename}"`,
+      "content-type": doc.contentType,
+      "x-robots-tag": "noindex, nofollow"
+    })
+  });
+
+function scheduleRepairActionWebhook({ env, ownerEmail, ctx, report, label }, eventType, action = {}) {
+  const delivery = deliverApiWebhooks(env, ownerEmail, eventType, repairActionWebhookPayload(action, report)).catch(
+    (error) => {
+      console.error(label, {
+        eventType,
+        actionId: action?.id || "",
+        reportId: action?.report_id || "",
+        error: error?.message || String(error)
+      });
+    }
+  );
+  if (ctx?.waitUntil) ctx.waitUntil(delivery);
 }
 
 export {
+  markdownDownload,
+  repairActionPathParts,
+  scheduleRepairActionWebhook,
   RepairActionCreateBody,
   RepairActionPatchBody,
   RepairQueuePatchBody,

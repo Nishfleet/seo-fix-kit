@@ -28,11 +28,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
     .filter((issue) => previousByKey.has(issue.key))
     .map((issue) => {
       const before = previousByKey.get(issue.key);
-      return deltaIssue({
-        ...issue,
-        previousSeverity: before.severity,
-        previousEvidence: before.evidence
-      });
+      return deltaIssue({ ...issue, previousSeverity: before.severity, previousEvidence: before.evidence });
     });
 
   const scoreBefore = numberOrZero(previousReport.score);
@@ -124,8 +120,8 @@ export function appendReportDeltaBrief(brief, delta) {
   return brief.replace(closing, `${section}\n${closing}`);
 }
 
-function issueRows(report = {}) {
-  return (report.findings || [])
+const issueRows = (report = {}) =>
+  (report.findings || [])
     .filter((finding) => finding?.severity && finding.severity !== "good")
     .map((finding) => ({
       key: issueKey(finding),
@@ -139,7 +135,6 @@ function issueRows(report = {}) {
       source: finding.source || "",
       type: finding.type || ""
     }));
-}
 
 function mapByIssueKey(issues = []) {
   const map = new Map();
@@ -149,41 +144,35 @@ function mapByIssueKey(issues = []) {
   return map;
 }
 
-function deltaIssue(issue = {}) {
-  return {
-    severity: issue.severity || "notice",
-    previousSeverity: issue.previousSeverity || "",
-    title: issue.title || "Issue",
-    pageUrl: issue.pageUrl || "",
-    pageLabel: issue.pageLabel || "",
-    evidence: issue.evidence || "",
-    previousEvidence: issue.previousEvidence || "",
-    fix: issue.fix || "",
-    confidence: issue.confidence || "verified",
-    source: issue.source || "",
-    type: issue.type || ""
-  };
-}
+const deltaIssue = (issue = {}) => ({
+  severity: issue.severity || "notice",
+  previousSeverity: issue.previousSeverity || "",
+  title: issue.title || "Issue",
+  pageUrl: issue.pageUrl || "",
+  pageLabel: issue.pageLabel || "",
+  evidence: issue.evidence || "",
+  previousEvidence: issue.previousEvidence || "",
+  fix: issue.fix || "",
+  confidence: issue.confidence || "verified",
+  source: issue.source || "",
+  type: issue.type || ""
+});
 
-function issueKey(finding = {}) {
-  return [
+const issueKey = (finding = {}) =>
+  [
     finding.type || "",
     normalizeText(finding.title || ""),
     normalizeUrlKey(finding.pageUrl || ""),
     normalizeText(finding.source || "")
   ].join("|");
-}
 
-function severityCount(issues = [], severity = "") {
-  return issues.filter((issue) => issue.severity === severity).length;
-}
+const severityCount = (issues = [], severity = "") => issues.filter((issue) => issue.severity === severity).length;
 
-function normalizeText(value = "") {
-  return String(value || "")
+const normalizeText = (value = "") =>
+  String(value || "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
-}
 
 function normalizeUrlKey(value = "") {
   try {

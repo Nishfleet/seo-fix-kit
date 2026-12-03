@@ -6,6 +6,11 @@ import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
 import { trackingPayload } from "./browser.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY } from "./constants.js";
 
+const enc = encodeURIComponent;
+const send = (method, path, body, fallbackError) => apiFetch(path, { method, body, fallbackError });
+const sendOrFail = (path, options) =>
+  apiFetch(path, options).catch((error) => ({ ok: false, error: error.message || options.fallbackError }));
+
 export async function fetchSession() {
   const { response, payload } = await apiRequest("/api/beta/session");
   if (response.status === 401) {
@@ -47,205 +52,91 @@ export async function verifyAccessToken(token, funnelKey) {
   });
 }
 
-export async function fetchAccountSummary() {
-  return apiFetch("/api/account/summary", { fallbackError: "Your dashboard didn’t load. Try again." });
-}
+export const fetchAccountSummary = async () =>
+  apiFetch("/api/account/summary", { fallbackError: "Your dashboard didn’t load. Try again." });
 
 export async function fetchReportsPage(cursor) {
-  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  const query = cursor ? `?cursor=${enc(cursor)}` : "";
   return apiFetch(`/api/reports${query}`, { fallbackError: "Your reports didn’t load. Try again." });
 }
 
-export async function fetchDeveloperSummary() {
-  return apiFetch("/api/developer", { fallbackError: "Your API keys and webhooks didn’t load. Try again." });
-}
-
-export async function postSiteClaim(host) {
-  return apiFetch("/api/sites/claim", {
-    method: "POST",
-    body: { host },
-    fallbackError: "Couldn’t add this site. Check the domain and try again."
-  });
-}
-
-export async function postSiteVerify(claimId) {
-  return apiFetch("/api/sites/verify", {
-    method: "POST",
-    body: { claimId },
-    fallbackError: "The verification check didn’t run. Try again."
-  });
-}
-
-export async function postAuditSchedule(url) {
-  return apiFetch("/api/audit/schedules", {
-    method: "POST",
-    body: { url, intervalDays: 7, maxPages: DEFAULT_CRAWL_PAGES },
-    fallbackError: "Weekly checks didn’t turn on. Try again."
-  });
-}
-
-export async function pauseAuditSchedule(scheduleId) {
-  return apiFetch(`/api/audit/schedules/${encodeURIComponent(scheduleId)}`, {
-    method: "DELETE",
-    fallbackError: "Weekly checks didn’t pause. Try again."
-  });
-}
-
-export async function postDeveloperToken() {
-  return apiFetch("/api/developer/tokens", {
-    method: "POST",
-    body: { label: "Default API key" },
-    fallbackError: "The API key wasn’t created. Try again."
-  });
-}
-
-export async function deleteDeveloperToken(tokenId) {
-  return apiFetch(`/api/developer/tokens/${encodeURIComponent(tokenId)}`, {
-    method: "DELETE",
-    fallbackError: "The API key wasn’t revoked. Try again."
-  });
-}
-
-export async function postDeveloperWebhook(url) {
-  return apiFetch("/api/developer/webhooks", {
-    method: "POST",
-    body: { url, events: DEVELOPER_WEBHOOK_EVENTS },
-    fallbackError: "The endpoint wasn’t added. Check the URL and try again."
-  });
-}
-
-export async function deleteDeveloperWebhook(webhookId) {
-  return apiFetch(`/api/developer/webhooks/${encodeURIComponent(webhookId)}`, {
-    method: "DELETE",
-    fallbackError: "The endpoint wasn’t removed. Try again."
-  });
-}
-
-export async function loadReportBranding() {
-  return apiFetch("/api/branding", { fallbackError: "Report branding didn’t load. Try again." });
-}
-
-export async function saveReportBranding(branding) {
-  return apiFetch("/api/branding", {
-    method: "POST",
-    body: branding,
-    fallbackError: "Branding didn’t save. Try again."
-  });
-}
-
-export async function loadReportDomains() {
-  return apiFetch("/api/report-domains", { fallbackError: "Custom domains didn’t load. Try again." });
-}
-
-export async function createReportDomain(domain) {
-  return apiFetch("/api/report-domains", {
-    method: "POST",
-    body: { domain },
-    fallbackError: "The domain wasn’t added. Check it and try again."
-  });
-}
-
-export async function verifyReportDomain(domainId) {
-  return apiFetch(`/api/report-domains/${encodeURIComponent(domainId)}/verify`, {
-    method: "POST",
-    body: {},
-    fallbackError: "Domain not verified yet. DNS changes can take a few minutes. Try again shortly."
-  });
-}
-
-export async function revokeReportDomain(domainId) {
-  return apiFetch(`/api/report-domains/${encodeURIComponent(domainId)}`, {
-    method: "DELETE",
-    fallbackError: "The domain wasn’t removed. Try again."
-  });
-}
-
-export async function loadReportShares(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/shares`, {
-    fallbackError: "Client links didn’t load. Try again."
-  });
-}
-
-export async function createReportShare(reportId, body) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/share`, {
-    method: "POST",
-    body,
-    fallbackError: "The client link wasn’t created. Try again."
-  });
-}
-
-export async function revokeReportShare(shareId) {
-  return apiFetch(`/api/report-shares/${encodeURIComponent(shareId)}`, {
-    method: "DELETE",
-    fallbackError: "The client link wasn’t revoked. Try again."
-  });
-}
-
-export async function loadReportCollaboration(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/collaboration`, {
+export const fetchDeveloperSummary = async () =>
+  apiFetch("/api/developer", { fallbackError: "Your API keys and webhooks didn’t load. Try again." });
+export const postSiteClaim = async (host) =>
+  send("POST", "/api/sites/claim", { host }, "Couldn’t add this site. Check the domain and try again.");
+export const postSiteVerify = async (claimId) =>
+  send("POST", "/api/sites/verify", { claimId }, "The verification check didn’t run. Try again.");
+export const postAuditSchedule = async (url) =>
+  send(
+    "POST",
+    "/api/audit/schedules",
+    { url, intervalDays: 7, maxPages: DEFAULT_CRAWL_PAGES },
+    "Weekly checks didn’t turn on. Try again."
+  );
+export const pauseAuditSchedule = async (scheduleId) =>
+  send("DELETE", `/api/audit/schedules/${enc(scheduleId)}`, undefined, "Weekly checks didn’t pause. Try again.");
+export const postDeveloperToken = async () =>
+  send("POST", "/api/developer/tokens", { label: "Default API key" }, "The API key wasn’t created. Try again.");
+export const deleteDeveloperToken = async (tokenId) =>
+  send("DELETE", `/api/developer/tokens/${enc(tokenId)}`, undefined, "The API key wasn’t revoked. Try again.");
+export const postDeveloperWebhook = async (url) =>
+  send(
+    "POST",
+    "/api/developer/webhooks",
+    { url, events: DEVELOPER_WEBHOOK_EVENTS },
+    "The endpoint wasn’t added. Check the URL and try again."
+  );
+export const deleteDeveloperWebhook = async (webhookId) =>
+  send("DELETE", `/api/developer/webhooks/${enc(webhookId)}`, undefined, "The endpoint wasn’t removed. Try again.");
+export const loadReportBranding = async () =>
+  apiFetch("/api/branding", { fallbackError: "Report branding didn’t load. Try again." });
+export const saveReportBranding = async (branding) =>
+  send("POST", "/api/branding", branding, "Branding didn’t save. Try again.");
+export const loadReportDomains = async () =>
+  apiFetch("/api/report-domains", { fallbackError: "Custom domains didn’t load. Try again." });
+export const createReportDomain = async (domain) =>
+  send("POST", "/api/report-domains", { domain }, "The domain wasn’t added. Check it and try again.");
+export const verifyReportDomain = async (domainId) =>
+  send(
+    "POST",
+    `/api/report-domains/${enc(domainId)}/verify`,
+    {},
+    "Domain not verified yet. DNS changes can take a few minutes. Try again shortly."
+  );
+export const revokeReportDomain = async (domainId) =>
+  send("DELETE", `/api/report-domains/${enc(domainId)}`, undefined, "The domain wasn’t removed. Try again.");
+export const loadReportShares = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/shares`, { fallbackError: "Client links didn’t load. Try again." });
+export const createReportShare = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/share`, body, "The client link wasn’t created. Try again.");
+export const revokeReportShare = async (shareId) =>
+  send("DELETE", `/api/report-shares/${enc(shareId)}`, undefined, "The client link wasn’t revoked. Try again.");
+export const loadReportCollaboration = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/collaboration`, {
     fallbackError: "The repair queue didn’t load. Try again."
   });
-}
-
-export async function saveReportCollaboration(reportId, body) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/collaboration`, {
-    method: "PATCH",
+export const saveReportCollaboration = async (reportId, body) =>
+  send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const loadRepairQueue = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/repair-queue`, { fallbackError: "The repair queue didn’t load. Try again." });
+export const saveRepairQueue = async (reportId, body) =>
+  send("PATCH", `/api/reports/${enc(reportId)}/repair-queue`, body, "Your changes didn’t save. Try again.");
+export const createRepairAction = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/repair-actions`, body, "The draft wasn’t created. Try again.");
+export const updateRepairAction = async (reportId, actionId, body) =>
+  send(
+    "PATCH",
+    `/api/reports/${enc(reportId)}/repair-actions/${enc(actionId)}`,
     body,
-    fallbackError: "Your changes didn’t save. Try again."
-  });
-}
+    "The draft wasn’t updated. Try again."
+  );
+export const createTeamMember = async (member) =>
+  send("POST", "/api/team/members", member, "The teammate wasn’t added. Check the email and try again.");
+export const revokeTeamMember = async (memberId) =>
+  send("DELETE", `/api/team/members/${enc(memberId)}`, undefined, "The teammate wasn’t removed. Try again.");
 
-export async function loadRepairQueue(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/repair-queue`, {
-    fallbackError: "The repair queue didn’t load. Try again."
-  });
-}
-
-export async function saveRepairQueue(reportId, body) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/repair-queue`, {
-    method: "PATCH",
-    body,
-    fallbackError: "Your changes didn’t save. Try again."
-  });
-}
-
-export async function createRepairAction(reportId, body) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/repair-actions`, {
-    method: "POST",
-    body,
-    fallbackError: "The draft wasn’t created. Try again."
-  });
-}
-
-export async function updateRepairAction(reportId, actionId, body) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/repair-actions/${encodeURIComponent(actionId)}`, {
-    method: "PATCH",
-    body,
-    fallbackError: "The draft wasn’t updated. Try again."
-  });
-}
-
-export async function createTeamMember(member) {
-  return apiFetch("/api/team/members", {
-    method: "POST",
-    body: member,
-    fallbackError: "The teammate wasn’t added. Check the email and try again."
-  });
-}
-
-export async function revokeTeamMember(memberId) {
-  return apiFetch(`/api/team/members/${encodeURIComponent(memberId)}`, {
-    method: "DELETE",
-    fallbackError: "The teammate wasn’t removed. Try again."
-  });
-}
-
-export async function fetchReport(id) {
-  return apiFetch(`/api/reports/${encodeURIComponent(id)}`, {
-    requireOkFlag: false,
-    fallbackError: "This report didn’t load."
-  });
-}
+export const fetchReport = async (id) =>
+  apiFetch(`/api/reports/${enc(id)}`, { requireOkFlag: false, fallbackError: "This report didn’t load." });
 
 export const POLL_TRANSIENT_FAILURES = 4;
 
@@ -262,7 +153,7 @@ export async function pollAuditJob(jobId, setMessage, { signal, wait = delay } =
     signal?.throwIfAborted();
     let payload;
     try {
-      payload = await apiFetch(`/api/audit/jobs/${encodeURIComponent(jobId)}`, {
+      payload = await apiFetch(`/api/audit/jobs/${enc(jobId)}`, {
         signal,
         fallbackError: "We lost track of the audit’s progress. Check Reports in a minute."
       });
@@ -321,9 +212,7 @@ export function delay(milliseconds, signal) {
 }
 
 export async function fetchBrief(id) {
-  const response = await fetch(`/api/reports/${encodeURIComponent(id)}/brief.md`, {
-    credentials: "same-origin"
-  });
+  const response = await fetch(`/api/reports/${enc(id)}/brief.md`, { credentials: "same-origin" });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new ApiError(
@@ -364,27 +253,23 @@ export async function requestFixQuote(reportId, selectedRepair) {
   }
 }
 
-export async function patchRepairProposalApproval(reportId, proposalId, body) {
-  try {
-    return await apiFetch(
-      `/api/reports/${encodeURIComponent(reportId)}/repair-proposals/${encodeURIComponent(proposalId)}`,
-      { method: "PATCH", body, fallbackError: "That change didn’t save. Try again." }
-    );
-  } catch (error) {
-    return { ok: false, error: error.message || "That change didn’t save. Try again." };
-  }
-}
-
-export async function deleteOwnAccount(confirmEmail) {
-  return apiFetch("/api/account/delete", {
-    body: { confirmEmail },
-    fallbackError: "Your account could not be deleted. Try again, or email support@seofixkit.com."
+export const patchRepairProposalApproval = async (reportId, proposalId, body) =>
+  sendOrFail(`/api/reports/${enc(reportId)}/repair-proposals/${enc(proposalId)}`, {
+    method: "PATCH",
+    body,
+    fallbackError: "That change didn’t save. Try again."
   });
-}
 
-export async function fetchBillingSummary() {
-  return apiFetch("/api/billing/summary", { fallbackError: "Billing details didn’t load. Try again." });
-}
+export const deleteOwnAccount = async (confirmEmail) =>
+  send(
+    "POST",
+    "/api/account/delete",
+    { confirmEmail },
+    "Your account could not be deleted. Try again, or email support@seofixkit.com."
+  );
+
+export const fetchBillingSummary = async () =>
+  apiFetch("/api/billing/summary", { fallbackError: "Billing details didn’t load. Try again." });
 
 export async function fetchPricingPreview() {
   const payload = await apiFetch("/api/pricing-preview", {
@@ -396,9 +281,7 @@ export async function fetchPricingPreview() {
   return payload.pricing || {};
 }
 
-export async function fetchPublicPlans() {
-  return apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
-}
+export const fetchPublicPlans = async () => apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
 
 export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady) {
   setAdminStatus("loading");
@@ -422,110 +305,55 @@ export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMes
   }
 }
 
-export async function postAdminInvite(token, body) {
-  try {
-    return await apiFetch("/admin/invites", {
-      method: "POST",
-      headers: adminAuthHeaders(token),
-      body,
-      fallbackError: "Could not create invite."
-    });
-  } catch (error) {
-    return { ok: false, error: error.message || "Could not create invite." };
-  }
-}
+const adminAuthHeaders = (token) => (token ? { authorization: `Bearer ${token}` } : {});
 
-export async function patchAdminFixRequest(token, id, body) {
-  try {
-    return await apiFetch(`/admin/fix-requests/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: adminAuthHeaders(token),
-      body,
-      fallbackError: "Could not update Fix Pack request."
-    });
-  } catch (error) {
-    return { ok: false, error: error.message || "Could not update Fix Pack request." };
-  }
-}
-
-function adminAuthHeaders(token) {
-  return token ? { authorization: `Bearer ${token}` } : {};
-}
-
-export async function fetchEmailPreferences() {
-  return apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
-}
-
-export async function saveEmailPreferences(auditEmails) {
-  return apiFetch("/api/account/email-preferences", {
+export const postAdminInvite = async (token, body) =>
+  sendOrFail("/admin/invites", {
     method: "POST",
-    body: { auditEmails },
-    fallbackError: "That setting didn’t save. Try again."
+    headers: adminAuthHeaders(token),
+    body,
+    fallbackError: "Could not create invite."
   });
-}
 
-export async function loadScoreBadge(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/badge`, {
-    fallbackError: "Your score badge didn’t load. Try again."
+export const patchAdminFixRequest = async (token, id, body) =>
+  sendOrFail(`/admin/fix-requests/${enc(id)}`, {
+    method: "PATCH",
+    headers: adminAuthHeaders(token),
+    body,
+    fallbackError: "Could not update Fix Pack request."
   });
-}
 
-export async function createScoreBadge(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/badge`, {
-    method: "POST",
-    fallbackError: "The badge wasn’t turned on. Try again."
-  });
-}
+export const fetchEmailPreferences = async () =>
+  apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
+export const saveEmailPreferences = async (auditEmails) =>
+  send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
+export const loadScoreBadge = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/badge`, { fallbackError: "Your score badge didn’t load. Try again." });
+export const createScoreBadge = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/badge`, undefined, "The badge wasn’t turned on. Try again.");
+export const revokeScoreBadge = async (badgeId) =>
+  send("DELETE", `/api/badges/${enc(badgeId)}`, undefined, "The badge wasn’t turned off. Try again.");
+export const fetchAuditWidget = async () =>
+  apiFetch("/api/widget", { fallbackError: "Your audit widget didn’t load. Try again." });
+export const enableAuditWidget = async () => send("POST", "/api/widget", {}, "The widget wasn’t turned on. Try again.");
+export const disableAuditWidget = async () =>
+  send("DELETE", "/api/widget", {}, "The widget wasn’t turned off. Try again.");
+export const loadFixKit = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/fix-kit`, { fallbackError: "The fix files didn’t load. Try again." });
 
-export async function revokeScoreBadge(badgeId) {
-  return apiFetch(`/api/badges/${encodeURIComponent(badgeId)}`, {
-    method: "DELETE",
-    fallbackError: "The badge wasn’t turned off. Try again."
-  });
-}
-
-export async function fetchAuditWidget() {
-  return apiFetch("/api/widget", { fallbackError: "Your audit widget didn’t load. Try again." });
-}
-
-export async function enableAuditWidget() {
-  return apiFetch("/api/widget", {
-    method: "POST",
-    body: {},
-    fallbackError: "The widget wasn’t turned on. Try again."
-  });
-}
-
-export async function disableAuditWidget() {
-  return apiFetch("/api/widget", {
-    method: "DELETE",
-    body: {},
-    fallbackError: "The widget wasn’t turned off. Try again."
-  });
-}
-
-export async function loadFixKit(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/fix-kit`, {
-    fallbackError: "The fix files didn’t load. Try again."
-  });
-}
-
-export function fixKitDownloadUrl(reportId) {
-  return `/api/reports/${encodeURIComponent(reportId)}/fix-kit.zip`;
-}
+export const fixKitDownloadUrl = (reportId) => `/api/reports/${enc(reportId)}/fix-kit.zip`;
 
 export async function analyzeLogFile(reportId, file) {
   const body = /\.gz$/i.test(file.name)
     ? await new Response(file.stream().pipeThrough(new DecompressionStream("gzip"))).blob()
     : file;
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/log-analysis`, {
+  return apiFetch(`/api/reports/${enc(reportId)}/log-analysis`, {
     init: { method: "POST", credentials: "same-origin", headers: { "content-type": "text/plain" }, body },
     fallbackError: "The log didn’t upload. Try again."
   });
 }
-export async function fetchGoogleStatus() {
-  return apiFetch("/api/google", { requireOkFlag: false, fallbackError: "Your Google connection didn’t load." });
-}
+export const fetchGoogleStatus = async () =>
+  apiFetch("/api/google", { requireOkFlag: false, fallbackError: "Your Google connection didn’t load." });
 
 export async function startGoogleConnect() {
   const payload = await apiFetch("/api/google/connect", {
@@ -536,161 +364,62 @@ export async function startGoogleConnect() {
   return payload;
 }
 
-export async function fetchGoogleProperties() {
-  return apiFetch("/api/google/properties", {
+export const fetchGoogleProperties = async () =>
+  apiFetch("/api/google/properties", {
     requireOkFlag: false,
     fallbackError: "Google didn’t list your properties. Try again."
   });
-}
 
-export async function saveGoogleSiteLink(link) {
-  return apiFetch("/api/google/sites", {
-    method: "PUT",
-    body: link,
-    fallbackError: "That choice didn’t save. Try again."
-  });
-}
+export const saveGoogleSiteLink = async (link) =>
+  send("PUT", "/api/google/sites", link, "That choice didn’t save. Try again.");
+export const disconnectGoogle = async () =>
+  send("DELETE", "/api/google", undefined, "Google didn’t disconnect. Try again.");
 
-export async function disconnectGoogle() {
-  return apiFetch("/api/google", { method: "DELETE", fallbackError: "Google didn’t disconnect. Try again." });
-}
-
-export async function fetchBingWebmasterStatus() {
-  return apiFetch("/api/bing-webmaster", {
+export const fetchBingWebmasterStatus = async () =>
+  apiFetch("/api/bing-webmaster", {
     requireOkFlag: false,
     fallbackError: "Your Bing Webmaster connection didn’t load."
   });
-}
 
-export async function saveBingWebmasterKey(apiKey) {
-  return apiFetch("/api/bing-webmaster", {
-    method: "PUT",
-    body: { apiKey },
-    fallbackError: "That API key didn’t save. Try again."
-  });
-}
-
-export async function disconnectBingWebmaster() {
-  return apiFetch("/api/bing-webmaster", {
-    method: "DELETE",
-    fallbackError: "Bing Webmaster didn’t disconnect. Try again."
-  });
-}
-
-export async function loadGitHubConnection() {
-  return apiFetch("/api/github", { fallbackError: "GitHub status didn’t load. Try again." });
-}
-
-export async function startGitHubConnect(reportId) {
-  return apiFetch("/api/github/connect", {
-    method: "POST",
-    body: { reportId },
-    fallbackError: "GitHub didn’t open. Try again."
-  });
-}
-
-export async function disconnectGitHub() {
-  return apiFetch("/api/github", {
-    method: "DELETE",
-    body: {},
-    fallbackError: "GitHub wasn’t disconnected. Try again."
-  });
-}
-
-export async function loadFixPullRequests(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/github-pr`, {
-    fallbackError: "Your pull requests didn’t load. Try again."
-  });
-}
-
-export async function openFixPullRequest(reportId, repoId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/github-pr`, {
-    method: "POST",
-    body: { repoId },
-    fallbackError: "The pull request wasn’t opened. Try again."
-  });
-}
-
-export async function loadCmsFixes(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/cms-fixes`, {
-    fallbackError: "Your CMS connection didn’t load. Try again."
-  });
-}
-
-export async function startCmsConnection(provider, body) {
-  return apiFetch(`/api/fix-connections/${provider}/start`, {
-    method: "POST",
+export const saveBingWebmasterKey = async (apiKey) =>
+  send("PUT", "/api/bing-webmaster", { apiKey }, "That API key didn’t save. Try again.");
+export const disconnectBingWebmaster = async () =>
+  send("DELETE", "/api/bing-webmaster", undefined, "Bing Webmaster didn’t disconnect. Try again.");
+export const loadGitHubConnection = async () =>
+  apiFetch("/api/github", { fallbackError: "GitHub status didn’t load. Try again." });
+export const startGitHubConnect = async (reportId) =>
+  send("POST", "/api/github/connect", { reportId }, "GitHub didn’t open. Try again.");
+export const disconnectGitHub = async () => send("DELETE", "/api/github", {}, "GitHub wasn’t disconnected. Try again.");
+export const loadFixPullRequests = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/github-pr`, { fallbackError: "Your pull requests didn’t load. Try again." });
+export const openFixPullRequest = async (reportId, repoId) =>
+  send("POST", `/api/reports/${enc(reportId)}/github-pr`, { repoId }, "The pull request wasn’t opened. Try again.");
+export const loadCmsFixes = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/cms-fixes`, { fallbackError: "Your CMS connection didn’t load. Try again." });
+export const startCmsConnection = async (provider, body) =>
+  send("POST", `/api/fix-connections/${provider}/start`, body, "The connection didn’t start. Try again.");
+export const disconnectCms = async (connectionId) =>
+  send("DELETE", `/api/fix-connections/${enc(connectionId)}`, {}, "The connection wasn’t removed. Try again.");
+export const cmsFixAction = async (reportId, action, body = {}) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/cms-fixes/${action}`,
     body,
-    fallbackError: "The connection didn’t start. Try again."
-  });
-}
-
-export async function disconnectCms(connectionId) {
-  return apiFetch(`/api/fix-connections/${encodeURIComponent(connectionId)}`, {
-    method: "DELETE",
-    body: {},
-    fallbackError: "The connection wasn’t removed. Try again."
-  });
-}
-
-export async function cmsFixAction(reportId, action, body = {}) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/cms-fixes/${action}`, {
-    method: "POST",
-    body,
-    fallbackError: "Your CMS didn’t answer. Nothing was changed. Try again."
-  });
-}
-
-export async function fetchAiVisibility() {
-  return apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
-}
-
-export async function fetchAiVisibilitySite(id) {
-  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}`, {
-    fallbackError: "This site’s AI answers didn’t load. Try again."
-  });
-}
-
-export async function addAiVisibilitySite(body) {
-  return apiFetch("/api/ai-visibility/sites", {
-    method: "POST",
-    body,
-    fallbackError: "The site wasn’t added. Try again."
-  });
-}
-
-export async function updateAiVisibilitySite(id, body) {
-  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body,
-    fallbackError: "Your changes weren’t saved. Try again."
-  });
-}
-
-export async function runAiVisibilitySite(id) {
-  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}/run`, {
-    method: "POST",
-    body: {},
-    fallbackError: "The check didn’t start. Try again."
-  });
-}
-
-export async function removeAiVisibilitySite(id) {
-  return apiFetch(`/api/ai-visibility/sites/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-    fallbackError: "The site wasn’t removed. Try again."
-  });
-}
-
-export async function fetchFanOut(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/fan-out`, {
-    fallbackError: "The AI follow-up searches didn’t load."
-  });
-}
-
-export async function runFanOut(reportId) {
-  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/fan-out`, {
-    method: "POST",
-    fallbackError: "The AI follow-up searches didn’t run. Try again."
-  });
-}
+    "Your CMS didn’t answer. Nothing was changed. Try again."
+  );
+export const fetchAiVisibility = async () =>
+  apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
+export const fetchAiVisibilitySite = async (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}`, { fallbackError: "This site’s AI answers didn’t load. Try again." });
+export const addAiVisibilitySite = async (body) =>
+  send("POST", "/api/ai-visibility/sites", body, "The site wasn’t added. Try again.");
+export const updateAiVisibilitySite = async (id, body) =>
+  send("PATCH", `/api/ai-visibility/sites/${enc(id)}`, body, "Your changes weren’t saved. Try again.");
+export const runAiVisibilitySite = async (id) =>
+  send("POST", `/api/ai-visibility/sites/${enc(id)}/run`, {}, "The check didn’t start. Try again.");
+export const removeAiVisibilitySite = async (id) =>
+  send("DELETE", `/api/ai-visibility/sites/${enc(id)}`, undefined, "The site wasn’t removed. Try again.");
+export const fetchFanOut = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/fan-out`, { fallbackError: "The AI follow-up searches didn’t load." });
+export const runFanOut = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/fan-out`, undefined, "The AI follow-up searches didn’t run. Try again.");

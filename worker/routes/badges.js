@@ -35,9 +35,8 @@ async function activeBadge(env, id) {
 
 async function scoreHistory(env, badge, limit = HISTORY_LIMIT) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT score, total_findings, created_at FROM score_history
-     WHERE owner_email = ? AND target_host = ?
-     ORDER BY created_at DESC, id DESC LIMIT ?`
+    `SELECT score, total_findings, created_at FROM score_history WHERE owner_email = ? AND target_host = ? ORDER BY
+      created_at DESC, id DESC LIMIT ?`
   )
     .bind(badge.owner_email, badge.target_host, limit)
     .all();
@@ -76,11 +75,10 @@ export function badgeSvg(score) {
 </svg>`;
 }
 
-async function ownedReport(env, ownerEmail, reportId) {
-  return env.WAITLIST_DB.prepare(`SELECT id, target_host FROM audit_reports WHERE id = ? AND owner_email = ?`)
+const ownedReport = async (env, ownerEmail, reportId) =>
+  env.WAITLIST_DB.prepare(`SELECT id, target_host FROM audit_reports WHERE id = ? AND owner_email = ?`)
     .bind(reportId, ownerEmail)
     .first();
-}
 
 export async function createScoreBadge(request, env, params, origin) {
   const access = await betaAccessStatus(request, env);
@@ -89,8 +87,8 @@ export async function createScoreBadge(request, env, params, origin) {
   if (!report?.target_host) return json({ error: "Report not found." }, 404);
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO score_badges (id, owner_email, target_host, created_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(owner_email, target_host) DO UPDATE SET revoked_at = NULL`
+    `INSERT INTO score_badges (id, owner_email, target_host, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(owner_email,
+      target_host) DO UPDATE SET revoked_at = NULL`
   )
     .bind(newBadgeId(), access.ownerEmail, report.target_host, now)
     .run();
@@ -155,9 +153,8 @@ function sparkline(points = []) {
     </svg>`;
 }
 
-function formatDate(value) {
-  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
-}
+const formatDate = (value) =>
+  new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
 
 function scoreSummary(points = []) {
   const latest = points.at(-1) || null;
@@ -324,9 +321,7 @@ export function scoreCardVersion(points = []) {
   return (hash >>> 0).toString(36);
 }
 
-function scoreCardKey(id) {
-  return `score-cards/${id}.png`;
-}
+const scoreCardKey = (id) => `score-cards/${id}.png`;
 
 export async function serveScoreCard(request, env, params, origin) {
   const badge = await activeBadge(env, params.id);
@@ -361,9 +356,6 @@ export async function showScorePage(request, env, params, origin) {
   }
   const points = await scoreHistory(env, badge);
   return new Response(scorePageHtml(origin, { id: badge.id, host: badge.target_host, points }), {
-    headers: secureHeaders({
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "public, max-age=600"
-    })
+    headers: secureHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" })
   });
 }

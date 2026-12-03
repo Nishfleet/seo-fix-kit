@@ -8,26 +8,24 @@ import {
   cleanRerunState
 } from "./repair-queue.js";
 
-function repairQueueItemDetailResponse(item = {}) {
-  return {
-    id: item.id || "",
-    issue_id: item.issueId || "",
-    title: item.title || "",
-    severity: item.severity || "",
-    page_url: item.pageUrl || "",
-    page_label: item.pageLabel || "",
-    status: item.status || "open",
-    action_mode: item.actionMode || "self_serve",
-    rerun_status: item.rerunStatus || "not_run",
-    last_rerun_report_id: item.lastRerunReportId || "",
-    proof: item.proof || "",
-    fix: item.fix || "",
-    acceptance: item.acceptance || "",
-    priority: Number(item.priority || 0),
-    latest_action: apiRepairQueueStatusResponse(item).latest_action,
-    updated_at: item.updatedAt || ""
-  };
-}
+const repairQueueItemDetailResponse = (item = {}) => ({
+  id: item.id || "",
+  issue_id: item.issueId || "",
+  title: item.title || "",
+  severity: item.severity || "",
+  page_url: item.pageUrl || "",
+  page_label: item.pageLabel || "",
+  status: item.status || "open",
+  action_mode: item.actionMode || "self_serve",
+  rerun_status: item.rerunStatus || "not_run",
+  last_rerun_report_id: item.lastRerunReportId || "",
+  proof: item.proof || "",
+  fix: item.fix || "",
+  acceptance: item.acceptance || "",
+  priority: Number(item.priority || 0),
+  latest_action: apiRepairQueueStatusResponse(item).latest_action,
+  updated_at: item.updatedAt || ""
+});
 
 function repairActionDetailResponse(action = {}) {
   const response = agentActionResponse(action);

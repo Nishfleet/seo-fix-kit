@@ -400,37 +400,35 @@ function ProofTicker() {
   );
 }
 
-function HeroCheckForm() {
-  return (
-    <form className="landing-form" action="/check" method="get" role="search" aria-label="Check a page">
-      <label className="sr-only" htmlFor="hero-url">
-        Page to check
-      </label>
-      <div className="landing-form-row">
-        <input
-          autoCapitalize="off"
-          autoComplete="url"
-          id="hero-url"
-          inputMode="url"
-          name="url"
-          placeholder="yoursite.com"
-          required
-          spellCheck="false"
-          type="text"
-        />
-        <button className="btn btn-primary" type="submit">
-          Check it free
-        </button>
-      </div>
-      <p className="form-message">
-        Free for any public page. No account, no card. Every problem is proven, and a rerun confirms the fix.
-      </p>
-      <p className="landing-form-alt">
-        Or <a href="#get-started">create a free account to audit the whole site →</a>
-      </p>
-    </form>
-  );
-}
+const HeroCheckForm = () => (
+  <form className="landing-form" action="/check" method="get" role="search" aria-label="Check a page">
+    <label className="sr-only" htmlFor="hero-url">
+      Page to check
+    </label>
+    <div className="landing-form-row">
+      <input
+        autoCapitalize="off"
+        autoComplete="url"
+        id="hero-url"
+        inputMode="url"
+        name="url"
+        placeholder="yoursite.com"
+        required
+        spellCheck="false"
+        type="text"
+      />
+      <button className="btn btn-primary" type="submit">
+        Check it free
+      </button>
+    </div>
+    <p className="form-message">
+      Free for any public page. No account, no card. Every problem is proven, and a rerun confirms the fix.
+    </p>
+    <p className="landing-form-alt">
+      Or <a href="#get-started">create a free account to audit the whole site →</a>
+    </p>
+  </form>
+);
 
 function AccessForm() {
   const [email, setEmail] = useState("");
@@ -470,13 +468,7 @@ function AccessForm() {
     setMessage("");
 
     try {
-      const payload = await postAccessRequest({
-        email,
-        company,
-        source: "homepage-access",
-        formStartedAt,
-        funnelKey
-      });
+      const payload = await postAccessRequest({ email, company, source: "homepage-access", formStartedAt, funnelKey });
       setStatus("success");
       setMessage(payload.message || "Check your inbox for a sign-in link.");
       setAccessUrl(payload.accessUrl || "");
@@ -566,80 +558,78 @@ const SHOT_ROWS = [
   }
 ];
 
-function ProductShot() {
-  return (
-    <figure className="shot enter" aria-label="Example SEO Fix Kit report" style={{ "--enter-delay": "220ms" }}>
-      <div className="shot-bar">
-        <span className="shot-dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="shot-url">example.com · 48 pages audited</span>
-        <span className="shot-tabs" aria-hidden="true">
-          <span className="is-active">Repair queue</span>
-          <span>Pages</span>
-          <span>Proof</span>
-        </span>
-      </div>
-      <div className="shot-body">
-        <aside className="shot-side">
-          <ShotRing before={72} after={96} />
-          <dl className="shot-counts">
-            <div>
-              <dt>Critical</dt>
-              <dd className="sev-critical">1</dd>
-            </div>
-            <div>
-              <dt>Warnings</dt>
-              <dd className="sev-warning">3</dd>
-            </div>
-            <div>
-              <dt>False alarms filtered</dt>
-              <dd className="sev-ok">6</dd>
-            </div>
-          </dl>
-        </aside>
-        <div className="shot-main">
-          <p className="shot-heading">Repair queue</p>
-          <ul className="shot-rows">
-            {SHOT_ROWS.map((row, index) => (
-              <li
-                className={`enter${row.severity === "ok" ? " is-filtered" : ""}`}
-                key={row.text}
-                style={{ "--enter-delay": `${420 + index * 70}ms` }}
-              >
-                <span className={`chip chip-${row.severity}`}>{row.label}</span>
-                <span className="shot-row-text">{row.text}</span>
-                <span className="shot-row-pages">{row.pages}</span>
-                <span className={`shot-status${row.status === "Proven fixed" ? " is-proven" : ""}`}>{row.status}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="shot-detail">
-          <p className="shot-heading">Suggested fix</p>
-          <pre className="landing-snippet">
-            <code>
-              <span className="tok-tag">&lt;meta</span> <span className="tok-attr">property</span>=
-              <span className="tok-str">&quot;og:image&quot;</span>
-              {"\n  "}
-              <span className="tok-attr">content</span>=<span className="tok-str">&quot;/og.png&quot;</span>{" "}
-              <span className="tok-tag">/&gt;</span>
-            </code>
-          </pre>
-          <div className="shot-receipt">
-            <p className="shot-heading">Rerun proof</p>
-            <p>
-              <strong>3 fixed</strong> · 0 new · 1 still open
-            </p>
+const ProductShot = () => (
+  <figure className="shot enter" aria-label="Example SEO Fix Kit report" style={{ "--enter-delay": "220ms" }}>
+    <div className="shot-bar">
+      <span className="shot-dots" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="shot-url">example.com · 48 pages audited</span>
+      <span className="shot-tabs" aria-hidden="true">
+        <span className="is-active">Repair queue</span>
+        <span>Pages</span>
+        <span>Proof</span>
+      </span>
+    </div>
+    <div className="shot-body">
+      <aside className="shot-side">
+        <ShotRing before={72} after={96} />
+        <dl className="shot-counts">
+          <div>
+            <dt>Critical</dt>
+            <dd className="sev-critical">1</dd>
           </div>
+          <div>
+            <dt>Warnings</dt>
+            <dd className="sev-warning">3</dd>
+          </div>
+          <div>
+            <dt>False alarms filtered</dt>
+            <dd className="sev-ok">6</dd>
+          </div>
+        </dl>
+      </aside>
+      <div className="shot-main">
+        <p className="shot-heading">Repair queue</p>
+        <ul className="shot-rows">
+          {SHOT_ROWS.map((row, index) => (
+            <li
+              className={`enter${row.severity === "ok" ? " is-filtered" : ""}`}
+              key={row.text}
+              style={{ "--enter-delay": `${420 + index * 70}ms` }}
+            >
+              <span className={`chip chip-${row.severity}`}>{row.label}</span>
+              <span className="shot-row-text">{row.text}</span>
+              <span className="shot-row-pages">{row.pages}</span>
+              <span className={`shot-status${row.status === "Proven fixed" ? " is-proven" : ""}`}>{row.status}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="shot-detail">
+        <p className="shot-heading">Suggested fix</p>
+        <pre className="landing-snippet">
+          <code>
+            <span className="tok-tag">&lt;meta</span> <span className="tok-attr">property</span>=
+            <span className="tok-str">&quot;og:image&quot;</span>
+            {"\n  "}
+            <span className="tok-attr">content</span>=<span className="tok-str">&quot;/og.png&quot;</span>{" "}
+            <span className="tok-tag">/&gt;</span>
+          </code>
+        </pre>
+        <div className="shot-receipt">
+          <p className="shot-heading">Rerun proof</p>
+          <p>
+            <strong>3 fixed</strong> · 0 new · 1 still open
+          </p>
         </div>
       </div>
-      <figcaption>Example report</figcaption>
-    </figure>
-  );
-}
+    </div>
+    <figcaption>Example report</figcaption>
+  </figure>
+);
 
 function ShotRing({ before, after }) {
   const radius = 34;
@@ -673,27 +663,25 @@ function ShotRing({ before, after }) {
   );
 }
 
-function FalseAlarmDiff() {
-  return (
-    <div className="landing-diff" aria-label="Raw HTML compared with the rendered page" data-theme="dark">
-      <div>
-        <p className="landing-diff-head">Raw HTML</p>
-        <p className="landing-diff-row is-bad">
-          <Icon name="x" size={14} /> No &lt;h1&gt; found
-        </p>
-        <p className="landing-diff-row is-bad">
-          <Icon name="x" size={14} /> 41 words
-        </p>
-      </div>
-      <div>
-        <p className="landing-diff-head">Real browser</p>
-        <p className="landing-diff-row is-good">
-          <Icon name="check" size={14} /> &lt;h1&gt; present
-        </p>
-        <p className="landing-diff-row is-good">
-          <Icon name="check" size={14} /> 1,284 words
-        </p>
-      </div>
+const FalseAlarmDiff = () => (
+  <div className="landing-diff" aria-label="Raw HTML compared with the rendered page" data-theme="dark">
+    <div>
+      <p className="landing-diff-head">Raw HTML</p>
+      <p className="landing-diff-row is-bad">
+        <Icon name="x" size={14} /> No &lt;h1&gt; found
+      </p>
+      <p className="landing-diff-row is-bad">
+        <Icon name="x" size={14} /> 41 words
+      </p>
     </div>
-  );
-}
+    <div>
+      <p className="landing-diff-head">Real browser</p>
+      <p className="landing-diff-row is-good">
+        <Icon name="check" size={14} /> &lt;h1&gt; present
+      </p>
+      <p className="landing-diff-row is-good">
+        <Icon name="check" size={14} /> 1,284 words
+      </p>
+    </div>
+  </div>
+);

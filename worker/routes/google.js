@@ -32,33 +32,17 @@ import { body, parseJsonBody, text } from "../lib/validation.js";
 const NOT_CONFIGURED = "Google connections are not set up on this server yet. Use the CSV import for now.";
 const SITES_PATH = "/beta/sites";
 
-/** @param {Request} request */
-function isHttps(request) {
-  return new URL(request.url).protocol === "https:";
-}
-
-/** @param {Request} request
- * @param {string} value
- * @param {number} maxAge
- */
-function stateCookie(request, value, maxAge) {
-  return serializeCookie(GOOGLE_STATE_COOKIE, value, {
+const stateCookie = (request, value, maxAge) =>
+  serializeCookie(GOOGLE_STATE_COOKIE, value, {
     path: GOOGLE_CALLBACK_PATH,
     httpOnly: true,
     sameSite: "lax",
     maxAge,
-    secure: isHttps(request)
+    secure: new URL(request.url).protocol === "https:"
   });
-}
 
-/** @param {Request} request */
-function redirectUri(request) {
-  return `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH}`;
-}
+const redirectUri = (request) => `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH}`;
 
-/** @param {Request} request
- * @param {string} outcome
- */
 function backToSites(request, outcome) {
   const location = `${new URL(request.url).origin}${SITES_PATH}?google=${encodeURIComponent(outcome)}`;
   const headers = secureHeaders({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
@@ -66,14 +50,8 @@ function backToSites(request, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
-/** @param {Env} env
- * @param {{ ownerEmail?: string, accessMode?: unknown }} access
- */
-async function eligible(env, access) {
-  return hasAnyPaidPlan(env, access.ownerEmail || "", access);
-}
+const eligible = async (env, access) => hasAnyPaidPlan(env, access.ownerEmail || "", access);
 
-/** @param {Record<string, any> | null} connection */
 function connectionResponse(connection) {
   if (!connection) return null;
   return {
@@ -86,9 +64,6 @@ function connectionResponse(connection) {
   };
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function getGoogleStatus(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -111,9 +86,6 @@ export async function getGoogleStatus(request, env) {
   });
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function startGoogleConnect(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -142,14 +114,10 @@ export async function startGoogleConnect(request, env) {
   return response;
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function finishGoogleConnect(request, env) {
   if (!googleConfigured(env)) return backToSites(request, "unavailable");
   const params = new URL(request.url).searchParams;
   const opened = await openSecret(env, cookieValue(request, GOOGLE_STATE_COOKIE), stateContext());
-  /** @type {{ state?: string, verifier?: string, ownerEmail?: string, accessMode?: string, expiresAt?: number } | null} */
   let pending;
   try {
     pending = opened ? JSON.parse(opened) : null;
@@ -186,9 +154,6 @@ export async function finishGoogleConnect(request, env) {
   }
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 async function connectedAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -218,9 +183,6 @@ async function connectedAccess(request, env) {
   }
 }
 
-/** @param {string} accessToken
- * @param {{ searchConsole: boolean, analytics: boolean }} scopes
- */
 async function propertiesFor(accessToken, scopes) {
   const [sites, properties] = await Promise.all([
     scopes.searchConsole ? listSearchConsoleSites(accessToken) : [],
@@ -229,9 +191,6 @@ async function propertiesFor(accessToken, scopes) {
   return { sites, properties };
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function getGoogleProperties(request, env) {
   const result = await connectedAccess(request, env);
   if (result.response) return result.response;
@@ -259,15 +218,8 @@ export async function getGoogleProperties(request, env) {
   }
 }
 
-const SiteLinkBody = body({
-  host: text(253),
-  gscSiteUrl: text(300),
-  ga4PropertyId: text(40)
-});
+const SiteLinkBody = body({ host: text(253), gscSiteUrl: text(300), ga4PropertyId: text(40) });
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function saveGoogleSiteLink(request, env) {
   const parsed = await parseJsonBody(request, SiteLinkBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -314,9 +266,6 @@ export async function saveGoogleSiteLink(request, env) {
   return jsonNoStore({ ok: true, host, gscSiteUrl, ga4PropertyId, ga4PropertyName: property?.displayName || "" });
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function deleteGoogleConnection(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

@@ -92,31 +92,14 @@ async function exportLeadsCsv(request, env) {
   if (!admin.ok) {
     return new Response(admin.error || "Unauthorized", {
       status: admin.status || 401,
-      headers: {
-        "cache-control": "no-store",
-        "www-authenticate": "Bearer"
-      }
+      headers: { "cache-control": "no-store", "www-authenticate": "Bearer" }
     });
   }
   await logAdminAction(request, env, "export-leads", true, admin.actorEmail);
 
   const { results } = await env.WAITLIST_DB.prepare(
-    `SELECT
-      email,
-      source,
-      utm_source,
-      utm_medium,
-      utm_campaign,
-      utm_term,
-      utm_content,
-      landing_path,
-      referrer,
-      country,
-      created_at,
-      updated_at
-     FROM waitlist_leads
-     ORDER BY created_at DESC
-     LIMIT 10000`
+    `SELECT email, source, utm_source, utm_medium, utm_campaign, utm_term, utm_content, landing_path, referrer,
+      country, created_at, updated_at FROM waitlist_leads ORDER BY created_at DESC LIMIT 10000`
   ).all();
 
   const columns = [
@@ -157,19 +140,10 @@ async function createAdminBetaSession(request, env) {
   const { ownerEmail } = parsed.data;
   if (!ownerEmail) return jsonNoStore({ error: "Enter a valid owner email." }, 400);
 
-  const session = await createBetaSession(request, env, {
-    ownerEmail,
-    inviteId: null,
-    accessMode: "founder-override"
-  });
+  const session = await createBetaSession(request, env, { ownerEmail, inviteId: null, accessMode: "founder-override" });
   await logAdminAction(request, env, "create-beta-proof-session", true, admin.actorEmail, ownerEmail);
 
-  const response = jsonNoStore({
-    ok: true,
-    ownerEmail,
-    accessMode: "founder-override",
-    expiresAt: session.expiresAt
-  });
+  const response = jsonNoStore({ ok: true, ownerEmail, accessMode: "founder-override", expiresAt: session.expiresAt });
   response.headers.append("set-cookie", session.cookie);
   return response;
 }
@@ -208,55 +182,29 @@ async function getAdminSummary(request, env) {
     countRows(env, "audit_reports", "expires_at IS NOT NULL AND expires_at <= ?", [soon]),
     countRows(env, "fix_requests", fixWhere),
     env.WAITLIST_DB.prepare(
-      `SELECT id, url, target_host, owner_email, score, summary_json, created_at, expires_at
-       FROM audit_reports
-       ORDER BY created_at DESC
-       LIMIT 20`
+      `SELECT id, url, target_host, owner_email, score, summary_json, created_at, expires_at FROM audit_reports ORDER
+        BY created_at DESC LIMIT 20`
+    ).all(),
+    env.WAITLIST_DB.prepare(`SELECT report_json FROM audit_reports ORDER BY created_at DESC LIMIT 25`).all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT id, owner_email, label, status, max_uses, used_count, expires_at, created_at FROM beta_invites ORDER BY
+        created_at DESC LIMIT 20`
     ).all(),
     env.WAITLIST_DB.prepare(
-      `SELECT report_json
-       FROM audit_reports
-       ORDER BY created_at DESC
-       LIMIT 25`
+      `SELECT status, COUNT(*) AS count FROM fix_requests ${fixWhere ? `WHERE ${fixWhere}` : ""} GROUP BY status`
     ).all(),
     env.WAITLIST_DB.prepare(
-      `SELECT id, owner_email, label, status, max_uses, used_count, expires_at, created_at
-       FROM beta_invites
-       ORDER BY created_at DESC
-       LIMIT 20`
+      `SELECT * FROM fix_requests ${fixWhere ? `WHERE ${fixWhere}` : ""} ORDER BY CASE status WHEN 'paid' THEN 0 WHEN
+        'in_progress' THEN 1 WHEN 'checkout_created' THEN 2 WHEN 'delivered' THEN 3 ELSE 4 END, updated_at DESC LIMIT
+        50`
     ).all(),
     env.WAITLIST_DB.prepare(
-      `SELECT status, COUNT(*) AS count
-       FROM fix_requests
-       ${fixWhere ? `WHERE ${fixWhere}` : ""}
-       GROUP BY status`
+      `SELECT fix_request_id, event, recipient_type, recipient_email, status, provider, provider_message_id, error,
+        created_at FROM fix_request_notifications ORDER BY created_at DESC LIMIT 100`
     ).all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM fix_requests
-       ${fixWhere ? `WHERE ${fixWhere}` : ""}
-       ORDER BY
-        CASE status
-          WHEN 'paid' THEN 0
-          WHEN 'in_progress' THEN 1
-          WHEN 'checkout_created' THEN 2
-          WHEN 'delivered' THEN 3
-          ELSE 4
-        END,
-        updated_at DESC
-       LIMIT 50`
-    ).all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT fix_request_id, event, recipient_type, recipient_email, status, provider, provider_message_id, error, created_at
-       FROM fix_request_notifications
-       ORDER BY created_at DESC
-       LIMIT 100`
-    ).all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT fix_request_id, event, actor_type, actor_email, from_status, to_status, reason, created_at
-       FROM fix_request_events
-       ORDER BY created_at DESC
-       LIMIT 200`
+      `SELECT fix_request_id, event, actor_type, actor_email, from_status, to_status, reason, created_at FROM
+        fix_request_events ORDER BY created_at DESC LIMIT 200`
     ).all(),
     buildOpsSnapshot(env, { includeTest })
   ]);
@@ -383,9 +331,8 @@ async function createInvite(request, env) {
   const label = body.label || "Private beta invite";
 
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO beta_invites
-      (id, code_hash, owner_email, label, status, max_uses, used_count, created_at, expires_at, created_by)
-     VALUES (?, ?, ?, ?, 'active', ?, 0, ?, ?, ?)`
+    `INSERT INTO beta_invites (id, code_hash, owner_email, label, status, max_uses, used_count, created_at, expires_at,
+      created_by) VALUES (?, ?, ?, ?, 'active', ?, 0, ?, ?, ?)`
   )
     .bind(id, codeHash, ownerEmail, label, maxUses, now, expiresAt, admin.actorEmail)
     .run();
@@ -487,21 +434,9 @@ async function updateFixRequestAdmin(request, env) {
     : existing.before_after_summary_json || "";
 
   await env.WAITLIST_DB.prepare(
-    `UPDATE fix_requests
-     SET status = ?,
-         assigned_to = ?,
-         admin_note = ?,
-         customer_note = ?,
-         delivery_url = ?,
-         final_report_id = ?,
-         due_at = ?,
-         next_update_at = ?,
-         status_reason = ?,
-         in_progress_at = ?,
-         delivered_at = ?,
-         before_after_summary_json = ?,
-         updated_at = ?
-     WHERE id = ?`
+    `UPDATE fix_requests SET status = ?, assigned_to = ?, admin_note = ?, customer_note = ?, delivery_url = ?,
+      final_report_id = ?, due_at = ?, next_update_at = ?, status_reason = ?, in_progress_at = ?, delivered_at = ?,
+      before_after_summary_json = ?, updated_at = ? WHERE id = ?`
   )
     .bind(
       requestedStatus,
@@ -535,21 +470,12 @@ async function updateFixRequestAdmin(request, env) {
     fromStatus: existing.status || "new",
     toStatus: requestedStatus,
     reason: statusReason || adminNote,
-    detail: {
-      assignedTo,
-      deliveryUrl,
-      finalReportId,
-      dueAt,
-      nextUpdateAt,
-      hadCustomerNote: Boolean(customerNote)
-    }
+    detail: { assignedTo, deliveryUrl, finalReportId, dueAt, nextUpdateAt, hadCustomerNote: Boolean(customerNote) }
   });
   await logAdminAction(request, env, "update-fix-request", true, admin.actorEmail, `${id}:${requestedStatus}`);
 
   const updated = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1").bind(id).first();
-  if (updated && PRESERVED_FIX_REQUEST_STATUSES.includes(updated.status)) {
-    await preserveFixRequestReports(env, updated);
-  }
+  if (updated && PRESERVED_FIX_REQUEST_STATUSES.includes(updated.status)) await preserveFixRequestReports(env, updated);
   if (requestedStatus === "in_progress" && existing.status !== "in_progress") {
     await notifyFixRequestStatus(env, updated, "in_progress");
   }
@@ -563,20 +489,14 @@ async function updateFixRequestAdmin(request, env) {
     await notifyFixRequestStatus(env, updated, "delivered");
   }
   const notifications = await env.WAITLIST_DB.prepare(
-    `SELECT event, recipient_type, recipient_email, status, provider, provider_message_id, error, created_at
-     FROM fix_request_notifications
-     WHERE fix_request_id = ?
-     ORDER BY created_at DESC
-     LIMIT 20`
+    `SELECT event, recipient_type, recipient_email, status, provider, provider_message_id, error, created_at FROM
+      fix_request_notifications WHERE fix_request_id = ? ORDER BY created_at DESC LIMIT 20`
   )
     .bind(id)
     .all();
   const events = await env.WAITLIST_DB.prepare(
-    `SELECT event, actor_type, actor_email, from_status, to_status, reason, created_at
-     FROM fix_request_events
-     WHERE fix_request_id = ?
-     ORDER BY created_at DESC
-     LIMIT 20`
+    `SELECT event, actor_type, actor_email, from_status, to_status, reason, created_at FROM fix_request_events WHERE
+      fix_request_id = ? ORDER BY created_at DESC LIMIT 20`
   )
     .bind(id)
     .all();
@@ -596,28 +516,16 @@ async function syncRepairProposalDeliveryState(env, { fixRequestId, status, deli
   if (!fixRequestId || !["in_progress", "delivered"].includes(status)) return;
   if (status === "in_progress") {
     await env.WAITLIST_DB.prepare(
-      `UPDATE repair_proposals
-       SET delivery_status = 'in_progress',
-           updated_at = ?
-       WHERE fix_request_id = ?
-         AND approval_status = 'approved'
-         AND execution_mode != 'unsupported'
-         AND delivery_status = 'draft'`
+      `UPDATE repair_proposals SET delivery_status = 'in_progress', updated_at = ? WHERE fix_request_id = ? AND
+        approval_status = 'approved' AND execution_mode != 'unsupported' AND delivery_status = 'draft'`
     )
       .bind(now, fixRequestId)
       .run();
     return;
   }
   await env.WAITLIST_DB.prepare(
-    `UPDATE repair_proposals
-     SET delivery_status = 'delivered',
-         delivery_url = ?,
-         final_report_id = ?,
-         delivered_at = ?,
-         updated_at = ?
-     WHERE fix_request_id = ?
-       AND approval_status = 'approved'
-       AND execution_mode != 'unsupported'`
+    `UPDATE repair_proposals SET delivery_status = 'delivered', delivery_url = ?, final_report_id = ?, delivered_at =
+      ?, updated_at = ? WHERE fix_request_id = ? AND approval_status = 'approved' AND execution_mode != 'unsupported'`
   )
     .bind(deliveryUrl || null, finalReportId || null, now, now, fixRequestId)
     .run();
@@ -813,7 +721,7 @@ async function sendUrgentOpsAlerts(env) {
     const alertKey = `alert:${condition.key}:${today}`;
     const inserted = await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
-       VALUES (?, 'running', '', '', '', ?, ?)`
+        VALUES (?, 'running', '', '', '', ?, ?)`
     )
       .bind(alertKey, now, now)
       .run();
@@ -855,7 +763,7 @@ async function sendDailyOpsDigest(env) {
   const now = new Date().toISOString();
   const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
-     VALUES (?, 'running', '', '', '', ?, ?)`
+      VALUES (?, 'running', '', '', '', ?, ?)`
   )
     .bind(digestKey, now, now)
     .run();

@@ -1,9 +1,5 @@
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 
-function place(position) {
-  return position ? `#${position}` : "not in top 10";
-}
-
 export default function RankTrackingPanel({ tracking }) {
   const { summary } = tracking;
   const rows = [...tracking.keywords].sort(
@@ -30,7 +26,7 @@ export default function RankTrackingPanel({ tracking }) {
               key={row.keyword}
               label={row.difficulty === null ? "Difficulty unknown" : `Difficulty ${row.difficulty}/100`}
               title={row.keyword}
-              detail={`You: ${place(row.position)}`}
+              detail={`You: ${row.position ? `#${row.position}` : "not in top 10"}`}
               proof={
                 rivals.length ? `Ahead of you: ${rivals.join(", ")}.` : `Top result: ${row.top[0]?.domain || "none"}.`
               }

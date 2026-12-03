@@ -4,9 +4,7 @@ import { formatCount } from "../../lib/format.js";
 import { analyzeLogFile } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
-function dateOnly(value) {
-  return value ? value.slice(0, 10) : "unknown";
-}
+const dateOnly = (value) => (value ? value.slice(0, 10) : "unknown");
 
 export function LogAnalysisPanel({ reportId }) {
   const [state, setState] = useState({ status: "idle", analysis: null, error: "" });

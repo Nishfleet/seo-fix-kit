@@ -61,8 +61,8 @@ async function widgetPayload(env, origin, ownerEmail, unlocked) {
     .first();
   if (!widget) return { ok: true, unlocked: true, widget: null, leads: [] };
   const leads = await env.WAITLIST_DB.prepare(
-    `SELECT email, url, score, problems, created_at FROM widget_leads WHERE owner_email = ?
-     ORDER BY created_at DESC, id DESC LIMIT ?`
+    `SELECT email, url, score, problems, created_at FROM widget_leads WHERE owner_email = ? ORDER BY created_at DESC,
+      id DESC LIMIT ?`
   )
     .bind(ownerEmail, LEADS_SHOWN)
     .all();
@@ -92,8 +92,8 @@ export async function createAuditWidget(request, env, _params, origin) {
   if (!access.ok) return betaAccessResponse(access);
   if (!(await hasPaidFixPack(env, access.ownerEmail, access))) return paidFeatureLockedResponse();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO audit_widgets (id, owner_email, created_at) VALUES (?, ?, ?)
-     ON CONFLICT(owner_email) DO UPDATE SET revoked_at = NULL`
+    `INSERT INTO audit_widgets (id, owner_email, created_at) VALUES (?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
+      revoked_at = NULL`
   )
     .bind(newWidgetId(), access.ownerEmail, new Date().toISOString())
     .run();
@@ -172,8 +172,8 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     problems: (summary.critical || 0) + (summary.warnings || 0) + (summary.notices || 0)
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO widget_leads (widget_id, owner_email, email, url, score, problems, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO widget_leads (widget_id, owner_email, email, url, score, problems, created_at) VALUES (?, ?, ?, ?, ?,
+      ?, ?)`
   )
     .bind(widget.id, widget.owner_email, lead.email, lead.url, lead.score, lead.problems, new Date().toISOString())
     .run();

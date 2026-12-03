@@ -11,12 +11,9 @@ import {
 const MANIFEST_TTL_MS = 10 * 60_000;
 const SHARD_CACHE = 64;
 
-/** @type {{ at: number, manifest: Record<string, any> | null, index: DataView | null, bucket: unknown }} */
 let state = { at: 0, manifest: null, index: null, bucket: null };
-/** @type {Map<string, Record<string, any>>} */
 const shards = new Map();
 
-/** @param {Partial<Env>} env */
 async function current(env, now = Date.now()) {
   const bucket = env.REPORTS;
   if (!bucket) return null;
@@ -36,19 +33,12 @@ async function current(env, now = Date.now()) {
   return index ? state : null;
 }
 
-/** @param {Partial<Env>} env */
-export async function linkGraphRelease(env) {
-  return (await current(env))?.manifest || null;
-}
-
-/** @param {Partial<Env>} env @param {string} domain */
 async function readShard(env, live, domain) {
   const shard = shardOf(domain);
   const key = `${live.manifest.release}:${shard}`;
   const cached = shards.get(key);
   if (cached) return cached;
   const { pack, offset, length } = shardLocation(live.index, shard);
-  /** @type {Record<string, any>} */
   let entries = {};
   if (length) {
     const object = await env.REPORTS.get(packKey(live.manifest.release, pack), { range: { offset, length } });
@@ -73,17 +63,14 @@ export async function lookupDomain(env, input) {
   return { domain, found: true, authority, referringDomains, rank, refs };
 }
 
-/** @param {{ domain: string, found: boolean, authority: number, referringDomains: number, rank: number, refs: [string, number][] }} row */
-function profileRow(row) {
-  return {
-    domain: row.domain,
-    found: row.found,
-    authority: row.authority,
-    referringDomains: row.referringDomains,
-    rank: row.rank,
-    topReferringDomains: row.refs.map(([domain, authority]) => ({ domain, authority }))
-  };
-}
+const profileRow = (row) => ({
+  domain: row.domain,
+  found: row.found,
+  authority: row.authority,
+  referringDomains: row.referringDomains,
+  rank: row.rank,
+  topReferringDomains: row.refs.map(([domain, authority]) => ({ domain, authority }))
+});
 
 export async function linkProfile(env, targetUrl, competitorUrls = []) {
   try {

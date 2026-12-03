@@ -14,9 +14,7 @@ const STOPS = [
 const ISSUE = [240, 92, 64];
 const FIXED = [15, 122, 86];
 
-function mix(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 function palette(p) {
   const x = Math.min(0.999, Math.max(0, p)) * (STOPS.length - 1);

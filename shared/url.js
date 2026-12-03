@@ -1,4 +1,3 @@
-/** @param {unknown} value @returns {URL | null} */
 export function parseUrl(value = "") {
   try {
     return new URL(String(value));

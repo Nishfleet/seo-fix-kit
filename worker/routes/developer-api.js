@@ -23,9 +23,10 @@ import {
   apiAccessStatus,
   auditAuthorizationStatus,
   betaAccessResponse,
-  betaAccessStatus
+  betaAccessStatus,
+  revokeOwnedRoute
 } from "../lib/auth.js";
-import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
+import { json, jsonNoStore } from "../lib/http.js";
 import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForRow } from "../lib/report-data.js";
 import { sha256Hex } from "../lib/security.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
@@ -37,20 +38,22 @@ import {
   parseJson,
   randomHex
 } from "../lib/text.js";
-import { reportWithAuditRow, repairActionWebhookPayload } from "../../shared/repair-action-rules.js";
+import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
   RepairActionPatchBody,
   RepairQueuePatchBody,
   createRepairActionRecord,
   ensureRepairQueueRows,
+  markdownDownload,
+  repairActionPathParts,
   saveRepairQueueItems,
+  scheduleRepairActionWebhook,
   updateRepairActionRecord
 } from "../lib/repair-agent-actions.js";
 import {
   SLACK_ALERT_EVENTS,
   deliverApiWebhook,
-  deliverApiWebhooks,
   apiWebhookSigningSecret,
   cleanWebhookEvents,
   publicWebhookUrlStatus
@@ -73,10 +76,7 @@ import { backlinksFor, refPairs } from "../lib/backlinks.js";
 
 const DeveloperApiTokenBody = body({ label: text(80) });
 
-const DeveloperWebhookBody = body({
-  url: z.string().nullish(),
-  events: z.array(z.unknown()).optional()
-});
+const DeveloperWebhookBody = body({ url: z.string().nullish(), events: z.array(z.unknown()).optional() });
 
 const ApiProjectBody = body({ host: text(500) }, { url: "host" });
 
@@ -99,22 +99,12 @@ async function getDeveloperApiSummary(request, env) {
 
   const [tokens, webhooks] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM api_tokens
-       WHERE owner_email = ?
-         AND status = 'active'
-       ORDER BY updated_at DESC
-       LIMIT 20`
+      `SELECT * FROM api_tokens WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 20`
     )
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM api_webhooks
-       WHERE owner_email = ?
-         AND status = 'active'
-       ORDER BY updated_at DESC
-       LIMIT 20`
+      `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 20`
     )
       .bind(access.ownerEmail)
       .all()
@@ -170,10 +160,7 @@ async function createDeveloperApiToken(request, env) {
   const body = parsed.data;
 
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count
-     FROM api_tokens
-     WHERE owner_email = ?
-       AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active'`
   )
     .bind(access.ownerEmail)
     .first();
@@ -205,9 +192,8 @@ async function createDeveloperApiToken(request, env) {
   };
 
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO api_tokens
-      (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at, updated_at, last_used_at, revoked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
+      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
@@ -232,25 +218,7 @@ async function createDeveloperApiToken(request, env) {
   });
 }
 
-async function revokeDeveloperApiToken(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-  const url = new URL(request.url);
-  const id = decodeURIComponent(url.pathname.slice("/api/developer/tokens/".length));
-  if (!isSafeUuid(id)) return json({ error: "API key not found." }, 404);
-  const now = new Date().toISOString();
-  const updated = await env.WAITLIST_DB.prepare(
-    `UPDATE api_tokens
-     SET status = 'revoked', revoked_at = ?, updated_at = ?
-     WHERE id = ?
-       AND owner_email = ?
-       AND status = 'active'`
-  )
-    .bind(now, now, id, access.ownerEmail)
-    .run();
-  if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "API key not found." }, 404);
-  return jsonNoStore({ ok: true, id, status: "revoked" });
-}
+const revokeDeveloperApiToken = revokeOwnedRoute("/api/developer/tokens/", "api_tokens", "API key not found.");
 
 async function createDeveloperWebhook(request, env) {
   const parsed = await parseJsonBody(request, DeveloperWebhookBody);
@@ -261,10 +229,7 @@ async function createDeveloperWebhook(request, env) {
   const urlCheck = publicWebhookUrlStatus(body.url || "");
   if (!urlCheck.ok) return jsonNoStore({ error: urlCheck.error }, 400);
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count
-     FROM api_webhooks
-     WHERE owner_email = ?
-       AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM api_webhooks WHERE owner_email = ? AND status = 'active'`
   )
     .bind(access.ownerEmail)
     .first();
@@ -308,9 +273,8 @@ async function createDeveloperWebhook(request, env) {
     revoked_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO api_webhooks
-      (id, owner_email, url, events_json, status, created_at, updated_at, last_delivery_at, last_delivery_status, last_error, revoked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO api_webhooks (id, owner_email, url, events_json, status, created_at, updated_at, last_delivery_at,
+      last_delivery_status, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
@@ -342,36 +306,13 @@ async function createDeveloperWebhook(request, env) {
   });
 }
 
-async function revokeDeveloperWebhook(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-  const url = new URL(request.url);
-  const id = decodeURIComponent(url.pathname.slice("/api/developer/webhooks/".length));
-  if (!isSafeUuid(id)) return json({ error: "Webhook not found." }, 404);
-  const now = new Date().toISOString();
-  const updated = await env.WAITLIST_DB.prepare(
-    `UPDATE api_webhooks
-     SET status = 'revoked', revoked_at = ?, updated_at = ?
-     WHERE id = ?
-       AND owner_email = ?
-       AND status = 'active'`
-  )
-    .bind(now, now, id, access.ownerEmail)
-    .run();
-  if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "Webhook not found." }, 404);
-  return jsonNoStore({ ok: true, id, status: "revoked" });
-}
+const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
 
 async function apiListProjects(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM site_claims
-     WHERE owner_email = ?
-       AND revoked_at IS NULL
-     ORDER BY updated_at DESC
-     LIMIT 100`
+    `SELECT * FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 100`
   )
     .bind(access.ownerEmail)
     .all();
@@ -387,12 +328,7 @@ async function apiCreateProject(request, env) {
   if (!host) return jsonNoStore({ error: "Enter the domain you want to verify, like example.com." }, 400);
 
   const existing = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM site_claims
-     WHERE owner_email = ?
-       AND host = ?
-       AND revoked_at IS NULL
-     LIMIT 1`
+    `SELECT * FROM site_claims WHERE owner_email = ? AND host = ? AND revoked_at IS NULL LIMIT 1`
   )
     .bind(access.ownerEmail, host)
     .first();
@@ -413,9 +349,8 @@ async function apiCreateProject(request, env) {
     revoked_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO site_claims
-      (id, owner_email, host, verification_token, status, verification_method, created_at, updated_at, verified_at, last_checked_at, revoked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO site_claims (id, owner_email, host, verification_token, status, verification_method, created_at,
+      updated_at, verified_at, last_checked_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
@@ -451,38 +386,24 @@ async function apiCreateAudit(request, env, ctx) {
   const authorization = await auditAuthorizationStatus(env, access, targetUrl);
   if (!authorization.ok) {
     return jsonNoStore(
-      {
-        error: authorization.error,
-        code: authorization.code,
-        site: authorization.site
-      },
+      { error: authorization.error, code: authorization.code, site: authorization.site },
       authorization.status || 403
     );
   }
   const competitorInput = parseAuditCompetitorUrls(body, targetUrl);
-  if (!competitorInput.ok) {
-    return jsonNoStore({ error: competitorInput.error }, 400);
-  }
+  if (!competitorInput.ok) return jsonNoStore({ error: competitorInput.error }, 400);
   const competitorUrls = competitorInput.urls;
   const backlinkInput = parseBacklinkRows(body, targetUrl, { allowPrivate: false });
-  if (!backlinkInput.ok) {
-    return jsonNoStore({ error: backlinkInput.error }, 400);
-  }
+  if (!backlinkInput.ok) return jsonNoStore({ error: backlinkInput.error }, 400);
   const backlinkRows = backlinkInput.rows;
   const localSeoInput = parseLocalSeoInput(body, targetUrl, { allowPrivate: false });
-  if (!localSeoInput.ok) {
-    return jsonNoStore({ error: localSeoInput.error }, 400);
-  }
+  if (!localSeoInput.ok) return jsonNoStore({ error: localSeoInput.error }, 400);
   const localSeo = localSeoInput.input;
   const keywordInput = parseKeywordRows(body, targetUrl, { allowPrivate: false });
-  if (!keywordInput.ok) {
-    return jsonNoStore({ error: keywordInput.error }, 400);
-  }
+  if (!keywordInput.ok) return jsonNoStore({ error: keywordInput.error }, 400);
   const keywordRows = keywordInput.rows;
   const extractionInput = parseExtractionRules(body.extraction_rules ?? body.extractionRules ?? []);
-  if (!extractionInput.ok) {
-    return jsonNoStore({ error: extractionInput.error }, 400);
-  }
+  if (!extractionInput.ok) return jsonNoStore({ error: extractionInput.error }, 400);
   const extractionRules = extractionInput.rules;
   const renderedCrawlTarget = normalizeRenderedCrawlTarget(
     body.rendered_crawl_target || body.renderedCrawlTarget || body.crawlScaleTarget || 0
@@ -525,9 +446,7 @@ async function apiCreateAudit(request, env, ctx) {
   }
 
   const quota = await auditQuotaStatus(request, env, access, targetUrl);
-  if (!quota.ok) {
-    return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
-  }
+  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   const job = await createAuditJob(env, access, targetUrl, maxPages, {
     competitorUrls,
@@ -554,12 +473,8 @@ async function apiListAudits(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM audit_jobs
-     WHERE owner_email = ?
-       AND (expires_at IS NULL OR expires_at > ?)
-     ORDER BY updated_at DESC
-     LIMIT 50`
+    `SELECT * FROM audit_jobs WHERE owner_email = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY updated_at DESC
+      LIMIT 50`
   )
     .bind(access.ownerEmail, new Date().toISOString())
     .all();
@@ -571,13 +486,7 @@ async function apiGetAudit(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/");
   if (!isSafeUuid(id)) return jsonNoStore({ error: "Audit not found." }, 404);
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM audit_jobs
-     WHERE id = ?
-       AND owner_email = ?
-     LIMIT 1`
-  )
+  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`)
     .bind(id, access.ownerEmail)
     .first();
   if (!row?.id) return jsonNoStore({ error: "Audit not found." }, 404);
@@ -626,14 +535,9 @@ async function apiGetAuditReport(request, env) {
       { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
       resolved.status || 404
     );
-  if (resolved.locked) {
-    return jsonNoStore({ ok: true, ...teaserLock(request), report: teaseReport(resolved.report) });
-  }
+  if (resolved.locked) return jsonNoStore({ ok: true, ...teaserLock(request), report: teaseReport(resolved.report) });
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
-  return jsonNoStore({
-    ok: true,
-    report: apiReportResponse(resolved.report, { repairQueueItems: queue.items })
-  });
+  return jsonNoStore({ ok: true, report: apiReportResponse(resolved.report, { repairQueueItems: queue.items }) });
 }
 
 async function apiGetRepairQueue(request, env) {
@@ -641,8 +545,7 @@ async function apiGetRepairQueue(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-queue");
   const resolved = await resolveApiAuditReport(env, access, id);
-  if (!resolved.ok)
-    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
+  if (!resolved.ok) return resolvedError(request, resolved);
   const items = await ensureRepairQueueRows(env, access, resolved.report.id, resolved.report);
   return jsonNoStore(apiRepairQueueResponseBody(resolved, { items }));
 }
@@ -655,8 +558,7 @@ async function apiSaveRepairQueue(request, env) {
   const body = parsed.data;
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-queue");
   const resolved = await resolveApiAuditReport(env, access, id);
-  if (!resolved.ok)
-    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
+  if (!resolved.ok) return resolvedError(request, resolved);
 
   const reportId = resolved.report.id;
   const saved = await saveRepairQueueItems(env, access, reportId, resolved.report, body);
@@ -674,25 +576,19 @@ async function apiCreateRepairAction(request, env, ctx = null) {
   const body = parsed.data;
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/repair-actions");
   const resolved = await resolveApiAuditReport(env, access, id);
-  if (!resolved.ok)
-    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
+  if (!resolved.ok) return resolvedError(request, resolved);
 
   const reportId = resolved.report.id;
   const created = await createRepairActionRecord(env, access, reportId, resolved.report, body);
   if (!created.ok) return jsonNoStore({ error: created.error }, created.status || 400);
-  for (const eventType of created.events || []) {
-    scheduleApiRepairActionWebhook(env, access, ctx, eventType, created.action, resolved.report);
-  }
+  for (const eventType of created.events || []) scheduleWebhook(env, access, ctx, resolved, eventType, created.action);
 
   const queue = await apiRepairQueueOverlay(env, access, reportId, resolved.report);
   return jsonNoStore(
     {
       ok: true,
       action: repairActionDetailResponse(created.action),
-      queue: {
-        items: queue.items.map(repairQueueItemDetailResponse),
-        summary: apiRepairQueueSummary(queue.items)
-      }
+      queue: { items: queue.items.map(repairQueueItemDetailResponse), summary: apiRepairQueueSummary(queue.items) }
     },
     created.status || 201
   );
@@ -704,11 +600,10 @@ async function apiUpdateRepairAction(request, env, ctx = null) {
   if (!access.ok) return apiAccessResponse(access);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
-  const { auditId, actionId } = apiRepairActionPathParts(request.url);
+  const [auditId, actionId] = apiRepairActionPathParts(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const resolved = await resolveApiAuditReport(env, access, auditId);
-  if (!resolved.ok)
-    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
+  if (!resolved.ok) return resolvedError(request, resolved);
   const reportId = resolved.report.id;
 
   const updated = await updateRepairActionRecord(env, access, reportId, resolved.report, actionId, body);
@@ -716,110 +611,53 @@ async function apiUpdateRepairAction(request, env, ctx = null) {
     const respond = updated.status === 404 ? json : jsonNoStore;
     return respond({ error: updated.error }, updated.status || 400);
   }
-  for (const eventType of updated.events || []) {
-    scheduleApiRepairActionWebhook(env, access, ctx, eventType, updated.action, resolved.report);
-  }
+  for (const eventType of updated.events || []) scheduleWebhook(env, access, ctx, resolved, eventType, updated.action);
   const queue = await apiRepairQueueOverlay(env, access, reportId, resolved.report);
   return jsonNoStore({
     ok: true,
     action: repairActionDetailResponse(updated.action),
-    queue: {
-      items: queue.items.map(repairQueueItemDetailResponse),
-      summary: apiRepairQueueSummary(queue.items)
+    queue: { items: queue.items.map(repairQueueItemDetailResponse), summary: apiRepairQueueSummary(queue.items) }
+  });
+}
+
+async function apiRepairActionDocument(request, env, suffix, build) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const [auditId, actionId] = repairActionPathParts(request.url, "/v1/audits/", suffix);
+  if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
+  const resolved = await resolveApiAuditReport(env, access, auditId);
+  if (!resolved.ok) return resolvedError(request, resolved);
+  const reportId = resolved.report.id;
+
+  const action = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM repair_agent_actions WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
+  )
+    .bind(actionId, reportId, access.ownerEmail)
+    .first();
+  if (!action?.id) return json({ error: "Action not found." }, 404);
+
+  const items = await ensureRepairQueueRows(env, access, reportId, resolved.report);
+  const item = repairImplementationItemForAction(items, action);
+  if (!item) return jsonNoStore({ error: "Repair item not found." }, 409);
+
+  const doc = await build({ env, access, item, action, report: resolved.report });
+  if (doc instanceof Response) return doc;
+  if (!doc.ok) return jsonNoStore({ error: doc.error }, doc.status || 400);
+  return markdownDownload(doc);
+}
+
+const apiGetRepairActionImplementationPack = (request, env) =>
+  apiRepairActionDocument(request, env, "/implementation.md", buildRepairImplementationPack);
+
+const apiGetRepairActionProofReceipt = (request, env) =>
+  apiRepairActionDocument(request, env, "/proof.md", async ({ env, access, item, action, report }) => {
+    if (!action.rerun_report_id) {
+      return jsonNoStore({ error: "Attach the fixed rerun report before creating a proof receipt." }, 409);
     }
+    const rerun = await resolveApiAuditReport(env, access, action.rerun_report_id || "");
+    if (!rerun.ok) return jsonNoStore({ error: rerun.error || "Rerun proof report not found." }, rerun.status || 404);
+    return buildRepairProofReceipt({ report, item, action, rerunReport: rerun.report });
   });
-}
-
-async function apiGetRepairActionImplementationPack(request, env) {
-  const access = await apiAccessStatus(request, env);
-  if (!access.ok) return apiAccessResponse(access);
-  const { auditId, actionId } = apiRepairActionImplementationPathParts(request.url);
-  if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
-  const resolved = await resolveApiAuditReport(env, access, auditId);
-  if (!resolved.ok)
-    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
-  const reportId = resolved.report.id;
-
-  const action = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM repair_agent_actions
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     LIMIT 1`
-  )
-    .bind(actionId, reportId, access.ownerEmail)
-    .first();
-  if (!action?.id) return json({ error: "Action not found." }, 404);
-
-  const items = await ensureRepairQueueRows(env, access, reportId, resolved.report);
-  const item = repairImplementationItemForAction(items, action);
-  if (!item) return jsonNoStore({ error: "Repair item not found." }, 409);
-
-  const pack = buildRepairImplementationPack({ report: resolved.report, item, action });
-  if (!pack.ok) return jsonNoStore({ error: pack.error }, pack.status || 400);
-
-  return new Response(pack.markdown, {
-    status: 200,
-    headers: secureHeaders({
-      "cache-control": "no-store",
-      "content-disposition": `attachment; filename="${pack.filename}"`,
-      "content-type": pack.contentType,
-      "x-robots-tag": "noindex, nofollow"
-    })
-  });
-}
-
-async function apiGetRepairActionProofReceipt(request, env) {
-  const access = await apiAccessStatus(request, env);
-  if (!access.ok) return apiAccessResponse(access);
-  const { auditId, actionId } = apiRepairActionProofPathParts(request.url);
-  if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
-  const resolved = await resolveApiAuditReport(env, access, auditId);
-  if (!resolved.ok)
-    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
-  const reportId = resolved.report.id;
-
-  const action = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM repair_agent_actions
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     LIMIT 1`
-  )
-    .bind(actionId, reportId, access.ownerEmail)
-    .first();
-  if (!action?.id) return json({ error: "Action not found." }, 404);
-
-  const items = await ensureRepairQueueRows(env, access, reportId, resolved.report);
-  const item = repairImplementationItemForAction(items, action);
-  if (!item) return jsonNoStore({ error: "Repair item not found." }, 409);
-
-  if (!action.rerun_report_id) {
-    return jsonNoStore({ error: "Attach the fixed rerun report before creating a proof receipt." }, 409);
-  }
-  const rerun = await resolveApiAuditReport(env, access, action.rerun_report_id || "");
-  if (!rerun.ok) return jsonNoStore({ error: rerun.error || "Rerun proof report not found." }, rerun.status || 404);
-
-  const receipt = buildRepairProofReceipt({
-    report: resolved.report,
-    item,
-    action,
-    rerunReport: rerun.report
-  });
-  if (!receipt.ok) return jsonNoStore({ error: receipt.error }, receipt.status || 400);
-
-  return new Response(receipt.markdown, {
-    status: 200,
-    headers: secureHeaders({
-      "cache-control": "no-store",
-      "content-disposition": `attachment; filename="${receipt.filename}"`,
-      "content-type": receipt.contentType,
-      "x-robots-tag": "noindex, nofollow"
-    })
-  });
-}
 
 async function apiDeleteAudit(request, env) {
   const access = await apiAccessStatus(request, env);
@@ -827,11 +665,7 @@ async function apiDeleteAudit(request, env) {
   const id = apiAuditIdFromPath(request.url, "/v1/audits/");
   if (!isSafeUuid(id)) return jsonNoStore({ error: "Audit not found." }, 404);
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, report_id
-     FROM audit_jobs
-     WHERE id = ?
-       AND owner_email = ?
-     LIMIT 1`
+    `SELECT id, report_id FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`
   )
     .bind(id, access.ownerEmail)
     .first();
@@ -870,34 +704,30 @@ async function apiDeleteAudit(request, env) {
   return jsonNoStore({ ok: true, deleted: true, auditId: id });
 }
 
-function apiTokenResponse(row = {}) {
-  return {
-    id: row.id || "",
-    label: row.label || "API key",
-    tokenPrefix: row.token_prefix || "",
-    scopes: parseJson(row.scopes_json, []),
-    status: row.status || "active",
-    createdAt: row.created_at || "",
-    updatedAt: row.updated_at || "",
-    lastUsedAt: row.last_used_at || "",
-    revokedAt: row.revoked_at || ""
-  };
-}
+const apiTokenResponse = (row = {}) => ({
+  id: row.id || "",
+  label: row.label || "API key",
+  tokenPrefix: row.token_prefix || "",
+  scopes: parseJson(row.scopes_json, []),
+  status: row.status || "active",
+  createdAt: row.created_at || "",
+  updatedAt: row.updated_at || "",
+  lastUsedAt: row.last_used_at || "",
+  revokedAt: row.revoked_at || ""
+});
 
-function apiWebhookResponse(row = {}) {
-  return {
-    id: row.id || "",
-    url: row.url || "",
-    kind: isSlackWebhookUrl(row.url) ? "slack" : "webhook",
-    events: parseJson(row.events_json, []),
-    status: row.status || "active",
-    createdAt: row.created_at || "",
-    updatedAt: row.updated_at || "",
-    lastDeliveryAt: row.last_delivery_at || "",
-    lastDeliveryStatus: row.last_delivery_status || "",
-    lastError: row.last_error || ""
-  };
-}
+const apiWebhookResponse = (row = {}) => ({
+  id: row.id || "",
+  url: row.url || "",
+  kind: isSlackWebhookUrl(row.url) ? "slack" : "webhook",
+  events: parseJson(row.events_json, []),
+  status: row.status || "active",
+  createdAt: row.created_at || "",
+  updatedAt: row.updated_at || "",
+  lastDeliveryAt: row.last_delivery_at || "",
+  lastDeliveryStatus: row.last_delivery_status || "",
+  lastError: row.last_error || ""
+});
 
 function apiAuditIdFromPath(rawUrl, prefix, suffix = "") {
   const pathname = new URL(rawUrl).pathname;
@@ -910,13 +740,7 @@ async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = 
   let job = null;
   let reportId = id;
   if (isSafeUuid(id)) {
-    job = await env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM audit_jobs
-       WHERE id = ?
-         AND owner_email = ?
-       LIMIT 1`
-    )
+    job = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`)
       .bind(id, access.ownerEmail)
       .first();
     if (job?.id) reportId = job.report_id || "";
@@ -931,15 +755,10 @@ async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = 
   }
   if (!isSafeReportId(reportId)) return { ok: false, status: 404, error: "Report not found." };
   const locked = !(await hasFullReportAccess(env, access, reportId));
-  if (locked && !allowTeaser) {
-    return { ok: false, status: 402, error: PLAN_REQUIRED_MESSAGE, lock: true };
-  }
+  if (locked && !allowTeaser) return { ok: false, status: 402, error: PLAN_REQUIRED_MESSAGE, lock: true };
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, report_json, owner_email, expires_at, url, target_host, created_at, updated_at
-     FROM audit_reports
-     WHERE id = ?
-       AND owner_email = ?
-     LIMIT 1`
+    `SELECT id, report_json, owner_email, expires_at, url, target_host, created_at, updated_at FROM audit_reports WHERE
+      id = ? AND owner_email = ? LIMIT 1`
   )
     .bind(reportId, access.ownerEmail)
     .first();
@@ -954,15 +773,9 @@ async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = 
   }
   if (row.expires_at && row.expires_at <= new Date().toISOString()) {
     const deleted = await deleteReportRowsWithBlobs(env, [{ id: reportId, report_json: row.report_json }]);
-    if (deleted.protectedIds.includes(reportId)) {
-      row.expires_at = null;
-      const reportJson = await reportJsonForRow(env, row);
-      if (!reportJson) return { ok: false, status: 404, error: "Report not found." };
-      const parsedReport = parseJson(reportJson, null);
-      if (!parsedReport) return { ok: false, status: 404, error: "Report not found." };
-      return { ok: true, locked, job, report: reportWithAuditRow(parsedReport, row, reportId) };
-    }
-    return { ok: false, status: 404, error: "This report expired. Run a new audit to get a fresh report." };
+    if (!deleted.protectedIds.includes(reportId))
+      return { ok: false, status: 404, error: "This report expired. Run a new audit to get a fresh report." };
+    row.expires_at = null;
   }
   const reportJson = await reportJsonForRow(env, row);
   if (!reportJson) return { ok: false, status: 404, error: "Report not found." };
@@ -974,21 +787,11 @@ async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = 
 async function apiRepairQueueOverlay(env, access, reportId, report = {}) {
   if (!isSafeReportId(reportId)) return { items: [], byIssue: new Map() };
   const [queueRows, actionRows] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM repair_queue_items
-       WHERE report_id = ?
-         AND owner_email = ?`
-    )
+    env.WAITLIST_DB.prepare(`SELECT * FROM repair_queue_items WHERE report_id = ? AND owner_email = ?`)
       .bind(reportId, access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM repair_agent_actions
-       WHERE report_id = ?
-         AND owner_email = ?
-       ORDER BY updated_at DESC
-       LIMIT 200`
+      `SELECT * FROM repair_agent_actions WHERE report_id = ? AND owner_email = ? ORDER BY updated_at DESC LIMIT 200`
     )
       .bind(reportId, access.ownerEmail)
       .all()
@@ -997,80 +800,42 @@ async function apiRepairQueueOverlay(env, access, reportId, report = {}) {
   return { items, byIssue: new Map(items.map((item) => [item.issueId, item])) };
 }
 
-function apiRepairQueueResponseBody(resolved = {}, queue = {}) {
-  return {
-    ok: true,
-    audit_id: resolved.job?.id || "",
-    report_id: resolved.report?.id || "",
-    items: (queue.items || []).map(repairQueueItemDetailResponse),
-    summary: apiRepairQueueSummary(queue.items || []),
-    unavailable: false
-  };
-}
+const apiRepairQueueResponseBody = (resolved = {}, queue = {}) => ({
+  ok: true,
+  audit_id: resolved.job?.id || "",
+  report_id: resolved.report?.id || "",
+  items: (queue.items || []).map(repairQueueItemDetailResponse),
+  summary: apiRepairQueueSummary(queue.items || []),
+  unavailable: false
+});
 
 function apiRepairActionPathParts(rawUrl) {
   const pathname = new URL(rawUrl).pathname;
   const prefix = "/v1/audits/";
   const marker = "/repair-actions/";
-  if (!pathname.startsWith(prefix) || !pathname.includes(marker)) return { auditId: "", actionId: "" };
+  if (!pathname.startsWith(prefix) || !pathname.includes(marker)) return ["", ""];
   const rest = pathname.slice(prefix.length);
   const markerIndex = rest.indexOf(marker.slice(1));
-  return {
-    auditId: decodeURIComponent(rest.slice(0, markerIndex).replace(/^\/|\/$/g, "")),
-    actionId: decodeURIComponent(rest.slice(markerIndex + marker.length - 1).replace(/^\/|\/$/g, ""))
-  };
+  return [rest.slice(0, markerIndex), rest.slice(markerIndex + marker.length - 1)].map((part) =>
+    decodeURIComponent(part.replace(/^\/|\/$/g, ""))
+  );
 }
 
-function apiRepairActionImplementationPathParts(rawUrl) {
-  const pathname = new URL(rawUrl).pathname;
-  const prefix = "/v1/audits/";
-  const marker = "/repair-actions/";
-  const suffix = "/implementation.md";
-  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix) || !pathname.includes(marker)) {
-    return { auditId: "", actionId: "" };
-  }
-  const rest = pathname.slice(prefix.length, -suffix.length);
-  const markerIndex = rest.indexOf(marker);
-  if (markerIndex === -1) return { auditId: "", actionId: "" };
-  return {
-    auditId: decodeURIComponent(rest.slice(0, markerIndex).replace(/^\/|\/$/g, "")),
-    actionId: decodeURIComponent(rest.slice(markerIndex + marker.length).replace(/^\/|\/$/g, ""))
-  };
-}
+const resolvedError = (request, resolved) =>
+  jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
 
-function apiRepairActionProofPathParts(rawUrl) {
-  const pathname = new URL(rawUrl).pathname;
-  const prefix = "/v1/audits/";
-  const marker = "/repair-actions/";
-  const suffix = "/proof.md";
-  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix) || !pathname.includes(marker)) {
-    return { auditId: "", actionId: "" };
-  }
-  const rest = pathname.slice(prefix.length, -suffix.length);
-  const markerIndex = rest.indexOf(marker);
-  if (markerIndex === -1) return { auditId: "", actionId: "" };
-  return {
-    auditId: decodeURIComponent(rest.slice(0, markerIndex).replace(/^\/|\/$/g, "")),
-    actionId: decodeURIComponent(rest.slice(markerIndex + marker.length).replace(/^\/|\/$/g, ""))
-  };
-}
-
-function scheduleApiRepairActionWebhook(env, access, ctx, eventType, action = {}, report = {}) {
-  const delivery = deliverApiWebhooks(
-    env,
-    access.ownerEmail,
+const scheduleWebhook = (env, access, ctx, resolved, eventType, action) =>
+  scheduleRepairActionWebhook(
+    {
+      env,
+      ownerEmail: access.ownerEmail,
+      ctx,
+      report: resolved.report,
+      label: "API repair action webhook delivery failed"
+    },
     eventType,
-    repairActionWebhookPayload(action, report)
-  ).catch((error) => {
-    console.error("API repair action webhook delivery failed", {
-      eventType,
-      actionId: action?.id || "",
-      reportId: action?.report_id || "",
-      error: error?.message || String(error)
-    });
-  });
-  if (ctx?.waitUntil) ctx.waitUntil(delivery);
-}
+    action
+  );
 
 async function apiPageCheck(request, env) {
   const access = await apiAccessStatus(request, env);
@@ -1104,18 +869,14 @@ async function apiLinkProfile(request, env) {
   return jsonNoStore({ ok: true, links: backlinks ? { ...profile, backlinks } : profile });
 }
 
-function teaserLock(request) {
-  return {
-    teaser: true,
-    code: "PLAN_REQUIRED",
-    message: PLAN_REQUIRED_MESSAGE,
-    upgrade_url: `${new URL(request.url).origin}/pricing`
-  };
-}
+const teaserLock = (request) => ({
+  teaser: true,
+  code: "PLAN_REQUIRED",
+  message: PLAN_REQUIRED_MESSAGE,
+  upgrade_url: `${new URL(request.url).origin}/pricing`
+});
 
-function randomApiTokenSecret() {
-  return `sfk_live_${randomHex(24)}`;
-}
+const randomApiTokenSecret = () => `sfk_live_${randomHex(24)}`;
 
 export {
   apiAuditIdFromPath,

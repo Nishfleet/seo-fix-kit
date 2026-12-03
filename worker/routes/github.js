@@ -25,27 +25,18 @@ const CALLBACK_PATH = "/api/github/callback";
 const STATE_TTL_SECONDS = 600;
 export const PULL_REQUESTS_PER_DAY = 20;
 
-function notConfigured() {
-  return jsonNoStore(
-    { error: "GitHub pull requests are not set up on this server yet.", code: "GITHUB_NOT_CONFIGURED" },
-    503
-  );
-}
+const notConfigured = () =>
+  jsonNoStore({ error: "GitHub pull requests are not set up on this server yet.", code: "GITHUB_NOT_CONFIGURED" }, 503);
 
-function isHttps(request) {
-  return new URL(request.url).protocol === "https:";
-}
-
-function stateCookie(request, value, maxAge) {
-  return [
+const stateCookie = (request, value, maxAge) =>
+  [
     `${STATE_COOKIE}=${value}`,
     `Path=${CALLBACK_PATH}`,
     `Max-Age=${maxAge}`,
     "HttpOnly",
     "SameSite=Lax",
-    ...(isHttps(request) ? ["Secure"] : [])
+    ...(new URL(request.url).protocol === "https:" ? ["Secure"] : [])
   ].join("; ");
-}
 
 function redirect(request, path, result) {
   const location = new URL(path, request.url);
@@ -71,8 +62,8 @@ async function readBody(request) {
 
 async function ownerGrants(env, ownerEmail) {
   const { results } = await env.WAITLIST_DB.prepare(
-    `SELECT repo_id, repo_full_name, account_login FROM github_repo_grants
-     WHERE owner_email = ? ORDER BY lower(repo_full_name)`
+    `SELECT repo_id, repo_full_name, account_login FROM github_repo_grants WHERE owner_email = ? ORDER BY
+      lower(repo_full_name)`
   )
     .bind(ownerEmail)
     .all();
@@ -97,8 +88,8 @@ export async function startGitHubConnect(request, env) {
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(`DELETE FROM github_connect_states WHERE expires_at <= ?`).bind(now),
     env.WAITLIST_DB.prepare(
-      `INSERT INTO github_connect_states (state_hash, owner_email, report_id, created_at, expires_at)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO github_connect_states (state_hash, owner_email, report_id, created_at, expires_at) VALUES (?, ?, ?,
+        ?, ?)`
     ).bind(await sha256Hex(state), access.ownerEmail, reportId, now, isoSecondsFromNow(STATE_TTL_SECONDS))
   ]);
   const response = jsonNoStore({ ok: true, url: installUrl(env, state) });
@@ -114,8 +105,7 @@ export async function finishGitHubConnect(request, env) {
   const cookie = cookieValue(request, STATE_COOKIE);
   if (!state || !constantTimeEqual(state, cookie)) return redirect(request, fallback, "expired");
   const row = await env.WAITLIST_DB.prepare(
-    `DELETE FROM github_connect_states WHERE state_hash = ? AND expires_at > ?
-     RETURNING owner_email, report_id`
+    `DELETE FROM github_connect_states WHERE state_hash = ? AND expires_at > ? RETURNING owner_email, report_id`
   )
     .bind(await sha256Hex(state), new Date().toISOString())
     .first();
@@ -143,9 +133,8 @@ export async function finishGitHubConnect(request, env) {
     env.WAITLIST_DB.prepare(`DELETE FROM github_repo_grants WHERE owner_email = ?`).bind(row.owner_email),
     ...repos.map((repo) =>
       env.WAITLIST_DB.prepare(
-        `INSERT OR REPLACE INTO github_repo_grants
-           (owner_email, repo_id, repo_full_name, installation_id, account_login, granted_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT OR REPLACE INTO github_repo_grants (owner_email, repo_id, repo_full_name, installation_id,
+          account_login, granted_at) VALUES (?, ?, ?, ?, ?, ?)`
       ).bind(row.owner_email, repo.repoId, repo.fullName, repo.installationId, repo.accountLogin, grantedAt)
     )
   ]);
@@ -220,9 +209,8 @@ export async function createFixPullRequest(request, env, params) {
     const branch = fixBranchName(context.report, params.id, new Date());
     const pull = await openPullRequest(token, repo, plan, branch);
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO github_fix_pull_requests
-         (id, owner_email, report_id, repo_id, repo_full_name, branch, pr_number, pr_url, files_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO github_fix_pull_requests (id, owner_email, report_id, repo_id, repo_full_name, branch, pr_number,
+        pr_url, files_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         crypto.randomUUID(),
@@ -253,7 +241,10 @@ export async function createFixPullRequest(request, env, params) {
     await releaseQuotaSet(env, quotaChecks).catch((releaseError) =>
       console.error("github pull request quota release failed", releaseError)
     );
-    if (error instanceof GitHubError && isGitHubRateLimit(error)) {
+    if (
+      error instanceof GitHubError &&
+      (error.status === 429 || (error.status === 403 && /rate limit|abuse|secondary/i.test(error.message || "")))
+    ) {
       return jsonNoStore({ error: "GitHub is rate limiting requests right now. Try again in a few minutes." }, 503);
     }
     if (error instanceof GitHubError && [401, 403, 404].includes(error.status)) {
@@ -273,17 +264,12 @@ export async function createFixPullRequest(request, env, params) {
   }
 }
 
-/** @param {GitHubError} error */
-function isGitHubRateLimit(error) {
-  return error.status === 429 || (error.status === 403 && /rate limit|abuse|secondary/i.test(error.message || ""));
-}
-
 export async function listFixPullRequests(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const { results } = await env.WAITLIST_DB.prepare(
-    `SELECT repo_full_name, pr_number, pr_url, created_at FROM github_fix_pull_requests
-     WHERE owner_email = ? AND report_id = ? ORDER BY created_at DESC LIMIT 20`
+    `SELECT repo_full_name, pr_number, pr_url, created_at FROM github_fix_pull_requests WHERE owner_email = ? AND
+      report_id = ? ORDER BY created_at DESC LIMIT 20`
   )
     .bind(access.ownerEmail, params.id)
     .all();

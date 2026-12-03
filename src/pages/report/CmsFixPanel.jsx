@@ -12,9 +12,7 @@ const STATUS_LABELS = {
   partially_rolled_back: "Partly undone"
 };
 
-function rowKey(row) {
-  return `${row.pageUrl}\u0000${row.key}`;
-}
+const rowKey = (row) => `${row.pageUrl}\u0000${row.key}`;
 
 function pathOf(url) {
   try {
@@ -22,10 +20,6 @@ function pathOf(url) {
   } catch {
     return url;
   }
-}
-
-function shown(value) {
-  return value === null || value === undefined || value === "" ? "Not set" : value;
 }
 
 function returnMessage() {
@@ -164,7 +158,8 @@ function Preview({ reportId, connection, preview, onApplied }) {
                   </span>
                 </label>
                 <p className="cms-before">
-                  <span>Now</span> {shown(row.before)}
+                  <span>Now</span>{" "}
+                  {row.before === null || row.before === undefined || row.before === "" ? "Not set" : row.before}
                 </p>
                 <label className="cms-after">
                   <span>New</span>

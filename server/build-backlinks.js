@@ -22,21 +22,16 @@ const PER_SOURCE_CAP = 20;
 const PARALLEL_FILES = 3;
 const HOST_PATTERN = /(?:\\?\/){2}([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
 
-/** @param {string} source a local path or an https URL, gzipped (multi-member is fine) */
 async function* gunzippedLines(source) {
-  const input = /^https?:\/\//.test(source)
-    ? Readable.fromWeb(/** @type {any} */ ((await fetchOk(source)).body))
-    : createReadStream(source);
+  const input = /^https?:\/\//.test(source) ? Readable.fromWeb((await fetchOk(source)).body) : createReadStream(source);
   const gunzip = createGunzip();
   pipeline(input, gunzip, () => {});
   yield* createInterface({ input: gunzip, crlfDelay: Infinity });
 }
 
-/** @param {Set<string>} targets */
 function targetMatcher(targets) {
-  /** @type {Map<string, boolean>} */
   const cache = new Map();
-  return (/** @type {string} */ line) => {
+  return (line) => {
     for (const match of line.matchAll(HOST_PATTERN)) {
       const host = match[1].toLowerCase();
       let hit = cache.get(host);
@@ -51,19 +46,15 @@ function targetMatcher(targets) {
   };
 }
 
-/** @param {{ files: string[], targets: string[], crawl: string, shard?: string, minutes?: number, log?: (line: string) => void }} options
- */
 export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minutes = 0, log = console.log }) {
   const targetSet = new Set(targets.map((value) => registrableDomain(value)).filter(Boolean));
   const mentionsTarget = targetMatcher(targetSet);
   const deadline = minutes > 0 ? Date.now() + minutes * 60_000 : Infinity;
-  /** @type {Map<string, Map<string, [string, string, string, number]>>} */
   const byTarget = new Map();
-  /** @type {Map<string, number>} */
   const perSource = new Map();
   const stats = { files: 0, failed: 0, skipped: 0, pages: 0, kept: 0 };
 
-  const keep = (/** @type {ReturnType<typeof pageBacklinks>[number]} */ link) => {
+  const keep = (link) => {
     let rows = byTarget.get(link.domain);
     if (!rows) byTarget.set(link.domain, (rows = new Map()));
     const key = `${link.source} ${link.target}`;
@@ -76,7 +67,7 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
     stats.kept += 1;
   };
 
-  const scanOne = async (/** @type {string} */ file) => {
+  const scanOne = async (file) => {
     for await (const line of gunzippedLines(file)) {
       if (line.charCodeAt(0) !== 123 || !line.includes('"HTML-Metadata"')) continue;
       stats.pages += 1;
@@ -103,25 +94,21 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
         stats.files += 1;
       } catch (error) {
         stats.failed += 1;
-        log(`skipped ${file}: ${String(/** @type {any} */ (error)?.message || error).slice(0, 200)}`);
+        log(`skipped ${file}: ${String(error?.message || error).slice(0, 200)}`);
       }
       if ((stats.files + stats.failed) % 25 === 0) log(`${shard}: ${stats.files} files, ${stats.kept} links`);
     }
   };
   await Promise.all(Array.from({ length: PARALLEL_FILES }, worker));
   log(`${shard}: ${JSON.stringify(stats)}`);
-  /** @type {Record<string, [string, string, string, number][]>} */
   const links = {};
   for (const [domain, rows] of byTarget) links[domain] = [...rows.values()];
   return { crawl, shard, ...stats, targets: [...targetSet], links };
 }
 
-/** @param {{ parts: Record<string, any>[], crawl: string, previous?: string, out: string, builtAt?: string }} options
- */
 export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt = new Date().toISOString() }) {
   mkdirSync(out, { recursive: true });
   const targets = new Set(parts.flatMap((part) => part.targets || []));
-  /** @type {Map<string, Map<string, { source: string, target: string, anchor: string, nofollow: boolean }>>} */
   const byTarget = new Map([...targets].map((domain) => [domain, new Map()]));
   for (const part of parts) {
     for (const [domain, rows] of Object.entries(part.links || {})) {
@@ -140,7 +127,7 @@ export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt =
     const file = { domain, crawl, builtAt, total: merged.size, sourceDomains, links };
     writeFileSync(join(out, `${domain}.json.gz`), gzipSync(JSON.stringify(file)));
   }
-  const sum = (/** @type {string} */ key) => parts.reduce((total, part) => total + Number(part[key] || 0), 0);
+  const sum = (key) => parts.reduce((total, part) => total + Number(part[key] || 0), 0);
   const pointer = {
     crawl,
     previous: previous && previous !== crawl ? previous : "",
@@ -157,26 +144,24 @@ export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt =
   return pointer;
 }
 
-/** @param {{ accountId: string, token: string, bucket: string }} options */
 export function r2Api({ accountId, token, bucket }) {
-  const url = (/** @type {string} */ key) =>
+  const url = (key) =>
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`;
   const headers = { authorization: `Bearer ${token}` };
   return {
-    async get(/** @type {string} */ key) {
+    async get(key) {
       // eslint-disable-next-line no-restricted-globals -- fixed host: api.cloudflare.com
       const response = await fetch(url(key), { headers });
       if (response.status === 404) return null;
       if (!response.ok) throw new Error(`${key}: HTTP ${response.status}`);
       return Buffer.from(await response.arrayBuffer());
     },
-    put: (/** @type {string} */ key, /** @type {any} */ body, type = "application/octet-stream") =>
+    put: (key, body, type = "application/octet-stream") =>
       fetchOk(url(key), { method: "PUT", headers: { ...headers, "content-type": type }, body }),
-    delete: (/** @type {string} */ key) => fetchOk(url(key), { method: "DELETE", headers })
+    delete: (key) => fetchOk(url(key), { method: "DELETE", headers })
   };
 }
 
-/** @param {ReturnType<typeof r2Api>} r2 @param {string} out @param {Record<string, any>} pointer */
 export async function uploadBacklinks(r2, out, pointer) {
   const files = readdirSync(out).filter((name) => name.endsWith(".json.gz"));
   for (const name of files) {
@@ -185,7 +170,6 @@ export async function uploadBacklinks(r2, out, pointer) {
   await r2.put(BACKLINKS_POINTER_KEY, JSON.stringify(pointer), "application/json");
 }
 
-/** @param {string[]} paths @param {number} maxFiles @param {string} shard "i/n" */
 export function pickFiles(paths, maxFiles, shard) {
   const [index, count] = shard.split("/").map(Number);
   if (!(count >= 1 && index >= 0 && index < count)) throw new Error(`--shard must look like 0/20, got ${shard}`);
@@ -225,7 +209,7 @@ async function main(args) {
   if (!/^CC-MAIN-\d{4}-\d{2}$|^test[a-z0-9-]*$/.test(crawl)) throw new Error("--crawl must look like CC-MAIN-2026-34");
   const out = argValue(args, "out") || "backlinks-out";
   const run = argValue(args, "run") || "local";
-  const partKey = (/** @type {number} */ index) => `${BACKLINKS_PREFIX}/${crawl}/parts/${run}-${index}.json.gz`;
+  const partKey = (index) => `${BACKLINKS_PREFIX}/${crawl}/parts/${run}-${index}.json.gz`;
 
   if (command === "scan") {
     const shard = argValue(args, "shard") || "0/1";

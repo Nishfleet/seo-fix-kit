@@ -1,8 +1,8 @@
 import { serialize as serializeCookie } from "cookie";
-import { cookieValue, jsonNoStore } from "./http.js";
+import { cookieValue, json, jsonNoStore } from "./http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "./security.js";
 import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
-import { cleanAccessMode, cleanText, hourWindow, isoSecondsFromNow, safeHostname } from "./text.js";
+import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
@@ -38,9 +38,8 @@ async function createAdminSession(request, env) {
   const now = new Date().toISOString();
   const expiresAt = isoSecondsFromNow(ADMIN_SESSION_TTL_SECONDS);
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO admin_sessions
-      (token_hash, actor_email, created_at, expires_at, last_seen_at, revoked_at, ip_hash, user_agent)
-     VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`
+    `INSERT INTO admin_sessions (token_hash, actor_email, created_at, expires_at, last_seen_at, revoked_at, ip_hash,
+      user_agent) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`
   )
     .bind(
       tokenHash,
@@ -66,7 +65,16 @@ async function revokeAdminSession(request, env) {
       .run();
   }
   const response = jsonNoStore({ ok: true });
-  response.headers.append("set-cookie", clearAdminSessionCookie(request));
+  response.headers.append(
+    "set-cookie",
+    serializeCookie(ADMIN_SESSION_COOKIE, "", {
+      path: "/admin",
+      httpOnly: true,
+      sameSite: "strict",
+      maxAge: 0,
+      secure: isHttps(request)
+    })
+  );
   return response;
 }
 
@@ -76,13 +84,8 @@ async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = fa
   if (!host) return { ok: false, status: 400, error: "Enter a valid public website URL." };
   const siblingHost = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, host, status, verified_at
-     FROM site_claims
-     WHERE owner_email = ?
-       AND host IN (?, ?)
-       AND status = 'verified'
-       AND revoked_at IS NULL
-     LIMIT 1`
+    `SELECT id, host, status, verified_at FROM site_claims WHERE owner_email = ? AND host IN (?, ?) AND status =
+      'verified' AND revoked_at IS NULL LIMIT 1`
   )
     .bind(access.ownerEmail, host, siblingHost)
     .first();
@@ -102,18 +105,14 @@ async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = fa
 async function ownershipProof(env, ownerEmail, hosts) {
   const marks = hosts.map(() => "?").join(", ");
   const google = await env.WAITLIST_DB.prepare(
-    `SELECT l.target_host AS host FROM google_site_links l
-     JOIN google_connections c ON c.owner_email = l.owner_email AND c.status = 'active'
-     WHERE l.owner_email = ? AND l.target_host IN (${marks}) AND l.gsc_site_url != ''
-     LIMIT 1`
+    `SELECT l.target_host AS host FROM google_site_links l JOIN google_connections c ON c.owner_email = l.owner_email
+      AND c.status = 'active' WHERE l.owner_email = ? AND l.target_host IN (${marks}) AND l.gsc_site_url != '' LIMIT 1`
   )
     .bind(ownerEmail, ...hosts)
     .first();
   if (google?.host) return { host: String(google.host), method: "search-console" };
   const cms = await env.WAITLIST_DB.prepare(
-    `SELECT site_host AS host, provider FROM fix_connections
-     WHERE owner_email = ? AND site_host IN (${marks})
-     LIMIT 1`
+    `SELECT site_host AS host, provider FROM fix_connections WHERE owner_email = ? AND site_host IN (${marks}) LIMIT 1`
   )
     .bind(ownerEmail, ...hosts)
     .first();
@@ -133,16 +132,15 @@ async function claimFromConnectedAccount(env, ownerEmail, host, siblingHost) {
   const id = pending?.id || crypto.randomUUID();
   if (pending?.id) {
     await env.WAITLIST_DB.prepare(
-      `UPDATE site_claims
-       SET status = 'verified', verification_method = ?, verified_at = COALESCE(verified_at, ?), last_checked_at = ?, updated_at = ?
-       WHERE id = ?`
+      `UPDATE site_claims SET status = 'verified', verification_method = ?, verified_at = COALESCE(verified_at, ?),
+        last_checked_at = ?, updated_at = ? WHERE id = ?`
     )
       .bind(proof.method, now, now, now, id)
       .run();
   } else {
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO site_claims (id, owner_email, host, verification_token, status, verification_method, created_at, updated_at, verified_at, last_checked_at)
-       VALUES (?, ?, ?, ?, 'verified', ?, ?, ?, ?, ?)`
+      `INSERT INTO site_claims (id, owner_email, host, verification_token, status, verification_method, created_at,
+        updated_at, verified_at, last_checked_at) VALUES (?, ?, ?, ?, 'verified', ?, ?, ?, ?, ?)`
     )
       .bind(id, ownerEmail, host, randomToken(), proof.method, now, now, now, now)
       .run();
@@ -167,10 +165,8 @@ async function betaAccessStatus(request, env) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at
-     FROM beta_sessions
-     WHERE token_hash = ?
-     LIMIT 1`
+    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at FROM beta_sessions WHERE token_hash
+      = ? LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -206,12 +202,8 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status
-     FROM api_tokens
-     WHERE token_hash = ?
-       AND status = 'active'
-       AND revoked_at IS NULL
-     LIMIT 1`
+    `SELECT id, owner_email, token_hash, status FROM api_tokens WHERE token_hash = ? AND status = 'active' AND
+      revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -221,25 +213,13 @@ async function apiAccessStatus(request, env) {
       status: 401,
       error: "API key is invalid or revoked. Create a new key in your SEO Fix Kit account."
     };
-  await env.WAITLIST_DB.prepare(
-    `UPDATE api_tokens
-     SET last_used_at = ?, updated_at = ?
-     WHERE id = ?`
-  )
+  await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
     .bind(now, now, row.id)
     .run();
-  return {
-    ok: true,
-    ownerEmail: row.owner_email,
-    accessMode: "api",
-    sessionHash: row.token_hash,
-    apiTokenId: row.id
-  };
+  return { ok: true, ownerEmail: row.owner_email, accessMode: "api", sessionHash: row.token_hash, apiTokenId: row.id };
 }
 
-function apiAccessResponse(access) {
-  return jsonNoStore({ error: access.error }, access.status);
-}
+const apiAccessResponse = (access) => jsonNoStore({ error: access.error }, access.status);
 
 async function adminFailureQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
@@ -272,10 +252,7 @@ async function adminSessionStatus(request, env) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT actor_email, expires_at, revoked_at
-     FROM admin_sessions
-     WHERE token_hash = ?
-     LIMIT 1`
+    `SELECT actor_email, expires_at, revoked_at FROM admin_sessions WHERE token_hash = ? LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -286,16 +263,14 @@ async function adminSessionStatus(request, env) {
   return { ok: true, actorEmail: row.actor_email };
 }
 
-function adminDeniedJson(admin) {
-  return jsonNoStore({ error: admin.error, ...(admin.resetAt ? { resetAt: admin.resetAt } : {}) }, admin.status);
-}
+const adminDeniedJson = (admin) =>
+  jsonNoStore({ error: admin.error, ...(admin.resetAt ? { resetAt: admin.resetAt } : {}) }, admin.status);
 
 async function logAdminAction(request, env, action, success, actorEmail = "", detail = "") {
   try {
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO admin_audit_log
-        (id, action, success, actor_email, ip_hash, user_agent, detail, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO admin_audit_log (id, action, success, actor_email, ip_hash, user_agent, detail, created_at) VALUES
+        (?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         crypto.randomUUID(),
@@ -319,9 +294,8 @@ async function createBetaSession(request, env, access) {
   const now = new Date().toISOString();
   const expiresAt = isoSecondsFromNow(BETA_SESSION_TTL_SECONDS);
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO beta_sessions
-      (token_hash, owner_email, created_at, expires_at, last_seen_at, ip_hash, user_agent, invite_id, access_mode)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO beta_sessions (token_hash, owner_email, created_at, expires_at, last_seen_at, ip_hash, user_agent,
+      invite_id, access_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       tokenHash,
@@ -345,49 +319,51 @@ function betaSessionTokenFromRequest(request) {
   return cookieValue(request, SESSION_COOKIE);
 }
 
-function isHttps(request) {
-  return Boolean(request) && new URL(request.url).protocol === "https:";
-}
+const isHttps = (request) => Boolean(request) && new URL(request.url).protocol === "https:";
 
-function sessionCookie(request, token, maxAge) {
-  return serializeCookie(SESSION_COOKIE, token, {
+const sessionCookie = (request, token, maxAge) =>
+  serializeCookie(SESSION_COOKIE, token, {
     path: "/",
     httpOnly: true,
     sameSite: "strict",
     maxAge,
     secure: isHttps(request)
   });
-}
 
-function clearSessionCookie(request) {
-  return serializeCookie(SESSION_COOKIE, "", {
+const clearSessionCookie = (request) =>
+  serializeCookie(SESSION_COOKIE, "", {
     path: "/",
     httpOnly: true,
     sameSite: "strict",
     maxAge: 0,
     secure: isHttps(request)
   });
-}
 
-function adminSessionCookie(request, token, maxAge) {
-  return serializeCookie(ADMIN_SESSION_COOKIE, token, {
+const adminSessionCookie = (request, token, maxAge) =>
+  serializeCookie(ADMIN_SESSION_COOKIE, token, {
     path: "/admin",
     httpOnly: true,
     sameSite: "strict",
     maxAge,
     secure: isHttps(request)
   });
-}
 
-function clearAdminSessionCookie(request) {
-  return serializeCookie(ADMIN_SESSION_COOKIE, "", {
-    path: "/admin",
-    httpOnly: true,
-    sameSite: "strict",
-    maxAge: 0,
-    secure: isHttps(request)
-  });
-}
+const revokeOwnedRoute =
+  (prefix, table, notFound, { revokedAt = true, live = "status = 'active'" } = {}) =>
+  async (request, env) => {
+    const access = await betaAccessStatus(request, env);
+    if (!access.ok) return betaAccessResponse(access);
+    const id = decodeURIComponent(new URL(request.url).pathname.slice(prefix.length));
+    if (!isSafeUuid(id)) return json({ error: notFound }, 404);
+    const now = new Date().toISOString();
+    const updated = await env.WAITLIST_DB.prepare(
+      `UPDATE ${table} SET status = 'revoked',${revokedAt ? " revoked_at = ?," : ""} updated_at = ? WHERE id = ? AND owner_email = ? AND ${live}`
+    )
+      .bind(...(revokedAt ? [now, now] : [now]), id, access.ownerEmail)
+      .run();
+    if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: notFound }, 404);
+    return jsonNoStore({ ok: true, id, status: "revoked" });
+  };
 
 export {
   adminAccessStatus,
@@ -402,5 +378,6 @@ export {
   createAdminSession,
   createBetaSession,
   logAdminAction,
-  revokeAdminSession
+  revokeAdminSession,
+  revokeOwnedRoute
 };

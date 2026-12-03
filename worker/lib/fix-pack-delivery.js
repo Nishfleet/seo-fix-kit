@@ -35,15 +35,9 @@ async function deliverFixPackFromReport(env, fixRequest, reportId, appOrigin, no
   const deliveryUrl = `${appOrigin.replace(/\/+$/, "")}/beta/reports/${encodeURIComponent(reportId)}`;
   const customerNote = deliveryNote(proof);
   const updated = await env.WAITLIST_DB.prepare(
-    `UPDATE fix_requests
-     SET status = 'delivered',
-         customer_note = ?,
-         delivery_url = ?,
-         final_report_id = ?,
-         before_after_summary_json = ?,
-         delivered_at = COALESCE(delivered_at, ?),
-         updated_at = ?
-     WHERE id = ? AND status IN ('paid', 'in_progress')`
+    `UPDATE fix_requests SET status = 'delivered', customer_note = ?, delivery_url = ?, final_report_id = ?,
+      before_after_summary_json = ?, delivered_at = COALESCE(delivered_at, ?), updated_at = ? WHERE id = ? AND status
+      IN ('paid', 'in_progress')`
   )
     .bind(customerNote, deliveryUrl, reportId, JSON.stringify(proof), now, now, fixRequest.id)
     .run();
@@ -77,10 +71,8 @@ async function deliverFixPacksForReport(env, report, appOrigin) {
   if (!report?.id || !report.owner_email || !host) return [];
   const open = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer
-    `SELECT * FROM fix_requests
-     WHERE owner_email = ? AND target_host = ? AND status IN ('paid', 'in_progress') AND paid_at IS NOT NULL
-     ORDER BY paid_at ASC
-     LIMIT 5`
+    `SELECT * FROM fix_requests WHERE owner_email = ? AND target_host = ? AND status IN ('paid', 'in_progress') AND
+      paid_at IS NOT NULL ORDER BY paid_at ASC LIMIT 5`
   )
     .bind(report.owner_email, host)
     .all();
@@ -96,20 +88,10 @@ async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 
   const rerunBefore = isoDaysFromDate(now, -RERUN_AFTER_DAYS);
   const due = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer
-    `SELECT f.* FROM fix_requests f
-     WHERE f.status IN ('paid', 'in_progress')
-       AND f.paid_at IS NOT NULL
-       AND f.paid_at <= ?
-       AND f.paid_at >= ?
-       AND COALESCE(f.is_test, 0) = 0
-       AND NOT EXISTS (
-         SELECT 1 FROM audit_jobs j
-         WHERE j.owner_email = f.owner_email
-           AND j.target_host = f.target_host
-           AND (j.created_at > ? OR j.status IN ('queued', 'running'))
-       )
-     ORDER BY f.paid_at ASC
-     LIMIT ?`
+    `SELECT f.* FROM fix_requests f WHERE f.status IN ('paid', 'in_progress') AND f.paid_at IS NOT NULL AND f.paid_at
+      <= ? AND f.paid_at >= ? AND COALESCE(f.is_test, 0) = 0 AND NOT EXISTS ( SELECT 1 FROM audit_jobs j WHERE
+      j.owner_email = f.owner_email AND j.target_host = f.target_host AND (j.created_at > ? OR j.status IN ('queued',
+      'running')) ) ORDER BY f.paid_at ASC LIMIT ?`
   )
     .bind(rerunBefore, isoDaysFromDate(now, -RERUN_FOR_DAYS), rerunBefore, limit)
     .all();

@@ -18,23 +18,16 @@ const AREAS = [
 
 const SEVERITIES = ["critical", "warning", "notice"];
 
-/** @param {unknown} title
- * @returns {string}
- */
 function teaserArea(title) {
   const text = String(title || "");
   return AREAS.find(([, pattern]) => pattern.test(text))?.[0] || "Other";
 }
 
-/** @param {Record<string, any>} report
- * @returns {{ total: number, critical: number, warning: number, notice: number, pages: number, areas: { area: string, critical: number, warning: number, notice: number }[], locked: { id: string, severity: string, area: string, scoreGain: number }[] }}
- */
 function teaserSummary(report = {}) {
   const findings = (Array.isArray(report.findings) ? report.findings : []).filter((finding) =>
     SEVERITIES.includes(String(finding?.severity || ""))
   );
   const plan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
-  /** @type {Map<string, { area: string, critical: number, warning: number, notice: number }>} */
   const areas = new Map();
   const counts = { critical: 0, warning: 0, notice: 0 };
   const pages = new Set();
@@ -66,10 +59,6 @@ function teaserSummary(report = {}) {
   };
 }
 
-/** @param {Record<string, any>} report
- * @param {Record<string, unknown>} [extra]
- * @returns {Record<string, unknown>}
- */
 function teaseReport(report = {}, extra = {}) {
   const summary = report.summary || {};
   return {

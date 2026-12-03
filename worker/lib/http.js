@@ -4,28 +4,24 @@ import { parse as parseCookie } from "cookie";
  * @param {string} name
  * @returns {string}
  */
-function cookieValue(request, name) {
-  // upstream: https://github.com/jshttp/cookie/blob/master/src/index.ts — cookie.parse returns the raw value for malformed percent-encoding instead of throwing.
-  return parseCookie(request.headers.get("cookie") || "")[name] || "";
-}
+const cookieValue = (request, name) => parseCookie(request.headers.get("cookie") || "")[name] || "";
 
 /** @param {unknown} value
  * @param {number} [status]
  * @returns {Response}
  */
-function json(value, status = 200) {
-  return new Response(JSON.stringify(value, null, 2), {
+const json = (value, status = 200) =>
+  new Response(JSON.stringify(value, null, 2), {
     status,
     headers: secureHeaders({ "content-type": "application/json; charset=utf-8" })
   });
-}
 
 /** @param {unknown} value
  * @param {number} [status]
  * @returns {Response}
  */
-function jsonNoStore(value, status = 200) {
-  return new Response(JSON.stringify(value, null, 2), {
+const jsonNoStore = (value, status = 200) =>
+  new Response(JSON.stringify(value, null, 2), {
     status,
     headers: secureHeaders({
       "cache-control": "no-store",
@@ -33,7 +29,6 @@ function jsonNoStore(value, status = 200) {
       "x-robots-tag": "noindex, nofollow"
     })
   });
-}
 
 /** @param {Response} response
  * @returns {Response}
@@ -43,11 +38,7 @@ function withPrivateHeaders(response) {
   headers.set("cache-control", "no-store");
   headers.set("x-robots-tag", "noindex, nofollow");
   return withSecurityHeaders(
-    new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers
-    })
+    new Response(response.body, { status: response.status, statusText: response.statusText, headers })
   );
 }
 
@@ -56,11 +47,7 @@ function withPrivateHeaders(response) {
  */
 function withSecurityHeaders(response) {
   const headers = secureHeaders(response.headers);
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers
-  });
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 /** @param {HeadersInit} [input]

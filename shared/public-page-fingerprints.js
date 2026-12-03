@@ -19,9 +19,7 @@ const SPA_LANDING_FILES = [
   "public/tour/pages.webp"
 ];
 
-function sha256(text) {
-  return createHash("sha256").update(text).digest("hex");
-}
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
 async function workerPageHtml(path) {
   const env = { ASSETS: { fetch: async () => new Response("", { status: 404 }) } };

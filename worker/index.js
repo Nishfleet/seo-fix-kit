@@ -2,76 +2,16 @@ import { Hono } from "hono";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION, rootSitemap } from "../shared/audit-engine.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
-import {
-  createAdminBetaSession,
-  createInvite,
-  deleteAccountAdmin,
-  exportLeadsCsv,
-  getAdminSummary,
-  getFunnelSummary,
-  updateFixRequestAdmin
-} from "./routes/admin.js";
-import { deleteOwnAccount, getAccountSummary, listReports } from "./routes/account.js";
-import {
-  confirmUnsubscribe,
-  getEmailPreferences,
-  saveEmailPreferences,
-  showUnsubscribe
-} from "./routes/email-preferences.js";
-import {
-  createScoreBadge,
-  getScoreBadgeForReport,
-  revokeScoreBadge,
-  serveBadgeSvg,
-  serveScoreCard,
-  showScorePage
-} from "./routes/badges.js";
+import * as admin from "./routes/admin.js";
+import * as account from "./routes/account.js";
+import * as emailPreferences from "./routes/email-preferences.js";
+import * as badges from "./routes/badges.js";
 import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
-import {
-  deleteGoogleConnection,
-  finishGoogleConnect,
-  getGoogleProperties,
-  getGoogleStatus,
-  saveGoogleSiteLink,
-  startGoogleConnect
-} from "./routes/google.js";
-import {
-  deleteBingWebmasterConnection,
-  getBingWebmasterStatus,
-  saveBingWebmasterKey
-} from "./routes/bing-webmaster.js";
-import {
-  createFixPullRequest,
-  disconnectGitHub,
-  finishGitHubConnect,
-  getGitHubConnection,
-  listFixPullRequests,
-  startGitHubConnect
-} from "./routes/github.js";
-import {
-  applyCmsFixes,
-  deleteFixConnection,
-  downloadWordPressPlugin,
-  finishShopifyConnection,
-  finishWebflowConnection,
-  finishWordPressConnection,
-  getCmsFixes,
-  listFixConnections,
-  previewCmsFixes,
-  rollbackCmsFix,
-  shopifyWebhook,
-  startShopifyConnection,
-  startWebflowConnection,
-  startWordPressConnection,
-  verifyCmsFix
-} from "./routes/cms-fixes.js";
-import {
-  createAuditWidget,
-  getAuditWidget,
-  revokeAuditWidget,
-  runWidgetCheck,
-  showWidgetPage
-} from "./routes/audit-widget.js";
+import * as google from "./routes/google.js";
+import * as bingWebmaster from "./routes/bing-webmaster.js";
+import * as github from "./routes/github.js";
+import * as cmsFixes from "./routes/cms-fixes.js";
+import * as auditWidget from "./routes/audit-widget.js";
 import { json, secureHeaders, withPrivateHeaders, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
@@ -80,67 +20,18 @@ import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./li
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
-import {
-  aboutHtml,
-  aiAnswerReadinessHtml,
-  shopifySeoAuditHtml,
-  demoHtml,
-  homeMarkdown,
-  llmsText,
-  methodologyHtml,
-  pricingHtml,
-  privacyHtml,
-  proofCaseHtml,
-  proofCaseMarkdown,
-  renderedVsStaticAuditHtml,
-  smallBusinessSeoAuditHtml,
-  supportHtml,
-  termsHtml
-} from "./routes/pages.js";
+import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint } from "./routes/mcp.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
-import { getStatusJson, serviceStatus, statusHtml } from "./routes/status.js";
+import * as status from "./routes/status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
-import {
-  betaLogin,
-  betaLogout,
-  betaSession,
-  createSiteClaim,
-  joinWaitlist,
-  listSiteClaims,
-  recordAccessBeacon,
-  requestAccessLink,
-  verifyAccessLink,
-  verifySiteClaim
-} from "./routes/access.js";
-import {
-  createTeamMember,
-  getReportCollaboration,
-  getSavedReport,
-  getTeamMembers,
-  revokeTeamMember,
-  saveReportCollaboration,
-  updateRepairProposalApproval
-} from "./routes/reports.js";
+import * as access from "./routes/access.js";
+import * as reports from "./routes/reports.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
-import {
-  createAiVisibilitySite,
-  deleteAiVisibilitySite,
-  getAiVisibility,
-  getAiVisibilitySite,
-  runAiVisibilitySiteNow,
-  updateAiVisibilitySite
-} from "./routes/ai-visibility.js";
-import {
-  createRepairAction,
-  getRepairActionImplementationPack,
-  getRepairActionProofReceipt,
-  getRepairQueue,
-  saveRepairQueue,
-  updateRepairAction
-} from "./routes/repair-agent.js";
+import * as aiVisibility from "./routes/ai-visibility.js";
+import * as repairAgent from "./routes/repair-agent.js";
 import {
   createAuditSchedule,
   deleteAuditSchedule,
@@ -151,45 +42,8 @@ import {
   runPrivateAudit,
   runPrivateDemoAudit
 } from "./routes/audits.js";
-import {
-  apiCreateAudit,
-  apiCreateProject,
-  apiCreateRepairAction,
-  apiDeleteAudit,
-  apiGetAudit,
-  apiGetAuditIssues,
-  apiGetAuditReport,
-  apiGetRepairActionImplementationPack,
-  apiGetRepairActionProofReceipt,
-  apiGetRepairQueue,
-  apiSaveRepairQueue,
-  apiUpdateRepairAction,
-  apiListAudits,
-  apiListProjects,
-  apiLinkProfile,
-  apiPageCheck,
-  createDeveloperApiToken,
-  createDeveloperWebhook,
-  getDeveloperApiSummary,
-  revokeDeveloperApiToken,
-  revokeDeveloperWebhook
-} from "./routes/developer-api.js";
-import {
-  createReportDomain,
-  createReportShare,
-  getClientReport,
-  getClientReportPdf,
-  getPrivateReportPdf,
-  getReportBranding,
-  getReportDomainChallenge,
-  listReportDomains,
-  listReportShares,
-  revokeReportDomain,
-  revokeReportShare,
-  saveReportBranding,
-  unlockClientReport,
-  verifyReportDomain
-} from "./routes/shares.js";
+import * as developerApi from "./routes/developer-api.js";
+import * as shares from "./routes/shares.js";
 import {
   getBillingSummary,
   getFixPackPricingPreview,
@@ -244,9 +98,7 @@ function originOf(c) {
 }
 
 function textResponse(body, contentType, extraHeaders = {}) {
-  return new Response(body, {
-    headers: secureHeaders({ "content-type": contentType, ...extraHeaders })
-  });
+  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...extraHeaders }) });
 }
 
 function htmlPage(render) {
@@ -300,28 +152,28 @@ app.get("/api/health", (c) =>
     version: VERSION
   })
 );
-app.get("/api/status", route(getStatusJson));
+app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
 
-app.post("/api/waitlist", route(joinWaitlist));
-app.post("/api/access/request", route(requestAccessLink));
-app.post("/api/access/verify", route(verifyAccessLink));
-app.post("/api/access/track", route(recordAccessBeacon));
-app.post("/api/beta/login", route(betaLogin));
-app.get("/api/beta/session", route(betaSession));
-app.post("/api/beta/logout", route(betaLogout));
-app.get("/api/sites", route(listSiteClaims));
-app.post("/api/sites/claim", route(createSiteClaim));
-app.post("/api/sites/verify", route(verifySiteClaim));
-app.get("/api/google", route(getGoogleStatus));
-app.post("/api/google/connect", route(startGoogleConnect));
-app.get("/api/google/callback", route(finishGoogleConnect));
-app.get("/api/google/properties", route(getGoogleProperties));
-app.put("/api/google/sites", route(saveGoogleSiteLink));
-app.delete("/api/google", route(deleteGoogleConnection));
-app.get("/api/bing-webmaster", route(getBingWebmasterStatus));
-app.put("/api/bing-webmaster", route(saveBingWebmasterKey));
-app.delete("/api/bing-webmaster", route(deleteBingWebmasterConnection));
+app.post("/api/waitlist", route(access.joinWaitlist));
+app.post("/api/access/request", route(access.requestAccessLink));
+app.post("/api/access/verify", route(access.verifyAccessLink));
+app.post("/api/access/track", route(access.recordAccessBeacon));
+app.post("/api/beta/login", route(access.betaLogin));
+app.get("/api/beta/session", route(access.betaSession));
+app.post("/api/beta/logout", route(access.betaLogout));
+app.get("/api/sites", route(access.listSiteClaims));
+app.post("/api/sites/claim", route(access.createSiteClaim));
+app.post("/api/sites/verify", route(access.verifySiteClaim));
+app.get("/api/google", route(google.getGoogleStatus));
+app.post("/api/google/connect", route(google.startGoogleConnect));
+app.get("/api/google/callback", route(google.finishGoogleConnect));
+app.get("/api/google/properties", route(google.getGoogleProperties));
+app.put("/api/google/sites", route(google.saveGoogleSiteLink));
+app.delete("/api/google", route(google.deleteGoogleConnection));
+app.get("/api/bing-webmaster", route(bingWebmaster.getBingWebmasterStatus));
+app.put("/api/bing-webmaster", route(bingWebmaster.saveBingWebmasterKey));
+app.delete("/api/bing-webmaster", route(bingWebmaster.deleteBingWebmasterConnection));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
@@ -333,35 +185,35 @@ app.get("/api/billing/summary", route(getBillingSummary));
 app.post("/api/billing/portal", route(openBillingPortal));
 app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 
-app.get("/api/account/summary", route(getAccountSummary));
-app.post("/api/account/delete", route(deleteOwnAccount));
-app.get("/api/reports", route(listReports));
-app.get("/api/developer", route(getDeveloperApiSummary));
-app.post("/api/developer/tokens", route(createDeveloperApiToken));
-app.delete("/api/developer/tokens/:id", route(revokeDeveloperApiToken));
-app.post("/api/developer/webhooks", route(createDeveloperWebhook));
-app.delete("/api/developer/webhooks/:id", route(revokeDeveloperWebhook));
-app.get("/api/team", route(getTeamMembers));
-app.post("/api/team/members", route(createTeamMember));
-app.delete("/api/team/members/:id", route(revokeTeamMember));
-app.get("/api/branding", route(getReportBranding));
-app.post("/api/branding", route(saveReportBranding));
-app.get("/api/report-domains", route(listReportDomains));
-app.post("/api/report-domains", route(createReportDomain));
-app.post("/api/report-domains/:id/verify", route(verifyReportDomain));
-app.delete("/api/report-domains/:id", route(revokeReportDomain));
+app.get("/api/account/summary", route(account.getAccountSummary));
+app.post("/api/account/delete", route(account.deleteOwnAccount));
+app.get("/api/reports", route(account.listReports));
+app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
+app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
+app.delete("/api/developer/tokens/:id", route(developerApi.revokeDeveloperApiToken));
+app.post("/api/developer/webhooks", route(developerApi.createDeveloperWebhook));
+app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebhook));
+app.get("/api/team", route(reports.getTeamMembers));
+app.post("/api/team/members", route(reports.createTeamMember));
+app.delete("/api/team/members/:id", route(reports.revokeTeamMember));
+app.get("/api/branding", route(shares.getReportBranding));
+app.post("/api/branding", route(shares.saveReportBranding));
+app.get("/api/report-domains", route(shares.listReportDomains));
+app.post("/api/report-domains", route(shares.createReportDomain));
+app.post("/api/report-domains/:id/verify", route(shares.verifyReportDomain));
+app.delete("/api/report-domains/:id", route(shares.revokeReportDomain));
 
-app.get("/api/account/email-preferences", route(getEmailPreferences));
-app.post("/api/account/email-preferences", route(saveEmailPreferences));
-app.get("/email/unsubscribe/:token", route(showUnsubscribe));
-app.post("/email/unsubscribe/:token", route(confirmUnsubscribe));
+app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
+app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
+app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
+app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
 
-app.get("/api/ai-visibility", route(getAiVisibility));
-app.post("/api/ai-visibility/sites", route(createAiVisibilitySite));
-app.get("/api/ai-visibility/sites/:id", route(getAiVisibilitySite));
-app.patch("/api/ai-visibility/sites/:id", route(updateAiVisibilitySite));
-app.post("/api/ai-visibility/sites/:id/run", route(runAiVisibilitySiteNow));
-app.delete("/api/ai-visibility/sites/:id", route(deleteAiVisibilitySite));
+app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
+app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
+app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
+app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
+app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
+app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
 
 app.post("/api/audit", route(runPrivateAudit));
 app.get("/api/audit/jobs/:id", route(getAuditJob));
@@ -393,28 +245,31 @@ for (const path of [
   app.use(path, requireFullReport);
 }
 
-app.delete("/api/report-shares/:id", route(revokeReportShare));
-app.get("/api/reports/:id/shares", route(listReportShares));
-app.post("/api/reports/:id/share", route(createReportShare));
-app.get("/api/reports/:id/client.pdf", route(getPrivateReportPdf));
-app.get("/api/reports/:id/collaboration", route(getReportCollaboration));
-app.patch("/api/reports/:id/collaboration", route(saveReportCollaboration));
-app.get("/api/reports/:id/repair-queue", route(getRepairQueue));
-app.patch("/api/reports/:id/repair-queue", route(saveRepairQueue));
-app.post("/api/reports/:id/repair-actions", route(createRepairAction));
+app.delete("/api/report-shares/:id", route(shares.revokeReportShare));
+app.get("/api/reports/:id/shares", route(shares.listReportShares));
+app.post("/api/reports/:id/share", route(shares.createReportShare));
+app.get("/api/reports/:id/client.pdf", route(shares.getPrivateReportPdf));
+app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
+app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
+app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
+app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
+app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.post(
   "/api/reports/:id/fan-out",
   route((request, env) => runReportFanOut(request, env))
 );
-app.get("/api/reports/:id/repair-actions/:actionId/implementation.md", route(getRepairActionImplementationPack));
-app.get("/api/reports/:id/repair-actions/:actionId/proof.md", route(getRepairActionProofReceipt));
-app.patch("/api/reports/:id/repair-actions/:actionId", route(updateRepairAction));
-app.patch("/api/reports/:id/repair-proposals/:proposalId", route(updateRepairProposalApproval));
-app.get("/api/reports/:id/brief.md", route(getSavedReport));
-app.get("/api/reports/:id/remediation-brief.json", route(getSavedReport));
-app.get("/api/reports/:id", route(getSavedReport));
+app.get(
+  "/api/reports/:id/repair-actions/:actionId/implementation.md",
+  route(repairAgent.getRepairActionImplementationPack)
+);
+app.get("/api/reports/:id/repair-actions/:actionId/proof.md", route(repairAgent.getRepairActionProofReceipt));
+app.patch("/api/reports/:id/repair-actions/:actionId", route(repairAgent.updateRepairAction));
+app.patch("/api/reports/:id/repair-proposals/:proposalId", route(reports.updateRepairProposalApproval));
+app.get("/api/reports/:id/brief.md", route(reports.getSavedReport));
+app.get("/api/reports/:id/remediation-brief.json", route(reports.getSavedReport));
+app.get("/api/reports/:id", route(reports.getSavedReport));
 
 app.post("/api/large-crawls", route(createLargeRenderedCrawl));
 app.get("/api/large-crawls", route(listLargeRenderedCrawls));
@@ -426,22 +281,25 @@ app.post("/api/large-crawls/:id/batches/:batchId/proof", route(saveLargeRendered
 app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge));
 
 app.all("/mcp", route(mcpEndpoint));
-app.post("/v1/page-check", route(apiPageCheck));
-app.get("/v1/projects", route(apiListProjects));
-app.get("/v1/links", route(apiLinkProfile));
-app.post("/v1/projects", route(apiCreateProject));
-app.get("/v1/audits", route(apiListAudits));
-app.post("/v1/audits", route(apiCreateAudit));
-app.get("/v1/audits/:id", route(apiGetAudit));
-app.delete("/v1/audits/:id", route(apiDeleteAudit));
-app.get("/v1/audits/:id/issues", route(apiGetAuditIssues));
-app.get("/v1/audits/:id/report", route(apiGetAuditReport));
-app.get("/v1/audits/:id/repair-queue", route(apiGetRepairQueue));
-app.patch("/v1/audits/:id/repair-queue", route(apiSaveRepairQueue));
-app.post("/v1/audits/:id/repair-actions", route(apiCreateRepairAction));
-app.get("/v1/audits/:id/repair-actions/:actionId/implementation.md", route(apiGetRepairActionImplementationPack));
-app.get("/v1/audits/:id/repair-actions/:actionId/proof.md", route(apiGetRepairActionProofReceipt));
-app.patch("/v1/audits/:id/repair-actions/:actionId", route(apiUpdateRepairAction));
+app.post("/v1/page-check", route(developerApi.apiPageCheck));
+app.get("/v1/projects", route(developerApi.apiListProjects));
+app.get("/v1/links", route(developerApi.apiLinkProfile));
+app.post("/v1/projects", route(developerApi.apiCreateProject));
+app.get("/v1/audits", route(developerApi.apiListAudits));
+app.post("/v1/audits", route(developerApi.apiCreateAudit));
+app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
+app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
+app.get("/v1/audits/:id/issues", route(developerApi.apiGetAuditIssues));
+app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
+app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
+app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
+app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
+app.get(
+  "/v1/audits/:id/repair-actions/:actionId/implementation.md",
+  route(developerApi.apiGetRepairActionImplementationPack)
+);
+app.get("/v1/audits/:id/repair-actions/:actionId/proof.md", route(developerApi.apiGetRepairActionProofReceipt));
+app.patch("/v1/audits/:id/repair-actions/:actionId", route(developerApi.apiUpdateRepairAction));
 app.get("/v1/large-crawls", route(apiListLargeRenderedCrawls));
 app.post("/v1/large-crawls", route(apiCreateLargeRenderedCrawl));
 app.get("/v1/large-crawls/:id", route(apiGetLargeRenderedCrawl));
@@ -453,60 +311,58 @@ app.post("/v1/large-crawls/:id/merge", route(apiMarkLargeRenderedCrawlReadyToMer
 
 app.post("/admin/session", route(createAdminSession));
 app.delete("/admin/session", route(revokeAdminSession));
-app.post("/admin/beta-session", route(createAdminBetaSession));
-app.get("/admin/summary", route(getAdminSummary));
-app.get("/admin/funnel", route(getFunnelSummary));
-app.get("/admin/leads.csv", route(exportLeadsCsv));
-app.post("/admin/invites", route(createInvite));
-app.patch("/admin/fix-requests/:id", route(updateFixRequestAdmin));
-app.post("/admin/account-deletions", route(deleteAccountAdmin));
+app.post("/admin/beta-session", route(admin.createAdminBetaSession));
+app.get("/admin/summary", route(admin.getAdminSummary));
+app.get("/admin/funnel", route(admin.getFunnelSummary));
+app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
+app.post("/admin/invites", route(admin.createInvite));
+app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
+app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
 
-app.get("/.well-known/seofixkit-report-domain.txt", route(getReportDomainChallenge));
-app.post("/r/:id/unlock", route(unlockClientReport));
-app.get("/r/:file{.+\\.pdf}", route(getClientReportPdf));
-app.get("/r/:id", route(getClientReport));
+app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
+app.post("/r/:id/unlock", route(shares.unlockClientReport));
+app.get("/r/:file{.+\\.pdf}", route(shares.getClientReportPdf));
+app.get("/r/:id", route(shares.getClientReport));
 
 const badgeRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), originOf(c), executionContext(c));
-app.get("/api/reports/:id/badge", badgeRoute(getScoreBadgeForReport));
+app.get("/api/reports/:id/badge", badgeRoute(badges.getScoreBadgeForReport));
 app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
 app.get("/api/reports/:id/fix-kit.zip", badgeRoute(downloadFixKit));
-app.get("/api/reports/:id/github-pr", badgeRoute(listFixPullRequests));
-app.post("/api/reports/:id/github-pr", badgeRoute(createFixPullRequest));
-app.get("/api/github", route(getGitHubConnection));
-app.post("/api/github/connect", route(startGitHubConnect));
-app.get("/api/github/callback", route(finishGitHubConnect));
-app.delete("/api/github", route(disconnectGitHub));
-app.post("/api/reports/:id/badge", badgeRoute(createScoreBadge));
-app.delete("/api/badges/:id", badgeRoute(revokeScoreBadge));
+app.get("/api/reports/:id/github-pr", badgeRoute(github.listFixPullRequests));
+app.post("/api/reports/:id/github-pr", badgeRoute(github.createFixPullRequest));
+app.get("/api/github", route(github.getGitHubConnection));
+app.post("/api/github/connect", route(github.startGitHubConnect));
+app.get("/api/github/callback", route(github.finishGitHubConnect));
+app.delete("/api/github", route(github.disconnectGitHub));
+app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
+app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
 const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
-app.get("/api/fix-connections", route(listFixConnections));
-app.delete("/api/fix-connections/:id", paramRoute(deleteFixConnection));
-app.post("/api/fix-connections/wordpress/start", route(startWordPressConnection));
-app.get("/api/fix-connections/wordpress/callback", route(finishWordPressConnection));
-app.post("/api/fix-connections/shopify/start", route(startShopifyConnection));
-app.get("/api/fix-connections/shopify/callback", route(finishShopifyConnection));
-app.post("/api/fix-connections/webflow/start", route(startWebflowConnection));
-app.get("/api/fix-connections/webflow/callback", route(finishWebflowConnection));
-app.post("/api/webhooks/shopify", route(shopifyWebhook));
-app.get("/downloads/seo-fix-kit-connector.zip", route(downloadWordPressPlugin));
-app.get("/api/reports/:id/cms-fixes", paramRoute(getCmsFixes));
-app.post("/api/reports/:id/cms-fixes/preview", paramRoute(previewCmsFixes));
-app.post("/api/reports/:id/cms-fixes/apply", paramRoute(applyCmsFixes));
-app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(rollbackCmsFix));
-app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(verifyCmsFix));
-app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(serveBadgeSvg));
-app.get("/score/:id/card.png", badgeRoute(serveScoreCard));
-app.get("/score/:id", badgeRoute(showScorePage));
-app.get("/api/widget", badgeRoute(getAuditWidget));
-app.post("/api/widget", badgeRoute(createAuditWidget));
-app.delete("/api/widget", badgeRoute(revokeAuditWidget));
-app.get("/embed/:id", badgeRoute(showWidgetPage));
-app.post("/api/embed/:id/check", badgeRoute(runWidgetCheck));
+app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
+app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
+app.post("/api/fix-connections/wordpress/start", route(cmsFixes.startWordPressConnection));
+app.get("/api/fix-connections/wordpress/callback", route(cmsFixes.finishWordPressConnection));
+app.post("/api/fix-connections/shopify/start", route(cmsFixes.startShopifyConnection));
+app.get("/api/fix-connections/shopify/callback", route(cmsFixes.finishShopifyConnection));
+app.post("/api/fix-connections/webflow/start", route(cmsFixes.startWebflowConnection));
+app.get("/api/fix-connections/webflow/callback", route(cmsFixes.finishWebflowConnection));
+app.post("/api/webhooks/shopify", route(cmsFixes.shopifyWebhook));
+app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
+app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
+app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
+app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
+app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
+app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
+app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
+app.get("/score/:id", badgeRoute(badges.showScorePage));
+app.get("/api/widget", badgeRoute(auditWidget.getAuditWidget));
+app.post("/api/widget", badgeRoute(auditWidget.createAuditWidget));
+app.delete("/api/widget", badgeRoute(auditWidget.revokeAuditWidget));
+app.get("/embed/:id", badgeRoute(auditWidget.showWidgetPage));
+app.post("/api/embed/:id/check", badgeRoute(auditWidget.runWidgetCheck));
 
 app.get("/fixture/rendered-page", (c) =>
-  textResponse(renderedFixture(originOf(c)), "text/html; charset=utf-8", {
-    "x-robots-tag": "noindex, nofollow"
-  })
+  textResponse(renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
 );
 app.get("/fixture/robots.txt", (c) =>
   textResponse(`User-agent: *\nAllow: /\n\nSitemap: ${originOf(c)}/fixture/sitemap.xml\n`, "text/plain; charset=utf-8")
@@ -524,31 +380,29 @@ app.get("/robots.txt", (c) =>
 // upstream: https://www.indexnow.org/documentation — the key file is served at the spec root and at the .well-known alias.
 for (const keyPath of indexNowKeyFilePaths()) {
   app.get(keyPath, () =>
-    textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", {
-      "x-robots-tag": "noindex, nofollow"
-    })
+    textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
   );
 }
 app.get("/sitemap.xml", (c) => textResponse(rootSitemap(originOf(c)), "application/xml; charset=utf-8"));
-app.get("/llms.txt", (c) => textResponse(llmsText(originOf(c)), "text/plain; charset=utf-8"));
+app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c)), "text/plain; charset=utf-8"));
 
-app.get("/privacy", htmlPage(privacyHtml));
-app.get("/support", htmlPage(supportHtml));
-app.get("/terms", htmlPage(termsHtml));
-app.get("/demo", htmlPage(demoHtml));
+app.get("/privacy", htmlPage(pages.privacyHtml));
+app.get("/support", htmlPage(pages.supportHtml));
+app.get("/terms", htmlPage(pages.termsHtml));
+app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
-app.get("/methodology", htmlPage(methodologyHtml));
+app.get("/methodology", htmlPage(pages.methodologyHtml));
 app.get("/pricing", async (c) =>
-  textResponse(pricingHtml(originOf(c), await loadPublicPlans(c.env)), "text/html; charset=utf-8")
+  textResponse(pages.pricingHtml(originOf(c), await loadPublicPlans(c.env)), "text/html; charset=utf-8")
 );
-app.get("/small-business-seo-audit", htmlPage(smallBusinessSeoAuditHtml));
-app.get("/rendered-vs-static-seo-audit", htmlPage(renderedVsStaticAuditHtml));
-app.get("/ai-answer-readiness", htmlPage(aiAnswerReadinessHtml));
-app.get("/shopify-seo-audit", htmlPage(shopifySeoAuditHtml));
+app.get("/small-business-seo-audit", htmlPage(pages.smallBusinessSeoAuditHtml));
+app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
+app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));
+app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
 app.get("/tools", htmlPage(toolsIndexHtml));
-app.get("/about", htmlPage(aboutHtml));
+app.get("/about", htmlPage(pages.aboutHtml));
 app.get("/status", async (c) =>
-  textResponse(statusHtml(originOf(c), await serviceStatus(c.env)), "text/html; charset=utf-8", {
+  textResponse(status.statusHtml(originOf(c), await status.serviceStatus(c.env)), "text/html; charset=utf-8", {
     "cache-control": "no-store"
   })
 );
@@ -563,8 +417,8 @@ function proofPage(c) {
   const acceptsMarkdown =
     new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
   return acceptsMarkdown
-    ? textResponse(proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
-    : textResponse(proofCaseHtml(originOf(c)), "text/html; charset=utf-8");
+    ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
+    : textResponse(pages.proofCaseHtml(originOf(c)), "text/html; charset=utf-8");
 }
 app.get("/proof", proofPage);
 app.get("/proof.md", proofPage);
@@ -572,10 +426,7 @@ app.get("/proof.md", proofPage);
 function redirectTo(target, status) {
   return (c) => {
     const { search } = new URL(c.req.url);
-    return new Response(null, {
-      status,
-      headers: secureHeaders({ Location: `${target}${search}` })
-    });
+    return new Response(null, { status, headers: secureHeaders({ Location: `${target}${search}` }) });
   };
 }
 app.get("/packages", redirectTo("/pricing", 301));
@@ -601,23 +452,19 @@ app.get("/beta/*", betaShell);
 
 app.get("/", async (c) => {
   if ((c.req.header("accept") || "").includes("text/markdown")) {
-    return textResponse(homeMarkdown(originOf(c)), "text/markdown; charset=utf-8");
+    return textResponse(pages.homeMarkdown(originOf(c)), "text/markdown; charset=utf-8");
   }
   return withSecurityHeaders(await c.env.ASSETS.fetch(c.req.raw));
 });
 
 app.notFound(async (c) => {
   const { pathname } = new URL(c.req.url);
-  if (API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    return json({ error: "Not found." }, 404);
-  }
+  if (API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return json({ error: "Not found." }, 404);
   return withSecurityHeaders(await c.env.ASSETS.fetch(c.req.raw));
 });
 
 app.onError((error, c) => {
-  if (error instanceof URIError) {
-    return json({ error: "This URL is malformed. Check the address and try again." }, 400);
-  }
+  if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
   console.error(`Unhandled error on ${c.req.method} ${new URL(c.req.url).pathname}`, error);
   return json(
     {
@@ -657,6 +504,4 @@ export default {
   fetch: (request, env, ctx) => app.fetch(request, withRetryingDb(env), ctx)
 };
 
-function withRetryingDb(env) {
-  return env?.WAITLIST_DB ? { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) } : env;
-}
+const withRetryingDb = (env) => (env?.WAITLIST_DB ? { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) } : env);

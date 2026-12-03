@@ -21,9 +21,8 @@ const lines = (value) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-function competitorsFromText(value) {
-  return lines(value.replaceAll(",", "\n")).map((entry) => (entry.includes(".") ? { url: entry } : { name: entry }));
-}
+const competitorsFromText = (value) =>
+  lines(value.replaceAll(",", "\n")).map((entry) => (entry.includes(".") ? { url: entry } : { name: entry }));
 
 export function AiVisibilityPage() {
   const query = useQuery({ queryKey: queryKeys.aiVisibility, queryFn: fetchAiVisibility });
@@ -62,23 +61,21 @@ export function AiVisibilityPage() {
   );
 }
 
-function LockedCard() {
-  return (
-    <section className="app-card" aria-labelledby="aiv-locked">
-      <div className="app-card-head">
-        <h2 id="aiv-locked">See what AI answers say about you</h2>
-      </div>
-      <p className="app-card-text">
-        Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how often
-        a competitor is named instead, and which sites they quote, with the pages to publish and the listings to win.
-        Included with the Pro and Agency Workspace plans.
-      </p>
-      <a className="app-button" href="/beta/billing">
-        See plans
-      </a>
-    </section>
-  );
-}
+const LockedCard = () => (
+  <section className="app-card" aria-labelledby="aiv-locked">
+    <div className="app-card-head">
+      <h2 id="aiv-locked">See what AI answers say about you</h2>
+    </div>
+    <p className="app-card-text">
+      Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how often a
+      competitor is named instead, and which sites they quote, with the pages to publish and the listings to win.
+      Included with the Pro and Agency Workspace plans.
+    </p>
+    <a className="app-button" href="/beta/billing">
+      See plans
+    </a>
+  </section>
+);
 
 function AddSiteCard({ full, limit }) {
   const queryClient = useQueryClient();
@@ -231,32 +228,28 @@ function SiteCard({ site, ready }) {
   );
 }
 
-function Stat({ label, value }) {
-  return (
-    <div>
-      <strong>{value}</strong>
-      <span>{label}</span>
-    </div>
-  );
-}
+const Stat = ({ label, value }) => (
+  <div>
+    <strong>{value}</strong>
+    <span>{label}</span>
+  </div>
+);
 
-function ShareOfVoice({ rows }) {
-  return (
-    <ul className="aiv-sov" aria-label="Share of voice">
-      {rows.map((row) => (
-        <li key={row.name} data-brand={row.isBrand || undefined}>
-          <span>{row.name}</span>
-          <span className="aiv-bar" aria-hidden="true">
-            <span style={{ width: `${row.share}%` }} />
-          </span>
-          <span>
-            {row.share}% · named {row.mentions}, cited {row.citations}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const ShareOfVoice = ({ rows }) => (
+  <ul className="aiv-sov" aria-label="Share of voice">
+    {rows.map((row) => (
+      <li key={row.name} data-brand={row.isBrand || undefined}>
+        <span>{row.name}</span>
+        <span className="aiv-bar" aria-hidden="true">
+          <span style={{ width: `${row.share}%` }} />
+        </span>
+        <span>
+          {row.share}% · named {row.mentions}, cited {row.citations}
+        </span>
+      </li>
+    ))}
+  </ul>
+);
 
 function Recommendations({ items }) {
   if (!items.length) return null;

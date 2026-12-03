@@ -5,9 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 
 const ENGINE_LABELS = { perplexity: "Perplexity", gemini: "Gemini", openai: "ChatGPT", anthropic: "Claude" };
 
-function dateOnly(value) {
-  return value ? value.slice(0, 10) : "";
-}
+const dateOnly = (value) => (value ? value.slice(0, 10) : "");
 
 export function FanOutPanel({ reportId }) {
   const [state, setState] = useState({ status: "loading", view: null, error: "" });

@@ -47,13 +47,7 @@ export function readOrCreateFunnelKey() {
 export function sendAccessBeacon(step, { funnelKey = "", source = "", landingPath = "", timeOnPageMs = null } = {}) {
   try {
     if (!navigator.sendBeacon && !window.fetch) return;
-    const body = JSON.stringify({
-      step,
-      funnelKey,
-      source,
-      landingPath,
-      timeOnPageMs
-    });
+    const body = JSON.stringify({ step, funnelKey, source, landingPath, timeOnPageMs });
     const blob = new Blob([body], { type: "application/json" });
     const beacon = navigator.sendBeacon ? navigator.sendBeacon("/api/access/track", blob) : false;
     if (!beacon) {

@@ -37,9 +37,7 @@ function examples(items = [], limit = EXAMPLE_LIMIT) {
   return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
 }
 
-function isNofollow(link = {}) {
-  return /\bnofollow\b/i.test(String(link.rel || ""));
-}
+const isNofollow = (link = {}) => /\bnofollow\b/i.test(String(link.rel || ""));
 
 export function homePage(pages = []) {
   return pages.find((page) => pathOf(navKey(page.rendered?.finalUrl || page.url)) === "/") || pages[0] || null;
@@ -64,7 +62,6 @@ export function clientOnlyMenuLinks(page = {}) {
   return menuLinks(page).filter((key) => !raw.has(key));
 }
 
-/** @param {{ pages?: any[], rules?: any }} input */
 export function navFindings({ pages = [], rules = null } = {}) {
   const home = homePage(pages);
   if (!home) return [];

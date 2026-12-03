@@ -14,12 +14,7 @@ export const AI_VISIBILITY_LIMITS = Object.freeze({
 
 export const AI_VISIBILITY_CADENCE_DAYS = 7;
 
-export const PROVIDER_UNIT_COST_USD = Object.freeze({
-  openai: 0.02,
-  anthropic: 0.05,
-  perplexity: 0.008,
-  gemini: 0.04
-});
+export const PROVIDER_UNIT_COST_USD = Object.freeze({ openai: 0.02, anthropic: 0.05, perplexity: 0.008, gemini: 0.04 });
 
 export const PROVIDER_LABELS = Object.freeze({
   openai: "ChatGPT",
@@ -95,9 +90,6 @@ export function citationHost(citation) {
   return normalizeHost(parseUrl(String(citation?.url || ""))?.hostname || "");
 }
 
-/** @typedef {{ name: string, host: string }} Entity */
-/** @typedef {{ name: string, aliases?: string[], host: string }} Brand */
-
 function entityNames(entity) {
   const names = [entity.name, ...(entity.aliases || [])].filter(Boolean);
   if (entity.host) names.push(entity.host);
@@ -126,12 +118,9 @@ export function analyzeAnswer(answer, site) {
     mentioned: brand.at >= 0,
     cited: brand.cited,
     position: brand.at >= 0 ? order.indexOf("brand") + 1 : null,
-    competitors: seen.slice(1).map((row) => ({
-      name: row.entity.name,
-      host: row.entity.host || "",
-      mentioned: row.at >= 0,
-      cited: row.cited
-    })),
+    competitors: seen
+      .slice(1)
+      .map((row) => ({ name: row.entity.name, host: row.entity.host || "", mentioned: row.at >= 0, cited: row.cited })),
     citedHosts
   };
 }
@@ -154,11 +143,7 @@ export function percentShares(counts) {
   return shares;
 }
 
-function rate(part, whole) {
-  return whole ? Math.round((part * 100) / whole) : 0;
-}
-
-/** @typedef {{ prompt: string, provider: string, error?: string | null, mentioned?: boolean | number, cited?: boolean | number, position?: number | null, competitors?: { name: string, host?: string, mentioned: boolean, cited: boolean }[], citedHosts?: string[] }} Sample */
+const rate = (part, whole) => (whole ? Math.round((part * 100) / whole) : 0);
 
 export function summarizeRun(samples, site) {
   const answered = samples.filter((sample) => !sample.error);
@@ -321,8 +306,8 @@ function asQuestion(query) {
   return `What are the best options for ${text}?`;
 }
 
-function titleTopics(title, brand, host) {
-  return String(title || "")
+const titleTopics = (title, brand, host) =>
+  String(title || "")
     .split(/\s[|\-–—:·•]\s|\s[|·•]\s?/)
     .map((part) => cleanText(part, 120))
     .filter((part) => {
@@ -333,14 +318,12 @@ function titleTopics(title, brand, host) {
         part
       );
     });
-}
 
-function promptKey(text) {
-  return text
+const promptKey = (text) =>
+  text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-}
 
 export function buildBuyerPrompts({
   brand,
@@ -397,14 +380,6 @@ export function buildBuyerPrompts({
   if (!out.some((prompt) => prompt.source !== "brand"))
     add(`What are the best alternatives to ${brand.name}?`, "brand");
   return out.slice(0, limit);
-}
-
-export function runPlan(promptCount, providers) {
-  const items = [];
-  for (let prompt = 0; prompt < promptCount; prompt += 1) {
-    for (const provider of providers) items.push({ prompt, provider });
-  }
-  return items;
 }
 
 export function estimateMonthlyCost({ prompts, providers, cadenceDays = AI_VISIBILITY_CADENCE_DAYS }) {

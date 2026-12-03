@@ -191,15 +191,14 @@ function Change({ value, goodWhen, unit = "" }) {
   );
 }
 
-function ProgressRowLink({ to, children }) {
-  return to ? (
+const ProgressRowLink = ({ to, children }) =>
+  to ? (
     <Link discover="none" className="progress-row" to={to}>
       {children}
     </Link>
   ) : (
     <div className="progress-row">{children}</div>
   );
-}
 
 function ProgressCard({ sites }) {
   if (!sites.length) return null;
@@ -665,74 +664,70 @@ export function SitesPage({
   );
 }
 
-function VerificationRecord({ title, note = "", fields, recommended = false }) {
-  return (
-    <div className={`verification-record${recommended ? " recommended" : ""}`}>
-      <dt>{title}</dt>
-      {note && <dd className="verification-note">{note}</dd>}
-      {fields.map(([label, value]) => (
-        <dd key={label}>
-          <span className="verification-field-label">{label}</span>
-          <code>{value}</code>
-          <CopyButton className="text-button accent-text" label={`Copy ${label.toLowerCase()}`} value={value} />
-        </dd>
-      ))}
-    </div>
-  );
-}
+const VerificationRecord = ({ title, note = "", fields, recommended = false }) => (
+  <div className={`verification-record${recommended ? " recommended" : ""}`}>
+    <dt>{title}</dt>
+    {note && <dd className="verification-note">{note}</dd>}
+    {fields.map(([label, value]) => (
+      <dd key={label}>
+        <span className="verification-field-label">{label}</span>
+        <code>{value}</code>
+        <CopyButton className="text-button accent-text" label={`Copy ${label.toLowerCase()}`} value={value} />
+      </dd>
+    ))}
+  </div>
+);
 
-function RepairAgentFeed({ items, nextAction }) {
-  return (
-    <section className="repair-agent-panel" aria-label="Fixes to work on">
-      <div className="repair-agent-heading">
-        <div>
-          <h2>{items.length ? "Fixes to work on" : "No fixes waiting"}</h2>
-          <p>
-            {items.length
-              ? "The highest-priority open fixes across your reports."
-              : "Open a report to start working through its problems."}
-          </p>
-        </div>
-        {nextAction?.href && items.length > 0 && (
-          <a className="app-card-link" href={nextAction.href}>
-            Open report
-          </a>
-        )}
+const RepairAgentFeed = ({ items, nextAction }) => (
+  <section className="repair-agent-panel" aria-label="Fixes to work on">
+    <div className="repair-agent-heading">
+      <div>
+        <h2>{items.length ? "Fixes to work on" : "No fixes waiting"}</h2>
+        <p>
+          {items.length
+            ? "The highest-priority open fixes across your reports."
+            : "Open a report to start working through its problems."}
+        </p>
       </div>
-      <div className="repair-agent-list">
-        {items.slice(0, 4).map((item) => (
-          <a
-            className={`repair-agent-card ${item.status || "open"}`}
-            href={item.reportPath || nextAction?.href || "/beta"}
-            key={item.id}
-          >
-            <div className="repair-agent-card-head">
-              <span className={`status-pill ${item.severity || "notice"}`}>{item.severity || "notice"}</span>
-              {item.status && item.status !== "open" && (
-                <span className="status-pill">{repairStatusLabel(item.status)}</span>
-              )}
-            </div>
-            <h4>{item.title || item.nextActionLabel}</h4>
-            <p>{item.nextActionId === "start-proof-repair" ? item.proof || item.acceptance : item.nextActionDetail}</p>
-            <div className="repair-agent-meta">
-              <span>{item.targetHost || "Saved report"}</span>
-              <span className="repair-agent-cta">
-                {item.nextActionLabel || "Open"}
-                <span aria-hidden="true">→</span>
-              </span>
-            </div>
-          </a>
-        ))}
-        {!items.length && (
-          <div className="repair-agent-empty">
-            <strong>Nothing to fix right now.</strong>
-            <span>New problems from your next audit will show up here.</span>
+      {nextAction?.href && items.length > 0 && (
+        <a className="app-card-link" href={nextAction.href}>
+          Open report
+        </a>
+      )}
+    </div>
+    <div className="repair-agent-list">
+      {items.slice(0, 4).map((item) => (
+        <a
+          className={`repair-agent-card ${item.status || "open"}`}
+          href={item.reportPath || nextAction?.href || "/beta"}
+          key={item.id}
+        >
+          <div className="repair-agent-card-head">
+            <span className={`status-pill ${item.severity || "notice"}`}>{item.severity || "notice"}</span>
+            {item.status && item.status !== "open" && (
+              <span className="status-pill">{repairStatusLabel(item.status)}</span>
+            )}
           </div>
-        )}
-      </div>
-    </section>
-  );
-}
+          <h4>{item.title || item.nextActionLabel}</h4>
+          <p>{item.nextActionId === "start-proof-repair" ? item.proof || item.acceptance : item.nextActionDetail}</p>
+          <div className="repair-agent-meta">
+            <span>{item.targetHost || "Saved report"}</span>
+            <span className="repair-agent-cta">
+              {item.nextActionLabel || "Open"}
+              <span aria-hidden="true">→</span>
+            </span>
+          </div>
+        </a>
+      ))}
+      {!items.length && (
+        <div className="repair-agent-empty">
+          <strong>Nothing to fix right now.</strong>
+          <span>New problems from your next audit will show up here.</span>
+        </div>
+      )}
+    </div>
+  </section>
+);
 
 function ConfirmButton({ label, confirmLabel, onConfirm, disabled }) {
   const [asking, setAsking] = useState(false);
@@ -763,15 +758,13 @@ function ConfirmButton({ label, confirmLabel, onConfirm, disabled }) {
   );
 }
 
-function SecretBox({ title, value }) {
-  return (
-    <div className="secret-box" role="status">
-      <span>{title}</span>
-      <code>{value}</code>
-      <CopyButton className="app-button-secondary" value={value} />
-    </div>
-  );
-}
+const SecretBox = ({ title, value }) => (
+  <div className="secret-box" role="status">
+    <span>{title}</span>
+    <code>{value}</code>
+    <CopyButton className="app-button-secondary" value={value} />
+  </div>
+);
 
 const API_KEY_LIMIT = 5;
 
@@ -841,9 +834,7 @@ export function DeveloperApiPanel({
     `  -d '{"url": "https://example.com/"}'`
   ].join("\n");
 
-  if (loadError && !developerData) {
-    return <LoadError message={loadError} onRetry={onRetry} />;
-  }
+  if (loadError && !developerData) return <LoadError message={loadError} onRetry={onRetry} />;
 
   return (
     <>

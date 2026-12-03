@@ -1,6 +1,12 @@
-function emptyRepairProposalSummary(status = "ready") {
-  return { status, total: 0, approved: 0, approvedExecutable: 0, dismissed: 0, executable: 0, delivered: 0 };
-}
+const emptyRepairProposalSummary = (status = "ready") => ({
+  status,
+  total: 0,
+  approved: 0,
+  approvedExecutable: 0,
+  dismissed: 0,
+  executable: 0,
+  delivered: 0
+});
 
 async function repairProposalSummariesForFixRequests(env, fixRequestIds = [], ownerEmail = "") {
   const ids = [...new Set((fixRequestIds || []).filter(Boolean))];
@@ -11,17 +17,12 @@ async function repairProposalSummariesForFixRequests(env, fixRequestIds = [], ow
     const placeholders = ids.map(() => "?").join(", ");
     const ownerClause = ownerEmail ? " AND owner_email = ?" : "";
     const rows = await env.WAITLIST_DB.prepare(
-      `SELECT
-         fix_request_id,
-         COUNT(*) AS total,
-         SUM(CASE WHEN approval_status = 'approved' THEN 1 ELSE 0 END) AS approved,
-         SUM(CASE WHEN approval_status = 'approved' AND execution_mode != 'unsupported' THEN 1 ELSE 0 END) AS approved_executable,
-         SUM(CASE WHEN approval_status = 'dismissed' THEN 1 ELSE 0 END) AS dismissed,
-         SUM(CASE WHEN execution_mode != 'unsupported' THEN 1 ELSE 0 END) AS executable,
-         SUM(CASE WHEN delivery_status = 'delivered' THEN 1 ELSE 0 END) AS delivered
-       FROM repair_proposals
-       WHERE fix_request_id IN (${placeholders})${ownerClause}
-       GROUP BY fix_request_id`
+      `SELECT fix_request_id, COUNT(*) AS total, SUM(CASE WHEN approval_status = 'approved' THEN 1 ELSE 0 END) AS
+        approved, SUM(CASE WHEN approval_status = 'approved' AND execution_mode != 'unsupported' THEN 1 ELSE 0 END) AS
+        approved_executable, SUM(CASE WHEN approval_status = 'dismissed' THEN 1 ELSE 0 END) AS dismissed, SUM(CASE
+        WHEN execution_mode != 'unsupported' THEN 1 ELSE 0 END) AS executable, SUM(CASE WHEN delivery_status =
+        'delivered' THEN 1 ELSE 0 END) AS delivered FROM repair_proposals WHERE fix_request_id IN
+        (${placeholders})${ownerClause} GROUP BY fix_request_id`
     )
       .bind(...ids, ...(ownerEmail ? [ownerEmail] : []))
       .all();

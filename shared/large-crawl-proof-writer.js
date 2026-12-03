@@ -7,12 +7,7 @@ function largeCrawlProofWriteStatus({ headers, env = {}, trustedRenderer = false
   const suppliedToken = headerValue(headers, "x-seofixkit-worker-token");
   if (configuredToken && constantTimeEqual(suppliedToken, configuredToken)) return { ok: true };
 
-  return {
-    ok: false,
-    status: 403,
-    code: "TRUSTED_RENDERER_REQUIRED",
-    error: LARGE_CRAWL_PROOF_TRUST_ERROR
-  };
+  return { ok: false, status: 403, code: "TRUSTED_RENDERER_REQUIRED", error: LARGE_CRAWL_PROOF_TRUST_ERROR };
 }
 
 function headerValue(headers, name) {

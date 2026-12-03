@@ -18,9 +18,7 @@ export function deliveryReadinessLabel(readiness = {}) {
 
 export function deliveryReadinessText(readiness = {}) {
   if (readiness.status === "delivered") return "Your delivery note and rerun report are attached.";
-  if (readiness.readyForDelivery) {
-    return "Delivery note, link, approval and rerun report are ready.";
-  }
+  if (readiness.readyForDelivery) return "Delivery note, link, approval and rerun report are ready.";
   const blockers = (readiness.blockers || [])
     .map((blocker) => CUSTOMER_DELIVERY_BLOCKER_TEXT[blocker.id] || "We’re still working on this repair pass.")
     .filter(Boolean);

@@ -18,33 +18,20 @@ async function countRows(env, table, where = "", bindings = []) {
 async function cleanupExpiredRows(env) {
   const now = new Date().toISOString();
   const expiredReports = await env.WAITLIST_DB.prepare(
-    `SELECT id, report_json FROM audit_reports
-     WHERE expires_at IS NOT NULL AND expires_at < ?
-       AND id NOT IN (
-         SELECT report_id FROM fix_requests
-         WHERE report_id IS NOT NULL AND report_id != ''
-           AND status IN ('paid', 'in_progress', 'delivered', 'refunded', 'refund_failed', 'disputed')
-         UNION
-         SELECT final_report_id FROM fix_requests
-         WHERE final_report_id IS NOT NULL AND final_report_id != ''
-           AND status IN ('paid', 'in_progress', 'delivered', 'refunded', 'refund_failed', 'disputed')
-       )
-     LIMIT 200`
+    `SELECT id, report_json FROM audit_reports WHERE expires_at IS NOT NULL AND expires_at < ? AND id NOT IN ( SELECT
+      report_id FROM fix_requests WHERE report_id IS NOT NULL AND report_id != '' AND status IN ('paid',
+      'in_progress', 'delivered', 'refunded', 'refund_failed', 'disputed') UNION SELECT final_report_id FROM
+      fix_requests WHERE final_report_id IS NOT NULL AND final_report_id != '' AND status IN ('paid', 'in_progress',
+      'delivered', 'refunded', 'refund_failed', 'disputed') ) LIMIT 200`
   )
     .bind(now)
     .all();
   await deleteReportRowsWithBlobs(env, expiredReports.results);
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(
-      `DELETE FROM audit_jobs
-       WHERE expires_at IS NOT NULL
-         AND expires_at < ?
-         AND NOT EXISTS (
-           SELECT 1
-           FROM fix_requests
-           WHERE status IN ('paid', 'in_progress', 'delivered', 'refunded', 'refund_failed', 'disputed')
-             AND (report_id = audit_jobs.report_id OR final_report_id = audit_jobs.report_id)
-         )`
+      `DELETE FROM audit_jobs WHERE expires_at IS NOT NULL AND expires_at < ? AND NOT EXISTS ( SELECT 1 FROM
+        fix_requests WHERE status IN ('paid', 'in_progress', 'delivered', 'refunded', 'refund_failed', 'disputed') AND
+        (report_id = audit_jobs.report_id OR final_report_id = audit_jobs.report_id) )`
     ).bind(now),
     env.WAITLIST_DB.prepare(
       `DELETE FROM access_tokens WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)`

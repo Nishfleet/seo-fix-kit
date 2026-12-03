@@ -12,17 +12,14 @@ import {
 } from "./validation.js";
 import { hostname as safeHostname } from "../../shared/url.js";
 
-function normalizeDnsTxt(value) {
-  return String(value || "")
+const normalizeDnsTxt = (value) =>
+  String(value || "")
     .replace(/\\"/g, '"')
     .replaceAll('" "', "")
     .replaceAll('"', "")
     .trim();
-}
 
-function normalizeDnsHost(value) {
-  return cleanReportDomain(String(value || "").replace(/\.$/, ""));
-}
+const normalizeDnsHost = (value) => cleanReportDomain(String(value || "").replace(/\.$/, ""));
 
 function cleanReportDomain(input) {
   let value = String(input || "")
@@ -71,17 +68,11 @@ function claimHostFromInput(input) {
   }
 }
 
-function normalizeEmail(input) {
-  return parsedOrEmpty(emailSchema, String(input || ""));
-}
+const normalizeEmail = (input) => parsedOrEmpty(emailSchema, String(input || ""));
 
-function cleanInviteCode(input) {
-  return parsedOrEmpty(inviteCodeSchema, String(input || ""));
-}
+const cleanInviteCode = (input) => parsedOrEmpty(inviteCodeSchema, String(input || ""));
 
-function cleanAccessToken(input) {
-  return parsedOrEmpty(accessTokenSchema, String(input || ""));
-}
+const cleanAccessToken = (input) => parsedOrEmpty(accessTokenSchema, String(input || ""));
 
 function cleanAccessMode(input) {
   const mode = String(input || "")
@@ -90,9 +81,8 @@ function cleanAccessMode(input) {
   return ["invite", "self-serve", "founder-override", "api"].includes(mode) ? mode : "invite";
 }
 
-function randomHex(length) {
-  return [...crypto.getRandomValues(new Uint8Array(length))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+const randomHex = (length) =>
+  [...crypto.getRandomValues(new Uint8Array(length))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
 function clampScheduleInterval(value) {
   const parsed = Number(value);
@@ -118,9 +108,7 @@ function cleanIsoDateText(input) {
   return value ? parsedOrEmpty(isoDateSchema, value) : "";
 }
 
-function isSafeUuid(input) {
-  return uuidSchema.safeParse(String(input || "")).success;
-}
+const isSafeUuid = (input) => uuidSchema.safeParse(String(input || "")).success;
 
 function parseJson(value, fallback) {
   try {
@@ -144,13 +132,9 @@ function dayWindow(now) {
   return { key: now.toISOString().slice(0, 10), resetAt };
 }
 
-function isoSecondsFromNow(seconds) {
-  return new Date(Date.now() + seconds * 1000).toISOString();
-}
+const isoSecondsFromNow = (seconds) => new Date(Date.now() + seconds * 1000).toISOString();
 
-function isoDaysFromNow(days) {
-  return isoSecondsFromNow(days * 24 * 60 * 60);
-}
+const isoDaysFromNow = (days) => isoSecondsFromNow(days * 24 * 60 * 60);
 
 function isoDaysFromDate(value, days) {
   const start = new Date(value);
@@ -158,15 +142,11 @@ function isoDaysFromDate(value, days) {
   return new Date(base + Number(days || 0) * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function isSafeReportId(value) {
-  return reportIdSchema.safeParse(value).success;
-}
+const isSafeReportId = (value) => reportIdSchema.safeParse(value).success;
 
 const DELETED_ACCOUNT_PREFIX = "deleted-account:";
 
-function isDeletedAccountEmail(value) {
-  return String(value || "").startsWith(DELETED_ACCOUNT_PREFIX);
-}
+const isDeletedAccountEmail = (value) => String(value || "").startsWith(DELETED_ACCOUNT_PREFIX);
 
 export {
   DELETED_ACCOUNT_PREFIX,

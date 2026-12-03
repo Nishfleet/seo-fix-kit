@@ -219,11 +219,7 @@ export function dodoProductCheckoutConfigStatus(env = {}, productId = "") {
     environment: Boolean(dodoEnvironment(env)),
     webhookSecret: Boolean(dodoWebhookSecret(env))
   };
-  return {
-    ...checks,
-    environment: dodoEnvironment(env),
-    checkoutReady: Object.values(checks).every(Boolean)
-  };
+  return { ...checks, environment: dodoEnvironment(env), checkoutReady: Object.values(checks).every(Boolean) };
 }
 
 /** @param {DodoEnv} [env]
@@ -238,13 +234,6 @@ export function hasDodoCheckoutConfig(env = {}) {
  */
 export function hasDodoMonitoringCheckoutConfig(env = {}) {
   return dodoMonitoringCheckoutConfigStatus(env).checkoutReady;
-}
-
-/** @param {DodoEnv} [env]
- * @returns {boolean}
- */
-export function hasDodoRepairSprintCheckoutConfig(env = {}) {
-  return dodoRepairSprintCheckoutConfigStatus(env).checkoutReady;
 }
 
 // upstream: https://www.standardwebhooks.com — the Standard Webhooks spec signs id.timestamp.body and allows a 5-minute replay tolerance.
@@ -436,18 +425,13 @@ function firstText(...values) {
 /** @param {...unknown} values
  * @returns {boolean}
  */
-function truthyText(...values) {
-  return /^(1|true|yes|drill)$/i.test(firstText(...values));
-}
+const truthyText = (...values) => /^(1|true|yes|drill)$/i.test(firstText(...values));
 
 /** @param {unknown} value
  * @returns {Record<string, unknown>}
  */
-function objectOrEmpty(value) {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? /** @type {Record<string, unknown>} */ (value)
-    : {};
-}
+const objectOrEmpty = (value) =>
+  value && typeof value === "object" && !Array.isArray(value) ? /** @type {Record<string, unknown>} */ (value) : {};
 
 /** @param {unknown} value
  * @returns {string}

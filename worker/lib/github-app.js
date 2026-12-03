@@ -2,9 +2,6 @@ const API = "https://api.github.com";
 const USER_AGENT = "seo-fix-kit";
 
 export class GitHubError extends Error {
-  /** @param {string} message
-   * @param {number} status
-   */
   constructor(message, status) {
     super(message);
     this.name = "GitHubError";
@@ -12,16 +9,12 @@ export class GitHubError extends Error {
   }
 }
 
-/** @param {Env} env */
 export function githubAppConfigured(env) {
   return Boolean(
     env.GITHUB_APP_SLUG && env.GITHUB_APP_CLIENT_ID && env.GITHUB_APP_CLIENT_SECRET && env.GITHUB_APP_PRIVATE_KEY
   );
 }
 
-/** @param {Env} env
- * @param {string} state
- */
 export function installUrl(env, state) {
   return `https://github.com/apps/${encodeURIComponent(env.GITHUB_APP_SLUG)}/installations/new?state=${encodeURIComponent(state)}`;
 }
@@ -39,13 +32,8 @@ function derLength(length) {
   return [0x80 | bytes.length, ...bytes];
 }
 
-function derSequence(tag, content) {
-  return Uint8Array.from([tag, ...derLength(content.length), ...content]);
-}
+const derSequence = (tag, content) => Uint8Array.from([tag, ...derLength(content.length), ...content]);
 
-/** @param {string} pem
- * @returns {Uint8Array}
- */
 function pemToPkcs8(pem) {
   const text = pem.replace(/\\n/g, "\n");
   const match = /-----BEGIN (RSA )?PRIVATE KEY-----([\s\S]+?)-----END (RSA )?PRIVATE KEY-----/.exec(text);
@@ -58,7 +46,6 @@ function pemToPkcs8(pem) {
   return derSequence(0x30, Uint8Array.from([...version, ...algorithm, ...key]));
 }
 
-/** @param {Env} env */
 async function appJwt(env) {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const key = await crypto.subtle.importKey(
@@ -77,9 +64,6 @@ async function appJwt(env) {
   return `${header}.${payload}.${base64url(new Uint8Array(signature))}`;
 }
 
-/** @param {string} path
- * @param {{ token: string, method?: string, body?: unknown, scheme?: string }} options
- */
 const GITHUB_TIMEOUT_MS = 15_000;
 
 async function api(path, { token, method = "GET", body, scheme = "Bearer" }) {
@@ -107,19 +91,12 @@ async function api(path, { token, method = "GET", body, scheme = "Bearer" }) {
   return payload;
 }
 
-/** @param {Env} env
- * @param {string} code
- */
 export async function exchangeUserCode(env, code) {
   // eslint-disable-next-line no-restricted-globals -- fixed vendor host github.com, not a user-supplied URL
   const response = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json", "user-agent": USER_AGENT },
-    body: JSON.stringify({
-      client_id: env.GITHUB_APP_CLIENT_ID,
-      client_secret: env.GITHUB_APP_CLIENT_SECRET,
-      code
-    }),
+    body: JSON.stringify({ client_id: env.GITHUB_APP_CLIENT_ID, client_secret: env.GITHUB_APP_CLIENT_SECRET, code }),
     signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS)
   });
   const payload = await response.json().catch(() => ({}));
@@ -132,9 +109,6 @@ export async function exchangeUserCode(env, code) {
   return String(payload.access_token);
 }
 
-/** @param {Env} env
- * @param {string} userToken
- */
 export async function revokeUserToken(env, userToken) {
   try {
     await api(`/applications/${encodeURIComponent(env.GITHUB_APP_CLIENT_ID)}/token`, {
@@ -150,9 +124,6 @@ export async function revokeUserToken(env, userToken) {
 
 const MAX_PAGES = 10;
 
-/** @param {string} userToken
- * @returns {Promise<{ repoId: number, fullName: string, installationId: number, accountLogin: string }[]>}
- */
 export async function pushableRepos(userToken) {
   const repos = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
@@ -182,10 +153,6 @@ export async function pushableRepos(userToken) {
   return repos;
 }
 
-/** @param {Env} env
- * @param {number} installationId
- * @param {number} repoId
- */
 export async function repoToken(env, installationId, repoId) {
   const result = await api(`/app/installations/${Number(installationId)}/access_tokens`, {
     method: "POST",
@@ -195,9 +162,6 @@ export async function repoToken(env, installationId, repoId) {
   return String(result.token);
 }
 
-/** @param {string} token
- * @param {number} repoId
- */
 export async function readRepo(token, repoId) {
   const repo = await api(`/repositories/${Number(repoId)}`, { token });
   if (repo.archived) throw new GitHubError("This repository is archived.", 409);
@@ -236,12 +200,6 @@ export async function readRepo(token, repoId) {
 
 const TEMPLATE_READS_AT_ONCE = 6;
 
-/** @param {string} token
- * @param {{ fullName: string, baseSha: string, modes: Map<string, string> }} repo
- * @param {string[]} paths
- * @param {number} maxBytes
- * @returns {Promise<Map<string, string>>}
- */
 export async function readTextFiles(token, repo, paths, maxBytes) {
   const files = new Map();
   const readable = paths.filter((path) => /^100(644|755)$/.test(repo.modes.get(path) || "100644"));
@@ -265,11 +223,6 @@ export async function readTextFiles(token, repo, paths, maxBytes) {
   return files;
 }
 
-/** @param {string} token
- * @param {{ fullName: string, base: string, baseSha: string, baseTreeSha: string }} repo
- * @param {{ files: { path: string, content: string, mode?: string }[], title: string, body: string, commitMessage: string }} plan
- * @param {string} branch
- */
 export async function openPullRequest(token, repo, plan, branch) {
   const tree = await api(`/repos/${repo.fullName}/git/trees`, {
     method: "POST",

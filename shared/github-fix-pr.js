@@ -31,9 +31,6 @@ const ROOT_FILES = {
   }
 };
 
-/** @param {Set<string>} paths every file path in the repo
- * @returns {string | null} "" for the repo root itself
- */
 export function detectWebRoot(paths) {
   const hasDir = (dir) => [...paths].some((path) => path.startsWith(`${dir}/`));
   if (hasDir("public")) return "public";
@@ -68,13 +65,12 @@ const rootFileNeeded = {
   "llms.txt": (report) => report.llmsTxt?.ok === false && report.llmsTxt.status === 404
 };
 
-function mdText(value) {
-  return String(value ?? "")
+const mdText = (value) =>
+  String(value ?? "")
     .replace(/[\r\n]+/g, " ")
     .replace(/@/g, "@​")
     .replace(/[<>]/g, "")
     .trim();
-}
 
 function reportHost(report) {
   try {
@@ -84,10 +80,6 @@ function reportHost(report) {
   }
 }
 
-/** @param {{ url?: string, origin?: string }} report
- * @param {string} reportId
- * @param {Date} now
- */
 export function fixBranchName(report, reportId, now) {
   const host =
     reportHost(report)
@@ -102,10 +94,6 @@ export function fixBranchName(report, reportId, now) {
   return `seo-fix-kit/${host}${id ? `-${id}` : ""}-${stamp}`;
 }
 
-/** @param {object} report the saved audit report
- * @param {{ paths: Iterable<string>, truncated?: boolean, packageJson?: unknown, reportUrl?: string, ops?: { pageUrl: string, key: string, value: string | null, issueIds?: string[] }[], templates?: Map<string, string>, modes?: Map<string, string> }} repo
- * @returns {{ files: { path: string, content: string, mode?: string }[], live: string[], edited: { path: string, changes: { pageUrl: string, key: string, label: string, before: string | null, after: string }[] }[], templateSkipped: { pageUrl: string, key: string, label: string, reason: string }[], keptInKit: { name: string, reason: string }[], title: string, body: string, commitMessage: string }}
- */
 export function planFixPullRequest(report, repo) {
   const paths = new Set(repo.paths);
   const kit = buildFixKitFiles(report);
@@ -170,9 +158,7 @@ export function planFixPullRequest(report, repo) {
   };
 }
 
-function mdCode(value) {
-  return mdText(value).replace(/`/g, "'");
-}
+const mdCode = (value) => mdText(value).replace(/`/g, "'");
 
 function pullRequestBody({ report, groups, live, edited, templateSkipped, keptInKit, reportUrl }) {
   const severity = { critical: "Critical", warning: "Warning", notice: "Notice" };

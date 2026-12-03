@@ -194,46 +194,32 @@ function rollbackNote(mode = "self_serve") {
   return notes[mode] || notes.self_serve;
 }
 
-function actionModeLabel(mode = "") {
-  return (
-    {
-      self_serve: "Self-serve implementation",
-      teammate: "Teammate handoff",
-      fix_pack: "Fix Pack fulfillment",
-      cms_draft: "CMS draft",
-      github_pr: "GitHub PR draft"
-    }[mode] || "Self-serve implementation"
-  );
-}
+const actionModeLabel = (mode = "") =>
+  ({
+    self_serve: "Self-serve implementation",
+    teammate: "Teammate handoff",
+    fix_pack: "Fix Pack fulfillment",
+    cms_draft: "CMS draft",
+    github_pr: "GitHub PR draft"
+  })[mode] || "Self-serve implementation";
 
-function actionTypeLabel(type = "") {
-  return (
-    {
-      draft_fix: "Draft fix",
-      metadata_copy: "Metadata copy",
-      schema_snippet: "Schema snippet",
-      fix_pack_handoff: "Fix Pack handoff",
-      cms_draft: "CMS draft",
-      github_pr_draft: "GitHub PR draft"
-    }[type] || "Draft fix"
-  );
-}
+const actionTypeLabel = (type = "") =>
+  ({
+    draft_fix: "Draft fix",
+    metadata_copy: "Metadata copy",
+    schema_snippet: "Schema snippet",
+    fix_pack_handoff: "Fix Pack handoff",
+    cms_draft: "CMS draft",
+    github_pr_draft: "GitHub PR draft"
+  })[type] || "Draft fix";
 
-function packError(error, status = 400) {
-  return { ok: false, status, error };
-}
+const packError = (error, status = 400) => ({ ok: false, status, error });
 
-function bullet(label, value) {
-  return `- ${label}: ${text(value, 1000) || "n/a"}`;
-}
+const bullet = (label, value) => `- ${label}: ${text(value, 1000) || "n/a"}`;
 
-function block(value = "", max = 4000) {
-  return sanitizeMarkdown(value, max, { multiline: true });
-}
+const block = (value = "", max = 4000) => sanitizeMarkdown(value, max, { multiline: true });
 
-function text(value = "", max = 500) {
-  return sanitizeMarkdown(value, max, { multiline: false });
-}
+const text = (value = "", max = 500) => sanitizeMarkdown(value, max, { multiline: false });
 
 function fencedBlock(value = "", max = 4000) {
   const content = block(value, max);
@@ -258,15 +244,18 @@ function sanitizeMarkdown(value = "", max = 500, options = {}) {
   return cleaned.slice(0, max);
 }
 
-function rawUnsupported(value = "") {
-  return (
-    String(value || "")
-      .trim()
-      .toLowerCase() === "unsupported"
-  );
-}
+const rawUnsupported = (value = "") =>
+  String(value || "")
+    .trim()
+    .toLowerCase() === "unsupported";
 
 export {
+  actionModeLabel,
+  actionTypeLabel,
+  block,
+  bullet,
+  fencedBlock,
+  text,
   IMPLEMENTATION_PACK_CONTENT_TYPE,
   buildRepairImplementationPack,
   implementationPackFilename,

@@ -1,9 +1,7 @@
 /** @param {string} [prefix]
  * @returns {string}
  */
-function workerLargeCrawlId(prefix = "lc") {
-  return `${prefix}_${crypto.randomUUID()}`;
-}
+const workerLargeCrawlId = (prefix = "lc") => `${prefix}_${crypto.randomUUID()}`;
 
 /** @typedef {Object} QuotaCheck
  * @property {string} bucket
@@ -22,23 +20,15 @@ async function checkQuotaSet(env, checks) {
   const counted = [];
   for (const check of checks) {
     const update = await env.WAITLIST_DB.prepare(
-      `INSERT INTO audit_usage (bucket, count, window_start, updated_at)
-       VALUES (?, 1, ?, ?)
-       ON CONFLICT(bucket) DO UPDATE SET
-        count = audit_usage.count + 1,
-        updated_at = excluded.updated_at
-       WHERE audit_usage.count < ?`
+      `INSERT INTO audit_usage (bucket, count, window_start, updated_at) VALUES (?, 1, ?, ?) ON CONFLICT(bucket) DO
+        UPDATE SET count = audit_usage.count + 1, updated_at = excluded.updated_at WHERE audit_usage.count < ?`
     )
       .bind(check.bucket, check.windowStart, updatedAt, check.limit)
       .run();
 
     if (Number(update?.meta?.changes || 0) !== 1) {
       await releaseQuotaBuckets(env, counted);
-      return {
-        ok: false,
-        error: check.error,
-        resetAt: check.resetAt.toISOString()
-      };
+      return { ok: false, error: check.error, resetAt: check.resetAt.toISOString() };
     }
     counted.push(check.bucket);
   }
@@ -145,12 +135,8 @@ function constantTimeEqual(left, right) {
  */
 function csvCell(value) {
   let text = String(value ?? "");
-  if (/^[=+\-@\t\r]/.test(text)) {
-    text = `'${text}`;
-  }
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replaceAll('"', '""')}"`;
-  }
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/[",\n\r]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
   return text;
 }
 

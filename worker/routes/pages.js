@@ -9,16 +9,13 @@ const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
 const SOCIAL_IMAGE_HEIGHT = 630;
 
-function socialImageMeta() {
-  return `
+const socialImageMeta = () => `
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="${SOCIAL_IMAGE_WIDTH}" />
     <meta property="og:image:height" content="${SOCIAL_IMAGE_HEIGHT}" />
     <meta property="og:image:alt" content="SEO Fix Kit: the SEO audit that checks its own work" />`;
-}
 
-function llmsText(origin) {
-  return `# SEO Fix Kit
+const llmsText = (origin) => `# SEO Fix Kit
 
 SEO Fix Kit is a private-beta, self-serve SEO audit and paid Fix Pack workflow.
 
@@ -128,10 +125,8 @@ Useful routes:
 - ${origin}/shopify-seo-audit
 - ${origin}/tools
 `;
-}
 
-function homeMarkdown(origin) {
-  return `# SEO Fix Kit
+const homeMarkdown = (origin) => `# SEO Fix Kit
 
 Proof-backed SEO audits, self-serve repair queue, private implementation packs, and approval-safe repair-agent workflow.
 
@@ -149,21 +144,17 @@ Public proof before payment:
 
 Start at ${origin}/.
 `;
-}
 
-function ldBlock(value) {
-  return `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
-}
+const ldBlock = (value) =>
+  `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
-function publicAssetHead(origin) {
-  return `
+const publicAssetHead = (origin) => `
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${origin}/apple-touch-icon.png" sizes="180x180" />
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
     <script>document.documentElement.classList.add("js")</script>
     <script src="/site.js" defer></script>`;
-}
 
 function siteHeader(origin, currentPath = "") {
   const current = (href) => (href === currentPath ? ' aria-current="page"' : "");
@@ -205,8 +196,7 @@ function siteHeader(origin, currentPath = "") {
     </header>`;
 }
 
-function siteCtaBand(origin) {
-  return `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
+const siteCtaBand = (origin) => `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
         <h2 id="site-cta-title">See what’s wrong with your site.</h2>
         <p>Check one page free with no account, or audit the whole site and fix what it finds.</p>
         <div class="site-cta-actions">
@@ -214,7 +204,6 @@ function siteCtaBand(origin) {
           <a class="btn btn-secondary btn-lg" href="${origin}/#get-started">Create an account</a>
         </div>
       </section>`;
-}
 
 function siteFooter(origin) {
   const link = ({ href, label }) => `<a href="${href.startsWith("/") ? origin + href : href}">${label}</a>`;
@@ -260,8 +249,7 @@ function pageSocialHead({ origin, title, description, path = "/" }) {
     <script type="application/ld+json">${jsonLd}</script>`;
 }
 
-function demoHtml(origin) {
-  return `<!doctype html>
+const demoHtml = (origin) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
@@ -364,7 +352,6 @@ ${DEMO_PROOF.repairPlan.map((item) => `          <li><strong>${escapeHtml(item.s
     ${siteFooter(origin)}
   </body>
 </html>`;
-}
 
 function methodologyHtml(origin) {
   const ext = (href, text) => `<a href="${href}" rel="nofollow noopener" target="_blank">${text}</a>`;
@@ -490,11 +477,6 @@ const PRICING_FEATURES = [
   { label: "Client sites", values: () => ({ free: "5", fix_pack: "5", proof_monitoring: "5", agency_workspace: "25" }) }
 ];
 
-/** @param {{ all?: boolean | string, values?: (teaser: boolean) => Record<string, boolean | string> }} feature
- * @param {string} planKey
- * @param {boolean} teaser
- * @returns {boolean | string}
- */
 function featureValue(feature, planKey, teaser) {
   if (feature.all !== undefined) return feature.all;
   return feature.values?.(teaser)[planKey] || false;
@@ -512,9 +494,6 @@ function earlyBirdLine(offer) {
   return `<p class="plan-early"><span class="plan-early-badge">Early bird: save ${offer.savePercent}%</span> Regular price <s>${escapeHtml(offer.regularPrice)}</s>. Offer ends ${escapeHtml(offer.endsLabel)}.</p>`;
 }
 
-/** @param {string} origin
- * @param {ReturnType<typeof publicPlans>} [pricing] from loadPublicPlans; the default lists only the free audit.
- */
 function pricingHtml(origin, pricing = publicPlans()) {
   const { teaser, plans } = pricing;
   const fixPack = plans.find((plan) => plan.key === "fix_pack");
@@ -651,8 +630,8 @@ function pricingHtml(origin, pricing = publicPlans()) {
   });
 }
 
-function smallBusinessSeoAuditHtml(origin) {
-  return publicProductPageHtml({
+const smallBusinessSeoAuditHtml = (origin) =>
+  publicProductPageHtml({
     origin,
     path: "/small-business-seo-audit",
     title: "Small Business SEO Audit",
@@ -711,10 +690,9 @@ function smallBusinessSeoAuditHtml(origin) {
       }
     ]
   });
-}
 
-function renderedVsStaticAuditHtml(origin) {
-  return publicProductPageHtml({
+const renderedVsStaticAuditHtml = (origin) =>
+  publicProductPageHtml({
     origin,
     path: "/rendered-vs-static-seo-audit",
     title: "Rendered vs Static SEO Audit",
@@ -798,10 +776,9 @@ function renderedVsStaticAuditHtml(origin) {
       }
     ]
   });
-}
 
-function aiAnswerReadinessHtml(origin) {
-  return publicProductPageHtml({
+const aiAnswerReadinessHtml = (origin) =>
+  publicProductPageHtml({
     origin,
     path: "/ai-answer-readiness",
     title: "AI Answer Readiness Check",
@@ -903,7 +880,6 @@ function aiAnswerReadinessHtml(origin) {
       }
     ]
   });
-}
 
 function shopifySeoAuditHtml(origin) {
   const s = SHOPIFY_AUDIT_SAMPLE;
@@ -1014,8 +990,8 @@ function shopifySeoAuditHtml(origin) {
   });
 }
 
-function aboutHtml(origin) {
-  return publicProductPageHtml({
+const aboutHtml = (origin) =>
+  publicProductPageHtml({
     origin,
     path: "/about",
     title: "About",
@@ -1045,7 +1021,6 @@ function aboutHtml(origin) {
         <p>Questions, feedback or a problem with a report: <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Security reports: see <a href="${origin}/.well-known/security.txt">security.txt</a>. Live service health: <a href="${origin}/status">status page</a>.</p>
       </section>`
   });
-}
 
 function publicProductPageHtml({
   origin,
@@ -1319,8 +1294,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
 </html>`;
 }
 
-function proofCaseMarkdown(origin) {
-  return `# SEO Fix Kit case study: 85 to 100 in two fixes (${PROOF_CASE.caseDate})
+const proofCaseMarkdown = (origin) => `# SEO Fix Kit case study: 85 to 100 in two fixes (${PROOF_CASE.caseDate})
 
 Our founder’s ${PROOF_CASE.siteLabel} (${PROOF_CASE.site}) went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} problems after two owner-approved changes. Published with consent, with internal details removed.
 
@@ -1361,33 +1335,14 @@ The same audit ran three times on the same host: before the repair, after the fi
 - How the audit works: ${origin}/methodology
 - Pricing: ${origin}/pricing
 `;
-}
 
-function privacyHtml(origin) {
-  return `<!doctype html>
-<html lang="en" data-theme="light">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Privacy - SEO Fix Kit</title>
-    <meta name="description" content="What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted." />
-${pageSocialHead({ origin, title: "Privacy - SEO Fix Kit", description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.", path: "/privacy" })}
-    <style>
-      body { margin: 0; min-width: 0; }
-      main { margin: 0 auto; max-width: 760px; padding: clamp(40px, 6vw, 72px) 22px 24px; min-width: 0; }
-      h1 { font-size: clamp(36px, 5.5vw, 56px); line-height: var(--leading-heading); margin: 0 0 32px; overflow-wrap: break-word; }
-      h2 { font-size: clamp(20px, 3vw, 24px); line-height: 1.25; margin: 40px 0 12px; overflow-wrap: break-word; }
-      p, li { color: var(--ink-soft); font-size: 17px; line-height: 1.65; overflow-wrap: anywhere; }
-      ul { padding-left: 22px; }
-      li + li { margin-top: 8px; }
-      @media (max-width: 760px) { main { padding-top: 32px; } }
-    </style>
-  </head>
-  <body>
-    ${siteHeader(origin)}
-    <main class="hero-light" id="main">
-      <h1>Privacy</h1>
-      <p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment for a Fix Pack, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
+const privacyHtml = (origin) =>
+  policyPageHtml({
+    origin,
+    title: "Privacy",
+    path: "/privacy",
+    description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.",
+    body: `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment for a Fix Pack, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
       <ul>
         <li>We store your email address, signup source, UTM fields, landing path, referrer, browser user agent, country code when Cloudflare provides it, signup timestamps, and short-lived access-link records.</li>
         <li>Private audits store the website URL, rendered-page audit findings, screenshots or extracted page facts when available, report owner, beta session reference, target host, and report expiry timestamp.</li>
@@ -1400,15 +1355,11 @@ ${pageSocialHead({ origin, title: "Privacy - SEO Fix Kit", description: "What SE
         <li>Deletion: delete your account yourself under Billing in your account (sign in with an email link first, even if you only joined the waitlist). It takes effect right away and removes your reports and stored report files, sites, checks, alerts, API keys, team, widget and badge data, settings, sign-in records and waitlist signup, and your email from other accounts' teams and repair boards. We keep only the payment records accounting and tax rules require (amounts, dates, payment, refund and dispute IDs), with your email, site and notes removed; Dodo Payments keeps its own records as merchant of record. If a Fix Pack is paid but not delivered, or a refund, dispute or subscription is still open, deletion waits until it settles. Deletion requests sent to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> run through the same process once we confirm the address is yours.</li>
         <li>Access: email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> (or reply to any email we send) for a copy of your data. We answer verified requests within 30 days.</li>
       </ul>
-      <p>Last updated: December 1, 2026.</p>
-    </main>
-    ${siteFooter(origin)}
-  </body>
-</html>`;
-}
+      <p>Last updated: December 1, 2026.</p>`
+  });
 
-function supportHtml(origin) {
-  return policyPageHtml({
+const supportHtml = (origin) =>
+  policyPageHtml({
     origin,
     title: "Support",
     path: "/support",
@@ -1440,10 +1391,9 @@ function supportHtml(origin) {
       <p>Last updated: December 1, 2026.</p>
     `
   });
-}
 
-function termsHtml(origin) {
-  return policyPageHtml({
+const termsHtml = (origin) =>
+  policyPageHtml({
     origin,
     title: "Terms",
     path: "/terms",
@@ -1490,10 +1440,8 @@ function termsHtml(origin) {
       <p>Last updated: June 12, 2026.</p>
     `
   });
-}
 
-function policyPageHtml({ origin, title, description, body, path = "/" }) {
-  return `<!doctype html>
+const policyPageHtml = ({ origin, title, description, body, path = "/" }) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
@@ -1521,7 +1469,6 @@ ${pageSocialHead({ origin, title: `${title} - SEO Fix Kit`, description, path })
     ${siteFooter(origin)}
   </body>
 </html>`;
-}
 
 // upstream: https://developers.cloudflare.com/workers/static-assets/routing/ — Cloudflare serves dist/404.html for unknown paths when "not_found_handling" is "404-page".
 function notFoundHtml(origin = "") {

@@ -37,21 +37,12 @@ export function repairStatusLabel(status) {
 }
 
 export function repairApprovalLabel(state) {
-  const labels = {
-    drafted: "Drafted",
-    approved: "Approved",
-    ignored: "Ignored"
-  };
+  const labels = { drafted: "Drafted", approved: "Approved", ignored: "Ignored" };
   return labels[state] || "Drafted";
 }
 
 export function repairExecutionLabel(state) {
-  const labels = {
-    not_started: "Not started",
-    recorded: "Recorded",
-    applied: "Applied",
-    blocked: "Blocked"
-  };
+  const labels = { not_started: "Not started", recorded: "Recorded", applied: "Applied", blocked: "Blocked" };
   return labels[state] || "Not started";
 }
 
@@ -112,12 +103,8 @@ export function statusLabel(status) {
 }
 
 export function auditJobDetail(job = {}) {
-  if (job.status === "completed") {
-    return `Report saved${job.completedAt ? ` ${formatDate(job.completedAt)}` : ""}.`;
-  }
-  if (job.status === "failed") {
-    return job.error || "The audit didn’t finish. Check the URL and run it again.";
-  }
+  if (job.status === "completed") return `Report saved${job.completedAt ? ` ${formatDate(job.completedAt)}` : ""}.`;
+  if (job.status === "failed") return job.error || "The audit didn’t finish. Check the URL and run it again.";
   if (job.status === "running") {
     const done = Number(job.pagesDone || 0);
     const total = Number(job.maxPages || 0);
@@ -137,11 +124,7 @@ export function auditScheduleDetail(schedule = {}) {
 }
 
 export function teamRoleLabel(role) {
-  const labels = {
-    admin: "Admin",
-    editor: "Editor",
-    viewer: "Viewer"
-  };
+  const labels = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
   return labels[role] || "Editor";
 }
 
