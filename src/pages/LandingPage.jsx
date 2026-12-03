@@ -15,7 +15,7 @@ const STEPS = [
   {
     icon: "search",
     title: "Find",
-    text: "Each page loads in a real browser, the way Google renders it. Problems that disappear once JavaScript runs are dropped."
+    text: "Pages load in a real browser, the way Google renders them: every page JavaScript builds and a sample of each template. Problems that disappear once JavaScript runs are dropped."
   },
   {
     icon: "wrench",
@@ -97,7 +97,7 @@ export function WaitlistPage() {
               Can Google and AI answers read your site?
             </h1>
             <p className="hero-lede enter" style={{ "--enter-delay": "100ms" }}>
-              We load every page in a real browser, check what Google and the AI crawlers behind ChatGPT, Claude and
+              We load your pages in a real browser, check what Google and the AI crawlers behind ChatGPT, Claude and
               Perplexity can read, prove each problem with evidence, and give you the fix. Then we rerun the audit to
               confirm it worked.
             </p>
@@ -134,7 +134,7 @@ export function WaitlistPage() {
           </div>
           <div>
             <strong>Chromium</strong>
-            <span>renders every page</span>
+            <span>renders every page template</span>
           </div>
           <div>
             <strong>$0</strong>
@@ -315,7 +315,7 @@ const TOUR = [
   {
     key: "pages",
     label: "Pages",
-    title: "Each page, checked in a real browser.",
+    title: "Each page checked, each template in a real browser.",
     text: "Score, headings, word count, links and load time for each page the audit opened.",
     src: "/tour/pages.webp",
     alt: "SEO Fix Kit pages table: a score and checks for each page of the site"

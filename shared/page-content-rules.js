@@ -383,7 +383,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       severity: "notice",
       title: `Long page has too few section headings on ${label}`,
       why: "Search engines and AI tools split long pages into sections at each H2. With few sections, each one covers too much to be quoted as an answer.",
-      evidence: `${wordCount} rendered words under ${h2Count} H2 ${h2Count === 1 ? "heading" : "headings"}.`,
+      evidence: `${wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} words under ${h2Count} H2 ${h2Count === 1 ? "heading" : "headings"}.`,
       fix: "Break the page into at least 5 H2 sections, each answering one question, with the answer in its first sentence.",
       source: DOCS.headings,
       confidence: "needs-review",

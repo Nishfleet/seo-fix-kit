@@ -50,6 +50,7 @@ import {
   structuredDataProblems
 } from "./site-audit-rules.js";
 import { navFindings } from "./nav-rules.js";
+import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -78,6 +79,8 @@ const RESOURCE_LIMITS = {
 };
 const RENDER_TABS = 16;
 const MAX_RENDER_TABS = 8;
+const CRAWLER_AGENT = "SEOFixKit";
+const MAX_CRAWL_DELAY_MS = 10_000;
 const DNS_CACHE_TTL_MS = 10_000;
 const NETWORK_IDLE_WAIT_MS = 10_000;
 const NETWORK_BUSY_REQUESTS = 2;
@@ -107,6 +110,7 @@ export function createAuditEngine({
   appOrigin = "",
   allowLocalAudits = false,
   privateAddressResolver = null,
+  renderEveryPageUpTo = 0,
   clock = SYSTEM_CLOCK
 } = {}) {
   if (typeof launchBrowser !== "function") {
@@ -168,11 +172,23 @@ export function createAuditEngine({
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
-    const checkUrl = memoized(fetchResourceResult);
+    const crawlPolicy = createCrawlPolicy(robotsPending);
+    const robotsSkipped = new Set(resume?.robotsSkipped || []);
+    const checkUrl = memoized(async (url) => {
+      if (safeOrigin(url) === origin) {
+        await crawlPolicy.ready;
+        if (!crawlPolicy.allows(url)) return null;
+        await crawlPolicy.polite();
+      }
+      return fetchResourceResult(url);
+    });
     const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, {
       resume,
       stopAt,
-      checkUrl
+      checkUrl,
+      crawlPolicy,
+      robotsSkipped,
+      renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
     const startInventory = () =>
       Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
@@ -271,6 +287,7 @@ export function createAuditEngine({
       score,
       summary,
       crawlDepth: crawlDepthSummary(maxPages),
+      renderCoverage: renderCoverage(pages),
       warnings: [],
       docs: DOCS,
       performance,
@@ -290,6 +307,13 @@ export function createAuditEngine({
       repairBrief: "",
       fixPack
     };
+    if (robotsSkipped.size) {
+      report.warnings.push({
+        title: "robots.txt kept some pages out of this audit",
+        body: `${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page is" : "pages are"} disallowed for our crawler by robots.txt, so ${robotsSkipped.size === 1 ? "it was" : "they were"} not audited.`,
+        detail: `To include them, add "User-agent: ${CRAWLER_AGENT}" followed by "Allow: /" to robots.txt.`
+      });
+    }
     const customExtraction = buildCustomExtraction(extractionRules, pages);
     if (customExtraction) report.customExtraction = customExtraction;
     for (const page of pages) delete page.extraction;
@@ -467,7 +491,7 @@ export function createAuditEngine({
     tabs,
     extractionRules = [],
     onProgress = null,
-    { resume = null, stopAt = 0, checkUrl } = {}
+    { resume = null, stopAt = 0, checkUrl, crawlPolicy, robotsSkipped = new Set(), renderAll = false } = {}
   ) {
     let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
@@ -495,18 +519,27 @@ export function createAuditEngine({
     const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
     let head = Number(resume?.head || 0);
     const pagesAtStart = pages.length;
+    const startKey = crawlKey(startUrl);
+    const renderPlan = createRenderPlan({
+      renderAll: renderAll || extractionRules.length > 0,
+      startKey,
+      state: resume?.renderPlan
+    });
+    const { polite, allows: allowedByRobots, known: robotsKnown, ready: robotsReady } = crawlPolicy;
 
     const load = (url) => {
       inFlight += 1;
+      const key = crawlKey(url);
       const pending = inspectPage(url, tabs, extractionRules, {
         wanted: () => !finished,
+        renderPlan,
+        polite: key === startKey ? null : polite,
         onLinks: (links, finalUrl) => {
           if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
           linkLists.push(links);
           loadAhead();
         }
       });
-      const key = crawlKey(url);
       loading.set(key, { url, pending });
       if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
       pending
@@ -532,6 +565,7 @@ export function createAuditEngine({
           if (inFlight >= lookahead || visited.size + queue.length - head + speculative.size >= maxPages) return;
           const href = withoutHash(link.href);
           if (!href.startsWith(pages.length ? crawlOrigin : startOrigin) || !isLikelyHtmlUrl(href)) continue;
+          if (!robotsKnown() || !allowedByRobots(href)) continue;
           const key = crawlKey(href);
           if (visited.has(key) || loading.has(key)) continue;
           speculative.add(key);
@@ -552,7 +586,9 @@ export function createAuditEngine({
               head,
               visited: [...visited],
               crawlOrigin,
-              validationBudget: Math.max(0, resourceValidationBudget)
+              validationBudget: Math.max(0, resourceValidationBudget),
+              renderPlan: renderPlan.snapshot(),
+              robotsSkipped: [...robotsSkipped]
             }
           };
         }
@@ -586,10 +622,15 @@ export function createAuditEngine({
           crawlOrigin = new URL(page.rendered.finalUrl).origin;
         }
 
+        if (!robotsKnown()) await robotsReady;
         for (const link of page.rendered.internalLinks) {
           const href = withoutHash(link.href);
           const hrefKey = crawlKey(href);
           if (!href.startsWith(crawlOrigin)) continue;
+          if (!allowedByRobots(href)) {
+            robotsSkipped.add(hrefKey);
+            continue;
+          }
           if (
             isLikelyHtmlUrl(href) &&
             !visited.has(hrefKey) &&
@@ -611,23 +652,44 @@ export function createAuditEngine({
     return { pages, validated: Promise.all(validations), checkpoint: null };
   }
 
-  async function inspectPage(url, tabs, extractionRules = [], { wanted = () => true, onLinks = null } = {}) {
+  async function inspectPage(
+    url,
+    tabs,
+    extractionRules = [],
+    { wanted = () => true, onLinks = null, renderPlan = null, polite = null } = {}
+  ) {
     const renderAt = (target) =>
       tabs.run(async (browser) => {
         if (!wanted()) throw new Error("The crawl no longer needs this page.");
+        await polite?.();
         if (freshDnsGuard && (await freshDnsGuard(new URL(target).hostname))) return null;
         return extractRenderedFacts(browser, target, { urlGuard, privateDnsGuard, clock, extractionRules });
       });
-    const early = urlGuard(url).ok && isLikelyHtmlUrl(url) ? renderAt(url) : null;
+    const key = crawlKey(url);
+    const early =
+      urlGuard(url).ok && isLikelyHtmlUrl(url) && (!renderPlan || renderPlan.early(url, key)) ? renderAt(url) : null;
     early?.catch(() => {});
+    await polite?.();
     const staticFetch = await fetchText(url);
     const isHtml = isHtmlResponse(staticFetch, url);
     const finalUrl = staticFetch.url || url;
     const finalUrlCheck = urlGuard(finalUrl);
     const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
     if (isHtml) onLinks?.(staticFacts.internalLinks || [], finalUrl);
-    const renderPending = isHtml && finalUrlCheck.ok ? (finalUrl === url && early) || renderAt(finalUrl) : null;
-    const renderedFacts = renderPending ? await renderPending : null;
+    const decision =
+      isHtml && finalUrlCheck.ok && renderPlan
+        ? await renderPlan.decide({ key, finalUrl, html: staticFetch.body, staticFacts })
+        : { render: true };
+    const renderPending =
+      isHtml && finalUrlCheck.ok && decision.render ? (finalUrl === url && early) || renderAt(finalUrl) : null;
+    let renderedFacts = null;
+    try {
+      renderedFacts = renderPending ? await renderPending : null;
+    } finally {
+      decision.settle?.(
+        renderedFacts ? (changedByJavaScript(staticFacts, renderedFacts) ? "changed" : "same") : "failed"
+      );
+    }
     const renderPrivateDnsBlocked = Boolean(renderPending) && !renderedFacts;
     const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
     const rendered = renderedFacts || staticFacts;
@@ -644,6 +706,9 @@ export function createAuditEngine({
       finalUrl,
       ...(extraction ? { extraction } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
+      renderMode: renderedFacts ? "rendered" : "raw",
+      ...(decision.reason ? { renderReason: decision.reason } : {}),
+      ...(decision.template && !decision.render ? { renderTemplate: decision.template } : {}),
       renderSkippedReason:
         isHtml && !safeToRender
           ? renderPrivateDnsBlocked
@@ -886,7 +951,10 @@ export function createAuditEngine({
     const canonicalKind =
       canonicalOrigin && pageOrigin && isSameSiteOrigin(canonicalOrigin, pageOrigin) ? "internal" : "canonical";
 
-    const checkResource = async (resource) => withResult(resource, await checkUrl(resource.url));
+    const checkResource = async (resource) => {
+      const result = await checkUrl(resource.url);
+      return result ? withResult(resource, result) : null;
+    };
     const [linkChecks, imageChecks, canonicalCheck] = await Promise.all([
       Promise.all(links.map(checkResource)),
       Promise.all(images.map(checkResource)),
@@ -896,8 +964,8 @@ export function createAuditEngine({
     ]);
 
     return {
-      links: linkChecks,
-      images: imageChecks,
+      links: linkChecks.filter(Boolean),
+      images: imageChecks.filter(Boolean),
       canonical: canonicalCheck
     };
   }
@@ -931,10 +999,9 @@ export function createAuditEngine({
     const checkCandidate = async (page, candidate) => {
       if (!candidate.url || seen.has(candidate.url)) return null;
       seen.add(candidate.url);
-      const checked = withResult(
-        { url: candidate.url, label: candidate.key, kind: "image" },
-        await fetchOnce(candidate.url)
-      );
+      const fetched = await fetchOnce(candidate.url);
+      if (!fetched) return null;
+      const checked = withResult({ url: candidate.url, label: candidate.key, kind: "image" }, fetched);
       const contentType = checked.contentType.toLowerCase();
       const isImage =
         contentType.includes("image/") ||
@@ -1140,6 +1207,30 @@ function createTabPool(browser, size) {
         if (next) next();
         else active -= 1;
       }
+    }
+  };
+}
+
+function createCrawlPolicy(robotsPending) {
+  let rules = null;
+  let known = false;
+  let nextRequestAt = 0;
+  const ready = Promise.resolve(robotsPending)
+    .then((robots) => (rules = robotsRules(robots)))
+    .catch(() => {})
+    .finally(() => (known = true));
+  return {
+    ready,
+    known: () => known,
+    allows: (href) => !rules || rules.isAllowed(href, CRAWLER_AGENT) !== false,
+    async polite() {
+      if (!known) await ready;
+      const delayMs = Math.min(Number(rules?.getCrawlDelay?.(CRAWLER_AGENT)) * 1000 || 0, MAX_CRAWL_DELAY_MS);
+      if (!(delayMs > 0)) return;
+      const now = Date.now();
+      const wait = Math.max(0, nextRequestAt - now);
+      nextRequestAt = Math.max(now, nextRequestAt) + delayMs;
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
     }
   };
 }
@@ -2336,7 +2427,7 @@ function buildFindings({
         severity: "warning",
         title: `Thin rendered content on ${label}`,
         why: "The page has very little text. That is a rule of thumb, not a ranking rule, but short pages often don't answer what the searcher wanted.",
-        evidence: `${rendered.wordCount} rendered words found.`,
+        evidence: `${rendered.wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} words found.`,
         fix: "Add the details a buyer needs: what it is, who it's for, price or process, and what to do next.",
         confidence: "needs-review"
       });
@@ -2668,6 +2759,15 @@ function mergeRepairPlans(basePlan = [], extraItems = []) {
   }));
 }
 
+function renderCoverageBriefLines(pages = []) {
+  const coverage = renderCoverage(pages);
+  if (!coverage.raw) return [];
+  const templates = coverage.rawTemplates.map((item) => `${item.template} (${item.pages})`).join(", ");
+  return [
+    `Browser-rendered pages: ${coverage.rendered}; checked from raw HTML only: ${coverage.raw}, because their template's rendered samples showed no JavaScript changes: ${templates}`
+  ];
+}
+
 function buildRepairBrief({
   startUrl,
   score,
@@ -2696,6 +2796,7 @@ function buildRepairBrief({
     "",
     `Site: ${startUrl}`,
     `Scanned pages: ${summary.pagesScanned}`,
+    ...renderCoverageBriefLines(pages),
     `Score: ${score}/100`,
     `Issues: ${summary.critical} critical, ${summary.warnings} warnings, ${summary.notices} notices`,
     `False positives avoided: ${summary.guardedFalsePositives}`,
@@ -3519,8 +3620,10 @@ function buildPageSummaries(pages, findings, startUrl) {
       internalLinks: facts.internalLinks?.length || 0,
       brokenLinks: page.linkChecks.filter(isBrokenResource).length,
       brokenImages: page.imageChecks.filter(isBrokenResource).length,
+      rendered: page.renderMode !== "raw",
       loadDurationMs: facts.loadDurationMs || 0,
-      loadSettled: facts.loadSettled === true,
+      loadSettled: page.renderMode === "raw" ? null : facts.loadSettled === true,
+      responseTimeMs: page.responseTimeMs || null,
       schemaTypes: facts.schemaTypes || [],
       staticWordCount: staticFacts.wordCount || 0,
       staticH1: staticFacts.h1s?.[0] || "",
