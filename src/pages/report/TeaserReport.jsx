@@ -9,9 +9,7 @@ import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
-function plural(count, one, many = `${one}s`) {
-  return `${formatCount(count)} ${count === 1 ? one : many}`;
-}
+const plural = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 export function TeaserReport({ report }) {
   const locked = report.locked || { total: 0, critical: 0, warning: 0, notice: 0, pages: 0, areas: [], locked: [] };

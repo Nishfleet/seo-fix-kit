@@ -71,15 +71,7 @@ export function repairDeliveryReadiness(fixRequest = {}, proposalSummary = {}) {
     hasFinalRerunReport
   };
 
-  if (delivered) {
-    return {
-      status: "delivered",
-      readyForStart: true,
-      readyForDelivery: true,
-      blockers: [],
-      checks
-    };
-  }
+  if (delivered) return { status: "delivered", readyForStart: true, readyForDelivery: true, blockers: [], checks };
 
   if (!paymentConfirmed) {
     blockers.push(readinessBlocker("payment_unconfirmed", "Payment has not been confirmed by Dodo."));
@@ -98,12 +90,8 @@ export function repairDeliveryReadiness(fixRequest = {}, proposalSummary = {}) {
   if (!hasCustomerNote) {
     blockers.push(readinessBlocker("customer_note_missing", "Add a customer-facing delivery note."));
   }
-  if (!hasDeliveryLink) {
-    blockers.push(readinessBlocker("delivery_link_missing", "Add a delivery link."));
-  }
-  if (!hasFinalRerunReport) {
-    blockers.push(readinessBlocker("final_rerun_missing", "Attach a final rerun report."));
-  }
+  if (!hasDeliveryLink) blockers.push(readinessBlocker("delivery_link_missing", "Add a delivery link."));
+  if (!hasFinalRerunReport) blockers.push(readinessBlocker("final_rerun_missing", "Attach a final rerun report."));
 
   return {
     status: blockers.length ? "blocked" : "ready",
@@ -114,9 +102,7 @@ export function repairDeliveryReadiness(fixRequest = {}, proposalSummary = {}) {
   };
 }
 
-function readinessBlocker(id, label) {
-  return { id, label };
-}
+const readinessBlocker = (id, label) => ({ id, label });
 
 export function isEmailConfigured(env) {
   const emailBindingReady = typeof env?.EMAIL?.send === "function";

@@ -41,25 +41,15 @@ async function apiWebhookSignature(env, webhookId, timestamp, body) {
 
 async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options = {}) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM api_webhooks
-     WHERE owner_email = ?
-       AND status = 'active'
-       AND revoked_at IS NULL
-     ORDER BY created_at ASC
-     LIMIT 20`
+    `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL ORDER BY created_at
+      ASC LIMIT 20`
   )
     .bind(ownerEmail)
     .all();
   const webhooks = rows.results.filter((row) => parseJson(row.events_json, []).includes(eventType));
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
-    const payload = {
-      id: crypto.randomUUID(),
-      event: eventType,
-      created_at: now,
-      data
-    };
+    const payload = { id: crypto.randomUUID(), event: eventType, created_at: now, data };
     const body = JSON.stringify(payload);
     const eventId = payload.id;
     const storedBody =
@@ -67,9 +57,8 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
         ? JSON.stringify({ id: payload.id, event: eventType, created_at: now, truncated: true, bytes: body.length })
         : body;
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO api_webhook_events
-        (id, webhook_id, owner_email, event_type, audit_job_id, report_id, status, http_status, error, payload_json, created_at, delivered_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO api_webhook_events (id, webhook_id, owner_email, event_type, audit_job_id, report_id, status,
+        http_status, error, payload_json, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         eventId,
@@ -110,14 +99,11 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
       const deliveredAt = new Date().toISOString();
       await env.WAITLIST_DB.batch([
         env.WAITLIST_DB.prepare(
-          `UPDATE api_webhook_events
-           SET status = ?, http_status = ?, error = ?, delivered_at = ?
-           WHERE id = ?`
+          `UPDATE api_webhook_events SET status = ?, http_status = ?, error = ?, delivered_at = ? WHERE id = ?`
         ).bind(delivery.status, delivery.httpStatus || null, delivery.error || null, deliveredAt, eventId),
         env.WAITLIST_DB.prepare(
-          `UPDATE api_webhooks
-           SET last_delivery_at = ?, last_delivery_status = ?, last_error = ?, updated_at = ?
-           WHERE id = ?`
+          `UPDATE api_webhooks SET last_delivery_at = ?, last_delivery_status = ?, last_error = ?, updated_at = ? WHERE
+            id = ?`
         ).bind(deliveredAt, delivery.status, delivery.error || null, deliveredAt, webhook.id)
       ]);
     } catch (error) {
@@ -125,14 +111,11 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
       const message = cleanText(error?.message || "Webhook delivery failed.", 500);
       await env.WAITLIST_DB.batch([
         env.WAITLIST_DB.prepare(
-          `UPDATE api_webhook_events
-           SET status = 'failed', error = ?, delivered_at = ?
-           WHERE id = ?`
+          `UPDATE api_webhook_events SET status = 'failed', error = ?, delivered_at = ? WHERE id = ?`
         ).bind(message, deliveredAt, eventId),
         env.WAITLIST_DB.prepare(
-          `UPDATE api_webhooks
-           SET last_delivery_at = ?, last_delivery_status = 'failed', last_error = ?, updated_at = ?
-           WHERE id = ?`
+          `UPDATE api_webhooks SET last_delivery_at = ?, last_delivery_status = 'failed', last_error = ?, updated_at =
+            ? WHERE id = ?`
         ).bind(deliveredAt, message, deliveredAt, webhook.id)
       ]);
     }
@@ -190,7 +173,10 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
       lastStatus = response.status;
       if (response.ok) return { status: "delivered", httpStatus: response.status, error: "" };
       lastError = `HTTP ${response.status}`;
-      if (!shouldRetryWebhookResponse(response.status) || attempt === maxAttempts) {
+      if (
+        !(response.status === 408 || response.status === 429 || (response.status >= 500 && response.status <= 599)) ||
+        attempt === maxAttempts
+      ) {
         return { status: "failed", httpStatus: response.status, error: lastError };
       }
     } catch (error) {
@@ -219,13 +205,7 @@ async function fetchWithTimeout(fetcher, url, options, timeoutMs) {
   }
 }
 
-function shouldRetryWebhookResponse(status) {
-  return status === 408 || status === 429 || (status >= 500 && status <= 599);
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function publicWebhookUrlStatus(value) {
   let parsed;

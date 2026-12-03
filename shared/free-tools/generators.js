@@ -126,13 +126,10 @@ export function lines(value) {
     .filter((line) => line && !line.startsWith("#"));
 }
 
-function escapeAttr(value) {
-  return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
+const escapeAttr = (value) =>
+  String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function escapeXml(value) {
-  return escapeAttr(value).replace(/'/g, "&apos;");
-}
+const escapeXml = (value) => escapeAttr(value).replace(/'/g, "&apos;");
 
 export function isAbsoluteUrl(value) {
   try {
@@ -143,9 +140,13 @@ export function isAbsoluteUrl(value) {
   }
 }
 
-function result({ code = "", language = "text", filename = "", notes = [], preview = null }) {
-  return { code, language, filename, notes, preview };
-}
+const result = ({ code = "", language = "text", filename = "", notes = [], preview = null }) => ({
+  code,
+  language,
+  filename,
+  notes,
+  preview
+});
 
 const warn = (text) => ({ level: "warn", text });
 const error = (text) => ({ level: "error", text });
@@ -340,16 +341,14 @@ function compact(object) {
   return out;
 }
 
-function postalAddress(values) {
-  return {
-    "@type": "PostalAddress",
-    streetAddress: clean(values.street),
-    addressLocality: clean(values.city),
-    addressRegion: clean(values.region),
-    postalCode: clean(values.postalCode),
-    addressCountry: clean(values.country)
-  };
-}
+const postalAddress = (values) => ({
+  "@type": "PostalAddress",
+  streetAddress: clean(values.street),
+  addressLocality: clean(values.city),
+  addressRegion: clean(values.region),
+  postalCode: clean(values.postalCode),
+  addressCountry: clean(values.country)
+});
 
 export function schemaMarkup(values) {
   const type = clean(values.schemaType) || "Organization";

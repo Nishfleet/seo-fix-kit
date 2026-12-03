@@ -3,9 +3,7 @@ import { FIELD_KEYS, stripTags } from "./ops.js";
 export const WORDPRESS_APP_ID = "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42";
 export const WORDPRESS_PLUGIN_NAMESPACE = "seofixkit/v1";
 
-function authHeader(credentials = {}) {
-  return `Basic ${btoa(`${credentials.userLogin}:${credentials.appPassword}`)}`;
-}
+const authHeader = (credentials = {}) => `Basic ${btoa(`${credentials.userLogin}:${credentials.appPassword}`)}`;
 
 function endpoint(restRoot, route, query = {}) {
   const root = String(restRoot || "");
@@ -98,9 +96,7 @@ export function createWordPressAdapter({ request }) {
   };
 }
 
-function emptyToNull(value) {
-  return value === undefined || value === null || value === "" ? null : String(value);
-}
+const emptyToNull = (value) => (value === undefined || value === null || value === "" ? null : String(value));
 
 export async function wordpressSiteInfo(request, restRoot) {
   const response = await request(restRoot, { headers: { accept: "application/json" } });

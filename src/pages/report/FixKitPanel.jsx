@@ -7,9 +7,7 @@ const GitHubPullRequest = lazy(() =>
   import("./GitHubPullRequest.jsx").then((module) => ({ default: module.GitHubPullRequest }))
 );
 
-function plural(count, one, many) {
-  return `${count} ${count === 1 ? one : many}`;
-}
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 function fixKitItems(manifest = {}) {
   const files = manifest.files || [];
@@ -29,13 +27,8 @@ function fixKitItems(manifest = {}) {
   return items;
 }
 
-function useFixKit(reportId) {
-  return useQuery({
-    queryKey: queryKeys.fixKit(reportId),
-    queryFn: () => loadFixKit(reportId),
-    enabled: Boolean(reportId)
-  });
-}
+const useFixKit = (reportId) =>
+  useQuery({ queryKey: queryKeys.fixKit(reportId), queryFn: () => loadFixKit(reportId), enabled: Boolean(reportId) });
 
 export function FixKitIncludes({ reportId }) {
   const { data } = useFixKit(reportId);

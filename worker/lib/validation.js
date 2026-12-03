@@ -4,33 +4,26 @@ import { cleanText } from "../../shared/text.js";
 /** @param {number} maxLength
  * @returns {import("zod").ZodType<string>}
  */
-function text(maxLength) {
-  return z
+const text = (maxLength) =>
+  z
     .union([z.string(), z.number()])
     .nullish()
     .transform((value) => cleanText(value ?? "", maxLength));
-}
 
-function number() {
-  return z.preprocess(
-    (value) => (value === "" || value === null ? undefined : value),
-    z.coerce.number().finite().optional()
-  );
-}
+const number = () =>
+  z.preprocess((value) => (value === "" || value === null ? undefined : value), z.coerce.number().finite().optional());
 
-function flag() {
-  return z.preprocess(
+const flag = () =>
+  z.preprocess(
     (value) => (value === "true" ? true : value === "false" ? false : value),
     z.boolean().nullish().transform(Boolean)
   );
-}
 
-function record() {
-  return z
+const record = () =>
+  z
     .record(z.string(), z.unknown())
     .nullish()
     .transform((value) => value || {});
-}
 
 const EMAIL_MAX_LENGTH = 254;
 
@@ -43,21 +36,19 @@ const emailSchema = z
   .max(EMAIL_MAX_LENGTH)
   .pipe(z.email({ pattern: EMAIL_PATTERN }));
 
-function email(message = "Enter a valid email address.") {
-  return z
+const email = (message = "Enter a valid email address.") =>
+  z
     .string({ error: message })
     .trim()
     .toLowerCase()
     .max(EMAIL_MAX_LENGTH, { error: message })
     .pipe(z.email({ pattern: EMAIL_PATTERN, error: message }));
-}
 
-function optionalEmail() {
-  return z
+const optionalEmail = () =>
+  z
     .unknown()
     .optional()
     .transform((value) => parsedOrEmpty(emailSchema, String(value || "")));
-}
 
 const inviteCodeSchema = z
   .string()
@@ -143,12 +134,7 @@ async function parseJsonBody(request, schema) {
   const result = schema.safeParse(value, { error: describeIssue });
   if (result.success) return { data: result.data };
   const [issue] = result.error.issues;
-  return {
-    error: {
-      error: issue.message,
-      ...(issue.path?.length ? { field: issue.path.join(".") } : {})
-    }
-  };
+  return { error: { error: issue.message, ...(issue.path?.length ? { field: issue.path.join(".") } : {}) } };
 }
 
 export {

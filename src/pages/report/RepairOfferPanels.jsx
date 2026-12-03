@@ -256,11 +256,7 @@ export function FixQuotePanel({ report, hasPriorityFixes }) {
   };
   const selectedRepair = fixPackRepairTarget(report, repairQueue.items);
   const selectedRepairIsLive = selectedRepair?.source === "repair_queue";
-  const checkoutDisabled = fixPackCheckoutDisabled({
-    hasPriorityFixes,
-    pricingStatus: pricing.status,
-    status
-  });
+  const checkoutDisabled = fixPackCheckoutDisabled({ hasPriorityFixes, pricingStatus: pricing.status, status });
   const priceLabel =
     pricing.status === "available"
       ? pricing.displayPrice
@@ -321,9 +317,7 @@ export function FixQuotePanel({ report, hasPriorityFixes }) {
                 const outcome = fixPackCheckoutOutcome(result);
                 setStatus(outcome.status);
                 setMessage(outcome.message);
-                if (outcome.checkoutUrl) {
-                  window.location.assign(outcome.checkoutUrl);
-                }
+                if (outcome.checkoutUrl) window.location.assign(outcome.checkoutUrl);
               } catch (error) {
                 const outcome = fixPackCheckoutErrorOutcome(error);
                 setStatus(outcome.status);

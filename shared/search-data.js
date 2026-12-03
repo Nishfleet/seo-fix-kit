@@ -6,7 +6,6 @@ export const SEARCH_DATA_PAGE_LIMIT = 200;
 const DAY_MS = 86_400_000;
 const SEVERITY_ORDER = ["critical", "warning", "notice"];
 
-/** @param {unknown} value */
 export function hostKey(value) {
   return String(value || "")
     .trim()
@@ -15,7 +14,6 @@ export function hostKey(value) {
     .replace(/^www\./, "");
 }
 
-/** @param {unknown} value */
 function hostOf(value) {
   try {
     return new URL(String(value || "")).hostname;
@@ -24,9 +22,6 @@ function hostOf(value) {
   }
 }
 
-/** @param {unknown} url
- * @returns {string}
- */
 export function pageKey(url) {
   try {
     const parsed = new URL(String(url || ""));
@@ -38,16 +33,11 @@ export function pageKey(url) {
   }
 }
 
-/** @param {Date|number|string} now */
 function dayString(now, offsetDays) {
   const date = new Date(new Date(now).getTime() - offsetDays * DAY_MS);
   return date.toISOString().slice(0, 10);
 }
 
-/** @param {Date|number|string} [now]
- * @param {number} [days]
- * @param {number} [lagDays]
- */
 export function searchDataDateRanges(
   now = Date.now(),
   days = SEARCH_DATA_WINDOW_DAYS,
@@ -59,10 +49,6 @@ export function searchDataDateRanges(
   };
 }
 
-/** @param {{ siteUrl?: string, permissionLevel?: string }[]} sites
- * @param {string} host
- * @returns {string}
- */
 export function pickSearchConsoleSite(sites = [], host = "") {
   const wanted = hostKey(host);
   const exact = String(host || "")
@@ -93,9 +79,6 @@ export function pickSearchConsoleSite(sites = [], host = "") {
   return best.siteUrl;
 }
 
-/** @param {{ property?: string, displayName?: string, hosts?: string[] }[]} properties
- * @param {string} host
- */
 export function pickAnalyticsProperty(properties = [], host = "") {
   const wanted = hostKey(host);
   if (!wanted) return null;
@@ -106,17 +89,11 @@ export function pickAnalyticsProperty(properties = [], host = "") {
   return null;
 }
 
-/** @param {unknown} value */
 function metric(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
-/** @param {{ keys?: unknown[], clicks?: unknown, impressions?: unknown, ctr?: unknown, position?: unknown }[]} current
- * @param {typeof current} previous
- * @param {string} host
- * @param {number} [limit]
- */
 export function keywordRowsFromSearchConsole(
   current = [],
   previous = [],
@@ -149,21 +126,8 @@ export function keywordRowsFromSearchConsole(
   return rows.sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, Math.max(0, limit));
 }
 
-/** @param {{
- *   host: string,
- *   ranges?: ReturnType<typeof searchDataDateRanges>,
- *   searchConsoleSite?: string,
- *   analyticsProperty?: { property?: string, displayName?: string } | null,
- *   gscPages?: { keys?: unknown[], clicks?: unknown, impressions?: unknown, position?: unknown }[],
- *   gscPagesPrevious?: { keys?: unknown[], clicks?: unknown, impressions?: unknown }[],
- *   ga4Pages?: { path?: string, sessions?: unknown, keyEvents?: unknown, revenue?: unknown }[],
- *   currencyCode?: string,
- *   limit?: number
- * }} input
- */
 export function buildSearchPerformance(input) {
   const wanted = hostKey(input.host);
-  /** @type {Map<string, { url: string, clicks: number, impressions: number, position: number, previousClicks: number, sessions: number, keyEvents: number, revenue: number }>} */
   const pages = new Map();
   const entry = (key, url) => {
     let page = pages.get(key);
@@ -237,28 +201,17 @@ export function buildSearchPerformance(input) {
   };
 }
 
-/** @param {{ clicks?: number, impressions?: number, keyEvents?: number, revenue?: number }} a
- * @param {typeof a} b
- */
-function compareValue(a, b) {
-  return (
-    (b.keyEvents || 0) - (a.keyEvents || 0) ||
-    (b.revenue || 0) - (a.revenue || 0) ||
-    (b.clicks || 0) - (a.clicks || 0) ||
-    (b.impressions || 0) - (a.impressions || 0)
-  );
-}
+const compareValue = (a, b) =>
+  (b.keyEvents || 0) - (a.keyEvents || 0) ||
+  (b.revenue || 0) - (a.revenue || 0) ||
+  (b.clicks || 0) - (a.clicks || 0) ||
+  (b.impressions || 0) - (a.impressions || 0);
 
-/** @param {unknown} severity */
 function severityRank(severity) {
   const index = SEVERITY_ORDER.indexOf(String(severity || ""));
   return index === -1 ? SEVERITY_ORDER.length : index;
 }
 
-/** @param {{ pageUrl?: string|null, affectedPages?: ({ url?: string, pageUrl?: string } | string)[] }} item
- * @param {Map<string, { clicks: number, impressions: number, keyEvents: number, revenue: number }>} index
- * @param {{ clicks: number, impressions: number, keyEvents: number, revenue: number }} totals
- */
 export function repairItemSearchValue(item, index, totals) {
   const urls = [
     item?.pageUrl,
@@ -291,11 +244,6 @@ export function repairItemSearchValue(item, index, totals) {
   return value;
 }
 
-/** @template {{ severity?: string, priority?: number, pageUrl?: string|null }} T
- * @param {T[]} plan
- * @param {ReturnType<typeof buildSearchPerformance> | null | undefined} performance
- * @returns {(T & { searchValue?: ReturnType<typeof repairItemSearchValue> })[]}
- */
 export function rankRepairPlanBySearchValue(plan = [], performance) {
   if (!Array.isArray(plan) || performance?.status !== "ready") return plan;
   const index = new Map((performance.pages || []).map((page) => [pageKey(page.url), page]));
@@ -310,7 +258,6 @@ export function rankRepairPlanBySearchValue(plan = [], performance) {
     .map(({ item, value }, position) => ({ ...item, priority: position + 1, searchValue: value }));
 }
 
-/** @param {ReturnType<typeof buildSearchPerformance> | null | undefined} performance */
 export function searchPerformanceBriefLines(performance) {
   if (performance?.status !== "ready") return [];
   const totals = performance.totals;

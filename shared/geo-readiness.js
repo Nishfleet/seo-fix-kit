@@ -90,13 +90,11 @@ function buildGeoReadinessAudit(report = {}) {
   };
 }
 
-function geoGuidance() {
-  return {
-    llmsTxt: "Some non-Google AI tools read llms.txt. It is not required for Google Search or Google's AI features.",
-    priority:
-      "Focus on text in the HTML, plain statements of who you are and what you sell, accurate schema, internal links, and answers you can back up."
-  };
-}
+const geoGuidance = () => ({
+  llmsTxt: "Some non-Google AI tools read llms.txt. It is not required for Google Search or Google's AI features.",
+  priority:
+    "Focus on text in the HTML, plain statements of who you are and what you sell, accurate schema, internal links, and answers you can back up."
+});
 
 function geoReadinessBriefLines(audit = null) {
   if (!audit || audit.status !== "ready") return [];
@@ -108,9 +106,7 @@ function geoReadinessBriefLines(audit = null) {
     `- Boundary: ${audit.guidance.llmsTxt}`,
     `- Priority: ${audit.guidance.priority}`
   ];
-  if (audit.repairOpportunities.length) {
-    lines.push(`- Top repair: ${audit.repairOpportunities[0].title}`);
-  }
+  if (audit.repairOpportunities.length) lines.push(`- Top repair: ${audit.repairOpportunities[0].title}`);
   lines.push("");
   return lines;
 }

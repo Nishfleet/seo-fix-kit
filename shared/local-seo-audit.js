@@ -263,26 +263,16 @@ function buildSiteChecks(report, input) {
   };
 }
 
-function buildKeywordChecks(report, keywords = []) {
-  return keywords.map((keyword) => {
+const buildKeywordChecks = (report, keywords = []) =>
+  keywords.map((keyword) => {
     const pages = pagesMatchingText(report.pages || [], keyword, "phrase");
-    return {
-      keyword,
-      found: pages.length > 0,
-      pages: pages.map(pageMatchSummary)
-    };
+    return { keyword, found: pages.length > 0, pages: pages.map(pageMatchSummary) };
   });
-}
 
 function buildGoogleBusinessProfileCheck(report, url = "") {
-  if (!url) {
-    return { provided: false, linkedFromSite: false, url: "" };
-  }
+  if (!url) return { provided: false, linkedFromSite: false, url: "" };
   const links = (report.pages || []).flatMap((page) =>
-    (page.rendered?.externalLinks || []).map((link) => ({
-      ...link,
-      pageUrl: page.url
-    }))
+    (page.rendered?.externalLinks || []).map((link) => ({ ...link, pageUrl: page.url }))
   );
   const match = links.find((link) => isGoogleBusinessProfileMatch(link.href, url));
   return {
@@ -343,18 +333,9 @@ async function fetchCitation(url, fetcher, privateAddressResolver) {
       contentType.includes("text") || contentType.includes("html") || contentType.includes("xhtml")
         ? (await response.text()).slice(0, MAX_CITATION_TEXT_BYTES)
         : "";
-    return {
-      ok: response.ok,
-      status: response.status,
-      text: stripTags(body)
-    };
+    return { ok: response.ok, status: response.status, text: stripTags(body) };
   } catch (error) {
-    return {
-      ok: false,
-      status: 0,
-      text: "",
-      error: error?.message || "Could not fetch citation page."
-    };
+    return { ok: false, status: 0, text: "", error: error?.message || "Could not fetch citation page." };
   } finally {
     clearTimeout(timeout);
   }
@@ -484,10 +465,7 @@ function localSeoSummary({
 function pagesMatchingText(pages = [], expected = "", mode = "phrase") {
   if (!expected) return [];
   return pages
-    .map((page) => ({
-      page,
-      text: pageSearchText(page)
-    }))
+    .map((page) => ({ page, text: pageSearchText(page) }))
     .filter(({ text }) => {
       if (mode === "phone") return phoneAppearsInText(text, expected);
       if (mode === "address") return addressAppearsInText(text, expected);
@@ -512,12 +490,7 @@ function pageSearchText(page = {}) {
   );
 }
 
-function pageMatchSummary({ page }) {
-  return {
-    url: page.url || "",
-    label: pageLabel(page.url || "")
-  };
-}
+const pageMatchSummary = ({ page }) => ({ url: page.url || "", label: pageLabel(page.url || "") });
 
 function textIncludesPhrase(normalizedText = "", expected = "") {
   const normalizedExpected = normalizeSearchText(expected);
@@ -550,9 +523,7 @@ function citationProof(row, source, mismatches) {
 }
 
 function parseKeywordInput(input = "") {
-  if (Array.isArray(input)) {
-    return uniqueClean(input.map((item) => cleanText(item, 120)).filter(Boolean));
-  }
+  if (Array.isArray(input)) return uniqueClean(input.map((item) => cleanText(item, 120)).filter(Boolean));
   return uniqueClean(
     String(input || "")
       .split(/[\n,]+/)
@@ -632,33 +603,25 @@ function isGoogleMapsHost(hostname = "") {
   );
 }
 
-function normalizeSearchText(value = "") {
-  return String(value || "")
+const normalizeSearchText = (value = "") =>
+  String(value || "")
     .toLowerCase()
     .replace(/&amp;/g, "&")
     .replace(/[^a-z0-9+]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
 
-function stripTags(value = "") {
-  return stripRawTextBlocks(String(value), ["script", "style"], " ")
+const stripTags = (value = "") =>
+  stripRawTextBlocks(String(value), ["script", "style"], " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .slice(0, MAX_CITATION_TEXT_BYTES);
-}
 
-function uniqueClean(values = []) {
-  return [...new Set(values.map((item) => cleanText(item, 200)).filter(Boolean))];
-}
+const uniqueClean = (values = []) => [...new Set(values.map((item) => cleanText(item, 200)).filter(Boolean))];
 
-function digits(value = "") {
-  return String(value || "").replace(/\D+/g, "");
-}
+const digits = (value = "") => String(value || "").replace(/\D+/g, "");
 
-function stripTrailingSlash(value = "") {
-  return String(value || "").replace(/\/$/, "");
-}
+const stripTrailingSlash = (value = "") => String(value || "").replace(/\/$/, "");
 
 function pageLabel(url = "") {
   try {

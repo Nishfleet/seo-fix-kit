@@ -210,9 +210,8 @@ function auditedPaths(report = {}) {
     .filter(Boolean);
 }
 
-function topEntries(map, limit = TOP_LIMIT) {
-  return [...map.entries()].sort((a, b) => b[1].hits - a[1].hits || (a[0] < b[0] ? -1 : 1)).slice(0, limit);
-}
+const topEntries = (map, limit = TOP_LIMIT) =>
+  [...map.entries()].sort((a, b) => b[1].hits - a[1].hits || (a[0] < b[0] ? -1 : 1)).slice(0, limit);
 
 export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MAX_LOG_LINES } = {}) {
   const lines = String(text).split(/\r?\n/);
@@ -319,9 +318,7 @@ function list(items, limit = 5) {
   return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
 }
 
-function share(part, whole) {
-  return whole ? Math.round((part / whole) * 100) : 0;
-}
+const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
 function logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots }) {
   const findings = [];

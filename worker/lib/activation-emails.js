@@ -70,16 +70,12 @@ async function dueFirstAuditNudges(env, { now = new Date(), limit = 25 } = {}) {
   const latest = new Date(now.getTime() - NUDGE_AFTER_HOURS * 3_600_000).toISOString();
   const earliest = new Date(now.getTime() - NUDGE_WITHIN_DAYS * 86_400_000).toISOString();
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT s.owner_email AS owner_email, MIN(s.created_at) AS first_seen
-     FROM beta_sessions s
-     WHERE NOT EXISTS (SELECT 1 FROM audit_reports r WHERE r.owner_email = s.owner_email)
-       AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE j.owner_email = s.owner_email)
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = s.owner_email AND l.kind = ?)
-       AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = s.owner_email AND p.audit_emails = 'off')
-     GROUP BY s.owner_email
-     HAVING first_seen <= ? AND first_seen >= ?
-     ORDER BY first_seen
-     LIMIT ?`
+    `SELECT s.owner_email AS owner_email, MIN(s.created_at) AS first_seen FROM beta_sessions s WHERE NOT EXISTS (SELECT
+      1 FROM audit_reports r WHERE r.owner_email = s.owner_email) AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE
+      j.owner_email = s.owner_email) AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email =
+      s.owner_email AND l.kind = ?) AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email =
+      s.owner_email AND p.audit_emails = 'off') GROUP BY s.owner_email HAVING first_seen <= ? AND first_seen >= ?
+      ORDER BY first_seen LIMIT ?`
   )
     .bind(NUDGE_KIND, latest, earliest, limit)
     .all();

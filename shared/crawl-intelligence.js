@@ -52,12 +52,7 @@ const PARAMETER_RISK_NAMES = new Set([
 export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
   const pages = (report.pages || []).map((page) => pageRow(page, report.url || report.origin || ""));
   if (!pages.length) {
-    return {
-      status: "skipped",
-      source: "rendered-crawl-graph",
-      summary: { crawledPages: 0 },
-      repairOpportunities: []
-    };
+    return { status: "skipped", source: "rendered-crawl-graph", summary: { crawledPages: 0 }, repairOpportunities: [] };
   }
 
   const graph = buildGraph(pages, report.url || pages[0]?.url || "");
@@ -79,11 +74,7 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
     .slice(0, 20);
   const deepPages = pages
     .filter((page) => (graph.depth.get(page.key) || 0) > DEEP_PAGE_THRESHOLD)
-    .map((page) => ({
-      url: page.url,
-      label: page.label,
-      depth: graph.depth.get(page.key)
-    }))
+    .map((page) => ({ url: page.url, label: page.label, depth: graph.depth.get(page.key) }))
     .slice(0, 20);
 
   const checks = {
@@ -183,10 +174,7 @@ function pageRow(page = {}, startUrl = "") {
   const description = cleanText(rendered.description || fallback.description || "", 260);
   const bodyText = cleanText(rendered.bodyText || fallback.bodyText || "", 6000);
   const links = (rendered.internalLinks || fallback.internalLinks || [])
-    .map((link) => ({
-      href: normalizeUrl(link.href || "", startUrl || url),
-      text: cleanText(link.text || "", 120)
-    }))
+    .map((link) => ({ href: normalizeUrl(link.href || "", startUrl || url), text: cleanText(link.text || "", 120) }))
     .filter((link) => link.href);
   return {
     url,
@@ -218,11 +206,7 @@ function buildGraph(pages = [], startUrl = "") {
       const targetKey = canonicalKey(link.href);
       if (!pageKeys.has(targetKey)) continue;
       if (targetKey === page.key) continue;
-      edges.push({
-        from: page.url,
-        to: link.href,
-        text: link.text
-      });
+      edges.push({ from: page.url, to: link.href, text: link.text });
       adjacency.get(page.key).push(targetKey);
       inboundCount.set(targetKey, (inboundCount.get(targetKey) || 0) + 1);
       outboundCount.set(page.key, (outboundCount.get(page.key) || 0) + 1);
@@ -298,12 +282,7 @@ function parameterLinks(pages = []) {
   for (const page of pages) {
     for (const link of page.links) {
       if (!parameterRisk(link.href)) continue;
-      links.push({
-        pageUrl: page.url,
-        pageLabel: page.label,
-        href: link.href,
-        text: link.text
-      });
+      links.push({ pageUrl: page.url, pageLabel: page.label, href: link.href, text: link.text });
     }
   }
   return dedupeBy(links, (link) => link.href).slice(0, 30);
@@ -314,11 +293,7 @@ function inventoryOrphanCandidates(crawlInventory = {}, graph = {}) {
   const linkedTargets = new Set((graph.edges || []).map((edge) => canonicalKey(edge.to)));
   const crawlNodes = new Set([...(graph.inboundCount?.keys?.() || [])]);
   return (crawlInventory.sampleUrls || [])
-    .map((item) => ({
-      url: item.url || "",
-      label: pathLabel(item.url || ""),
-      lastmod: item.lastmod || ""
-    }))
+    .map((item) => ({ url: item.url || "", label: pathLabel(item.url || ""), lastmod: item.lastmod || "" }))
     .filter((item) => item.url && !linkedTargets.has(canonicalKey(item.url)) && !crawlNodes.has(canonicalKey(item.url)))
     .slice(0, 20);
 }
@@ -435,10 +410,7 @@ function contentFingerprint(text = "") {
     .split(" ")
     .filter((token) => token.length > 2 && !STOP_WORDS.has(token))
     .slice(0, 600);
-  return {
-    tokens,
-    tokenSet: new Set(tokens)
-  };
+  return { tokens, tokenSet: new Set(tokens) };
 }
 
 function primaryKeyword(value = "") {
@@ -464,15 +436,13 @@ function parameterRisk(value = "") {
   }
 }
 
-function pageSummary(page = {}) {
-  return {
-    url: page.url || "",
-    label: page.label || pathLabel(page.url || ""),
-    title: page.title || "",
-    h1: page.h1 || "",
-    wordCount: page.wordCount || 0
-  };
-}
+const pageSummary = (page = {}) => ({
+  url: page.url || "",
+  label: page.label || pathLabel(page.url || ""),
+  title: page.title || "",
+  h1: page.h1 || "",
+  wordCount: page.wordCount || 0
+});
 
 function normalizeUrl(value = "", base = "") {
   try {
@@ -499,14 +469,13 @@ function canonicalKey(value = "") {
   }
 }
 
-function normalizeText(value = "") {
-  return String(value || "")
+const normalizeText = (value = "") =>
+  String(value || "")
     .toLowerCase()
     .replace(/&[a-z0-9#]+;/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
 
 function jaccard(left = new Set(), right = new Set()) {
   if (!left.size || !right.size) return 0;
@@ -527,9 +496,7 @@ function dedupeBy(items = [], keyFn) {
   });
 }
 
-function maxNumber(values = []) {
-  return values.reduce((max, value) => Math.max(max, Number(value) || 0), 0);
-}
+const maxNumber = (values = []) => values.reduce((max, value) => Math.max(max, Number(value) || 0), 0);
 
 function average(values = []) {
   const numbers = values.map(Number).filter((value) => Number.isFinite(value));

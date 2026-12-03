@@ -7,9 +7,6 @@ const SYSTEM_HINT =
 
 const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini"];
 
-/** @typedef {{ text: string, citations: { url: string, title: string }[] }} EngineAnswer */
-/** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
-
 class EngineError extends Error {
   constructor(message, status = 0) {
     super(message);
@@ -199,7 +196,6 @@ export function askEngine(env, engine, prompt, fetcher = vendorFetch) {
   return definition.ask(env, engine.model, prompt, fetcher);
 }
 
-/** @type {Fetcher} */
 function vendorFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts above, never a user-supplied URL
   return fetch(input, init);

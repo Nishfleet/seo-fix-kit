@@ -10,10 +10,8 @@ import { hasAnyPaidPlan } from "./paid-features.js";
 
 const POINTER_TTL_MS = 10 * 60_000;
 
-/** @type {{ at: number, pointer: Record<string, any> | null, bucket: unknown }} */
 let state = { at: 0, pointer: null, bucket: null };
 
-/** @param {Partial<Env>} env */
 async function currentPointer(env, now = Date.now()) {
   const bucket = env.REPORTS;
   if (!bucket) return null;
@@ -24,7 +22,6 @@ async function currentPointer(env, now = Date.now()) {
   return state.pointer;
 }
 
-/** @param {Partial<Env>} env @param {string} crawl @param {string} domain */
 async function readDomainFile(env, crawl, domain) {
   if (!crawl || !env.REPORTS) return null;
   const object = await env.REPORTS.get(backlinksKey(crawl, domain));
@@ -32,12 +29,8 @@ async function readDomainFile(env, crawl, domain) {
   return JSON.parse(await new Response(object.body.pipeThrough(new DecompressionStream("gzip"))).text());
 }
 
-const sourceDomainOf = (/** @type {string} */ url) => registrableDomain(url);
+const sourceDomainOf = (url) => registrableDomain(url);
 
-/** @param {Partial<Env>} env
- * @param {string} domain a registrable domain
- * @param {[string, number][]} [refs] the domain's strongest referring domains from the link graph
- */
 export async function backlinksFor(env, domain, refs = []) {
   try {
     const pointer = await currentPointer(env);
@@ -71,7 +64,6 @@ export async function backlinksFor(env, domain, refs = []) {
   }
 }
 
-/** @param {Partial<Env>} env @param {string[]} urls the audited site and its competitors */
 export async function rememberBacklinkTargets(env, urls, today = new Date().toISOString().slice(0, 10)) {
   if (!env.REPORTS) return;
   try {
@@ -88,11 +80,6 @@ export async function rememberBacklinkTargets(env, urls, today = new Date().toIS
   }
 }
 
-/** @param {Env} env
- * @param {{ owner_email?: string, access_mode?: string, target_url: string }} job
- * @param {string[]} competitorUrls
- * @param {Record<string, any> | null} profile the audit's link profile, which gets a backlinks field
- */
 export async function addPaidBacklinks(env, job, competitorUrls, profile) {
   try {
     if (!env.REPORTS || !(await hasAnyPaidPlan(env, job.owner_email || "", { accessMode: job.access_mode }))) return;
@@ -105,11 +92,8 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile) {
   if (backlinks) profile.backlinks = backlinks;
 }
 
-/** @param {Record<string, any>} profile
- * @returns {[string, number][]}
- */
 export function refPairs(profile) {
-  return (profile.target?.topReferringDomains || []).map((/** @type {any} */ ref) => [ref.domain, ref.authority]);
+  return (profile.target?.topReferringDomains || []).map((ref) => [ref.domain, ref.authority]);
 }
 
 export function resetBacklinksCache() {

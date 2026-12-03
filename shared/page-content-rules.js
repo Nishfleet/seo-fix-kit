@@ -135,22 +135,16 @@ export const PAGE_CONTENT_LIMITS = Object.freeze({
   weakTitleLength: 12
 });
 
-/** @param {unknown} value */
-function clean(value) {
-  return String(value ?? "")
+const clean = (value) =>
+  String(value ?? "")
     .replace(/\s+/g, " ")
     .trim();
-}
 
-/** @param {unknown} value */
-function norm(value) {
-  return clean(value)
+const norm = (value) =>
+  clean(value)
     .toLowerCase()
     .replace(/[\s.!?:;,…]+$/u, "");
-}
 
-/** @param {unknown} title
- * @returns {string} the generic segment, or "" when the title says something specific */
 export function genericTitleSegment(title) {
   const text = norm(title);
   if (!text) return "";
@@ -163,9 +157,6 @@ export function genericTitleSegment(title) {
   return segments.find((segment) => GENERIC_TITLE_WORDS.has(segment)) || "";
 }
 
-/** @param {unknown} title
- * @param {number} currentYear
- * @returns {number} the newest year in a freshness-style title when it is in the past, else 0 */
 export function staleTitleYear(title, currentYear) {
   const text = clean(title);
   if (!Number.isInteger(currentYear) || !FRESHNESS_MODIFIERS.test(text)) return 0;
@@ -175,8 +166,6 @@ export function staleTitleYear(title, currentYear) {
   return newest < currentYear && newest >= currentYear - 10 ? newest : 0;
 }
 
-/** @param {unknown} value
- * @returns {Set<string>} */
 export function topicTokens(value) {
   return new Set(
     norm(value)
@@ -187,8 +176,6 @@ export function topicTokens(value) {
   );
 }
 
-/** @param {unknown} title
- * @param {unknown} h1 */
 export function titleH1Disagree(title, h1) {
   const a = topicTokens(title);
   const b = topicTokens(h1);
@@ -197,8 +184,6 @@ export function titleH1Disagree(title, h1) {
   return true;
 }
 
-/** @param {unknown} text
- * @returns {{ phrases: string[], emDashes: number }} distinct slop phrases, in first-seen order */
 export function slopHits(text) {
   const value = String(text ?? "");
   const phrases = [];
@@ -209,27 +194,20 @@ export function slopHits(text) {
   return { phrases, emDashes: (value.match(/\u2014/g) || []).length };
 }
 
-/** @param {unknown} lead */
 export function preambleOpener(lead) {
   return PREAMBLE_OPENERS.exec(clean(lead))?.[0] || "";
 }
 
-/** @param {{ level?: string, text?: string }[]} headings
- * @returns {string[]} */
 export function vagueHeadings(headings = []) {
   return headings
     .filter((heading) => heading?.level === "h2" && VAGUE_HEADINGS.has(norm(heading.text)))
     .map((heading) => clean(heading.text));
 }
 
-/** @param {{ text?: string }[]} links
- * @returns {string[]} */
 export function vagueAnchors(links = []) {
   return links.map((link) => clean(link?.text)).filter((text) => VAGUE_ANCHORS.has(norm(text)));
 }
 
-/** @param {unknown} src
- * @returns {string} the bare file name with extension stripped, or "" when it can't be read */
 export function imageBaseName(src) {
   let url;
   try {
@@ -245,26 +223,20 @@ export function imageBaseName(src) {
   return file.replace(RASTER_EXTENSION, "");
 }
 
-/** @param {unknown} src */
 export function isGenericImageName(src) {
   const base = imageBaseName(src);
   return Boolean(base) && GENERIC_IMAGE_NAME.test(base);
 }
 
-/** @param {unknown} alt */
 export function isWeakAlt(alt) {
   const text = clean(alt);
   if (!text) return false;
   return WEAK_ALT_PREFIX.test(text) || RASTER_EXTENSION.test(text) || /^(img|image|dsc|pxl)[-_ ]?\d+$/i.test(text);
 }
 
-/** @param {{ alt?: string, role?: string, ariaHidden?: boolean }} image */
-function isDecorative(image = {}) {
-  return image.ariaHidden === true || image.role === "presentation" || image.role === "none";
-}
+const isDecorative = (image = {}) =>
+  image.ariaHidden === true || image.role === "presentation" || image.role === "none";
 
-/** @param {unknown} a
- * @param {unknown} b */
 function sameImage(a, b) {
   try {
     const left = new URL(String(a));
@@ -275,12 +247,10 @@ function sameImage(a, b) {
   }
 }
 
-/** @param {unknown} text */
 export function hasPriceText(text) {
   return PRICE_PATTERN.test(String(text ?? ""));
 }
 
-/** @param {string} value */
 function pathnameOf(value) {
   try {
     return new URL(value).pathname;
@@ -289,7 +259,6 @@ function pathnameOf(value) {
   }
 }
 
-/** @param {unknown} pageUrl */
 function pathOf(pageUrl) {
   try {
     return decodeURIComponent(new URL(String(pageUrl)).pathname).replace(/[-_/]+/g, " ");
@@ -298,16 +267,11 @@ function pathOf(pageUrl) {
   }
 }
 
-/** @param {string[]} items */
 function quoteList(items, limit = 5) {
   const shown = items.slice(0, limit).map((item) => `"${item}"`);
   return items.length > limit ? `${shown.join(", ")} and ${items.length - limit} more` : shown.join(", ");
 }
 
-/** @param {{ rendered?: Record<string, any>, static?: Record<string, any>, url?: string }} page
- * @param {{ label?: string, currentYear?: number }} [options]
- * @returns {Record<string, any>[]}
- */
 export function pageContentFindings(page = {}, { label = "page", currentYear } = {}) {
   const rendered = page.rendered || {};
   const staticFacts = page.static || null;
@@ -571,8 +535,6 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   return findings;
 }
 
-/** @param {string} embedUrl
- * @param {string} title */
 function videoObjectSnippet(embedUrl, title) {
   const json = {
     "@context": "https://schema.org",
@@ -587,10 +549,6 @@ function videoObjectSnippet(embedUrl, title) {
   return `<script type="application/ld+json">\n${JSON.stringify(json, null, 2).replace(/</g, "\\u003c")}\n</script>`;
 }
 
-/** @param {{ ok?: boolean, status?: number|null, url?: string, contentType?: string } | null | undefined} probe
- * @param {string} probeUrl
- * @returns {Record<string, any> | null}
- */
 export function softNotFoundFinding(probe, probeUrl) {
   if (!probe || probe.status !== 200) return null;
   if (!/html/i.test(String(probe.contentType || ""))) return null;

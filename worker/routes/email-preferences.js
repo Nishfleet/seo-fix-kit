@@ -30,8 +30,7 @@ function maskEmail(value = "") {
   return `${name.slice(0, 2)}${"•".repeat(Math.max(1, Math.min(6, name.length - 2)))}@${domain}`;
 }
 
-function unsubscribePageHtml(origin, { title, message, action = "" }) {
-  return `<!doctype html>
+const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
@@ -56,10 +55,9 @@ function unsubscribePageHtml(origin, { title, message, action = "" }) {
     ${siteFooter(origin)}
   </body>
 </html>`;
-}
 
-function htmlResponse(html, status = 200) {
-  return new Response(html, {
+const htmlResponse = (html, status = 200) =>
+  new Response(html, {
     status,
     headers: secureHeaders({
       "cache-control": "no-store",
@@ -67,10 +65,9 @@ function htmlResponse(html, status = 200) {
       "x-robots-tag": "noindex, nofollow"
     })
   });
-}
 
-function notFoundPage(origin) {
-  return htmlResponse(
+const notFoundPage = (origin) =>
+  htmlResponse(
     unsubscribePageHtml(origin, {
       title: "This link doesn’t work",
       message:
@@ -79,7 +76,6 @@ function notFoundPage(origin) {
     }),
     404
   );
-}
 
 async function showUnsubscribe(request, env) {
   const url = new URL(request.url);

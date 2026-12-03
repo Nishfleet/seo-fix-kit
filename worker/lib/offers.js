@@ -19,12 +19,7 @@ async function offerEntitlementsForOwner(env, ownerEmail) {
   if (!ownerEmail) return [];
   try {
     const rows = await env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM offer_entitlements
-       WHERE owner_email = ?
-         AND revoked_at IS NULL
-       ORDER BY updated_at DESC
-       LIMIT 20`
+      `SELECT * FROM offer_entitlements WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 20`
     )
       .bind(ownerEmail)
       .all();

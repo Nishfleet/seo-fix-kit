@@ -110,12 +110,10 @@ const TOOLS_STYLE = `
       @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (max-width: 640px) { .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
 
-function toolCard(origin, tool) {
-  return `<a class="card tool-card" href="${origin}/tools/${tool.slug}">
+const toolCard = (origin, tool) => `<a class="card tool-card" href="${origin}/tools/${tool.slug}">
             <h3>${esc(tool.name)}</h3>
             <p>${esc(tool.short)}</p>
           </a>`;
-}
 
 const toolCount = FREE_TOOLS.length;
 

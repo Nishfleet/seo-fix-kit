@@ -92,13 +92,6 @@ a {
   padding: 24px clamp(18px, 4vw, 54px) 56px;
 }
 
-.report-actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .text-button {
   color: var(--ink-muted);
   font-size: 13px;
@@ -1778,10 +1771,6 @@ a {
   padding: 12px 14px;
 }
 
-.report-actions {
-  padding: 8px 0;
-}
-
 .paid-panel,
 .admin-panel {
   background: rgba(251, 248, 239, 0.055);
@@ -2298,15 +2287,6 @@ a {
   margin-top: 14px;
 }
 
-.proof-link {
-  color: var(--accent);
-  display: inline-flex;
-  font-size: 14px;
-  font-weight: 700;
-  margin-top: 18px;
-  text-decoration: none;
-}
-
 .page-table {
   border: 1px solid rgba(251, 248, 239, 0.12);
   border-radius: 8px;
@@ -2355,33 +2335,6 @@ a {
   color: var(--accent);
   font-size: 15px;
   line-height: 1.25;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.page-card-grid {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 14px;
-}
-
-.page-card-grid div {
-  border-top: 1px solid rgba(251, 248, 239, 0.08);
-  padding-top: 10px;
-}
-
-.page-card-grid dt {
-  color: var(--ink-muted);
-  font-size: 11px;
-  font-weight: 700;
-  margin: 0 0 4px;
-  text-transform: uppercase;
-}
-
-.page-card-grid dd {
-  color: var(--ink-soft);
-  font-size: 13px;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -2477,12 +2430,6 @@ a {
   overflow-wrap: anywhere;
 }
 
-.proof-line {
-  color: var(--ink-muted);
-  font-size: 14px;
-  margin: 8px 0 0;
-}
-
 .code-block {
   background: rgba(3, 7, 5, 0.7);
   border: 1px solid rgba(251, 248, 239, 0.12);
@@ -2547,7 +2494,6 @@ a {
 
 @media (max-width: 860px) {
   .loading-state,
-  .report-preview,
   .admin-heading,
   .admin-grid,
   .client-report-grid,
@@ -4482,14 +4428,6 @@ a.app-table-row:hover {
 .verdict-list span {
   color: var(--ink-muted);
   font-size: 13px;
-}
-
-.report-section-head {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  justify-content: space-between;
 }
 
 .report-layout .section-heading h2 {

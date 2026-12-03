@@ -60,10 +60,6 @@ export function shopifyPathTarget(pageUrl = "") {
   return null;
 }
 
-function searchValue(handle) {
-  return `handle:'${String(handle).replace(/['\\]/g, "")}'`;
-}
-
 export async function shopifyGraphql(request, connection, query, variables = {}) {
   const response = await request(`https://${connection.meta.shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
     method: "POST",
@@ -122,7 +118,7 @@ export function createShopifyAdapter({ request }) {
         node = data?.item || null;
       } else {
         const data = await shopifyGraphql(request, connection, RESOURCE_QUERIES[parsed.kind], {
-          query: searchValue(parsed.handle)
+          query: `handle:'${String(parsed.handle).replace(/['\\]/g, "")}'`
         });
         const nodes = data?.items?.nodes || [];
         node =

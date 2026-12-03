@@ -4,55 +4,53 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
 
-function FindingDetails({ finding, plan, compact, report }) {
-  return (
-    <>
-      {!compact && <p>{finding.why}</p>}
-      <dl>
-        {finding.pageLabel && (
-          <div>
-            <dt>Page</dt>
-            <dd>{finding.pageLabel}</dd>
-          </div>
-        )}
+const FindingDetails = ({ finding, plan, compact, report }) => (
+  <>
+    {!compact && <p>{finding.why}</p>}
+    <dl>
+      {finding.pageLabel && (
         <div>
-          <dt>Confidence</dt>
-          <dd>{finding.confidence || "verified"}</dd>
-        </div>
-        <div>
-          <dt>Evidence</dt>
-          <dd>{finding.evidence}</dd>
-        </div>
-        <div>
-          <dt>Fix</dt>
-          <dd>{finding.fix}</dd>
-        </div>
-        {plan?.acceptance && (
-          <div>
-            <dt>Done when</dt>
-            <dd>{plan.acceptance}</dd>
-          </div>
-        )}
-      </dl>
-      {finding.source && (
-        <a className="source-link" href={finding.source} target="_blank" rel="noreferrer">
-          Google’s guidance
-        </a>
-      )}
-      {finding.snippet && <CodeBlock code={finding.snippet} />}
-      {report && (
-        <div className="finding-actions">
-          <CopyButton
-            className="app-button-secondary"
-            label="Copy AI fix prompt"
-            value={findingFixPrompt(finding, report, plan)}
-          />
-          <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
+          <dt>Page</dt>
+          <dd>{finding.pageLabel}</dd>
         </div>
       )}
-    </>
-  );
-}
+      <div>
+        <dt>Confidence</dt>
+        <dd>{finding.confidence || "verified"}</dd>
+      </div>
+      <div>
+        <dt>Evidence</dt>
+        <dd>{finding.evidence}</dd>
+      </div>
+      <div>
+        <dt>Fix</dt>
+        <dd>{finding.fix}</dd>
+      </div>
+      {plan?.acceptance && (
+        <div>
+          <dt>Done when</dt>
+          <dd>{plan.acceptance}</dd>
+        </div>
+      )}
+    </dl>
+    {finding.source && (
+      <a className="source-link" href={finding.source} target="_blank" rel="noreferrer">
+        Google’s guidance
+      </a>
+    )}
+    {finding.snippet && <CodeBlock code={finding.snippet} />}
+    {report && (
+      <div className="finding-actions">
+        <CopyButton
+          className="app-button-secondary"
+          label="Copy AI fix prompt"
+          value={findingFixPrompt(finding, report, plan)}
+        />
+        <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
+      </div>
+    )}
+  </>
+);
 
 export function FindingItem({ finding, plan, report, compact = false, collapsible = false, defaultOpen = false }) {
   if (collapsible) {

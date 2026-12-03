@@ -29,8 +29,8 @@ async function uptimeAlertsIncluded(env, ownerEmail, access) {
   try {
     if (await hasPaidFixPack(env, ownerEmail, access)) return true;
     const row = await env.WAITLIST_DB.prepare(
-      `SELECT EXISTS (SELECT 1 FROM offer_entitlements
-                      WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL) AS included`
+      `SELECT EXISTS (SELECT 1 FROM offer_entitlements WHERE owner_email = ? AND status = 'active' AND revoked_at IS
+        NULL) AS included`
     )
       .bind(ownerEmail)
       .first();
@@ -166,9 +166,8 @@ async function checkSchedule(env, storedSchedule, now, appOrigin) {
   let fails = 0;
   let firstFailAt = null;
   let downSince = null;
-  if (result.up) {
-    status = "up";
-  } else {
+  if (result.up) status = "up";
+  else {
     fails = Number(schedule.uptime_fail_count || 0) + 1;
     firstFailAt = schedule.uptime_first_fail_at || now;
     status = fails >= FAILS_BEFORE_DOWN || schedule.uptime_status === "down" ? "down" : schedule.uptime_status || null;
@@ -189,10 +188,8 @@ async function checkSchedule(env, storedSchedule, now, appOrigin) {
 
   await db
     .prepare(
-      `UPDATE audit_schedules
-       SET uptime_status = ?, uptime_checked_at = ?, uptime_fail_count = ?, uptime_first_fail_at = ?,
-           uptime_down_since = ?, uptime_last_error = ?, uptime_alerted = ?
-       WHERE id = ? AND status = 'active'`
+      `UPDATE audit_schedules SET uptime_status = ?, uptime_checked_at = ?, uptime_fail_count = ?, uptime_first_fail_at
+        = ?, uptime_down_since = ?, uptime_last_error = ?, uptime_alerted = ? WHERE id = ? AND status = 'active'`
     )
     .bind(status, now, fails, firstFailAt, outageStart, result.up ? null : result.error, alerted, schedule.id)
     .run();
@@ -207,11 +204,9 @@ async function runUptimeChecks(env) {
   const outcomes = [];
   for (let batch = 0; batch < MAX_BATCHES_PER_TICK; batch += 1) {
     const rows = await env.WAITLIST_DB.prepare(
-      `SELECT * FROM audit_schedules
-       WHERE status = 'active' AND (uptime_checked_at IS NULL OR uptime_checked_at <= ?)
-         AND ${PAID_OWNER_SQL("audit_schedules.owner_email")}
-       ORDER BY uptime_checked_at IS NOT NULL, uptime_checked_at ASC
-       LIMIT ?`
+      `SELECT * FROM audit_schedules WHERE status = 'active' AND (uptime_checked_at IS NULL OR uptime_checked_at <= ?)
+        AND ${PAID_OWNER_SQL("audit_schedules.owner_email")} ORDER BY uptime_checked_at IS NOT NULL, uptime_checked_at
+        ASC LIMIT ?`
     )
       .bind(cutoff, CHECK_BATCH)
       .all();

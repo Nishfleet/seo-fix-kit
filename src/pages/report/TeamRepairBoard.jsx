@@ -93,17 +93,13 @@ export function TeamRepairBoard({ report }) {
   const boardCounts = useMemo(() => repairBoardCounts(issues), [issues]);
   const visibleIssues = useMemo(() => {
     if (statusFilter === "all") return issues;
-    if (statusFilter === "active") {
-      return issues.filter((issue) => !["fixed", "ignored"].includes(issue.status));
-    }
+    if (statusFilter === "active") return issues.filter((issue) => !["fixed", "ignored"].includes(issue.status));
     return issues.filter((issue) => issue.status === statusFilter);
   }, [issues, statusFilter]);
 
   function updateIssue(issueId, patch) {
     const nextPatch = { ...patch };
-    if (patch.status && !["fixed", "regressed"].includes(patch.status)) {
-      nextPatch.rerunStatus = "not_run";
-    }
+    if (patch.status && !["fixed", "regressed"].includes(patch.status)) nextPatch.rerunStatus = "not_run";
     setIssues((current) => current.map((issue) => (issue.issueId === issueId ? { ...issue, ...nextPatch } : issue)));
   }
 
@@ -147,20 +143,13 @@ export function TeamRepairBoard({ report }) {
     setStatus("loading");
     setMessage("Saving…");
     try {
-      const queueItem = {
-        issueId: issue.issueId,
-        actionMode: issue.actionMode
-      };
+      const queueItem = { issueId: issue.issueId, actionMode: issue.actionMode };
       if (manualRepairQueueStatus(issue.status)) {
         queueItem.status = issue.status;
         queueItem.rerunStatus = "not_run";
         queueItem.lastRerunReportId = "";
       }
-      const writes = [
-        saveRepairQueue(report.id, {
-          items: [queueItem]
-        })
-      ];
+      const writes = [saveRepairQueue(report.id, { items: [queueItem] })];
       if (issue.sourceKind !== "repair_plan") {
         writes.push(
           saveReportCollaboration(report.id, {
@@ -485,10 +474,7 @@ export function TeamRepairBoard({ report }) {
                             onActionUpdate(
                               issue,
                               { approvalState: "approved" },
-                              {
-                                pendingMessage: "Approving…",
-                                successMessage: "Draft approved."
-                              }
+                              { pendingMessage: "Approving…", successMessage: "Draft approved." }
                             )
                           }
                           type="button"
@@ -502,10 +488,7 @@ export function TeamRepairBoard({ report }) {
                             onActionUpdate(
                               issue,
                               { approvalState: "ignored" },
-                              {
-                                pendingMessage: "Ignoring…",
-                                successMessage: "Draft ignored."
-                              }
+                              { pendingMessage: "Ignoring…", successMessage: "Draft ignored." }
                             )
                           }
                           type="button"
@@ -523,10 +506,7 @@ export function TeamRepairBoard({ report }) {
                             onActionUpdate(
                               issue,
                               { approvalState: "approved", executionState: "applied" },
-                              {
-                                pendingMessage: "Marking as applied…",
-                                successMessage: "Marked as applied."
-                              }
+                              { pendingMessage: "Marking as applied…", successMessage: "Marked as applied." }
                             )
                           }
                           type="button"

@@ -18,7 +18,6 @@ const CONCURRENCY = 3;
 const LOCKED_MESSAGE =
   "AI follow-up searches come with the Fix Pack and the Pro and Agency Workspace plans. Each check asks a live AI engine, so it runs for paying customers only.";
 
-/** @param {Env} env */
 export function fanOutEngine(env) {
   const engines = configuredEngines(env);
   return FAN_OUT_ENGINE_ORDER.map((key) => engines.find((engine) => engine.key === key)).find(Boolean) || null;
@@ -44,13 +43,12 @@ async function load(request, env) {
   return { access, reportId, report: reportWithAuditRow(parsed, row, reportId) };
 }
 
-async function storedRow(env, reportId) {
-  return env.WAITLIST_DB.prepare(
+const storedRow = async (env, reportId) =>
+  env.WAITLIST_DB.prepare(
     `SELECT status, result_json, created_at, updated_at FROM report_fan_outs WHERE report_id = ? LIMIT 1`
   )
     .bind(reportId)
     .first();
-}
 
 function view(row, { paid, enabled, now = Date.now() }) {
   const result = row?.status === "ready" ? parseJson(row.result_json, null) : null;
@@ -80,12 +78,10 @@ async function claim(env, reportId, ownerEmail, now) {
   const refreshCutoff = new Date(now - FAN_OUT_REFRESH_DAYS * 86_400_000).toISOString();
   const pendingCutoff = new Date(now - PENDING_MINUTES * 60_000).toISOString();
   const result = await env.WAITLIST_DB.prepare(
-    `INSERT INTO report_fan_outs (report_id, owner_email, status, created_at, updated_at)
-     VALUES (?, ?, 'pending', ?, ?)
-     ON CONFLICT(report_id) DO UPDATE SET status = 'pending', created_at = excluded.created_at, updated_at = excluded.updated_at
-     WHERE (report_fan_outs.status = 'failed')
-        OR (report_fan_outs.status = 'ready' AND report_fan_outs.created_at <= ?)
-        OR (report_fan_outs.status = 'pending' AND report_fan_outs.updated_at <= ?)`
+    `INSERT INTO report_fan_outs (report_id, owner_email, status, created_at, updated_at) VALUES (?, ?, 'pending', ?,
+      ?) ON CONFLICT(report_id) DO UPDATE SET status = 'pending', created_at = excluded.created_at, updated_at =
+      excluded.updated_at WHERE (report_fan_outs.status = 'failed') OR (report_fan_outs.status = 'ready' AND
+      report_fan_outs.created_at <= ?) OR (report_fan_outs.status = 'pending' AND report_fan_outs.updated_at <= ?)`
   )
     .bind(reportId, ownerEmail, iso, iso, refreshCutoff, pendingCutoff)
     .run();
@@ -139,11 +135,7 @@ export async function runReportFanOut(request, env, { fetcher, now = Date.now() 
   return jsonNoStore(
     view(
       { status, result_json: JSON.stringify(result), created_at: new Date(now).toISOString() },
-      {
-        paid: true,
-        enabled: true,
-        now
-      }
+      { paid: true, enabled: true, now }
     )
   );
 }

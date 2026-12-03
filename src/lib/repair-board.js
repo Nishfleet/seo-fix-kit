@@ -39,10 +39,6 @@ export function manualRepairQueueStatus(status) {
 }
 
 export function actionTypeForMode(mode) {
-  const types = {
-    cms_draft: "cms_draft",
-    fix_pack: "fix_pack_handoff",
-    github_pr: "github_pr_draft"
-  };
+  const types = { cms_draft: "cms_draft", fix_pack: "fix_pack_handoff", github_pr: "github_pr_draft" };
   return types[mode] || "draft_fix";
 }

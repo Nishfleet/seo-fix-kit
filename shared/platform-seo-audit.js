@@ -63,12 +63,7 @@ const PLATFORM_SIGNATURES = [
     category: "ecommerce",
     patterns: [/bigcommerce/i, /cdn\d+\.bigcommerce\.com/i, /\/stencil\//i]
   },
-  {
-    id: "prestashop",
-    name: "PrestaShop",
-    category: "ecommerce",
-    patterns: [/prestashop/i, /\/modules\/ps_/i]
-  }
+  { id: "prestashop", name: "PrestaShop", category: "ecommerce", patterns: [/prestashop/i, /\/modules\/ps_/i] }
 ];
 
 const SEO_PLUGIN_PATTERNS = [
@@ -241,8 +236,8 @@ function detectPlatforms(signals = []) {
   }).filter(Boolean);
 }
 
-function detectSeoPlugins(signals = []) {
-  return SEO_PLUGIN_PATTERNS.map((plugin) => {
+const detectSeoPlugins = (signals = []) =>
+  SEO_PLUGIN_PATTERNS.map((plugin) => {
     const matches = signals
       .map((signal) => String(signal || ""))
       .filter((signal) => plugin.patterns.some((pattern) => pattern.test(signal)))
@@ -251,7 +246,6 @@ function detectSeoPlugins(signals = []) {
     if (!matches.length) return null;
     return { id: plugin.id, name: plugin.name, signals: [...new Set(matches)] };
   }).filter(Boolean);
-}
 
 function wordpressPluginResources(evidenceRows = []) {
   const resources = [];
@@ -338,34 +332,20 @@ function facetedNavigationCheck(evidenceRows = []) {
     for (const link of row.links || []) {
       const href = link.href || "";
       if (!isFacetedUrl(href)) continue;
-      links.push({
-        pageUrl: row.pageUrl,
-        pageLabel: row.label,
-        href,
-        text: cleanText(link.text || "", 80)
-      });
+      links.push({ pageUrl: row.pageUrl, pageLabel: row.label, href, text: cleanText(link.text || "", 80) });
     }
   }
-  return {
-    status: links.length ? "needs_review" : "passed",
-    links: dedupeBy(links, (link) => link.href).slice(0, 20)
-  };
+  return { status: links.length ? "needs_review" : "passed", links: dedupeBy(links, (link) => link.href).slice(0, 20) };
 }
 
 function categoryContentCheck(categoryPages = []) {
   const thin = categoryPages.filter((row) => row.wordCount > 0 && row.wordCount < 120);
-  return {
-    status: thin.length ? "needs_review" : "passed",
-    thinPages: thin.map(pageSummary).slice(0, 10)
-  };
+  return { status: thin.length ? "needs_review" : "passed", thinPages: thin.map(pageSummary).slice(0, 10) };
 }
 
 function outOfStockCheck(productPages = []) {
   const pages = productPages.filter((row) => /\b(out of stock|sold out|unavailable)\b/i.test(row.bodyText || ""));
-  return {
-    status: pages.length ? "needs_review" : "passed",
-    pages: pages.map(pageSummary).slice(0, 10)
-  };
+  return { status: pages.length ? "needs_review" : "passed", pages: pages.map(pageSummary).slice(0, 10) };
 }
 
 function wordpressArchiveCheck(evidenceRows = []) {
@@ -374,18 +354,10 @@ function wordpressArchiveCheck(evidenceRows = []) {
     for (const link of row.links || []) {
       const href = link.href || "";
       if (!WORDPRESS_ARCHIVE_PATTERNS.some((pattern) => pattern.test(href))) continue;
-      links.push({
-        pageUrl: row.pageUrl,
-        pageLabel: row.label,
-        href,
-        text: cleanText(link.text || "", 80)
-      });
+      links.push({ pageUrl: row.pageUrl, pageLabel: row.label, href, text: cleanText(link.text || "", 80) });
     }
   }
-  return {
-    status: links.length ? "needs_review" : "passed",
-    links: dedupeBy(links, (link) => link.href).slice(0, 20)
-  };
+  return { status: links.length ? "needs_review" : "passed", links: dedupeBy(links, (link) => link.href).slice(0, 20) };
 }
 
 function wordpressPluginCheck(pluginResources) {
@@ -530,14 +502,12 @@ function hasSchema(row, type) {
   return (row.schemaTypes || []).some((item) => String(item || "").toLowerCase() === expected);
 }
 
-function pageSummary(row = {}) {
-  return {
-    url: row.pageUrl || row.url || "",
-    label: row.label || pathLabel(row.pageUrl || row.url || ""),
-    title: row.title || "",
-    wordCount: row.wordCount || 0
-  };
-}
+const pageSummary = (row = {}) => ({
+  url: row.pageUrl || row.url || "",
+  label: row.label || pathLabel(row.pageUrl || row.url || ""),
+  title: row.title || "",
+  wordCount: row.wordCount || 0
+});
 
 function uniqueRows(rows = []) {
   const seen = new Set();
@@ -566,6 +536,4 @@ function percent(numerator, denominator) {
   return Math.round((top / bottom) * 100);
 }
 
-function cleanEvidence(value = "") {
-  return cleanText(String(value || "").replace(/\s+/g, " "), 180);
-}
+const cleanEvidence = (value = "") => cleanText(String(value || "").replace(/\s+/g, " "), 180);

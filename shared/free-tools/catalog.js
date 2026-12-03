@@ -350,9 +350,7 @@ export const FREE_TOOLS = [
         "AI search and assistants",
         opts(["allow", "Allow: can cite you in answers"], ["block", "Block"]),
         "allow",
-        {
-          help: "ChatGPT search, Claude, Perplexity fetching pages to answer questions."
-        }
+        { help: "ChatGPT search, Claude, Perplexity fetching pages to answer questions." }
       ),
       select("aiTraining", "AI model training", opts(["allow", "Allow"], ["block", "Block"]), "block", {
         help: "GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, Common Crawl, Meta, ByteDance."
@@ -463,10 +461,7 @@ export const FREE_TOOLS = [
         "links",
         "Pages",
         "## Shop\nTrail shoes | https://ridgeline.example/trail-shoes | Waterproof and grippy models\nRoad shoes | https://ridgeline.example/road-shoes\n## Help\nReturns | https://ridgeline.example/returns | 60-day policy",
-        {
-          rows: 7,
-          help: "Start a section with ## Name. Then one page per line: Title | URL | optional note."
-        }
+        { rows: 7, help: "Start a section with ## Name. Then one page per line: Title | URL | optional note." }
       )
     ],
     howTo: [
@@ -497,9 +492,7 @@ export const FREE_TOOLS = [
         "entries",
         "Language versions",
         "en-us | https://ridgeline.example/\nen-gb | https://ridgeline.example/uk/\nde | https://ridgeline.example/de/",
-        {
-          help: "One per line: language code | URL. Add a region after a dash, like en-GB."
-        }
+        { help: "One per line: language code | URL. Add a region after a dash, like en-GB." }
       ),
       url("xDefault", "Default URL (x-default)", "https://ridgeline.example/"),
       select(
@@ -536,10 +529,7 @@ export const FREE_TOOLS = [
         "rules",
         "Redirects",
         "/shoes/trail-old /trail-shoes\n/blog/2019/fit-guide /guides/shoe-fitting\n/sale /offers 302",
-        {
-          rows: 6,
-          help: "One per line: /old-path /new-path. Add 302 at the end for a temporary redirect."
-        }
+        { rows: 6, help: "One per line: /old-path /new-path. Add 302 at the end for a temporary redirect." }
       ),
       select(
         "platform",

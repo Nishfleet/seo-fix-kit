@@ -70,26 +70,22 @@ class VolumeError extends Error {
   }
 }
 
-/** @param {Partial<Env>} env @param {keyof typeof KEYWORD_VOLUME_PROVIDERS} key */
 export function providerOn(env, key) {
   const provider = KEYWORD_VOLUME_PROVIDERS[key];
   if (provider.flag && String(env?.[provider.flag] || "").toLowerCase() !== "true") return false;
   return provider.secrets.every((name) => String(env?.[name] || "").trim());
 }
 
-/** @param {Partial<Env>} env */
 export function keywordVolumeProviders(env) {
   return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
 }
 
-/** @param {Env} env @param {string} ownerEmail @param {string} accessMode @param {Readonly<Record<string, number>>} caps */
 export async function paidPlanCap(env, ownerEmail, accessMode, caps) {
   if (accessMode === "founder-override") return caps.founder;
   if (!ownerEmail) return 0;
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT offer_key FROM offer_entitlements
-     WHERE owner_email = ? AND offer_key IN ('agency_workspace', 'proof_monitoring')
-       AND status = 'active' AND revoked_at IS NULL`
+    `SELECT offer_key FROM offer_entitlements WHERE owner_email = ? AND offer_key IN ('agency_workspace',
+      'proof_monitoring') AND status = 'active' AND revoked_at IS NULL`
   )
     .bind(ownerEmail)
     .all();
@@ -98,12 +94,9 @@ export async function paidPlanCap(env, ownerEmail, accessMode, caps) {
   return (await hasPaidFixPack(env, ownerEmail)) ? caps.fix_pack : 0;
 }
 
-/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] */
 export function keywordVolumeCap(env, ownerEmail, accessMode = "") {
   return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS);
 }
-
-/** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
 
 async function requestJson(fetcher, url, init) {
   let response;
@@ -181,18 +174,15 @@ async function saveRefreshToken(env, token) {
   if (!secretBoxConfigured(env)) return;
   const sealed = await sealJson(env, { token, seed: env.MSADS_REFRESH_TOKEN }, "keyword-volume-token:bing");
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO keyword_volume_tokens (provider, sealed, updated_at) VALUES ('bing', ?, ?)
-     ON CONFLICT(provider) DO UPDATE SET sealed = excluded.sealed, updated_at = excluded.updated_at`
+    `INSERT INTO keyword_volume_tokens (provider, sealed, updated_at) VALUES ('bing', ?, ?) ON CONFLICT(provider) DO
+      UPDATE SET sealed = excluded.sealed, updated_at = excluded.updated_at`
   )
     .bind(sealed, new Date().toISOString())
     .run();
 }
 
-function dayParts(date) {
-  return { Day: date.getUTCDate(), Month: date.getUTCMonth() + 1, Year: date.getUTCFullYear() };
-}
+const dayParts = (date) => ({ Day: date.getUTCDate(), Month: date.getUTCMonth() + 1, Year: date.getUTCFullYear() });
 
-/** @param {number} now */
 export function bingDateRange(now) {
   const today = new Date(now);
   const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
@@ -200,7 +190,6 @@ export function bingDateRange(now) {
   return { StartDate: dayParts(start), EndDate: dayParts(end) };
 }
 
-/** @param {Record<string, any>} payload @returns {Map<string, { year: number, month: number, count: number }[]>} */
 export function parseBingCounts(payload) {
   const out = new Map();
   for (const item of payload?.KeywordSearchCounts || []) {
@@ -244,7 +233,6 @@ async function fetchBing(env, market, keywords, fetcher, now) {
   return parseBingCounts(payload);
 }
 
-/** @param {Record<string, any>} payload @returns {Map<string, { year: number, month: number, count: number }[]>} */
 export function parseGoogleAdsMetrics(payload) {
   const out = new Map();
   for (const result of payload?.results || []) {
@@ -293,14 +281,11 @@ async function googleAdsCaller(env, fetcher) {
     });
 }
 
-/** @param {string} market */
-function googleAdsTargeting(market) {
-  return {
-    language: `languageConstants/${KEYWORD_MARKETS[market].googleLanguage}`,
-    geoTargetConstants: [`geoTargetConstants/${KEYWORD_MARKETS[market].googleGeo}`],
-    keywordPlanNetwork: "GOOGLE_SEARCH"
-  };
-}
+const googleAdsTargeting = (market) => ({
+  language: `languageConstants/${KEYWORD_MARKETS[market].googleLanguage}`,
+  geoTargetConstants: [`geoTargetConstants/${KEYWORD_MARKETS[market].googleGeo}`],
+  keywordPlanNetwork: "GOOGLE_SEARCH"
+});
 
 async function fetchGoogleAds(env, market, keywords, fetcher) {
   const call = await googleAdsCaller(env, fetcher);
@@ -323,8 +308,8 @@ async function cachedSeries(env, provider, market, keywords, nowIso) {
   for (let index = 0; index < keywords.length; index += 90) {
     const batch = keywords.slice(index, index + 90);
     const rows = await env.WAITLIST_DB.prepare(
-      `SELECT keyword, payload_json FROM keyword_volume_cache
-       WHERE provider = ? AND market = ? AND fetched_at >= ? AND keyword IN (${batch.map(() => "?").join(", ")})`
+      `SELECT keyword, payload_json FROM keyword_volume_cache WHERE provider = ? AND market = ? AND fetched_at >= ? AND
+        keyword IN (${batch.map(() => "?").join(", ")})`
     )
       .bind(provider, market, fresh, ...batch)
       .all();
@@ -336,8 +321,9 @@ async function cachedSeries(env, provider, market, keywords, nowIso) {
 async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
   const statements = keywords.map((keyword) =>
     env.WAITLIST_DB.prepare(
-      `INSERT INTO keyword_volume_cache (provider, market, keyword, payload_json, fetched_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(provider, market, keyword) DO UPDATE SET payload_json = excluded.payload_json, fetched_at = excluded.fetched_at`
+      `INSERT INTO keyword_volume_cache (provider, market, keyword, payload_json, fetched_at) VALUES (?, ?, ?, ?, ?) ON
+        CONFLICT(provider, market, keyword) DO UPDATE SET payload_json = excluded.payload_json, fetched_at =
+        excluded.fetched_at`
     ).bind(provider, market, keyword, JSON.stringify(fetched.get(keyword) || []), nowIso)
   );
   for (let index = 0; index < statements.length; index += 50) {
@@ -384,17 +370,13 @@ async function saveSiteCalibration(env, market, host, volumes, nowIso) {
   if (volumes.siteLogRatioMedian === null || !volumes.calibration.samples) return;
   await env.WAITLIST_DB.prepare(
     `INSERT INTO keyword_volume_calibration (market, host_hash, log_ratio, samples, updated_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(market, host_hash) DO UPDATE SET
-       log_ratio = excluded.log_ratio, samples = excluded.samples, updated_at = excluded.updated_at`
+      ON CONFLICT(market, host_hash) DO UPDATE SET log_ratio = excluded.log_ratio, samples = excluded.samples,
+      updated_at = excluded.updated_at`
   )
     .bind(market, await hostHash(host), volumes.siteLogRatioMedian, volumes.calibration.samples, nowIso)
     .run();
 }
 
-/** @param {Env} env
- * @param {{ owner_email?: string, access_mode?: string, target_url?: string }} job
- * @param {{ keywordRows: Record<string, unknown>[], searchConsoleRows: Record<string, unknown>[], fetcher?: Fetcher, now?: number }} input
- */
 export async function keywordVolumesForAudit(
   env,
   job,
@@ -487,7 +469,6 @@ export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsol
   }
 }
 
-/** @type {Fetcher} */
 function vendorFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts above, never a user-supplied URL
   return fetch(input, init);

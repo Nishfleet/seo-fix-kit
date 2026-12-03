@@ -13,9 +13,7 @@ export function buildCompetitorBenchmark(targetReport = {}, competitorReports = 
     return {
       status: "skipped",
       source: "homepage-proof-snapshot",
-      summary: {
-        competitorsCompared: 0
-      },
+      summary: { competitorsCompared: 0 },
       target: benchmarkSite(targetReport),
       competitors: [],
       repairOpportunities: []
@@ -170,14 +168,13 @@ function benchmarkRepairOpportunities(targetReport = {}, competitors = []) {
     .map((item, index) => ({ ...item, priority: index + 1 }));
 }
 
-function targetIssueAreas(report = {}) {
-  return unique(
+const targetIssueAreas = (report = {}) =>
+  unique(
     (report.findings || [])
       .filter((finding) => finding?.severity && finding.severity !== "good")
       .map(findingArea)
       .filter(Boolean)
   );
-}
 
 function findingArea(finding = {}) {
   const text = `${finding.title || ""} ${finding.why || ""} ${finding.fix || ""}`.toLowerCase();
@@ -260,14 +257,11 @@ function severityRank(severity = "") {
   return 3;
 }
 
-function unique(values = []) {
-  return [...new Set(values.filter(Boolean))];
-}
+const unique = (values = []) => [...new Set(values.filter(Boolean))];
 
-function titleCase(value = "") {
-  return String(value)
+const titleCase = (value = "") =>
+  String(value)
     .split(/\s+/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
-}

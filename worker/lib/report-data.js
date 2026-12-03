@@ -6,10 +6,8 @@ const REPORT_RETENTION_DAYS = 30;
 async function ownerReportRow(env, reportId, access) {
   if (!isSafeReportId(reportId)) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, report_json, owner_email, owner_invite_id, expires_at, url, target_host, created_at, updated_at
-     FROM audit_reports
-     WHERE id = ?
-     LIMIT 1`
+    `SELECT id, report_json, owner_email, owner_invite_id, expires_at, url, target_host, created_at, updated_at FROM
+      audit_reports WHERE id = ? LIMIT 1`
   )
     .bind(reportId)
     .first();
@@ -43,9 +41,7 @@ async function repairProposalReportIdsForFixRequest(env, fixRequestId) {
   if (!fixRequestId) return [];
   try {
     const rows = await env.WAITLIST_DB.prepare(
-      `SELECT report_id, final_report_id
-       FROM repair_proposals
-       WHERE fix_request_id = ?`
+      `SELECT report_id, final_report_id FROM repair_proposals WHERE fix_request_id = ?`
     )
       .bind(fixRequestId)
       .all();
@@ -73,21 +69,15 @@ async function preserveReportIds(env, reportIds = []) {
   )
     .bind(now, ...ids)
     .run();
-  return {
-    reportChanges: Number(reports?.meta?.changes || 0),
-    jobChanges: Number(jobs?.meta?.changes || 0)
-  };
+  return { reportChanges: Number(reports?.meta?.changes || 0), jobChanges: Number(jobs?.meta?.changes || 0) };
 }
 
 async function protectedFixRequestForReport(env, reportId) {
   if (!isSafeReportId(reportId)) return null;
   const placeholders = PRESERVED_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   return env.WAITLIST_DB.prepare(
-    `SELECT id, status
-     FROM fix_requests
-     WHERE status IN (${placeholders})
-       AND (report_id = ? OR final_report_id = ?)
-     LIMIT 1`
+    `SELECT id, status FROM fix_requests WHERE status IN (${placeholders}) AND (report_id = ? OR final_report_id = ?)
+      LIMIT 1`
   )
     .bind(...PRESERVED_FIX_REQUEST_STATUSES, reportId, reportId)
     .first();
@@ -100,22 +90,12 @@ async function protectedRepairExecutionForReport(env, reportId) {
   const fixRequestPlaceholders = PRESERVED_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   try {
     return await env.WAITLIST_DB.prepare(
-      `SELECT repair_proposals.id,
-              repair_proposals.fix_request_id,
-              repair_proposals.approval_status,
-              repair_proposals.delivery_status,
-              fix_requests.status AS fix_request_status
-       FROM repair_proposals
-       LEFT JOIN fix_requests ON fix_requests.id = repair_proposals.fix_request_id
-       WHERE (repair_proposals.report_id = ? OR repair_proposals.final_report_id = ?)
-         AND (
-           (
-             repair_proposals.approval_status IN (${approvalPlaceholders})
-             AND fix_requests.status IN (${fixRequestPlaceholders})
-           )
-           OR repair_proposals.delivery_status IN (${deliveryPlaceholders})
-         )
-       LIMIT 1`
+      `SELECT repair_proposals.id, repair_proposals.fix_request_id, repair_proposals.approval_status,
+        repair_proposals.delivery_status, fix_requests.status AS fix_request_status FROM repair_proposals LEFT JOIN
+        fix_requests ON fix_requests.id = repair_proposals.fix_request_id WHERE (repair_proposals.report_id = ? OR
+        repair_proposals.final_report_id = ?) AND ( ( repair_proposals.approval_status IN (${approvalPlaceholders})
+        AND fix_requests.status IN (${fixRequestPlaceholders}) ) OR repair_proposals.delivery_status IN
+        (${deliveryPlaceholders}) ) LIMIT 1`
     )
       .bind(
         reportId,
@@ -158,15 +138,8 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     reportUrl: `${origin}/beta/reports/${id}`,
     reportDelta,
     repairBrief: appendReportDeltaBrief(report.repairBrief || "", reportDelta),
-    owner: {
-      email: access.ownerEmail,
-      inviteId: access.inviteId || null,
-      accessMode: access.accessMode || "invite"
-    },
-    retention: {
-      expiresAt,
-      days: REPORT_RETENTION_DAYS
-    }
+    owner: { email: access.ownerEmail, inviteId: access.inviteId || null, accessMode: access.accessMode || "invite" },
+    retention: { expiresAt, days: REPORT_RETENTION_DAYS }
   };
   const fitted = fitReportForStorage(compactAuditReportForStorage(saved));
   const storageReport = fitted.report;
@@ -175,9 +148,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
   let storedInR2 = false;
   if (env.REPORTS) {
     try {
-      await env.REPORTS.put(reportR2Key(id), fitted.json, {
-        httpMetadata: { contentType: "application/json" }
-      });
+      await env.REPORTS.put(reportR2Key(id), fitted.json, { httpMetadata: { contentType: "application/json" } });
       storedReportJson = `${R2_REPORT_MARKER}${reportR2Key(id)}`;
       storedInR2 = true;
     } catch {
@@ -204,9 +175,8 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     "(id, url, origin, score, summary_json, report_json, created_at, updated_at, owner_email, owner_session_hash, target_host, expires_at, owner_invite_id)";
   const inserted = jobId
     ? await env.WAITLIST_DB.prepare(
-        `INSERT INTO audit_reports ${columns}
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-         WHERE EXISTS (SELECT 1 FROM audit_jobs WHERE id = ? AND owner_email = ?)`
+        `INSERT INTO audit_reports ${columns} SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM
+          audit_jobs WHERE id = ? AND owner_email = ?)`
       )
         .bind(...values, jobId, access.ownerEmail)
         .run()
@@ -238,9 +208,8 @@ async function recordScoreHistory(env, row) {
   if (!row.ownerEmail) return;
   try {
     await env.WAITLIST_DB.prepare(
-      `INSERT OR IGNORE INTO score_history (owner_email, report_id, url, target_host, score, total_findings, created_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?
-       WHERE EXISTS (SELECT 1 FROM audit_reports WHERE id = ?)`
+      `INSERT OR IGNORE INTO score_history (owner_email, report_id, url, target_host, score, total_findings,
+        created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM audit_reports WHERE id = ?)`
     )
       .bind(
         row.ownerEmail,
@@ -260,9 +229,7 @@ async function recordScoreHistory(env, row) {
 
 const R2_REPORT_MARKER = "r2:";
 
-function reportR2Key(reportId) {
-  return `reports/${reportId}.json`;
-}
+const reportR2Key = (reportId) => `reports/${reportId}.json`;
 
 async function reportJsonForRow(env, row) {
   const raw = String(row?.report_json || "");
@@ -294,9 +261,7 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
       deletedRows.push(row);
       continue;
     }
-    if (await preserveProtectedFixRequestReport(env, row.id)) {
-      protectedIds.push(row.id);
-    }
+    if (await preserveProtectedFixRequestReport(env, row.id)) protectedIds.push(row.id);
   }
   const blobRows = deletedRows
     .map((row) => ({
@@ -340,51 +305,34 @@ async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceho
        )`;
   const statements = [
     env.WAITLIST_DB.prepare(
-      `UPDATE repair_agent_actions
-       SET rerun_state = 'not_run',
-           rerun_report_id = NULL,
-           updated_at = ?,
-           updated_by_email = COALESCE(NULLIF(updated_by_email, ''), owner_email)
-       WHERE rerun_report_id = ?
-         AND ${cleanupAllowedPredicate}`
+      `UPDATE repair_agent_actions SET rerun_state = 'not_run', rerun_report_id = NULL, updated_at = ?,
+        updated_by_email = COALESCE(NULLIF(updated_by_email, ''), owner_email) WHERE rerun_report_id = ? AND
+        ${cleanupAllowedPredicate}`
     ).bind(now, row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
     env.WAITLIST_DB.prepare(
-      `UPDATE repair_queue_items
-       SET status = CASE
-             WHEN status IN ('fixed', 'regressed') THEN 'applied'
-             ELSE status
-           END,
-           rerun_status = 'not_run',
-           last_rerun_report_id = NULL,
-           updated_at = ?,
-           updated_by_email = COALESCE(NULLIF(updated_by_email, ''), owner_email)
-       WHERE last_rerun_report_id = ?
-         AND ${cleanupAllowedPredicate}`
+      `UPDATE repair_queue_items SET status = CASE WHEN status IN ('fixed', 'regressed') THEN 'applied' ELSE status
+        END, rerun_status = 'not_run', last_rerun_report_id = NULL, updated_at = ?, updated_by_email =
+        COALESCE(NULLIF(updated_by_email, ''), owner_email) WHERE last_rerun_report_id = ? AND
+        ${cleanupAllowedPredicate}`
     ).bind(now, row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
+    env.WAITLIST_DB.prepare(`DELETE FROM repair_agent_actions WHERE report_id = ? AND ${cleanupAllowedPredicate}`).bind(
+      row.id,
+      row.id,
+      ...PRESERVED_FIX_REQUEST_STATUSES
+    ),
+    env.WAITLIST_DB.prepare(`DELETE FROM repair_queue_items WHERE report_id = ? AND ${cleanupAllowedPredicate}`).bind(
+      row.id,
+      row.id,
+      ...PRESERVED_FIX_REQUEST_STATUSES
+    ),
+    env.WAITLIST_DB.prepare(`DELETE FROM audit_jobs WHERE report_id = ? AND ${cleanupAllowedPredicate}`).bind(
+      row.id,
+      row.id,
+      ...PRESERVED_FIX_REQUEST_STATUSES
+    ),
     env.WAITLIST_DB.prepare(
-      `DELETE FROM repair_agent_actions
-       WHERE report_id = ?
-         AND ${cleanupAllowedPredicate}`
-    ).bind(row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
-    env.WAITLIST_DB.prepare(
-      `DELETE FROM repair_queue_items
-       WHERE report_id = ?
-         AND ${cleanupAllowedPredicate}`
-    ).bind(row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
-    env.WAITLIST_DB.prepare(
-      `DELETE FROM audit_jobs
-       WHERE report_id = ?
-         AND ${cleanupAllowedPredicate}`
-    ).bind(row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
-    env.WAITLIST_DB.prepare(
-      `DELETE FROM audit_reports
-       WHERE id = ?
-         AND NOT EXISTS (
-           SELECT 1
-           FROM fix_requests
-           WHERE status IN (${protectedStatusPlaceholders})
-             AND (report_id = ? OR final_report_id = ?)
-         )`
+      `DELETE FROM audit_reports WHERE id = ? AND NOT EXISTS ( SELECT 1 FROM fix_requests WHERE status IN
+        (${protectedStatusPlaceholders}) AND (report_id = ? OR final_report_id = ?) )`
     ).bind(row.id, ...PRESERVED_FIX_REQUEST_STATUSES, row.id, row.id)
   ];
   const results = await env.WAITLIST_DB.batch(statements);
@@ -396,15 +344,10 @@ async function recordReportBlobDeletionFailure(env, failure = {}) {
   if (!failure.key) return;
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO audit_report_blob_deletion_failures
-      (blob_key, report_id, error, retry_count, status, created_at, updated_at)
-     VALUES (?, ?, ?, 0, 'pending', ?, ?)
-     ON CONFLICT(blob_key) DO UPDATE SET
-       report_id = excluded.report_id,
-       error = excluded.error,
-       retry_count = retry_count + 1,
-       status = 'pending',
-       updated_at = excluded.updated_at`
+    `INSERT INTO audit_report_blob_deletion_failures (blob_key, report_id, error, retry_count, status, created_at,
+      updated_at) VALUES (?, ?, ?, 0, 'pending', ?, ?) ON CONFLICT(blob_key) DO UPDATE SET report_id =
+      excluded.report_id, error = excluded.error, retry_count = retry_count + 1, status = 'pending', updated_at =
+      excluded.updated_at`
   )
     .bind(failure.key, failure.reportId || "", failure.error || "Report blob deletion failed.", now, now)
     .run();
@@ -430,9 +373,7 @@ function fitReportForStorage(storageReport) {
   const encoder = new TextEncoder();
   let report = storageReport;
   let json = JSON.stringify(report);
-  if (encoder.encode(json).length <= REPORT_STORAGE_MAX_BYTES) {
-    return { report, json, trimmed: false };
-  }
+  if (encoder.encode(json).length <= REPORT_STORAGE_MAX_BYTES) return { report, json, trimmed: false };
 
   let pageLimit = Array.isArray(report.pages) ? report.pages.length : 0;
   while (encoder.encode(json).length > REPORT_STORAGE_MAX_BYTES && pageLimit > 1) {
@@ -455,25 +396,21 @@ function fitReportForStorage(storageReport) {
   return { report, json, trimmed: true };
 }
 
-function compactAuditReportForStorage(report = {}) {
-  return {
-    ...report,
-    pages: Array.isArray(report.pages) ? report.pages.slice(0, 1000).map(compactAuditPageForStorage) : [],
-    pageSummaries: Array.isArray(report.pageSummaries) ? report.pageSummaries.slice(0, 1000) : [],
-    resourceWaterfall: compactResourceWaterfallForStorage(report.resourceWaterfall)
-  };
-}
+const compactAuditReportForStorage = (report = {}) => ({
+  ...report,
+  pages: Array.isArray(report.pages) ? report.pages.slice(0, 1000).map(compactAuditPageForStorage) : [],
+  pageSummaries: Array.isArray(report.pageSummaries) ? report.pageSummaries.slice(0, 1000) : [],
+  resourceWaterfall: compactResourceWaterfallForStorage(report.resourceWaterfall)
+});
 
-function compactAuditPageForStorage(page = {}) {
-  return {
-    ...page,
-    static: compactRenderedFactsForStorage(page.static),
-    rendered: compactRenderedFactsForStorage(page.rendered),
-    linkChecks: compactResourceChecksForStorage(page.linkChecks, 60),
-    imageChecks: compactResourceChecksForStorage(page.imageChecks, 60),
-    resourceWaterfall: compactResourceWaterfallForStorage(page.resourceWaterfall)
-  };
-}
+const compactAuditPageForStorage = (page = {}) => ({
+  ...page,
+  static: compactRenderedFactsForStorage(page.static),
+  rendered: compactRenderedFactsForStorage(page.rendered),
+  linkChecks: compactResourceChecksForStorage(page.linkChecks, 60),
+  imageChecks: compactResourceChecksForStorage(page.imageChecks, 60),
+  resourceWaterfall: compactResourceWaterfallForStorage(page.resourceWaterfall)
+});
 
 function compactRenderedFactsForStorage(facts = {}) {
   if (!facts || typeof facts !== "object") return facts;
@@ -541,13 +478,8 @@ function compactValueForStorage(value) {
 async function latestSavedReportForDelta(env, access, targetHost, now) {
   if (!access.ownerEmail || !targetHost) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT report_json
-     FROM audit_reports
-     WHERE owner_email = ?
-       AND target_host = ?
-       AND (expires_at IS NULL OR expires_at > ?)
-     ORDER BY created_at DESC
-     LIMIT 1`
+    `SELECT report_json FROM audit_reports WHERE owner_email = ? AND target_host = ? AND (expires_at IS NULL OR
+      expires_at > ?) ORDER BY created_at DESC LIMIT 1`
   )
     .bind(access.ownerEmail, targetHost, now)
     .first();

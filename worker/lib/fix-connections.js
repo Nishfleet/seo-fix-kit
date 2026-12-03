@@ -5,7 +5,6 @@ import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safet
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { parseJson } from "./text.js";
 
-export const FIX_PROVIDERS = ["wordpress", "shopify", "webflow"];
 const REQUEST_TIMEOUT_MS = 20_000;
 const SHOPIFY_HOST = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 const VENDOR_HOSTS = new Set(["api.webflow.com", "webflow.com"]);
@@ -56,9 +55,7 @@ export function adapterFor(provider) {
   return null;
 }
 
-function aad(row) {
-  return `${row.id}:${row.owner_email}:${row.provider}`;
-}
+const aad = (row) => `${row.id}:${row.owner_email}:${row.provider}`;
 
 export async function saveConnection(env, { ownerEmail, provider, siteHost, accountLabel, meta, credentials }) {
   const now = new Date().toISOString();
@@ -70,13 +67,10 @@ export async function saveConnection(env, { ownerEmail, provider, siteHost, acco
   const id = existing?.id || crypto.randomUUID();
   const sealed = await sealJson(env, credentials, aad({ id, owner_email: ownerEmail, provider }));
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO fix_connections (id, owner_email, provider, site_host, account_label, meta_json, credentials_sealed, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(owner_email, provider, site_host) DO UPDATE SET
-       account_label = excluded.account_label,
-       meta_json = excluded.meta_json,
-       credentials_sealed = excluded.credentials_sealed,
-       updated_at = excluded.updated_at`
+    `INSERT INTO fix_connections (id, owner_email, provider, site_host, account_label, meta_json, credentials_sealed,
+      created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, provider, site_host) DO
+      UPDATE SET account_label = excluded.account_label, meta_json = excluded.meta_json, credentials_sealed =
+      excluded.credentials_sealed, updated_at = excluded.updated_at`
   )
     .bind(id, ownerEmail, provider, siteHost, accountLabel || "", JSON.stringify(meta || {}), sealed, now, now)
     .run();
@@ -85,8 +79,8 @@ export async function saveConnection(env, { ownerEmail, provider, siteHost, acco
 
 export async function listConnections(env, ownerEmail) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, provider, site_host, account_label, meta_json, created_at, updated_at, last_used_at
-     FROM fix_connections WHERE owner_email = ? ORDER BY updated_at DESC LIMIT 50`
+    `SELECT id, provider, site_host, account_label, meta_json, created_at, updated_at, last_used_at FROM
+      fix_connections WHERE owner_email = ? ORDER BY updated_at DESC LIMIT 50`
   )
     .bind(ownerEmail)
     .all();

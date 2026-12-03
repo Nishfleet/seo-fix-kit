@@ -25,10 +25,7 @@ export function fixPackRepairTarget(report = {}, queueItems = []) {
 }
 
 export function fixPackCheckoutBody(reportId, selectedRepair = null) {
-  return {
-    reportId,
-    selectedRepair: explicitSelectedRepair(selectedRepair)
-  };
+  return { reportId, selectedRepair: explicitSelectedRepair(selectedRepair) };
 }
 
 export function fixPackCheckoutDisabled({ hasPriorityFixes = false, pricingStatus = "", status = "" } = {}) {
@@ -37,9 +34,7 @@ export function fixPackCheckoutDisabled({ hasPriorityFixes = false, pricingStatu
 
 export function fixPackCheckoutOutcome(result = {}) {
   const checkoutUrl = safeDodoCheckoutUrl(result?.checkoutUrl || "");
-  if (checkoutUrl) {
-    return { status: "success", message: "Opening checkout…", checkoutUrl };
-  }
+  if (checkoutUrl) return { status: "success", message: "Opening checkout…", checkoutUrl };
   if (result?.checkoutUrl) {
     return {
       status: "error",
@@ -49,9 +44,7 @@ export function fixPackCheckoutOutcome(result = {}) {
     };
   }
 
-  if (result?.ok) {
-    return { status: "success", message: result.message || "Request received.", checkoutUrl: "" };
-  }
+  if (result?.ok) return { status: "success", message: result.message || "Request received.", checkoutUrl: "" };
 
   return {
     status: "error",
@@ -84,26 +77,18 @@ function explicitSelectedRepair(selectedRepair = null) {
   };
 }
 
-function repairTargetFromQueueItem(item = {}) {
-  return {
-    source: "repair_queue",
-    queueItemId: repairId(item),
-    issueId: repairIssueId(item),
-    title: item.title || "Top repair",
-    severity: item.severity || "notice",
-    status: repairStatus(item) || "open",
-    priority: Number(item.priority || 0)
-  };
-}
+const repairTargetFromQueueItem = (item = {}) => ({
+  source: "repair_queue",
+  queueItemId: repairId(item),
+  issueId: repairIssueId(item),
+  title: item.title || "Top repair",
+  severity: item.severity || "notice",
+  status: repairStatus(item) || "open",
+  priority: Number(item.priority || 0)
+});
 
-function repairId(item = {}) {
-  return item.queueItemId || item.queue_item_id || item.id || "";
-}
+const repairId = (item = {}) => item.queueItemId || item.queue_item_id || item.id || "";
 
-function repairIssueId(item = {}) {
-  return item.issueId || item.issue_id || item.id || "";
-}
+const repairIssueId = (item = {}) => item.issueId || item.issue_id || item.id || "";
 
-function repairStatus(item = {}) {
-  return String(item.status || "").toLowerCase();
-}
+const repairStatus = (item = {}) => String(item.status || "").toLowerCase();

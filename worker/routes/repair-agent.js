@@ -5,18 +5,20 @@ import {
 } from "../../shared/repair-implementation-pack.js";
 import { buildRepairProofReceipt } from "../../shared/repair-proof-receipt.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
+import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { isSafeUuid, parseJson } from "../lib/text.js";
-import { deliverApiWebhooks } from "../lib/webhooks.js";
-import { reportWithAuditRow, repairActionWebhookPayload } from "../../shared/repair-action-rules.js";
+import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
   RepairActionPatchBody,
   RepairQueuePatchBody,
   createRepairActionRecord,
   ensureRepairQueueRows,
+  markdownDownload,
+  repairActionPathParts,
   saveRepairQueueItems,
+  scheduleRepairActionWebhook,
   updateRepairActionRecord
 } from "../lib/repair-agent-actions.js";
 import { parseJsonBody } from "../lib/validation.js";
@@ -49,20 +51,11 @@ async function createRepairAction(request, env, ctx = null) {
 
   const created = await createRepairActionRecord(context.env, context.access, context.reportId, context.report, body);
   if (!created.ok) return jsonNoStore({ error: created.error }, created.status || 400);
-  for (const eventType of created.events || []) {
-    scheduleRepairActionWebhook(context, eventType, created.action);
-  }
+  for (const eventType of created.events || []) scheduleWebhook(context, eventType, created.action);
 
   const queue = await repairQueueResponse(context.env, context.access, context.reportId, context.report);
 
-  return jsonNoStore(
-    {
-      ok: true,
-      action: agentActionResponse(created.action),
-      queue
-    },
-    created.status || 201
-  );
+  return jsonNoStore({ ok: true, action: agentActionResponse(created.action), queue }, created.status || 201);
 }
 
 async function updateRepairAction(request, env, ctx = null) {
@@ -86,32 +79,21 @@ async function updateRepairAction(request, env, ctx = null) {
     const respond = updated.status === 404 ? json : jsonNoStore;
     return respond({ error: updated.error }, updated.status || 400);
   }
-  for (const eventType of updated.events || []) {
-    scheduleRepairActionWebhook(context, eventType, updated.action);
-  }
+  for (const eventType of updated.events || []) scheduleWebhook(context, eventType, updated.action);
 
   const queue = await repairQueueResponse(context.env, context.access, context.reportId, context.report);
 
-  return jsonNoStore({
-    ok: true,
-    action: agentActionResponse(updated.action),
-    queue
-  });
+  return jsonNoStore({ ok: true, action: agentActionResponse(updated.action), queue });
 }
 
-async function getRepairActionImplementationPack(request, env, ctx = null) {
-  const { reportId, actionId } = repairActionImplementationPathParts(request.url);
+async function repairActionDocument(request, env, ctx, suffix, build) {
+  const [reportId, actionId] = repairActionPathParts(request.url, "/api/reports/", suffix);
   if (!reportId || !isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const context = await repairContextForReportId(request, env, reportId, ctx);
   if (!context.ok) return context.response;
 
   const action = await context.env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM repair_agent_actions
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     LIMIT 1`
+    `SELECT * FROM repair_agent_actions WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
     .bind(actionId, context.reportId, context.access.ownerEmail)
     .first();
@@ -121,63 +103,22 @@ async function getRepairActionImplementationPack(request, env, ctx = null) {
   const item = repairImplementationItemForAction(queue.items || [], action);
   if (!item) return jsonNoStore({ error: "Repair item not found." }, 409);
 
-  const pack = buildRepairImplementationPack({ report: context.report, item, action });
-  if (!pack.ok) return jsonNoStore({ error: pack.error }, pack.status || 400);
-
-  return new Response(pack.markdown, {
-    status: 200,
-    headers: secureHeaders({
-      "cache-control": "no-store",
-      "content-disposition": `attachment; filename="${pack.filename}"`,
-      "content-type": pack.contentType,
-      "x-robots-tag": "noindex, nofollow"
-    })
-  });
+  const doc = await build(context, item, action);
+  if (!doc.ok) return jsonNoStore({ error: doc.error }, doc.status || 400);
+  return markdownDownload(doc);
 }
 
-async function getRepairActionProofReceipt(request, env, ctx = null) {
-  const { reportId, actionId } = repairActionProofPathParts(request.url);
-  if (!reportId || !isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
-  const context = await repairContextForReportId(request, env, reportId, ctx);
-  if (!context.ok) return context.response;
+const getRepairActionImplementationPack = (request, env, ctx = null) =>
+  repairActionDocument(request, env, ctx, "/implementation.md", (context, item, action) =>
+    buildRepairImplementationPack({ report: context.report, item, action })
+  );
 
-  const action = await context.env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM repair_agent_actions
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     LIMIT 1`
-  )
-    .bind(actionId, context.reportId, context.access.ownerEmail)
-    .first();
-  if (!action?.id) return json({ error: "Action not found." }, 404);
-
-  const queue = await repairQueueResponse(context.env, context.access, context.reportId, context.report);
-  const item = repairImplementationItemForAction(queue.items || [], action);
-  if (!item) return jsonNoStore({ error: "Repair item not found." }, 409);
-
-  const rerun = await ownerProofReport(context, action.rerun_report_id || "");
-  if (!rerun.ok) return jsonNoStore({ error: rerun.error }, rerun.status || 400);
-
-  const receipt = buildRepairProofReceipt({
-    report: context.report,
-    item,
-    action,
-    rerunReport: rerun.report
+const getRepairActionProofReceipt = (request, env, ctx = null) =>
+  repairActionDocument(request, env, ctx, "/proof.md", async (context, item, action) => {
+    const rerun = await ownerProofReport(context, action.rerun_report_id || "");
+    if (!rerun.ok) return rerun;
+    return buildRepairProofReceipt({ report: context.report, item, action, rerunReport: rerun.report });
   });
-  if (!receipt.ok) return jsonNoStore({ error: receipt.error }, receipt.status || 400);
-
-  return new Response(receipt.markdown, {
-    status: 200,
-    headers: secureHeaders({
-      "cache-control": "no-store",
-      "content-disposition": `attachment; filename="${receipt.filename}"`,
-      "content-type": receipt.contentType,
-      "x-robots-tag": "noindex, nofollow"
-    })
-  });
-}
 
 async function ownerProofReport(context, reportId = "") {
   if (!reportId)
@@ -186,10 +127,7 @@ async function ownerProofReport(context, reportId = "") {
   if (!row) return { ok: false, status: 404, error: "Rerun proof report not found." };
   const parsedReport = parseJson(row.report_json, null);
   if (!parsedReport) return { ok: false, status: 404, error: "Rerun proof report not found." };
-  return {
-    ok: true,
-    report: reportWithAuditRow(parsedReport, row, reportId)
-  };
+  return { ok: true, report: reportWithAuditRow(parsedReport, row, reportId) };
 }
 
 async function repairContext(request, env, suffix, ctx = null) {
@@ -210,13 +148,7 @@ async function repairContextForReportId(request, env, reportId, ctx = null) {
 
 async function repairQueueResponse(env, access, reportId, report) {
   const items = await ensureRepairQueueRows(env, access, reportId, report);
-  return {
-    ok: true,
-    reportId,
-    items,
-    counts: queueCounts(items),
-    updatedAt: new Date().toISOString()
-  };
+  return { ok: true, reportId, items, counts: queueCounts(items), updatedAt: new Date().toISOString() };
 }
 
 function reportIdFromActionPath(rawUrl, suffix) {
@@ -234,42 +166,8 @@ function repairActionIdFromPath(rawUrl) {
   return decodeURIComponent(pathname.slice(index + marker.length));
 }
 
-function repairActionImplementationPathParts(rawUrl) {
-  const pathname = new URL(rawUrl).pathname;
-  const prefix = "/api/reports/";
-  const marker = "/repair-actions/";
-  const suffix = "/implementation.md";
-  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix) || !pathname.includes(marker)) {
-    return { reportId: "", actionId: "" };
-  }
-  const rest = pathname.slice(prefix.length, -suffix.length);
-  const markerIndex = rest.indexOf(marker);
-  if (markerIndex === -1) return { reportId: "", actionId: "" };
-  return {
-    reportId: decodeURIComponent(rest.slice(0, markerIndex).replace(/^\/|\/$/g, "")),
-    actionId: decodeURIComponent(rest.slice(markerIndex + marker.length).replace(/^\/|\/$/g, ""))
-  };
-}
-
-function repairActionProofPathParts(rawUrl) {
-  const pathname = new URL(rawUrl).pathname;
-  const prefix = "/api/reports/";
-  const marker = "/repair-actions/";
-  const suffix = "/proof.md";
-  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix) || !pathname.includes(marker)) {
-    return { reportId: "", actionId: "" };
-  }
-  const rest = pathname.slice(prefix.length, -suffix.length);
-  const markerIndex = rest.indexOf(marker);
-  if (markerIndex === -1) return { reportId: "", actionId: "" };
-  return {
-    reportId: decodeURIComponent(rest.slice(0, markerIndex).replace(/^\/|\/$/g, "")),
-    actionId: decodeURIComponent(rest.slice(markerIndex + marker.length).replace(/^\/|\/$/g, ""))
-  };
-}
-
-function queueCounts(items = []) {
-  return items.reduce(
+const queueCounts = (items = []) =>
+  items.reduce(
     (counts, item) => {
       counts.total += 1;
       counts[item.status] = (counts[item.status] || 0) + 1;
@@ -289,24 +187,13 @@ function queueCounts(items = []) {
       withActions: 0
     }
   );
-}
 
-function scheduleRepairActionWebhook(context, eventType, action = {}) {
-  const delivery = deliverApiWebhooks(
-    context.env,
-    context.access.ownerEmail,
+const scheduleWebhook = (context, eventType, action) =>
+  scheduleRepairActionWebhook(
+    { ...context, ownerEmail: context.access.ownerEmail, label: "Repair action webhook delivery failed" },
     eventType,
-    repairActionWebhookPayload(action, context.report)
-  ).catch((error) => {
-    console.error("Repair action webhook delivery failed", {
-      eventType,
-      actionId: action?.id || "",
-      reportId: action?.report_id || "",
-      error: error?.message || String(error)
-    });
-  });
-  if (context.ctx?.waitUntil) context.ctx.waitUntil(delivery);
-}
+    action
+  );
 
 export {
   createRepairAction,

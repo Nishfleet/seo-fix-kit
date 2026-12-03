@@ -29,11 +29,10 @@ const EXECUTION_STATES = new Set(["not_started", "recorded", "applied", "blocked
 const RERUN_STATES = new Set(["not_run", "fixed", "still_open", "regressed", "new"]);
 const REPAIR_QUEUE_ITEM_LIMIT = 100;
 
-function normalizedEnumValue(value) {
-  return String(value || "")
+const normalizedEnumValue = (value) =>
+  String(value || "")
     .trim()
     .toLowerCase();
-}
 
 function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
   const savedByIssue = new Map((savedRows || []).map((row) => [row.issue_id || row.issueId, row]));
@@ -53,11 +52,7 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
     if (planByKey.has(key)) consumedPlanKeys.add(key);
     items.push(
       queueItemResponse(
-        {
-          ...queueSnapshotFromFinding(finding, plan),
-          issue_id: issueId,
-          source_kind: "finding"
-        },
+        { ...queueSnapshotFromFinding(finding, plan), issue_id: issueId, source_kind: "finding" },
         savedByIssue.get(issueId),
         actionsByIssue.get(issueId)
       )
@@ -72,11 +67,7 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
     seen.add(issueId);
     items.push(
       queueItemResponse(
-        {
-          ...queueSnapshotFromPlan(plan),
-          issue_id: issueId,
-          source_kind: "repair_plan"
-        },
+        { ...queueSnapshotFromPlan(plan), issue_id: issueId, source_kind: "repair_plan" },
         savedByIssue.get(issueId),
         actionsByIssue.get(issueId)
       )
@@ -89,10 +80,7 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
     seen.add(issueId);
     items.push(
       queueItemResponse(
-        {
-          issue_id: issueId,
-          source_kind: row.source_kind || row.sourceKind || "finding"
-        },
+        { issue_id: issueId, source_kind: row.source_kind || row.sourceKind || "finding" },
         row,
         actionsByIssue.get(issueId)
       )
@@ -141,70 +129,64 @@ function queueItemResponse(snapshot = {}, saved = {}, actions = []) {
   };
 }
 
-function queueSnapshotFromFinding(finding = {}, plan = {}) {
-  return {
-    priority: Number(plan.priority || 999),
-    title: cleanText(finding.title || plan.title, 220),
-    severity: cleanSeverity(finding.severity || plan.severity),
-    page_url: cleanText(finding.pageUrl || plan.pageUrl, 600),
-    page_label: cleanText(finding.pageLabel || plan.pageLabel, 120),
-    proof: cleanText(finding.evidence || plan.proof, 1200),
-    fix: cleanText(finding.fix || plan.fix, 1600),
-    snippet: cleanText(finding.snippet || plan.snippet, 3000),
-    acceptance: cleanText(plan.acceptance || finding.acceptance, 1000),
-    confidence: cleanText(finding.confidence || plan.confidence || "verified", 80),
-    source: cleanText(finding.source || plan.source, 160),
-    estimated_effort: cleanText(plan.estimatedEffort || "", 80),
-    work_type: cleanText(plan.workType || "", 80),
-    action_mode: "self_serve",
-    status: "open",
-    rerun_status: "not_run"
-  };
-}
+const queueSnapshotFromFinding = (finding = {}, plan = {}) => ({
+  priority: Number(plan.priority || 999),
+  title: cleanText(finding.title || plan.title, 220),
+  severity: cleanSeverity(finding.severity || plan.severity),
+  page_url: cleanText(finding.pageUrl || plan.pageUrl, 600),
+  page_label: cleanText(finding.pageLabel || plan.pageLabel, 120),
+  proof: cleanText(finding.evidence || plan.proof, 1200),
+  fix: cleanText(finding.fix || plan.fix, 1600),
+  snippet: cleanText(finding.snippet || plan.snippet, 3000),
+  acceptance: cleanText(plan.acceptance || finding.acceptance, 1000),
+  confidence: cleanText(finding.confidence || plan.confidence || "verified", 80),
+  source: cleanText(finding.source || plan.source, 160),
+  estimated_effort: cleanText(plan.estimatedEffort || "", 80),
+  work_type: cleanText(plan.workType || "", 80),
+  action_mode: "self_serve",
+  status: "open",
+  rerun_status: "not_run"
+});
 
-function queueSnapshotFromPlan(plan = {}) {
-  return {
-    priority: Number(plan.priority || 999),
-    title: cleanText(plan.title, 220),
-    severity: cleanSeverity(plan.severity),
-    page_url: cleanText(plan.pageUrl, 600),
-    page_label: cleanText(plan.pageLabel, 120),
-    proof: cleanText(plan.proof, 1200),
-    fix: cleanText(plan.fix, 1600),
-    snippet: cleanText(plan.snippet, 3000),
-    acceptance: cleanText(plan.acceptance, 1000),
-    confidence: cleanText(plan.confidence || "verified", 80),
-    source: cleanText(plan.source, 160),
-    estimated_effort: cleanText(plan.estimatedEffort || "", 80),
-    work_type: cleanText(plan.workType || "", 80),
-    action_mode: "self_serve",
-    status: "open",
-    rerun_status: "not_run"
-  };
-}
+const queueSnapshotFromPlan = (plan = {}) => ({
+  priority: Number(plan.priority || 999),
+  title: cleanText(plan.title, 220),
+  severity: cleanSeverity(plan.severity),
+  page_url: cleanText(plan.pageUrl, 600),
+  page_label: cleanText(plan.pageLabel, 120),
+  proof: cleanText(plan.proof, 1200),
+  fix: cleanText(plan.fix, 1600),
+  snippet: cleanText(plan.snippet, 3000),
+  acceptance: cleanText(plan.acceptance, 1000),
+  confidence: cleanText(plan.confidence || "verified", 80),
+  source: cleanText(plan.source, 160),
+  estimated_effort: cleanText(plan.estimatedEffort || "", 80),
+  work_type: cleanText(plan.workType || "", 80),
+  action_mode: "self_serve",
+  status: "open",
+  rerun_status: "not_run"
+});
 
-function agentActionResponse(row = {}) {
-  return {
-    id: row.id || "",
-    reportId: row.report_id || "",
-    queueItemId: row.queue_item_id || "",
-    issueId: row.issue_id || "",
-    actionMode: cleanActionMode(row.action_mode),
-    actionType: cleanActionType(row.action_type),
-    approvalState: cleanApprovalState(row.approval_state),
-    executionState: cleanExecutionState(row.execution_state),
-    rerunState: cleanRerunState(row.rerun_state),
-    sourceProof: row.source_proof || "",
-    proposedChange: row.proposed_change || "",
-    acceptance: row.acceptance || "",
-    rerunReportId: row.rerun_report_id || "",
-    createdAt: row.created_at || "",
-    updatedAt: row.updated_at || "",
-    approvedAt: row.approved_at || "",
-    appliedAt: row.applied_at || "",
-    updatedByEmail: row.updated_by_email || ""
-  };
-}
+const agentActionResponse = (row = {}) => ({
+  id: row.id || "",
+  reportId: row.report_id || "",
+  queueItemId: row.queue_item_id || "",
+  issueId: row.issue_id || "",
+  actionMode: cleanActionMode(row.action_mode),
+  actionType: cleanActionType(row.action_type),
+  approvalState: cleanApprovalState(row.approval_state),
+  executionState: cleanExecutionState(row.execution_state),
+  rerunState: cleanRerunState(row.rerun_state),
+  sourceProof: row.source_proof || "",
+  proposedChange: row.proposed_change || "",
+  acceptance: row.acceptance || "",
+  rerunReportId: row.rerun_report_id || "",
+  createdAt: row.created_at || "",
+  updatedAt: row.updated_at || "",
+  approvedAt: row.approved_at || "",
+  appliedAt: row.applied_at || "",
+  updatedByEmail: row.updated_by_email || ""
+});
 
 function apiRepairQueueStatusResponse(item = {}) {
   const latestAction = item.latestAction || null;
@@ -220,19 +202,17 @@ function apiRepairQueueStatusResponse(item = {}) {
   };
 }
 
-function apiRepairActionStatusResponse(action = {}) {
-  return {
-    id: action.id || "",
-    action_type: cleanActionType(action.actionType || action.action_type),
-    approval_state: cleanApprovalState(action.approvalState || action.approval_state),
-    execution_state: cleanExecutionState(action.executionState || action.execution_state),
-    rerun_state: cleanRerunState(action.rerunState || action.rerun_state),
-    rerun_report_id: action.rerunReportId || action.rerun_report_id || "",
-    updated_at: action.updatedAt || action.updated_at || "",
-    approved_at: action.approvedAt || action.approved_at || "",
-    applied_at: action.appliedAt || action.applied_at || ""
-  };
-}
+const apiRepairActionStatusResponse = (action = {}) => ({
+  id: action.id || "",
+  action_type: cleanActionType(action.actionType || action.action_type),
+  approval_state: cleanApprovalState(action.approvalState || action.approval_state),
+  execution_state: cleanExecutionState(action.executionState || action.execution_state),
+  rerun_state: cleanRerunState(action.rerunState || action.rerun_state),
+  rerun_report_id: action.rerunReportId || action.rerun_report_id || "",
+  updated_at: action.updatedAt || action.updated_at || "",
+  approved_at: action.approvedAt || action.approved_at || "",
+  applied_at: action.appliedAt || action.applied_at || ""
+});
 
 function apiRepairQueueSummary(items = []) {
   const counts = {
@@ -280,29 +260,22 @@ function defaultProposedChangeForItem(item = {}) {
   return cleanText(lines.join("\n\n"), 4000);
 }
 
-function reportIssuesForQueue(report = {}) {
-  return (Array.isArray(report.findings) ? report.findings : [])
+const reportIssuesForQueue = (report = {}) =>
+  (Array.isArray(report.findings) ? report.findings : [])
     .filter((finding) => finding?.id && finding.severity !== "good")
     .slice(0, REPAIR_QUEUE_ITEM_LIMIT);
-}
 
-function repairPlanKey(item = {}) {
-  return [
-    issuePatternKey(item.title || ""),
-    item.pageUrl || item.page_url || "",
-    item.pageLabel || item.page_label || ""
-  ]
+const repairPlanKey = (item = {}) =>
+  [issuePatternKey(item.title || ""), item.pageUrl || item.page_url || "", item.pageLabel || item.page_label || ""]
     .map((value) =>
       String(value || "")
         .trim()
         .toLowerCase()
     )
     .join("|");
-}
 
-function fallbackIssueId(item = {}, index = 0, prefix = "issue") {
-  return `${prefix}-${index + 1}-${slug(issuePatternKey(item.title || item.fix || "repair"), "repair")}`.slice(0, 120);
-}
+const fallbackIssueId = (item = {}, index = 0, prefix = "issue") =>
+  `${prefix}-${index + 1}-${slug(issuePatternKey(item.title || item.fix || "repair"), "repair")}`.slice(0, 120);
 
 function groupActionsByIssue(rows = []) {
   const grouped = new Map();
@@ -314,29 +287,23 @@ function groupActionsByIssue(rows = []) {
   return grouped;
 }
 
-function latestByUpdatedAt(rows = []) {
-  return [...rows].sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))[0] || null;
-}
+const latestByUpdatedAt = (rows = []) =>
+  [...rows].sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))[0] || null;
 
-function latestAppliedAt(rows = []) {
-  return (
-    [...rows]
-      .filter((row) => cleanExecutionState(row.execution_state || row.executionState) === "applied")
-      .map((row) => row.applied_at || row.appliedAt || "")
-      .filter((value) => Number.isFinite(Date.parse(value || "")))
-      .sort()
-      .at(-1) || ""
-  );
-}
+const latestAppliedAt = (rows = []) =>
+  [...rows]
+    .filter((row) => cleanExecutionState(row.execution_state || row.executionState) === "applied")
+    .map((row) => row.applied_at || row.appliedAt || "")
+    .filter((value) => Number.isFinite(Date.parse(value || "")))
+    .sort()
+    .at(-1) || "";
 
 function cleanQueueStatus(value) {
   const status = normalizedEnumValue(value);
   return QUEUE_STATUSES.has(status) ? status : "open";
 }
 
-function canPatchRepairQueueStatus(value) {
-  return QUEUE_PATCH_STATUSES.has(normalizedEnumValue(value));
-}
+const canPatchRepairQueueStatus = (value) => QUEUE_PATCH_STATUSES.has(normalizedEnumValue(value));
 
 function cleanActionMode(value) {
   const mode = normalizedEnumValue(value);
@@ -363,25 +330,15 @@ function cleanRerunState(value) {
   return RERUN_STATES.has(state) ? state : "not_run";
 }
 
-function isApprovalState(value) {
-  return APPROVAL_STATES.has(normalizedEnumValue(value));
-}
+const isApprovalState = (value) => APPROVAL_STATES.has(normalizedEnumValue(value));
 
-function isExecutionState(value) {
-  return EXECUTION_STATES.has(normalizedEnumValue(value));
-}
+const isExecutionState = (value) => EXECUTION_STATES.has(normalizedEnumValue(value));
 
-function isRerunState(value) {
-  return RERUN_STATES.has(normalizedEnumValue(value));
-}
+const isRerunState = (value) => RERUN_STATES.has(normalizedEnumValue(value));
 
-function isActionMode(value) {
-  return ACTION_MODES.has(normalizedEnumValue(value));
-}
+const isActionMode = (value) => ACTION_MODES.has(normalizedEnumValue(value));
 
-function isActionType(value) {
-  return ACTION_TYPES.has(normalizedEnumValue(value));
-}
+const isActionType = (value) => ACTION_TYPES.has(normalizedEnumValue(value));
 
 function cleanSeverity(value) {
   const severity = String(value || "")
@@ -390,9 +347,7 @@ function cleanSeverity(value) {
   return ["critical", "warning", "notice", "good"].includes(severity) ? severity : "notice";
 }
 
-function cleanId(input) {
-  return cleanText(input, 160).replace(/[^a-z0-9._:-]/gi, "-");
-}
+const cleanId = (input) => cleanText(input, 160).replace(/[^a-z0-9._:-]/gi, "-");
 
 export {
   agentActionResponse,

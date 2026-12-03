@@ -4,7 +4,7 @@ import { dodoRepairSprintCheckoutConfigStatus } from "../../shared/dodo.js";
 import { repairSprintEligibilityFromProposals } from "../../shared/offers.js";
 import { buildRepairProposalsFromReport } from "../../shared/repair-execution.js";
 import { buildRemediationBrief } from "../../shared/remediation-brief.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { betaAccessResponse, betaAccessStatus, revokeOwnedRoute } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
@@ -39,21 +39,14 @@ const CollaborationBody = body({
     .transform((items) => items || [])
 });
 
-const RepairProposalApprovalBody = body({
-  action: text(40),
-  ownerNote: text(1000),
-  owner_note: text(1000)
-});
+const RepairProposalApprovalBody = body({ action: text(40), ownerNote: text(1000), owner_note: text(1000) });
 
 const REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES = new Set(["paid", "in_progress"]);
 
 async function getTeamMembers(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  return jsonNoStore({
-    ok: true,
-    members: await teamMembersForOwner(env, access.ownerEmail)
-  });
+  return jsonNoStore({ ok: true, members: await teamMembersForOwner(env, access.ownerEmail) });
 }
 
 async function createTeamMember(request, env) {
@@ -68,28 +61,18 @@ async function createTeamMember(request, env) {
     return jsonNoStore({ error: "That is your own email. You already own this workspace." }, 400);
 
   const existing = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM team_members
-     WHERE owner_email = ?
-       AND member_email = ?
-       AND status = 'active'
-     LIMIT 1`
+    `SELECT * FROM team_members WHERE owner_email = ? AND member_email = ? AND status = 'active' LIMIT 1`
   )
     .bind(access.ownerEmail, memberEmail)
     .first();
   if (existing?.id) return jsonNoStore({ ok: true, member: teamMemberResponse(existing), deduped: true });
 
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count
-     FROM team_members
-     WHERE owner_email = ?
-       AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM team_members WHERE owner_email = ? AND status = 'active'`
   )
     .bind(access.ownerEmail)
     .first();
-  const agency = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, {
-    teamSeats: Number(count?.count || 0)
-  });
+  const agency = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, { teamSeats: Number(count?.count || 0) });
   if (Number(count?.count || 0) >= agency.limits.teamSeats) {
     return jsonNoStore(
       {
@@ -114,9 +97,8 @@ async function createTeamMember(request, env) {
     revoked_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO team_members
-      (id, owner_email, member_email, member_name, role, status, created_at, updated_at, revoked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO team_members (id, owner_email, member_email, member_name, role, status, created_at, updated_at,
+      revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
@@ -133,25 +115,7 @@ async function createTeamMember(request, env) {
   return jsonNoStore({ ok: true, member: teamMemberResponse(row) });
 }
 
-async function revokeTeamMember(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-  const url = new URL(request.url);
-  const id = decodeURIComponent(url.pathname.slice("/api/team/members/".length));
-  if (!isSafeUuid(id)) return json({ error: "Teammate not found." }, 404);
-  const now = new Date().toISOString();
-  const updated = await env.WAITLIST_DB.prepare(
-    `UPDATE team_members
-     SET status = 'revoked', revoked_at = ?, updated_at = ?
-     WHERE id = ?
-       AND owner_email = ?
-       AND status = 'active'`
-  )
-    .bind(now, now, id, access.ownerEmail)
-    .run();
-  if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "Teammate not found." }, 404);
-  return jsonNoStore({ ok: true, id, status: "revoked" });
-}
+const revokeTeamMember = revokeOwnedRoute("/api/team/members/", "team_members", "Teammate not found.");
 
 async function getReportCollaboration(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -193,12 +157,7 @@ async function updateRepairProposalApproval(request, env) {
   if (!row) return json({ error: "Report not found." }, 404);
 
   const existing = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM repair_proposals
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     LIMIT 1`
+    `SELECT * FROM repair_proposals WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
     .bind(proposalId, reportId, access.ownerEmail)
     .first();
@@ -208,9 +167,7 @@ async function updateRepairProposalApproval(request, env) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   const action = body.action.toLowerCase();
-  if (!["approve", "dismiss"].includes(action)) {
-    return jsonNoStore({ error: "Choose approve or dismiss." }, 400);
-  }
+  if (!["approve", "dismiss"].includes(action)) return jsonNoStore({ error: "Choose approve or dismiss." }, 400);
   if ((existing.delivery_status || "draft") !== "draft") {
     return jsonNoStore({ error: "Delivery has started, so this approval can no longer change." }, 409);
   }
@@ -222,26 +179,10 @@ async function updateRepairProposalApproval(request, env) {
   const nextApprovalStatus = action === "approve" ? "approved" : "dismissed";
   const updateResult = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- checks that this proposal's own order is still open, not whether the owner has paid
-    `UPDATE repair_proposals
-     SET approval_status = ?,
-         owner_note = ?,
-         approved_at = ?,
-         approved_by_email = ?,
-         dismissed_at = ?,
-         updated_at = ?
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-       AND delivery_status = 'draft'
-       AND (
-         COALESCE(fix_request_id, '') = ''
-         OR EXISTS (
-           SELECT 1
-           FROM fix_requests
-           WHERE fix_requests.id = repair_proposals.fix_request_id
-             AND fix_requests.status IN ('paid', 'in_progress')
-         )
-       )`
+    `UPDATE repair_proposals SET approval_status = ?, owner_note = ?, approved_at = ?, approved_by_email = ?,
+      dismissed_at = ?, updated_at = ? WHERE id = ? AND report_id = ? AND owner_email = ? AND delivery_status =
+      'draft' AND ( COALESCE(fix_request_id, '') = '' OR EXISTS ( SELECT 1 FROM fix_requests WHERE fix_requests.id =
+      repair_proposals.fix_request_id AND fix_requests.status IN ('paid', 'in_progress') ) )`
   )
     .bind(
       nextApprovalStatus,
@@ -278,10 +219,7 @@ async function updateRepairProposalApproval(request, env) {
 
 function repairProposalApprovalWindowStatus(status) {
   const normalized = normalizeFixRequestStatus(status, "missing");
-  return {
-    ok: REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES.has(normalized),
-    status: normalized
-  };
+  return { ok: REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES.has(normalized), status: normalized };
 }
 
 async function logRepairProposalEvent(
@@ -290,9 +228,8 @@ async function logRepairProposalEvent(
 ) {
   try {
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO repair_proposal_events
-        (id, proposal_id, fix_request_id, event, actor_type, actor_email, from_status, to_status, detail_json, created_at)
-       VALUES (?, ?, ?, ?, 'owner', ?, ?, ?, ?, ?)`
+      `INSERT INTO repair_proposal_events (id, proposal_id, fix_request_id, event, actor_type, actor_email,
+        from_status, to_status, detail_json, created_at) VALUES (?, ?, ?, ?, 'owner', ?, ?, ?, ?, ?)`
     )
       .bind(
         crypto.randomUUID(),
@@ -313,39 +250,27 @@ async function logRepairProposalEvent(
 
 async function teamMembersForOwner(env, ownerEmail) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM team_members
-     WHERE owner_email = ?
-       AND status = 'active'
-     ORDER BY member_email ASC
-     LIMIT 50`
+    `SELECT * FROM team_members WHERE owner_email = ? AND status = 'active' ORDER BY member_email ASC LIMIT 50`
   )
     .bind(ownerEmail)
     .all();
   return rows.results.map(teamMemberResponse);
 }
 
-function teamMemberResponse(row = {}) {
-  return {
-    id: row.id || "",
-    email: row.member_email || "",
-    name: row.member_name || "",
-    role: row.role || "editor",
-    status: row.status || "active",
-    createdAt: row.created_at || "",
-    updatedAt: row.updated_at || ""
-  };
-}
+const teamMemberResponse = (row = {}) => ({
+  id: row.id || "",
+  email: row.member_email || "",
+  name: row.member_name || "",
+  role: row.role || "editor",
+  status: row.status || "active",
+  createdAt: row.created_at || "",
+  updatedAt: row.updated_at || ""
+});
 
 async function reportCollaborationResponse(env, access, reportId, report) {
   const [members, saved] = await Promise.all([
     teamMembersForOwner(env, access.ownerEmail),
-    env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM issue_collaboration
-       WHERE report_id = ?
-         AND owner_email = ?`
-    )
+    env.WAITLIST_DB.prepare(`SELECT * FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`)
       .bind(reportId, access.ownerEmail)
       .all()
   ]);
@@ -360,22 +285,20 @@ async function reportCollaborationResponse(env, access, reportId, report) {
   };
 }
 
-function issueCollaborationResponse(finding = {}, row = {}) {
-  return {
-    issueId: finding.id || "",
-    title: finding.title || "",
-    severity: finding.severity || "notice",
-    pageLabel: finding.pageLabel || "",
-    pageUrl: finding.pageUrl || "",
-    proof: finding.evidence || "",
-    fix: finding.fix || "",
-    status: row?.status || "open",
-    assigneeEmail: row?.assignee_email || "",
-    note: row?.note || "",
-    updatedAt: row?.updated_at || "",
-    updatedByEmail: row?.updated_by_email || ""
-  };
-}
+const issueCollaborationResponse = (finding = {}, row = {}) => ({
+  issueId: finding.id || "",
+  title: finding.title || "",
+  severity: finding.severity || "notice",
+  pageLabel: finding.pageLabel || "",
+  pageUrl: finding.pageUrl || "",
+  proof: finding.evidence || "",
+  fix: finding.fix || "",
+  status: row?.status || "open",
+  assigneeEmail: row?.assignee_email || "",
+  note: row?.note || "",
+  updatedAt: row?.updated_at || "",
+  updatedByEmail: row?.updated_by_email || ""
+});
 
 async function saveIssueCollaborations(env, access, reportId, report, items = []) {
   if (!Array.isArray(items)) return { ok: false, error: "Send collaboration items as a JSON array." };
@@ -394,11 +317,7 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       return { ok: false, error: "Pick an active teammate to assign this problem to." };
     }
     const existing = await env.WAITLIST_DB.prepare(
-      `SELECT id, created_at
-       FROM issue_collaboration
-       WHERE report_id = ?
-         AND issue_id = ?
-       LIMIT 1`
+      `SELECT id, created_at FROM issue_collaboration WHERE report_id = ? AND issue_id = ? LIMIT 1`
     )
       .bind(reportId, issueId)
       .first();
@@ -415,15 +334,10 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       updated_by_email: access.ownerEmail
     };
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO issue_collaboration
-        (id, report_id, owner_email, issue_id, assignee_email, status, note, created_at, updated_at, updated_by_email)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(report_id, issue_id) DO UPDATE SET
-         assignee_email = excluded.assignee_email,
-         status = excluded.status,
-         note = excluded.note,
-         updated_at = excluded.updated_at,
-         updated_by_email = excluded.updated_by_email`
+      `INSERT INTO issue_collaboration (id, report_id, owner_email, issue_id, assignee_email, status, note, created_at,
+        updated_at, updated_by_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(report_id, issue_id) DO UPDATE
+        SET assignee_email = excluded.assignee_email, status = excluded.status, note = excluded.note, updated_at =
+        excluded.updated_at, updated_by_email = excluded.updated_by_email`
     )
       .bind(
         row.id,
@@ -442,13 +356,11 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
   return { ok: true };
 }
 
-function reportIssuesForCollaboration(report = {}) {
-  return (report.findings || []).filter((finding) => finding?.id && finding.severity !== "good").slice(0, 50);
-}
+const reportIssuesForCollaboration = (report = {}) =>
+  (report.findings || []).filter((finding) => finding?.id && finding.severity !== "good").slice(0, 50);
 
-function reportIdFromSuffixPath(pathname, suffix) {
-  return decodeURIComponent(pathname.slice("/api/reports/".length, -suffix.length));
-}
+const reportIdFromSuffixPath = (pathname, suffix) =>
+  decodeURIComponent(pathname.slice("/api/reports/".length, -suffix.length));
 
 function cleanTeamRole(value) {
   const role = String(value || "")
@@ -477,45 +389,34 @@ async function getSavedReport(request, env) {
     : wantsRemediationBrief
       ? relative.slice(0, -"/remediation-brief.json".length)
       : relative;
-  if (!isSafeReportId(id)) {
-    return json({ error: "Report not found." }, 404);
-  }
+  if (!isSafeReportId(id)) return json({ error: "Report not found." }, 404);
 
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, report_json, owner_email, owner_invite_id, expires_at FROM audit_reports WHERE id = ? LIMIT 1`
   )
     .bind(id)
     .first();
-  if (!row?.report_json) {
-    return json({ error: "Report not found." }, 404);
-  }
+  if (!row?.report_json) return json({ error: "Report not found." }, 404);
   if (row.expires_at && row.expires_at <= new Date().toISOString()) {
     const deleted = await deleteReportRowsWithBlobs(env, [{ id, report_json: row.report_json }]);
-    if (deleted.protectedIds.includes(id)) {
-      row.expires_at = null;
-    } else {
+    if (deleted.protectedIds.includes(id)) row.expires_at = null;
+    else {
       return json({ error: "This report expired. Run a new audit to get a fresh report." }, 404);
     }
   }
-  if (row.owner_email && row.owner_email !== access.ownerEmail) {
-    return json({ error: "Report not found." }, 404);
-  }
+  if (row.owner_email && row.owner_email !== access.ownerEmail) return json({ error: "Report not found." }, 404);
   if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
     return json({ error: "Report not found." }, 404);
   }
 
   const reportJson = await reportJsonForRow(env, row);
-  if (!reportJson) {
-    return json({ error: "Report not found." }, 404);
-  }
+  if (!reportJson) return json({ error: "Report not found." }, 404);
   const report = JSON.parse(reportJson);
   if (report.projectedScore && Array.isArray(report.repairPlan)) {
     report.projectedScore = projectedScore(report.repairPlan, report.findings || [], report.projectedScore.from);
   }
   report.reportUrl = `${url.origin}${report.reportPath || `/beta/reports/${id}`}`;
-  if (!row.expires_at && report.retention) {
-    report.retention = { ...report.retention, expiresAt: "", preserved: true };
-  }
+  if (!row.expires_at && report.retention) report.retention = { ...report.retention, expiresAt: "", preserved: true };
 
   const fullAccess = await hasFullReportAccess(env, access, id);
   report.earlyBird = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE);
@@ -532,16 +433,10 @@ async function getSavedReport(request, env) {
     });
   }
 
-  if (wantsRemediationBrief) {
-    return jsonNoStore(buildRemediationBrief(report));
-  }
+  if (wantsRemediationBrief) return jsonNoStore(buildRemediationBrief(report));
 
   const fixRequest = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM fix_requests
-     WHERE report_id = ? AND owner_email = ?
-     ORDER BY created_at DESC
-     LIMIT 1`
+    `SELECT * FROM fix_requests WHERE report_id = ? AND owner_email = ? ORDER BY created_at DESC LIMIT 1`
   )
     .bind(id, access.ownerEmail)
     .first();
@@ -582,12 +477,8 @@ async function getSavedReport(request, env) {
 async function repairProposalsForReport(env, reportId, ownerEmail) {
   try {
     const rows = await env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM repair_proposals
-       WHERE report_id = ?
-         AND owner_email = ?
-       ORDER BY priority ASC, updated_at DESC
-       LIMIT 50`
+      `SELECT * FROM repair_proposals WHERE report_id = ? AND owner_email = ? ORDER BY priority ASC, updated_at DESC
+        LIMIT 50`
     )
       .bind(reportId, ownerEmail)
       .all();
@@ -608,10 +499,7 @@ async function seedRepairProposalsForReport(env, report, reportRow, ownerEmail) 
   });
   if (!proposals.length) return;
   const saved = await env.WAITLIST_DB.prepare(
-    `SELECT issue_id
-     FROM repair_proposals
-     WHERE report_id = ?
-       AND owner_email = ?`
+    `SELECT issue_id FROM repair_proposals WHERE report_id = ? AND owner_email = ?`
   )
     .bind(reportRow.id, ownerEmail)
     .all();
@@ -620,11 +508,10 @@ async function seedRepairProposalsForReport(env, report, reportRow, ownerEmail) 
   for (const proposal of proposals) {
     if (existingIssueIds.has(proposal.issueId)) continue;
     await env.WAITLIST_DB.prepare(
-      `INSERT OR IGNORE INTO repair_proposals
-        (id, fix_request_id, report_id, owner_email, issue_id, issue_title, target_url, target_host,
-         severity, source, priority, execution_mode, approval_status, delivery_status, generated_title,
-         generated_summary, proof_json, proposal_json, acceptance_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT OR IGNORE INTO repair_proposals (id, fix_request_id, report_id, owner_email, issue_id, issue_title,
+        target_url, target_host, severity, source, priority, execution_mode, approval_status, delivery_status,
+        generated_title, generated_summary, proof_json, proposal_json, acceptance_json, created_at, updated_at) VALUES
+        (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         crypto.randomUUID(),
@@ -681,13 +568,7 @@ function summarizeIssuePatterns(rows) {
     for (const finding of report.findings || []) {
       if (finding.severity === "good") continue;
       const key = issuePatternKey(finding.title || "Unknown issue");
-      const current = counts.get(key) || {
-        title: key,
-        count: 0,
-        critical: 0,
-        warnings: 0,
-        notices: 0
-      };
+      const current = counts.get(key) || { title: key, count: 0, critical: 0, warnings: 0, notices: 0 };
       current.count += 1;
       if (finding.severity === "critical") current.critical += 1;
       if (finding.severity === "warning") current.warnings += 1;

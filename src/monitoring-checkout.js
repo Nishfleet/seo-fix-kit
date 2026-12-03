@@ -1,18 +1,11 @@
 import { safeDodoCheckoutUrl } from "./dodo-checkout-url.js";
 
-function monitoringCheckoutDisabled({ checkoutReady = false, status = "idle", hasEligibleSite = true } = {}) {
-  return status === "submitting" || !checkoutReady || !hasEligibleSite;
-}
+const monitoringCheckoutDisabled = ({ checkoutReady = false, status = "idle", hasEligibleSite = true } = {}) =>
+  status === "submitting" || !checkoutReady || !hasEligibleSite;
 
 function monitoringCheckoutOutcome(payload = {}, { offerName = "Pro" } = {}) {
   const checkoutUrl = safeDodoCheckoutUrl(payload.checkoutUrl || "");
-  if (checkoutUrl) {
-    return {
-      status: "redirecting",
-      message: payload.message || "Opening checkout…",
-      checkoutUrl
-    };
-  }
+  if (checkoutUrl) return { status: "redirecting", message: payload.message || "Opening checkout…", checkoutUrl };
   if (payload.checkoutUrl) {
     return {
       status: "error",
@@ -22,11 +15,7 @@ function monitoringCheckoutOutcome(payload = {}, { offerName = "Pro" } = {}) {
     };
   }
   if (payload.mode === "active") {
-    return {
-      status: "success",
-      message: payload.message || `${offerName} is already active.`,
-      checkoutUrl: ""
-    };
+    return { status: "success", message: payload.message || `${offerName} is already active.`, checkoutUrl: "" };
   }
   return {
     status: payload.checkoutAvailable === false ? "unavailable" : "error",
@@ -35,12 +24,10 @@ function monitoringCheckoutOutcome(payload = {}, { offerName = "Pro" } = {}) {
   };
 }
 
-function monitoringCheckoutErrorOutcome(error, { offerName = "Pro" } = {}) {
-  return {
-    status: "error",
-    message: error?.message || `${offerName} checkout is unavailable.`,
-    checkoutUrl: ""
-  };
-}
+const monitoringCheckoutErrorOutcome = (error, { offerName = "Pro" } = {}) => ({
+  status: "error",
+  message: error?.message || `${offerName} checkout is unavailable.`,
+  checkoutUrl: ""
+});
 
 export { monitoringCheckoutDisabled, monitoringCheckoutErrorOutcome, monitoringCheckoutOutcome };

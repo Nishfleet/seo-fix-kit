@@ -110,12 +110,7 @@ const OFFER_CATALOG = [
   }
 ];
 
-const BETA_AGENCY_LIMITS = {
-  clientLinksPerReport: 10,
-  teamSeats: 10,
-  reportDomains: 1,
-  clientSites: 5
-};
+const BETA_AGENCY_LIMITS = { clientLinksPerReport: 10, teamSeats: 10, reportDomains: 1, clientSites: 5 };
 
 /** @param {{ fixPackCheckoutReady?: boolean, monitoringCheckoutReady?: boolean, repairSprintCheckoutReady?: boolean, agencyCheckoutReady?: boolean, entitlements?: OfferEntitlementRow[] }} [options]
  * @returns {(CatalogOffer & { checkoutLive: boolean, checkoutConfigured: boolean, entitlementStatus: string, entitlementSource: string, currentPeriodEnd: string, limits: Record<string, number> })[]}
@@ -306,18 +301,16 @@ function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, op
 /** @param {OfferEntitlementRow[]} [entitlements]
  * @returns {boolean}
  */
-function hasFixFileSubscription(entitlements = []) {
-  return (entitlements || []).some(
+const hasFixFileSubscription = (entitlements = []) =>
+  (entitlements || []).some(
     (row) => FIX_FILE_SUBSCRIPTION_OFFERS.includes(String(row.offer_key || row.offerKey)) && row.status === "active"
   );
-}
 
 /** @param {{ checkoutLive?: boolean, entitlementStatus?: string }[]} [offers]
  * @returns {{ checkoutLive?: boolean, entitlementStatus?: string }[]}
  */
-function sellableOffers(offers = []) {
-  return offers.filter((offer) => offer.checkoutLive || offer.entitlementStatus === "active");
-}
+const sellableOffers = (offers = []) =>
+  offers.filter((offer) => offer.checkoutLive || offer.entitlementStatus === "active");
 
 /** @param {unknown} value
  * @returns {Record<string, number>}

@@ -98,13 +98,7 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
     limit: options.limit || MAX_BACKLINK_ROWS
   });
   if (!parsed.ok || !parsed.rows.length) {
-    return {
-      status: "skipped",
-      source,
-      summary: { imported: 0 },
-      rows: [],
-      repairOpportunities: []
-    };
+    return { status: "skipped", source, summary: { imported: 0 }, rows: [], repairOpportunities: [] };
   }
 
   const targetOrigin = safeOrigin(report.url || report.origin || "");
@@ -271,10 +265,7 @@ async function fetchSource(url, fetcher, privateAddressResolver) {
       fetcher,
       url,
       {
-        headers: {
-          accept: "text/html,application/xhtml+xml",
-          "user-agent": "SEOFixKit/0.9 backlink-proof-audit"
-        },
+        headers: { accept: "text/html,application/xhtml+xml", "user-agent": "SEOFixKit/0.9 backlink-proof-audit" },
         signal: controller.signal
       },
       { privateAddressResolver }
@@ -284,20 +275,9 @@ async function fetchSource(url, fetcher, privateAddressResolver) {
       contentType.includes("text/html") || contentType.includes("application/xhtml")
         ? (await response.text()).slice(0, MAX_SOURCE_HTML_BYTES)
         : "";
-    return {
-      ok: response.ok,
-      status: response.status,
-      contentType,
-      html: body
-    };
+    return { ok: response.ok, status: response.status, contentType, html: body };
   } catch (error) {
-    return {
-      ok: false,
-      status: 0,
-      contentType: "",
-      html: "",
-      error: error?.message || "Could not fetch source page."
-    };
+    return { ok: false, status: 0, contentType: "", html: "", error: error?.message || "Could not fetch source page." };
   } finally {
     clearTimeout(timeout);
   }
@@ -315,10 +295,7 @@ async function targetStatusFor(targetUrl, context) {
     let { response, finalUrl } = await fetchPublicUrl(
       context.fetcher,
       targetUrl,
-      {
-        method: "HEAD",
-        signal: AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined
-      },
+      { method: "HEAD", signal: AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined },
       { privateAddressResolver: context.privateAddressResolver }
     );
     if (response.status === 403 || response.status === 405) {
@@ -326,18 +303,11 @@ async function targetStatusFor(targetUrl, context) {
       ({ response, finalUrl } = await fetchPublicUrl(
         context.fetcher,
         targetUrl,
-        {
-          method: "GET",
-          signal: AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined
-        },
+        { method: "GET", signal: AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined },
         { privateAddressResolver: context.privateAddressResolver }
       ));
     }
-    return {
-      ok: response.ok,
-      status: response.status,
-      evidence: `${method} ${finalUrl} returned ${response.status}.`
-    };
+    return { ok: response.ok, status: response.status, evidence: `${method} ${finalUrl} returned ${response.status}.` };
   } catch {
     return { ok: false, status: 0, evidence: `Could not verify backlink target ${targetUrl}.` };
   }
@@ -350,11 +320,7 @@ function extractLinks(html = "", baseUrl = "") {
     if (!href) continue;
     const absolute = absoluteUrl(href, baseUrl);
     if (!absolute) continue;
-    links.push({
-      href: absolute,
-      rel: attr(match[1], "rel") || "",
-      anchorText: cleanText(stripTags(match[2]), 160)
-    });
+    links.push({ href: absolute, rel: attr(match[1], "rel") || "", anchorText: cleanText(stripTags(match[2]), 160) });
     if (links.length >= 500) break;
   }
   return links;
@@ -377,9 +343,7 @@ export function normalizeUrlForComparison(value = "") {
     url.protocol = "https:";
     url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
     url.hash = "";
-    if (url.pathname !== "/" && url.pathname.endsWith("/")) {
-      url.pathname = url.pathname.replace(/\/+$/, "");
-    }
+    if (url.pathname !== "/" && url.pathname.endsWith("/")) url.pathname = url.pathname.replace(/\/+$/, "");
     return url.href;
   } catch {
     return String(value || "");
@@ -515,6 +479,4 @@ function pageStatusMap(pages = []) {
   return map;
 }
 
-function stripTags(value = "") {
-  return String(value).replace(/<[^>]*>/g, " ");
-}
+const stripTags = (value = "") => String(value).replace(/<[^>]*>/g, " ");

@@ -15,7 +15,6 @@ import { body, parseJsonBody, text } from "../lib/validation.js";
 const NOT_CONFIGURED = "Bing Webmaster connections are not set up on this server yet. Use the CSV import for now.";
 const KeyBody = body({ apiKey: text(200) });
 
-/** @param {Record<string, any> | null} connection */
 function connectionResponse(connection) {
   if (!connection) return null;
   return {
@@ -27,9 +26,6 @@ function connectionResponse(connection) {
   };
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function getBingWebmasterStatus(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -42,9 +38,6 @@ export async function getBingWebmasterStatus(request, env) {
   });
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function saveBingWebmasterKey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -78,9 +71,6 @@ export async function saveBingWebmasterKey(request, env) {
   });
 }
 
-/** @param {Request} request
- * @param {Env} env
- */
 export async function deleteBingWebmasterConnection(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

@@ -19,20 +19,15 @@ const CACHE_MS = 6 * 86_400_000;
 const CONCURRENCY = 4;
 export const SERP_COST_USD = 0.001;
 
-/** @param {Partial<Env>} env */
 export function rankTrackingOn(env) {
   return Boolean(String(env?.SERPER_API_KEY || "").trim());
 }
 
-/** @param {string} text */
 async function sha256(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** @typedef {(input: string, init: RequestInit) => Promise<Response>} Fetcher */
-
-/** @param {Env} env @param {string} keyword @param {string} market @param {Fetcher} fetcher @param {number} now */
 export async function googleTop10(env, keyword, market, fetcher, now = Date.now()) {
   const gl = market.toLowerCase();
   const hl = languageCode(KEYWORD_MARKETS[market]?.language);
@@ -54,7 +49,6 @@ export async function googleTop10(env, keyword, market, fetcher, now = Date.now(
   return { ...result, cached: false };
 }
 
-/** @param {Env} env @param {string} domain @param {Map<string, Promise<number | null>>} memo */
 function authorityOf(env, domain, memo) {
   if (!memo.has(domain)) {
     memo.set(
@@ -62,7 +56,7 @@ function authorityOf(env, domain, memo) {
       lookupDomain(env, domain).then((row) => (row ? row.authority : null))
     );
   }
-  return /** @type {Promise<number | null>} */ (memo.get(domain));
+  return memo.get(domain);
 }
 
 export async function rankTrackingForAudit(
@@ -139,7 +133,6 @@ export async function rankTrackingForAudit(
   }
 }
 
-/** @type {Fetcher} */
 function vendorFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
   return fetch(input, init);

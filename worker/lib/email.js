@@ -35,9 +35,7 @@ function allRecipientsMatchInternalDomains(env, to, from) {
   );
 }
 
-function emailSender(env) {
-  return String(env.SEOFIXKIT_EMAIL_FROM || "").trim();
-}
+const emailSender = (env) => String(env.SEOFIXKIT_EMAIL_FROM || "").trim();
 
 const SUPPORT_EMAIL = "support@seofixkit.com";
 

@@ -23,65 +23,36 @@ async function getAccountSummary(request, env) {
 
   const [reports, fixRequests, auditJobs, siteClaims, auditSchedules, progressReports] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT id, url, target_host, score, summary_json, created_at, expires_at
-       FROM audit_reports
-       WHERE owner_email = ?
-         AND (expires_at IS NULL OR expires_at > ?)
-       ORDER BY created_at DESC
-       LIMIT 12`
+      `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email =
+        ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 12`
     )
       .bind(access.ownerEmail, new Date().toISOString())
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM fix_requests
-       WHERE owner_email = ?
-         AND is_test = 0
-       ORDER BY updated_at DESC
-       LIMIT 12`
+      `SELECT * FROM fix_requests WHERE owner_email = ? AND is_test = 0 ORDER BY updated_at DESC LIMIT 12`
     )
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM audit_jobs
-       WHERE owner_email = ?
-         AND (expires_at IS NULL OR expires_at > ?)
-       ORDER BY updated_at DESC
-       LIMIT 12`
+      `SELECT * FROM audit_jobs WHERE owner_email = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY updated_at
+        DESC LIMIT 12`
     )
       .bind(access.ownerEmail, new Date().toISOString())
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM site_claims
-       WHERE owner_email = ?
-         AND revoked_at IS NULL
-       ORDER BY updated_at DESC
-       LIMIT 20`
+      `SELECT * FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 20`
     )
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM audit_schedules
-       WHERE owner_email = ?
-         AND status = 'active'
-      ORDER BY updated_at DESC
-       LIMIT 20`
+      `SELECT * FROM audit_schedules WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 20`
     )
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT h.url, h.score, h.total_findings, h.created_at, h.report_id,
-        EXISTS (
-          SELECT 1 FROM audit_reports r
-          WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?)
-        ) AS report_exists
-       FROM score_history h
-       WHERE h.owner_email = ?
-       ORDER BY h.created_at DESC
-       LIMIT 400`
+      `SELECT h.url, h.score, h.total_findings, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM audit_reports r WHERE
+        r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM score_history h
+        WHERE h.owner_email = ? ORDER BY h.created_at DESC LIMIT 400`
     )
       .bind(new Date().toISOString(), access.ownerEmail)
       .all()
@@ -103,23 +74,11 @@ async function getAccountSummary(request, env) {
     await Promise.all(fallbackReports.map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), {})]))
   );
 
-  const reportContexts = reportRows.map((row) => {
-    const summary = parseJson(row.summary_json, {});
-    const report = fallbackReportById.get(row.id) || {};
-    const response = {
-      id: row.id,
-      url: row.url,
-      targetHost: row.target_host || safeHostname(row.url),
-      score: row.score,
-      pagesScanned: summary.pagesScanned || 0,
-      totalFindings: summary.totalFindings || 0,
-      guardedFalsePositives: summary.guardedFalsePositives || 0,
-      reportPath: `/beta/reports/${row.id}`,
-      createdAt: row.created_at,
-      expiresAt: row.expires_at || ""
-    };
-    return { row, report, response };
-  });
+  const reportContexts = reportRows.map((row) => ({
+    row,
+    report: fallbackReportById.get(row.id) || {},
+    response: reportListItem(row)
+  }));
   const recentReports = reportContexts.map((context) => context.response);
   const requests = fixRequests.results.map((row) => billingFixRequestResponse(row));
   const recentAuditJobs = auditJobs.results.map(auditJobResponse);
@@ -143,10 +102,7 @@ async function getAccountSummary(request, env) {
 
   return jsonNoStore({
     ok: true,
-    owner: {
-      email: access.ownerEmail,
-      accessMode: access.accessMode
-    },
+    owner: { email: access.ownerEmail, accessMode: access.accessMode },
     metrics: {
       reports: recentReports.length,
       fixRequests: requests.length,
@@ -191,11 +147,7 @@ async function accountRepairRowsForReports(env, access, reports, table) {
   if (!reportIds.length) return { results: [] };
   const placeholders = reportIds.map(() => "?").join(", ");
   return env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM ${table}
-     WHERE owner_email = ?
-       AND report_id IN (${placeholders})
-     ORDER BY updated_at DESC`
+    `SELECT * FROM ${table} WHERE owner_email = ? AND report_id IN (${placeholders}) ORDER BY updated_at DESC`
   )
     .bind(access.ownerEmail, ...reportIds)
     .all();
@@ -217,10 +169,7 @@ async function accountFallbackRepairReports(env, access, reports = [], queueRows
   if (!ids.length) return [];
   const placeholders = ids.map(() => "?").join(", ");
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, report_json
-     FROM audit_reports
-     WHERE owner_email = ?
-       AND id IN (${placeholders})`
+    `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${placeholders})`
   )
     .bind(access.ownerEmail, ...ids)
     .all();
@@ -239,13 +188,7 @@ function accountNextActions(reports, requests, sites = [], jobs = [], repairAgen
   }
   if (!reports.length) {
     if (!sites.some((site) => site.status === "verified")) {
-      return [
-        {
-          id: "verify-site",
-          label: "Verify your site",
-          detail: "Add a DNS TXT record or upload a file to your site. Then you can run full audits."
-        }
-      ];
+      return verifySiteAction();
     }
     return [
       {
@@ -267,13 +210,7 @@ function accountNextActions(reports, requests, sites = [], jobs = [], repairAgen
     ];
   }
   if (!sites.some((site) => site.status === "verified")) {
-    return [
-      {
-        id: "verify-site",
-        label: "Verify your site",
-        detail: "Add a DNS TXT record or upload a file to your site. Then you can run full audits."
-      }
-    ];
+    return verifySiteAction();
   }
   if (reports.some((report) => Number(report.totalFindings || 0) > 0) && !requests.length) {
     return [
@@ -339,6 +276,14 @@ function groupRowsByReport(rows = []) {
 
 const REPORT_LIST_PAGE_SIZE = 25;
 
+const verifySiteAction = () => [
+  {
+    id: "verify-site",
+    label: "Verify your site",
+    detail: "Add a DNS TXT record or upload a file to your site. Then you can run full audits."
+  }
+];
+
 function reportListItem(row) {
   const summary = parseJson(row.summary_json, {});
   return {
@@ -363,13 +308,10 @@ async function listReports(request, env) {
   const [cursorCreatedAt, cursorId] = cursor.split("|");
   const hasCursor = Boolean(cursorCreatedAt && cursorId);
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, url, target_host, score, summary_json, created_at, expires_at
-     FROM audit_reports
-     WHERE owner_email = ?
-       AND (expires_at IS NULL OR expires_at > ?)
-       ${hasCursor ? "AND (created_at < ? OR (created_at = ? AND id < ?))" : ""}
-     ORDER BY created_at DESC, id DESC
-     LIMIT ?`
+    `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email = ?
+      AND (expires_at IS NULL OR expires_at > ?)
+      ${hasCursor ? "AND (created_at < ? OR (created_at = ? AND id < ?))" : ""} ORDER BY created_at DESC, id DESC
+      LIMIT ?`
   )
     .bind(
       access.ownerEmail,

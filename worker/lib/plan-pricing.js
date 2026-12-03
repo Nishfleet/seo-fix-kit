@@ -43,10 +43,6 @@ const PAID_PLANS = [
   }
 ];
 
-/** @param {number} amountMinor
- * @param {string} currency
- * @returns {string}
- */
 export function formatMinorCurrency(amountMinor, currency) {
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
@@ -57,23 +53,15 @@ export function formatMinorCurrency(amountMinor, currency) {
   }
 }
 
-/** @param {unknown} product
- * @returns {{ amountMinor: number, currency: string, price: string, cadence: string } | null}
- */
 export function dodoProductPrice(product) {
-  const price = /** @type {Record<string, unknown> | undefined} */ (
-    product && typeof product === "object" ? /** @type {Record<string, unknown>} */ (product).price : undefined
-  );
+  const price = product && typeof product === "object" ? product.price : undefined;
   if (!price || typeof price !== "object" || price.pay_what_you_want) return null;
   const amountMinor = Number(price.price);
   const currency = String(price.currency || "").toUpperCase();
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !/^[A-Z]{3}$/.test(currency)) return null;
   let cadence = "One-time";
   if (price.type === "recurring_price") {
-    const unit =
-      INTERVAL_UNITS[
-        /** @type {keyof typeof INTERVAL_UNITS} */ (String(price.payment_frequency_interval || "").toLowerCase())
-      ];
+    const unit = INTERVAL_UNITS[String(price.payment_frequency_interval || "").toLowerCase()];
     const count = Number(price.payment_frequency_count ?? 1);
     if (!unit || !Number.isSafeInteger(count) || count < 1) return null;
     cadence = count === 1 ? `Per ${unit}` : `Every ${count} ${unit}s`;
@@ -81,9 +69,6 @@ export function dodoProductPrice(product) {
   return { amountMinor, currency, price: formatMinorCurrency(amountMinor, currency).replace(/\.00$/, ""), cadence };
 }
 
-/** @param {unknown} launchDate
- * @param {Date} now
- */
 export function fixPackScheduledPrice(launchDate, now) {
   const launch = /^\d{4}-\d{2}-\d{2}$/.test(String(launchDate || "")) ? Date.parse(`${launchDate}T00:00:00Z`) : NaN;
   const ended = Number.isFinite(launch) && now.getTime() >= launch + EARLY_BIRD.days * 86_400_000;
@@ -91,9 +76,6 @@ export function fixPackScheduledPrice(launchDate, now) {
   return { amountMinor: dollars * 100, currency: "USD", price: `$${dollars}`, cadence: "One-time" };
 }
 
-/** @param {Partial<Env>} env
- * @param {{ now?: Date, products?: Record<string, unknown> }} [options]
- */
 export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) {
   const teaser = teaserReportsOn(env);
   const free = {
@@ -131,11 +113,6 @@ export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) 
   return { teaser, plans: [free, ...paid] };
 }
 
-/** @param {Partial<Env>} env
- * @param {string} productId
- * @param {{ fetchImpl?: typeof fetch, cache?: Cache }} options
- * @returns {Promise<unknown>}
- */
 // eslint-disable-next-line no-restricted-globals -- fixed vendor host (the Dodo API), as fetchDodoJson in billing.js
 async function dodoProduct(env, productId, { fetchImpl = fetch, cache }) {
   const base = dodoBaseUrl(env);
@@ -161,9 +138,6 @@ async function dodoProduct(env, productId, { fetchImpl = fetch, cache }) {
   }
 }
 
-/** @param {Partial<Env>} env
- * @param {{ now?: Date, fetchImpl?: typeof fetch, cache?: Cache }} [options]
- */
 export async function loadPublicPlans(
   env = {},
   { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}

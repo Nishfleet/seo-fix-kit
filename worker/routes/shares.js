@@ -6,7 +6,7 @@ import {
   normalizeBrandingInput,
   whiteLabelReportFilename
 } from "../../shared/white-label-report.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { betaAccessResponse, betaAccessStatus, revokeOwnedRoute } from "../lib/auth.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
 import { hasPaidFixPack, paidFeatureLockedResponse } from "../lib/paid-features.js";
@@ -27,11 +27,26 @@ import {
 } from "../lib/text.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { reportIdFromSuffixPath } from "./reports.js";
+import { dnsRecordCheck } from "./access.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 
 const SHARE_PLAN_LAPSED = "This report is not available right now. Ask the sender to check their SEO Fix Kit plan.";
 
 const REPORT_SHARE_PASSWORD_MIN_LENGTH = 10;
+
+const LINK_GONE = "This report link was not found or has expired. Ask the sender for a new link.";
+
+const linkGone = (request, id, error = LINK_GONE) =>
+  clientReportLockedResponse(request, defaultBranding(), { id }, 404, error);
+
+async function liveShareReportRow(env, share) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT report_json, expires_at FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
+  )
+    .bind(share.report_id, share.owner_email)
+    .first();
+  return !row?.report_json || (row.expires_at && row.expires_at <= new Date().toISOString()) ? null : row;
+}
 
 const REPORT_PDF_RENDERS_PER_HOUR = 10;
 
@@ -97,17 +112,11 @@ async function saveReportBranding(request, env) {
   const branding = normalizeBrandingInput(parsed.data, current);
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO report_branding
-      (owner_email, agency_name, logo_url, brand_color, accent_color, custom_domain, footer_text, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(owner_email) DO UPDATE SET
-       agency_name = excluded.agency_name,
-       logo_url = excluded.logo_url,
-       brand_color = excluded.brand_color,
-       accent_color = excluded.accent_color,
-       custom_domain = excluded.custom_domain,
-       footer_text = excluded.footer_text,
-       updated_at = excluded.updated_at`
+    `INSERT INTO report_branding (owner_email, agency_name, logo_url, brand_color, accent_color, custom_domain,
+      footer_text, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
+      agency_name = excluded.agency_name, logo_url = excluded.logo_url, brand_color = excluded.brand_color,
+      accent_color = excluded.accent_color, custom_domain = excluded.custom_domain, footer_text =
+      excluded.footer_text, updated_at = excluded.updated_at`
   )
     .bind(
       access.ownerEmail,
@@ -133,13 +142,8 @@ async function listReportShares(request, env) {
   const row = await ownerReportRow(env, reportId, access);
   if (!row) return json({ error: "Report not found." }, 404);
   const shares = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_share_links
-     WHERE report_id = ?
-       AND owner_email = ?
-       AND status = 'active'
-     ORDER BY updated_at DESC
-     LIMIT 50`
+    `SELECT * FROM report_share_links WHERE report_id = ? AND owner_email = ? AND status = 'active' ORDER BY updated_at
+      DESC LIMIT 50`
   )
     .bind(reportId, access.ownerEmail)
     .all();
@@ -165,11 +169,7 @@ async function createReportShare(request, env) {
   const row = await ownerReportRow(env, reportId, access);
   if (!row) return json({ error: "Report not found." }, 404);
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count
-     FROM report_share_links
-     WHERE report_id = ?
-       AND owner_email = ?
-       AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM report_share_links WHERE report_id = ? AND owner_email = ? AND status = 'active'`
   )
     .bind(reportId, access.ownerEmail)
     .first();
@@ -211,9 +211,8 @@ async function createReportShare(request, env) {
     last_viewed_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO report_share_links
-      (id, report_id, owner_email, client_name, status, password_hash, password_hint, expires_at, created_at, updated_at, last_viewed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO report_share_links (id, report_id, owner_email, client_name, status, password_hash, password_hint,
+      expires_at, created_at, updated_at, last_viewed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       share.id,
@@ -231,10 +230,7 @@ async function createReportShare(request, env) {
     .run();
 
   const customDomain = await primaryVerifiedReportDomain(env, access.ownerEmail);
-  return jsonNoStore({
-    ok: true,
-    share: reportShareResponse(share, url.origin, customDomain, env)
-  });
+  return jsonNoStore({ ok: true, share: reportShareResponse(share, url.origin, customDomain, env) });
 }
 
 async function getPrivateReportPdf(request, env) {
@@ -261,49 +257,24 @@ async function getPrivateReportPdf(request, env) {
   });
 }
 
-async function revokeReportShare(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-  const url = new URL(request.url);
-  const id = decodeURIComponent(url.pathname.slice("/api/report-shares/".length));
-  if (!isSafeUuid(id))
-    return json({ error: "That client link was not found. Refresh to see your current links." }, 404);
-  const now = new Date().toISOString();
-  const updated = await env.WAITLIST_DB.prepare(
-    `UPDATE report_share_links
-     SET status = 'revoked', updated_at = ?
-     WHERE id = ?
-       AND owner_email = ?
-       AND status = 'active'`
-  )
-    .bind(now, id, access.ownerEmail)
-    .run();
-  if (Number(updated?.meta?.changes || 0) !== 1)
-    return json({ error: "That client link was not found. Refresh to see your current links." }, 404);
-  return jsonNoStore({ ok: true, id, status: "revoked" });
-}
+const revokeReportShare = revokeOwnedRoute(
+  "/api/report-shares/",
+  "report_share_links",
+  "That client link was not found. Refresh to see your current links.",
+  { revokedAt: false }
+);
 
 async function getClientReportPdf(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, ".pdf");
-  if (!isSafeUuid(id))
-    return json({ error: "This report link was not found or has expired. Ask the sender for a new link." }, 404);
+  if (!isSafeUuid(id)) return json({ error: LINK_GONE }, 404);
   const share = await activeReportShare(env, id);
   const domainCheck = await clientReportHostAccess(env, request, share);
   if (!domainCheck.ok) return json({ error: domainCheck.error }, 404);
-  if (!share)
-    return json({ error: "This report link was not found or has expired. Ask the sender for a new link." }, 404);
+  if (!share) return json({ error: LINK_GONE }, 404);
   const branding = await reportBrandingForOwner(env, share.owner_email);
-  const reportRow = await env.WAITLIST_DB.prepare(
-    `SELECT report_json, expires_at
-     FROM audit_reports
-     WHERE id = ?
-       AND owner_email = ?
-     LIMIT 1`
-  )
-    .bind(share.report_id, share.owner_email)
-    .first();
-  if (!reportRow?.report_json || (reportRow.expires_at && reportRow.expires_at <= new Date().toISOString())) {
+  const reportRow = await liveShareReportRow(env, share);
+  if (!reportRow) {
     return json({ error: "This report no longer exists. Ask the sender for a new link." }, 404);
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
@@ -326,37 +297,15 @@ async function getClientReportPdf(request, env) {
 async function getClientReport(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname);
-  if (!isSafeUuid(id))
-    return clientReportLockedResponse(
-      request,
-      defaultBranding(),
-      { id },
-      404,
-      "This report link was not found or has expired. Ask the sender for a new link."
-    );
+  if (!isSafeUuid(id)) return linkGone(request, id);
 
   const share = await activeReportShare(env, id);
   const domainCheck = await clientReportHostAccess(env, request, share);
-  if (!domainCheck.ok) return clientReportLockedResponse(request, defaultBranding(), { id }, 404, domainCheck.error);
-  if (!share)
-    return clientReportLockedResponse(
-      request,
-      defaultBranding(),
-      { id },
-      404,
-      "This report link was not found or has expired. Ask the sender for a new link."
-    );
+  if (!domainCheck.ok) return linkGone(request, id, domainCheck.error);
+  if (!share) return linkGone(request, id);
   const branding = await reportBrandingForOwner(env, share.owner_email);
-  const reportRow = await env.WAITLIST_DB.prepare(
-    `SELECT report_json, expires_at
-     FROM audit_reports
-     WHERE id = ?
-       AND owner_email = ?
-     LIMIT 1`
-  )
-    .bind(share.report_id, share.owner_email)
-    .first();
-  if (!reportRow?.report_json || (reportRow.expires_at && reportRow.expires_at <= new Date().toISOString())) {
+  const reportRow = await liveShareReportRow(env, share);
+  if (!reportRow) {
     return clientReportLockedResponse(
       request,
       branding,
@@ -375,52 +324,28 @@ async function getClientReport(request, env) {
   }
 
   await env.WAITLIST_DB.prepare(
-    `UPDATE report_share_links
-     SET last_viewed_at = ?, updated_at = updated_at
-     WHERE id = ?`
+    `UPDATE report_share_links SET last_viewed_at = ?, updated_at = updated_at WHERE id = ?`
   )
     .bind(new Date().toISOString(), share.id)
     .run();
 
-  return new Response(
-    buildWhiteLabelReportHtml({
-      report,
-      branding,
-      share: shareToCamel(share),
-      origin: url.origin
-    }),
-    {
-      headers: secureHeaders({
-        "cache-control": "no-store",
-        "content-type": "text/html; charset=utf-8",
-        "x-robots-tag": "noindex, nofollow"
-      })
-    }
-  );
+  return new Response(buildWhiteLabelReportHtml({ report, branding, share: shareToCamel(share), origin: url.origin }), {
+    headers: secureHeaders({
+      "cache-control": "no-store",
+      "content-type": "text/html; charset=utf-8",
+      "x-robots-tag": "noindex, nofollow"
+    })
+  });
 }
 
 async function unlockClientReport(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, "/unlock");
-  if (!isSafeUuid(id))
-    return clientReportLockedResponse(
-      request,
-      defaultBranding(),
-      { id },
-      404,
-      "This report link was not found or has expired. Ask the sender for a new link."
-    );
+  if (!isSafeUuid(id)) return linkGone(request, id);
   const share = await activeReportShare(env, id);
   const domainCheck = await clientReportHostAccess(env, request, share);
-  if (!domainCheck.ok) return clientReportLockedResponse(request, defaultBranding(), { id }, 404, domainCheck.error);
-  if (!share)
-    return clientReportLockedResponse(
-      request,
-      defaultBranding(),
-      { id },
-      404,
-      "This report link was not found or has expired. Ask the sender for a new link."
-    );
+  if (!domainCheck.ok) return linkGone(request, id, domainCheck.error);
+  if (!share) return linkGone(request, id);
   const branding = await reportBrandingForOwner(env, share.owner_email);
   const parsed = await passwordFromRequest(request);
   if (parsed.error) return clientReportLockedResponse(request, branding, shareToCamel(share), 400, parsed.error.error);
@@ -438,11 +363,7 @@ async function unlockClientReport(request, env) {
     });
   }
   const reportRow = await env.WAITLIST_DB.prepare(
-    `SELECT report_json
-     FROM audit_reports
-     WHERE id = ?
-       AND owner_email = ?
-     LIMIT 1`
+    `SELECT report_json FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
   )
     .bind(share.report_id, share.owner_email)
     .first();
@@ -456,12 +377,7 @@ async function reportBrandingForOwner(env, ownerEmail) {
 }
 
 async function savedBrandingForOwner(env, ownerEmail) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_branding
-     WHERE owner_email = ?
-     LIMIT 1`
-  )
+  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM report_branding WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();
   return row ? normalizeBrandingInput(reportBrandingFromRow(row), defaultBranding()) : defaultBranding();
@@ -471,19 +387,11 @@ async function listReportDomains(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_domains
-     WHERE owner_email = ?
-       AND revoked_at IS NULL
-     ORDER BY updated_at DESC
-     LIMIT 20`
+    `SELECT * FROM report_domains WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 20`
   )
     .bind(access.ownerEmail)
     .all();
-  return jsonNoStore({
-    ok: true,
-    domains: rows.results.map((row) => reportDomainResponse(row, env))
-  });
+  return jsonNoStore({ ok: true, domains: rows.results.map((row) => reportDomainResponse(row, env)) });
 }
 
 async function createReportDomain(request, env) {
@@ -504,11 +412,7 @@ async function createReportDomain(request, env) {
   }
 
   const existing = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_domains
-     WHERE domain = ?
-       AND revoked_at IS NULL
-     LIMIT 1`
+    `SELECT * FROM report_domains WHERE domain = ? AND revoked_at IS NULL LIMIT 1`
   )
     .bind(domainName)
     .first();
@@ -524,10 +428,7 @@ async function createReportDomain(request, env) {
   if (existing?.id) return jsonNoStore({ ok: true, domain: reportDomainResponse(existing, env) });
 
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count
-     FROM report_domains
-     WHERE owner_email = ?
-       AND revoked_at IS NULL`
+    `SELECT COUNT(*) AS count FROM report_domains WHERE owner_email = ? AND revoked_at IS NULL`
   )
     .bind(access.ownerEmail)
     .first();
@@ -559,9 +460,8 @@ async function createReportDomain(request, env) {
     revoked_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO report_domains
-      (id, owner_email, domain, verification_token, status, created_at, updated_at, verified_at, last_checked_at, last_error, revoked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO report_domains (id, owner_email, domain, verification_token, status, created_at, updated_at,
+      verified_at, last_checked_at, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
@@ -589,12 +489,7 @@ async function verifyReportDomain(request, env) {
   const id = decodeURIComponent(url.pathname.slice("/api/report-domains/".length, -"/verify".length));
   if (!isSafeUuid(id)) return json({ error: "Report domain not found." }, 404);
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_domains
-     WHERE id = ?
-       AND owner_email = ?
-       AND revoked_at IS NULL
-     LIMIT 1`
+    `SELECT * FROM report_domains WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
   )
     .bind(id, access.ownerEmail)
     .first();
@@ -610,9 +505,7 @@ async function verifyReportDomain(request, env) {
   const now = new Date().toISOString();
   if (!result.ok) {
     await env.WAITLIST_DB.prepare(
-      `UPDATE report_domains
-       SET last_checked_at = ?, last_error = ?, updated_at = ?
-       WHERE id = ?`
+      `UPDATE report_domains SET last_checked_at = ?, last_error = ?, updated_at = ? WHERE id = ?`
     )
       .bind(now, result.error, now, id)
       .run();
@@ -627,9 +520,8 @@ async function verifyReportDomain(request, env) {
   }
 
   await env.WAITLIST_DB.prepare(
-    `UPDATE report_domains
-     SET status = 'verified', verified_at = COALESCE(verified_at, ?), last_checked_at = ?, last_error = NULL, updated_at = ?
-     WHERE id = ?`
+    `UPDATE report_domains SET status = 'verified', verified_at = COALESCE(verified_at, ?), last_checked_at = ?,
+      last_error = NULL, updated_at = ? WHERE id = ?`
   )
     .bind(now, now, now, id)
     .run();
@@ -650,24 +542,9 @@ async function verifyReportDomain(request, env) {
   });
 }
 
-async function revokeReportDomain(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-  const id = decodeURIComponent(new URL(request.url).pathname.slice("/api/report-domains/".length));
-  if (!isSafeUuid(id)) return json({ error: "Report domain not found." }, 404);
-  const now = new Date().toISOString();
-  const updated = await env.WAITLIST_DB.prepare(
-    `UPDATE report_domains
-     SET status = 'revoked', revoked_at = ?, updated_at = ?
-     WHERE id = ?
-       AND owner_email = ?
-       AND revoked_at IS NULL`
-  )
-    .bind(now, now, id, access.ownerEmail)
-    .run();
-  if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "Report domain not found." }, 404);
-  return jsonNoStore({ ok: true, id, status: "revoked" });
-}
+const revokeReportDomain = revokeOwnedRoute("/api/report-domains/", "report_domains", "Report domain not found.", {
+  live: "revoked_at IS NULL"
+});
 
 async function getReportDomainChallenge(request, env) {
   const domain = await reportDomainForHost(env, new URL(request.url).host);
@@ -706,9 +583,7 @@ function reportDomainResponse(row = {}, env = {}) {
   };
 }
 
-function reportDomainsEnabled(env = {}) {
-  return Boolean(cleanReportDomain(env.SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET || ""));
-}
+const reportDomainsEnabled = (env = {}) => Boolean(cleanReportDomain(env.SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET || ""));
 
 async function verifyReportDomainChallenge(row = {}, env = {}) {
   const ownership = await verifyReportDomainTxt(row.domain || "", row.verification_token || "");
@@ -717,55 +592,16 @@ async function verifyReportDomainChallenge(row = {}, env = {}) {
 }
 
 async function verifyReportDomainTxt(domain = "", token = "") {
-  const expected = token || "";
   const dnsName = reportDomainDnsName(domain);
-  if (!expected || !dnsName)
-    return { ok: false, error: "Custom domain verification is not set up on this server yet." };
-  try {
-    // eslint-disable-next-line no-restricted-globals -- DNS-over-HTTPS lookup, fixed vendor host, not a customer URL
-    const response = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(dnsName)}&type=TXT`, {
-      headers: { accept: "application/dns-json" }
-    });
-    if (!response.ok) return { ok: false, error: "The DNS lookup failed. Wait a minute and check again." };
-    const payload = await response.json().catch(() => ({}));
-    const answers = Array.isArray(payload.Answer) ? payload.Answer : [];
-    const matched = answers.some((answer) => normalizeDnsTxt(answer.data).includes(expected));
-    return matched
-      ? { ok: true }
-      : {
-          ok: false,
-          error:
-            "The DNS TXT record is not visible yet. DNS changes can take a while to spread, so check again in a few minutes."
-        };
-  } catch {
-    return { ok: false, error: "The DNS lookup failed. Wait a minute and check again." };
-  }
+  if (!token || !dnsName) return { ok: false, error: "Custom domain verification is not set up on this server yet." };
+  return dnsRecordCheck(dnsName, "TXT", (data) => normalizeDnsTxt(data).includes(token));
 }
 
 async function verifyReportDomainCname(domain = "", cnameTarget = "") {
   const domainName = cleanReportDomain(domain);
   const expected = cleanReportDomain(cnameTarget);
   if (!domainName || !expected) return { ok: false, error: "Custom domain routing is not set up on this server yet." };
-  try {
-    // eslint-disable-next-line no-restricted-globals -- DNS-over-HTTPS lookup, fixed vendor host, not a customer URL
-    const response = await fetch(
-      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domainName)}&type=CNAME`,
-      { headers: { accept: "application/dns-json" } }
-    );
-    if (!response.ok) return { ok: false, error: "The CNAME lookup failed. Wait a minute and check again." };
-    const payload = await response.json().catch(() => ({}));
-    const answers = Array.isArray(payload.Answer) ? payload.Answer : [];
-    const matched = answers.some((answer) => normalizeDnsHost(answer.data) === expected);
-    return matched
-      ? { ok: true }
-      : {
-          ok: false,
-          error:
-            "The CNAME record is not visible yet. DNS changes can take a while to spread, so check again in a few minutes."
-        };
-  } catch {
-    return { ok: false, error: "The CNAME lookup failed. Wait a minute and check again." };
-  }
+  return dnsRecordCheck(domainName, "CNAME", (data) => normalizeDnsHost(data) === expected);
 }
 
 function reportDomainDnsName(domain = "") {
@@ -778,12 +614,7 @@ async function reportDomainForHost(env, hostValue, { verifiedOnly = false } = {}
   if (!host) return null;
   const statusClause = verifiedOnly ? "status = 'verified'" : "status IN ('pending', 'verified')";
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_domains
-     WHERE domain = ?
-       AND ${statusClause}
-       AND revoked_at IS NULL
-     LIMIT 1`
+    `SELECT * FROM report_domains WHERE domain = ? AND ${statusClause} AND revoked_at IS NULL LIMIT 1`
   )
     .bind(host)
     .first();
@@ -792,13 +623,8 @@ async function reportDomainForHost(env, hostValue, { verifiedOnly = false } = {}
 
 async function primaryVerifiedReportDomain(env, ownerEmail) {
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_domains
-     WHERE owner_email = ?
-       AND status = 'verified'
-       AND revoked_at IS NULL
-     ORDER BY verified_at DESC, updated_at DESC
-     LIMIT 1`
+    `SELECT * FROM report_domains WHERE owner_email = ? AND status = 'verified' AND revoked_at IS NULL ORDER BY
+      verified_at DESC, updated_at DESC LIMIT 1`
   )
     .bind(ownerEmail)
     .first();
@@ -815,16 +641,14 @@ async function clientReportHostAccess(env, request, share) {
   return { ok: true, domain };
 }
 
-function reportBrandingFromRow(row = {}) {
-  return {
-    agencyName: row?.agency_name || "",
-    logoUrl: row?.logo_url || "",
-    brandColor: row?.brand_color || "",
-    accentColor: row?.accent_color || "",
-    customDomain: row?.custom_domain || "",
-    footerText: row?.footer_text || ""
-  };
-}
+const reportBrandingFromRow = (row = {}) => ({
+  agencyName: row?.agency_name || "",
+  logoUrl: row?.logo_url || "",
+  brandColor: row?.brand_color || "",
+  accentColor: row?.accent_color || "",
+  customDomain: row?.custom_domain || "",
+  footerText: row?.footer_text || ""
+});
 
 function reportShareResponse(row = {}, origin = "", customDomain = null, env = {}) {
   const shareOrigin = customDomain?.domain ? `https://${customDomain.domain}` : origin;
@@ -847,30 +671,21 @@ function reportShareResponse(row = {}, origin = "", customDomain = null, env = {
   };
 }
 
-function shareToCamel(row = {}) {
-  return {
-    id: row.id || "",
-    reportId: row.report_id || "",
-    ownerEmail: row.owner_email || "",
-    clientName: row.client_name || "",
-    status: row.status || "active",
-    passwordHint: row.password_hint || "",
-    expiresAt: row.expires_at || "",
-    createdAt: row.created_at || "",
-    updatedAt: row.updated_at || "",
-    lastViewedAt: row.last_viewed_at || ""
-  };
-}
+const shareToCamel = (row = {}) => ({
+  id: row.id || "",
+  reportId: row.report_id || "",
+  ownerEmail: row.owner_email || "",
+  clientName: row.client_name || "",
+  status: row.status || "active",
+  passwordHint: row.password_hint || "",
+  expiresAt: row.expires_at || "",
+  createdAt: row.created_at || "",
+  updatedAt: row.updated_at || "",
+  lastViewedAt: row.last_viewed_at || ""
+});
 
 async function activeReportShare(env, id) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM report_share_links
-     WHERE id = ?
-     LIMIT 1`
-  )
-    .bind(id)
-    .first();
+  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM report_share_links WHERE id = ? LIMIT 1`).bind(id).first();
   if (!row?.id || row.status !== "active") return null;
   if (row.expires_at && row.expires_at <= new Date().toISOString()) {
     await env.WAITLIST_DB.prepare(`UPDATE report_share_links SET status = 'expired', updated_at = ? WHERE id = ?`)
@@ -889,33 +704,19 @@ function clientReportShareId(pathname, suffix = "") {
 
 function clientReportLockedResponse(request, branding, share, status = 401, error = "", report = {}) {
   const url = new URL(request.url);
-  return new Response(
-    buildWhiteLabelReportHtml({
-      report,
-      branding,
-      share,
-      origin: url.origin,
-      locked: true,
-      error
-    }),
-    {
-      status,
-      headers: secureHeaders({
-        "cache-control": "no-store",
-        "content-type": "text/html; charset=utf-8",
-        "x-robots-tag": "noindex, nofollow"
-      })
-    }
-  );
+  return new Response(buildWhiteLabelReportHtml({ report, branding, share, origin: url.origin, locked: true, error }), {
+    status,
+    headers: secureHeaders({
+      "cache-control": "no-store",
+      "content-type": "text/html; charset=utf-8",
+      "x-robots-tag": "noindex, nofollow"
+    })
+  });
 }
 
-async function whiteLabelPdfVersionForHtml(html) {
-  return (await sha256Hex(`white-label-pdf:v1:${html}`)).slice(0, 32);
-}
+const whiteLabelPdfVersionForHtml = async (html) => (await sha256Hex(`white-label-pdf:v1:${html}`)).slice(0, 32);
 
-async function whiteLabelPdfCacheVersion(args) {
-  return whiteLabelPdfVersionForHtml(buildWhiteLabelReportHtml(args));
-}
+const whiteLabelPdfCacheVersion = async (args) => whiteLabelPdfVersionForHtml(buildWhiteLabelReportHtml(args));
 
 function whiteLabelPdfResponse(body, { report, branding, share }) {
   const headers = secureHeaders();
@@ -956,12 +757,7 @@ async function renderWorkerWhiteLabelPdf(
       format: "A4",
       printBackground: true,
       preferCSSPageSize: true,
-      margin: {
-        top: "24px",
-        right: "24px",
-        bottom: "28px",
-        left: "24px"
-      }
+      margin: { top: "24px", right: "24px", bottom: "28px", left: "24px" }
     });
     if (cacheKey && env.REPORTS) {
       await env.REPORTS.put(cacheKey, pdf, {
@@ -990,29 +786,25 @@ async function reportPdfRenderQuotaStatus(env, bucketKey) {
   ]);
 }
 
-function clientReportCookieName(share) {
-  return `sfk_report_${String(share.id || "")
+const clientReportCookieName = (share) =>
+  `sfk_report_${String(share.id || "")
     .replace(/[^a-z0-9]/gi, "")
     .slice(0, 36)}`;
-}
 
 async function clientReportCookieValue(env, share) {
   const secret = String(env.SEOFIXKIT_COOKIE_SECRET || "");
-  if (!secret) {
-    throw new Error("Report cookie signing is not configured. Set the SEOFIXKIT_COOKIE_SECRET secret.");
-  }
+  if (!secret) throw new Error("Report cookie signing is not configured. Set the SEOFIXKIT_COOKIE_SECRET secret.");
   return hmacSha256Hex(secret, `${share.id}:${share.password_hash || ""}:client-report`);
 }
 
-async function clientReportCookie(request, env, share) {
-  return serializeCookie(clientReportCookieName(share), await clientReportCookieValue(env, share), {
+const clientReportCookie = async (request, env, share) =>
+  serializeCookie(clientReportCookieName(share), await clientReportCookieValue(env, share), {
     path: "/r",
     httpOnly: true,
     sameSite: "strict",
     maxAge: 60 * 60 * 24 * 30,
     secure: new URL(request.url).protocol === "https:"
   });
-}
 
 async function clientReportUnlocked(request, env, share) {
   const value = cookieValue(request, clientReportCookieName(share));
@@ -1085,12 +877,7 @@ async function deriveReportSharePasswordHash(
     "deriveBits"
   ]);
   const bits = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      hash: "SHA-256",
-      salt: hexToBytes(saltHex),
-      iterations
-    },
+    { name: "PBKDF2", hash: "SHA-256", salt: hexToBytes(saltHex), iterations },
     key,
     256
   );
@@ -1106,9 +893,7 @@ function hexToBytes(hex = "") {
   return bytes;
 }
 
-function bytesToHex(bytes = new Uint8Array()) {
-  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+const bytesToHex = (bytes = new Uint8Array()) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
 export {
   REPORT_SHARE_PASSWORD_MIN_LENGTH,

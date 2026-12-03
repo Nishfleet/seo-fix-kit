@@ -12,14 +12,8 @@ import {
 } from "./developer-api.js";
 import { runPublicCheck } from "./public-check.js";
 
-export const MCP_PATH = "/mcp";
-
 const auditId = z.string().describe("The audit_id that start_audit or list_audits returned");
 
-/** @param {Request} request
- * @param {string} path
- * @param {{ method?: string, body?: unknown }} [options]
- */
 function forwardedRequest(request, path, { method = "GET", body } = {}) {
   const headers = new Headers();
   for (const name of ["authorization", "cf-connecting-ip"]) {
@@ -34,19 +28,14 @@ function forwardedRequest(request, path, { method = "GET", body } = {}) {
   });
 }
 
-/** @param {Response} response */
 async function toolResult(response) {
   const result = await response.json().catch(() => ({ error: `Request failed with status ${response.status}.` }));
   return {
-    content: [{ type: /** @type {const} */ ("text"), text: JSON.stringify(result, null, 2) }],
+    content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
     isError: !response.ok || Boolean(result?.error)
   };
 }
 
-/** @param {Request} request
- * @param {Env} env
- * @param {ExecutionContext} ctx
- */
 function createServer(request, env, ctx) {
   const hasKey = /^bearer\s+\S/i.test(request.headers.get("authorization") || "");
   const server = new McpServer({ name: "seofixkit", title: "SEO Fix Kit", version: VERSION });
@@ -87,11 +76,7 @@ function createServer(request, env, ctx) {
     ({ url, max_pages, extraction_rules }) =>
       call("/v1/audits", apiCreateAudit, {
         method: "POST",
-        body: {
-          url,
-          ...(max_pages ? { max_pages } : {}),
-          ...(extraction_rules?.length ? { extraction_rules } : {})
-        }
+        body: { url, ...(max_pages ? { max_pages } : {}), ...(extraction_rules?.length ? { extraction_rules } : {}) }
       })
   );
 
@@ -160,10 +145,6 @@ function createServer(request, env, ctx) {
   return server;
 }
 
-/** @param {Request} request
- * @param {Env} env
- * @param {ExecutionContext} ctx
- */
 export function mcpEndpoint(request, env, ctx) {
   return createMcpHandler(() => createServer(request, env, ctx)).fetch(request);
 }

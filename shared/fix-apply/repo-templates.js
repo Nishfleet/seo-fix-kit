@@ -31,8 +31,6 @@ const TEMPLATE_SYNTAX = /\{\{|\{%|<%|<\?|\$\{|\{#/;
 const HTML_KEYS = new Set(["title", "description", "canonical", "og:title", "og:description", "og:image", "jsonLd"]);
 const NEXT_KEYS = new Set(["title", "description", "canonical", "og:title", "og:description", "jsonLd"]);
 
-const ignoredPath = (path) => /(^|\/)(node_modules|\.next|dist|build|out|_site|\.git)\//.test(path);
-
 function dependencies(packageJson) {
   if (!packageJson || typeof packageJson !== "object") return new Set();
   return new Set(
@@ -57,7 +55,7 @@ function routeOf(pageUrl) {
 function nextRoutes(paths) {
   const routes = new Map();
   for (const path of paths) {
-    if (ignoredPath(path)) continue;
+    if (/(^|\/)(node_modules|\.next|dist|build|out|_site|\.git)\//.test(path)) continue;
     const dir = NEXT_APP_DIRS.find((prefix) => path.startsWith(prefix));
     if (!dir) continue;
     const parts = path.slice(dir.length).split("/");
@@ -69,10 +67,6 @@ function nextRoutes(paths) {
   return routes;
 }
 
-/** @param {string} pageUrl
- * @param {{ paths: Set<string>, packageJson?: unknown, nextRoutes?: Map<string, string[]> }} repo
- * @returns {{ path: string, kind: "html" | "next" } | { reason: string }}
- */
 export function templateFor(pageUrl, repo) {
   const route = routeOf(pageUrl);
   if (route === null) return { reason: "Pages with a query string can't be matched to one template." };
@@ -103,9 +97,6 @@ export function templateFor(pageUrl, repo) {
   return { reason: "No template for this page was found in the repository." };
 }
 
-/** @param {{ pageUrl: string }[]} ops
- * @param {{ paths: Iterable<string>, truncated?: boolean, packageJson?: unknown }} repo
- */
 export function templatePathsToRead(ops, repo) {
   if (repo.truncated) return [];
   const paths = new Set(repo.paths);
@@ -121,9 +112,7 @@ export function templatePathsToRead(ops, repo) {
 const escapeText = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escapeAttr = (value) => escapeText(value).replace(/"/g, "&quot;");
 
-function maskComments(text) {
-  return text.replace(/<!--[\s\S]*?(-->|$)/g, (match) => " ".repeat(match.length));
-}
+const maskComments = (text) => text.replace(/<!--[\s\S]*?(-->|$)/g, (match) => " ".repeat(match.length));
 
 function tagAttributes(tag) {
   const attrs = {};
@@ -191,7 +180,6 @@ function topLevelType(value) {
   return Array.isArray(value["@type"]) ? value["@type"].join(",") : String(value["@type"] || "");
 }
 
-/** @returns {{ source: string } | { reason: string }} */
 export function editHtml(source, key, value) {
   if (!HTML_KEYS.has(key)) return { reason: `The ${fieldLabel(key)} can't be edited in a template.` };
   if (/^\uFEFF?---\r?\n/.test(source)) return { reason: "This file has front matter, so its tags come from a layout." };
@@ -285,9 +273,7 @@ export function maskJs(source, from = 0, to = source.length) {
   return out.join("");
 }
 
-function maskFrom(source, from) {
-  return " ".repeat(from) + maskJs(source, from);
-}
+const maskFrom = (source, from) => " ".repeat(from) + maskJs(source, from);
 
 function matchClose(masked, open) {
   const pairs = { "{": "}", "(": ")", "[": "]" };
@@ -367,14 +353,7 @@ function objectProps(source, masked, open, close) {
       name = source.slice(keyStart + 1, source.indexOf(match[2], keyStart + 1));
     }
     const valueStart = from + match[0].length;
-    props.push({
-      name,
-      from,
-      to,
-      valueStart,
-      valueEnd: to,
-      valueText: source.slice(valueStart, to)
-    });
+    props.push({ name, from, to, valueStart, valueEnd: to, valueText: source.slice(valueStart, to) });
   }
   return props;
 }
@@ -427,9 +406,7 @@ function setPath(source, open, close, path, value, newline) {
   }
   if (!rest.length) {
     const current = parseStringLiteral(prop.valueText);
-    if (current === null) {
-      return { reason: `The ${name} is built in code (not a plain string), so it was left as is.` };
-    }
+    if (current === null) return { reason: `The ${name} is built in code (not a plain string), so it was left as is.` };
     const lead = /^\s*/.exec(prop.valueText)[0];
     const tail = /\s*$/.exec(prop.valueText)[0];
     const quote = prop.valueText.trim()[0];
@@ -565,7 +542,6 @@ export function readNextJsonLd(source) {
   return blocks;
 }
 
-/** @returns {{ source: string } | { reason: string }} */
 export function editNextPage(source, key, value) {
   if (!NEXT_KEYS.has(key)) return { reason: `The ${fieldLabel(key)} can't be set from a Next.js page's metadata.` };
   if (isClientComponent(source))
@@ -600,10 +576,6 @@ function currentValue(kind, source, key) {
   return key === "jsonLd" ? null : (readNextMetadata(source)[key] ?? null);
 }
 
-/** @param {{ pageUrl: string, key: string, value: string | null, issueIds?: string[] }[]} ops already validated
- * @param {{ paths: Iterable<string>, truncated?: boolean, packageJson?: unknown, templates?: Map<string, string> | Record<string, string> }} repo
- * @returns {{ edits: { path: string, content: string, changes: { pageUrl: string, key: string, label: string, before: string | null, after: string }[] }[], skipped: { pageUrl: string, key: string, label: string, reason: string }[] }}
- */
 export function planTemplateEdits(ops, repo) {
   const skipped = [];
   const skip = (op, reason) => skipped.push({ pageUrl: op.pageUrl, key: op.key, label: fieldLabel(op.key), reason });

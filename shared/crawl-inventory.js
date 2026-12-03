@@ -89,10 +89,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       }
       if (seenUrls.has(normalizedUrl)) continue;
       seenUrls.add(normalizedUrl);
-      urls.push({
-        url: normalizedUrl,
-        lastmod: cleanText(item.lastmod || "", 80)
-      });
+      urls.push({ url: normalizedUrl, lastmod: cleanText(item.lastmod || "", 80) });
     }
   }
 
@@ -173,34 +170,19 @@ async function fetchSitemap(url, fetcher, options = {}) {
       fetcher,
       url,
       {
-        headers: {
-          accept: "application/xml,text/xml,text/plain,*/*",
-          "user-agent": "SEOFixKit/0.9 crawl-inventory"
-        },
+        headers: { accept: "application/xml,text/xml,text/plain,*/*", "user-agent": "SEOFixKit/0.9 crawl-inventory" },
         signal: controller.signal
       },
-      {
-        allowPrivate: options.allowPrivate,
-        privateAddressResolver: options.privateAddressResolver
-      }
+      { allowPrivate: options.allowPrivate, privateAddressResolver: options.privateAddressResolver }
     );
     const contentType = response.headers?.get?.("content-type") || "";
     const body =
       contentType.includes("xml") || contentType.includes("text") || contentType === ""
         ? (await response.text()).slice(0, MAX_SITEMAP_BYTES)
         : "";
-    return {
-      ok: response.ok,
-      status: response.status,
-      body
-    };
+    return { ok: response.ok, status: response.status, body };
   } catch (error) {
-    return {
-      ok: false,
-      status: 0,
-      body: "",
-      error: error?.message || "Could not fetch sitemap."
-    };
+    return { ok: false, status: 0, body: "", error: error?.message || "Could not fetch sitemap." };
   } finally {
     clearTimeout(timeout);
   }
@@ -210,16 +192,10 @@ function parseSitemap(xml = "", baseUrl = "") {
   const text = String(xml || "");
   if (!text.trim()) return { type: "empty", urls: [], sitemaps: [], error: "Sitemap body was empty." };
   const sitemaps = [...text.matchAll(/<sitemap\b[\s\S]*?<\/sitemap>/gi)]
-    .map((block) => ({
-      loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl),
-      lastmod: tagValue(block[0], "lastmod")
-    }))
+    .map((block) => ({ loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl), lastmod: tagValue(block[0], "lastmod") }))
     .filter((item) => item.loc);
   const urls = [...text.matchAll(/<url\b[\s\S]*?<\/url>/gi)]
-    .map((block) => ({
-      loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl),
-      lastmod: tagValue(block[0], "lastmod")
-    }))
+    .map((block) => ({ loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl), lastmod: tagValue(block[0], "lastmod") }))
     .filter((item) => item.loc);
   return {
     type: sitemaps.length ? "sitemapindex" : "urlset",
@@ -229,30 +205,26 @@ function parseSitemap(xml = "", baseUrl = "") {
   };
 }
 
-function sitemapLocationsFromRobots(body = "") {
-  return String(body || "")
+const sitemapLocationsFromRobots = (body = "") =>
+  String(body || "")
     .split(/\r?\n/)
     .map((line) => line.match(/^\s*sitemap\s*:\s*(\S+)/i)?.[1] || "")
     .filter(Boolean);
-}
 
 function tagValue(block = "", tag = "") {
   const match = String(block).match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
   return decodeXml(match?.[1] || "").trim();
 }
 
-function decodeXml(value = "") {
-  return String(value)
+const decodeXml = (value = "") =>
+  String(value)
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&");
-}
 
-function sameHost(left = "", right = "") {
-  return normalizedHost(left) === normalizedHost(right);
-}
+const sameHost = (left = "", right = "") => normalizedHost(left) === normalizedHost(right);
 
 function normalizedHost(value = "") {
   try {
