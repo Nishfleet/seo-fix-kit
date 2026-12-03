@@ -481,7 +481,7 @@ export function BetaApp() {
       let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
         setAuditMessage("Audit queued. Waiting to start…");
-        const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, auditPoll.signal);
+        const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, { signal: auditPoll.signal });
         if (!job.reportId) throw new Error("The audit finished but the report didn’t save. Run it again.");
         nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
       } else if (payload.id) queryClient.setQueryData(queryKeys.report(payload.id), payload);
@@ -516,7 +516,7 @@ export function BetaApp() {
       });
       let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
-        const job = await pollAuditJob(payload.jobId || payload.job.id, setRerunMessage, auditPoll.signal);
+        const job = await pollAuditJob(payload.jobId || payload.job.id, setRerunMessage, { signal: auditPoll.signal });
         if (!job.reportId) throw new Error("The check finished but the report didn’t save. Try again.");
         nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
       } else if (payload.id) queryClient.setQueryData(queryKeys.report(payload.id), payload);

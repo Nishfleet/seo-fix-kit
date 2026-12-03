@@ -231,30 +231,19 @@ export function localSeoAuditBriefLines(audit = {}) {
 
 function buildSiteChecks(report, input) {
   const pages = report.pages || [];
-  const namePages = input.businessName ? pagesMatchingText(pages, input.businessName, "phrase") : [];
-  const phonePages = input.phone ? pagesMatchingText(pages, input.phone, "phone") : [];
-  const addressPages = input.address ? pagesMatchingText(pages, input.address, "address") : [];
+  const napCheck = (expected, mode) => {
+    const matches = expected ? pagesMatchingText(pages, expected, mode) : [];
+    return { expected, found: !expected || matches.length > 0, pages: matches.map(pageMatchSummary) };
+  };
   const schemaTypes = pages.flatMap((page) => page.rendered?.schemaTypes || []);
   const normalizedSchemaTypes = schemaTypes.map((type) => String(type || "").toLowerCase());
   const localSchemaTypes = normalizedSchemaTypes.filter((type) => LOCAL_SCHEMA_TYPES.has(type));
   const organizationSchemaFound = normalizedSchemaTypes.includes("organization");
 
   return {
-    businessName: {
-      expected: input.businessName,
-      found: !input.businessName || namePages.length > 0,
-      pages: namePages.map(pageMatchSummary)
-    },
-    phone: {
-      expected: input.phone,
-      found: !input.phone || phonePages.length > 0,
-      pages: phonePages.map(pageMatchSummary)
-    },
-    address: {
-      expected: input.address,
-      found: !input.address || addressPages.length > 0,
-      pages: addressPages.map(pageMatchSummary)
-    },
+    businessName: napCheck(input.businessName, "phrase"),
+    phone: napCheck(input.phone, "phone"),
+    address: napCheck(input.address, "address"),
     schema: {
       found: localSchemaTypes.length > 0,
       organizationSchemaFound,
@@ -286,16 +275,12 @@ function buildGoogleBusinessProfileCheck(report, url = "") {
 async function inspectCitationRow(row, fetcher, privateAddressResolver) {
   const source = await fetchCitation(row.sourceUrl, fetcher, privateAddressResolver);
   const text = normalizeSearchText(source.text || "");
+  const check = (expected, appears) =>
+    expected ? { expected, found: appears(text, expected) } : { expected: "", found: true };
   const checks = {
-    name: row.expectedName
-      ? { expected: row.expectedName, found: textIncludesPhrase(text, row.expectedName) }
-      : { expected: "", found: true },
-    phone: row.expectedPhone
-      ? { expected: row.expectedPhone, found: phoneAppearsInText(text, row.expectedPhone) }
-      : { expected: "", found: true },
-    address: row.expectedAddress
-      ? { expected: row.expectedAddress, found: addressAppearsInText(text, row.expectedAddress) }
-      : { expected: "", found: true }
+    name: check(row.expectedName, textIncludesPhrase),
+    phone: check(row.expectedPhone, phoneAppearsInText),
+    address: check(row.expectedAddress, addressAppearsInText)
   };
   const mismatches = Object.entries(checks)
     .filter(([, check]) => check.expected && !check.found)

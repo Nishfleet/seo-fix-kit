@@ -37,16 +37,17 @@ Every rule the product relies on, and how strongly it is held. Run them all with
 
 `test/bug-history.test.mjs` holds past fixes as one table, one row per fix, each named after the PR or commit it guards. Fixes also held elsewhere are listed with their file.
 
-Of the 53 product-logic bug fixes found in `git log` (copy, CSS, CI, docs and dependency fixes left out), **49 are held by a test**:
+Of the 53 product-logic bug fixes found in `git log` (copy, CSS, CI, docs and dependency fixes left out), **52 are held by a test**:
 
 - **Bug-history rows (36):** #453, #55, #91, #109, #143, #197, #83, #456, #471, e8ec4c1, 6949643, 8c23d2f, #368, 78f3660, #58, #59, b3e0ca2, 21301bb, 94de12d, e91c5d4, 70af351, a8df21d, 18cead8, 292c949, 0b443c7, #491, 945c105, cfa6d70, #101, #107, and the front-end fixes whose logic is a plain function: c635cb8, ffd733d, 78c2f81, c215011, #335, #141. The route scan also holds #453, #489 and #495.
 - **Proofs and invariants (8):** #473 (address guard), #451 and #446 (invariants 5, 15-17), #106 and #88 (invariant 16), b74f046 (invariant 12), #489 (invariants 18, 21), #496 (invariant 22).
 - **Benchmark fixtures (2):** #132 and b92e57f (`test/benchmark-fixtures.test.mjs`, fixture `declared-images-that-do-not-load`).
 - **Other tests:** #118 (`worker/routes/public-check.test.mjs`), #495 (`test/launch-bug-hunt.test.mjs`, which also holds #489, #491 and #496), #336 (`e2e/account.spec.mjs` opens a report at `#share`).
+- **Front-end flows (3, `e2e/account.spec.mjs`):** 9574965 (leaving a report while Check again is queued stops polling the audit job), 2d9521d (after another person signs in on the same browser, the first person's cached reports are gone the moment the session check sees the new owner) and 14286fa (the Reports page shows a loading skeleton, not "No reports yet.", while data loads, and a Try again banner when the load fails). Adding the 9574965 test caught a regression from #489: the app passed the abort signal where `pollAuditJob` now takes `{ signal }`, so every queued audit's first backoff threw and the poll hung.
 
 18cead8 and 292c949 were broad hardening commits; their rows hold the rules that survive (only Dodo sets paid, refunded or disputed; checkout never defaults to live mode or opens with config missing), not every line they touched.
 
-Not held by a test (4): d6faa5c (its script, `scripts/run-live-audit-batch.mjs`, no longer exists), and three front-end fixes that live inside React effects and render code: 2d9521d (per-user query cache), 9574965 (polling stops on unmount) and 14286fa (dashboard loading and error states).
+Not held by a test (1): d6faa5c (its script, `scripts/run-live-audit-batch.mjs`, no longer exists).
 
 ## Counterexamples found
 
