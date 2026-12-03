@@ -177,11 +177,11 @@ function monitoringAccessFromEntitlements(entitlements = [], activeCount = 0, op
   );
   const limits = parseLimits(entitlement?.limits_json || entitlement?.limitsJson);
   const freeLimit = options.paidOnly ? 0 : BETA_MONITOR_LIMIT;
-  const limit = entitlement
-    ? Math.max(Number(limits.monitoredSites || limits.monitors || 0), PAID_MONITOR_LIMIT)
-    : agency
-      ? PAID_AGENCY_LIMITS.clientSites
-      : freeLimit;
+  const limit = Math.max(
+    freeLimit,
+    entitlement ? Math.max(Number(limits.monitoredSites || limits.monitors || 0), PAID_MONITOR_LIMIT) : 0,
+    agency ? PAID_AGENCY_LIMITS.clientSites : 0
+  );
   const checkoutLive = Boolean(options.checkoutLive);
   if (!entitlement && !agency && options.paidOnly) {
     return {
@@ -277,10 +277,13 @@ function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, op
   const entitlement = (entitlements || []).find(
     (row) => (row.offer_key || row.offerKey) === OFFER_KEYS.AGENCY_WORKSPACE && row.status === "active"
   );
-  const limits = {
-    ...BETA_AGENCY_LIMITS,
-    ...parseLimits(entitlement?.limits_json || entitlement?.limitsJson)
-  };
+  /** @type {Record<string, number>} */
+  const limits = entitlement
+    ? { ...PAID_AGENCY_LIMITS, ...parseLimits(entitlement.limits_json || entitlement.limitsJson) }
+    : { ...BETA_AGENCY_LIMITS };
+  if (entitlement) {
+    for (const [key, floor] of Object.entries(PAID_AGENCY_LIMITS)) limits[key] = Math.max(limits[key], floor);
+  }
   return {
     offerKey: OFFER_KEYS.AGENCY_WORKSPACE,
     status: entitlement ? "active" : "beta_allowance",

@@ -1574,7 +1574,7 @@ async function abortInterceptedRequest(target) {
   if (typeof target?.abort === "function") await target.abort();
 }
 
-function extractStaticFacts(html, url, fetchResult = {}) {
+export function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
   const staticMarkup = stripRawTextBlocks(html, ["script", "style"]);
