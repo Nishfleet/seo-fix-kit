@@ -352,6 +352,100 @@ test("Check again reruns a report and leads with what changed", async ({ page, r
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
+test("leaving a report while Check again is still queued stops polling the audit job", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "leave");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  const link = await signInLinkFor(request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(link);
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  await page.route("**/api/pricing-preview", (route) =>
+    route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
+  );
+  await page.route("**/api/audit", (route) =>
+    route.fulfill({ json: { ok: true, mode: "queued", jobId: "e2e-left-behind" } })
+  );
+  let polls = 0;
+  await page.route("**/api/audit/jobs/e2e-left-behind", (route) => {
+    polls += 1;
+    return route.fulfill({ json: { ok: true, job: { status: "queued" } } });
+  });
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect.poll(() => polls).toBeGreaterThan(0);
+  await page.getByRole("link", { name: "SEO Fix Kit", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const pollsWhenLeft = polls;
+  for (let tick = 0; tick < 4; tick += 1) {
+    await page.clock.fastForward(5_000);
+    await page.evaluate(() => fetch("/api/health"));
+  }
+  expect(polls).toBe(pollsWhenLeft);
+});
+
+test("the next person to sign in on a shared browser never sees the last person's reports while theirs load or fail", async ({
+  page,
+  request
+}, testInfo) => {
+  const first = uniqueEmail(testInfo, "first");
+  const next = uniqueEmail(testInfo, "next");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(first);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  const firstLink = await signInLinkFor(request, first);
+  await request.post("/__e2e/reports", { data: { ownerEmail: first } });
+  await page.goto(firstLink);
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await page.goto("/beta/reports");
+  const firstPersonsReport = page.getByRole("table", { name: "Reports" }).getByRole("row", { name: /acme-widgets/ });
+  await expect(firstPersonsReport).toBeVisible();
+
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/beta");
+  await otherTab.getByRole("button", { name: "Sign out" }).click();
+  await otherTab.getByLabel("Email").fill(next);
+  await typeLikeAPerson(otherTab);
+  await otherTab.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await otherTab.goto(await signInLinkFor(request, next));
+  await expect(otherTab.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await otherTab.close();
+
+  let workspace = "held";
+  const held = [];
+  const failure = { json: { ok: false, error: "Your dashboard didn’t load. Try again." } };
+  await page.route(/\/api\/(account\/summary|reports)(\?|$)/, (route) =>
+    workspace === "held" ? held.push(route) : route.fulfill(failure)
+  );
+  await page.clock.fastForward(6 * 60_000);
+  const sessionChecked = page.waitForResponse("**/api/beta/session");
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  expect((await (await sessionChecked).json()).ownerEmail).toBe(next);
+
+  await expect(firstPersonsReport).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "Loading reports" })).toBeVisible();
+  await expect(page.getByText("No reports yet.")).toHaveCount(0);
+
+  workspace = "failing";
+  await Promise.all(held.map((route) => route.fulfill(failure)));
+  const loadError = page.getByRole("alert").filter({ hasText: "Your dashboard didn’t load." });
+  await expect(loadError).toBeVisible();
+  await page.unroute(/\/api\/(account\/summary|reports)(\?|$)/);
+  await loadError.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("No reports yet.")).toBeVisible();
+  await expect(firstPersonsReport).toHaveCount(0);
+});
+
 test("an owner deletes their account from Billing and their reports go with it", async ({
   page,
   request

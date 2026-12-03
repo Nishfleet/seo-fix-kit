@@ -146,7 +146,9 @@ function isTransientPollError(error) {
   return status === 0 || status === 429 || status >= 500;
 }
 
-export async function pollAuditJob(jobId, setMessage, { signal, wait = delay } = {}) {
+export async function pollAuditJob(jobId, setMessage, options = {}) {
+  if (options instanceof AbortSignal) throw new TypeError("pollAuditJob takes { signal }, not a bare AbortSignal");
+  const { signal, wait = delay } = options;
   const attempts = 400;
   let failures = 0;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -203,11 +205,12 @@ export function delay(milliseconds, signal) {
       window.clearTimeout(timer);
       reject(signal.reason);
     };
+    if (signal?.aborted) return reject(signal.reason);
     const timer = window.setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       resolve();
     }, milliseconds);
-    signal.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
