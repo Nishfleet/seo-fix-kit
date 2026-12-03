@@ -19,7 +19,8 @@ export function ScoreBadgePanel({ report }) {
   });
   const turnOff = useMutation({
     mutationFn: (id) => revokeScoreBadge(id),
-    onSuccess: () => queryClient.setQueryData(key, (current) => ({ ...current, badge: null }))
+    onSuccess: () =>
+      queryClient.setQueryData(key, (/** @type {Record<string, unknown>} */ current) => ({ ...current, badge: null }))
   });
   const badge = badgeQuery.data?.badge || null;
   const scoreDelta = Number(report.reportDelta?.summary?.scoreDelta || 0);

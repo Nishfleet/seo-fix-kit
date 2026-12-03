@@ -1,4 +1,22 @@
+/** @typedef {{ status?: number, payload?: Record<string, any> }} ApiErrorDetails */
+
+/** @typedef {{
+ *   method?: string,
+ *   body?: unknown,
+ *   headers?: Record<string, string>,
+ *   signal?: AbortSignal,
+ *   credentials?: RequestCredentials,
+ *   keepalive?: boolean,
+ *   init?: RequestInit,
+ *   fallbackError?: string,
+ *   errorKeys?: string[],
+ *   requireOkFlag?: boolean
+ * }} ApiRequestOptions */
+
 export class ApiError extends Error {
+  /** @param {string} message
+   * @param {ApiErrorDetails} [details]
+   */
   constructor(message, { status = 0, payload = {} } = {}) {
     super(message);
     this.name = "ApiError";
@@ -7,6 +25,7 @@ export class ApiError extends Error {
   }
 }
 
+/** @param {ApiRequestOptions} options */
 function buildInit({ method, body, headers, signal, credentials = "same-origin", keepalive }) {
   const hasBody = body !== undefined;
   const init = {
@@ -23,6 +42,9 @@ function buildInit({ method, body, headers, signal, credentials = "same-origin",
   return init;
 }
 
+/** @param {string} path
+ * @param {ApiRequestOptions} [options]
+ */
 export async function apiRequest(path, options = {}) {
   const init = options.init
     ? { ...options.init, ...(options.signal ? { signal: options.signal } : {}) }
@@ -32,6 +54,9 @@ export async function apiRequest(path, options = {}) {
   return { response, payload, ok: response.ok, status: response.status };
 }
 
+/** @param {string} path
+ * @param {ApiRequestOptions} [options]
+ */
 export async function apiFetch(path, options = {}) {
   const { fallbackError = "Request failed.", errorKeys = ["error"], requireOkFlag = true } = options;
   const { response, payload } = await apiRequest(path, options);

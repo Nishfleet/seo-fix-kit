@@ -52,6 +52,15 @@ const FindingDetails = ({ finding, plan, compact, report }) => (
   </>
 );
 
+/** @param {{
+ *   finding: any,
+ *   plan?: any,
+ *   report?: any,
+ *   compact?: boolean,
+ *   collapsible?: boolean,
+ *   defaultOpen?: boolean
+ * }} props
+ */
 export function FindingItem({ finding, plan, report, compact = false, collapsible = false, defaultOpen = false }) {
   if (collapsible) {
     return (

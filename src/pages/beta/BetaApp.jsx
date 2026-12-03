@@ -52,8 +52,10 @@ const SECTION_TITLES = {
   admin: "Ops"
 };
 
+/** @type {Promise<unknown>} */
 let pendingSignOut = Promise.resolve();
 
+/** @type {Set<unknown>} */
 const SESSION_QUERY_ROOTS = new Set(["session", "access-token"]);
 
 export function BetaApp() {
@@ -76,7 +78,9 @@ export function BetaApp() {
     queryKey: queryKeys.session,
     queryFn: async () => {
       const next = await fetchSession();
-      const previous = queryClient.getQueryData(queryKeys.session);
+      const previous = /** @type {{ ownerEmail: string } | null | undefined} */ (
+        queryClient.getQueryData(queryKeys.session)
+      );
       if (!next || (previous && previous.ownerEmail !== next.ownerEmail)) clearPrivateData();
       return next;
     },
@@ -760,7 +764,7 @@ export function BetaApp() {
             id="competitor-urls"
             onChange={(event) => setCompetitorUrls(event.target.value)}
             placeholder="https://competitor.com"
-            rows="3"
+            rows={3}
             value={competitorUrls}
           />
           <label htmlFor="extraction-rules">Custom extraction (one rule per line)</label>
@@ -768,7 +772,7 @@ export function BetaApp() {
             id="extraction-rules"
             onChange={(event) => setExtractionRules(event.target.value)}
             placeholder={"Price | .price\nSKU | [itemprop=sku] @content\nAnalytics ID | /G-[A-Z0-9]+/"}
-            rows="3"
+            rows={3}
             value={extractionRules}
           />
           <p className="field-note">
@@ -780,7 +784,7 @@ export function BetaApp() {
             id="backlink-rows"
             onChange={(event) => setBacklinkRows(event.target.value)}
             placeholder="https://source.com/page,https://example.com/page,anchor text"
-            rows="4"
+            rows={4}
             value={backlinkRows}
           />
           <label htmlFor="keyword-rows">Keywords (CSV rows)</label>
@@ -788,7 +792,7 @@ export function BetaApp() {
             id="keyword-rows"
             onChange={(event) => setKeywordRows(event.target.value)}
             placeholder="query,page,clicks,impressions,ctr,position,previous_clicks,previous_position"
-            rows="4"
+            rows={4}
             value={keywordRows}
           />
           <div className="local-seo-fields">
@@ -813,7 +817,7 @@ export function BetaApp() {
               id="local-address"
               onChange={(event) => setLocalAddress(event.target.value)}
               placeholder="123 Main St, Austin, TX 78701"
-              rows="2"
+              rows={2}
               value={localAddress}
             />
             <label htmlFor="google-business-profile-url">Google Business Profile</label>
@@ -830,7 +834,7 @@ export function BetaApp() {
               id="local-keywords"
               onChange={(event) => setLocalKeywords(event.target.value)}
               placeholder="dentist Austin"
-              rows="3"
+              rows={3}
               value={localKeywords}
             />
             <label htmlFor="local-citations">Directory listings (CSV rows)</label>
@@ -838,7 +842,7 @@ export function BetaApp() {
               id="local-citations"
               onChange={(event) => setLocalCitations(event.target.value)}
               placeholder="https://directory.com/profile,Bright Dental Austin,+1 512 555 0199,123 Main St Austin TX"
-              rows="3"
+              rows={3}
               value={localCitations}
             />
           </div>

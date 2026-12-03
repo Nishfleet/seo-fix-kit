@@ -11,6 +11,13 @@ export function LoadingAuditState({ message }) {
   );
 }
 
+/** @param {{
+ *   message: import("react").ReactNode,
+ *   title?: import("react").ReactNode,
+ *   hint?: import("react").ReactNode,
+ *   children?: import("react").ReactNode
+ * }} props
+ */
 export function ErrorAuditState({
   message,
   title = "Audit didn’t finish",

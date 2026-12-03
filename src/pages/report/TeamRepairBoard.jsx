@@ -84,10 +84,13 @@ export function TeamRepairBoard({ report }) {
         : "");
 
   function setIssues(update) {
-    queryClient.setQueryData(boardKey, (current = { members: [], issues: [] }) => ({
-      ...current,
-      issues: typeof update === "function" ? update(current.issues) : update
-    }));
+    queryClient.setQueryData(
+      boardKey,
+      (/** @type {{ members: any[], issues: any[] }} */ current = { members: [], issues: [] }) => ({
+        ...current,
+        issues: typeof update === "function" ? update(current.issues) : update
+      })
+    );
   }
 
   const boardCounts = useMemo(() => repairBoardCounts(issues), [issues]);

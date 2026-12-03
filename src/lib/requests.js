@@ -146,6 +146,10 @@ function isTransientPollError(error) {
   return status === 0 || status === 429 || status >= 500;
 }
 
+/** @param {string} jobId
+ * @param {(message: string) => void} setMessage
+ * @param {{ signal?: AbortSignal, wait?: (milliseconds: number, signal?: AbortSignal) => Promise<void> }} [options]
+ */
 export async function pollAuditJob(jobId, setMessage, options = {}) {
   if (options instanceof AbortSignal) throw new TypeError("pollAuditJob takes { signal }, not a bare AbortSignal");
   const { signal, wait = delay } = options;
@@ -199,6 +203,7 @@ export function auditProgressMessage(job = {}) {
   return "Loading your pages in a browser and following links on your site…";
 }
 
+/** @returns {Promise<void>} */
 export function delay(milliseconds, signal) {
   return new Promise((resolve, reject) => {
     const onAbort = () => {
