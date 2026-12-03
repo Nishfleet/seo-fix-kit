@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { test as base, expect } from "@playwright/test";
 
 export const test = base.extend({
@@ -24,11 +25,14 @@ export const test = base.extend({
 
 export { expect };
 
+// The counter restarts in every worker and every run, and a local run reuses the server (and its database) left by
+// the last one, so the random part keeps one run's owners, reports and sign-in emails apart from another's.
+const workerNonce = randomBytes(4).toString("hex");
 let emailCounter = 0;
 export function uniqueEmail(testInfo, label = "owner") {
   emailCounter += 1;
   const slug = `${testInfo.project.name}-${testInfo.testId}`.replace(/[^a-z0-9-]/gi, "").slice(0, 32);
-  return `${label}-${slug}-${emailCounter}@example.com`.toLowerCase();
+  return `${label}-${slug}-${workerNonce}${emailCounter}@example.com`.toLowerCase();
 }
 
 export async function typeLikeAPerson(page) {

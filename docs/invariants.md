@@ -32,6 +32,7 @@ Every rule the product relies on, and how strongly it is held. Run them all with
 | 22 | No customer runs more than 2 audits at once; the running rows are exactly the audits executing; no queued audit is left without a queue message; every audit finishes (#496) | Model-checked: random schedules of deliveries, at-least-once redeliveries, busy browsers and failures against the real `processAuditJob` and SQLite | same |
 | 23 | No route a signed-in free customer can call, by cookie or API key, shows a locked report's details: every GET route, and every write route under `/api/` and `/v1/` (MCP forwards to the same `/v1` handlers) | Checked over every such route of the app | `test/bug-history.test.mjs` |
 | 24 | A teaser never contains a problem's details, keyword ideas, link gap, backlinks or tracked keywords | Property-tested | same |
+| 25 | Audits of one host saved in the same millisecond, by one customer or two, get distinct `host-<UUIDv4>` report ids, and each row and stored report stays its owner's (#507) | Checked with a frozen clock on real SQLite | `test/bug-history.test.mjs` |
 
 ## Bug history
 
