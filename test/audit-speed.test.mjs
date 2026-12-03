@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createAuditEngine } from "../shared/audit-engine.js";
 
 const ENABLED = process.env.AUDIT_BENCH === "1";
+const BENCH_PAGES = Number(process.env.AUDIT_BENCH_PAGES) || 30;
 const RIVALS = ["rival-one.local", "rival-two.local"];
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -133,7 +134,7 @@ before(async () => {
   chromium.launch = (options = {}) =>
     launch({ ...options, args: [...(options.args || []), "--host-resolver-rules=MAP *.local 127.0.0.1"] });
   for (const [brand, host, size] of [
-    ["Valley Heat", "127.0.0.1", 26],
+    ["Valley Heat", "127.0.0.1", BENCH_PAGES - 4],
     ["Rival One", RIVALS[0], 6],
     ["Rival Two", RIVALS[1], 6]
   ]) {
@@ -145,18 +146,19 @@ before(async () => {
 
 after(() => Promise.all(running.map(({ server }) => new Promise((resolve) => server.close(resolve)))));
 
-test("a 30-page audit with two competitors, timed end to end", { skip: !ENABLED }, async (t) => {
+test(`a ${BENCH_PAGES}-page audit with two competitors, timed end to end`, { skip: !ENABLED }, async (t) => {
   const { auditUrl } = await import("../server/audit/engine.js");
   const [target, ...rivals] = running.map(({ site }) => site.origin);
   const started = performance.now();
   const report = await auditUrl(`${target}/`, {
-    maxPages: 30,
+    maxPages: BENCH_PAGES,
     pageSpeed: false,
     competitorUrls: rivals.map((origin) => `${origin}/`)
   });
   const seconds = (performance.now() - started) / 1000;
   t.diagnostic(`audit wall time ${seconds.toFixed(2)}s`);
-  assert.equal(report.pages.length, 30);
+  t.diagnostic(`rendered ${report.renderCoverage?.rendered ?? report.pages.length} of ${report.pages.length} pages`);
+  assert.equal(report.pages.length, BENCH_PAGES);
   assert.equal(report.competitorBenchmark?.competitors?.length ?? 0, 2);
   if (process.env.AUDIT_BENCH_OUT) {
     const findings = report.findings
@@ -323,4 +325,147 @@ test("a crawl that loads ahead from raw and rendered links returns the serial cr
     assert.equal(stats.openTabs, 0, `seed ${seed}: a tab was left open`);
     assert.deepEqual([stats.launches, stats.closed], [1, 1], `seed ${seed}: one browser, closed once`);
   }
+});
+
+function templateSite() {
+  const paths = [
+    "/",
+    "/app",
+    "/private/admin",
+    ...Array.from({ length: 8 }, (_, index) => `/blog/post-${index}`),
+    ...Array.from({ length: 6 }, (_, index) => `/shop/item-${index}`)
+  ];
+  const words = "Heat pump installs and servicing across the valley with fixed quotes. ".repeat(12);
+  const html = (path) => {
+    const links = path === "/" ? paths.filter((href) => href !== "/") : ["/"];
+    const body =
+      path === "/app"
+        ? '<div id="root"></div><script src="/app.js"></script>'
+        : `<h1>Page ${path}</h1><p>${words}</p>${links.map((href) => `<a href="${href}">${href}</a>`).join(" ")}`;
+    return `<!doctype html><html><head><title>Page ${path}</title></head><body>${body}</body></html>`;
+  };
+  return { paths, words, html };
+}
+
+function templateEngine(site, stats) {
+  const pathOf = (url) => new URL(url).pathname;
+  return createAuditEngine({
+    pagespeedDisabled: true,
+    launchBrowser: async () => ({
+      async newPage() {
+        let path = "/";
+        return {
+          async goto(url) {
+            path = pathOf(url);
+            stats.renders.push(path);
+            stats.requests.push({ path, at: Date.now() });
+            return { status: () => 200 };
+          },
+          async evaluate(fn) {
+            if (typeof fn === "function" && fn.length > 0) return true;
+            const extra = path.startsWith("/shop/") ? " Live stock and prices loaded by JavaScript.".repeat(40) : "";
+            const text = `Page ${path} ${site.words}${extra}`;
+            const links = (path === "/" ? site.paths.filter((href) => href !== "/") : ["/"]).map((href) => ({
+              href: `${ORIGIN}${href}`,
+              text: href
+            }));
+            return {
+              source: "rendered-dom",
+              finalUrl: `${ORIGIN}${path}`,
+              title: `Page ${path}`,
+              h1s: [`Page ${path}`],
+              headings: [{ level: "h1", text: `Page ${path}` }],
+              links,
+              internalLinks: links,
+              externalLinks: [],
+              images: [],
+              imagesMissingAlt: [],
+              scripts: [],
+              stylesheets: [],
+              openGraph: {},
+              twitter: {},
+              schemaTypes: [],
+              schemaErrors: [],
+              wordCount: text.split(/\s+/).filter(Boolean).length,
+              bodyText: text
+            };
+          },
+          async close() {}
+        };
+      },
+      async close() {}
+    }),
+    fetchImpl: async (url, init = {}) => {
+      const path = pathOf(url);
+      if (path === "/robots.txt")
+        return new Response(
+          `User-agent: *\nDisallow: /private/\n${stats.crawlDelay ? `Crawl-delay: ${stats.crawlDelay}\n` : ""}`,
+          {
+            headers: { "content-type": "text/plain" }
+          }
+        );
+      if (!site.paths.includes(path))
+        return new Response("", { status: 404, headers: { "content-type": "text/plain" } });
+      stats.requests.push({ path, at: Date.now(), method: init.method || "GET", ua: init.headers?.["user-agent"] });
+      return new Response(site.html(path), { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+  });
+}
+
+test("the raw pass renders samples, JS-built pages and templates JS changes, and obeys robots.txt", async () => {
+  const site = templateSite();
+  const stats = { renders: [], requests: [] };
+  const report = await templateEngine(site, stats).auditUrl(`${ORIGIN}/`, {
+    maxPages: 50,
+    pageSpeed: false,
+    crawlInventoryMaxUrls: 1,
+    renderedCrawlTarget: 0
+  });
+  const crawled = report.pages.map((page) => new URL(page.url).pathname);
+  assert.ok(!crawled.includes("/private/admin"), "robots.txt Disallow is skipped");
+  assert.ok(!stats.requests.some((request) => request.path.startsWith("/private/")), "no request to a disallowed URL");
+  assert.match(report.warnings.map((warning) => warning.body).join(" "), /1 linked page is disallowed/);
+  assert.equal(crawled.length, site.paths.length - 1);
+  const mode = Object.fromEntries(report.pages.map((page) => [new URL(page.url).pathname, page.renderMode]));
+  assert.equal(mode["/"], "rendered");
+  assert.equal(mode["/app"], "rendered", "an empty app shell is rendered");
+  const blog = crawled.filter((path) => path.startsWith("/blog/"));
+  assert.equal(blog.filter((path) => mode[path] === "rendered").length, 3, "three blog samples are rendered");
+  for (const path of blog.filter((path) => mode[path] === "raw")) {
+    const page = report.pages.find((item) => new URL(item.url).pathname === path);
+    assert.equal(page.rendered, page.static, `${path} uses its raw HTML facts`);
+    assert.equal(page.renderTemplate, "/blog/*");
+  }
+  for (const path of crawled.filter((path) => path.startsWith("/shop/")))
+    assert.equal(mode[path], "rendered", `${path}: a template JS changes is rendered in full`);
+  assert.equal(new Set(stats.renders).size, stats.renders.length, "no page rendered twice");
+  assert.deepEqual(report.renderCoverage, {
+    pages: crawled.length,
+    rendered: crawled.length - 5,
+    raw: 5,
+    rawTemplates: [{ template: "/blog/*", pages: 5 }]
+  });
+  const summary = report.pageSummaries.find((page) => page.path.includes("/blog/") && !page.rendered);
+  assert.equal(summary.loadSettled, null, "a raw page is never reported as timed out");
+  assert.match(report.repairBrief, /checked from raw HTML only: 5/);
+});
+
+test("Crawl-delay in robots.txt spaces out page requests", async () => {
+  const site = templateSite();
+  site.paths = ["/", "/a", "/b", "/c"];
+  const stats = { renders: [], requests: [], crawlDelay: 0.15 };
+  const report = await templateEngine(site, stats).auditUrl(`${ORIGIN}/`, {
+    maxPages: 4,
+    pageSpeed: false,
+    crawlInventoryMaxUrls: 1,
+    renderedCrawlTarget: 0,
+    skipSiteProbes: true
+  });
+  assert.equal(report.pages.length, 4);
+  const starts = stats.requests
+    .filter((request) => request.path !== "/")
+    .map((request) => request.at)
+    .sort((a, b) => a - b);
+  const span = starts.at(-1) - starts[0];
+  assert.ok(span >= (starts.length - 1) * 150 - 100, `${starts.length} requests spread over only ${span}ms`);
 });

@@ -148,6 +148,12 @@ function indexableLabel(page) {
   return "–";
 }
 
+function pageLoadLabel(page) {
+  if (page.rendered === false)
+    return `HTML only${page.responseTimeMs ? ` · ${formatLoadMs(page.responseTimeMs)}` : ""}`;
+  return `${formatLoadMs(page.loadDurationMs)}${page.loadSettled === false ? " · timed out" : ""}`;
+}
+
 export function PageSummaryTable({ pages }) {
   if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
   return (
@@ -177,10 +183,7 @@ export function PageSummaryTable({ pages }) {
             <span>{page.wordCount}</span>
             <span>{page.internalLinks}</span>
             <span>{(page.brokenLinks || 0) + (page.brokenImages || 0)}</span>
-            <span>
-              {formatLoadMs(page.loadDurationMs)}
-              {page.loadSettled === false ? " · timed out" : ""}
-            </span>
+            <span>{pageLoadLabel(page)}</span>
             <span>{page.schemaTypes?.join(", ") || "none"}</span>
           </div>
         ))}
@@ -223,10 +226,7 @@ export function PageSummaryTable({ pages }) {
               </div>
               <div>
                 <dt>Load</dt>
-                <dd>
-                  {formatLoadMs(page.loadDurationMs)}
-                  {page.loadSettled === false ? " · timed out" : ""}
-                </dd>
+                <dd>{pageLoadLabel(page)}</dd>
               </div>
               <div>
                 <dt>Schema</dt>

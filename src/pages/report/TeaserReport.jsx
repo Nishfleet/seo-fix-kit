@@ -43,7 +43,12 @@ export function TeaserReport({ report }) {
         <div className="report-header-main">
           <h1>{host}</h1>
           <p className="report-header-meta">
-            <span>{plural(report.summary?.pagesScanned || 0, "page")} checked in a real browser</span>
+            <span>
+              {plural(report.summary?.pagesScanned || 0, "page")} checked
+              {report.summary?.pagesRendered < report.summary?.pagesScanned
+                ? `, ${report.summary.pagesRendered} in a real browser`
+                : " in a real browser"}
+            </span>
           </p>
         </div>
         <div

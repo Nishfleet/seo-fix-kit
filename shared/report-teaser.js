@@ -73,6 +73,7 @@ function teaseReport(report = {}, extra = {}) {
       : null,
     summary: {
       pagesScanned: Number(summary.pagesScanned || 0),
+      pagesRendered: Number(report.renderCoverage?.rendered ?? summary.pagesScanned ?? 0),
       critical: Number(summary.critical || 0),
       warnings: Number(summary.warnings || 0),
       notices: Number(summary.notices || 0),
