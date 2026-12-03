@@ -15,6 +15,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v0/workers/default/assets");
 const PORT = Number(process.env.E2E_PORT || 4321);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
+// Rows the hooks below seed get random ids, like the Worker's own. Playwright reuses a running server, so a
+// second run sends the same owner emails, and ids derived from them collided on the primary key.
+const seedId = (prefix) => `${prefix}-${randomBytes(6).toString("hex")}`;
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -352,7 +355,7 @@ const server = http.createServer(async (request, response) => {
       const { ownerEmail, reportId = "acme-widgets-example-paid" } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("fix_requests", {
-        id: `fr-paid-${createHash("sha256").update(`${ownerEmail}:${reportId}`).digest("hex").slice(0, 12)}`,
+        id: seedId("fr-paid"),
         report_id: reportId,
         owner_email: ownerEmail,
         target_url: "https://acme-widgets.example/",
@@ -370,7 +373,7 @@ const server = http.createServer(async (request, response) => {
       const { ownerEmail } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("offer_entitlements", {
-        id: `ent-${createHash("sha256").update(ownerEmail).digest("hex").slice(0, 12)}`,
+        id: seedId("ent"),
         owner_email: ownerEmail,
         offer_key: "proof_monitoring",
         status: "active",
@@ -401,7 +404,7 @@ const server = http.createServer(async (request, response) => {
         pages,
         keywordVolumes
       } = JSON.parse((await readBody(request)).toString());
-      const id = `acme-widgets-example-${createHash("sha256").update(`${ownerEmail}:${daysAgo}`).digest("hex").slice(0, 12)}`;
+      const id = seedId("acme-widgets-example");
       const report = {
         ...REPORT_FIXTURE,
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,

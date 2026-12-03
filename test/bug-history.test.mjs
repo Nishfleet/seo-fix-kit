@@ -36,7 +36,12 @@ import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, monitoringAccessFromEntitlement
 import { teaseReport } from "../shared/report-teaser.js";
 import { app } from "../worker/index.js";
 import { withD1Retry } from "../worker/lib/d1-retry.js";
-import { REPORT_STORAGE_MAX_BYTES, deleteReportRowsWithBlobs, fitReportForStorage } from "../worker/lib/report-data.js";
+import {
+  REPORT_STORAGE_MAX_BYTES,
+  deleteReportRowsWithBlobs,
+  fitReportForStorage,
+  saveAuditReportWithContext
+} from "../worker/lib/report-data.js";
 import { csvCell, sha256Hex } from "../worker/lib/security.js";
 import { buildPublicCheckResponse, validatePublicCheckUrl } from "../worker/routes/public-check.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -957,6 +962,32 @@ const ROWS = [
           );
         }),
         { numRuns: 400 }
+      );
+    }
+  ],
+  [
+    "reportid",
+    "two audits of one host saved in the same millisecond get distinct, unguessable report ids",
+    async (t) => {
+      t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-01T00:00:00Z") });
+      const db = createTestD1();
+      const blobs = new Set();
+      const put = async (key) => assert.ok(!blobs.has(key) && blobs.add(key), `${key} overwritten`);
+      const env = { WAITLIST_DB: db, REPORTS: { put } };
+      const url = "https://www.example.com/";
+      const report = { id: "example-com-mi6", url, origin: url, score: 80, summary: {}, findings: [] };
+      const owners = ["a@example.com", "b@example.com", "a@example.com"];
+      const saved = await Promise.all(
+        owners.map((ownerEmail) => saveAuditReportWithContext(report, env, { ownerEmail, sessionHash: "s" }, ORIGIN))
+      );
+      const ids = saved.map((item) => item.id);
+      const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+      for (const id of ids) assert.match(id, new RegExp(`^example-com-${uuid}$`));
+      assert.equal(new Set(ids).size, owners.length);
+      const rows = db.sqlite.prepare("SELECT id, owner_email FROM audit_reports ORDER BY rowid").all();
+      assert.deepEqual(
+        rows.map((row) => [row.id, row.owner_email]),
+        ids.map((id, index) => [id, owners[index]])
       );
     }
   ],
