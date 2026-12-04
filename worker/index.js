@@ -226,6 +226,7 @@ app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 
 app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
+app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
