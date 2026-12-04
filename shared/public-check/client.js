@@ -229,6 +229,7 @@ export function renderResult(payload) {
     )
   );
   words.appendChild(wordValue);
+  if (measured.rawUnavailable) words.appendChild(el("div", `Raw HTML not read: ${measured.rawUnavailable}.`, "label"));
   grid.appendChild(words);
   grid.appendChild(measure("Internal links", count(measured.renderedInternalLinkCount), true));
   grid.appendChild(measure("Main heading (H1)", measured.renderedH1));

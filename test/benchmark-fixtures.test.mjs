@@ -288,6 +288,21 @@ function sites() {
       })
     },
     {
+      name: "bot-wall",
+      blockPlainRequests: true,
+      sitemapPaths: ["/clean"],
+      pages: (origin) => ({
+        "/clean": pageHtml({ origin, path: "/clean", title: BASE_TITLE, description: BASE_DESCRIPTION }),
+        "/about": pageHtml({
+          origin,
+          path: "/about",
+          title: "How the Northglen tool library is run",
+          description:
+            "Volunteers run the Northglen tool library as a co-operative, with weekly stock checks and open committee minutes."
+        })
+      })
+    },
+    {
       name: "clean-site",
       sitemapPaths: ["/clean"],
       pages: (origin) => ({
@@ -371,6 +386,14 @@ async function startFixtureSite(site) {
     if (path === "/old-address") {
       res.writeHead(301, { location: "/final" });
       res.end();
+      return;
+    }
+    if (site.blockPlainRequests && !/Chrome/i.test(req.headers["user-agent"] || "")) {
+      send(
+        403,
+        { "content-type": "text/html" },
+        "<html><head><title>Just a moment...</title></head><body></body></html>"
+      );
       return;
     }
     const pages = typeof site.pages === "function" ? site.pages(origin) : site.pages || {};
@@ -695,6 +718,31 @@ const FIXTURES = [
     knownBug: null
   },
   {
+    name: "bot-wall-refuses-plain-requests",
+    site: "bot-wall",
+    path: "/clean",
+    faults: [
+      {
+        describe: "plain requests get a 403 bot check while a browser gets the page",
+        title: /^Plain requests can't read this page on/,
+        evidence: /HTTP 403/
+      }
+    ],
+    nonFaults: [
+      /needs JavaScript/,
+      /[Bb]roken/,
+      /not reachable/,
+      /changed by JavaScript/,
+      /security header/,
+      /return errors/,
+      /^Missing/,
+      /Thin/
+    ],
+    noGuards: true,
+    allowedAddresses: (origin) => [`${origin}/clean`, `${origin}/sitemap.xml`],
+    knownBug: null
+  },
+  {
     name: "clean-page",
     site: "clean-site",
     path: "/clean",
@@ -722,6 +770,14 @@ describe("benchmark fixtures", { concurrency: true }, () => {
         assertRepairPlanReported(report, fault.title, fault.describe);
       }
       assertNonFaultsQuiet(report, fixture);
+      if (fixture.noGuards) {
+        const guards = (report.findings || []).filter((finding) => finding.type === "guard");
+        assert.deepEqual(
+          guards.map((finding) => finding.title),
+          [],
+          "a page whose raw HTML was never read must not rule out false alarms against it"
+        );
+      }
       assertSuggestionHygiene(report, fixture, allowedAddresses);
 
       if (fixture.expectNoIssues) {

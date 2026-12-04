@@ -168,7 +168,8 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
     fixPrompt: report && !teaser ? reportFixPrompt(report) : "",
     crawlers: crawlerSummary(report?.crawlerAccess),
     measured: {
-      staticWordCount: page?.static?.wordCount ?? null,
+      staticWordCount: page?.rawUnavailable ? null : (page?.static?.wordCount ?? null),
+      rawUnavailable: page?.rawUnavailable || "",
       renderedWordCount: page?.rendered?.wordCount ?? null,
       renderedH1: page?.rendered?.h1s?.[0] || null,
       renderedTitle: page?.rendered?.title || null,
