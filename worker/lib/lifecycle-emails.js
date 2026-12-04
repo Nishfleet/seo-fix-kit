@@ -148,7 +148,7 @@ function buildPaymentFailed({ appOrigin, offerKey }) {
   return { subject, ...body, preheader: "Your reports are safe. Update your card to carry on.", tag: "payment-failed" };
 }
 
-function buildCancelled({ appOrigin, offerKey }) {
+function buildCancelled({ appOrigin, offerKey, eventId = "" }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = `Your ${name} plan is cancelled`;
   const body = render({
@@ -156,9 +156,11 @@ function buildCancelled({ appOrigin, offerKey }) {
     headline: "Sorry to see you go.",
     paragraphs: [
       `Your ${name} plan is cancelled and you won't be charged again. Your reports stay in your account, and the free check keeps working.`,
-      "One question, if you have ten seconds: what made you cancel? Just hit reply. Every answer reaches me and decides what gets fixed next."
+      "One question, if you have ten seconds: what made you cancel? Pick a reason below, or just hit reply. Every answer reaches me and decides what gets fixed next."
     ],
-    cta: { href: `${appOrigin}/beta`, label: "Open my reports" },
+    cta: eventId
+      ? { href: `${appOrigin}/cancel-feedback/${eventId}`, label: "Tell me why, in one tap" }
+      : { href: `${appOrigin}/beta`, label: "Open my reports" },
     why: "You get this once because your subscription ended."
   });
   return { subject, ...body, preheader: "Your reports stay. One quick question.", tag: "plan-cancelled" };
@@ -434,7 +436,7 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         build: () =>
           row.kind === "payment-failed"
             ? buildPaymentFailed({ appOrigin, offerKey: row.offer_key })
-            : buildCancelled({ appOrigin, offerKey: row.offer_key })
+            : buildCancelled({ appOrigin, offerKey: row.offer_key, eventId: row.id })
       })),
     async () =>
       (await dueProUpsells(env, now)).map((row) => ({

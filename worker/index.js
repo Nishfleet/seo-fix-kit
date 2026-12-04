@@ -244,6 +244,8 @@ app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
 app.get("/feedback/:token", route(feedback.showFeedback));
 app.post("/feedback/:token", route(feedback.saveFeedback));
+app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
+app.post("/cancel-feedback/:eventId", route(feedback.saveCancelFeedback));
 
 app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
 app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));

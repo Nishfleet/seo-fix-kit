@@ -311,9 +311,12 @@ function salesLines(sales, subscriptions) {
   ];
 }
 
-function healthLines(health) {
+function healthLines(health, cancelReasons = []) {
   if (!health) return [];
   return [
+    ...(cancelReasons.length
+      ? [`Cancel reasons, 30 days: ${cancelReasons.map((row) => `${row.reason} ${row.count}`).join(", ")}`]
+      : []),
     `Activation: ${health.activation.activated} of ${health.activation.cohort} sign-ins from 1 to 30 days ago ran an audit (${health.activation.pct}%)`,
     `Retention: ${health.retention.retained} of ${health.retention.subscribers} subscribers older than 28 days audited in the last 28 days (${health.retention.pct}%)`,
     ...(health.heaviest || []).map(
@@ -340,7 +343,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   }`;
   const sales = salesLines(snapshot.sales, snapshot.subscriptions);
   const sources = sourceLines(snapshot.sources);
-  const health = healthLines(snapshot.health);
+  const health = healthLines(snapshot.health, snapshot.cancelReasons);
   const engines = aiEngineLines(snapshot.aiEngines);
   const text = [
     "SEO Fix Kit daily ops digest.",
