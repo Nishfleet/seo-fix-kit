@@ -430,5 +430,16 @@ export const removeAiVisibilitySite = async (id) =>
   send("DELETE", `/api/ai-visibility/sites/${enc(id)}`, undefined, "The site wasn’t removed. Try again.");
 export const fetchFanOut = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/fan-out`, { fallbackError: "The AI follow-up searches didn’t load." });
+export const fetchReportTranslation = async (reportId, language) =>
+  apiFetch(`/api/reports/${enc(reportId)}/translations/${enc(language)}`, {
+    fallbackError: "The translation didn’t load."
+  });
+export const runReportTranslation = async (reportId, language) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/translations/${enc(language)}`,
+    undefined,
+    "The report didn’t translate. Try again."
+  );
 export const runFanOut = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/fan-out`, undefined, "The AI follow-up searches didn’t run. Try again.");

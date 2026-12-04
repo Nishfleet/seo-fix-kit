@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
+import { translateReport } from "../../../shared/report-language.js";
 import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
@@ -13,6 +14,7 @@ import { ClientReportPanel } from "./ClientReportPanel.jsx";
 import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } from "./CrawlPanels.jsx";
 import { FindingItem, PageProof, PageSummaryTable } from "./FindingItems.jsx";
 import { ReportDeltaPanel, RemediationBriefPanel } from "./HistoryPanels.jsx";
+import { ReportLanguagePicker } from "./ReportLanguagePicker.jsx";
 import {
   CompetitorBenchmarkPanel,
   BacklinkAuditPanel,
@@ -47,7 +49,9 @@ const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
-export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
+export function ReportView({ report: original, onRerun, rerunStatus, rerunMessage }) {
+  const [translation, setTranslation] = useState({ language: "en", dictionary: null });
+  const report = useMemo(() => translateReport(original, translation.dictionary), [original, translation.dictionary]);
   const issues = useMemo(() => {
     const open = (report.findings || []).filter((finding) => finding.severity !== "good");
     if ((report.searchPerformance || report.search_performance)?.status !== "ready") return open;
@@ -162,7 +166,7 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
   const scoreTone = score >= 90 ? "good" : score >= 70 ? "ok" : "bad";
 
   return (
-    <div className="report-layout">
+    <div className="report-layout" lang={translation.dictionary ? translation.language : undefined}>
       <header className="report-header">
         <div className="report-header-main">
           <h1>{new URL(report.url).hostname}</h1>
@@ -200,6 +204,12 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
               Download brief
             </a>
           </div>
+          {report.id && (
+            <ReportLanguagePicker
+              onChange={(language, dictionary) => setTranslation({ language, dictionary })}
+              reportId={report.id}
+            />
+          )}
           {briefError && (
             <p className="report-rerun-status error" role="alert">
               {briefError}

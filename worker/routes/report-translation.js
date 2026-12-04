@@ -1,0 +1,153 @@
+import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
+import { REPORT_LANGUAGES, isReportLanguage, translationStrings } from "../../shared/report-language.js";
+import { cleanText } from "../../shared/text.js";
+import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { runBounded } from "../lib/bounded.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { hasAnyPaidPlan } from "../lib/paid-features.js";
+import { ownerReportRow } from "../lib/report-data.js";
+import { parseJson } from "../lib/text.js";
+
+const BATCH_SIZE = 50;
+const CONCURRENCY = 3;
+const PENDING_MINUTES = 10;
+const TIMEOUT_MS = 120_000;
+const LOCKED_MESSAGE = "Reports in other languages come with the Fix Pack and the Pro and Agency Workspace plans.";
+const SCHEMA = {
+  type: "object",
+  properties: { translations: { type: "array", items: { type: "string" } } },
+  required: ["translations"],
+  additionalProperties: false
+};
+
+export const translatorConfigured = (env) => Boolean(env.AI_VISIBILITY_ANTHROPIC_API_KEY);
+
+function translatorPrompt(language, strings) {
+  return [
+    `Translate each string in the JSON array below from English into ${language}, for the owner of a website reading an SEO audit.`,
+    "Return the translations in the same order, one per input string, with exactly as many items as the input.",
+    "Keep unchanged: URLs, file names, code, HTML tags and attributes, numbers, units, brand and product names (SEO Fix Kit, Google, Bing, ChatGPT, Shopify, WordPress), and technical identifiers such as robots.txt, noindex, canonical, hreflang, JSON-LD, schema types and HTTP header names.",
+    "Use the plain, direct tone of the original. Do not add or remove information.",
+    "",
+    JSON.stringify(strings)
+  ].join("\n");
+}
+
+async function translateBatch(env, language, strings, fetcher) {
+  const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
+  const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
+  const response = await fetcher("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+      ...(fallbacks ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 16000,
+      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+      ...(fallbacks ? { fallbacks: "default" } : {}),
+      messages: [{ role: "user", content: translatorPrompt(language, strings) }]
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) throw new Error(`The translator answered ${response.status}.`);
+  if (payload.stop_reason !== "end_turn") throw new Error("The translator stopped early.");
+  const text = (payload.content || []).find((block) => block.type === "text")?.text || "";
+  const translations = parseJson(text, null)?.translations;
+  if (!Array.isArray(translations) || translations.length !== strings.length) {
+    throw new Error("The translator returned a different number of strings.");
+  }
+  return strings.map((source, index) => [source, cleanText(translations[index], 4000) || source]);
+}
+
+async function load(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return { response: betaAccessResponse(access) };
+  const match = new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\/translations\/([a-z]{2})$/);
+  const language = match?.[2] || "";
+  if (!isReportLanguage(language)) return { response: json({ error: "Pick a supported language." }, 400) };
+  const reportId = decodeURIComponent(match[1]);
+  const row = await ownerReportRow(env, reportId, access);
+  const parsed = row ? parseJson(row.report_json, null) : null;
+  if (!parsed) return { response: json({ error: "Report not found." }, 404) };
+  const paid = await hasAnyPaidPlan(env, access.ownerEmail, access);
+  return { access, reportId, language, paid, report: reportWithAuditRow(parsed, row, reportId) };
+}
+
+const storedRow = (env, reportId, language) =>
+  env.WAITLIST_DB.prepare(
+    `SELECT status, result_json, updated_at FROM report_translations WHERE report_id = ? AND language = ? LIMIT 1`
+  )
+    .bind(reportId, language)
+    .first();
+
+function view(row, { paid, enabled, language }) {
+  return {
+    ok: true,
+    language,
+    languages: REPORT_LANGUAGES,
+    locked: !paid,
+    message: paid ? "" : LOCKED_MESSAGE,
+    enabled,
+    status: row?.status || "none",
+    dictionary: row?.status === "ready" ? parseJson(row.result_json, null) : null
+  };
+}
+
+export async function getReportTranslation(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  const row = loaded.paid ? await storedRow(env, loaded.reportId, loaded.language) : null;
+  return jsonNoStore(view(row, { paid: loaded.paid, enabled: translatorConfigured(env), language: loaded.language }));
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
+  return fetch(input, init);
+}
+
+export async function runReportTranslation(request, env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  const { access, reportId, language, report, paid } = loaded;
+  if (!paid) return json({ error: LOCKED_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
+  if (!translatorConfigured(env)) {
+    return json({ error: "Translation isn't switched on yet.", code: "TRANSLATION_OFF" }, 503);
+  }
+  const iso = new Date(now).toISOString();
+  const claimed = await env.WAITLIST_DB.prepare(
+    `INSERT INTO report_translations (report_id, language, owner_email, status, created_at, updated_at) VALUES (?, ?, ?,
+      'pending', ?, ?) ON CONFLICT(report_id, language) DO UPDATE SET status = 'pending', updated_at = excluded.updated_at
+      WHERE report_translations.status = 'failed' OR (report_translations.status = 'pending' AND
+      report_translations.updated_at <= ?)`
+  )
+    .bind(reportId, language, access.ownerEmail, iso, iso, new Date(now - PENDING_MINUTES * 60_000).toISOString())
+    .run();
+  if (Number(claimed?.meta?.changes || 0) === 0) {
+    return jsonNoStore(view(await storedRow(env, reportId, language), { paid, enabled: true, language }), 409);
+  }
+  const strings = translationStrings(report);
+  const batches = [];
+  for (let index = 0; index < strings.length; index += BATCH_SIZE)
+    batches.push(strings.slice(index, index + BATCH_SIZE));
+  let failure = "";
+  const pairs = await runBounded(batches, CONCURRENCY, (batch) =>
+    translateBatch(env, REPORT_LANGUAGES[language], batch, fetcher).catch((error) => {
+      failure = cleanText(error?.message || "The translator did not answer.", 160);
+      return [];
+    })
+  );
+  const dictionary = Object.fromEntries(pairs.flat());
+  const status = failure ? "failed" : "ready";
+  await env.WAITLIST_DB.prepare(
+    `UPDATE report_translations SET status = ?, result_json = ?, updated_at = ? WHERE report_id = ? AND language = ?`
+  )
+    .bind(status, JSON.stringify(dictionary), new Date(now).toISOString(), reportId, language)
+    .run();
+  if (failure) return jsonNoStore({ error: `${failure} Try again.` }, 502);
+  return jsonNoStore(view({ status, result_json: JSON.stringify(dictionary) }, { paid, enabled: true, language }));
+}
