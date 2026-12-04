@@ -69,6 +69,12 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
             Deletes your reports, sites, checks, alerts, API keys, settings and sign-in right away. Payment records we
             must keep for accounting and tax stay, with your email, site and notes removed. This can’t be undone.
           </p>
+          <p className="app-card-subtle">
+            <a download href="/api/account/export">
+              Download my data
+            </a>{" "}
+            first if you want a copy: one JSON file with every record stored under your email.
+          </p>
         </div>
       </div>
       <form

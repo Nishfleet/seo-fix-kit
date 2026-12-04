@@ -2,6 +2,7 @@ import { jsonNoStore } from "../lib/http.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
+import { exportAccountData } from "../lib/account-export.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 import { agencyWorkspaceAccessForOwner, monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
@@ -359,4 +360,17 @@ async function deleteOwnAccount(request, env) {
   return response;
 }
 
-export { deleteOwnAccount, getAccountSummary, listReports };
+async function exportOwnAccount(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const payload = await exportAccountData(env, access.ownerEmail);
+  return new Response(JSON.stringify(payload, null, 2), {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "content-disposition": `attachment; filename="seofixkit-account-${payload.exportedAt.slice(0, 10)}.json"`
+    }
+  });
+}
+
+export { deleteOwnAccount, exportOwnAccount, getAccountSummary, listReports };
