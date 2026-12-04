@@ -45,6 +45,7 @@ import {
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
+import * as feedback from "./routes/feedback.js";
 import {
   getBillingSummary,
   finishShopifyCharge,
@@ -231,6 +232,8 @@ app.get("/api/account/email-preferences", route(emailPreferences.getEmailPrefere
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
+app.get("/feedback/:token", route(feedback.showFeedback));
+app.post("/feedback/:token", route(feedback.saveFeedback));
 
 app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
 app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
@@ -343,6 +346,7 @@ app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
 app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
+app.get("/admin/feedback", route(feedback.listFeedback));
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
 app.post("/r/:id/unlock", route(shares.unlockClientReport));
@@ -362,6 +366,7 @@ app.delete("/api/github", route(github.disconnectGitHub));
 app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
 const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
+app.post("/admin/feedback/:token/approve", paramRoute(feedback.approveFeedback));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
 app.post("/api/fix-connections/wordpress/start", route(cmsFixes.startWordPressConnection));
