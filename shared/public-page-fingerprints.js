@@ -29,6 +29,17 @@ async function workerPageHtml(path) {
   return response.text();
 }
 
+export function pageContent(html) {
+  const pick = (pattern) => html.match(pattern)?.[0] || "";
+  return [
+    pick(/<title>[\s\S]*?<\/title>/),
+    pick(/<meta name="description"[^>]*>/),
+    pick(/<main\b[\s\S]*<\/main>/) || html
+  ]
+    .join("\n")
+    .replace(/\snonce="[^"]*"/g, "");
+}
+
 function landingFingerprint() {
   const hash = createHash("sha256");
   SPA_LANDING_FILES.forEach((file, index) => {
@@ -41,7 +52,7 @@ function landingFingerprint() {
 export async function currentPublicPageFingerprints() {
   const fingerprints = {};
   for (const path of ROOT_PUBLIC_PATHS) {
-    fingerprints[path] = path === "/" ? landingFingerprint() : sha256(await workerPageHtml(path));
+    fingerprints[path] = path === "/" ? landingFingerprint() : sha256(pageContent(await workerPageHtml(path)));
   }
   return fingerprints;
 }

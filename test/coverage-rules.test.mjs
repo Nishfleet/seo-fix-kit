@@ -122,7 +122,7 @@ test("a video page with little text and no transcript gets a transcript notice",
         wordCount
       }
     }).map((item) => item.title);
-  assert.ok(video("Watch the demo.", 3).includes("Video has no transcript on the page on page"));
+  assert.ok(video("Watch the demo.", 3).includes("Video has no transcript on page"));
   assert.ok(
     !video("Watch the demo. Transcript: hello", 5).some((title) => title.startsWith("Video has no transcript"))
   );
