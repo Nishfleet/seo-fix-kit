@@ -1,3 +1,4 @@
+import { checkoutDiscountCodes, referralCodeFor, referralsOn, REFERRAL_PERCENT } from "../lib/referrals.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import {
@@ -1398,6 +1399,7 @@ async function getBillingSummary(request, env) {
     access.ownerEmail
   );
   const requests = fixRows.map((row) => billingFixRequestResponse(row, now, proposalSummaries.get(row.id)));
+  const referralCode = referralsOn(env) ? await referralCodeFor(env, access.ownerEmail).catch(() => "") : "";
   const payments = fixRows
     .filter(
       (row) => row.payment_id || row.paid_at || row.refunded_at || row.dispute_event || row.status === "payment_failed"
@@ -1439,6 +1441,9 @@ async function getBillingSummary(request, env) {
     },
     pricing,
     offers,
+    referral: referralCode
+      ? { code: referralCode, url: `${new URL(request.url).origin}/?ref=${referralCode}`, percent: REFERRAL_PERCENT }
+      : null,
     monitoring: {
       ...monitoring,
       ...monitoringEligibility,
@@ -2266,7 +2271,11 @@ async function previewDodoFixPackPricing(request, env, access) {
   };
 }
 
-async function createDodoCheckout(request, env, { productId, returnPath, returnParams, email, metadata, label }) {
+async function createDodoCheckout(
+  request,
+  env,
+  { productId, returnPath, returnParams, email, metadata, label, discountCodes = [] }
+) {
   const returnUrl = new URL(request.url);
   returnUrl.pathname = returnPath;
   returnUrl.search = "";
@@ -2283,15 +2292,20 @@ async function createDodoCheckout(request, env, { productId, returnPath, returnP
   };
   const country = dodoCountryFromRequest(request);
   if (country) body.billing_address = { country };
+  const postCheckout = (checkoutBody) =>
+    fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${dodoApiKey(env)}`
+      },
+      body: JSON.stringify(checkoutBody)
+    });
 
-  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${dodoApiKey(env)}`
-    },
-    body: JSON.stringify(body)
-  });
+  let { response, payload } = await postCheckout(
+    discountCodes.length ? { ...body, discount_codes: discountCodes } : body
+  );
+  if (!response.ok && discountCodes.length) ({ response, payload } = await postCheckout(body));
   if (!response.ok) {
     const message =
       payload?.code === "MERCHANT_NOT_LIVE"
@@ -2314,9 +2328,10 @@ async function createDodoCheckout(request, env, { productId, returnPath, returnP
   };
 }
 
-function createDodoFixPackCheckout(request, env, reportRow, fixRequest, access, selectedRepair = null) {
+async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, access, selectedRepair = null) {
   return createDodoCheckout(request, env, {
     productId: dodoProductId(env),
+    discountCodes: fixRequest.is_test ? [] : await checkoutDiscountCodes(env, access.ownerEmail, dodoProductId(env)),
     returnPath: `/beta/reports/${reportRow.id}`,
     returnParams: { checkout: "return", fixRequestId: fixRequest.id },
     email: access.ownerEmail,
@@ -2355,9 +2370,11 @@ function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, acc
   });
 }
 
-function createDodoMonitoringCheckout(request, env, access, context, interval = "month") {
+async function createDodoMonitoringCheckout(request, env, access, context, interval = "month") {
+  const productId = planProductIdFor(env, MONITORING_PLAN, interval);
   return createDodoCheckout(request, env, {
-    productId: planProductIdFor(env, MONITORING_PLAN, interval),
+    productId,
+    discountCodes: await checkoutDiscountCodes(env, access.ownerEmail, productId),
     returnPath: "/beta/billing",
     returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
     email: access.ownerEmail,

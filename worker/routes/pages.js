@@ -1627,6 +1627,7 @@ const termsHtml = (origin) =>
       <h2 id="refunds">Payments and refunds</h2>
       <ul>
         <li>Checkout, payment processing, currency handling, refunds, and disputes are processed by Dodo Payments as merchant of record. The price shown at checkout is the price charged.</li>
+        <li>Referral discounts, when offered: someone who signs up through your referral link gets one discount on their first Fix Pack, and when they pay you get one discount on your next Fix Pack or first month of Pro. Discounts are applied at checkout, can't be exchanged for cash, and are not earned on your own purchases, test orders or refunded payments.</li>
         <li>If your Fix Pack repair pass has not started, you may request a full refund within 14 days of payment by emailing <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</li>
         <li>After repair work has started or been delivered, refund requests are reviewed against the payment record, the report proof, and the fulfillment state, and may be granted in full, in part, or declined.</li>
         <li>If payment succeeds but the repair queue cannot start, you are entitled to a full refund.</li>
