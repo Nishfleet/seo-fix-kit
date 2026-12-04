@@ -435,6 +435,12 @@ app.get("/dpa", htmlPage(pages.dpaHtml));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
+app.get("/docs", htmlPage(pages.docsHtml));
+app.get("/changelog", htmlPage(pages.changelogHtml));
+app.get("/vs/:slug", (c) => {
+  const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+});
 app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
