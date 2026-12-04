@@ -3,6 +3,11 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import {
+  WORDPRESS_PLUGIN_PHP,
+  WORDPRESS_PLUGIN_README,
+  WORDPRESS_PLUGIN_VERSION
+} from "../shared/fix-apply/wordpress-plugin.js";
 import {} from "../worker/lib/secret-box.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { fakeWordPress } from "./support/fake-wordpress.mjs";
@@ -279,4 +284,31 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
   assert.ok(
     wp.calls.filter((item) => item.url.includes("/wp-json/seofixkit")).every((item) => item.authorization === wp.auth)
   );
+});
+
+test("the WordPress plugin zip meets the WordPress.org readme and header rules", async () => {
+  const response = await app.fetch(
+    new Request("https://seofixkit.com/downloads/seo-fix-kit-connector.zip"),
+    {},
+    { waitUntil() {}, passThroughOnException() {} }
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/zip");
+  const header = WORDPRESS_PLUGIN_PHP.slice(0, WORDPRESS_PLUGIN_PHP.indexOf("*/"));
+  assert.match(header, new RegExp(`Version: ${WORDPRESS_PLUGIN_VERSION.replace(/\./g, "\\.")}\\n`));
+  assert.match(header, /Text Domain: seo-fix-kit-connector\n/);
+  assert.match(header, /License: GPLv2 or later/);
+  const readme = WORDPRESS_PLUGIN_README.split("\n");
+  const field = (name) => (readme.find((line) => line.startsWith(`${name}: `)) || "").slice(name.length + 2);
+  assert.equal(field("Stable tag"), WORDPRESS_PLUGIN_VERSION);
+  assert.match(field("Tested up to"), /^\d+\.\d+$/);
+  const tags = field("Tags").split(",");
+  assert.ok(tags.length >= 1 && tags.length <= 5);
+  const summary = readme[readme.findIndex((line) => line.startsWith("License URI: ")) + 2];
+  assert.ok(summary.length > 0 && summary.length <= 150);
+  assert.match(WORDPRESS_PLUGIN_README, /== External services ==/);
+  assert.match(WORDPRESS_PLUGIN_README, new RegExp(`= ${WORDPRESS_PLUGIN_VERSION.replace(/\./g, "\\.")} =`));
+  assert.ok(Buffer.byteLength(WORDPRESS_PLUGIN_README) < 10_000);
+  assert.match(WORDPRESS_PLUGIN_PHP, /check_admin_referer\('seofixkit_check'\)/);
+  assert.match(WORDPRESS_PLUGIN_PHP, /current_user_can\('manage_options'\)/);
 });

@@ -1,16 +1,18 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.0.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.1.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
 /**
  * Plugin Name: SEO Fix Kit Connector
  * Plugin URI: https://seofixkit.com/
- * Description: Lets SEO Fix Kit apply the SEO fixes you approve (titles, meta descriptions, canonical URLs, social share tags and structured data) and undo them. Writes into Yoast SEO, Rank Math, SEOPress or All in One SEO when one is active.
+ * Description: Check your site's SEO score from wp-admin, and let SEO Fix Kit apply the fixes you approve (titles, meta descriptions, canonical URLs, social share tags and structured data). Writes into Yoast SEO, Rank Math, SEOPress or All in One SEO when one is active.
  * Version: ${WORDPRESS_PLUGIN_VERSION}
  * Requires at least: 5.6
  * Requires PHP: 7.4
  * Author: SEO Fix Kit
+ * Author URI: https://seofixkit.com/
  * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: seo-fix-kit-connector
  */
 
@@ -21,9 +23,15 @@ if (!defined('ABSPATH')) {
 final class SEOFixKit_Connector {
 	const NS = 'seofixkit/v1';
 	const FIELDS = array('title', 'description', 'canonical', 'og:title', 'og:description', 'og:image', 'jsonLd');
+	const SERVICE = 'https://seofixkit.com';
+	const PAGE = 'seo-fix-kit';
+	const RESULT = 'seofixkit_last_check';
 
 	public static function boot() {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
+		add_action('admin_menu', array(__CLASS__, 'menu'));
+		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
+		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
 	}
@@ -244,6 +252,119 @@ final class SEOFixKit_Connector {
 		return self::read($request);
 	}
 
+	public static function menu() {
+		add_management_page(
+			__('SEO Fix Kit', 'seo-fix-kit-connector'),
+			__('SEO Fix Kit', 'seo-fix-kit-connector'),
+			'manage_options',
+			self::PAGE,
+			array(__CLASS__, 'render_page')
+		);
+	}
+
+	public static function action_links($links) {
+		$url = admin_url('tools.php?page=' . self::PAGE);
+		array_unshift($links, '<a href="' . esc_url($url) . '">' . esc_html__('Check my site', 'seo-fix-kit-connector') . '</a>');
+		return $links;
+	}
+
+	public static function run_check() {
+		if (!current_user_can('manage_options')) {
+			wp_die(esc_html__('You are not allowed to run this check.', 'seo-fix-kit-connector'));
+		}
+		check_admin_referer('seofixkit_check');
+		$response = wp_remote_post(self::SERVICE . '/api/public-check', array(
+			'timeout' => 90,
+			'headers' => array('content-type' => 'application/json'),
+			'body' => wp_json_encode(array('url' => home_url('/'))),
+		));
+		if (is_wp_error($response)) {
+			$result = array('error' => $response->get_error_message());
+		} else {
+			$body = json_decode(wp_remote_retrieve_body($response), true);
+			$result = is_array($body) ? $body : array('error' => __('SEO Fix Kit sent an answer this plugin could not read.', 'seo-fix-kit-connector'));
+			if (wp_remote_retrieve_response_code($response) >= 400 && empty($result['error'])) {
+				$result['error'] = __('SEO Fix Kit could not check the site right now. Try again in a few minutes.', 'seo-fix-kit-connector');
+			}
+		}
+		$result['checkedAt'] = time();
+		update_option(self::RESULT, $result, false);
+		wp_safe_redirect(admin_url('tools.php?page=' . self::PAGE));
+		exit;
+	}
+
+	private static function finding_label($finding) {
+		if (!empty($finding['title'])) {
+			return (string) $finding['title'];
+		}
+		$area = isset($finding['area']) ? (string) $finding['area'] : '';
+		return sprintf(
+			/* translators: %s: area of the site, such as Structured data */
+			__('A problem in %s', 'seo-fix-kit-connector'),
+			$area
+		);
+	}
+
+	public static function render_page() {
+		if (!current_user_can('manage_options')) {
+			return;
+		}
+		$result = get_option(self::RESULT);
+		$audit = add_query_arg(array('url' => home_url('/'), 'ref' => 'wordpress'), self::SERVICE . '/');
+		echo '<div class="wrap"><h1>' . esc_html__('SEO Fix Kit', 'seo-fix-kit-connector') . '</h1>';
+		echo '<p>' . esc_html__('Check your home page in a real browser for Google and AI search problems.', 'seo-fix-kit-connector') . '</p>';
+		echo '<p>' . sprintf(
+			/* translators: %s: link to the SEO Fix Kit privacy policy */
+			esc_html__('Pressing the button sends your home page address to SEO Fix Kit, which loads the page and sends back a score. Nothing is sent before you press it. %s', 'seo-fix-kit-connector'),
+			'<a href="' . esc_url(self::SERVICE . '/privacy') . '" target="_blank" rel="noopener">' . esc_html__('Privacy policy', 'seo-fix-kit-connector') . '</a>'
+		) . '</p>';
+		echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+		echo '<input type="hidden" name="action" value="seofixkit_check" />';
+		wp_nonce_field('seofixkit_check');
+		submit_button(__('Check my home page', 'seo-fix-kit-connector'), 'primary', 'submit', false);
+		echo ' <span class="description">' . esc_html__('Takes up to a minute.', 'seo-fix-kit-connector') . '</span>';
+		echo '</form>';
+		if (is_array($result)) {
+			echo '<hr />';
+			if (!empty($result['error'])) {
+				echo '<div class="notice notice-error inline"><p>' . esc_html((string) $result['error']) . '</p></div>';
+			} else {
+				$issues = isset($result['issues']) && is_array($result['issues']) ? $result['issues'] : array();
+				echo '<h2>' . sprintf(
+					/* translators: %d: SEO score from 0 to 100 */
+					esc_html__('Score: %d out of 100', 'seo-fix-kit-connector'),
+					isset($result['score']) ? (int) $result['score'] : 0
+				) . '</h2>';
+				echo '<p>' . sprintf(
+					/* translators: 1: critical problems, 2: warnings, 3: notices */
+					esc_html__('%1$d critical, %2$d warnings, %3$d notices.', 'seo-fix-kit-connector'),
+					isset($issues['critical']) ? (int) $issues['critical'] : 0,
+					isset($issues['warnings']) ? (int) $issues['warnings'] : 0,
+					isset($issues['notices']) ? (int) $issues['notices'] : 0
+				) . '</p>';
+				if (!empty($result['findings']) && is_array($result['findings'])) {
+					echo '<ul class="ul-disc">';
+					foreach (array_slice($result['findings'], 0, 10) as $finding) {
+						if (is_array($finding)) {
+							$severity = isset($finding['severity']) ? (string) $finding['severity'] : '';
+							echo '<li><strong>' . esc_html(ucfirst($severity)) . ':</strong> ' . esc_html(self::finding_label($finding)) . '</li>';
+						}
+					}
+					echo '</ul>';
+				}
+				if (!empty($result['checkedAt'])) {
+					echo '<p class="description">' . sprintf(
+						/* translators: %s: date and time of the check */
+						esc_html__('Checked %s.', 'seo-fix-kit-connector'),
+						esc_html(wp_date(get_option('date_format') . ' ' . get_option('time_format'), (int) $result['checkedAt']))
+					) . '</p>';
+				}
+			}
+			echo '<p><a class="button" href="' . esc_url($audit) . '" target="_blank" rel="noopener">' . esc_html__('Audit the whole site at seofixkit.com', 'seo-fix-kit-connector') . '</a></p>';
+		}
+		echo '</div>';
+	}
+
 	public static function document_title($title) {
 		if ('' !== self::seo_plugin() || !is_singular()) {
 			return $title;
@@ -277,8 +398,11 @@ final class SEOFixKit_Connector {
 			}
 			foreach ($og as $property => $value) {
 				if ('' !== $value) {
-					$content = 'og:image' === $property ? esc_url($value) : esc_attr($value);
-					echo '<meta property="' . esc_attr($property) . '" content="' . $content . '" />' . "\n";
+					if ('og:image' === $property) {
+						echo '<meta property="' . esc_attr($property) . '" content="' . esc_url($value) . '" />' . "\n";
+					} else {
+						echo '<meta property="' . esc_attr($property) . '" content="' . esc_attr($value) . '" />' . "\n";
+					}
 				}
 			}
 		}
@@ -286,7 +410,7 @@ final class SEOFixKit_Connector {
 		if ('' !== $json) {
 			$decoded = json_decode($json, true);
 			if (is_array($decoded)) {
-				echo '<script type="application/ld+json">' . wp_json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . "\n";
+				echo '<script type="application/ld+json">' . wp_json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON_HEX_TAG keeps the JSON from closing the script tag.
 			}
 		}
 	}
@@ -297,25 +421,64 @@ SEOFixKit_Connector::boot();
 
 export const WORDPRESS_PLUGIN_README = `=== SEO Fix Kit Connector ===
 Contributors: seofixkit
-Tags: seo, meta description, schema, canonical, open graph
-Requires at least: 5.6
-Tested up to: 6.9
-Requires PHP: 7.4
+Tags: seo, audit, schema, meta description, ai search
+Tested up to: 7.1
 Stable tag: ${WORDPRESS_PLUGIN_VERSION}
 License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Apply the SEO fixes you approve in SEO Fix Kit straight into WordPress, and undo them in one click.
+Check your SEO score for Google and AI search from wp-admin, then apply the fixes you approve and undo them in one click.
 
 == Description ==
 
-SEO Fix Kit audits your site and drafts fixes. With this plugin active, you can approve a fix in SEO Fix Kit and it is written into WordPress:
+SEO Fix Kit checks your site in a real browser, the way Google and AI search tools see it, and drafts the fixes.
 
-* Titles and meta descriptions
-* Canonical URLs
-* Social share title, description and image
-* Structured data (JSON-LD)
+With this plugin you can:
+
+* Check your home page from Tools > SEO Fix Kit and see its score and problems by severity.
+* Approve a fix in SEO Fix Kit and have it written into WordPress: titles and meta descriptions, canonical URLs, social share title, description and image, and structured data (JSON-LD).
+* Undo any applied fix.
 
 If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
 
-The plugin adds no settings page and makes no outbound requests. SEO Fix Kit connects with a WordPress Application Password that you approve, which you can revoke at any time under Users > Profile > Application Passwords.
+The plugin has no paid features. Everything in it works for free.
+
+== External services ==
+
+This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit service.
+
+* Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
+* Applying fixes: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
+
+SEO Fix Kit terms: https://seofixkit.com/terms
+SEO Fix Kit privacy policy: https://seofixkit.com/privacy
+
+== Installation ==
+
+1. Install and activate the plugin.
+2. Go to Tools > SEO Fix Kit and press "Check my home page".
+3. To apply fixes, open a report on seofixkit.com, choose WordPress under "Apply fixes", and follow the steps to connect with an Application Password.
+
+== Frequently Asked Questions ==
+
+= Does the plugin change my site on its own? =
+
+No. A fix is only written after you approve it in SEO Fix Kit, and each one can be undone.
+
+= Does it work with my SEO plugin? =
+
+Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without one of those, it prints the tags itself.
+
+= What does the page check send? =
+
+Only your home page address, and only when you press the button. See External services above.
+
+== Changelog ==
+
+= 1.1.0 =
+* New: check your home page's score from Tools > SEO Fix Kit.
+* Readme now describes the external service.
+
+= 1.0.0 =
+* First release: apply and undo approved SEO fixes.
 `;
