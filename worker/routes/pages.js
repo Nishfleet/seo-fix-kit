@@ -507,6 +507,10 @@ function earlyBirdLine(offer) {
 
 function pricingHtml(origin, pricing = publicPlans()) {
   const { teaser, plans } = pricing;
+  const features = [
+    ...PRICING_FEATURES,
+    ...(pricing.extras || []).map((extra) => ({ label: extra.label, values: () => extra.values }))
+  ];
   const fixPack = plans.find((plan) => plan.key === "fix_pack");
   const cards = plans
     .map(
@@ -520,25 +524,28 @@ function pricingHtml(origin, pricing = publicPlans()) {
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
-            ${PRICING_FEATURES.flatMap((feature) => {
-              const value = featureValue(feature, plan.key, teaser);
-              const free = featureValue(feature, "free", teaser);
-              if (!value || (plan.key !== "free" && (free === true || value === free))) return [];
-              return [typeof value === "string" ? `${feature.label}: ${value.toLowerCase()}` : feature.label];
-            })
+            ${features
+              .flatMap((feature) => {
+                const value = featureValue(feature, plan.key, teaser);
+                const free = featureValue(feature, "free", teaser);
+                if (!value || (plan.key !== "free" && (free === true || value === free))) return [];
+                return [typeof value === "string" ? `${feature.label}: ${value.toLowerCase()}` : feature.label];
+              })
               .map((line) => `<li>${escapeHtml(line)}</li>`)
               .join("")}
           </ul>
         </article>`
     )
     .join("");
-  const rows = PRICING_FEATURES.map(
-    (feature) => `
+  const rows = features
+    .map(
+      (feature) => `
             <tr>
               <th scope="row">${escapeHtml(feature.label)}</th>
               ${plans.map((plan) => `<td>${pricingCheck(featureValue(feature, plan.key, teaser))}</td>`).join("")}
             </tr>`
-  ).join("");
+    )
+    .join("");
   const fixPackLine = fixPack?.price ? `Fixes are ${fixPack.price} per report.` : "";
   return publicProductPageHtml({
     origin,

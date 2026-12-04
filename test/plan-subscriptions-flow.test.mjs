@@ -113,3 +113,16 @@ test("a plan, or a Fix Pack for that report, opens the full report", async () =>
   const viaPlan = await (await call(other, "/api/reports/acme-report-0002", otherSession, TEASER)).json();
   assert.ok(viaPlan.findings.length);
 });
+
+test("the pricing page lists a keyed feature only once its keys are set", async () => {
+  const db = createTestD1();
+  const page = async (env) => (await call(db, "/pricing", null, { ...TEASER, ...env })).text();
+  const bare = await page({});
+  for (const label of ["AI answer tracking", "Google rank tracking", "GitHub pull request", "Monthly search volume"])
+    assert.ok(!bare.includes(label), `${label} is listed with no keys set`);
+
+  const keyed = await page({ SERPER_API_KEY: "k", AI_VISIBILITY_OPENAI_API_KEY: "k" });
+  assert.ok(keyed.includes("Google rank tracking and keyword difficulty"));
+  assert.ok(keyed.includes("AI answer tracking"));
+  assert.ok(!keyed.includes("GitHub pull request"), "GitHub PRs stay off without the GitHub App secrets");
+});
