@@ -15,7 +15,7 @@ export function referralsOn(env = {}) {
 
 function randomCode(length = 8) {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return [...bytes].map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
+  return [...bytes].map((byte) => CODE_ALPHABET[byte >> 3]).join("");
 }
 
 export async function referralCodeFor(env, ownerEmail) {

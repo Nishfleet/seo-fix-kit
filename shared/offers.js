@@ -62,8 +62,7 @@ const OFFER_CATALOG = [
     priceRange: "$99/mo",
     checkoutState: "account_checkout",
     description: "Scheduled reruns on verified sites, with a list of what got fixed, what's still open and what's new.",
-    availability:
-      "For verified sites. Weekly reruns and every report unlocked. Sold only once checkout is turned on.",
+    availability: "For verified sites. Weekly reruns and every report unlocked. Sold only once checkout is turned on.",
     requirements: ["Verified site", "Audit schedules", "Report deltas", "Billing entitlement"],
     limits: { monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }
   },
