@@ -190,7 +190,7 @@ const pageEvidenceRows = (pages = []) =>
       staticSource: staticFacts.source || "",
       leadText: cleanText(rendered.leadText || staticFacts.leadText || "", 600),
       externalLinks: rendered.externalLinks || staticFacts.externalLinks || [],
-      nodes: schemaNodes(rendered.schemaJson || staticFacts.schemaJson || [])
+      article: page.schemaArticle || articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []))
     };
   });
 
@@ -473,7 +473,7 @@ function trustSignalsCheck(pages = [], now = Date.now()) {
     .filter(
       (page) => page.wordCount >= AEO_LIMITS.articleMinWords && looksLikeArticle(pathOf(page.url), page.schemaTypes)
     )
-    .map((page) => ({ page, meta: articleMeta(page.nodes) }));
+    .map((page) => ({ page, meta: page.article }));
   const noAuthor = [];
   const noDate = [];
   const stale = [];

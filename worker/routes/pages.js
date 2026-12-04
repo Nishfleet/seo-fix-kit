@@ -1596,11 +1596,11 @@ const blogIndexHtml = (origin) =>
   publicProductPageHtml({
     origin,
     path: "/blog",
-    title: "Blog",
+    title: "Blog: guides to technical SEO and AI search",
     description: "Practical guides to technical SEO and AI search readiness from the SEO Fix Kit team.",
     eyebrow: "Blog",
     heading: "Guides to fixing what search engines and AI see",
-    lead: "Short, practical articles on the problems our audits find most often, and how to fix them.",
+    lead: "The SEO Fix Kit blog has short, practical articles on the problems our audits find most often, and how to fix them.",
     body: `
       <section class="band"><ul class="check-list">${BLOG_POSTS.map(
         (post) => `
