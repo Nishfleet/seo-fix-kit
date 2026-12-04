@@ -464,13 +464,24 @@ const PRICING_FEATURES = [
   },
   { label: "Guided repair pass and a rerun that confirms each fix", values: () => ({ fix_pack: true }) },
   { label: "Saved reports and score history", all: true },
-  { label: "Weekly reruns on up to 5 verified sites", all: true },
+  {
+    label: "Weekly reruns on verified sites",
+    values: (teaser) => ({
+      ...(teaser ? {} : { free: "5 sites", fix_pack: "5 sites" }),
+      proof_monitoring: "5 sites",
+      agency_workspace: "25 sites"
+    })
+  },
+  {
+    label: "Downtime alerts every 15 minutes on those sites",
+    values: (teaser) => ({ ...(teaser ? {} : { fix_pack: true }), proof_monitoring: true, agency_workspace: true })
+  },
   {
     label: "Your logo, colours and domain on client reports",
     values: () => ({ fix_pack: true, agency_workspace: true })
   },
   {
-    label: "Lead-capture audit widget and downtime alerts every 15 minutes",
+    label: "Lead-capture audit widget",
     values: () => ({ fix_pack: true, agency_workspace: true })
   },
   { label: "Custom report domains", values: () => ({ fix_pack: "1", agency_workspace: "3" }) },
@@ -588,11 +599,15 @@ function pricingHtml(origin, pricing = publicPlans()) {
       },
       {
         q: "Is monitoring included?",
-        a: "Yes. Every account gets a weekly rerun on up to 5 verified sites, with a list of what got fixed, what is still open and what is new."
+        a: teaser
+          ? "With Pro or Agency Workspace. Verified sites get a weekly rerun, with a list of what got fixed, what is still open and what is new, and a check every 15 minutes that emails you if a site goes down. A Fix Pack reruns its report every few days for 30 days to confirm the fixes."
+          : "Yes. Every account gets a weekly rerun on up to 5 verified sites, with a list of what got fixed, what is still open and what is new."
       },
       {
         q: "Do I keep the Fix Pack extras?",
-        a: "Yes. Branded client reports, a custom report domain, the audit widget and downtime alerts stay on for good once you have bought a Fix Pack."
+        a: teaser
+          ? "Yes. Branded client reports, a custom report domain and the audit widget stay on for good once you have bought a Fix Pack."
+          : "Yes. Branded client reports, a custom report domain, the audit widget and downtime alerts stay on for good once you have bought a Fix Pack."
       }
     ],
     extraStyle: `
@@ -1349,7 +1364,7 @@ const privacyHtml = (origin) =>
         <li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfillment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>
         <li>Audit widgets and score badges: when you check a site through an audit widget on someone else's website, we store the email and site address you enter, the score and problem count, and pass them to that widget's owner, who decides how to contact you. Public score badges and score pages show only a site's score, problem count and trend, never the problems themselves. Widget leads are deleted after 12 months.</li>
         <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (beta login, admin login, and report-unlock state), and the beta dashboard may keep your access email and dashboard state in sessionStorage on your device. No advertising, analytics, or cross-site tracking cookies are set.</li>
-        <li>Processors: Cloudflare (hosting, database, email delivery, browser rendering; data may be processed anywhere on Cloudflare's network), Dodo Payments (checkout and payment webhooks), and Sentry (Functional Software, Inc., USA; error monitoring: when the service hits an error, a scrubbed error report with the request method, path and stack trace is sent, with request bodies, cookies, query strings and email addresses removed).</li>
+        <li>Processors: Cloudflare (hosting, database, email delivery, browser rendering; data may be processed anywhere on Cloudflare's network), Dodo Payments (checkout and payment webhooks). When the service hits an error, the request method, path and error message are written to Cloudflare's Workers logs, which we use to find and fix faults.</li>
         <li>Retention: reports expire after 30 days, except reports tied to a paid Fix Pack, which stay available while we operate the service. To show your progress over time, we keep each report’s page address, score, problem count and date for 12 months. Admin logs, payment records, and notification logs are kept for operating, support, abuse prevention, and payment reconciliation. Rate-limit counters expire automatically.</li>
         <li>We do not sell your personal data and do not send unrelated promotions.</li>
         <li>Deletion: delete your account yourself under Billing in your account (sign in with an email link first, even if you only joined the waitlist). It takes effect right away and removes your reports and stored report files, sites, checks, alerts, API keys, team, widget and badge data, settings, sign-in records and waitlist signup, and your email from other accounts' teams and repair boards. We keep only the payment records accounting and tax rules require (amounts, dates, payment, refund and dispute IDs), with your email, site and notes removed; Dodo Payments keeps its own records as merchant of record. If a Fix Pack is paid but not delivered, or a refund, dispute or subscription is still open, deletion waits until it settles. Deletion requests sent to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> run through the same process once we confirm the address is yours.</li>
