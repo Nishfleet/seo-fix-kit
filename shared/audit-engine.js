@@ -56,6 +56,7 @@ import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
 import { entityFindings, lookupWikidataEntity } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { sitemapFindings } from "./sitemap-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -250,7 +251,8 @@ export function createAuditEngine({
     });
 
     const crawlInventory = await inventoryPending;
-    const sitemapUrls = (crawlInventory.urls || []).map((item) => item.url);
+    const inventoryUrls = crawlInventory.urls || [];
+    const sitemapUrls = inventoryUrls.map((item) => item.url);
     const siteProbesPending = skipSiteProbes
       ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
@@ -355,6 +357,15 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...coverageFindings({ pages }),
       ...hygieneFindings({ pages }),
+      ...sitemapFindings({
+        pages,
+        inventory: crawlInventory,
+        inventoryUrls,
+        robots,
+        rules: robotsRules(robots),
+        notFoundProbe,
+        slashProbe: siteProbes.slashProbe
+      }),
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") })
     ];
     if (siteFindings.length) {
@@ -737,7 +748,19 @@ export function createAuditEngine({
     const hostname = new URL(startUrl).hostname;
     const home = pages[0];
     const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
-    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, wikidata] =
+    const slashPage = pages.find((page) => {
+      try {
+        const url = new URL(page.finalUrl || page.url);
+        return (
+          page.status >= 200 && page.status < 300 && url.pathname.length > 1 && !url.search && page.isHtml !== false
+        );
+      } catch {
+        return false;
+      }
+    });
+    const slashSource = slashPage ? slashPage.finalUrl || slashPage.url : "";
+    const slashVariant = slashSource ? (slashSource.endsWith("/") ? slashSource.slice(0, -1) : `${slashSource}/`) : "";
+    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, slashResult, wikidata] =
       await Promise.all([
         Promise.all(uncrawled.map((url) => fetchText(url))),
         variantResultsPending,
@@ -747,6 +770,7 @@ export function createAuditEngine({
           ? null
           : lookupEmailDns(fetchImpl, hostname),
         declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+        slashVariant ? fetchText(slashVariant) : null,
         allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
       ]);
     const securityProbes = Object.fromEntries(
@@ -780,7 +804,16 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata };
+    const slashProbe = slashResult
+      ? {
+          url: slashSource,
+          variant: slashVariant,
+          status: slashResult.status,
+          redirected: slashResult.url !== slashVariant,
+          canonical: factsFor(slashResult, slashVariant).canonical || ""
+        }
+      : null;
+    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata, slashProbe };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -2197,6 +2230,18 @@ function buildFindings({
         "Change each link to the URL it ends up at."
       );
 
+    const temporaryRedirects = redirectedInternalLinks.filter((check) =>
+      (check.redirectChain || []).some((step) => [302, 307].includes(Number(step.status)))
+    );
+    if (temporaryRedirects.length)
+      issue(
+        "notice",
+        "Internal links go through temporary redirects",
+        "A 302 or 307 tells search engines the move is temporary, so they may keep the old URL in results and hold back its link value from the new one.",
+        formatResourceEvidence(temporaryRedirects),
+        "If the move is permanent, change the redirect to a 301 or 308, and link straight to the final URL."
+      );
+
     if (brokenImages.length)
       issue(
         "warning",
@@ -3611,7 +3656,12 @@ function buildPageSummaries(pages, findings, startUrl) {
       indexable: page.indexability ? page.indexability.indexable : null,
       indexabilityReasons: page.indexability?.reasons.map((reason) => reason.label) || [],
       linkScore: page.linkScore ?? null,
-      inlinks: page.inlinks ?? null
+      inlinks: page.inlinks ?? null,
+      description: facts.description || "",
+      images: [
+        ...new Set((facts.images || []).map((image) => image.src).filter((src) => /^https?:/.test(src || "")))
+      ].slice(0, 5),
+      videos: (facts.videoEmbeds || []).filter((src) => /youtube(-nocookie)?\.com\/embed\//.test(src)).slice(0, 3)
     };
   });
 }

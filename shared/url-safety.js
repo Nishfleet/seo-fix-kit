@@ -59,6 +59,7 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
   const privateAddressResolver =
     !allowPrivate && typeof options.privateAddressResolver === "function" ? options.privateAddressResolver : null;
   let currentUrl = url;
+  /** @type {Array<{ status: number, from: string, to: string }>} */
   const redirectChain = [];
 
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
@@ -80,6 +81,8 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
     const nextUrl = absoluteUrl(location, currentStatus.url);
     const nextStatus = httpUrlStatus(nextUrl, { allowPrivate });
     if (!nextStatus.ok) throw new Error("Redirect target must be a public website URL.");
+    if (nextStatus.url === currentStatus.url || redirectChain.some((step) => step.from === nextStatus.url))
+      throw new Error(`Redirect loop: ${nextStatus.url} redirects back to a URL earlier in the chain.`);
     redirectChain.push({ status: response.status, from: currentStatus.url, to: nextStatus.url });
     currentUrl = nextStatus.url;
   }

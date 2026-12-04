@@ -8,7 +8,7 @@ const AREAS = [
   ],
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
   ["AI answers", /\bAI Answer Readiness\b/],
-  ["Indexing", /\b(robots\.txt|noindex|sitemap|canonical|hreflang|redirect|soft 404)/i],
+  ["Indexing", /\b(robots\.txt|noindex|sitemap|canonical|hreflang|redirect|soft 404|trailing slash|404 page)/i],
   [
     "Speed",
     /\b(slow|pagespeed|contentful paint|blocking time|layout shift|large (html|image)|transfer|render-blocking|ttfb|http\/1\.1|compression|cached|fonts?|much larger|below the fold|dom|javascript errors)\b/i
