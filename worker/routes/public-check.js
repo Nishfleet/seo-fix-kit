@@ -18,6 +18,8 @@ export const PAID_API_CHECK_LIMITS = { keyHour: 60, keyDay: 500, keyTargetHour: 
 
 const NEXT_STEP_COPY =
   "To fix what this check found, create a free account: verify your site to audit up to 1,000 pages, save reports, and work through a repair checklist with one rerun to confirm the fixes. No ranking promise is made.";
+const TEASER_NEXT_STEP_COPY =
+  "Create a free account to audit up to 1,000 pages and save every report. Unlock a report to see each problem, its proof and the fix, then rerun to confirm it. No ranking promise is made.";
 const BOUNDARY_COPY =
   "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived anonymous rate-limit counters (a hash of your network and a hash of the checked site) are kept and expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
 
@@ -188,7 +190,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
           .map(({ severity, area, scoreGain }) => ({ severity, area, scoreGain, locked: true }))
       : findings,
     teaser,
-    nextStep: NEXT_STEP_COPY,
+    nextStep: teaser ? TEASER_NEXT_STEP_COPY : NEXT_STEP_COPY,
     boundary: BOUNDARY_COPY
   };
 }
@@ -270,7 +272,7 @@ export function checkJsonLd(origin) {
             name: "Is this a full site audit?",
             acceptedAnswer: {
               "@type": "Answer",
-              text: "No. This is one public page at one moment, not a full multi-page audit. Full reports of up to 1,000 pages, saved reports, and the repair checklist come with a free account."
+              text: "No. This is one public page at one moment, not a full multi-page audit. Audits of up to 1,000 pages and saved reports come with a free account."
             }
           },
           {
@@ -471,13 +473,13 @@ export function checkHtml(origin) {
         <h3>Is anything about my check stored?</h3>
         <p>No report or URL from your check is stored. The only records are short-lived anonymous rate-limit counters: a hash of your network and a hash of the checked site, which expire automatically.</p>
         <h3>Is this a full site audit?</h3>
-        <p>No. This is one public page at one moment, not a full multi-page audit. Full reports of up to 1,000 pages, saved reports, and the repair checklist come with a free account.</p>
+        <p>No. This is one public page at one moment, not a full multi-page audit. Audits of up to 1,000 pages and saved reports come with a free account.</p>
         <h3>Does this check promise rankings or traffic?</h3>
         <p>No. The one-page check does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility, and it does not replace a private multi-page report.</p>
       </section>
       <section class="band next-step">
         <h2>After the check</h2>
-        <p>To fix what you found, create a free account. You get saved reports, audits of up to 1,000 pages, and a repair checklist. Rerun the audit to confirm each fix worked.</p>
+        <p>Create a free account to audit up to 1,000 pages and keep every report. After you fix something, rerun the audit to confirm it worked.</p>
         <p><a class="cta" href="${origin}/beta">Create a free account</a></p>
       </section>
     </main>

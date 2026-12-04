@@ -459,7 +459,8 @@ const server = http.createServer(async (request, response) => {
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : await readBody(request);
     const pending = [];
     const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
-    const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), env, ctx);
+    const requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
+    const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx);
 
     const outHeaders = {};
     result.headers.forEach((value, key) => {
