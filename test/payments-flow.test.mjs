@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import { sendDailyOpsDigest } from "../worker/routes/admin.js";
 import { sha256Hex } from "../worker/lib/security.js";
 import { createTestD1 } from "./support/d1.mjs";
 const ORIGIN = "https://seofixkit.com";
@@ -513,4 +514,32 @@ test("Pro: checkout, activation once, cancellation, and billing summary", async 
   const events = world.db.rows("SELECT event FROM offer_entitlement_events WHERE owner_email = ?", OWNER);
   assert.ok(events.some((row) => row.event === "subscription_active"));
   assert.ok(events.some((row) => row.event === "subscription_inactive"));
+});
+
+test("the daily digest reports last week's sales and the Fix Packs kept, leaving out test orders", async () => {
+  const db = createTestD1();
+  const now = new Date().toISOString();
+  const order = (id, extra) =>
+    db.seed("fix_requests", {
+      id,
+      report_id: id,
+      created_at: now,
+      updated_at: now,
+      checkout_created_at: now,
+      ...extra
+    });
+  order("kept", { payment_amount: 9900, paid_at: now, delivered_at: now });
+  order("refunded", { payment_amount: 9900, paid_at: now, delivered_at: now, refunded_at: now });
+  order("unpaid", {});
+  order("test-order", { is_test: 1, payment_amount: 9900, paid_at: now, delivered_at: now });
+  const sent = [];
+  await sendDailyOpsDigest({
+    WAITLIST_DB: db,
+    SEOFIXKIT_ADMIN_EMAIL: "founder@example.com",
+    SEOFIXKIT_EMAIL_FROM: "hello@example.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /Fix Pack checkouts: 3 started, 2 paid/);
+  assert.match(sent[0].text, /Fix Packs delivered and kept, all time: 1/);
 });
