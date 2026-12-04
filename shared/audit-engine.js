@@ -50,6 +50,7 @@ import {
   structuredDataProblems
 } from "./site-audit-rules.js";
 import { navFindings } from "./nav-rules.js";
+import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
@@ -246,7 +247,7 @@ export function createAuditEngine({
     const crawlInventory = await inventoryPending;
     const sitemapUrls = (crawlInventory.urls || []).map((item) => item.url);
     const siteProbesPending = skipSiteProbes
-      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null })
+      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
@@ -339,7 +340,13 @@ export function createAuditEngine({
     if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
-      ...navFindings({ pages, rules: robotsRules(robots) })
+      ...navFindings({ pages, rules: robotsRules(robots) }),
+      ...securityFindings({
+        home: pages[0],
+        probes: siteProbes.securityProbes,
+        emailDns: siteProbes.emailDns,
+        now: clock.now()
+      })
     ];
     if (siteFindings.length) {
       findings = [
@@ -712,11 +719,23 @@ export function createAuditEngine({
     const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
     const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, 10);
     const variants = hostVariantProbes(startUrl);
-    const [sitemapResults, variantResults, aiReach] = await Promise.all([
+    const origin = new URL(startUrl).origin;
+    const hostname = new URL(startUrl).hostname;
+    const [sitemapResults, variantResults, aiReach, securityResults, emailDns] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
-      probeAiReach(startUrl, pages, sitemapUrls, robots)
+      probeAiReach(startUrl, pages, sitemapUrls, robots),
+      Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
+      allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
+        ? null
+        : lookupEmailDns(fetchImpl, hostname)
     ]);
+    const securityProbes = Object.fromEntries(
+      SECURITY_PROBE_PATHS.map((path, position) => [
+        path,
+        { status: securityResults[position].status, body: securityResults[position].body.slice(0, 2000) }
+      ])
+    );
     const factsFor = (result, url) =>
       isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
@@ -740,7 +759,7 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants, aiReach };
+    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -1566,6 +1585,23 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        libraries: (() => {
+          const found = [];
+          const add = (name, version) => typeof version === "string" && version && found.push({ name, version });
+          try {
+            const $ = window.jQuery;
+            add("jQuery", $?.fn?.jquery);
+            add("jQuery UI", $?.ui?.version);
+            add("Bootstrap", window.bootstrap?.Tooltip?.VERSION || $?.fn?.tooltip?.Constructor?.VERSION);
+            add("AngularJS", window.angular?.version?.full);
+            const _ = window._;
+            if (_?.VERSION) add(typeof _.cloneDeep === "function" ? "Lodash" : "Underscore", _.VERSION);
+            add("Moment.js", window.moment?.version);
+          } catch {
+            return found;
+          }
+          return found;
+        })(),
         videoEmbeds: [...document.querySelectorAll("iframe[src]")]
           .map((node) => absolute(node.getAttribute("src")))
           .filter(Boolean)
@@ -1579,11 +1615,27 @@ async function extractRenderedFacts(browser, url, options = {}) {
       ...facts,
       ...(extraction ? { extraction } : {}),
       status: response?.status() || null,
+      tls: await tlsDetails(response),
       loadSettled,
       loadDurationMs: clock.now() - started
     };
   } finally {
     await page.close();
+  }
+}
+
+async function tlsDetails(response) {
+  try {
+    const details = await response?.securityDetails?.();
+    if (!details) return null;
+    const read = (key) => (typeof details[key] === "function" ? details[key]() : details[key]);
+    return {
+      validTo: Number(read("validTo")) || null,
+      protocol: String(read("protocol") || ""),
+      issuer: String(read("issuer") || "")
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -3250,6 +3302,9 @@ function headersToObject(headers) {
   headers?.forEach?.((value, key) => {
     output[key.toLowerCase()] = value;
   });
+  const cookies = headers?.getSetCookie?.() || [];
+  if (cookies.length) output["set-cookie"] = cookies.map((cookie) => cookie.replace(/=[^;]*/, "=…")).join("\n");
+  else if (output["set-cookie"]) output["set-cookie"] = output["set-cookie"].replace(/=[^;,]*/g, "=…");
   return output;
 }
 
