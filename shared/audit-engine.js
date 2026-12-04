@@ -52,6 +52,8 @@ import {
 import { navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
+import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
+import { entityFindings, lookupWikidataEntity } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
@@ -348,7 +350,9 @@ export function createAuditEngine({
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
-      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false })
+      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...coverageFindings({ pages }),
+      ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") })
     ];
     if (siteFindings.length) {
       findings = [
@@ -678,6 +682,7 @@ export function createAuditEngine({
     const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
+    const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
@@ -691,6 +696,7 @@ export function createAuditEngine({
       finalUrl,
       ...(extraction ? { extraction } : {}),
       ...(assets ? { assetSummary: assets } : {}),
+      ...(merchantGaps.length ? { merchantGaps } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -728,16 +734,18 @@ export function createAuditEngine({
     const hostname = new URL(startUrl).hostname;
     const home = pages[0];
     const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
-    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe] = await Promise.all([
-      Promise.all(uncrawled.map((url) => fetchText(url))),
-      variantResultsPending,
-      probeAiReach(startUrl, pages, sitemapUrls, robots),
-      Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
-      allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
-        ? null
-        : lookupEmailDns(fetchImpl, hostname),
-      declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`)
-    ]);
+    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, wikidata] =
+      await Promise.all([
+        Promise.all(uncrawled.map((url) => fetchText(url))),
+        variantResultsPending,
+        probeAiReach(startUrl, pages, sitemapUrls, robots),
+        Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
+        allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
+          ? null
+          : lookupEmailDns(fetchImpl, hostname),
+        declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+        allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
+      ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
         path,
@@ -769,7 +777,7 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon };
+    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -1487,6 +1495,40 @@ async function extractRenderedFacts(browser, url, options = {}) {
         }
       }
       const sample = (list) => ({ count: list.length, examples: list.slice(0, 5) });
+      const targets = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, [role=button]")]
+        .filter(visible)
+        .map((node) => ({ node, box: node.getBoundingClientRect() }))
+        .filter(({ box }) => box.width && box.height);
+      const centre = ({ box }) => [box.left + box.width / 2, box.top + box.height / 2];
+      const smallTargets = targets
+        .filter((target) => target.box.width < 24 || target.box.height < 24)
+        .filter((target) => {
+          const [x, y] = centre(target);
+          return targets.some((other) => {
+            if (other === target) return false;
+            const [ox, oy] = centre(other);
+            return Math.hypot(ox - x, oy - y) < 24;
+          });
+        })
+        .map(({ node }) => describe(node));
+      let focusOutlineRemoved = false;
+      for (const sheet of document.styleSheets) {
+        let rules;
+        try {
+          rules = sheet.cssRules || [];
+        } catch {
+          continue;
+        }
+        for (const rule of rules)
+          if (
+            /:focus(?!-visible|-within)/.test(rule.selectorText || "") &&
+            /^(none|0(px)?)$/.test(
+              rule.style?.getPropertyValue?.("outline-style") || rule.style?.getPropertyValue?.("outline") || ""
+            ) &&
+            !rule.style.getPropertyValue("box-shadow")
+          )
+            focusOutlineRemoved = true;
+      }
       const accessibility = {
         unlabeledControls: sample(unlabeledControls),
         unnamedButtons: sample(unnamedButtons),
@@ -1496,7 +1538,15 @@ async function extractRenderedFacts(browser, url, options = {}) {
         positiveTabindex: sample(positiveTabindex),
         lowContrast: sample(lowContrast),
         zoomBlocked,
-        contrastChecked
+        contrastChecked,
+        smallTargets: sample(smallTargets),
+        noMainLandmark: !document.querySelector("main, [role=main]"),
+        focusOutlineRemoved,
+        statementLink: [...document.querySelectorAll("a[href]")].some((node) =>
+          /accessibility|accesibilidad|barrierefreiheit|accessibilit[ée]/i.test(
+            `${node.textContent} ${node.getAttribute("href")}`
+          )
+        )
       };
       const bodyText = text(document.body);
       const leadText =
@@ -3798,7 +3848,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/rendered-vs-static-seo-audit": "2026-12-04T19:43:11Z",
   "/ai-answer-readiness": "2026-12-04T19:43:11Z",
   "/shopify-seo-audit": "2026-12-04T19:43:11Z",
-  "/privacy": "2026-12-04T19:43:11Z",
+  "/privacy": "2026-12-04T19:48:31Z",
   "/proof": "2026-12-04T19:43:11Z",
   "/support": "2026-12-04T19:43:11Z",
   "/terms": "2026-12-04T19:43:11Z",

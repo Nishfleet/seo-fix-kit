@@ -1,0 +1,268 @@
+import { emailButton } from "../../shared/email-layout.js";
+import { earlyBirdOffer } from "../../shared/early-bird.js";
+import { escapeHtml } from "../../shared/html.js";
+import { OFFER_KEYS } from "../../shared/offers.js";
+import { isNudgeableEmail } from "./activation-emails.js";
+import { emailPreferencesFor } from "./audit-emails.js";
+import { emailSender, sendWorkerEmail } from "./email.js";
+
+const HOUR = 3_600_000;
+const REMIND_AFTER_HOURS = 2;
+const REMIND_WITHIN_HOURS = 48;
+const WELCOME_WITHIN_DAYS = 3;
+const LAUNCH_BATCH = 40;
+const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPACE]: "Agency Workspace" };
+const INK = "#0b0f0d";
+const MUTED = "#6b6f6c";
+
+function render({ eyebrow, headline, paragraphs, bullets = [], cta, why, unsubscribeUrl = "" }) {
+  const html = [
+    `<p style="color:#0f7a56;font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${escapeHtml(eyebrow)}</p>`,
+    `<p style="font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(headline)}</p>`,
+    ...paragraphs.map(
+      (text) => `<p style="color:${INK};font-size:15px;line-height:22px;margin:0 0 12px">${escapeHtml(text)}</p>`
+    ),
+    ...bullets.map(
+      ([title, detail]) =>
+        `<p style="margin:0 0 8px;font-size:14px;line-height:20px"><strong>${escapeHtml(title)}</strong> ${escapeHtml(detail)}</p>`
+    ),
+    emailButton(cta.href, cta.label),
+    `<p style="color:${MUTED};font-size:13px;line-height:19px;margin:16px 0 0">${escapeHtml(why)}${
+      unsubscribeUrl ? ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED}">Stop these emails</a>.` : ""
+    }</p>`
+  ].join("");
+  const text = [
+    headline,
+    "",
+    ...paragraphs,
+    ...bullets.map(([title, detail]) => `- ${title} ${detail}`),
+    "",
+    `${cta.label}: ${cta.href}`,
+    "",
+    why,
+    ...(unsubscribeUrl ? [`Stop these emails: ${unsubscribeUrl}`] : [])
+  ].join("\n");
+  return { html, text };
+}
+
+function buildCheckoutReminder({
+  appOrigin,
+  host = "",
+  reportId = "",
+  offerKey = OFFER_KEYS.FIX_PACK,
+  unsubscribeUrl
+}) {
+  const fixPack = offerKey === OFFER_KEYS.FIX_PACK;
+  const name = fixPack ? "Fix Pack" : PLAN_NAMES[offerKey] || "plan";
+  const subject = fixPack && host ? `Your ${host} fixes are one step away` : `Your ${name} checkout is still open`;
+  const href =
+    fixPack && reportId ? `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}` : `${appOrigin}/beta/billing`;
+  const body = render({
+    eyebrow: "Still there?",
+    headline: subject,
+    paragraphs: [
+      fixPack
+        ? `You started a ${name} checkout${host ? ` for ${host}` : ""} but didn't finish. Your report is saved, and every problem it found is waiting with its fix.`
+        : `You started a ${name} checkout but didn't finish. Nothing was charged.`,
+      "If something went wrong at checkout, or you have a question first, just reply to this email."
+    ],
+    cta: { href, label: fixPack ? "Finish unlocking my fixes" : `Finish ${name} checkout` },
+    why: "You get this once because a checkout was left open.",
+    unsubscribeUrl
+  });
+  return {
+    subject,
+    ...body,
+    preheader: "Your report is saved. Reply if checkout gave you trouble.",
+    tag: "checkout-reminder"
+  };
+}
+
+function buildWelcome({ appOrigin, offerKey }) {
+  const name = PLAN_NAMES[offerKey] || "your plan";
+  const agency = offerKey === OFFER_KEYS.AGENCY_WORKSPACE;
+  const subject = `Welcome to ${name}: three things to set up first`;
+  const bullets = agency
+    ? [
+        ["Add your brand.", "Your logo and colours go on every report and PDF you send clients."],
+        ["Add a report domain.", "Clients open reports on your own domain."],
+        ["Invite your team.", "Everyone works from the same reports and fix queue."]
+      ]
+    : [
+        ["Turn on weekly checks.", "We rerun your sites every week and email what you fixed and what's new."],
+        ["Connect Google Search Console.", "Problems get ranked by the clicks they cost you."],
+        ["Track AI answers.", "See whether ChatGPT, Claude, Perplexity and Gemini cite your site."]
+      ];
+  const body = render({
+    eyebrow: "You're in",
+    headline: `Thanks for choosing ${name}.`,
+    paragraphs: [
+      "Every report you run is now unlocked, with the fix for each problem. Here's what gets the most out of it:"
+    ],
+    bullets,
+    cta: { href: `${appOrigin}/beta`, label: "Open my dashboard" },
+    why: "Questions or a problem? Reply to this email and it reaches the founder directly. Invoices and cancelling are under Billing in your dashboard."
+  });
+  return { subject, ...body, preheader: "Three things to set up first.", tag: "plan-welcome" };
+}
+
+function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsubscribeUrl }) {
+  const offer = earlyBirdOffer(launchDate, now);
+  const subject = "SEO Fix Kit is live";
+  const body = render({
+    eyebrow: "We're live",
+    headline: "SEO Fix Kit is open. Check your site in a minute.",
+    paragraphs: [
+      "You asked to hear when SEO Fix Kit opened. It's open now.",
+      "It opens your pages in a real browser, finds what stops Google and AI answers from reading them, writes the fix for each problem, and reruns the check to prove it worked."
+    ],
+    bullets: offer
+      ? [
+          [
+            "Early-bird price:",
+            `the Fix Pack is ${offer.price} instead of ${offer.regularPrice} until ${offer.endsLabel}.`
+          ]
+        ]
+      : [],
+    cta: { href: `${appOrigin}/check`, label: "Check my site free" },
+    why: "You get this once because you joined the SEO Fix Kit waitlist.",
+    unsubscribeUrl
+  });
+  return { subject, ...body, preheader: "Check your site free in about a minute.", tag: "launch-announcement" };
+}
+
+async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
+  if (!isNudgeableEmail(ownerEmail)) return false;
+  const claim = await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO lifecycle_emails (owner_email, kind, sent_at) VALUES (?, ?, ?)`
+  )
+    .bind(ownerEmail, kind, now.toISOString())
+    .run();
+  if (!claim.meta.changes) return false;
+  try {
+    const preferences = await emailPreferencesFor(env, ownerEmail);
+    if (!preferences) return false;
+    if (marketing && !preferences.auditEmails) return false;
+    const unsubscribeUrl = marketing ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}` : "";
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...build(unsubscribeUrl), unsubscribeUrl });
+    return true;
+  } catch (error) {
+    console.error(`Lifecycle email ${kind} failed`, error);
+    return false;
+  }
+}
+
+async function dueFixPackReminders(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    "SELECT f.owner_email, f.report_id, f.target_host FROM fix_requests f " +
+      "WHERE f.is_test = 0 AND f.status = 'checkout_created' AND f.paid_at IS NULL " +
+      "AND f.checkout_created_at <= ? AND f.checkout_created_at >= ? " +
+      "AND NOT EXISTS (SELECT 1 FROM fix_requests p WHERE p.report_id = f.report_id AND p.paid_at IS NOT NULL) " +
+      "ORDER BY f.checkout_created_at LIMIT 25"
+  )
+    .bind(
+      new Date(now.getTime() - REMIND_AFTER_HOURS * HOUR).toISOString(),
+      new Date(now.getTime() - REMIND_WITHIN_HOURS * HOUR).toISOString()
+    )
+    .all();
+  return results;
+}
+
+async function duePlanReminders(env, now) {
+  const window = [
+    new Date(now.getTime() - REMIND_AFTER_HOURS * HOUR).toISOString(),
+    new Date(now.getTime() - REMIND_WITHIN_HOURS * HOUR).toISOString()
+  ];
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, offer_key FROM (
+       SELECT owner_email, offer_key, checkout_created_at FROM plan_checkout_sessions
+       UNION ALL
+       SELECT owner_email, '${OFFER_KEYS.MONITORING}' AS offer_key, checkout_created_at FROM monitoring_checkout_sessions
+     ) s
+     WHERE s.checkout_created_at <= ? AND s.checkout_created_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = s.owner_email
+         AND e.offer_key = s.offer_key AND e.status = 'active' AND e.revoked_at IS NULL)
+     ORDER BY s.checkout_created_at LIMIT 25`
+  )
+    .bind(...window)
+    .all();
+  return results;
+}
+
+async function dueWelcomes(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, offer_key FROM offer_entitlements
+     WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
+       AND provider IN ('dodo', 'shopify') AND created_at >= ?
+     ORDER BY created_at LIMIT 25`
+  )
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      new Date(now.getTime() - WELCOME_WITHIN_DAYS * 24 * HOUR).toISOString()
+    )
+    .all();
+  return results;
+}
+
+async function dueLaunchAnnouncements(env, now) {
+  if (String(env.SEOFIXKIT_LAUNCH_EMAIL || "").toLowerCase() !== "true") return [];
+  const launch = String(env.SEOFIXKIT_LAUNCH_DATE || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(launch) || now < new Date(`${launch}T14:00:00Z`)) return [];
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT email AS owner_email FROM waitlist_leads w
+     WHERE w.created_at < ?
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = w.email AND l.kind = 'launch-announcement')
+       AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = w.email AND p.audit_emails = 'off')
+     ORDER BY w.created_at LIMIT ?`
+  )
+    .bind(`${launch}T00:00:00Z`, LAUNCH_BATCH)
+    .all();
+  return results;
+}
+
+async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
+  const sent = [];
+  if (!env.EMAIL || !emailSender(env)) return sent;
+  const jobs = [
+    async () =>
+      (await dueFixPackReminders(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `checkout-reminder:fix:${row.report_id}`,
+        build: (unsubscribeUrl) =>
+          buildCheckoutReminder({ appOrigin, host: row.target_host, reportId: row.report_id, unsubscribeUrl })
+      })),
+    async () =>
+      (await duePlanReminders(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `checkout-reminder:${row.offer_key}`,
+        build: (unsubscribeUrl) => buildCheckoutReminder({ appOrigin, offerKey: row.offer_key, unsubscribeUrl })
+      })),
+    async () =>
+      (await dueWelcomes(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `welcome:${row.offer_key}`,
+        marketing: false,
+        build: () => buildWelcome({ appOrigin, offerKey: row.offer_key })
+      })),
+    async () =>
+      (await dueLaunchAnnouncements(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: "launch-announcement",
+        build: (unsubscribeUrl) =>
+          buildLaunchAnnouncement({ appOrigin, launchDate: env.SEOFIXKIT_LAUNCH_DATE, now, unsubscribeUrl })
+      }))
+  ];
+  for (const job of jobs) {
+    try {
+      for (const email of await job()) {
+        if (await claimAndSend(env, { ...email, now, appOrigin })) sent.push(`${email.kind} ${email.ownerEmail}`);
+      }
+    } catch (error) {
+      console.error("Lifecycle emails failed", error);
+    }
+  }
+  return sent;
+}
+
+export { buildCheckoutReminder, buildLaunchAnnouncement, buildWelcome, sendLifecycleEmails };

@@ -433,7 +433,8 @@ const ACCESSIBILITY_CHECKS = [
   ["lowContrast", "text below the contrast minimum", "1.4.3", true],
   ["emptyHeadings", "empty heading", "1.3.1", false],
   ["untitledFrames", "iframe without a title", "4.1.2", false],
-  ["positiveTabindex", "positive tabindex that reorders keyboard focus", "2.4.3", false]
+  ["positiveTabindex", "positive tabindex that reorders keyboard focus", "2.4.3", false],
+  ["smallTargets", "tap target smaller than 24 by 24 pixels", "2.5.8", false]
 ];
 
 export function accessibilityFinding(report, label) {
@@ -455,6 +456,14 @@ export function accessibilityFinding(report, label) {
     serious = true;
     parts.push("the viewport tag stops pinch zoom (WCAG 1.4.4)");
   }
+  if (report.focusOutlineRemoved) {
+    serious = true;
+    parts.push(
+      "a :focus rule removes the focus outline with no replacement, so keyboard users can't see where they are (WCAG 2.4.7)"
+    );
+  }
+  if (report.noMainLandmark)
+    parts.push("no <main> landmark, so screen-reader users can't jump past the menu (WCAG 1.3.1 and 2.4.1)");
   if (!parts.length) return null;
   return {
     type: "issue",
@@ -462,7 +471,7 @@ export function accessibilityFinding(report, label) {
     title: `Accessibility barriers on ${label}`,
     why: "These fail WCAG 2.2 level A or AA, the standard behind the ADA, the European Accessibility Act and most procurement rules. People on screen readers, keyboards or small screens can't use these parts of the page.",
     evidence: `${parts.join("; ")}.`,
-    fix: "Give every field a <label>, every button and icon link an accessible name (visible text or aria-label), and every iframe a title. Darken text that fails contrast, and remove maximum-scale or user-scalable=no from the viewport tag.",
+    fix: "Give every field a <label>, every button and icon link an accessible name (visible text or aria-label), and every iframe a title. Darken text that fails contrast, remove maximum-scale or user-scalable=no from the viewport tag, make buttons and links at least 24 by 24 pixels, keep a visible focus style (use :focus-visible), and wrap the main content in <main>.",
     acceptance: "An automated WCAG check (axe or Lighthouse) of this page reports none of these problems.",
     source: "https://www.w3.org/TR/WCAG22/",
     effort: "30-90 min",
