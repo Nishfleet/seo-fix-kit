@@ -1,3 +1,5 @@
+import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
+
 const MAX_SOURCES = 8;
 
 export function channelFor(row = {}) {
@@ -77,4 +79,37 @@ export async function salesBySource(env, sinceIso) {
     }))
     .sort((a, b) => b.buyers - a.buyers || b.signIns - a.signIns || a.source.localeCompare(b.source))
     .slice(0, MAX_SOURCES);
+}
+
+const monthlyPrice = (offerKey) => {
+  const offer = OFFER_CATALOG.find((entry) => entry.key === offerKey);
+  const match = String(offer?.priceRange || "").match(/^\$(\d+)\/mo$/);
+  return match ? Number(match[1]) : 0;
+};
+
+export async function subscriptionSummary(env, sinceIso) {
+  const [active, ended] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT offer_key, COUNT(*) AS n FROM offer_entitlements
+       WHERE status = 'active' AND revoked_at IS NULL AND provider IN ('dodo', 'shopify') AND offer_key IN (?, ?)
+       GROUP BY offer_key`
+    )
+      .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS n FROM offer_entitlement_events
+       WHERE event = 'subscription_inactive' AND from_status = 'active' AND created_at >= ?`
+    )
+      .bind(sinceIso)
+      .first()
+  ]);
+  const count = (key) => Number((active.results || []).find((row) => row.offer_key === key)?.n || 0);
+  const pro = count(OFFER_KEYS.MONITORING);
+  const agency = count(OFFER_KEYS.AGENCY_WORKSPACE);
+  return {
+    pro,
+    agency,
+    mrrUsd: pro * monthlyPrice(OFFER_KEYS.MONITORING) + agency * monthlyPrice(OFFER_KEYS.AGENCY_WORKSPACE),
+    endedLast7Days: Number(ended?.n || 0)
+  };
 }
