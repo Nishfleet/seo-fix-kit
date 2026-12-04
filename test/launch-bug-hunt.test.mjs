@@ -699,3 +699,76 @@ test("launch traffic keeps its first channel through sign-in and shows up next t
   assert.equal(by.direct.signIns, 1);
   assert.equal(sources[0].source, "producthunt", "paying channels sort first");
 });
+
+test("open checkouts get one reminder, new subscribers one welcome, and the waitlist one launch email only when switched on", async () => {
+  const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
+  const db = createTestD1();
+  const sent = [];
+  const hoursAgo = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    SEOFIXKIT_LAUNCH_DATE: "2026-01-01",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const fix = (id, owner, status, createdHoursAgo, paid = null) =>
+    db.insert("fix_requests", {
+      id,
+      report_id: `report-${id}`,
+      owner_email: owner,
+      target_url: "https://acme.dev/",
+      target_host: "acme.dev",
+      status,
+      is_test: 0,
+      checkout_created_at: hoursAgo(createdHoursAgo),
+      paid_at: paid,
+      created_at: hoursAgo(createdHoursAgo),
+      updated_at: hoursAgo(createdHoursAgo)
+    });
+  fix("open", "left@acme.dev", "checkout_created", 3);
+  fix("fresh", "fresh@acme.dev", "checkout_created", 0.5);
+  fix("stale", "stale@acme.dev", "checkout_created", 72);
+  fix("paid", "paid@acme.dev", "paid", 3, hoursAgo(2));
+  db.insert("plan_checkout_sessions", {
+    owner_email: "agency@acme.dev",
+    offer_key: "agency_workspace",
+    checkout_created_at: hoursAgo(5),
+    updated_at: hoursAgo(5)
+  });
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: "pro@acme.dev",
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo-webhook",
+    provider: "dodo",
+    created_at: hoursAgo(1),
+    updated_at: hoursAgo(1)
+  });
+  db.insert("waitlist_leads", {
+    email: "early@acme.dev",
+    source: "locked-homepage",
+    created_at: "2025-12-01T00:00:00Z",
+    updated_at: "2025-12-01T00:00:00Z"
+  });
+
+  await sendLifecycleEmails(env);
+  const to = (subject) =>
+    sent
+      .filter((m) => subject.test(m.subject))
+      .map((m) => m.to)
+      .sort();
+  assert.deepEqual(to(/fixes are one step away/), ["left@acme.dev"], "only the open checkout from 2-48 hours ago");
+  assert.deepEqual(to(/Agency Workspace checkout/), ["agency@acme.dev"]);
+  assert.deepEqual(to(/Welcome to Pro/), ["pro@acme.dev"]);
+  assert.deepEqual(to(/is live/), [], "the launch email stays off until switched on");
+  assert.match(sent.find((m) => m.to === "left@acme.dev").text, /\/beta\/reports\/report-open/);
+
+  const before = sent.length;
+  await sendLifecycleEmails(env);
+  assert.equal(sent.length, before, "nothing is sent twice");
+
+  await sendLifecycleEmails({ ...env, SEOFIXKIT_LAUNCH_EMAIL: "true" });
+  assert.deepEqual(to(/is live/), ["early@acme.dev"]);
+  assert.match(sent.at(-1).text, /Stop these emails: https:\/\/seofixkit\.com\/email\/unsubscribe\//);
+});

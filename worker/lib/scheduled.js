@@ -1,4 +1,5 @@
 import { sendFirstAuditNudges } from "./activation-emails.js";
+import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { withD1Retry } from "./d1-retry.js";
 import { cleanupExpiredRows } from "./db.js";
 import {
@@ -30,6 +31,7 @@ function scheduledTasks(env) {
   ];
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],
+    ["sendLifecycleEmails", sendLifecycleEmails],
     ["sendDailyOpsDigest", sendDailyOpsDigest],
     ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
   );
