@@ -15,7 +15,7 @@ const AREAS = [
   ],
   [
     "Search snippets",
-    /\b(title|meta description|social|og:|share image|touch icon|snippets?|favicon|meta keywords)\b/i
+    /\b(title|meta description|social|og:|share image|touch icon|snippets?|favicon|meta keywords|hard to read|spelling)\b/i
   ],
   [
     "Page structure",
