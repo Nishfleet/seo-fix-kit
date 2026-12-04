@@ -34,6 +34,9 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
 - [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
 - [${origin}/support](https://seofixkit.com/support): Support and contact page.
+- [${origin}/agencies](https://seofixkit.com/agencies): Agency Workspace: white-label client reports, client sites, team seats and the lead-capture audit widget.
+- [${origin}/security](https://seofixkit.com/security): Security: sign-in, encrypted tokens, site verification, retention, deletion and vulnerability reporting.
+- [${origin}/press](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
 - [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
 - [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
 - [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
@@ -539,6 +542,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
           <h2>${escapeHtml(plan.name)}</h2>
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
+          ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
@@ -667,6 +671,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
       .plan-price strong { color: var(--ink); font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
       .plan-price span { color: var(--ink-muted); font-size: 14px; }
       .plan-summary { margin: 0; min-height: 104px; }
+      .plan-annual { color: var(--ink-soft); font-size: 14px; margin: 0; }
       .plan-early { color: var(--ink-soft); font-size: 14px; line-height: 1.5; margin: 0; }
       .plan-early-badge { background: var(--accent); border-radius: 999px; color: var(--accent-ink); display: inline-block; font-size: 13px; font-weight: 700; margin: 0 6px 4px 0; padding: 3px 10px; }
       .plan-early s { color: var(--ink-muted); }

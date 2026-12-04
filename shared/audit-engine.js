@@ -56,6 +56,7 @@ import { coverageFindings, merchantListingGaps, organizationSameAs } from "./cov
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { sitemapFindings } from "./sitemap-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -250,7 +251,8 @@ export function createAuditEngine({
     });
 
     const crawlInventory = await inventoryPending;
-    const sitemapUrls = (crawlInventory.urls || []).map((item) => item.url);
+    const inventoryUrls = crawlInventory.urls || [];
+    const sitemapUrls = inventoryUrls.map((item) => item.url);
     const siteProbesPending = skipSiteProbes
       ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
@@ -355,6 +357,15 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...coverageFindings({ pages }),
       ...hygieneFindings({ pages }),
+      ...sitemapFindings({
+        pages,
+        inventory: crawlInventory,
+        inventoryUrls,
+        robots,
+        rules: robotsRules(robots),
+        notFoundProbe,
+        slashProbe: siteProbes.slashProbe
+      }),
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") }),
       ...webRiskFindings(options.webRisk)
     ];
@@ -740,7 +751,19 @@ export function createAuditEngine({
     const hostname = new URL(startUrl).hostname;
     const home = pages[0];
     const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
-    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, wikidata] =
+    const slashPage = pages.find((page) => {
+      try {
+        const url = new URL(page.finalUrl || page.url);
+        return (
+          page.status >= 200 && page.status < 300 && url.pathname.length > 1 && !url.search && page.isHtml !== false
+        );
+      } catch {
+        return false;
+      }
+    });
+    const slashSource = slashPage ? slashPage.finalUrl || slashPage.url : "";
+    const slashVariant = slashSource ? (slashSource.endsWith("/") ? slashSource.slice(0, -1) : `${slashSource}/`) : "";
+    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, slashResult, wikidata] =
       await Promise.all([
         Promise.all(uncrawled.map((url) => fetchText(url))),
         variantResultsPending,
@@ -750,6 +773,7 @@ export function createAuditEngine({
           ? null
           : lookupEmailDns(fetchImpl, hostname),
         declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+        slashVariant ? fetchText(slashVariant) : null,
         allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
       ]);
     const securityProbes = Object.fromEntries(
@@ -783,7 +807,16 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata };
+    const slashProbe = slashResult
+      ? {
+          url: slashSource,
+          variant: slashVariant,
+          status: slashResult.status,
+          redirected: slashResult.url !== slashVariant,
+          canonical: factsFor(slashResult, slashVariant).canonical || ""
+        }
+      : null;
+    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata, slashProbe };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -2200,6 +2233,18 @@ function buildFindings({
         "Change each link to the URL it ends up at."
       );
 
+    const temporaryRedirects = redirectedInternalLinks.filter((check) =>
+      (check.redirectChain || []).some((step) => [302, 307].includes(Number(step.status)))
+    );
+    if (temporaryRedirects.length)
+      issue(
+        "notice",
+        "Internal links go through temporary redirects",
+        "A 302 or 307 tells search engines the move is temporary, so they may keep the old URL in results and hold back its link value from the new one.",
+        formatResourceEvidence(temporaryRedirects),
+        "If the move is permanent, change the redirect to a 301 or 308, and link straight to the final URL."
+      );
+
     if (brokenImages.length)
       issue(
         "warning",
@@ -3614,7 +3659,12 @@ function buildPageSummaries(pages, findings, startUrl) {
       indexable: page.indexability ? page.indexability.indexable : null,
       indexabilityReasons: page.indexability?.reasons.map((reason) => reason.label) || [],
       linkScore: page.linkScore ?? null,
-      inlinks: page.inlinks ?? null
+      inlinks: page.inlinks ?? null,
+      description: facts.description || "",
+      images: [
+        ...new Set((facts.images || []).map((image) => image.src).filter((src) => /^https?:/.test(src || "")))
+      ].slice(0, 5),
+      videos: (facts.videoEmbeds || []).filter((src) => /youtube(-nocookie)?\.com\/embed\//.test(src)).slice(0, 3)
     };
   });
 }
@@ -3890,6 +3940,9 @@ export const ROOT_PUBLIC_PATHS = [
   "/terms",
   "/dpa",
   "/about",
+  "/agencies",
+  "/security",
+  "/press",
   "/docs",
   "/changelog",
   "/vs/ahrefs-webmaster-tools",
@@ -3899,44 +3952,47 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-04T20:12:06Z",
-  "/demo": "2026-12-04T20:12:06Z",
-  "/check": "2026-12-04T20:12:06Z",
-  "/methodology": "2026-12-04T20:12:06Z",
-  "/pricing": "2026-12-04T20:12:06Z",
-  "/small-business-seo-audit": "2026-12-04T20:12:06Z",
-  "/rendered-vs-static-seo-audit": "2026-12-04T20:12:06Z",
-  "/ai-answer-readiness": "2026-12-04T20:12:06Z",
-  "/shopify-seo-audit": "2026-12-04T20:12:06Z",
-  "/wordpress-seo-audit": "2026-12-04T20:12:06Z",
-  "/webflow-seo-audit": "2026-12-04T20:12:06Z",
-  "/privacy": "2026-12-04T20:12:06Z",
-  "/proof": "2026-12-04T20:12:06Z",
-  "/support": "2026-12-04T20:12:06Z",
-  "/terms": "2026-12-04T20:12:06Z",
-  "/dpa": "2026-12-04T20:12:06Z",
-  "/about": "2026-12-04T20:12:06Z",
-  "/docs": "2026-12-04T20:12:06Z",
-  "/changelog": "2026-12-04T20:12:06Z",
-  "/vs/ahrefs-webmaster-tools": "2026-12-04T20:12:06Z",
-  "/vs/semrush-site-audit": "2026-12-04T20:12:06Z",
-  "/vs/screaming-frog": "2026-12-04T20:12:06Z",
-  "/tools": "2026-12-04T20:12:06Z",
-  "/tools/meta-tags": "2026-12-04T20:12:06Z",
-  "/tools/serp-preview": "2026-12-04T20:12:06Z",
-  "/tools/open-graph": "2026-12-04T20:12:06Z",
-  "/tools/schema": "2026-12-04T20:12:06Z",
-  "/tools/robots-txt": "2026-12-04T20:12:06Z",
-  "/tools/robots-txt-tester": "2026-12-04T20:12:06Z",
-  "/tools/llms-txt": "2026-12-04T20:12:06Z",
-  "/tools/hreflang": "2026-12-04T20:12:06Z",
-  "/tools/redirects": "2026-12-04T20:12:06Z",
-  "/tools/sitemap-generator": "2026-12-04T20:12:06Z",
-  "/tools/utm-builder": "2026-12-04T20:12:06Z",
-  "/tools/word-counter": "2026-12-04T20:12:06Z",
-  "/tools/keyword-density": "2026-12-04T20:12:06Z",
-  "/tools/disavow": "2026-12-04T20:12:06Z",
-  "/tools/seo-checklist": "2026-12-04T20:12:06Z"
+  "/": "2026-12-04T20:18:08Z",
+  "/demo": "2026-12-04T20:18:08Z",
+  "/check": "2026-12-04T20:18:08Z",
+  "/methodology": "2026-12-04T20:18:08Z",
+  "/pricing": "2026-12-04T20:18:08Z",
+  "/small-business-seo-audit": "2026-12-04T20:18:08Z",
+  "/rendered-vs-static-seo-audit": "2026-12-04T20:18:08Z",
+  "/ai-answer-readiness": "2026-12-04T20:18:08Z",
+  "/shopify-seo-audit": "2026-12-04T20:18:08Z",
+  "/wordpress-seo-audit": "2026-12-04T20:18:08Z",
+  "/webflow-seo-audit": "2026-12-04T20:18:08Z",
+  "/privacy": "2026-12-04T20:18:08Z",
+  "/proof": "2026-12-04T20:18:08Z",
+  "/support": "2026-12-04T20:18:08Z",
+  "/terms": "2026-12-04T20:18:08Z",
+  "/dpa": "2026-12-04T20:18:08Z",
+  "/about": "2026-12-04T20:18:08Z",
+  "/agencies": "2026-12-04T20:18:08Z",
+  "/security": "2026-12-04T20:18:08Z",
+  "/press": "2026-12-04T20:18:08Z",
+  "/docs": "2026-12-04T20:18:08Z",
+  "/changelog": "2026-12-04T20:18:08Z",
+  "/vs/ahrefs-webmaster-tools": "2026-12-04T20:18:08Z",
+  "/vs/semrush-site-audit": "2026-12-04T20:18:08Z",
+  "/vs/screaming-frog": "2026-12-04T20:18:08Z",
+  "/tools": "2026-12-04T20:18:08Z",
+  "/tools/meta-tags": "2026-12-04T20:18:08Z",
+  "/tools/serp-preview": "2026-12-04T20:18:08Z",
+  "/tools/open-graph": "2026-12-04T20:18:08Z",
+  "/tools/schema": "2026-12-04T20:18:08Z",
+  "/tools/robots-txt": "2026-12-04T20:18:08Z",
+  "/tools/robots-txt-tester": "2026-12-04T20:18:08Z",
+  "/tools/llms-txt": "2026-12-04T20:18:08Z",
+  "/tools/hreflang": "2026-12-04T20:18:08Z",
+  "/tools/redirects": "2026-12-04T20:18:08Z",
+  "/tools/sitemap-generator": "2026-12-04T20:18:08Z",
+  "/tools/utm-builder": "2026-12-04T20:18:08Z",
+  "/tools/word-counter": "2026-12-04T20:18:08Z",
+  "/tools/keyword-density": "2026-12-04T20:18:08Z",
+  "/tools/disavow": "2026-12-04T20:18:08Z",
+  "/tools/seo-checklist": "2026-12-04T20:18:08Z"
 };
 
 export function rootSitemap(origin) {

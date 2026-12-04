@@ -1,3 +1,4 @@
+import { dodoAgencyAnnualProductId, dodoMonitoringAnnualProductId } from "../../shared/dodo.js";
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 
 const MAX_SOURCES = 8;
@@ -90,11 +91,18 @@ const monthlyPrice = (offerKey) => {
 export async function subscriptionSummary(env, sinceIso) {
   const [active, ended] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT offer_key, COUNT(*) AS n FROM offer_entitlements
+      `SELECT offer_key, COUNT(*) AS n,
+              SUM(CASE WHEN product_id IN (?, ?) THEN 1 ELSE 0 END) AS yearly
+         FROM offer_entitlements
        WHERE status = 'active' AND revoked_at IS NULL AND provider IN ('dodo', 'shopify') AND offer_key IN (?, ?)
        GROUP BY offer_key`
     )
-      .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE)
+      .bind(
+        dodoMonitoringAnnualProductId(env) || "-",
+        dodoAgencyAnnualProductId(env) || "-",
+        OFFER_KEYS.MONITORING,
+        OFFER_KEYS.AGENCY_WORKSPACE
+      )
       .all(),
     env.WAITLIST_DB.prepare(
       `SELECT COUNT(*) AS n FROM offer_entitlement_events
@@ -103,13 +111,18 @@ export async function subscriptionSummary(env, sinceIso) {
       .bind(sinceIso)
       .first()
   ]);
-  const count = (key) => Number((active.results || []).find((row) => row.offer_key === key)?.n || 0);
-  const pro = count(OFFER_KEYS.MONITORING);
-  const agency = count(OFFER_KEYS.AGENCY_WORKSPACE);
+  const row = (key) => (active.results || []).find((entry) => entry.offer_key === key) || {};
+  const pro = Number(row(OFFER_KEYS.MONITORING).n || 0);
+  const agency = Number(row(OFFER_KEYS.AGENCY_WORKSPACE).n || 0);
+  const proYearly = Number(row(OFFER_KEYS.MONITORING).yearly || 0);
+  const agencyYearly = Number(row(OFFER_KEYS.AGENCY_WORKSPACE).yearly || 0);
   return {
     pro,
     agency,
-    mrrUsd: pro * monthlyPrice(OFFER_KEYS.MONITORING) + agency * monthlyPrice(OFFER_KEYS.AGENCY_WORKSPACE),
+    yearly: proYearly + agencyYearly,
+    mrrUsd:
+      (pro - proYearly) * monthlyPrice(OFFER_KEYS.MONITORING) +
+      (agency - agencyYearly) * monthlyPrice(OFFER_KEYS.AGENCY_WORKSPACE),
     endedLast7Days: Number(ended?.n || 0)
   };
 }

@@ -66,7 +66,8 @@ export const SITE_FOOTER = [
       { href: "/webflow-seo-audit", label: "Webflow SEO audit" },
       { href: "/vs/ahrefs-webmaster-tools", label: "vs Ahrefs Webmaster Tools" },
       { href: "/vs/semrush-site-audit", label: "vs Semrush Site Audit" },
-      { href: "/vs/screaming-frog", label: "vs Screaming Frog" }
+      { href: "/vs/screaming-frog", label: "vs Screaming Frog" },
+      { href: "/agencies", label: "For agencies" }
     ]
   },
   {
@@ -88,6 +89,8 @@ export const SITE_FOOTER = [
       { href: "/changelog", label: "Changelog" },
       { href: "/support", label: "Support" },
       { href: "/status", label: "Status" },
+      { href: "/security", label: "Security" },
+      { href: "/press", label: "Press kit" },
       { href: "/terms", label: "Terms" },
       { href: "/privacy", label: "Privacy" },
       { href: "/dpa", label: "DPA" },
