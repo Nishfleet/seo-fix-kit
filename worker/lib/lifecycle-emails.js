@@ -163,6 +163,60 @@ function buildCancelled({ appOrigin, offerKey }) {
   return { subject, ...body, preheader: "Your reports stay. One quick question.", tag: "plan-cancelled" };
 }
 
+function buildProUpsell({ appOrigin, host, unsubscribeUrl }) {
+  const subject = host ? `Keep ${host} fixed` : "Keep your site fixed";
+  const body = render({
+    eyebrow: "What's next",
+    headline: subject,
+    paragraphs: [
+      "Your Fix Pack is delivered. Sites drift after a fix: a theme update, a new plugin or a redesign can bring problems back.",
+      "Pro reruns your sites every week, unlocks every report with its fix files, and emails you what got fixed and what's new."
+    ],
+    bullets: [
+      ["Weekly checks", "on your verified sites, with the changes since last week."],
+      ["Every report unlocked", "with the fix for each problem."],
+      ["AI answers tracked", "so you see whether ChatGPT, Claude, Perplexity and Gemini cite you."]
+    ],
+    cta: { href: `${appOrigin}/pricing`, label: "See Pro" },
+    why: "You get this once, after your first Fix Pack was delivered.",
+    unsubscribeUrl
+  });
+  return { subject, ...body, preheader: "Weekly checks so fixes stay fixed.", tag: "pro-upsell" };
+}
+
+function buildWinBack({ appOrigin, unsubscribeUrl }) {
+  const subject = "A month on: has anything changed on your site?";
+  const body = render({
+    eyebrow: "Checking in",
+    headline: subject,
+    paragraphs: [
+      "It's been about a month since your plan ended. Your reports are still in your account.",
+      "Sites drift, so a free audit now shows whether anything has broken since. If you left because something was missing or wrong, reply and tell me. It goes straight to me."
+    ],
+    cta: { href: `${appOrigin}/beta#new-audit`, label: "Run a free audit" },
+    why: "You get this once, a month after your plan ended.",
+    unsubscribeUrl
+  });
+  return { subject, ...body, preheader: "Your reports are still here.", tag: "win-back" };
+}
+
+function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl }) {
+  const name = PLAN_NAMES[offerKey] || "your plan";
+  const subject = "Your site hasn't been checked in three weeks";
+  const body = render({
+    eyebrow: "Quick check",
+    headline: subject,
+    paragraphs: [
+      `You're on ${name}, but no audit has run in the last three weeks, so new problems could be going unnoticed.`,
+      "Turn on weekly checks once and we'll rerun your sites every week and email you only what changed."
+    ],
+    cta: { href: `${appOrigin}/beta#new-audit`, label: "Run an audit and turn on weekly checks" },
+    why: "You get this at most once a month while your plan is unused.",
+    unsubscribeUrl
+  });
+  return { subject, ...body, preheader: "One click turns on weekly checks.", tag: "inactive-nudge" };
+}
+
 async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
   if (!isNudgeableEmail(ownerEmail)) return false;
   const claim = await env.WAITLIST_DB.prepare(
@@ -267,6 +321,51 @@ async function dueSubscriptionEndings(env, now) {
     .filter((row) => row.kind);
 }
 
+const ACTIVE_PLAN_SQL = (alias) =>
+  `EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = ${alias}.owner_email
+     AND e.offer_key IN ('${OFFER_KEYS.MONITORING}', '${OFFER_KEYS.AGENCY_WORKSPACE}')
+     AND e.status = 'active' AND e.revoked_at IS NULL)`;
+
+async function dueProUpsells(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    "SELECT f.owner_email, MAX(f.target_host) AS target_host FROM fix_requests f " +
+      "WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND f.refunded_at IS NULL " +
+      `AND NOT ${ACTIVE_PLAN_SQL("f")} GROUP BY f.owner_email LIMIT 25`
+  )
+    .bind(new Date(now.getTime() - 3 * 24 * HOUR).toISOString())
+    .all();
+  return results;
+}
+
+async function dueWinBacks(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT DISTINCT x.owner_email FROM offer_entitlement_events x
+     WHERE x.event = 'subscription_inactive' AND x.from_status = 'active'
+       AND x.created_at <= ? AND x.created_at >= ? AND NOT ${ACTIVE_PLAN_SQL("x")}
+     LIMIT 25`
+  )
+    .bind(
+      new Date(now.getTime() - 30 * 24 * HOUR).toISOString(),
+      new Date(now.getTime() - 33 * 24 * HOUR).toISOString()
+    )
+    .all();
+  return results;
+}
+
+async function dueInactiveNudges(env, now) {
+  const quiet = new Date(now.getTime() - 21 * 24 * HOUR).toISOString();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT e.owner_email, MIN(e.offer_key) AS offer_key FROM offer_entitlements e
+     WHERE e.offer_key IN (?, ?) AND e.status = 'active' AND e.revoked_at IS NULL AND e.created_at <= ?
+       AND NOT EXISTS (SELECT 1 FROM audit_reports r WHERE r.owner_email = e.owner_email AND r.created_at >= ?)
+       AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE j.owner_email = e.owner_email AND j.created_at >= ?)
+     GROUP BY e.owner_email LIMIT 25`
+  )
+    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, quiet, quiet, quiet)
+    .all();
+  return results;
+}
+
 async function dueLaunchAnnouncements(env, now) {
   if (String(env.SEOFIXKIT_LAUNCH_EMAIL || "").toLowerCase() !== "true") return [];
   const launch = String(env.SEOFIXKIT_LAUNCH_DATE || "");
@@ -318,6 +417,24 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
             : buildCancelled({ appOrigin, offerKey: row.offer_key })
       })),
     async () =>
+      (await dueProUpsells(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: "pro-upsell",
+        build: (unsubscribeUrl) => buildProUpsell({ appOrigin, host: row.target_host, unsubscribeUrl })
+      })),
+    async () =>
+      (await dueWinBacks(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: "win-back",
+        build: (unsubscribeUrl) => buildWinBack({ appOrigin, unsubscribeUrl })
+      })),
+    async () =>
+      (await dueInactiveNudges(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `inactive-nudge:${now.toISOString().slice(0, 7)}`,
+        build: (unsubscribeUrl) => buildInactiveNudge({ appOrigin, offerKey: row.offer_key, unsubscribeUrl })
+      })),
+    async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "launch-announcement",
@@ -339,6 +456,9 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
 
 export {
   buildCancelled,
+  buildInactiveNudge,
+  buildProUpsell,
+  buildWinBack,
   buildCheckoutReminder,
   buildLaunchAnnouncement,
   buildPaymentFailed,
