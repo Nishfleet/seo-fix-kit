@@ -246,7 +246,7 @@ test("a store installed from Shopify pays through Shopify Billing, and a cancell
 
   const fixPack = await (await post("/api/beta/fix-request", { reportId: "acme-report-shop" })).json();
   assert.equal(fixPack.mode, "checkout", JSON.stringify(fixPack));
-  assert.match(fixPack.checkoutUrl, new RegExp(`^https://${SHOP}/admin/charges/1/confirm$`));
+  assert.equal(fixPack.checkoutUrl, `https://${SHOP}/admin/charges/1/confirm`);
   const [purchaseId, purchase] = [...charges][0];
   assert.deepEqual(purchase.price, { amount: "99.00", currencyCode: "USD" });
   assert.equal(purchase.test, true);
