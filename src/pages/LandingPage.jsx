@@ -63,13 +63,20 @@ const FAQ = [
   },
   {
     q: "Do you check AI search?",
-    a: "We check what AI crawlers can read: whether your content is in the raw HTML, whether your schema and headings are clear, and whether your pages answer real questions. Pro and Agency Workspace also track whether ChatGPT, Claude, Perplexity and Gemini cite you."
+    a: "We check what AI crawlers can read: whether your content is in the raw HTML, whether your schema and headings are clear, and whether your pages answer real questions."
   },
   {
     q: "What doesn’t SEO Fix Kit do?",
     a: "It never changes your site or publishes content for you. It doesn’t guarantee rankings, traffic, indexing, AI citations or revenue. It shows what is broken and confirms when it is fixed."
   }
 ];
+
+const AI_TRACKING_LINE = " Pro and Agency Workspace also track whether ChatGPT, Claude, Perplexity or Gemini cite you.";
+
+function withLiveExtras(item, extras = []) {
+  if (item.q !== "Do you check AI search?" || !extras.some((extra) => extra.key === "aiVisibility")) return item;
+  return { ...item, a: item.a + AI_TRACKING_LINE };
+}
 
 export function WaitlistPage() {
   const plans = useQuery({ queryKey: queryKeys.publicPlans, queryFn: fetchPublicPlans, staleTime: 300_000 });
@@ -278,7 +285,7 @@ export function WaitlistPage() {
             <h2 id="faq-title">Common questions</h2>
           </header>
           <div className="landing-faq reveal">
-            {FAQ.map((item) => (
+            {FAQ.map((item) => withLiveExtras(item, plans.data?.extras)).map((item) => (
               <details key={item.q}>
                 <summary>{item.q}</summary>
                 <p>{item.a}</p>

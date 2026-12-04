@@ -7,7 +7,13 @@ import {
   dodoMonitoringProductId
 } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
+import { KEYWORD_VOLUME_CAPS } from "../../shared/keyword-volume.js";
+import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
+import { configuredEngines } from "./ai-answer-engines.js";
+import { githubAppConfigured } from "./github-app.js";
+import { keywordVolumeProviders } from "./keyword-volumes.js";
 import { teaserReportsOn } from "./plan-access.js";
+import { rankTrackingOn } from "./rank-tracking.js";
 
 const PRODUCT_CACHE_SECONDS = 3600;
 const ZERO_DECIMAL_CURRENCIES = new Set("BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" "));
@@ -76,6 +82,43 @@ export function fixPackScheduledPrice(launchDate, now) {
   return { amountMinor: dollars * 100, currency: "USD", price: `$${dollars}`, cadence: "One-time" };
 }
 
+const perAudit = (caps) => ({
+  fix_pack: `${caps.fix_pack} keywords`,
+  proof_monitoring: `${caps.proof_monitoring} keywords`,
+  agency_workspace: `${caps.agency_workspace} keywords`
+});
+
+const KEYED_FEATURES = [
+  {
+    key: "aiVisibility",
+    on: (env) => configuredEngines(env).length > 0,
+    label: "AI answer tracking: whether ChatGPT, Claude, Perplexity or Gemini cite you",
+    values: { proof_monitoring: "3 sites", agency_workspace: "25 sites" }
+  },
+  {
+    key: "keywordVolumes",
+    on: (env) => keywordVolumeProviders(env).length > 0,
+    label: "Monthly search volume for the keywords you rank for, per audit",
+    values: perAudit(KEYWORD_VOLUME_CAPS)
+  },
+  {
+    key: "rankTracking",
+    on: rankTrackingOn,
+    label: "Google rank tracking and keyword difficulty, per audit",
+    values: perAudit(RANK_TRACKING_CAPS)
+  },
+  {
+    key: "githubPullRequests",
+    on: githubAppConfigured,
+    label: "Fixes opened as a GitHub pull request",
+    values: { fix_pack: "This report", proof_monitoring: "Every report", agency_workspace: "Every report" }
+  }
+];
+
+export function keyedPlanFeatures(env = {}) {
+  return KEYED_FEATURES.filter((feature) => feature.on(env)).map(({ key, label, values }) => ({ key, label, values }));
+}
+
 export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) {
   const teaser = teaserReportsOn(env);
   const free = {
@@ -110,7 +153,7 @@ export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) 
       earlyBird: offer && listed?.currency === "USD" && listed.amountMinor === EARLY_BIRD.price * 100 ? offer : null
     };
   });
-  return { teaser, plans: [free, ...paid] };
+  return { teaser, plans: [free, ...paid], extras: keyedPlanFeatures(env) };
 }
 
 // eslint-disable-next-line no-restricted-globals -- fixed vendor host (the Dodo API), as fetchDodoJson in billing.js
