@@ -1,4 +1,4 @@
-import { salesBySource } from "../lib/attribution.js";
+import { salesBySource, subscriptionSummary } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
@@ -692,7 +692,8 @@ async function buildOpsSnapshot(env, options = {}) {
     failedJobs24h,
     overdueSchedules,
     sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept },
-    sources: await salesBySource(env, weekAgo)
+    sources: await salesBySource(env, weekAgo),
+    subscriptions: await subscriptionSummary(env, weekAgo)
   };
 }
 

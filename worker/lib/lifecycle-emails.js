@@ -131,6 +131,38 @@ function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsu
   return { subject, ...body, preheader: "Check your site free in about a minute.", tag: "launch-announcement" };
 }
 
+function buildPaymentFailed({ appOrigin, offerKey }) {
+  const name = PLAN_NAMES[offerKey] || "plan";
+  const subject = `Your ${name} payment didn't go through`;
+  const body = render({
+    eyebrow: "Action needed",
+    headline: subject,
+    paragraphs: [
+      `The latest payment for your ${name} subscription failed, so the plan is paused. Your reports and settings are safe.`,
+      "Update your card under Billing and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "Update payment details" },
+    why: "You get this because a subscription payment failed. Reply if you need help."
+  });
+  return { subject, ...body, preheader: "Your reports are safe. Update your card to carry on.", tag: "payment-failed" };
+}
+
+function buildCancelled({ appOrigin, offerKey }) {
+  const name = PLAN_NAMES[offerKey] || "plan";
+  const subject = `Your ${name} plan is cancelled`;
+  const body = render({
+    eyebrow: "Cancelled",
+    headline: "Sorry to see you go.",
+    paragraphs: [
+      `Your ${name} plan is cancelled and you won't be charged again. Your reports stay in your account, and the free check keeps working.`,
+      "One question, if you have ten seconds: what made you cancel? Just hit reply. Every answer reaches me and decides what gets fixed next."
+    ],
+    cta: { href: `${appOrigin}/beta`, label: "Open my reports" },
+    why: "You get this once because your subscription ended."
+  });
+  return { subject, ...body, preheader: "Your reports stay. One quick question.", tag: "plan-cancelled" };
+}
+
 async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
   if (!isNudgeableEmail(ownerEmail)) return false;
   const claim = await env.WAITLIST_DB.prepare(
@@ -205,6 +237,36 @@ async function dueWelcomes(env, now) {
   return results;
 }
 
+function parseDetail(text) {
+  try {
+    return JSON.parse(text || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+async function dueSubscriptionEndings(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, detail_json FROM offer_entitlement_events
+     WHERE event = 'subscription_inactive' AND from_status = 'active' AND offer_key IN (?, ?) AND created_at >= ?
+     ORDER BY created_at LIMIT 25`
+  )
+    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
+    .all();
+  return results
+    .map((row) => {
+      const detail = parseDetail(row.detail_json);
+      const eventType = String(detail.eventType || detail.shopifyStatus || "").toLowerCase();
+      const kind = /on_hold|failed|frozen/.test(eventType)
+        ? "payment-failed"
+        : /cancel|expired|declined/.test(eventType)
+          ? "cancelled"
+          : "";
+      return { ...row, kind };
+    })
+    .filter((row) => row.kind);
+}
+
 async function dueLaunchAnnouncements(env, now) {
   if (String(env.SEOFIXKIT_LAUNCH_EMAIL || "").toLowerCase() !== "true") return [];
   const launch = String(env.SEOFIXKIT_LAUNCH_DATE || "");
@@ -246,6 +308,16 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         build: () => buildWelcome({ appOrigin, offerKey: row.offer_key })
       })),
     async () =>
+      (await dueSubscriptionEndings(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `${row.kind}:${row.id}`,
+        marketing: false,
+        build: () =>
+          row.kind === "payment-failed"
+            ? buildPaymentFailed({ appOrigin, offerKey: row.offer_key })
+            : buildCancelled({ appOrigin, offerKey: row.offer_key })
+      })),
+    async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "launch-announcement",
@@ -265,4 +337,11 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
   return sent;
 }
 
-export { buildCheckoutReminder, buildLaunchAnnouncement, buildWelcome, sendLifecycleEmails };
+export {
+  buildCancelled,
+  buildCheckoutReminder,
+  buildLaunchAnnouncement,
+  buildPaymentFailed,
+  buildWelcome,
+  sendLifecycleEmails
+};
