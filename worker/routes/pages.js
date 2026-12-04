@@ -17,22 +17,26 @@ const socialImageMeta = () => `
 
 const llmsText = (origin) => `# SEO Fix Kit
 
-SEO Fix Kit is a private-beta, self-serve SEO audit and paid Fix Pack workflow.
+SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a real browser, shows the evidence for each problem, and ships the fixes as ready-to-ship files or, where the owner connects them, as a GitHub pull request or a previewed WordPress, Shopify or Webflow change that can be undone. A rerun confirms what got fixed.
+
+How buying works: the audit is free and shows a site's score and how many problems it found by area and severity. A one-time Fix Pack unlocks one report with every problem, its evidence and fix files. Pro (monthly) unlocks every report you run, plus weekly re-audits, AI visibility tracking, keyword and rank data. Agency Workspace (monthly) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
 
 ## Pages
-- [${origin}/](https://seofixkit.com/): Landing page with proof-backed SEO repair pitch and free one-page check entry.
+- [${origin}/](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
 - [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
 - [${origin}/demo](https://seofixkit.com/demo): Public sample report showing rendered-vs-static false-positive guards and repair briefs.
 - [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No ranking or citation guarantees.
-- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans when they are on sale. Dodo checkout is the price source of truth.
-- [${origin}/proof](https://seofixkit.com/proof): Before/after repair proof receipt from a completed beta repair. Published with consent.
+- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace monthly plans. Dodo checkout is the price source of truth.
+- [${origin}/proof](https://seofixkit.com/proof): Case study: a before/after repair proof receipt, published with consent.
 - [${origin}/small-business-seo-audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
 - [${origin}/rendered-vs-static-seo-audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
 - [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
 - [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
 - [${origin}/support](https://seofixkit.com/support): Support and contact page.
-- [${origin}/privacy](https://seofixkit.com/privacy): Privacy note for access requests, private beta audits, payments, and fulfillment.
-- [${origin}/terms](https://seofixkit.com/terms): Terms of service.
+- [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
+- [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
+- [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
+- [${origin}/status](https://seofixkit.com/status): Live service status.
 
 ## Free tools
 No account. Each tool runs in the browser and sends nothing to SEO Fix Kit.
@@ -63,9 +67,8 @@ Live product claims:
 - Reports include SEO/GEO readiness checks for crawlable answer content, entity clarity, useful schema, internal context, and optional llms.txt boundaries.
 - Dodo is the source of truth for visible Fix Pack pricing and checkout.
 - Paid Fix Pack fulfillment includes a downloadable fix-files bundle (fix checklist, tracker CSV, per-page code, sitemap.xml, robots.txt changes, llms.txt, broken-link list, AI prompt), owner-approved repair proposals, status, delivery notes, and one rerun after fixes.
-- Pro checkout is config-gated behind the Dodo subscription product and webhook entitlement sync; access activates from subscription webhooks, not redirects.
+- Plan access activates from Dodo (or Shopify Billing) webhooks, not redirects.
 - Repair Sprint checkout is config-gated behind the Dodo one-time product and opens only from approved executable proposal queues.
-- Agency Workspace features run under beta limits; paid Agency Workspace checkout is not live yet.
 
 Hosted-only differentiators vs free installable SEO agent skills:
 - Free installable SEO agent skills are useful for quick, single-page checks and remain a good complement; SEO Fix Kit's hosted surfaces add the parts that need infrastructure and persistence.
@@ -77,7 +80,7 @@ Hosted-only differentiators vs free installable SEO agent skills:
 
 Agent-readable acquisition and action surfaces:
 - Public context for agents: ${origin}/llms.txt, ${origin}/.well-known/skill.md, ${origin}/demo, ${origin}/methodology, ${origin}/pricing, ${origin}/proof, ${origin}/support, and ${origin}/terms.
-- Owner setup starts inside the private beta workspace; anonymous one-page checks are live at ${origin}/check, while full multi-page audits and unauthenticated repair actions are not live.
+- Anyone can check one page at ${origin}/check without an account. Signing in with an email link unlocks multi-page site audits on sites you verify.
 - Self-serve API setup is owner-scoped at ${origin}/api/developer, with API keys from ${origin}/api/developer/tokens and lifecycle webhooks from ${origin}/api/developer/webhooks.
 - Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET /v1/projects, POST /v1/large-crawls, and GET /v1/large-crawls/{large_crawl_id}.
 - Webhook events agents can subscribe to today: audit.completed, audit.failed, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, and repair_action.regressed.
@@ -89,13 +92,11 @@ Current product boundary:
 - Does not sell or claim completed 50,000-page rendered validation; large crawls are early-access staged plans until every batch has page-level proof and merge readiness is clear.
 - 100,000+ enterprise rendered crawls and browser-container fleet autoscaling are not live yet.
 - Does not provide full-site rank, index, or orphan discovery beyond rendered crawl proof and sitemap inventory samples.
-- Does not run its own backlink index: backlinks come from imported rows or the customer's own Bing Webmaster Tools account.
+- Backlinks come from Common Crawl's public monthly web graph for paid accounts' sites and competitors, plus imported rows and the customer's own Bing Webmaster Tools account. It is not an Ahrefs-scale live index.
 - Keyword volumes come from Bing keyword data and the customer's own Search Console; no third-party traffic estimates or continuous rank tracking.
 - AI Answer Readiness in reports is site-proof only. Pro and Agency Workspace add AI visibility tracking: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini.
 - Does not auto-publish growth content or promise rankings/traffic from growth briefs. Fixes reach a site only when the owner opens a GitHub pull request or applies a previewed CMS change (WordPress, Shopify, Webflow) with undo.
-- Does not claim paid Pro is active unless Dodo subscription checkout and webhook entitlement sync are configured.
 - Does not claim Repair Sprint checkout is active unless the Dodo one-time product is configured and the report has approved executable proposals.
-- Does not sell live recurring repair agent or agency workspace subscriptions until entitlement billing is wired.
 - Does not claim llms.txt is required for Google Search or Google generative search surfaces.
 - Does not scrape private Google Business Profile data or discover every citation automatically.
 - Connects to WordPress, Shopify or Webflow only through the owner's own approved connection, and never logs into WooCommerce, Magento or other admin settings.
@@ -553,12 +554,12 @@ function pricingHtml(origin, pricing = publicPlans()) {
     title: "Pricing",
     description: teaser
       ? "A free SEO audit shows your score and how many problems it found. Unlock one report with a Fix Pack, or every report with a plan."
-      : "Free page checks and free site audits during the beta. The Fix Pack is offered only when a report finds real problems.",
+      : "Free page checks and free site audits. The Fix Pack is offered only when a report finds real problems.",
     eyebrow: "Pricing",
     heading: teaser ? "See what’s wrong for free. Pay to see how to fix it." : `Audits are free. ${fixPackLine}`.trim(),
     lead: teaser
       ? "The free audit loads up to 1,000 pages in a real browser and shows your score and how many problems it found, by severity and area. Unlock a report to see every problem, the evidence and the fix."
-      : "Check a page or audit up to 1,000 pages free during the beta. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
+      : "Check a page or audit up to 1,000 pages free. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>
@@ -582,15 +583,15 @@ function pricingHtml(origin, pricing = publicPlans()) {
         q: "When do I pay?",
         a: teaser
           ? "Only when you want the details. The audit is free and shows your score and how many problems it found. To see each problem and its fix, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
-          : "Only if you buy a Fix Pack or a plan. Page checks and site audits are free during the beta. For a Fix Pack or a plan, the final price including any local tax is shown at checkout before you pay."
+          : "Only if you buy a Fix Pack or a plan. Page checks and site audits are free. For a Fix Pack or a plan, the final price including any local tax is shown at checkout before you pay."
       },
       {
         q: "Who processes payment?",
         a: "Dodo Payments handles checkout as merchant of record: cards, local taxes and receipts. We never see or store your card details."
       },
       {
-        q: "What if the Fix Pack can’t start?",
-        a: "If you have paid and the repair pass can’t start, we refund you in full. The support page has the refund policy."
+        q: "Can I cancel or get a refund?",
+        a: "Yes. Pro and Agency Workspace renew monthly and you can cancel any time under Billing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
       },
       {
         q: "Do you guarantee rankings or traffic?",
@@ -598,7 +599,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
       },
       {
         q: "Will you change my site?",
-        a: "No. You approve each fix and your developer ships it. Then we rerun the audit to confirm."
+        a: "Only when you say so. You approve each fix before anything changes on your site, and a CMS change can be undone. Then we rerun the audit to confirm."
       },
       {
         q: "How is this different from GEO Auditor’s $29 Agent Fix Mode?",
@@ -930,7 +931,7 @@ function shopifySeoAuditHtml(origin) {
         <ul class="check-list">
           <li><strong>${s.completed} public Shopify stores</strong> (of ${s.attempted} attempted; 3 were excluded before counting — 1 audit failed to complete, 2 changed domain mid-audit so one of the three pages could not be audited).</li>
           <li><strong>${s.pagesPerStore} pages per store</strong> (${s.pagesAudited} pages in total): the home page, one product page and one collection page. Product and collection URLs came from each store’s public products.json or its sitemap.</li>
-          <li><strong>Every page was rendered in Chromium</strong> and audited with engine v${s.engineVersion} — the same engine that powers the free one-page check and the beta site audits. Nothing was logged into; only public pages were read.</li>
+          <li><strong>Every page was rendered in Chromium</strong> and audited with engine v${s.engineVersion} — the same engine that powers the free one-page check and the site audits. Nothing was logged into; only public pages were read.</li>
           <li><strong>Counts, not names.</strong> No store is named as an example of a problem, and no store’s results are published individually.</li>
         </ul>
       </section>
@@ -1030,7 +1031,7 @@ const aboutHtml = (origin) =>
       <section class="band">
         <h2>The company</h2>
         <ul class="check-list">
-          <li>SEO Fix Kit is in beta. Page checks, site audits of up to 1,000 pages and the Fix Pack are live today.</li>
+          <li>SEO Fix Kit launched in December 2026. Page checks, site audits of up to 1,000 pages, the Fix Pack, and the Pro and Agency Workspace plans are live.</li>
           <li>It runs on Cloudflare: pages are rendered with Cloudflare’s browser service and reports are stored in Cloudflare’s data centres.</li>
           <li>Payments are handled by Dodo Payments as merchant of record. We never see your card details.</li>
           <li>Full site audits run only on sites whose owners have verified them. The free page check stores nothing.</li>
@@ -1362,14 +1363,23 @@ const privacyHtml = (origin) =>
     title: "Privacy",
     path: "/privacy",
     description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.",
-    body: `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment for a Fix Pack, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
+    body: `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
       <ul>
         <li>We store your email address, signup source, UTM fields, landing path, referrer, browser user agent, country code when Cloudflare provides it, signup timestamps, and short-lived access-link records.</li>
-        <li>Private audits store the website URL, rendered-page audit findings, screenshots or extracted page facts when available, report owner, beta session reference, target host, and report expiry timestamp.</li>
+        <li>Private audits store the website URL, rendered-page audit findings, screenshots or extracted page facts when available, report owner, session reference, target host, and report expiry timestamp.</li>
         <li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfillment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>
         <li>Audit widgets and score badges: when you check a site through an audit widget on someone else's website, we store the email and site address you enter, the score and problem count, and pass them to that widget's owner, who decides how to contact you. Public score badges and score pages show only a site's score, problem count and trend, never the problems themselves. Widget leads are deleted after 12 months.</li>
-        <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (beta login, admin login, and report-unlock state), and the beta dashboard may keep your access email and dashboard state in sessionStorage on your device. No advertising, analytics, or cross-site tracking cookies are set.</li>
-        <li>Processors: Cloudflare (hosting, database, email delivery, browser rendering; data may be processed anywhere on Cloudflare's network), Dodo Payments (checkout and payment webhooks). When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
+        <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. No advertising, analytics, or cross-site tracking cookies are set.</li>
+        <li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
+        <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to OpenAI, Anthropic, Google (Gemini) and Perplexity through their APIs, and stores the answers they return. We send no email addresses or Google user data to them. Their API terms say they do not train models on API traffic.</li>
+        <li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, and Common Crawl's public web graph for backlinks. Keyword volumes come from our own Google Ads and Microsoft Advertising accounts; we send them keywords only.</li>
+        <li>Accounts you connect: Google Search Console and Google Analytics (read-only), Bing Webmaster Tools, GitHub, Shopify, WordPress and Webflow. We keep each access token encrypted (AES-GCM), use it only for the site you connected, and delete it when you disconnect or delete your account. Disconnecting Google also revokes our access at Google.</li>
+      </ul>
+      <h2>Google user data</h2>
+      <p>When you connect Google, we ask for read-only access to Search Console (<code>webmasters.readonly</code>) and Google Analytics (<code>analytics.readonly</code>), plus your email address to match the connection to your account. We use that data only to show your clicks, queries, indexing status, pages and organic traffic inside your own reports, rank the problems we find by the traffic they affect, and track changes over time. We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models or send it to AI providers.</p>
+      <p>SEO Fix Kit's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is kept with your reports and your keyword history so you can see change over time, and all of it is deleted when you delete your account. You can revoke access any time from your account or at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
+      <h2>Retention, deletion and access</h2>
+      <ul>
         <li>Retention: reports expire after 30 days, except reports tied to a paid Fix Pack, which stay available while we operate the service. To show your progress over time, we keep each report’s page address, score, problem count and date for 12 months. Admin logs, payment records, and notification logs are kept for operating, support, abuse prevention, and payment reconciliation. Rate-limit counters expire automatically.</li>
         <li>We do not sell your personal data and do not send unrelated promotions.</li>
         <li>Deletion: delete your account yourself under Billing in your account (sign in with an email link first, even if you only joined the waitlist). It takes effect right away and removes your reports and stored report files, sites, checks, alerts, API keys, team, widget and badge data, settings, sign-in records and waitlist signup, and your email from other accounts' teams and repair boards. We keep only the payment records accounting and tax rules require (amounts, dates, payment, refund and dispute IDs), with your email, site and notes removed; Dodo Payments keeps its own records as merchant of record. If a Fix Pack is paid but not delivered, or a refund, dispute or subscription is still open, deletion waits until it settles. Deletion requests sent to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> run through the same process once we confirm the address is yours.</li>
@@ -1389,44 +1399,96 @@ const supportHtml = (origin) =>
       <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with any question or problem, including an email you expected that never arrived. You can also reply to any SEO Fix Kit email; we use that thread to confirm the account is yours.</p>
 
       <h2>What to include</h2>
-      <p>Include your account email, the site, the report link or ID, your checkout email if it is different, and the repair-queue item you are asking about. For a rerun question, say what changed on the site and when it shipped. For billing, include the Dodo receipt email, the payment date, and whether the Fix Pack repair pass has started.</p>
+      <p>Include your account email, the site, the report link or ID, your checkout email if it is different, and the repair-queue item you are asking about. For a rerun question, say what changed on the site and when it shipped. For billing, include the receipt email, the payment date, and the plan.</p>
 
-      <h2>Fix Pack support</h2>
+      <h2>Plans, cancellation and refunds</h2>
       <ul>
-        <li>The Fix Pack covers one repair pass on one report, plus one rerun after the fixes ship.</li>
+        <li>The Fix Pack covers one repair pass on one report, plus reruns that confirm what got fixed.</li>
+        <li>Pro and Agency Workspace renew monthly until you cancel. Cancel any time under Billing in your account; you are not charged again.</li>
+        <li>Refunds: a full Fix Pack refund on request within 14 days of payment if the repair pass has not started, and a full refund of your first Pro or Agency Workspace payment on request within 14 days. The full terms are on the <a href="${origin}/terms">terms page</a>.</li>
         <li>No ranking, traffic, or revenue promise is made.</li>
-        <li>If payment succeeds but the repair pass can’t start, you get a full refund.</li>
-        <li>Refunds: a full refund on request within 14 days of payment if the repair pass has not started. After work starts, requests are reviewed against the Dodo payment record, the report and the delivery status.</li>
-        <li>Security or abuse reports should include the affected URL, account email, and timestamp.</li>
       </ul>
 
       <h2>Delivery expectations</h2>
-      <p>The Fix Pack is deliberately narrow. We review the saved report, confirm which problems have evidence, prepare repair proposals, and keep delivery notes on the report. Some fixes come as written instructions, some as draft actions you approve, and some may be marked unsupported when we can’t do them safely yet. We do not log in to your CMS, publish changes, merge code, or call provider admin APIs from the browser.</p>
+      <p>The Fix Pack is deliberately narrow. We review the saved report, confirm which problems have evidence, prepare repair proposals, and keep delivery notes on the report. Some fixes come as ready-to-ship files, some as draft actions you approve, and some may be marked unsupported when we can’t do them safely yet. Nothing changes on your site unless you approve it: a CMS fix runs only after you preview it in your connected WordPress, Shopify or Webflow site, and every one can be undone; a GitHub fix arrives as a pull request that you review and merge yourself. We never merge code for you or keep your passwords.</p>
 
       <h2>Security and abuse</h2>
       <p>Include the affected page or route, your account email if relevant, the time, your browser, and steps to reproduce. Do not send secrets, private keys, passwords, payment card numbers, or production credentials by email. If a report shows data from a site or account you do not own, stop using it and email support right away so we can lock the report.</p>
 
       <h2>Ownership and deletion</h2>
       <p>SEO Fix Kit is for sites you own or are authorized to audit. We may pause audits, delete reports or revoke access when ownership is unclear, the target looks abusive, or a crawl could overload someone else’s site. To delete your account and its data, use Delete account under Billing in your account. To get a copy of your data, email us from your account address or reply to an SEO Fix Kit email so we can confirm it is you.</p>
-      <p>Last updated: December 1, 2026.</p>
+      <p>Last updated: December 4, 2026.</p>
     `
   });
+
+const dpaHtml = (origin) =>
+  policyPageHtml({
+    origin,
+    title: "Data processing agreement",
+    path: "/dpa",
+    description:
+      "The data processing agreement for agencies and businesses that use SEO Fix Kit on their clients' sites: roles, subprocessors, security, breaches and deletion.",
+    body: `
+      <p>This agreement applies when you (the "customer") use SEO Fix Kit to process personal data on behalf of your own clients or users, for example their Search Console data, team members' emails or audit-widget leads. It forms part of the <a href="${origin}/terms">terms</a>. It needs no signature; email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> if your procurement needs a countersigned copy.</p>
+
+      <h2>Roles and scope</h2>
+      <ul>
+        <li>You are the controller. SEO Fix Kit is your processor and processes personal data only to provide the service, on your documented instructions, which are these terms and the settings you choose.</li>
+        <li>Data subjects: your team members, your clients' staff whose data appears in connected accounts, and people who submit the audit widget on your site.</li>
+        <li>Data types: email addresses, names you enter, site URLs and page content, Search Console and Google Analytics metrics, widget submissions, and access logs.</li>
+        <li>Duration: while your account is active, then until deletion as described below.</li>
+      </ul>
+
+      <h2>Our commitments</h2>
+      <ul>
+        <li>Confidentiality: only people who need access to run or support the service can reach your data, and they are bound to keep it confidential.</li>
+        <li>Security: all traffic uses TLS; connected-account tokens are encrypted with AES-GCM; access to admin tools needs a separate login; reports are private to your account unless you share them; the database is backed up daily.</li>
+        <li>Personal data breaches: we tell you without undue delay, and within 72 hours of becoming aware, with what we know and what we are doing about it.</li>
+        <li>Assistance: we help you answer data subject requests (access, correction, deletion) and with data protection impact assessments, as far as the service allows.</li>
+        <li>Audits: we answer reasonable written security questionnaires once a year, or after a breach.</li>
+        <li>Deletion: when you delete your account, we delete your personal data right away, except the payment records the law requires us to keep. Backup copies are used only to recover the service after a failure; if one is ever restored, deleted accounts are deleted again.</li>
+      </ul>
+
+      <h2>Subprocessors</h2>
+      <p>You authorise these subprocessors. We tell you by email at least 30 days before adding a new one, and you may object or cancel with a pro-rated refund.</p>
+      <ul>
+        <li>Cloudflare, Inc.: hosting, database, storage, email delivery and browser rendering.</li>
+        <li>Dodo Payments: checkout and billing as merchant of record (Shopify for stores that install from the Shopify App Store).</li>
+        <li>OpenAI, Anthropic, Google (Gemini) and Perplexity: answering the AI visibility questions you track. They receive questions and brand names, never personal data.</li>
+      </ul>
+      <p>Transfers outside your country rely on the Standard Contractual Clauses each subprocessor offers. SEO Fix Kit is operated from India.</p>
+      <p>Last updated: December 4, 2026.</p>
+    `
+  });
+
+const securityTxt = (origin, now = new Date()) => {
+  const expires = new Date(now.getTime() + 180 * 86_400_000);
+  expires.setUTCHours(0, 0, 0, 0);
+  return `Contact: mailto:support@seofixkit.com
+Expires: ${expires.toISOString().replace(".000Z", "Z")}
+Preferred-Languages: en
+Policy: ${origin}/support
+Canonical: ${origin}/.well-known/security.txt
+`;
+};
 
 const termsHtml = (origin) =>
   policyPageHtml({
     origin,
     title: "Terms",
     path: "/terms",
-    description: "The terms for using SEO Fix Kit: audits, the Fix Pack, payments, refunds and liability.",
+    description:
+      "The terms for using SEO Fix Kit: audits, the Fix Pack, Pro and Agency Workspace plans, renewals, cancellation, refunds and liability.",
     body: `
-      <p>These terms govern your use of SEO Fix Kit at seofixkit.com ("the service", "we", "us"). By requesting access, running an audit, or purchasing a Fix Pack you agree to them. Contact: <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
+      <p>These terms govern your use of SEO Fix Kit at seofixkit.com ("the service", "we", "us"). By creating an account, running an audit, or buying a Fix Pack or a plan you agree to them. Contact: <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
 
       <h2>The service</h2>
       <ul>
-        <li>SEO Fix Kit provides SEO audits and a paid Fix Pack: one repair pass on the confirmed problems in one report, plus one rerun after the fixes.</li>
+        <li>SEO Fix Kit provides SEO audits, a one-time Fix Pack (one repair pass on the confirmed problems in one report, plus reruns that confirm the fixes), and monthly plans: Pro, which unlocks every report you run, and Agency Workspace, which adds client branding, the audit widget and more client sites. The <a href="${origin}/pricing">pricing page</a> lists what each includes.</li>
+        <li>Fixes reach your site only when you approve them: a previewed CMS change you can undo, or a GitHub pull request you merge yourself.</li>
         <li>Reports are diagnostic. They reflect what the crawl and browser render could observe at scan time and may miss issues outside that scope.</li>
         <li>No ranking, indexing, traffic, revenue, or search-engine outcome is promised or implied, before or after repairs.</li>
-        <li>The service is in active development; features may change, and beta access may be adjusted or revoked for abuse.</li>
+        <li>We improve the service continuously. If we remove a feature a paid plan includes, we tell you first and you may cancel with a pro-rated refund.</li>
       </ul>
 
       <h2>Acceptable use</h2>
@@ -1442,6 +1504,23 @@ const termsHtml = (origin) =>
         <li>If your Fix Pack repair pass has not started, you may request a full refund within 14 days of payment by emailing <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</li>
         <li>After repair work has started or been delivered, refund requests are reviewed against the payment record, the report proof, and the fulfillment state, and may be granted in full, in part, or declined.</li>
         <li>If payment succeeds but the repair queue cannot start, you are entitled to a full refund.</li>
+        <li>If you install from the Shopify App Store, Shopify bills you under its own terms and these refund rules apply to what Shopify lets us refund.</li>
+      </ul>
+
+      <h2>Pro and Agency Workspace plans</h2>
+      <ul>
+        <li>Plans are billed monthly in advance and renew automatically on the same day each month until you cancel.</li>
+        <li>Cancel any time under Billing in your account, or by emailing support. Cancelling stops all future charges. Payments already made for a started month are not refunded, except as below or where the law requires.</li>
+        <li>You may request a full refund of your first plan payment within 14 days of paying.</li>
+        <li>We refund in full any charge made after you cancelled, and any duplicate charge.</li>
+        <li>If a renewal price goes up, we email you at least 30 days before the higher price applies, so you can cancel first.</li>
+        <li>When a plan ends, reports you ran on it stay in your account until they expire; features that need the plan lock again.</li>
+      </ul>
+
+      <h2>Your data and connected accounts</h2>
+      <ul>
+        <li>You own your reports and the data you import. The <a href="${origin}/privacy">privacy page</a> says what we collect and who processes it, and the <a href="${origin}/dpa">data processing agreement</a> applies when you use the service for clients.</li>
+        <li>Connected accounts (Google, Bing, GitHub, Shopify, WordPress, Webflow) are used only for the site you connect, and you can disconnect them at any time.</li>
       </ul>
 
       <h2>Liability</h2>
@@ -1457,7 +1536,7 @@ const termsHtml = (origin) =>
         <li>These terms are governed by the laws of India, without regard to conflict-of-law rules.</li>
         <li>Questions about these terms or your account: <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</li>
       </ul>
-      <p>Last updated: June 12, 2026.</p>
+      <p>Last updated: December 4, 2026.</p>
     `
   });
 
@@ -1570,6 +1649,8 @@ export {
   pricingHtml,
   policyPageHtml,
   privacyHtml,
+  dpaHtml,
+  securityTxt,
   proofCaseHtml,
   proofCaseMarkdown,
   publicAssetHead,

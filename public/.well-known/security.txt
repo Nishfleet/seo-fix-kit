@@ -1,5 +1,0 @@
-Contact: mailto:support@seofixkit.com
-Policy: https://seofixkit.com/support
-Preferred-Languages: en
-Canonical: https://seofixkit.com/.well-known/security.txt
-Expires: 2026-12-31T23:59:59Z
