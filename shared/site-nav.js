@@ -61,7 +61,8 @@ export const SITE_FOOTER = [
       { href: "/small-business-seo-audit", label: "Small business SEO audit" },
       { href: "/rendered-vs-static-seo-audit", label: "JavaScript SEO audit" },
       { href: "/ai-answer-readiness", label: "AI answer readiness" },
-      { href: "/shopify-seo-audit", label: "Shopify SEO audit" }
+      { href: "/shopify-seo-audit", label: "Shopify SEO audit" },
+      { href: "/agencies", label: "For agencies" }
     ]
   },
   {
@@ -81,6 +82,8 @@ export const SITE_FOOTER = [
       { href: "/methodology", label: "How it works" },
       { href: "/support", label: "Support" },
       { href: "/status", label: "Status" },
+      { href: "/security", label: "Security" },
+      { href: "/press", label: "Press kit" },
       { href: "/terms", label: "Terms" },
       { href: "/privacy", label: "Privacy" },
       { href: "/dpa", label: "DPA" },
