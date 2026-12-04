@@ -1,0 +1,187 @@
+import { comparableHost } from "../../shared/fix-apply/ops.js";
+import {
+  SHOPIFY_SCOPES,
+  normalizeShopDomain,
+  shopifyOAuthHmacMessage,
+  shopifyShopInfo
+} from "../../shared/fix-apply/shopify.js";
+import { checkHandoffHref } from "../../shared/public-check/check-handoff.js";
+import { recordAccessEvent } from "../lib/access-events.js";
+import { createBetaSession } from "../lib/auth.js";
+import {
+  exchangeShopifyCode,
+  providerAvailability,
+  saveConnection,
+  shopifyTokenCredentials,
+  vendorRequest
+} from "../lib/fix-connections.js";
+import { cookieValue, secureHeaders } from "../lib/http.js";
+import { hmacSha256Hex, signState, timingSafeEqualText, verifyState } from "../lib/secret-box.js";
+import { escapeHtml } from "../../shared/html.js";
+import { normalizeEmail } from "../lib/text.js";
+
+const STATE_COOKIE = "sfk_shopify_install";
+const CALLBACK_PATH = "/api/shopify/callback";
+const MAX_LAUNCH_AGE_SECONDS = 24 * 60 * 60;
+const APP_SOURCE = "shopify-app";
+
+const clearState = `${STATE_COOKIE}=; Path=${CALLBACK_PATH}; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+
+function page(title, body, { status = 200, cookies = [], refresh = "" } = {}) {
+  const headers = secureHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  headers.set("referrer-policy", "no-referrer");
+  for (const cookie of cookies) headers.append("set-cookie", cookie);
+  const meta = refresh ? `<meta http-equiv="refresh" content="0; url=${escapeHtml(refresh)}">` : "";
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${meta}<title>${escapeHtml(title)} · SEO Fix Kit</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:48px 16px;color:#0b0f0d;background:#fff}main{max-width:560px;margin:0 auto}a{color:#0f7a56}</style></head><body><main><h1>${escapeHtml(title)}</h1>${body}</main></body></html>`,
+    { status, headers }
+  );
+}
+
+const failure = (message, status = 400) =>
+  page(
+    "Shopify install didn't finish",
+    `<p>${escapeHtml(message)}</p><p>Open SEO Fix Kit again from your Shopify admin to retry.</p>`,
+    {
+      status,
+      cookies: [clearState]
+    }
+  );
+
+async function validShopifyQuery(env, url) {
+  const shop = normalizeShopDomain(url.searchParams.get("shop") || "");
+  const hmac = url.searchParams.get("hmac") || "";
+  if (!shop || !hmac) return "";
+  const expected = await hmacSha256Hex(env.SHOPIFY_API_SECRET, shopifyOAuthHmacMessage(url.search));
+  return timingSafeEqualText(expected, hmac) ? shop : "";
+}
+
+export async function launchShopifyApp(request, env) {
+  const url = new URL(request.url);
+  if (!url.searchParams.get("shop")) return Response.redirect(`${url.origin}/shopify-seo-audit`, 302);
+  if (!providerAvailability(env).shopify) return failure("The Shopify app is not set up on this server yet.", 503);
+  const shop = await validShopifyQuery(env, url);
+  if (!shop) return failure("This link did not come from Shopify.");
+  const timestamp = Number(url.searchParams.get("timestamp") || 0);
+  if (!timestamp || Math.abs(Date.now() / 1000 - timestamp) > MAX_LAUNCH_AGE_SECONDS) {
+    return failure("This link from Shopify has expired.");
+  }
+  const nonce = crypto.randomUUID();
+  const state = await signState(env, { p: APP_SOURCE, shop, n: nonce });
+  const authorize = new URL(`https://${shop}/admin/oauth/authorize`);
+  authorize.searchParams.set("client_id", env.SHOPIFY_API_KEY);
+  authorize.searchParams.set("scope", SHOPIFY_SCOPES.join(","));
+  authorize.searchParams.set("redirect_uri", `${url.origin}${CALLBACK_PATH}`);
+  authorize.searchParams.set("state", state);
+  const headers = secureHeaders({ location: authorize.href, "cache-control": "no-store" });
+  headers.set("referrer-policy", "no-referrer");
+  headers.append(
+    "set-cookie",
+    `${STATE_COOKIE}=${nonce}; Path=${CALLBACK_PATH}; Max-Age=900; HttpOnly; Secure; SameSite=Lax`
+  );
+  return new Response(null, { status: 302, headers });
+}
+
+async function accountStatus(env, ownerEmail, shop) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT EXISTS (SELECT 1 FROM waitlist_leads WHERE email = ?1 AND source = ?2 AND utm_content = ?3) AS ours,
+      EXISTS (SELECT 1 FROM waitlist_leads WHERE email = ?1) OR EXISTS (SELECT 1 FROM beta_sessions WHERE owner_email =
+      ?1) OR EXISTS (SELECT 1 FROM audit_jobs WHERE owner_email = ?1) OR EXISTS (SELECT 1 FROM fix_requests WHERE
+      owner_email = ?1) OR EXISTS (SELECT 1 FROM offer_entitlements WHERE owner_email = ?1) AS used`
+  )
+    .bind(ownerEmail, APP_SOURCE, shop)
+    .first();
+  if (row?.ours) return "this-shop";
+  return row?.used ? "existing" : "new";
+}
+
+async function previousInstallOwner(env, shop) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT email FROM waitlist_leads WHERE source = ? AND utm_content = ? ORDER BY updated_at DESC LIMIT 1`
+  )
+    .bind(APP_SOURCE, shop)
+    .first();
+  return row?.email || "";
+}
+
+async function recordInstall(env, ownerEmail, shop, now) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO waitlist_leads (email, source, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
+      landing_path, submit_ms, referrer, user_agent, country, created_at, updated_at) VALUES (?, ?, 'shopify', 'app',
+      '', '', ?, '/shopify', 0, '', '', '', ?, ?) ON CONFLICT(email) DO UPDATE SET updated_at = excluded.updated_at`
+  )
+    .bind(ownerEmail, APP_SOURCE, shop, now, now)
+    .run();
+}
+
+export async function finishShopifyInstall(request, env) {
+  const url = new URL(request.url);
+  if (!providerAvailability(env).shopify) return failure("The Shopify app is not set up on this server yet.", 503);
+  const state = await verifyState(env, url.searchParams.get("state") || "");
+  if (!state || state.p !== APP_SOURCE) return failure("This install link expired.");
+  if (!timingSafeEqualText(cookieValue(request, STATE_COOKIE), state.n || "")) {
+    return failure("Finish installing in the same browser you started in.", 403);
+  }
+  const shop = await validShopifyQuery(env, url);
+  if (!shop || shop !== state.shop) return failure("Shopify's reply failed its signature check.");
+
+  let credentials;
+  let info;
+  let scope;
+  try {
+    const token = await exchangeShopifyCode(env, shop, url.searchParams.get("code") || "");
+    scope = String(token.scope || "");
+    credentials = shopifyTokenCredentials(token);
+    info = await shopifyShopInfo(vendorRequest, { meta: { shop }, credentials });
+  } catch {
+    return failure("Shopify accepted the install, but the store could not be read.", 502);
+  }
+
+  const now = new Date().toISOString();
+  const ownerEmail = normalizeEmail((await previousInstallOwner(env, shop)) || info.email);
+  if (!ownerEmail) return failure("Your store has no owner email address, so we can't open an account for it.");
+  const siteHost = comparableHost(info.primaryHost || shop);
+  const granted = scope.split(",");
+  await saveConnection(env, {
+    ownerEmail,
+    provider: "shopify",
+    siteHost,
+    accountLabel: info.name || shop,
+    meta: {
+      shop,
+      installedFromShopify: true,
+      missingScopes: SHOPIFY_SCOPES.filter(
+        (need) => !granted.includes(need) && !granted.includes(need.replace("read_", "write_"))
+      )
+    },
+    credentials
+  });
+
+  const auditHref = checkHandoffHref(`https://${siteHost}/`);
+  const account = await accountStatus(env, ownerEmail, shop);
+  if (account === "existing") {
+    const signIn = `/beta?email=${encodeURIComponent(ownerEmail)}&url=${encodeURIComponent(`https://${siteHost}/`)}`;
+    return page(
+      `${info.name || shop} is connected`,
+      `<p>${escapeHtml(ownerEmail)} already has an SEO Fix Kit account, so sign in to it with an email link. Your store's audit starts as soon as you do.</p><p><a href="${escapeHtml(signIn)}">Sign in to SEO Fix Kit</a></p>`,
+      { cookies: [clearState] }
+    );
+  }
+
+  if (account === "new") await recordInstall(env, ownerEmail, shop, now);
+  const session = await createBetaSession(request, env, { ownerEmail, inviteId: null, accessMode: "self-serve" });
+  await recordAccessEvent(env, {
+    step: "session_created",
+    funnelKey: "",
+    ownerEmail,
+    source: APP_SOURCE,
+    landingPath: "/shopify",
+    request,
+    metadata: { shop, expiresAt: session.expiresAt }
+  });
+  return page(
+    "Opening your store's audit",
+    `<p>Your store is connected. <a href="${escapeHtml(auditHref)}">Open your audit</a> if it doesn't open on its own.</p>`,
+    { cookies: [clearState, session.cookie], refresh: auditHref }
+  );
+}

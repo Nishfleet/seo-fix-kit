@@ -101,12 +101,77 @@ export function publicConnection(row = {}) {
   };
 }
 
-export async function loadConnection(env, ownerEmail, connectionId) {
+const SHOPIFY_REFRESH_EARLY_MS = 5 * 60_000;
+
+export function shopifyTokenCredentials(token, now = Date.now()) {
+  const credentials = { accessToken: String(token.access_token || "") };
+  if (token.refresh_token) {
+    credentials.refreshToken = String(token.refresh_token);
+    credentials.expiresAt = now + Number(token.expires_in || 0) * 1000;
+  }
+  return credentials;
+}
+
+async function shopifyTokenRequest(env, shop, fields) {
+  const response = await vendorRequest(`https://${shop}/admin/oauth/access_token`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ client_id: env.SHOPIFY_API_KEY, client_secret: env.SHOPIFY_API_SECRET, ...fields })
+  });
+  const token = await response.json().catch(() => null);
+  if (!response.ok || !token?.access_token) {
+    throw new Error(
+      response.status === 401
+        ? "Shopify no longer accepts this connection. Open the app from your Shopify admin, or connect again."
+        : `Shopify could not renew access (HTTP ${response.status}).`
+    );
+  }
+  return token;
+}
+
+export function exchangeShopifyCode(env, shop, code) {
+  return shopifyTokenRequest(env, shop, { code, expiring: 1 });
+}
+
+async function freshShopifyCredentials(env, row, credentials, now = Date.now()) {
+  const shop = parseJson(row.meta_json, {}).shop;
+  if (!shop) return credentials;
+  let token;
+  if (!credentials.refreshToken) {
+    token = await shopifyTokenRequest(env, shop, {
+      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+      subject_token: credentials.accessToken,
+      subject_token_type: "urn:shopify:params:oauth:token-type:offline-access-token",
+      requested_token_type: "urn:shopify:params:oauth:token-type:offline-access-token",
+      expiring: 1
+    });
+  } else if (Number(credentials.expiresAt || 0) - now < SHOPIFY_REFRESH_EARLY_MS) {
+    token = await shopifyTokenRequest(env, shop, {
+      grant_type: "refresh_token",
+      refresh_token: credentials.refreshToken
+    });
+  } else return credentials;
+  const next = shopifyTokenCredentials(token, now);
+  const sealed = await sealJson(env, next, aad(row));
+  const swapped = await env.WAITLIST_DB.prepare(
+    `UPDATE fix_connections SET credentials_sealed = ?, updated_at = ? WHERE id = ? AND credentials_sealed = ?`
+  )
+    .bind(sealed, new Date(now).toISOString(), row.id, row.credentials_sealed)
+    .run();
+  if (Number(swapped?.meta?.changes || 0) === 1) return next;
+  const latest = await env.WAITLIST_DB.prepare(`SELECT credentials_sealed FROM fix_connections WHERE id = ? LIMIT 1`)
+    .bind(row.id)
+    .first();
+  return latest ? openJson(env, latest.credentials_sealed, aad(row)) : next;
+}
+
+export async function loadConnection(env, ownerEmail, connectionId, now = Date.now()) {
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM fix_connections WHERE id = ? AND owner_email = ? LIMIT 1`)
     .bind(String(connectionId || ""), ownerEmail)
     .first();
   if (!row) return null;
-  const credentials = await openJson(env, row.credentials_sealed, aad(row));
+  const opened = await openJson(env, row.credentials_sealed, aad(row));
+  const credentials = row.provider === "shopify" ? await freshShopifyCredentials(env, row, opened, now) : opened;
   return {
     id: row.id,
     provider: row.provider,

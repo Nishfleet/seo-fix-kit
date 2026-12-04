@@ -23,6 +23,7 @@ import { withD1Retry } from "./lib/d1-retry.js";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
+import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
@@ -347,6 +348,8 @@ app.get("/api/fix-connections/shopify/callback", route(cmsFixes.finishShopifyCon
 app.post("/api/fix-connections/webflow/start", route(cmsFixes.startWebflowConnection));
 app.get("/api/fix-connections/webflow/callback", route(cmsFixes.finishWebflowConnection));
 app.post("/api/webhooks/shopify", route(cmsFixes.shopifyWebhook));
+app.get("/shopify", route(launchShopifyApp));
+app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
