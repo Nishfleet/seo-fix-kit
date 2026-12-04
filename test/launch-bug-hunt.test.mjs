@@ -867,3 +867,14 @@ test("a customer whose score rose gets one feedback ask, and a quote is only usa
   const approve = await call(db, `/admin/feedback/${token}/approve`, null, env, { method: "POST", headers: admin });
   assert.equal(approve.status, 200);
 });
+
+test("a noindexed sign-in page is guarded, not reported as a critical noindex", async () => {
+  const { isPrivateSignInPage } = await import("../shared/nav-rules.js");
+  const noindex = { reasons: [{ code: "noindex", label: "X-Robots-Tag header says noindex" }] };
+  const page = (url, title, indexability = noindex) => ({ url, rendered: { title }, indexability });
+  assert.equal(isPrivateSignInPage(page("https://acme.dev/beta/billing", "Sign in · Acme")), true);
+  assert.equal(isPrivateSignInPage(page("https://acme.dev/welcome", "Log in to Acme")), true);
+  assert.equal(isPrivateSignInPage(page("https://acme.dev/login", "Acme")), true);
+  assert.equal(isPrivateSignInPage(page("https://acme.dev/pricing", "Pricing - Acme")), false);
+  assert.equal(isPrivateSignInPage(page("https://acme.dev/login", "Sign in", { reasons: [] })), false);
+});

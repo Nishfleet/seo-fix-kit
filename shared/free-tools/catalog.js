@@ -200,7 +200,7 @@ export const FREE_TOOLS = [
     title: "Free schema markup generator (JSON-LD)",
     description:
       "Generate JSON-LD for organizations, local businesses, articles, products, FAQs, breadcrumbs, events and more, checked against Google’s required fields.",
-    lead: "Structured data tells search engines and AI assistants exactly what a page is about. Pick a type, fill in what’s true, and paste the block into the page.",
+    lead: "This schema markup generator writes JSON-LD structured data, which tells search engines and AI assistants exactly what a page is about. Pick a type, fill in what’s true, and paste the block into the page.",
     generate: schemaMarkup,
     fields: [
       select("schemaType", "Type", SCHEMA_TYPES, "LocalBusiness", { wide: true }),
