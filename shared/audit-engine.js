@@ -1637,7 +1637,10 @@ async function extractRenderedFacts(browser, url, options = {}) {
           )
         )
       };
-      const bodyText = text(document.body);
+      const bodyText =
+        typeof document.body?.innerText === "string"
+          ? document.body.innerText.trim().replace(/\s+/g, " ")
+          : text(document.body);
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
           .filter((node) => !node.closest("nav, header, footer, aside, [role=navigation]"))
@@ -4034,16 +4037,16 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-04T20:33:26Z",
   "/wordpress-seo-audit": "2026-12-04T20:33:26Z",
   "/webflow-seo-audit": "2026-12-04T20:33:26Z",
-  "/privacy": "2026-12-04T20:33:26Z",
+  "/privacy": "2026-12-04T20:37:46Z",
   "/proof": "2026-12-04T20:33:26Z",
   "/support": "2026-12-04T20:33:26Z",
-  "/terms": "2026-12-04T20:33:26Z",
+  "/terms": "2026-12-04T20:37:46Z",
   "/dpa": "2026-12-04T20:33:26Z",
   "/about": "2026-12-04T20:33:26Z",
   "/agencies": "2026-12-04T20:33:26Z",
-  "/security": "2026-12-04T20:33:26Z",
+  "/security": "2026-12-04T20:37:46Z",
   "/press": "2026-12-04T20:33:26Z",
-  "/docs": "2026-12-04T20:33:26Z",
+  "/docs": "2026-12-04T20:37:46Z",
   "/changelog": "2026-12-04T20:33:26Z",
   "/vs/ahrefs-webmaster-tools": "2026-12-04T20:33:26Z",
   "/vs/semrush-site-audit": "2026-12-04T20:33:26Z",
@@ -4070,10 +4073,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/seo-checklist": "2026-12-04T20:33:26Z"
 };
 
+export const ROOT_UNDATED_PATHS = ["/status"];
+
 export function rootSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(
     (path) => `<url><loc>${origin}${path}</loc><lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod></url>`
-  ).join("")}</urlset>`;
+  ).join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
 }
 
 export { escapeHtml };

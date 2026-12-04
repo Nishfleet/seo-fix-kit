@@ -77,7 +77,10 @@ export function writingSlips(text = "") {
     if (right) slips.push(`"${word}" (${right})`);
   }
   for (const match of String(text).matchAll(/\b([a-z]{2,})\s+\1\b/gi))
-    if (!/^(that|had|is|bye|no|so|very|ha|bla|blah|chop|knock|tut|bora|cha|aye)$/i.test(match[1]))
+    if (
+      !/\s[A-Z]/.test(match[0]) &&
+      !/^(that|had|is|bye|no|so|very|ha|bla|blah|chop|knock|tut|bora|cha|aye)$/i.test(match[1])
+    )
       slips.push(`"${match[0]}" (repeated word)`);
   for (const match of String(text).matchAll(AN_BEFORE))
     if (!A_EXCEPTIONS.test(match[1])) slips.push(`"${match[0]}" (an ${match[1]})`);

@@ -12,7 +12,7 @@ function securityHtml(origin) {
     description:
       "How SEO Fix Kit protects accounts, connected sites and report data: email-link sign-in, encrypted tokens, site verification, deletion and disclosure.",
     eyebrow: "Security",
-    heading: "How we look after your sites and data.",
+    heading: "Security: how we look after your sites and data.",
     lead: "SEO Fix Kit reads public pages, and only touches your site or your Google data when you connect it. Here is what we do to keep that safe, stated plainly.",
     body: `
       <section class="band">
