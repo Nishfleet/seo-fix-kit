@@ -54,6 +54,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The benchmark fixture tests audit pages in a real Chromium.
+      - run: npx playwright install chromium
       # Unit tests, production build, gzip budget of the built assets.
       - run: npm run check
 
