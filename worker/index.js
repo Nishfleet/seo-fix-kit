@@ -47,6 +47,7 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import {
   getBillingSummary,
+  finishShopifyCharge,
   getFixPackPricingPreview,
   getPublicPlanPricing,
   handleDodoWebhook,
@@ -350,6 +351,7 @@ app.get("/api/fix-connections/webflow/callback", route(cmsFixes.finishWebflowCon
 app.post("/api/webhooks/shopify", route(cmsFixes.shopifyWebhook));
 app.get("/shopify", route(launchShopifyApp));
 app.get("/api/shopify/callback", route(finishShopifyInstall));
+app.get("/api/shopify/billing/return", route(finishShopifyCharge));
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));

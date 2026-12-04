@@ -143,3 +143,161 @@ test("a store whose email already has an account must sign in by email link, not
   assert.match(await done.text(), /already has an SEO Fix Kit account/);
   assert.equal(db.rows("SELECT * FROM fix_connections").length, 1);
 });
+
+function billingWorld(t) {
+  const base = world(t);
+  const charges = new Map();
+  const shopifyHandler = base.shopify.handler;
+  base.env.DODO_SEOFIXKIT_ENVIRONMENT = "test";
+  base.env.DODO_SEOFIXKIT_API_KEY = "dodo-test-key";
+  base.env.DODO_SEOFIXKIT_PRODUCT_AGENCY_ID = "pdt_agency";
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    if (url.hostname === "test.dodopayments.com" && url.pathname === "/products/pdt_agency") {
+      return Response.json({
+        price: {
+          type: "recurring_price",
+          price: 24900,
+          currency: "USD",
+          payment_frequency_interval: "Month",
+          payment_frequency_count: 1
+        }
+      });
+    }
+    if (url.hostname === SHOP && url.pathname.endsWith("/graphql.json")) {
+      const { query, variables } = JSON.parse(init.body);
+      if (query.includes("partnerDevelopment"))
+        return Response.json({ data: { shop: { plan: { partnerDevelopment: true } } } });
+      for (const [key, type] of [
+        ["appPurchaseOneTimeCreate", "AppPurchaseOneTime"],
+        ["appSubscriptionCreate", "AppSubscription"]
+      ]) {
+        if (query.includes(key)) {
+          const id = `gid://shopify/${type}/${charges.size + 1}`;
+          const price = variables.price || variables.lineItems[0].plan.appRecurringPricingDetails.price;
+          charges.set(id, { ...variables, price, status: "PENDING" });
+          const node =
+            key === "appPurchaseOneTimeCreate" ? { appPurchaseOneTime: { id } } : { appSubscription: { id } };
+          return Response.json({
+            data: {
+              [key]: {
+                ...node,
+                confirmationUrl: `https://${SHOP}/admin/charges/${charges.size}/confirm`,
+                userErrors: []
+              }
+            }
+          });
+        }
+      }
+      if (query.includes("node(id:")) {
+        const charge = charges.get(variables.id);
+        return Response.json({
+          data: {
+            node: charge && {
+              id: variables.id,
+              name: charge.name,
+              status: charge.status,
+              test: charge.test,
+              price: { amount: charge.price.amount, currencyCode: charge.price.currencyCode },
+              currentPeriodEnd: "2027-01-03T00:00:00Z",
+              createdAt: "2026-12-04T00:00:00Z"
+            }
+          }
+        });
+      }
+    }
+    return shopifyHandler(input, init);
+  };
+  return { ...base, charges };
+}
+
+test("a store installed from Shopify pays through Shopify Billing, and a cancelled plan turns off", async (t) => {
+  const { db, env, install, charges, get } = billingWorld(t);
+  const installed = await install();
+  const session = installed.headers.get("set-cookie").match(/sfk_beta_session=[^;]+/)[0];
+  const report = JSON.parse(
+    await (await import("node:fs/promises")).readFile(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8")
+  );
+  const now = new Date().toISOString();
+  db.insert("audit_reports", {
+    id: "acme-report-shop",
+    url: report.url,
+    origin: report.origin,
+    score: report.score,
+    summary_json: "{}",
+    report_json: JSON.stringify(report),
+    created_at: now,
+    updated_at: now,
+    owner_email: "owner@acme.example",
+    owner_session_hash: "s",
+    target_host: "acme-widgets.example",
+    expires_at: new Date(Date.now() + 29 * 86_400_000).toISOString()
+  });
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      env,
+      ctx
+    );
+
+  const fixPack = await (await post("/api/beta/fix-request", { reportId: "acme-report-shop" })).json();
+  assert.equal(fixPack.mode, "checkout", JSON.stringify(fixPack));
+  assert.equal(fixPack.checkoutUrl, `https://${SHOP}/admin/charges/1/confirm`);
+  const [purchaseId, purchase] = [...charges][0];
+  assert.deepEqual(purchase.price, { amount: "99.00", currencyCode: "USD" });
+  assert.equal(purchase.test, true);
+
+  const returnPath = new URL(purchase.returnUrl);
+  const declined = await get(`${returnPath.pathname}${returnPath.search}`);
+  assert.match(await declined.text(), /checkout=cancelled/);
+  assert.equal(db.rows("SELECT paid_at FROM fix_requests")[0].paid_at, null);
+
+  charges.get(purchaseId).status = "ACTIVE";
+  const accepted = await get(`${returnPath.pathname}${returnPath.search}`);
+  assert.match(await accepted.text(), /\/beta\/reports\/acme-report-shop\?checkout=return/);
+  await get(`${returnPath.pathname}${returnPath.search}`);
+  const [paid] = db.rows("SELECT * FROM fix_requests");
+  assert.equal(paid.status, "paid");
+  assert.equal(paid.payment_id, purchaseId);
+  assert.equal(paid.payment_amount, 9900);
+  assert.equal(paid.is_test, 1);
+  assert.equal(db.rows("SELECT * FROM fix_request_payments").length, 1);
+
+  const agency = await (await post("/api/beta/agency-checkout", {})).json();
+  assert.equal(agency.mode, "checkout", JSON.stringify(agency));
+  const [subscriptionId, subscription] = [...charges][1];
+  assert.deepEqual(subscription.price, { amount: "249.00", currencyCode: "USD" });
+  charges.get(subscriptionId).status = "ACTIVE";
+  const planReturn = new URL(subscription.returnUrl);
+  await get(`${planReturn.pathname}${planReturn.search}`);
+  const [entitlement] = db.rows("SELECT * FROM offer_entitlements");
+  assert.equal(entitlement.status, "active");
+  assert.equal(entitlement.provider, "shopify");
+  assert.equal(entitlement.subscription_id, subscriptionId);
+
+  const portal = await (await post("/api/billing/portal", {})).json();
+  assert.equal(portal.url, "https://admin.shopify.com/store/acme/settings/billing/subscriptions");
+
+  const body = JSON.stringify({ app_subscription: { admin_graphql_api_id: subscriptionId, status: "CANCELLED" } });
+  const { createHmac } = await import("node:crypto");
+  const webhook = await app.fetch(
+    new Request(`${ORIGIN}/api/webhooks/shopify`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-shopify-topic": "app_subscriptions/update",
+        "x-shopify-shop-domain": SHOP,
+        "x-shopify-hmac-sha256": createHmac("sha256", SECRET).update(body).digest("base64")
+      },
+      body
+    }),
+    env,
+    ctx
+  );
+  assert.equal(webhook.status, 200);
+  assert.notEqual(db.rows("SELECT status FROM offer_entitlements")[0].status, "active");
+});

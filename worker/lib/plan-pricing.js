@@ -191,3 +191,16 @@ export async function loadPublicPlans(
   );
   return publicPlans(env, { now, products });
 }
+
+export async function listedPlanPrice(
+  env,
+  key,
+  { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}
+) {
+  const plan = PAID_PLANS.find((candidate) => candidate.key === key);
+  const productId = plan?.productId(env);
+  const product = productId ? await dodoProduct(env, productId, { fetchImpl, cache }) : null;
+  const fromDodo = dodoProductPrice(product);
+  if (fromDodo) return fromDodo;
+  return key === OFFER_KEYS.FIX_PACK ? fixPackScheduledPrice(env.SEOFIXKIT_LAUNCH_DATE, now) : null;
+}

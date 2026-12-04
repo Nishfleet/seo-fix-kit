@@ -45,6 +45,7 @@ import { hmacSha256Base64, hmacSha256Hex, signState, timingSafeEqualText, verify
 import { parseJson } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audits.js";
+import { endShopifyPlansForShop, shopifySubscriptionUpdated } from "./billing.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
 
 const PROVIDER_LABELS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
@@ -519,7 +520,11 @@ export async function shopifyWebhook(request, env) {
   }
   const topic = request.headers.get("x-shopify-topic") || "";
   const shop = normalizeShopDomain(request.headers.get("x-shopify-shop-domain") || "");
+  if (shop && topic === "app_subscriptions/update") {
+    await shopifySubscriptionUpdated(env, shop, parseJson(raw, {}));
+  }
   if (shop && (topic === "app/uninstalled" || topic === "shop/redact")) {
+    await endShopifyPlansForShop(env, shop);
     await env.WAITLIST_DB.prepare(
       `DELETE FROM fix_connections WHERE provider = 'shopify' AND json_extract(meta_json, '$.shop') = ?`
     )
