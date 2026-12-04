@@ -1,0 +1,57 @@
+export const SUPPORT_ANSWERS = [
+  {
+    question: "How much does it cost?",
+    keywords: ["price", "pricing", "cost", "pay", "plan", "plans", "fix pack", "pro", "agency", "cheap", "expensive"],
+    answer:
+      "The Fix Pack is a one-time payment for one repair pass on one report, plus reruns that prove what got fixed. Pro and Agency Workspace are monthly plans with scheduled audits and monitoring.",
+    link: "/pricing"
+  },
+  {
+    question: "Can I get a refund?",
+    keywords: ["refund", "money back", "cancel", "cancellation", "charge", "charged"],
+    answer:
+      "Yes. A full Fix Pack refund within 14 days if the repair pass has not started, and a full refund of your first monthly payment within 14 days. Cancel a plan any time under Billing.",
+    link: "/terms"
+  },
+  {
+    question: "Will it change my site?",
+    keywords: ["change", "edit", "break", "wordpress", "shopify", "webflow", "github", "safe", "undo", "access"],
+    answer:
+      "Only when you approve a fix. CMS changes are previewed first and can be undone, and GitHub fixes arrive as pull requests you merge yourself. We never keep your passwords.",
+    link: "/methodology"
+  },
+  {
+    question: "How long does an audit take?",
+    keywords: ["long", "time", "fast", "slow", "minutes", "wait", "stuck", "running"],
+    answer:
+      "A free check takes about a minute. A full audit renders up to your plan's page limit in a real browser and usually finishes in a few minutes; you get an email when it is done.",
+    link: "/check"
+  },
+  {
+    question: "What does the audit check?",
+    keywords: ["check", "checks", "audit", "seo", "ai", "chatgpt", "crawler", "speed", "security", "schema", "what"],
+    answer:
+      "Technical SEO, AI answer readiness and crawler access, speed, security headers, structured data, accessibility basics, sitemaps and more, on the page as a browser renders it.",
+    link: "/docs"
+  },
+  {
+    question: "Do you connect to Search Console?",
+    keywords: ["google", "search console", "gsc", "analytics", "ga4", "business profile", "merchant", "bing"],
+    answer:
+      "Paid plans can connect Google read-only. Audits then use your real queries, clicks and conversions, and can check your Business Profile and Merchant Center.",
+    link: "/docs"
+  },
+  {
+    question: "What happens to my data?",
+    keywords: ["data", "privacy", "gdpr", "delete", "account", "dpa", "security", "cookies"],
+    answer:
+      "Reports are private to your account unless you share them. Delete your account and its data any time under Billing. The privacy policy and DPA list every processor.",
+    link: "/privacy"
+  },
+  {
+    question: "Do you offer affiliate commissions?",
+    keywords: ["affiliate", "referral", "refer", "commission", "partner", "earn"],
+    answer: "Yes. Share your link and earn 30% of every Fix Pack bought by people you refer.",
+    link: "/affiliates"
+  }
+];

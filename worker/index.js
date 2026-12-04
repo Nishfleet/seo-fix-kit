@@ -8,6 +8,7 @@ import * as emailPreferences from "./routes/email-preferences.js";
 import * as badges from "./routes/badges.js";
 import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
 import * as google from "./routes/google.js";
+import * as support from "./routes/support.js";
 import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as github from "./routes/github.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
@@ -191,6 +192,8 @@ app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
 
 app.post("/api/waitlist", route(access.joinWaitlist));
+app.get("/api/support/answers", route(support.getSupportAnswers));
+app.post("/api/support/messages", route(support.postSupportMessage));
 app.post("/api/access/request", route(access.requestAccessLink));
 app.post("/api/access/verify", route(access.verifyAccessLink));
 app.post("/api/access/track", route(access.recordAccessBeacon));

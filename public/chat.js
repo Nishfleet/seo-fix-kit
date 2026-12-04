@@ -1,0 +1,151 @@
+(() => {
+  if (document.getElementById("sfk-chat")) return;
+  const started = Date.now();
+  let answers = null;
+
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "/chat.css";
+  document.head.append(css);
+
+  const root = document.createElement("div");
+  root.id = "sfk-chat";
+  root.innerHTML = `<button class="sfk-chat-toggle" type="button" aria-expanded="false" aria-controls="sfk-chat-panel">Questions? Chat</button>`;
+  document.body.append(root);
+
+  const toggle = root.querySelector(".sfk-chat-toggle");
+  let panel = null;
+  let form = null;
+  let message = null;
+  let status = null;
+  let suggestions = null;
+
+  function buildPanel() {
+    panel = document.createElement("section");
+    panel.className = "sfk-chat-panel";
+    panel.id = "sfk-chat-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", "sfk-chat-title");
+    panel.hidden = true;
+    panel.innerHTML = `
+      <header>
+        <h2 id="sfk-chat-title">Ask us anything</h2>
+        <button class="sfk-chat-close" type="button" aria-label="Close chat">\u00d7</button>
+      </header>
+      <form novalidate>
+        <label for="sfk-chat-message">Your question</label>
+        <textarea id="sfk-chat-message" name="message" rows="3" maxlength="4000" required></textarea>
+        <div class="sfk-chat-answers" aria-live="polite"></div>
+        <label for="sfk-chat-email">Your email, for our reply</label>
+        <input id="sfk-chat-email" name="email" type="email" autocomplete="email" required />
+        <input class="sfk-chat-trap" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <p class="sfk-chat-status" role="status"></p>
+        <button class="sfk-chat-send" type="submit">Send</button>
+        <p class="sfk-chat-note">A person reads every message and replies by email, usually within one business day.</p>
+      </form>`;
+    root.append(panel);
+    form = panel.querySelector("form");
+    message = form.elements.message;
+    status = panel.querySelector(".sfk-chat-status");
+    suggestions = panel.querySelector(".sfk-chat-answers");
+    panel.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
+    message.addEventListener("input", showAnswers);
+    form.addEventListener("submit", submit);
+  }
+
+  function setOpen(open) {
+    if (!panel) buildPanel();
+    toggle.setAttribute("aria-expanded", String(open));
+    panel.hidden = !open;
+    if (open) {
+      message.focus();
+      loadAnswers();
+    } else toggle.focus();
+  }
+
+  async function loadAnswers() {
+    if (answers) return;
+    answers = [];
+    try {
+      const response = await fetch("/api/support/answers");
+      if (response.ok) answers = (await response.json()).answers || [];
+    } catch {}
+    showAnswers();
+  }
+
+  function match(query) {
+    const text = ` ${query.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ")} `;
+    return answers
+      .map((entry) => ({
+        entry,
+        score: entry.keywords.filter((word) => text.includes(` ${word} `) || text.includes(` ${word}s `)).length
+      }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 2)
+      .map((item) => item.entry);
+  }
+
+  function showAnswers() {
+    suggestions.replaceChildren(
+      ...match(message.value).map((entry) => {
+        const item = document.createElement("div");
+        item.className = "sfk-chat-answer";
+        const title = document.createElement("strong");
+        title.textContent = entry.question;
+        const body = document.createElement("p");
+        body.textContent = `${entry.answer} `;
+        const more = document.createElement("a");
+        more.href = entry.link;
+        more.textContent = "Read more";
+        body.append(more);
+        item.append(title, body);
+        return item;
+      })
+    );
+  }
+
+  toggle.addEventListener("click", () => setOpen(!panel || panel.hidden));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && panel && !panel.hidden) setOpen(false);
+  });
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!message.value.trim()) {
+      status.textContent = "Write your question first.";
+      message.focus();
+      return;
+    }
+    if (!form.elements.email.checkValidity() || !form.elements.email.value) {
+      status.textContent = "Enter your email so we can reply.";
+      form.elements.email.focus();
+      return;
+    }
+    const send = form.querySelector(".sfk-chat-send");
+    send.disabled = true;
+    status.textContent = "Sending\u2026";
+    try {
+      const response = await fetch("/api/support/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: form.elements.email.value,
+          message: message.value,
+          company: form.elements.company.value,
+          pagePath: location.pathname,
+          timeToSubmitMs: Date.now() - started
+        })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "That didn\u2019t send. Email support@seofixkit.com instead.");
+      form.reset();
+      suggestions.replaceChildren();
+      status.textContent = "Sent. We\u2019ll reply by email.";
+    } catch (error) {
+      status.textContent = error.message || "That didn\u2019t send. Email support@seofixkit.com instead.";
+    } finally {
+      send.disabled = false;
+    }
+  }
+})();

@@ -49,9 +49,12 @@ function shouldSkipOwnedInternalEmail(env, { to, tag }) {
   );
 }
 
-async function sendWorkerEmail(env, { to, subject, text, html, preheader = "", tag, unsubscribeUrl = "" }) {
+async function sendWorkerEmail(
+  env,
+  { to, subject, text, html, preheader = "", tag, unsubscribeUrl = "", replyTo: visitorReplyTo = "" }
+) {
   const from = emailSender(env);
-  const replyTo = normalizeEmail(env.SEOFIXKIT_REPLY_TO || "");
+  const replyTo = normalizeEmail(visitorReplyTo || env.SEOFIXKIT_REPLY_TO || "");
   const headers = {};
   if (tag) headers["X-SEOFIXKIT-Tag"] = tag;
   // upstream: RFC 8058 one-click unsubscribe; Gmail and Yahoo require it for bulk senders.
