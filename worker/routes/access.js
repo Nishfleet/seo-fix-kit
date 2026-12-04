@@ -3,7 +3,7 @@ import {
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,
-  clearSessionCookie,
+  clearSessionCookies,
   createBetaSession
 } from "../lib/auth.js";
 import { emailButton } from "../../shared/email-layout.js";
@@ -416,7 +416,7 @@ async function betaLogout(request, env) {
   }
 
   const response = jsonNoStore({ ok: true, status: "locked" });
-  response.headers.append("set-cookie", clearSessionCookie(request));
+  for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
   return response;
 }
 

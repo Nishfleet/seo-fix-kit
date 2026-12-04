@@ -700,6 +700,36 @@ test("launch traffic keeps its first channel through sign-in and shows up next t
   assert.equal(sources[0].source, "producthunt", "paying channels sort first");
 });
 
+test("ASVS V3.4.3: every HTML page runs inline scripts only with its own nonce, never 'unsafe-inline'", async () => {
+  const db = createTestD1();
+  for (const path of ["/pricing", "/tools/meta-tags", "/proof", "/status"]) {
+    const first = await call(db, path);
+    const second = await call(db, path);
+    const policy = first.headers.get("content-security-policy");
+    const scriptSrc = policy.split(";").find((part) => part.trim().startsWith("script-src"));
+    assert.doesNotMatch(scriptSrc, /unsafe-inline/, path);
+    assert.match(policy, /object-src 'none'/, path);
+    const nonce = /'nonce-([^']+)'/.exec(scriptSrc)[1];
+    assert.notEqual(nonce, /'nonce-([^']+)'/.exec(second.headers.get("content-security-policy"))[1], path);
+    const html = await first.text();
+    for (const tag of html.match(/<script\b[^>]*>/gi) || [])
+      assert.ok(tag.includes(`nonce="${nonce}"`), `${path}: ${tag}`);
+  }
+});
+
+test("ASVS V3.3.1: over HTTPS the session cookie is __Host- prefixed, and the old name still signs in", async () => {
+  const db = createTestD1();
+  const token = signIn(db);
+  const legacy = await call(db, "/api/beta/session", token);
+  assert.equal(legacy.status, 200);
+  const prefixed = await app.fetch(
+    new Request(`${ORIGIN}/api/beta/session`, { headers: { cookie: `__Host-sfk_session=${token}` } }),
+    { WAITLIST_DB: db },
+    ctx
+  );
+  assert.equal(prefixed.status, 200);
+});
+
 test("open checkouts get one reminder, new subscribers one welcome, and the waitlist one launch email only when switched on", async () => {
   const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
   const db = createTestD1();

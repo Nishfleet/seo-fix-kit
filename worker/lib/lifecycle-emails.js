@@ -176,7 +176,7 @@ async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, mark
     if (!preferences) return false;
     if (marketing && !preferences.auditEmails) return false;
     const unsubscribeUrl = marketing ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}` : "";
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...build(unsubscribeUrl) });
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...build(unsubscribeUrl), unsubscribeUrl });
     return true;
   } catch (error) {
     console.error(`Lifecycle email ${kind} failed`, error);
