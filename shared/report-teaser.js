@@ -19,7 +19,7 @@ const AREAS = [
   ],
   [
     "Page structure",
-    /\b(h1|heading|thin|content|alt attribute|language|doctype|encoding|viewport|alt text|placeholder|head or body|duplicate ids|plays sound)\b/i
+    /\b(h1|heading|thin|content|alt attribute|language|doctype|encoding|viewport|alt text|placeholder|head or body|duplicate ids|plays sound|mobile visitors)\b/i
   ],
   ["Links", /\blinks?\b|\bimages?\b|\bmenu\b/i],
   ["Structured data", /\b(structured data|schema|json-ld)\b/i]

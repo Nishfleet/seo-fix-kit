@@ -58,6 +58,7 @@ import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
+import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -359,6 +360,7 @@ export function createAuditEngine({
       ...coverageFindings({ pages }),
       ...hygieneFindings({ pages }),
       ...writingFindings({ pages }),
+      ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
         pages,
         inventory: crawlInventory,
@@ -765,19 +767,36 @@ export function createAuditEngine({
     });
     const slashSource = slashPage ? slashPage.finalUrl || slashPage.url : "";
     const slashVariant = slashSource ? (slashSource.endsWith("/") ? slashSource.slice(0, -1) : `${slashSource}/`) : "";
-    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, slashResult, wikidata] =
-      await Promise.all([
-        Promise.all(uncrawled.map((url) => fetchText(url))),
-        variantResultsPending,
-        probeAiReach(startUrl, pages, sitemapUrls, robots),
-        Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
-        allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
-          ? null
-          : lookupEmailDns(fetchImpl, hostname),
-        declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
-        slashVariant ? fetchText(slashVariant) : null,
-        allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
-      ]);
+    const [
+      sitemapResults,
+      variantResults,
+      aiReach,
+      securityResults,
+      emailDns,
+      faviconProbe,
+      slashResult,
+      parityResults,
+      wikidata
+    ] = await Promise.all([
+      Promise.all(uncrawled.map((url) => fetchText(url))),
+      variantResultsPending,
+      probeAiReach(startUrl, pages, sitemapUrls, robots),
+      Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
+      allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
+        ? null
+        : lookupEmailDns(fetchImpl, hostname),
+      declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+      slashVariant ? fetchText(slashVariant) : null,
+      Promise.all(
+        paritySample(pages).map((url) =>
+          Promise.all([
+            fetchText(url, { userAgent: PARITY_AGENTS.desktop }),
+            fetchText(url, { userAgent: PARITY_AGENTS.mobile })
+          ]).then(([desktop, mobile]) => ({ url, desktop, mobile }))
+        )
+      ),
+      allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
+    ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
         path,
@@ -818,7 +837,27 @@ export function createAuditEngine({
           canonical: factsFor(slashResult, slashVariant).canonical || ""
         }
       : null;
-    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata, slashProbe };
+    const parity = parityResults
+      .filter(
+        ({ desktop, mobile }) =>
+          desktop.ok && mobile.ok && isHtmlResponse(desktop, desktop.url) && isHtmlResponse(mobile, mobile.url)
+      )
+      .map(({ url, desktop, mobile }) => ({
+        url,
+        desktop: factsFor(desktop, url),
+        mobile: factsFor(mobile, url)
+      }));
+    return {
+      sitemapProbes,
+      hostVariants,
+      aiReach,
+      securityProbes,
+      emailDns,
+      hasFavicon,
+      wikidata,
+      slashProbe,
+      parity
+    };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -928,11 +967,18 @@ export function createAuditEngine({
   async function collectTopPagePerformance(startUrl, pages, options = {}) {
     const results = new Map();
     if (!shouldRunPageSpeed(startUrl, options)) return results;
+    const seenSections = new Set();
     const candidates = pages
       .slice(1)
       .filter((page) => page.indexability?.indexable)
       .sort((a, b) => (b.linkScore || 0) - (a.linkScore || 0))
-      .slice(0, 2);
+      .filter((page) => {
+        const section = pathSection(page.finalUrl || page.url);
+        if (seenSections.has(section)) return false;
+        seenSections.add(section);
+        return true;
+      })
+      .slice(0, PAGESPEED_TOP_PAGES);
     const settled = await Promise.allSettled(
       candidates.map(async (page) =>
         parsePageSpeedResult(await fetchPageSpeedInsights(page.finalUrl || page.url, options))
@@ -2974,6 +3020,16 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
     }
   ].filter((fix, index, fixes) => fixes.findIndex((item) => item.snippet === fix.snippet) === index);
 }
+
+const PAGESPEED_TOP_PAGES = 6;
+const pathSection = (url = "") => {
+  try {
+    const segments = new URL(url).pathname.split("/").filter(Boolean);
+    return segments.length > 1 ? segments[0] : `/${segments[0] || ""}`;
+  } catch {
+    return url;
+  }
+};
 
 const PAGESPEED_WORDS = ["pagespeed", "largest contentful paint", "total blocking time", "layout shift"];
 const EFFORT_RULES = [
