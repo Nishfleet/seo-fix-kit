@@ -126,3 +126,58 @@ export async function subscriptionSummary(env, sinceIso) {
     endedLast7Days: Number(ended?.n || 0)
   };
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+
+export async function accountHealth(env, now = Date.now()) {
+  const db = env.WAITLIST_DB;
+  const iso = (days) => new Date(now - days * DAY_MS).toISOString();
+  const [activation, retention, heavy] = await Promise.all([
+    db
+      .prepare(
+        `SELECT COUNT(*) AS cohort,
+                SUM(CASE WHEN EXISTS (SELECT 1 FROM audit_jobs j WHERE lower(j.owner_email) = lower(l.email)) THEN 1 ELSE 0 END) AS activated
+           FROM waitlist_leads l WHERE l.created_at >= ? AND l.created_at < ?`
+      )
+      .bind(iso(30), iso(1))
+      .first(),
+    db
+      .prepare(
+        `SELECT COUNT(DISTINCT lower(e.owner_email)) AS subscribers,
+                COUNT(DISTINCT CASE WHEN EXISTS (
+                  SELECT 1 FROM audit_jobs j WHERE lower(j.owner_email) = lower(e.owner_email) AND j.created_at >= ?
+                ) THEN lower(e.owner_email) END) AS retained
+           FROM offer_entitlements e
+          WHERE e.status = 'active' AND e.revoked_at IS NULL AND e.provider IN ('dodo', 'shopify')
+            AND e.offer_key IN (?, ?) AND e.created_at < ?`
+      )
+      .bind(iso(28), OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, iso(28))
+      .first(),
+    db
+      .prepare(
+        `SELECT owner, SUM(audits) AS audits, SUM(pages) AS pages, SUM(answers) AS answers FROM (
+           SELECT lower(owner_email) AS owner, COUNT(*) AS audits, SUM(MAX(progress_pages, 0)) AS pages, 0 AS answers
+             FROM audit_jobs WHERE created_at >= ? GROUP BY lower(owner_email)
+           UNION ALL
+           SELECT lower(owner_email), 0, 0, SUM(cursor) FROM ai_visibility_runs WHERE started_at >= ? GROUP BY lower(owner_email)
+         ) GROUP BY owner ORDER BY pages DESC, answers DESC, audits DESC LIMIT 5`
+      )
+      .bind(iso(30), iso(30))
+      .all()
+  ]);
+  const cohort = Number(activation?.cohort || 0);
+  const activated = Number(activation?.activated || 0);
+  const subscribers = Number(retention?.subscribers || 0);
+  const retained = Number(retention?.retained || 0);
+  return {
+    activation: { cohort, activated, pct: pct(activated, cohort) },
+    retention: { subscribers, retained, pct: pct(retained, subscribers) },
+    heaviest: (heavy.results || []).map((row) => ({
+      owner: row.owner,
+      audits: Number(row.audits || 0),
+      pages: Number(row.pages || 0),
+      aiAnswers: Number(row.answers || 0)
+    }))
+  };
+}

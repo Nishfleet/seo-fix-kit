@@ -311,10 +311,22 @@ function salesLines(sales, subscriptions) {
   ];
 }
 
+function healthLines(health) {
+  if (!health) return [];
+  return [
+    `Activation: ${health.activation.activated} of ${health.activation.cohort} sign-ins from 1 to 30 days ago ran an audit (${health.activation.pct}%)`,
+    `Retention: ${health.retention.retained} of ${health.retention.subscribers} subscribers older than 28 days audited in the last 28 days (${health.retention.pct}%)`,
+    ...(health.heaviest || []).map(
+      (row) => `Heaviest, 30 days: ${row.owner}: ${row.audits} audits, ${row.pages} pages, ${row.aiAnswers} AI answers`
+    )
+  ];
+}
+
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue`;
   const sales = salesLines(snapshot.sales, snapshot.subscriptions);
   const sources = sourceLines(snapshot.sources);
+  const health = healthLines(snapshot.health);
   const text = [
     "SEO Fix Kit daily ops digest.",
     "",
@@ -329,6 +341,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     snapshot.oldestOpenCreatedAt ? `Oldest open request: ${snapshot.oldestOpenCreatedAt}` : "",
     ...(sales.length ? ["", "Sales, last 7 days:", ...sales] : []),
     ...(sources.length ? ["", "Where they came from, last 7 days:", ...sources] : []),
+    ...(health.length ? ["", "Account health:", ...health] : []),
     "",
     `Admin: ${appOrigin}/beta/admin`
   ]
@@ -356,6 +369,11 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
       : "",
     sources.length
       ? `<p style="font-weight:600;margin:12px 0 4px">Where they came from, last 7 days</p><ul style="margin:0 0 4px;padding-left:20px">${sources
+          .map((line) => `<li>${escapeHtml(line)}</li>`)
+          .join("")}</ul>`
+      : "",
+    health.length
+      ? `<p style="font-weight:600;margin:12px 0 4px">Account health</p><ul style="margin:0 0 4px;padding-left:20px">${health
           .map((line) => `<li>${escapeHtml(line)}</li>`)
           .join("")}</ul>`
       : "",

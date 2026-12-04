@@ -45,6 +45,7 @@ import {
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
+import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
 import {
   getBillingSummary,
@@ -435,6 +436,12 @@ app.get("/dpa", htmlPage(pages.dpaHtml));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
+app.get("/docs", htmlPage(pages.docsHtml));
+app.get("/changelog", htmlPage(pages.changelogHtml));
+app.get("/vs/:slug", (c) => {
+  const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+});
 app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
@@ -442,6 +449,12 @@ app.get("/pricing", async (c) =>
   textResponse(pages.pricingHtml(originOf(c), await loadPublicPlans(c.env)), "text/html; charset=utf-8")
 );
 app.get("/small-business-seo-audit", htmlPage(pages.smallBusinessSeoAuditHtml));
+app.get("/wordpress-seo-audit", (c) =>
+  textResponse(wordpressSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8")
+);
+app.get("/webflow-seo-audit", (c) => textResponse(webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8"));
+app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
+app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
 app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));
 app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
