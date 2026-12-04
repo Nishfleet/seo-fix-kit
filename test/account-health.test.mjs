@@ -51,3 +51,37 @@ test("account health counts activation, subscriber retention and the heaviest ac
   assert.match(digest.text, /Activation: 1 of 2 sign-ins/);
   assert.match(digest.html, /Account health/);
 });
+
+test("an AI engine whose every call failed in 24 hours is flagged in the digest as a likely retired model", async () => {
+  const { aiEngineHealth } = await import("../worker/lib/attribution.js");
+  const db = createTestD1();
+  const sample = (index, provider, model, error = null) =>
+    db.insert("ai_visibility_samples", {
+      run_id: "run1",
+      item_index: index,
+      site_id: "s1",
+      provider,
+      model,
+      prompt: "best saw",
+      error,
+      created_at: "2026-12-20T11:00:00Z"
+    });
+  sample(1, "openai", "gpt-x");
+  sample(2, "openai", "gpt-x", "rate limited");
+  sample(3, "anthropic", "claude-old", "model not found");
+  sample(4, "anthropic", "claude-old", "model not found");
+  const engines = await aiEngineHealth({ WAITLIST_DB: db }, "2026-12-19T12:00:00Z");
+  assert.deepEqual(
+    engines.map((engine) => [engine.provider, engine.answered, engine.failed, engine.failing]),
+    [
+      ["anthropic", 0, 2, true],
+      ["openai", 1, 1, false]
+    ]
+  );
+  const digest = buildOpsDigestEmail({
+    appOrigin: "https://seofixkit.com",
+    snapshot: { openPaid: 0, overdue: 0, aiEngines: engines }
+  });
+  assert.match(digest.subject, /1 AI engine failing/);
+  assert.match(digest.text, /FAILING: anthropic claude-old: 0 answered, 2 failed\. .*model not found/);
+});

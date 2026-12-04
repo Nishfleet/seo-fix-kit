@@ -181,3 +181,28 @@ export async function accountHealth(env, now = Date.now()) {
     }))
   };
 }
+
+export async function aiEngineHealth(env, sinceIso) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT provider, model,
+            SUM(CASE WHEN error IS NULL OR error = '' THEN 1 ELSE 0 END) AS answered,
+            SUM(CASE WHEN error IS NULL OR error = '' THEN 0 ELSE 1 END) AS failed,
+            MAX(CASE WHEN error IS NULL OR error = '' THEN '' ELSE error END) AS last_error
+       FROM ai_visibility_samples WHERE created_at >= ?
+      GROUP BY provider, model ORDER BY provider, model`
+  )
+    .bind(sinceIso)
+    .all();
+  return results.map((row) => {
+    const answered = Number(row.answered || 0);
+    const failed = Number(row.failed || 0);
+    return {
+      provider: row.provider,
+      model: row.model,
+      answered,
+      failed,
+      failing: failed > 0 && answered === 0,
+      lastError: String(row.last_error || "").slice(0, 160)
+    };
+  });
+}

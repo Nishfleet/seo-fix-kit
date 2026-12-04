@@ -89,6 +89,44 @@ export function merchantListingGaps(jsonTexts = []) {
   return products ? [...gaps] : [];
 }
 
+const ORGANIZATION_TYPE =
+  /^(Organization|Corporation|LocalBusiness|OnlineStore|OnlineBusiness|NGO|NewsMediaOrganization)$|Store$/;
+
+export function organizationSameAs(jsonTexts = []) {
+  const valid = new Set();
+  const invalid = new Set();
+  let declared = false;
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    const types = asList(node["@type"]).map(String);
+    if (types.some((type) => ORGANIZATION_TYPE.test(type)) && present(node.sameAs)) {
+      declared = true;
+      for (const value of asList(node.sameAs)) {
+        const text = String(value ?? "").trim();
+        try {
+          const url = new URL(text);
+          if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("scheme");
+          valid.add(
+            `${url.hostname.replace(/^www\./, "").toLowerCase()}${url.pathname.replace(/\/+$/, "").toLowerCase()}`
+          );
+        } catch {
+          invalid.add(text.slice(0, 80) || "(empty)");
+        }
+      }
+    }
+    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(value);
+  };
+  for (const text of jsonTexts) {
+    try {
+      visit(JSON.parse(text));
+    } catch {
+      continue;
+    }
+  }
+  return declared ? { profiles: [...valid].sort(), invalid: [...invalid] } : null;
+}
+
 export function analyticsTagsOf(rendered = {}) {
   const sources = (rendered.scripts || []).map((script) => script.src || "");
   return ANALYTICS.filter(([, pattern]) => sources.some((src) => pattern.test(src))).map(([name]) => name);
@@ -129,6 +167,51 @@ export function coverageFindings({ pages = [] } = {}) {
           source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
           workType: "code",
           effort: "30-90 min"
+        }
+      )
+    );
+  }
+
+  const sameAsPages = rendered.filter((page) => page.orgSameAs);
+  const badSameAs = sameAsPages.filter((page) => page.orgSameAs.invalid?.length);
+  if (badSameAs.length)
+    findings.push(
+      finding(
+        "warning",
+        "Organization sameAs entries are not full URLs",
+        "Google and AI assistants use sameAs to confirm which social profiles and listings belong to your organisation. An entry that is not a full https:// address is ignored.",
+        `${listed([...new Set(badSameAs.flatMap((page) => page.orgSameAs.invalid))].map((value) => `"${value}"`))} on ${listed(badSameAs.map(label))}.`,
+        "Write each sameAs entry as the full profile address, such as https://www.linkedin.com/company/your-company.",
+        {
+          source: "https://developers.google.com/search/docs/appearance/structured-data/organization",
+          workType: "code"
+        }
+      )
+    );
+  const profileSets = new Map();
+  for (const page of sameAsPages) {
+    const key = page.orgSameAs.profiles.join(" ");
+    if (!profileSets.has(key)) profileSets.set(key, []);
+    profileSets.get(key).push(label(page));
+  }
+  if (profileSets.size > 1) {
+    const variants = [...profileSets.entries()].sort((a, b) => b[1].length - a[1].length);
+    findings.push(
+      finding(
+        "notice",
+        "Organization profiles differ between pages",
+        "When pages list different sameAs profiles for the same organisation, search engines and AI assistants get mixed signals about which accounts are really yours.",
+        variants
+          .slice(0, 3)
+          .map(
+            ([profiles, pages]) => `${listed(pages)}: ${profiles ? listed(profiles.split(" ")) : "no valid profiles"}`
+          )
+          .join("; ") + ".",
+        "Output one Organization block, with the same complete sameAs list, from a shared template on every page, or only on the homepage.",
+        {
+          source: "https://developers.google.com/search/docs/appearance/structured-data/organization",
+          workType: "code",
+          confidence: "needs-review"
         }
       )
     );

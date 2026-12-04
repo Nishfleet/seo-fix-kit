@@ -325,11 +325,26 @@ function healthLines(health, cancelReasons = []) {
   ];
 }
 
+function aiEngineLines(engines = []) {
+  return (engines || []).map(
+    (engine) =>
+      `${engine.failing ? "FAILING: " : ""}${engine.provider} ${engine.model}: ${engine.answered} answered, ${engine.failed} failed${
+        engine.failing
+          ? `. Every call failed, so the model may be retired. Check the provider's deprecations page and set a new model in the worker's AI_VISIBILITY_*_MODEL variable. Last error: ${engine.lastError}`
+          : ""
+      }`
+  );
+}
+
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
-  const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue`;
+  const failingEngines = (snapshot.aiEngines || []).filter((engine) => engine.failing).length;
+  const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue${
+    failingEngines ? `, ${failingEngines} AI engine${failingEngines === 1 ? "" : "s"} failing` : ""
+  }`;
   const sales = salesLines(snapshot.sales, snapshot.subscriptions);
   const sources = sourceLines(snapshot.sources);
   const health = healthLines(snapshot.health, snapshot.cancelReasons);
+  const engines = aiEngineLines(snapshot.aiEngines);
   const text = [
     "SEO Fix Kit daily ops digest.",
     "",
@@ -345,6 +360,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     ...(sales.length ? ["", "Sales, last 7 days:", ...sales] : []),
     ...(sources.length ? ["", "Where they came from, last 7 days:", ...sources] : []),
     ...(health.length ? ["", "Account health:", ...health] : []),
+    ...(engines.length ? ["", "AI answer engines, last 24 hours:", ...engines] : []),
     "",
     `Admin: ${appOrigin}/beta/admin`
   ]
@@ -372,6 +388,11 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
       : "",
     sources.length
       ? `<p style="font-weight:600;margin:12px 0 4px">Where they came from, last 7 days</p><ul style="margin:0 0 4px;padding-left:20px">${sources
+          .map((line) => `<li>${escapeHtml(line)}</li>`)
+          .join("")}</ul>`
+      : "",
+    engines.length
+      ? `<p style="font-weight:600;margin:12px 0 4px">AI answer engines, last 24 hours</p><ul style="margin:0 0 4px;padding-left:20px">${engines
           .map((line) => `<li>${escapeHtml(line)}</li>`)
           .join("")}</ul>`
       : "",

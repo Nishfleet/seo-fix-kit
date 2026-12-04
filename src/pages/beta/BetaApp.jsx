@@ -791,7 +791,7 @@ export function BetaApp() {
           <textarea
             id="keyword-rows"
             onChange={(event) => setKeywordRows(event.target.value)}
-            placeholder="query,page,clicks,impressions,ctr,position,previous_clicks,previous_position"
+            placeholder="query,page,clicks,impressions,ctr,position,previous_clicks,previous_position&#10;Or just a target keyword and its page: blue widgets,https://example.com/widgets"
             rows={4}
             value={keywordRows}
           />
