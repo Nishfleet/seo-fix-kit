@@ -655,6 +655,27 @@ async function buildOpsSnapshot(env, options = {}) {
     DIGEST_QUERY_CONCURRENCY,
     (query) => query()
   );
+  const weekAgo = isoSecondsFromNow(-7 * 24 * 60 * 60);
+  const [signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept] =
+    await runBounded(
+      [
+        () => countRows(env, "access_events", "step = 'session_created' AND created_at >= ?", [weekAgo]),
+        () => countRows(env, "audit_jobs", "status = 'completed' AND completed_at >= ?", [weekAgo]),
+        () => countRows(env, "fix_requests", "is_test = 0 AND checkout_created_at >= ?", [weekAgo]),
+        () => countRows(env, "fix_requests", "is_test = 0 AND payment_amount > 0 AND paid_at >= ?", [weekAgo]),
+        () => countRows(env, "plan_checkout_sessions", "checkout_created_at >= ?", [weekAgo]),
+        () => countRows(env, "offer_entitlements", "source LIKE 'dodo%' AND created_at >= ?", [weekAgo]),
+        () =>
+          countRows(
+            env,
+            "fix_requests",
+            `delivered_at IS NOT NULL AND is_test = 0 AND payment_amount > 0 AND refunded_at IS NULL AND (dispute_event IS
+              NULL OR dispute_event IN ('dispute.won', 'dispute.cancelled', 'dispute.expired'))`
+          )
+      ],
+      DIGEST_QUERY_CONCURRENCY,
+      (query) => query()
+    );
   return {
     openPaid,
     inProgress,
@@ -667,7 +688,8 @@ async function buildOpsSnapshot(env, options = {}) {
     runningJobs,
     queuedJobs,
     failedJobs24h,
-    overdueSchedules
+    overdueSchedules,
+    sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept }
   };
 }
 

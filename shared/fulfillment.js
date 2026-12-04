@@ -287,8 +287,19 @@ export function buildStatusNotificationEmail({
   };
 }
 
+function salesLines(sales) {
+  if (!sales) return [];
+  return [
+    `Sign-ins: ${sales.signIns}, audits finished: ${sales.auditsCompleted}`,
+    `Fix Pack checkouts: ${sales.fixPackCheckouts} started, ${sales.fixPacksPaid} paid`,
+    `Plan checkouts: ${sales.planCheckouts} started, ${sales.plansStarted} plans started`,
+    `Fix Packs delivered and kept, all time: ${sales.fixPacksKept}`
+  ];
+}
+
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue`;
+  const sales = salesLines(snapshot.sales);
   const text = [
     "SEO Fix Kit daily ops digest.",
     "",
@@ -301,6 +312,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     `Audits: ${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`,
     `Monitors overdue: ${snapshot.overdueSchedules ?? 0}`,
     snapshot.oldestOpenCreatedAt ? `Oldest open request: ${snapshot.oldestOpenCreatedAt}` : "",
+    ...(sales.length ? ["", "Sales, last 7 days:", ...sales] : []),
     "",
     `Admin: ${appOrigin}/beta/admin`
   ]
@@ -321,6 +333,11 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
       ? `<li><strong>Oldest open request:</strong> ${escapeHtml(snapshot.oldestOpenCreatedAt)}</li>`
       : "",
     "</ul>",
+    sales.length
+      ? `<p style="font-weight:600;margin:12px 0 4px">Sales, last 7 days</p><ul style="margin:0 0 4px;padding-left:20px">${sales
+          .map((line) => `<li>${escapeHtml(line)}</li>`)
+          .join("")}</ul>`
+      : "",
     emailButton(`${appOrigin}/beta/admin`, "Open admin queue")
   ]
     .filter(Boolean)
