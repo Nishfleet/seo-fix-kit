@@ -49,6 +49,7 @@ import { searchDataForAudit } from "../lib/google.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
+import { webRiskForAudit } from "../lib/web-risk.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
@@ -766,10 +767,11 @@ async function readAuditCheckpoint(env, jobId) {
 }
 
 async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }) {
-  const [searchData, bingBacklinks, links] = await Promise.all([
+  const [searchData, bingBacklinks, links, webRisk] = await Promise.all([
     searchDataForAudit(env, row),
     importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
-    linkProfile(env, row.target_url, competitorUrls)
+    linkProfile(env, row.target_url, competitorUrls),
+    webRiskForAudit(env, row)
   ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
@@ -778,7 +780,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     keywordIdeasForAudit(env, row, keywordInput),
     rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls })
   ]);
-  return { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking };
+  return { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking, webRisk };
 }
 const AUDITS_RUNNING_PER_OWNER = 2;
 const OWNER_BUSY_RETRY_SECONDS = 20;
@@ -906,7 +908,7 @@ async function processAuditJob(env, jobId, context = {}) {
     const inputs =
       checkpoint?.inputs ||
       (await gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }));
-    const { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking } = inputs;
+    const { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking, webRisk } = inputs;
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       crawlResume: checkpoint?.crawl || null,
       crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
@@ -915,6 +917,7 @@ async function processAuditJob(env, jobId, context = {}) {
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls,
       linkProfile: links,
+      webRisk: webRisk || null,
       rankTracking,
       backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
       backlinkSource:
