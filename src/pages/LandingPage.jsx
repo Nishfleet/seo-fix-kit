@@ -43,7 +43,7 @@ const FEATURES = [
   {
     icon: "pulse",
     title: "Weekly reruns and downtime alerts",
-    text: "Verified sites are audited again every week. With a Fix Pack, we also check every 15 minutes and email you if a site goes down."
+    text: "With Pro or Agency Workspace, verified sites are audited again every week and checked every 15 minutes, with an email if a site goes down."
   },
   {
     icon: "plug",
@@ -137,8 +137,8 @@ export function WaitlistPage() {
             <span>renders every page template</span>
           </div>
           <div>
-            <strong>$0</strong>
-            <span>to audit during the beta</span>
+            <strong>Free</strong>
+            <span>score and problem count, no card</span>
           </div>
           <div>
             <strong>Rerun</strong>
@@ -251,9 +251,9 @@ export function WaitlistPage() {
           <header className="landing-section-head reveal">
             <p className="eyebrow">Pricing</p>
             <h2 id="pricing-title">
-              {plans.data?.teaser
-                ? "See what’s wrong for free. Pay to see how to fix it."
-                : "Audits are free. Pay only for fixes."}
+              {plans.data?.teaser === false
+                ? "Audits are free. Pay only for fixes."
+                : "See what’s wrong for free. Pay to see how to fix it."}
             </h2>
           </header>
           <div className="landing-plans">
