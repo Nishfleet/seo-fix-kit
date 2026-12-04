@@ -296,9 +296,14 @@ function sourceLines(sources = []) {
   });
 }
 
-function salesLines(sales) {
+function salesLines(sales, subscriptions) {
   if (!sales) return [];
   return [
+    ...(subscriptions
+      ? [
+          `Subscribers now: ${subscriptions.pro} Pro, ${subscriptions.agency} Agency, about $${subscriptions.mrrUsd}/mo. Ended in the last 7 days: ${subscriptions.endedLast7Days}`
+        ]
+      : []),
     `Sign-ins: ${sales.signIns}, audits finished: ${sales.auditsCompleted}`,
     `Fix Pack checkouts: ${sales.fixPackCheckouts} started, ${sales.fixPacksPaid} paid`,
     `Plan checkouts: ${sales.planCheckouts} started, ${sales.plansStarted} plans started`,
@@ -308,7 +313,7 @@ function salesLines(sales) {
 
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue`;
-  const sales = salesLines(snapshot.sales);
+  const sales = salesLines(snapshot.sales, snapshot.subscriptions);
   const sources = sourceLines(snapshot.sources);
   const text = [
     "SEO Fix Kit daily ops digest.",

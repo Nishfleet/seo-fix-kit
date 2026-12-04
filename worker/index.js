@@ -12,7 +12,7 @@ import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as github from "./routes/github.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
 import * as auditWidget from "./routes/audit-widget.js";
-import { json, secureHeaders, withPrivateHeaders, withSecurityHeaders } from "./lib/http.js";
+import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -45,6 +45,8 @@ import {
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
+import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
+import * as feedback from "./routes/feedback.js";
 import {
   getBillingSummary,
   finishShopifyCharge,
@@ -130,6 +132,15 @@ function withAssetHeaders(response, pathname) {
 }
 
 const app = new Hono();
+
+app.use("*", async (c, next) => {
+  await next();
+  if (c.req.method === "HEAD") return;
+  const nonced = await withScriptNonce(c.res);
+  if (nonced === c.res) return;
+  c.res = undefined;
+  c.res = nonced;
+});
 
 app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
@@ -231,6 +242,8 @@ app.get("/api/account/email-preferences", route(emailPreferences.getEmailPrefere
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
+app.get("/feedback/:token", route(feedback.showFeedback));
+app.post("/feedback/:token", route(feedback.saveFeedback));
 
 app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
 app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
@@ -343,6 +356,7 @@ app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
 app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
+app.get("/admin/feedback", route(feedback.listFeedback));
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
 app.post("/r/:id/unlock", route(shares.unlockClientReport));
@@ -362,6 +376,7 @@ app.delete("/api/github", route(github.disconnectGitHub));
 app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
 const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
+app.post("/admin/feedback/:token/approve", paramRoute(feedback.approveFeedback));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
 app.post("/api/fix-connections/wordpress/start", route(cmsFixes.startWordPressConnection));
@@ -434,6 +449,12 @@ app.get("/pricing", async (c) =>
   textResponse(pages.pricingHtml(originOf(c), await loadPublicPlans(c.env)), "text/html; charset=utf-8")
 );
 app.get("/small-business-seo-audit", htmlPage(pages.smallBusinessSeoAuditHtml));
+app.get("/wordpress-seo-audit", (c) =>
+  textResponse(wordpressSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8")
+);
+app.get("/webflow-seo-audit", (c) => textResponse(webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8"));
+app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
+app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
 app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));
 app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
@@ -512,6 +533,9 @@ app.notFound(async (c) => {
   return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), pathname);
 });
 
+const isAppErrorCode = (code) =>
+  typeof code === "string" && /^[A-Z][A-Z0-9_]+$/.test(code) && !/^(SQLITE|ERR_|E[A-Z]+$)/.test(code);
+
 app.onError((error, c) => {
   if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
   const { pathname } = new URL(c.req.url);
@@ -520,7 +544,7 @@ app.onError((error, c) => {
   return json(
     {
       error:
-        error?.code && error?.message
+        isAppErrorCode(error?.code) && error?.message
           ? error.message
           : "The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com."
     },

@@ -162,7 +162,7 @@ export function buildWhiteLabelReportHtml({
           </div>
           <p>${escapeHtml(summaryCopy({ report, findings, pagesScanned }))}</p>
           <div class="actions print-hidden">
-            <button type="button" onclick="window.print()">Print or save PDF</button>
+            <button type="button" data-print>Print or save PDF</button>
             ${reportUrl ? `<a href="${escapeHtml(reportUrl)}">Client link</a>` : ""}
             ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">Download PDF</a>` : ""}
           </div>
@@ -456,6 +456,9 @@ function fullHtml({ title, branding, body }) {
   </head>
   <body>
     ${body}
+    <script>
+      document.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+    </script>
   </body>
 </html>`;
 }

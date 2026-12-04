@@ -7,9 +7,17 @@ import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
 
+// upstream: OWASP ASVS 5.0 V3.3.1 - over HTTPS session cookies carry the __Host-/__Secure- prefix; plain names stay for local http.
 const SESSION_COOKIE = "sfk_beta_session";
+const SECURE_SESSION_COOKIE = "__Host-sfk_session";
 
 const ADMIN_SESSION_COOKIE = "sfk_admin_session";
+const SECURE_ADMIN_SESSION_COOKIE = "__Secure-sfk_admin_session";
+
+const sessionCookieName = (request) => (isHttps(request) ? SECURE_SESSION_COOKIE : SESSION_COOKIE);
+const adminCookieName = (request) => (isHttps(request) ? SECURE_ADMIN_SESSION_COOKIE : ADMIN_SESSION_COOKIE);
+const adminSessionToken = (request) =>
+  cookieValue(request, SECURE_ADMIN_SESSION_COOKIE) || cookieValue(request, ADMIN_SESSION_COOKIE);
 
 const BETA_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
@@ -58,7 +66,7 @@ async function createAdminSession(request, env) {
 }
 
 async function revokeAdminSession(request, env) {
-  const token = cookieValue(request, ADMIN_SESSION_COOKIE);
+  const token = adminSessionToken(request);
   if (token) {
     await env.WAITLIST_DB.prepare(`UPDATE admin_sessions SET revoked_at = ?, last_seen_at = ? WHERE token_hash = ?`)
       .bind(new Date().toISOString(), new Date().toISOString(), await sha256Hex(token))
@@ -67,7 +75,7 @@ async function revokeAdminSession(request, env) {
   const response = jsonNoStore({ ok: true });
   response.headers.append(
     "set-cookie",
-    serializeCookie(ADMIN_SESSION_COOKIE, "", {
+    serializeCookie(adminCookieName(request), "", {
       path: "/admin",
       httpOnly: true,
       sameSite: "strict",
@@ -191,7 +199,9 @@ async function betaAccessStatus(request, env) {
 
 function betaAccessResponse(access) {
   const response = jsonNoStore({ error: access.error }, access.status);
-  if (access.status === 401) response.headers.append("set-cookie", clearSessionCookie());
+  if (access.status === 401) {
+    for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
+  }
   return response;
 }
 
@@ -247,7 +257,7 @@ async function adminAccessStatus(request, env, action) {
 }
 
 async function adminSessionStatus(request, env) {
-  const token = cookieValue(request, ADMIN_SESSION_COOKIE);
+  const token = adminSessionToken(request);
   if (!token) return { ok: false };
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
@@ -316,13 +326,13 @@ async function createBetaSession(request, env, access) {
 function betaSessionTokenFromRequest(request) {
   const headerToken = request.headers.get("x-beta-session") || "";
   if (headerToken) return headerToken.trim();
-  return cookieValue(request, SESSION_COOKIE);
+  return cookieValue(request, SECURE_SESSION_COOKIE) || cookieValue(request, SESSION_COOKIE);
 }
 
 const isHttps = (request) => Boolean(request) && new URL(request.url).protocol === "https:";
 
 const sessionCookie = (request, token, maxAge) =>
-  serializeCookie(SESSION_COOKIE, token, {
+  serializeCookie(sessionCookieName(request), token, {
     path: "/",
     httpOnly: true,
     sameSite: "strict",
@@ -330,17 +340,19 @@ const sessionCookie = (request, token, maxAge) =>
     secure: isHttps(request)
   });
 
-const clearSessionCookie = (request) =>
-  serializeCookie(SESSION_COOKIE, "", {
+const clearSessionCookies = () => [
+  serializeCookie(SECURE_SESSION_COOKIE, "", {
     path: "/",
     httpOnly: true,
     sameSite: "strict",
     maxAge: 0,
-    secure: isHttps(request)
-  });
+    secure: true
+  }),
+  serializeCookie(SESSION_COOKIE, "", { path: "/", httpOnly: true, sameSite: "strict", maxAge: 0 })
+];
 
 const adminSessionCookie = (request, token, maxAge) =>
-  serializeCookie(ADMIN_SESSION_COOKIE, token, {
+  serializeCookie(adminCookieName(request), token, {
     path: "/admin",
     httpOnly: true,
     sameSite: "strict",
@@ -374,7 +386,7 @@ export {
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,
-  clearSessionCookie,
+  clearSessionCookies,
   createAdminSession,
   createBetaSession,
   logAdminAction,

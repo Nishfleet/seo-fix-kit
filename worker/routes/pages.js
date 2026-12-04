@@ -125,6 +125,8 @@ Useful routes:
 - ${origin}/rendered-vs-static-seo-audit
 - ${origin}/ai-answer-readiness
 - ${origin}/shopify-seo-audit
+- ${origin}/wordpress-seo-audit
+- ${origin}/webflow-seo-audit
 - ${origin}/tools
 `;
 
@@ -143,6 +145,8 @@ Public proof before payment:
 - Rendered vs static audit: ${origin}/rendered-vs-static-seo-audit
 - AI Answer Readiness check: ${origin}/ai-answer-readiness
 - Shopify store audit: ${origin}/shopify-seo-audit
+- WordPress site audit: ${origin}/wordpress-seo-audit
+- Webflow site audit: ${origin}/webflow-seo-audit
 
 Start at ${origin}/.
 `;
@@ -1584,7 +1588,7 @@ const termsHtml = (origin) =>
         <li>Do not use the service to probe, attack, or overload third-party sites or infrastructure.</li>
       </ul>
 
-      <h2>Payments and refunds</h2>
+      <h2 id="refunds">Payments and refunds</h2>
       <ul>
         <li>Checkout, payment processing, currency handling, refunds, and disputes are processed by Dodo Payments as merchant of record. The price shown at checkout is the price charged.</li>
         <li>If your Fix Pack repair pass has not started, you may request a full refund within 14 days of payment by emailing <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</li>

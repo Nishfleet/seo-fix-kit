@@ -44,7 +44,7 @@ import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
-import { bingBacklinksForAudit } from "../lib/bing-webmaster.js";
+import { bingBacklinksForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
 import { searchDataForAudit } from "../lib/google.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
@@ -1012,6 +1012,9 @@ async function processAuditJob(env, jobId, context = {}) {
       report: saved,
       appOrigin: context.appOrigin || "https://seofixkit.com"
     });
+    await submitFixedPagesToBing(env, row, saved).catch((error) =>
+      console.error("Bing URL submission failed", jobId, error)
+    );
     await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
       audit: apiAuditResponse({
         ...row,
