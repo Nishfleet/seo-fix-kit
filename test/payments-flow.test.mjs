@@ -543,3 +543,77 @@ test("the daily digest reports last week's sales and the Fix Packs kept, leaving
   assert.match(sent[0].text, /Fix Pack checkouts: 3 started, 2 paid/);
   assert.match(sent[0].text, /Fix Packs delivered and kept, all time: 1/);
 });
+
+test("Pro yearly: refused until its product is set, then checks out and activates on the yearly product", async () => {
+  const closed = createWorld();
+  const closedToken = await arrangeOwnerSession(closed.db);
+  arrangeVerifiedSite(closed.db);
+  const refused = await withDodo(() =>
+    send(
+      closed.env,
+      apiRequest("/api/beta/monitoring-checkout", { method: "POST", token: closedToken, body: { interval: "year" } })
+    )
+  );
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "ANNUAL_BILLING_UNAVAILABLE");
+
+  const world = createWorld({ DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID: "pdt_monitoring_year" });
+  const token = await arrangeOwnerSession(world.db);
+  arrangeVerifiedSite(world.db);
+  const yearly = await withDodo(async (calls) => {
+    const response = await send(
+      world.env,
+      apiRequest("/api/beta/monitoring-checkout", { method: "POST", token, body: { interval: "year" } })
+    );
+    return { response, calls };
+  });
+  assert.equal(yearly.response.status, 200, JSON.stringify(yearly.response.body));
+  assert.deepEqual(dodoCheckoutCalls(yearly.calls)[0].body.product_cart, [
+    { product_id: "pdt_monitoring_year", quantity: 1 }
+  ]);
+  const monthly = await withDodo(async (calls) => {
+    const response = await send(
+      world.env,
+      apiRequest("/api/beta/monitoring-checkout", { method: "POST", token, body: {} })
+    );
+    return { response, calls };
+  });
+  assert.equal(monthly.response.status, 200);
+  assert.deepEqual(
+    dodoCheckoutCalls(monthly.calls)[0]?.body.product_cart,
+    [{ product_id: "pdt_monitoring", quantity: 1 }],
+    "a cached yearly checkout is not reused for monthly"
+  );
+
+  const summary = await withDodo(() => send(world.env, apiRequest("/api/billing/summary", { token })));
+  assert.equal(summary.body.provider.annualReady.proof_monitoring, true);
+
+  const active = {
+    type: "subscription.active",
+    data: subscriptionData({ product_cart: [{ product_id: "pdt_monitoring_year", quantity: 1 }] })
+  };
+  const activated = await withDodo(() => send(world.env, webhookRequest(active, "wh_sub_year")));
+  assert.equal(activated.status, 200, JSON.stringify(activated.body));
+  assert.equal(activated.body.entitlementStatus, "active");
+  assert.equal(world.db.rows("SELECT product_id FROM offer_entitlements")[0].product_id, "pdt_monitoring_year");
+});
+
+test("the pricing page shows a yearly price and its saving only when Dodo returns a yearly product", async () => {
+  const { annualOffer, publicPlans } = await import("../worker/lib/plan-pricing.js");
+  const { pricingHtml } = await import("../worker/routes/pages.js");
+  const monthly = { amountMinor: 9900, currency: "USD", price: "$99", cadence: "Per month" };
+  const year = { amountMinor: 99000, currency: "USD", price: "$990", cadence: "Per year" };
+  assert.deepEqual(annualOffer(monthly, year), { price: "$990", cadence: "Per year", savePct: 17 });
+  assert.equal(annualOffer(monthly, null), null);
+  assert.equal(annualOffer(monthly, monthly), null);
+  const recurring = (price, interval) => ({
+    price: { type: "recurring_price", price, currency: "USD", payment_frequency_interval: interval }
+  });
+  const plans = publicPlans(
+    { ...BASE_ENV, DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID: "pdt_monitoring_year" },
+    { products: { proof_monitoring: recurring(9900, "Month"), "proof_monitoring:year": recurring(99000, "Year") } }
+  );
+  const pro = plans.plans.find((plan) => plan.key === "proof_monitoring");
+  assert.equal(pro.annual.price, "$990");
+  assert.match(pricingHtml(ORIGIN, plans), /Or \$990 a year, 17% less than monthly\./);
+});

@@ -301,7 +301,7 @@ function salesLines(sales, subscriptions) {
   return [
     ...(subscriptions
       ? [
-          `Subscribers now: ${subscriptions.pro} Pro, ${subscriptions.agency} Agency, about $${subscriptions.mrrUsd}/mo. Ended in the last 7 days: ${subscriptions.endedLast7Days}`
+          `Subscribers now: ${subscriptions.pro} Pro, ${subscriptions.agency} Agency, about $${subscriptions.mrrUsd}/mo from monthly plans${subscriptions.yearly ? `, plus ${subscriptions.yearly} paid yearly` : ""}. Ended in the last 7 days: ${subscriptions.endedLast7Days}`
         ]
       : []),
     `Sign-ins: ${sales.signIns}, audits finished: ${sales.auditsCompleted}`,
