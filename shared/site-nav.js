@@ -61,7 +61,9 @@ export const SITE_FOOTER = [
       { href: "/small-business-seo-audit", label: "Small business SEO audit" },
       { href: "/rendered-vs-static-seo-audit", label: "JavaScript SEO audit" },
       { href: "/ai-answer-readiness", label: "AI answer readiness" },
-      { href: "/shopify-seo-audit", label: "Shopify SEO audit" }
+      { href: "/shopify-seo-audit", label: "Shopify SEO audit" },
+      { href: "/wordpress-seo-audit", label: "WordPress SEO audit" },
+      { href: "/webflow-seo-audit", label: "Webflow SEO audit" }
     ]
   },
   {
