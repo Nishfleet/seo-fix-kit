@@ -103,14 +103,16 @@ function nonceContentSecurityPolicy(policy, nonce) {
  */
 async function withScriptNonce(response) {
   const policy = response.headers.get("content-security-policy") || "";
-  if (!policy || response.status === 204 || response.status === 304 || !response.body) return response;
+  if (!policy || response.status === 204 || response.status === 304) return response;
   if (!(response.headers.get("content-type") || "").includes("text/html")) return response;
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const nonce = btoa(String.fromCharCode(...bytes));
-  const html = (await response.text()).replace(/<script\b(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`);
   const headers = new Headers(response.headers);
   headers.set("content-security-policy", nonceContentSecurityPolicy(policy, nonce));
   headers.delete("content-length");
+  const html = response.body
+    ? (await response.text()).replace(/<script\b(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`)
+    : null;
   return new Response(html, { status: response.status, statusText: response.statusText, headers });
 }
 

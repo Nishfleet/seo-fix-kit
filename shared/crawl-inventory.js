@@ -28,7 +28,10 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
   const seeds = sitemapSeeds(start, options.robots, options.sitemap);
   const queue = [...seeds];
   const seenSitemaps = new Set();
-  const seenUrls = new Set();
+  const seenUrls = new Map();
+  const duplicateUrls = [];
+  let imageEntries = 0;
+  let videoEntries = 0;
   const urls = [];
   const sitemaps = [];
   const warnings = [];
@@ -56,6 +59,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       status: fetched.status,
       type: parsed.type,
       urlCount: parsed.urls.length,
+      oversized: parsed.urls.length > 50_000 || (fetched.body || "").length >= MAX_SITEMAP_BYTES,
       childSitemapCount: parsed.sitemaps.length,
       error: fetched.error || parsed.error || ""
     });
@@ -87,9 +91,19 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
         if (item.loc) warnings.push(`Skipped off-host URL ${item.loc}.`);
         continue;
       }
-      if (seenUrls.has(normalizedUrl)) continue;
-      seenUrls.add(normalizedUrl);
-      urls.push({ url: normalizedUrl, lastmod: cleanText(item.lastmod || "", 80) });
+      const earlier = seenUrls.get(normalizedUrl);
+      if (earlier !== undefined) {
+        if (earlier !== normalizedSitemap && duplicateUrls.length < 20) duplicateUrls.push(normalizedUrl);
+        continue;
+      }
+      seenUrls.set(normalizedUrl, normalizedSitemap);
+      imageEntries += item.images;
+      videoEntries += item.videos;
+      urls.push({
+        url: normalizedUrl,
+        lastmod: cleanText(item.lastmod || "", 80),
+        ...(item.alternates.length ? { alternates: item.alternates.slice(0, 50) } : {})
+      });
     }
   }
 
@@ -108,6 +122,9 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
     uncrawledInventoryUrls: Math.max(urls.length - renderedInventoryUrls, 0),
     truncated,
     offHostUrlsIgnored,
+    imageEntries,
+    videoEntries,
+    hreflangEntries: urls.filter((item) => item.alternates).length,
     ...lastmodStats(urls),
     crawlRavenPublicPages: CRAWLRAVEN_PUBLIC_CRAWL_PAGES,
     crawlRavenEnterprisePages: CRAWLRAVEN_ENTERPRISE_CRAWL_PAGES
@@ -121,7 +138,8 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
     seeds,
     sitemaps,
     urls: options.includeUrls ? urls : undefined,
-    sampleUrls: urls.slice(0, 50),
+    sampleUrls: urls.slice(0, 50).map(({ url, lastmod }) => ({ url, lastmod })),
+    duplicateUrls,
     repairOpportunities: [],
     warnings: [...new Set(warnings)].slice(0, 20)
   };
@@ -195,7 +213,18 @@ function parseSitemap(xml = "", baseUrl = "") {
     .map((block) => ({ loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl), lastmod: tagValue(block[0], "lastmod") }))
     .filter((item) => item.loc);
   const urls = [...text.matchAll(/<url\b[\s\S]*?<\/url>/gi)]
-    .map((block) => ({ loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl), lastmod: tagValue(block[0], "lastmod") }))
+    .map((block) => ({
+      loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl),
+      lastmod: tagValue(block[0], "lastmod"),
+      images: (block[0].match(/<image:image\b/gi) || []).length,
+      videos: (block[0].match(/<video:video\b/gi) || []).length,
+      alternates: [...block[0].matchAll(/<xhtml:link\b[^>]*>/gi)]
+        .map((link) => ({
+          hreflang: link[0].match(/hreflang=["']([^"']+)["']/i)?.[1] || "",
+          href: absoluteUrl(decodeXml(link[0].match(/href=["']([^"']+)["']/i)?.[1] || ""), baseUrl)
+        }))
+        .filter((link) => link.hreflang && link.href)
+    }))
     .filter((item) => item.loc);
   return {
     type: sitemaps.length ? "sitemapindex" : "urlset",

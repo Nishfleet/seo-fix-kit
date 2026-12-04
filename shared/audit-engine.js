@@ -49,12 +49,14 @@ import {
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
-import { navFindings } from "./nav-rules.js";
+import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
 import { entityFindings, lookupWikidataEntity } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
+import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { sitemapFindings } from "./sitemap-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -66,7 +68,8 @@ const DOCS = {
   structuredData: "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
   hreflang: "https://developers.google.com/search/docs/specialty/international/localized-versions",
   coreWebVitals: "https://developers.google.com/search/docs/appearance/core-web-vitals",
-  linkBestPractices: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+  linkBestPractices: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+  noindex: "https://developers.google.com/search/docs/crawling-indexing/block-indexing"
 };
 
 const RESOURCE_LIMITS = {
@@ -248,7 +251,8 @@ export function createAuditEngine({
     });
 
     const crawlInventory = await inventoryPending;
-    const sitemapUrls = (crawlInventory.urls || []).map((item) => item.url);
+    const inventoryUrls = crawlInventory.urls || [];
+    const sitemapUrls = inventoryUrls.map((item) => item.url);
     const siteProbesPending = skipSiteProbes
       ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
@@ -352,6 +356,16 @@ export function createAuditEngine({
       }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...coverageFindings({ pages }),
+      ...hygieneFindings({ pages }),
+      ...sitemapFindings({
+        pages,
+        inventory: crawlInventory,
+        inventoryUrls,
+        robots,
+        rules: robotsRules(robots),
+        notFoundProbe,
+        slashProbe: siteProbes.slashProbe
+      }),
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") })
     ];
     if (siteFindings.length) {
@@ -734,7 +748,19 @@ export function createAuditEngine({
     const hostname = new URL(startUrl).hostname;
     const home = pages[0];
     const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
-    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, wikidata] =
+    const slashPage = pages.find((page) => {
+      try {
+        const url = new URL(page.finalUrl || page.url);
+        return (
+          page.status >= 200 && page.status < 300 && url.pathname.length > 1 && !url.search && page.isHtml !== false
+        );
+      } catch {
+        return false;
+      }
+    });
+    const slashSource = slashPage ? slashPage.finalUrl || slashPage.url : "";
+    const slashVariant = slashSource ? (slashSource.endsWith("/") ? slashSource.slice(0, -1) : `${slashSource}/`) : "";
+    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, slashResult, wikidata] =
       await Promise.all([
         Promise.all(uncrawled.map((url) => fetchText(url))),
         variantResultsPending,
@@ -744,6 +770,7 @@ export function createAuditEngine({
           ? null
           : lookupEmailDns(fetchImpl, hostname),
         declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+        slashVariant ? fetchText(slashVariant) : null,
         allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
       ]);
     const securityProbes = Object.fromEntries(
@@ -777,7 +804,16 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata };
+    const slashProbe = slashResult
+      ? {
+          url: slashSource,
+          variant: slashVariant,
+          status: slashResult.status,
+          redirected: slashResult.url !== slashVariant,
+          canonical: factsFor(slashResult, slashVariant).canonical || ""
+        }
+      : null;
+    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata, slashProbe };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -1649,6 +1685,28 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        domHygiene: (() => {
+          const counts = new Map();
+          for (const node of document.querySelectorAll("[id]")) counts.set(node.id, (counts.get(node.id) || 0) + 1);
+          const referenced = new Set();
+          for (const node of document.querySelectorAll(
+            "label[for], [aria-labelledby], [aria-describedby], [aria-controls]"
+          ))
+            for (const value of [
+              node.getAttribute("for"),
+              node.getAttribute("aria-labelledby"),
+              node.getAttribute("aria-describedby"),
+              node.getAttribute("aria-controls")
+            ])
+              for (const id of String(value || "").split(/\s+/)) if (id) referenced.add(id);
+          return {
+            domNodes: document.getElementsByTagName("*").length,
+            duplicateIds: [...referenced].filter((id) => (counts.get(id) || 0) > 1).slice(0, 5),
+            autoplaySound: [...document.querySelectorAll("video[autoplay], audio[autoplay]")].filter(
+              (node) => !node.muted && !node.hasAttribute("muted")
+            ).length
+          };
+        })(),
         libraries: (() => {
           const found = [];
           const add = (name, version) => typeof version === "string" && version && found.push({ name, version });
@@ -1699,6 +1757,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
       status: response?.status() || null,
       tls: await tlsDetails(response),
       assetHeaders: network?.assets || [],
+      ...(network?.errors?.length && facts.domHygiene
+        ? { domHygiene: { ...facts.domHygiene, jsErrors: network.errors.slice(0, 3) } }
+        : {}),
       loadSettled,
       loadDurationMs: clock.now() - started
     };
@@ -1749,13 +1810,22 @@ function trackRequests(page) {
       return;
     }
   });
+  const errors = [];
+  page.on("pageerror", (error) => {
+    if (errors.length < 5)
+      errors.push(
+        String(error?.message || error)
+          .split("\n")[0]
+          .slice(0, 160)
+      );
+  });
   for (const event of ["requestfinished", "requestfailed"]) {
     page.on(event, (request) => {
       inFlight.delete(request);
       changed();
     });
   }
-  return { inFlight, listeners, assets };
+  return { inFlight, listeners, assets, errors };
 }
 
 async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
@@ -2026,6 +2096,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
+    hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
@@ -2070,6 +2141,18 @@ function buildFindings({
     const rendered = page.rendered;
     const staticFacts = page.static;
     const label = pathLabel(page.url, startUrl);
+    if (isPrivateSignInPage(page)) {
+      add({
+        type: "guard",
+        severity: "good",
+        title: `False positive guarded on ${label}: noindex on a sign-in page is intentional`,
+        why: "Sign-in and account pages should stay out of search results, so their noindex is correct and their content is not judged for search.",
+        evidence: `Title: "${rendered.title || staticFacts.title || ""}"; ${page.indexability.reasons.map((reason) => reason.label).join("; ")}.`,
+        fix: "Nothing to fix.",
+        source: DOCS.noindex
+      });
+      continue;
+    }
     const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
     const finalUrlObject = new URL(finalUrl);
     const { linkChecks, imageChecks } = page;
@@ -2145,6 +2228,18 @@ function buildFindings({
         "Each of these links goes through a redirect before reaching the page. Linking to the final canonical URL saves a hop for visitors and crawlers.",
         formatResourceEvidence(redirectedInternalLinks),
         "Change each link to the URL it ends up at."
+      );
+
+    const temporaryRedirects = redirectedInternalLinks.filter((check) =>
+      (check.redirectChain || []).some((step) => [302, 307].includes(Number(step.status)))
+    );
+    if (temporaryRedirects.length)
+      issue(
+        "notice",
+        "Internal links go through temporary redirects",
+        "A 302 or 307 tells search engines the move is temporary, so they may keep the old URL in results and hold back its link value from the new one.",
+        formatResourceEvidence(temporaryRedirects),
+        "If the move is permanent, change the redirect to a 301 or 308, and link straight to the final URL."
       );
 
     if (brokenImages.length)
@@ -3561,7 +3656,12 @@ function buildPageSummaries(pages, findings, startUrl) {
       indexable: page.indexability ? page.indexability.indexable : null,
       indexabilityReasons: page.indexability?.reasons.map((reason) => reason.label) || [],
       linkScore: page.linkScore ?? null,
-      inlinks: page.inlinks ?? null
+      inlinks: page.inlinks ?? null,
+      description: facts.description || "",
+      images: [
+        ...new Set((facts.images || []).map((image) => image.src).filter((src) => /^https?:/.test(src || "")))
+      ].slice(0, 5),
+      videos: (facts.videoEmbeds || []).filter((src) => /youtube(-nocookie)?\.com\/embed\//.test(src)).slice(0, 3)
     };
   });
 }
@@ -3846,44 +3946,44 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-04T20:06:35Z",
-  "/demo": "2026-12-04T20:07:14Z",
-  "/check": "2026-12-04T20:07:14Z",
-  "/methodology": "2026-12-04T20:07:14Z",
-  "/pricing": "2026-12-04T20:07:14Z",
-  "/small-business-seo-audit": "2026-12-04T20:07:14Z",
-  "/rendered-vs-static-seo-audit": "2026-12-04T20:07:14Z",
-  "/ai-answer-readiness": "2026-12-04T20:07:14Z",
-  "/shopify-seo-audit": "2026-12-04T20:07:14Z",
-  "/wordpress-seo-audit": "2026-12-04T20:07:14Z",
-  "/webflow-seo-audit": "2026-12-04T20:07:14Z",
-  "/privacy": "2026-12-04T20:07:14Z",
-  "/proof": "2026-12-04T20:07:14Z",
-  "/support": "2026-12-04T20:07:14Z",
-  "/terms": "2026-12-04T20:07:14Z",
-  "/dpa": "2026-12-04T20:07:14Z",
-  "/about": "2026-12-04T20:07:14Z",
-  "/docs": "2026-12-04T20:07:14Z",
-  "/changelog": "2026-12-04T20:07:14Z",
-  "/vs/ahrefs-webmaster-tools": "2026-12-04T20:07:14Z",
-  "/vs/semrush-site-audit": "2026-12-04T20:07:14Z",
-  "/vs/screaming-frog": "2026-12-04T20:07:14Z",
-  "/tools": "2026-12-04T20:07:14Z",
-  "/tools/meta-tags": "2026-12-04T20:07:14Z",
-  "/tools/serp-preview": "2026-12-04T20:07:14Z",
-  "/tools/open-graph": "2026-12-04T20:07:14Z",
-  "/tools/schema": "2026-12-04T20:07:14Z",
-  "/tools/robots-txt": "2026-12-04T20:07:14Z",
-  "/tools/robots-txt-tester": "2026-12-04T20:07:14Z",
-  "/tools/llms-txt": "2026-12-04T20:07:14Z",
-  "/tools/hreflang": "2026-12-04T20:07:14Z",
-  "/tools/redirects": "2026-12-04T20:07:14Z",
-  "/tools/sitemap-generator": "2026-12-04T20:07:14Z",
-  "/tools/utm-builder": "2026-12-04T20:07:14Z",
-  "/tools/word-counter": "2026-12-04T20:07:14Z",
-  "/tools/keyword-density": "2026-12-04T20:07:14Z",
-  "/tools/disavow": "2026-12-04T20:07:14Z",
-  "/tools/seo-checklist": "2026-12-04T20:07:14Z"
+  "/": "2026-12-04T20:12:06Z",
+  "/demo": "2026-12-04T20:12:06Z",
+  "/check": "2026-12-04T20:12:06Z",
+  "/methodology": "2026-12-04T20:12:06Z",
+  "/pricing": "2026-12-04T20:12:06Z",
+  "/small-business-seo-audit": "2026-12-04T20:12:06Z",
+  "/rendered-vs-static-seo-audit": "2026-12-04T20:12:06Z",
+  "/ai-answer-readiness": "2026-12-04T20:12:06Z",
+  "/shopify-seo-audit": "2026-12-04T20:12:06Z",
+  "/wordpress-seo-audit": "2026-12-04T20:12:06Z",
+  "/webflow-seo-audit": "2026-12-04T20:12:06Z",
+  "/privacy": "2026-12-04T20:12:06Z",
+  "/proof": "2026-12-04T20:12:06Z",
+  "/support": "2026-12-04T20:12:06Z",
+  "/terms": "2026-12-04T20:12:06Z",
+  "/dpa": "2026-12-04T20:12:06Z",
+  "/about": "2026-12-04T20:12:06Z",
+  "/docs": "2026-12-04T20:12:06Z",
+  "/changelog": "2026-12-04T20:12:06Z",
+  "/vs/ahrefs-webmaster-tools": "2026-12-04T20:12:06Z",
+  "/vs/semrush-site-audit": "2026-12-04T20:12:06Z",
+  "/vs/screaming-frog": "2026-12-04T20:12:06Z",
+  "/tools": "2026-12-04T20:12:06Z",
+  "/tools/meta-tags": "2026-12-04T20:12:06Z",
+  "/tools/serp-preview": "2026-12-04T20:12:06Z",
+  "/tools/open-graph": "2026-12-04T20:12:06Z",
+  "/tools/schema": "2026-12-04T20:12:06Z",
+  "/tools/robots-txt": "2026-12-04T20:12:06Z",
+  "/tools/robots-txt-tester": "2026-12-04T20:12:06Z",
+  "/tools/llms-txt": "2026-12-04T20:12:06Z",
+  "/tools/hreflang": "2026-12-04T20:12:06Z",
+  "/tools/redirects": "2026-12-04T20:12:06Z",
+  "/tools/sitemap-generator": "2026-12-04T20:12:06Z",
+  "/tools/utm-builder": "2026-12-04T20:12:06Z",
+  "/tools/word-counter": "2026-12-04T20:12:06Z",
+  "/tools/keyword-density": "2026-12-04T20:12:06Z",
+  "/tools/disavow": "2026-12-04T20:12:06Z",
+  "/tools/seo-checklist": "2026-12-04T20:12:06Z"
 };
 
 export function rootSitemap(origin) {

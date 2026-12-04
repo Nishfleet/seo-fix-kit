@@ -137,6 +137,9 @@ export function urlHygieneProblems(value = "") {
   if (path.includes("//")) problems.push("double-slash");
   if (/%[89a-f][0-9a-f]/i.test(path)) problems.push("non-ascii");
   if (url.href.length > URL_LENGTH_LIMIT) problems.push("too-long");
+  const segments = path.split("/").filter(Boolean);
+  if (segments.some((segment, index) => index > 0 && segment === segments[index - 1])) problems.push("repetitive");
+  if (/^\/search\b|[?&](s|q|query|search)=/i.test(`${path}${url.search}`)) problems.push("internal-search");
   return problems;
 }
 
@@ -146,7 +149,9 @@ const URL_PROBLEM_LABELS = {
   space: "encoded spaces",
   "double-slash": "double slashes",
   "non-ascii": "non-ASCII characters",
-  "too-long": `more than ${URL_LENGTH_LIMIT} characters`
+  "too-long": `more than ${URL_LENGTH_LIMIT} characters`,
+  repetitive: "a folder name repeated back to back",
+  "internal-search": "internal search results, which Google asks sites not to let it crawl"
 };
 
 function present(value) {
