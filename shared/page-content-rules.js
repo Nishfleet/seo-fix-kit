@@ -483,7 +483,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
     wordCount < PAGE_CONTENT_LIMITS.videoTranscriptWords &&
     !/\btranscript\b/i.test(`${rendered.bodyText || ""} ${headings.map((heading) => heading.text || "").join(" ")}`)
   )
-    add("enhancement", "notice", "Video has no transcript on the page", {
+    add("enhancement", "notice", "Video has no transcript", {
       why: "Search engines and AI crawlers can't watch a video. A transcript or a written summary gives them the words to index and quote, and helps people who can't play sound.",
       evidence: `${videos.length} video ${videos.length === 1 ? "embed" : "embeds"} (${videos
         .slice(0, 2)
