@@ -1538,7 +1538,10 @@ const comparisonHtml = (origin, slug) => {
           <table class="view-compare">
             <caption>Strengths of ${escapeHtml(page.rival)} and SEO Fix Kit</caption>
             <thead><tr><th scope="col">Strength</th><th scope="col">Stronger tool</th></tr></thead>
-            <tbody>${[...page.theyWin.map((item) => [item, page.rival]), ...page.weWin.map((item) => [item, "SEO Fix Kit"])]
+            <tbody>${[
+              ...page.theyWin.map((item) => [item, page.rival]),
+              ...page.weWin.map((item) => [item, "SEO Fix Kit"])
+            ]
               .map(([item, tool]) => `<tr><td>${escapeHtml(item)}</td><td>${escapeHtml(tool)}</td></tr>`)
               .join("")}</tbody>
           </table>
