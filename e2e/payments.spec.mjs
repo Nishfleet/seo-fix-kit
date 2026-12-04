@@ -20,7 +20,7 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
   const fixPack = page.locator(".paid-panel");
   await expect(fixPack.getByText("$99.00")).toBeVisible();
   await expect(fixPack.getByText("Download with the Fix Pack")).toBeVisible();
-  await expect(fixPack.getByText("Every fix in one checklist: 2 problems, most important first")).toBeVisible();
+  await expect(fixPack.getByText("Every fix in one checklist: 2 fixes, most important first")).toBeVisible();
   expect((await page.request.get(`/api/reports/${id}/fix-kit.zip`)).status()).toBe(402);
   await fixPack.getByRole("button", { name: "Buy Fix Pack" }).click();
   await expect(page).toHaveURL(/^https:\/\/test\.dodopayments\.com\/session\/cs_e2e_\d+$/);
@@ -31,6 +31,10 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
 
   await page.goto(`/beta/reports/${id}?checkout=return&fixRequestId=${paid.fixRequestId}`);
   await expect(page.getByText("Payment confirmed").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
+  await page.goto(`/beta/reports/${id}`);
+  await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download fix files (.zip)" }).click();
   expect((await download).suggestedFilename()).toBe("seo-fix-kit-acme-widgets-example.zip");
@@ -90,4 +94,39 @@ test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", as
     .tree.find((entry) => entry.path === "index.html");
   expect(home.content).toContain('<meta name="description" content="Acme Widgets builds hand-finished widgets');
   expect(home.content).toContain("<title>Acme Widgets</title>");
+});
+
+test("in teaser mode a buyer sees a locked report, pays once, and gets every fix", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "teaser");
+  await page.setExtraHTTPHeaders({ "x-e2e-teaser": "true" });
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}`);
+  await expect(page.getByRole("heading", { name: "We found 6 problems on acme-widgets.example" })).toBeVisible();
+  await expect(page.getByText("Missing meta description")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toHaveCount(0);
+
+  await page.route("https://test.dodopayments.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Dodo checkout</title><h1>Dodo</h1>" })
+  );
+  await page.getByRole("button", { name: "Unlock this report" }).click();
+  await expect(page).toHaveURL(/^https:\/\/test\.dodopayments\.com\/session\/cs_e2e_\d+$/);
+  const paid = await (await request.post("/__e2e/dodo/pay", { data: { ownerEmail: email } })).json();
+  expect(paid).toMatchObject({ received: true, paid: true });
+
+  await page.goto(`/beta/reports/${id}?checkout=return&fixRequestId=${paid.fixRequestId}`);
+  await expect(page.getByText("Payment confirmed").first()).toBeVisible();
+  await expect(page.getByText("Missing meta description on home").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Unlock this report" })).toHaveCount(0);
 });

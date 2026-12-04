@@ -308,7 +308,7 @@ export function WaitlistPage() {
           <h2 className="ink-gradient" id="final-title">
             Audit the whole site, free.
           </h2>
-          <p>Create a free account to audit up to 1,000 pages, keep every report and track each fix.</p>
+          <p>Create a free account to audit up to 1,000 pages, keep every report and track your score.</p>
           <div className="landing-final-form">
             <AccessForm />
           </div>
@@ -439,7 +439,7 @@ const HeroCheckForm = () => (
       </button>
     </div>
     <p className="form-message">
-      Free for any public page. No account, no card. Every problem is proven, and a rerun confirms the fix.
+      Free for any public page. No account, no card. You see your score and where the problems are.
     </p>
     <p className="landing-form-alt">
       Or <a href="#get-started">create a free account to audit the whole site →</a>

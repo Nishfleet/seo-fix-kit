@@ -154,6 +154,7 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
   ];
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
   const checkoutReturned = checkoutParam === "return" || checkoutParam === "repair-sprint-return";
+  const fixPackBought = checkoutReturned || ["paid", "in_progress", "delivered"].includes(report.fixRequest?.status);
 
   const pagesScanned = report.summary?.pagesScanned || 0;
   const maxPages = report.summary?.maxPages || DEFAULT_CRAWL_PAGES;
@@ -350,9 +351,11 @@ export function ReportView({ report, onRerun, rerunStatus, rerunMessage }) {
                 </div>
               </section>
 
-              <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
-                <FixQuotePanel report={report} hasPriorityFixes={topFixes.length > 0} />
-              </section>
+              {!fixPackBought && (
+                <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
+                  <FixQuotePanel report={report} hasPriorityFixes={topFixes.length > 0} />
+                </section>
+              )}
             </div>
 
             <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair")}>

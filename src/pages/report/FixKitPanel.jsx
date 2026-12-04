@@ -11,9 +11,7 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 function fixKitItems(manifest = {}) {
   const files = manifest.files || [];
-  const items = [
-    `Every fix in one checklist: ${plural(manifest.problems || 0, "problem", "problems")}, most important first`
-  ];
+  const items = [`Every fix in one checklist: ${plural(manifest.problems || 0, "fix", "fixes")}, most important first`];
   if (manifest.codeFiles) items.push(`Ready-to-paste code for ${plural(manifest.codeFiles, "page", "pages")}`);
   const rootFiles = ["robots.txt", "robots-additions.txt", "sitemap.xml", "llms.txt"].filter((file) =>
     files.includes(file)
