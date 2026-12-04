@@ -55,6 +55,7 @@ import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
 import { entityFindings, lookupWikidataEntity } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
+import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -352,6 +353,7 @@ export function createAuditEngine({
       }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...coverageFindings({ pages }),
+      ...hygieneFindings({ pages }),
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") })
     ];
     if (siteFindings.length) {
@@ -1649,6 +1651,28 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        domHygiene: (() => {
+          const counts = new Map();
+          for (const node of document.querySelectorAll("[id]")) counts.set(node.id, (counts.get(node.id) || 0) + 1);
+          const referenced = new Set();
+          for (const node of document.querySelectorAll(
+            "label[for], [aria-labelledby], [aria-describedby], [aria-controls]"
+          ))
+            for (const value of [
+              node.getAttribute("for"),
+              node.getAttribute("aria-labelledby"),
+              node.getAttribute("aria-describedby"),
+              node.getAttribute("aria-controls")
+            ])
+              for (const id of String(value || "").split(/\s+/)) if (id) referenced.add(id);
+          return {
+            domNodes: document.getElementsByTagName("*").length,
+            duplicateIds: [...referenced].filter((id) => (counts.get(id) || 0) > 1).slice(0, 5),
+            autoplaySound: [...document.querySelectorAll("video[autoplay], audio[autoplay]")].filter(
+              (node) => !node.muted && !node.hasAttribute("muted")
+            ).length
+          };
+        })(),
         libraries: (() => {
           const found = [];
           const add = (name, version) => typeof version === "string" && version && found.push({ name, version });
@@ -1699,6 +1723,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
       status: response?.status() || null,
       tls: await tlsDetails(response),
       assetHeaders: network?.assets || [],
+      ...(network?.errors?.length && facts.domHygiene
+        ? { domHygiene: { ...facts.domHygiene, jsErrors: network.errors.slice(0, 3) } }
+        : {}),
       loadSettled,
       loadDurationMs: clock.now() - started
     };
@@ -1749,13 +1776,22 @@ function trackRequests(page) {
       return;
     }
   });
+  const errors = [];
+  page.on("pageerror", (error) => {
+    if (errors.length < 5)
+      errors.push(
+        String(error?.message || error)
+          .split("\n")[0]
+          .slice(0, 160)
+      );
+  });
   for (const event of ["requestfinished", "requestfailed"]) {
     page.on(event, (request) => {
       inFlight.delete(request);
       changed();
     });
   }
-  return { inFlight, listeners, assets };
+  return { inFlight, listeners, assets, errors };
 }
 
 async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
@@ -2026,6 +2062,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
+    hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
