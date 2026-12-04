@@ -13,9 +13,10 @@ import {
   inspectionCandidates,
   vanishedPages
 } from "../../shared/search-opportunities.js";
+import { pickListing } from "../../shared/google-listing-rules.js";
 import { runBounded } from "./bounded.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
-import { cleanText } from "./text.js";
+import { cleanText, safeHostname } from "./text.js";
 
 export const GOOGLE_SCOPES = {
   searchConsole: "https://www.googleapis.com/auth/webmasters.readonly",
@@ -40,6 +41,7 @@ const BUSINESS_ACCOUNTS_API = "https://mybusinessaccountmanagement.googleapis.co
 const BUSINESS_INFO_API = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const BUSINESS_READ_MASK =
   "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata";
+const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const MAX_LISTING_ACCOUNTS = 5;
 const MERCHANT_PAGE_SIZE = 1000;
@@ -395,12 +397,29 @@ async function businessLocations(accessToken) {
         accessToken,
         `${BUSINESS_INFO_API}/${name}/locations?pageSize=100&readMask=${encodeURIComponent(BUSINESS_READ_MASK)}`
       ).then(
-        (payload) => payload?.locations || [],
+        (payload) => (payload?.locations || []).map((location) => ({ ...location, account: name })),
         () => []
       )
     )
   );
   return { checked: true, locations: pages.flat() };
+}
+
+async function businessReviews(accessToken, listing) {
+  if (!/^accounts\/\d+$/.test(listing?.account || "") || !/^locations\/\d+$/.test(listing?.name || "")) return null;
+  const payload = await googleApi(
+    accessToken,
+    `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}/reviews?pageSize=50&orderBy=updateTime%20desc`
+  );
+  return {
+    averageRating: Number(payload?.averageRating || 0),
+    totalReviewCount: Number(payload?.totalReviewCount || 0),
+    reviews: (payload?.reviews || []).map((review) => ({
+      starRating: String(review?.starRating || ""),
+      createTime: String(review?.createTime || ""),
+      replied: Boolean(review?.reviewReply?.comment)
+    }))
+  };
 }
 
 async function merchantProducts(accessToken) {
@@ -439,6 +458,8 @@ export async function googleListingsForAudit(env, job) {
       scopes.business ? businessLocations(accessToken).catch(() => null) : null,
       scopes.merchant ? merchantProducts(accessToken).catch(() => null) : null
     ]);
+    const { listing } = pickListing(business?.locations || [], safeHostname(job.target_url));
+    if (listing) listing.reviews = await businessReviews(accessToken, listing).catch(() => null);
     return { business, merchant };
   } catch {
     return null;
