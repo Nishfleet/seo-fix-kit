@@ -48,7 +48,16 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { EMAIL_PROVIDER, sendWorkerEmail, shouldSkipOwnedInternalEmail } from "../lib/email.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
-import { formatMinorCurrency, loadPublicPlans } from "../lib/plan-pricing.js";
+import { formatMinorCurrency, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
+import { signState, verifyState } from "../lib/secret-box.js";
+import {
+  SHOPIFY_BILLING_PROVIDER,
+  createShopifyOneTimeCharge,
+  createShopifySubscription,
+  shopifyBilledConnection,
+  shopifyBillingAdminUrl,
+  shopifyCharge
+} from "../lib/shopify-billing.js";
 import { preserveFixRequestReports, reportJsonForRow } from "../lib/report-data.js";
 import { repairProposalSummariesForFixRequests } from "../lib/repair-proposal-summary.js";
 import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
@@ -376,7 +385,8 @@ async function requestFixPack(request, env) {
   const cachedResponse = cachedFixPackCheckout(fixRequest);
   if (cachedResponse) return cachedResponse;
 
-  if (!hasDodoCheckoutConfig(env)) {
+  const shopifyConnection = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
+  if (!shopifyConnection && !hasDodoCheckoutConfig(env)) {
     return jsonNoStore({
       ok: true,
       mode: "request",
@@ -421,10 +431,25 @@ async function requestFixPack(request, env) {
     return claimedCached || checkoutInProgressResponse({ offer: FIX_PACK_OFFER, selectedRepair: null });
   }
 
-  const expectedPrice = await expectedFixPackPrice(request, env, access);
+  let expectedPrice;
   let checkout;
   try {
-    checkout = await createDodoFixPackCheckout(request, env, row, fixRequest, access, repairContext.selectedRepair);
+    if (shopifyConnection) {
+      const price = await shopifyPlanPrice(env, OFFER_KEYS.FIX_PACK);
+      expectedPrice = { amount: price.amountMinor, currency: price.currency };
+      checkout = await createShopifyOneTimeCharge(shopifyConnection, {
+        name: `SEO Fix Kit Fix Pack for ${row.target_host || "your store"}`.slice(0, 255),
+        price,
+        returnUrl: await shopifyReturnUrl(request, env, {
+          o: access.ownerEmail,
+          k: OFFER_KEYS.FIX_PACK,
+          fr: fixRequest.id
+        })
+      });
+    } else {
+      expectedPrice = await expectedFixPackPrice(request, env, access);
+      checkout = await createDodoFixPackCheckout(request, env, row, fixRequest, access, repairContext.selectedRepair);
+    }
   } catch (error) {
     await releaseFixRequestCheckoutLock(env, fixRequest.id);
     return jsonNoStore(
@@ -457,7 +482,7 @@ async function requestFixPack(request, env) {
       checkout.checkoutSessionId,
       checkout.checkoutUrl,
       checkoutCreatedAt,
-      dodoProductId(env),
+      shopifyConnection ? SHOPIFY_BILLING_PROVIDER : dodoProductId(env),
       JSON.stringify(checkoutRepairTarget(repairContext.selectedRepair)),
       expectedPrice.amount,
       expectedPrice.currency,
@@ -696,7 +721,8 @@ async function requestMonitoringCheckout(request, env) {
   if (parsed.error) return json(parsed.error, 400);
   const body = parsed.data;
   const config = dodoMonitoringCheckoutConfigStatus(env);
-  if (!hasDodoMonitoringCheckoutConfig(env)) {
+  const shopifyConnection = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
+  if (!shopifyConnection && !hasDodoMonitoringCheckoutConfig(env)) {
     const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, 0);
     return monitoringCheckoutErrorResponse({
       status: 503,
@@ -765,7 +791,9 @@ async function requestMonitoringCheckout(request, env) {
       mode: "checkout",
       checkoutUrl,
       checkoutAvailable: true,
-      message: "Checkout opens on Dodo Payments. Monitoring starts once Dodo confirms your payment.",
+      message: shopifyConnection
+        ? "Approve the charge in Shopify. Pro starts as soon as you do."
+        : "Checkout opens on Dodo Payments. Monitoring starts once Dodo confirms your payment.",
       monitoring,
       offer: MONITORING_OFFER,
       target: monitoringCheckoutTargetResponse(context)
@@ -796,7 +824,9 @@ async function requestMonitoringCheckout(request, env) {
 
   let checkout;
   try {
-    checkout = await createDodoMonitoringCheckout(request, env, access, context);
+    checkout = shopifyConnection
+      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, MONITORING_PLAN)
+      : await createDodoMonitoringCheckout(request, env, access, context);
   } catch (error) {
     await releaseMonitoringCheckoutLock(env, access.ownerEmail);
     return monitoringCheckoutErrorResponse({
@@ -825,7 +855,8 @@ async function requestAgencyCheckout(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const plan = SUBSCRIPTION_PLANS[AGENCY_OFFER.productKey];
   const config = dodoAgencyCheckoutConfigStatus(env);
-  if (!config.checkoutReady) {
+  const shopifyConnection = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
+  if (!shopifyConnection && !config.checkoutReady) {
     return jsonNoStore(
       {
         error: "Agency Workspace checkout is not open yet. You have not been charged.",
@@ -864,7 +895,9 @@ async function requestAgencyCheckout(request, env) {
       mode: "checkout",
       checkoutUrl,
       checkoutAvailable: true,
-      message: "Checkout opens on Dodo Payments. Agency Workspace starts once Dodo confirms your payment.",
+      message: shopifyConnection
+        ? "Approve the charge in Shopify. Agency Workspace starts as soon as you do."
+        : "Checkout opens on Dodo Payments. Agency Workspace starts once Dodo confirms your payment.",
       offer: AGENCY_OFFER
     });
   const lock = await claimPlanCheckout(env, access.ownerEmail, plan.offerKey);
@@ -877,7 +910,9 @@ async function requestAgencyCheckout(request, env) {
   }
   let checkout;
   try {
-    checkout = await createDodoPlanCheckout(request, env, access, plan);
+    checkout = shopifyConnection
+      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, plan)
+      : await createDodoPlanCheckout(request, env, access, plan);
   } catch (error) {
     await env.WAITLIST_DB.prepare(
       "UPDATE plan_checkout_sessions SET lock_until = NULL WHERE owner_email = ? AND offer_key = ?"
@@ -963,6 +998,215 @@ async function createDodoPlanCheckout(request, env, access, plan) {
     throw Object.assign(new Error("Dodo did not return a valid checkout URL."), { code: "DODO_CHECKOUT_URL_INVALID" });
   }
   return { checkoutUrl, checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || "" };
+}
+
+const SHOPIFY_RETURN_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+async function shopifyPlanPrice(env, key) {
+  const price = await listedPlanPrice(env, key);
+  if (!price?.amountMinor || price.currency !== "USD") {
+    throw Object.assign(new Error("This plan's price could not be loaded. Try again in a minute."), {
+      code: "SHOPIFY_PRICE_UNAVAILABLE"
+    });
+  }
+  return price;
+}
+
+async function shopifyReturnUrl(request, env, payload) {
+  const url = new URL("/api/shopify/billing/return", request.url);
+  url.searchParams.set("state", await signState(env, { p: "shopify-charge", ...payload }, SHOPIFY_RETURN_TTL_SECONDS));
+  return url.toString();
+}
+
+async function createShopifyPlanCharge(request, env, connection, access, plan) {
+  return createShopifySubscription(connection, {
+    name: `SEO Fix Kit ${plan.offerKey === OFFER_KEYS.AGENCY_WORKSPACE ? "Agency Workspace" : "Pro"}`,
+    price: await shopifyPlanPrice(env, plan.offerKey),
+    returnUrl: await shopifyReturnUrl(request, env, { o: access.ownerEmail, k: plan.offerKey })
+  });
+}
+
+const SHOPIFY_PLANS = {
+  [OFFER_KEYS.MONITORING]: MONITORING_PLAN,
+  [OFFER_KEYS.AGENCY_WORKSPACE]: SUBSCRIPTION_PLANS[AGENCY_OFFER.productKey]
+};
+
+const shopifyBilling = (chargeId) => ({
+  source: "shopify_billing",
+  provider: SHOPIFY_BILLING_PROVIDER,
+  productId: chargeId
+});
+
+function redirectPage(location) {
+  const headers = secureHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  headers.set("referrer-policy", "no-referrer");
+  const safe = location.replace(/[^A-Za-z0-9/?=&%._-]/g, "");
+  return new Response(
+    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${safe}"><title>Back to SEO Fix Kit</title><p><a href="${safe}">Back to SEO Fix Kit</a></p>`,
+    { headers }
+  );
+}
+
+async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now) {
+  if (fixRequest.paid_at && fixRequest.payment_id === charge.id) return;
+  const payment = {
+    paymentId: charge.id,
+    checkoutSessionId: charge.id,
+    amount: charge.amountMinor,
+    currency: charge.currency,
+    customerEmail: ownerEmail
+  };
+  await env.WAITLIST_DB.prepare(
+    `UPDATE fix_requests
+     SET status = CASE WHEN status IN ('in_progress', 'delivered', 'refunded', 'disputed') THEN status ELSE 'paid' END,
+         payment_id = ?, payment_amount = ?, payment_currency = ?, payment_customer_email = ?,
+         is_test = CASE WHEN ? = 1 THEN 1 ELSE is_test END,
+         paid_at = COALESCE(paid_at, ?), due_at = COALESCE(due_at, ?), next_update_at = COALESCE(next_update_at, ?),
+         updated_at = ?
+     WHERE id = ? AND paid_at IS NULL`
+  )
+    .bind(
+      charge.id,
+      charge.amountMinor,
+      charge.currency,
+      ownerEmail,
+      charge.test ? 1 : 0,
+      now,
+      isoDaysFromNow(FIX_PACK_DUE_DAYS),
+      isoDaysFromNow(FIX_PACK_NEXT_UPDATE_DAYS),
+      now,
+      fixRequest.id
+    )
+    .run();
+  await recordFixRequestPayment(env, { fixRequestId: fixRequest.id, payment, role: "primary", webhookId: "", now });
+  await logFixRequestEvent(env, {
+    fixRequestId: fixRequest.id,
+    event: "payment_succeeded",
+    actorType: "shopify",
+    fromStatus: fixRequest.status || "new",
+    toStatus: "paid",
+    reason: charge.id,
+    detail: { amount: charge.amountMinor, currency: charge.currency, test: charge.test }
+  });
+  const updated = (await fixRequestById(env, fixRequest.id)) || { ...fixRequest, status: "paid" };
+  await seedRepairProposalsForPaidFixRequest(env, updated, now);
+  await preserveFixRequestReports(env, updated);
+  await notifyPaymentSucceeded(env, updated, payment, { offerKey: OFFER_KEYS.FIX_PACK });
+}
+
+async function finishShopifyCharge(request, env) {
+  const state = await verifyState(env, new URL(request.url).searchParams.get("state") || "");
+  if (!state || state.p !== "shopify-charge") return redirectPage("/beta/billing?checkout=expired");
+  const ownerEmail = String(state.o || "");
+  const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
+  if (!connection) return redirectPage("/beta/billing?checkout=expired");
+  const now = new Date().toISOString();
+
+  if (state.k === OFFER_KEYS.FIX_PACK) {
+    const fixRequest = await fixRequestById(env, String(state.fr || ""));
+    if (!fixRequest || fixRequest.owner_email !== ownerEmail || !fixRequest.checkout_session_id) {
+      return redirectPage("/beta/billing?checkout=expired");
+    }
+    const back = `/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
+    const charge = await shopifyCharge(connection, fixRequest.checkout_session_id).catch(() => null);
+    if (charge?.status !== "ACTIVE") return redirectPage(`${back}?checkout=cancelled`);
+    await fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now);
+    return redirectPage(`${back}?checkout=return`);
+  }
+
+  const plan = SHOPIFY_PLANS[state.k];
+  if (!plan) return redirectPage("/beta/billing?checkout=expired");
+  const table = plan === MONITORING_PLAN ? "monitoring_checkout_sessions" : "plan_checkout_sessions";
+  const session = await env.WAITLIST_DB.prepare(
+    `SELECT checkout_session_id FROM ${table} WHERE owner_email = ?${table === "plan_checkout_sessions" ? " AND offer_key = ?" : ""} LIMIT 1`
+  )
+    .bind(...(table === "plan_checkout_sessions" ? [ownerEmail, plan.offerKey] : [ownerEmail]))
+    .first();
+  const charge = session?.checkout_session_id
+    ? await shopifyCharge(connection, session.checkout_session_id).catch(() => null)
+    : null;
+  if (charge?.status !== "ACTIVE") return redirectPage(`/beta/billing?checkout=cancelled`);
+  const result = await upsertPlanEntitlement(
+    env,
+    {
+      subscriptionId: charge.id,
+      currentPeriodStart: charge.currentPeriodStart,
+      currentPeriodEnd: charge.currentPeriodEnd
+    },
+    ownerEmail,
+    now,
+    plan,
+    shopifyBilling(charge.id)
+  );
+  await logOfferEntitlementEvent(env, {
+    offerKey: plan.offerKey,
+    ownerEmail,
+    entitlementId: result.entitlementId || "",
+    event: result.ignored ? "subscription_ignored" : "subscription_active",
+    fromStatus: result.fromStatus || "",
+    toStatus: result.toStatus || "active",
+    detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId: charge.id, test: charge.test }
+  });
+  if (!result.ignored) await startMonitoringAfterPurchase(env, ownerEmail, now);
+  return redirectPage(`/beta/billing?checkout=${plan.offerKey}-return`);
+}
+
+const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED", "FROZEN"]);
+
+async function endShopifyPlansForShop(env, shop) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT e.subscription_id FROM offer_entitlements e WHERE e.provider = ? AND e.status = 'active' AND e.revoked_at IS
+      NULL AND e.owner_email IN (SELECT owner_email FROM fix_connections WHERE provider = 'shopify' AND
+      json_extract(meta_json, '$.shop') = ?)`
+  )
+    .bind(SHOPIFY_BILLING_PROVIDER, shop)
+    .all();
+  for (const row of rows.results || []) {
+    await shopifySubscriptionUpdated(env, shop, {
+      app_subscription: { admin_graphql_api_id: row.subscription_id, status: "CANCELLED" }
+    });
+  }
+}
+
+async function shopifySubscriptionUpdated(env, shop, payload = {}) {
+  const subscription = payload.app_subscription || {};
+  const id = String(subscription.admin_graphql_api_id || "");
+  const status = String(subscription.status || "").toUpperCase();
+  if (!id || !SHOPIFY_ENDED.has(status)) return { ignored: true };
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, offer_key FROM offer_entitlements WHERE subscription_id = ? AND provider = ? LIMIT 1`
+  )
+    .bind(id, SHOPIFY_BILLING_PROVIDER)
+    .first();
+  if (!row) return { ignored: true };
+  const owned = await env.WAITLIST_DB.prepare(
+    `SELECT 1 FROM fix_connections WHERE owner_email = ? AND provider = 'shopify' AND json_extract(meta_json, '$.shop') =
+      ? LIMIT 1`
+  )
+    .bind(row.owner_email, shop)
+    .first();
+  if (!owned) return { ignored: true };
+  const plan = SHOPIFY_PLANS[row.offer_key];
+  if (!plan) return { ignored: true };
+  const now = new Date().toISOString();
+  const result = await revokePlanEntitlement(
+    env,
+    { subscriptionId: id },
+    row.owner_email,
+    status.toLowerCase(),
+    now,
+    plan
+  );
+  await logOfferEntitlementEvent(env, {
+    offerKey: plan.offerKey,
+    ownerEmail: row.owner_email,
+    entitlementId: result.entitlementId || "",
+    event: "subscription_inactive",
+    fromStatus: result.fromStatus || "",
+    toStatus: result.toStatus || status.toLowerCase(),
+    detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId: id, shopifyStatus: status }
+  });
+  return { revoked: true };
 }
 
 function freshMonitoringCheckoutUrl(row, targetHost) {
@@ -1188,6 +1432,8 @@ async function billingPortalReference(env, ownerEmail) {
 async function openBillingPortal(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
+  const shopifyConnection = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
+  if (shopifyConnection) return jsonNoStore({ ok: true, url: shopifyBillingAdminUrl(shopifyConnection.meta.shop) });
   const base = dodoBaseUrl(env);
   const apiKey = dodoApiKey(env);
   if (!base || !apiKey) {
@@ -3103,7 +3349,12 @@ function monitoringSubscriptionNextStatus(eventType, subscriptionStatus = "") {
   return "unchanged";
 }
 
-async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = MONITORING_PLAN) {
+async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = MONITORING_PLAN, billing = null) {
+  const { source, provider, productId } = billing || {
+    source: "dodo_subscription",
+    provider: "dodo",
+    productId: plan.productId(env)
+  };
   const existing = await findPlanEntitlement(env, ownerEmail, subscription.subscriptionId, {
     subscriptionFirst: true,
     subscriptionOnly: true,
@@ -3123,8 +3374,8 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
     await env.WAITLIST_DB.prepare(
       `UPDATE offer_entitlements
        SET status = 'active',
-           source = 'dodo_subscription',
-           provider = 'dodo',
+           source = ?,
+           provider = ?,
            product_id = ?,
            subscription_id = ?,
            limits_json = ?,
@@ -3135,7 +3386,9 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
        WHERE id = ?`
     )
       .bind(
-        plan.productId(env),
+        source,
+        provider,
+        productId,
         subscription.subscriptionId || existing.subscription_id || "",
         JSON.stringify(limits),
         subscription.currentPeriodStart || "",
@@ -3162,8 +3415,8 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
     await env.WAITLIST_DB.prepare(
       `UPDATE offer_entitlements
        SET status = 'active',
-           source = 'dodo_subscription',
-           provider = 'dodo',
+           source = ?,
+           provider = ?,
            product_id = ?,
            subscription_id = ?,
            limits_json = ?,
@@ -3174,7 +3427,9 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
        WHERE id = ?`
     )
       .bind(
-        plan.productId(env),
+        source,
+        provider,
+        productId,
         subscription.subscriptionId,
         JSON.stringify(limits),
         subscription.currentPeriodStart || "",
@@ -3191,13 +3446,15 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
     `INSERT INTO offer_entitlements
       (id, owner_email, offer_key, status, source, provider, product_id, subscription_id, limits_json,
        current_period_start, current_period_end, created_at, updated_at, revoked_at)
-     VALUES (?, ?, ?, 'active', 'dodo_subscription', 'dodo', ?, ?, ?, ?, ?, ?, ?, NULL)`
+     VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
   )
     .bind(
       id,
       ownerEmail,
       plan.offerKey,
-      plan.productId(env),
+      source,
+      provider,
+      productId,
       subscription.subscriptionId || "",
       JSON.stringify(limits),
       subscription.currentPeriodStart || "",
@@ -3237,7 +3494,7 @@ async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", options
     const bySubscription = await env.WAITLIST_DB.prepare(
       `SELECT *
        FROM offer_entitlements
-       WHERE provider = 'dodo'
+       WHERE provider IN ('dodo', 'shopify')
          AND subscription_id = ?
          AND offer_key = ?
        ORDER BY updated_at DESC
@@ -3264,7 +3521,7 @@ async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", options
     const bySubscription = await env.WAITLIST_DB.prepare(
       `SELECT *
        FROM offer_entitlements
-       WHERE provider = 'dodo'
+       WHERE provider IN ('dodo', 'shopify')
          AND subscription_id = ?
          AND offer_key = ?
        ORDER BY updated_at DESC
@@ -3792,7 +4049,9 @@ export {
   dodoConfigMissing,
   dodoPaymentIdentityStatus,
   dodoSubscriptionIdentityStatus,
+  endShopifyPlansForShop,
   fetchDodoJson,
+  finishShopifyCharge,
   findFixRequestForPayment,
   findPlanEntitlement as findMonitoringEntitlement,
   fixRequestNotificationRecipients,
@@ -3828,6 +4087,7 @@ export {
   reserveDodoWebhookEvent,
   safeDodoCheckoutUrl,
   seedRepairProposalsForFixRequest,
+  shopifySubscriptionUpdated,
   textValue,
   validateFinalReportForFixRequest
 };

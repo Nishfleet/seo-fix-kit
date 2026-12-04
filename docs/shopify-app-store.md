@@ -22,10 +22,27 @@ Tokens refresh an hour after issue, inside `loadConnection`. Older non-expiring 
 are exchanged for expiring ones the first time they are used, ahead of Shopify
 rejecting them on 1 April 2027.
 
+## Billing
+
+Accounts with a store installed from Shopify pay through Shopify Billing (rule 1.2), at
+the same prices as on seofixkit.com. Everyone else keeps paying through Dodo.
+
+- Fix Pack: `appPurchaseOneTimeCreate`. Pro and Agency Workspace:
+  `appSubscriptionCreate`, every 30 days, replacing the current plan right away, so
+  merchants can move between plans themselves (rule 1.2.3).
+- Prices come from the Dodo products (USD), so a price change in Dodo also changes
+  the Shopify charge.
+- After the merchant approves, Shopify sends them to `/api/shopify/billing/return`.
+  The Worker checks the charge with Shopify before it unlocks anything. Development
+  stores get test charges, and those Fix Packs are marked as tests.
+- `app_subscriptions/update` and `app/uninstalled` turn the plan off when a
+  subscription is cancelled, declined, frozen or expired.
+- "Manage billing" opens the store's Shopify billing page.
+- Refunds you give in the Partner Dashboard are not synced. Mark the order refunded in
+  admin as well.
+
 ## Before submitting
 
-- Charges go through Shopify Billing (rule 1.2). This is the next PR; don't submit
-  before it merges.
 - In the Partner Dashboard: a 1200 x 1200 icon, 3 to 6 screenshots at 1600 x 900, a
   2 to 3 minute screencast of install and the first audit, the privacy policy URL
   (`https://seofixkit.com/privacy`), and an emergency email and phone.

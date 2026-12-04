@@ -17,7 +17,7 @@ redirect_urls = [
 api_version = "2026-10"
 
   [[webhooks.subscriptions]]
-  topics = ["app/uninstalled"]
+  topics = ["app/uninstalled", "app_subscriptions/update"]
   uri = "https://seofixkit.com/api/webhooks/shopify"
 
   [[webhooks.subscriptions]]
