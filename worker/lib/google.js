@@ -19,8 +19,11 @@ import { cleanText } from "./text.js";
 
 export const GOOGLE_SCOPES = {
   searchConsole: "https://www.googleapis.com/auth/webmasters.readonly",
-  analytics: "https://www.googleapis.com/auth/analytics.readonly"
+  analytics: "https://www.googleapis.com/auth/analytics.readonly",
+  business: "https://www.googleapis.com/auth/business.manage",
+  merchant: "https://www.googleapis.com/auth/content"
 };
+export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant"];
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
@@ -33,6 +36,13 @@ const ANALYTICS_ADMIN_API = "https://analyticsadmin.googleapis.com/v1beta";
 const ANALYTICS_DATA_API = "https://analyticsdata.googleapis.com/v1beta";
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_ANALYTICS_PROPERTIES = 25;
+const BUSINESS_ACCOUNTS_API = "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
+const BUSINESS_INFO_API = "https://mybusinessbusinessinformation.googleapis.com/v1";
+const BUSINESS_READ_MASK =
+  "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata";
+const MERCHANT_API = "https://merchantapi.googleapis.com";
+const MAX_LISTING_ACCOUNTS = 5;
+const MERCHANT_PAGE_SIZE = 1000;
 const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
 const LONG_WINDOW_DAYS = 90;
 const KEY_INFO = new TextEncoder().encode("seofixkit google tokens v1");
@@ -126,13 +136,19 @@ export function randomState() {
   return base64Url(crypto.getRandomValues(new Uint8Array(24)));
 }
 
-export function authorizationUrl(env, { redirectUri, state, challenge, loginHint = "" }) {
+export function authorizationUrl(env, { redirectUri, state, challenge, loginHint = "", extras = [] }) {
   const url = new URL(AUTH_URL);
   url.search = new URLSearchParams({
     client_id: String(env.GOOGLE_OAUTH_CLIENT_ID || ""),
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: ["openid", "email", GOOGLE_SCOPES.searchConsole, GOOGLE_SCOPES.analytics].join(" "),
+    scope: [
+      "openid",
+      "email",
+      GOOGLE_SCOPES.searchConsole,
+      GOOGLE_SCOPES.analytics,
+      ...extras.filter((key) => OPTIONAL_GOOGLE_SCOPES.includes(key)).map((key) => GOOGLE_SCOPES[key])
+    ].join(" "),
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
@@ -213,7 +229,7 @@ async function googleApi(accessToken, url, body) {
 
 export function grantedScopes(scope) {
   const granted = new Set(String(scope || "").split(/\s+/));
-  return { searchConsole: granted.has(GOOGLE_SCOPES.searchConsole), analytics: granted.has(GOOGLE_SCOPES.analytics) };
+  return Object.fromEntries(Object.entries(GOOGLE_SCOPES).map(([key, scope]) => [key, granted.has(scope)]));
 }
 
 export async function listSearchConsoleSites(accessToken) {
@@ -365,6 +381,68 @@ async function analyticsAiReferrals(accessToken, property, range, host) {
     limit: 500
   });
   return aiReferralSummary(payload?.rows || [], host);
+}
+
+async function businessLocations(accessToken) {
+  const accounts = await googleApi(accessToken, `${BUSINESS_ACCOUNTS_API}?pageSize=20`);
+  const names = (accounts?.accounts || [])
+    .map((account) => String(account?.name || ""))
+    .filter((name) => /^accounts\/\d+$/.test(name))
+    .slice(0, MAX_LISTING_ACCOUNTS);
+  const pages = await Promise.all(
+    names.map((name) =>
+      googleApi(
+        accessToken,
+        `${BUSINESS_INFO_API}/${name}/locations?pageSize=100&readMask=${encodeURIComponent(BUSINESS_READ_MASK)}`
+      ).then(
+        (payload) => payload?.locations || [],
+        () => []
+      )
+    )
+  );
+  return { checked: true, locations: pages.flat() };
+}
+
+async function merchantProducts(accessToken) {
+  const accounts = await googleApi(accessToken, `${MERCHANT_API}/accounts/v1/accounts?pageSize=50`);
+  const names = (accounts?.accounts || [])
+    .map((account) => String(account?.name || ""))
+    .filter((name) => /^accounts\/\d+$/.test(name))
+    .slice(0, MAX_LISTING_ACCOUNTS);
+  const pages = await Promise.all(
+    names.map((name) =>
+      googleApi(accessToken, `${MERCHANT_API}/products/v1/${name}/products?pageSize=${MERCHANT_PAGE_SIZE}`).then(
+        (payload) =>
+          (payload?.products || []).map((product) => ({
+            name: String(product?.name || ""),
+            productAttributes: { link: String(product?.productAttributes?.link || "") },
+            productStatus: { itemLevelIssues: product?.productStatus?.itemLevelIssues || [] }
+          })),
+        () => []
+      )
+    )
+  );
+  return { checked: true, products: pages.flat() };
+}
+
+export async function googleListingsForAudit(env, job) {
+  const ownerEmail = String(job.owner_email || "");
+  if (!googleConfigured(env) || !ownerEmail) return null;
+  const connection = await loadGoogleConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return null;
+  const scopes = grantedScopes(connection.scopes);
+  if (!scopes.business && !scopes.merchant) return null;
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return null;
+  try {
+    const accessToken = await accessTokenFor(env, connection);
+    const [business, merchant] = await Promise.all([
+      scopes.business ? businessLocations(accessToken).catch(() => null) : null,
+      scopes.merchant ? merchantProducts(accessToken).catch(() => null) : null
+    ]);
+    return { business, merchant };
+  } catch {
+    return null;
+  }
 }
 
 export async function loadGoogleConnection(env, ownerEmail) {

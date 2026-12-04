@@ -108,7 +108,12 @@ export async function startGoogleConnect(request, env) {
   );
   const response = jsonNoStore({
     ok: true,
-    url: authorizationUrl(env, { redirectUri: redirectUri(request), state, challenge })
+    url: authorizationUrl(env, {
+      redirectUri: redirectUri(request),
+      state,
+      challenge,
+      extras: String(new URL(request.url).searchParams.get("add") || "").split(",")
+    })
   });
   response.headers.append("set-cookie", stateCookie(request, sealed, GOOGLE_STATE_TTL_SECONDS));
   return response;

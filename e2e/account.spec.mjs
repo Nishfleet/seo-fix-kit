@@ -580,7 +580,7 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
 
   await page.goto("/beta/sites");
-  const card = page.getByRole("region", { name: "Search Console and GA4" });
+  const card = page.getByRole("region", { name: "Google data" });
   await expect(card.getByRole("link", { name: "Unlock with a paid plan" })).toBeVisible();
   await card.screenshot({ path: testInfo.outputPath("google-locked.png") });
 

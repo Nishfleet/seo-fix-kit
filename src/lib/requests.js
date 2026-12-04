@@ -363,8 +363,9 @@ export async function analyzeLogFile(reportId, file) {
 export const fetchGoogleStatus = async () =>
   apiFetch("/api/google", { requireOkFlag: false, fallbackError: "Your Google connection didn’t load." });
 
-export async function startGoogleConnect() {
-  const payload = await apiFetch("/api/google/connect", {
+export async function startGoogleConnect(extras = []) {
+  const query = extras.length ? `?add=${encodeURIComponent(extras.join(","))}` : "";
+  const payload = await apiFetch(`/api/google/connect${query}`, {
     method: "POST",
     fallbackError: "Google sign-in didn’t start. Try again."
   });

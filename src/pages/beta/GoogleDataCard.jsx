@@ -40,7 +40,7 @@ export function GoogleDataCard({ sites = [] }) {
     <section className="app-card" aria-labelledby="google-data-title">
       <div className="app-card-head">
         <div>
-          <h2 id="google-data-title">Search Console and GA4</h2>
+          <h2 id="google-data-title">Google data</h2>
           <p className="app-card-subtle">
             Connect Google once. Every audit then pulls your real queries, clicks and organic conversions, and puts the
             fixes behind your best pages first. Read-only: SEO Fix Kit cannot change anything in your Google account.
@@ -62,7 +62,12 @@ export function GoogleDataCard({ sites = [] }) {
         )}
         {data?.eligible && (!connection || connection.status !== "active") && (
           <div className="app-card-actions">
-            <button className="app-button" disabled={connect.isPending} onClick={() => connect.mutate()} type="button">
+            <button
+              className="app-button"
+              disabled={connect.isPending}
+              onClick={() => connect.mutate([])}
+              type="button"
+            >
               {connect.isPending ? "Opening Google…" : connection ? "Reconnect Google" : "Connect Google"}
             </button>
           </div>
@@ -81,11 +86,47 @@ export function GoogleDataCard({ sites = [] }) {
               <Badge tone="bad">Needs reconnecting</Badge>
             )}{" "}
             {connection.googleEmail || "Google account"} ·{" "}
-            {[connection.scopes.searchConsole && "Search Console", connection.scopes.analytics && "GA4"]
-              .filter(Boolean)
-              .join(" and ")}
+            {new Intl.ListFormat("en").format(
+              [
+                connection.scopes.searchConsole && "Search Console",
+                connection.scopes.analytics && "GA4",
+                connection.scopes.business && "Business Profile",
+                connection.scopes.merchant && "Merchant Center"
+              ].filter(Boolean)
+            )}
           </p>
           {connection.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
+          {connection.status === "active" && (!connection.scopes.business || !connection.scopes.merchant) && (
+            <div className="google-data-extras">
+              <p className="app-card-subtle">
+                Also check your Google Business Profile (hours, categories, the website it links to, and that your name,
+                address and phone match the site) and Merchant Center (products Google Shopping rejected or limits).
+                Google only offers edit-level access for these two, but SEO Fix Kit only reads them.
+              </p>
+              <div className="app-card-actions">
+                {!connection.scopes.business && (
+                  <button
+                    className="app-button-secondary"
+                    disabled={connect.isPending}
+                    onClick={() => connect.mutate(["business"])}
+                    type="button"
+                  >
+                    Add Business Profile
+                  </button>
+                )}
+                {!connection.scopes.merchant && (
+                  <button
+                    className="app-button-secondary"
+                    disabled={connect.isPending}
+                    onClick={() => connect.mutate(["merchant"])}
+                    type="button"
+                  >
+                    Add Merchant Center
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           {connection.status === "active" && hosts.length > 0 && (
             <ul className="google-data-sites">
               {hosts.map((host) => (

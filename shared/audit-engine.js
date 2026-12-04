@@ -22,6 +22,7 @@ import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
+import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
@@ -329,7 +330,7 @@ export function createAuditEngine({
         fetcher: fetchImpl,
         privateAddressResolver: privateDnsGuard
       }),
-      buildLocalSeoAudit(report, options.localSeo || options.localSeoInput || {}, {
+      buildLocalSeoAudit(report, listedLocalSeo(options, startUrl), {
         allowPrivate: allowLocalAudits && options.allowPrivateLocalSeo === true,
         fetcher: fetchImpl,
         privateAddressResolver: privateDnsGuard
@@ -371,7 +372,8 @@ export function createAuditEngine({
         slashProbe: siteProbes.slashProbe
       }),
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") }),
-      ...webRiskFindings(options.webRisk)
+      ...webRiskFindings(options.webRisk),
+      ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname })
     ];
     if (siteFindings.length) {
       findings = [
@@ -3979,6 +3981,13 @@ function trimSentence(value, max) {
 }
 
 const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });
+
+function listedLocalSeo(options, startUrl) {
+  const input = options.localSeo || options.localSeoInput || {};
+  const business = options.googleListings?.business;
+  if (!business?.checked) return input;
+  return localSeoFromListing(pickListing(business.locations || [], new URL(startUrl).hostname).listing, input);
+}
 
 export const ROOT_PUBLIC_PATHS = [
   "/",

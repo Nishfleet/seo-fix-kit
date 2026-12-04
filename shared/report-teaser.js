@@ -6,6 +6,7 @@ const AREAS = [
     "Security",
     /\b(https|hsts|security|ssl|tls|certificate|spf|dmarc|cookies|vulnerabilit(y|ies)|private files|plain http|localhost|protocol-relative|noopener)\b/i
   ],
+  ["Google listings", /\b(Business Profile|Google Shopping)\b/],
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
   ["AI answers", /\bAI Answer Readiness\b/],
   ["Indexing", /\b(robots\.txt|noindex|sitemap|canonical|hreflang|redirect|soft 404|trailing slash|404 page)/i],
