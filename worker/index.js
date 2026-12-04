@@ -465,7 +465,9 @@ app.notFound(async (c) => {
 
 app.onError((error, c) => {
   if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
-  console.error(`Unhandled error on ${c.req.method} ${new URL(c.req.url).pathname}`, error);
+  const { pathname } = new URL(c.req.url);
+  console.error(`Unhandled error on ${c.req.method} ${pathname}`, error);
+  recordServerError(c, pathname, error);
   return json(
     {
       error:
@@ -476,6 +478,21 @@ app.onError((error, c) => {
     500
   );
 });
+
+function recordServerError(c, path, error) {
+  const db = c.env?.WAITLIST_DB;
+  if (!db) return;
+  const saved = db
+    .prepare(`INSERT INTO server_errors (created_at, method, path, message) VALUES (?, ?, ?, ?)`)
+    .bind(new Date().toISOString(), c.req.method, path.slice(0, 300), String(error?.message || error).slice(0, 300))
+    .run()
+    .catch(() => {});
+  try {
+    c.executionCtx.waitUntil(saved);
+  } catch {
+    return;
+  }
+}
 
 export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";

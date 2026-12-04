@@ -693,25 +693,29 @@ async function buildOpsSnapshot(env, options = {}) {
   };
 }
 
+const SERVER_ERROR_ALERT_PER_HOUR = 5;
+
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
   if (!adminEmail || !isEmailConfigured(env)) return;
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
-  const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid, stuckQueued] = await Promise.all([
-    countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
-      isoSecondsFromNow(-24 * 60 * 60)
-    ]),
-    countRows(env, "fix_requests", "is_test = 0 AND notification_error != ''"),
-    countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [isoSecondsFromNow(-60 * 60)]),
-    countRows(
-      env,
-      "fix_requests",
-      "is_test = 0 AND status IN ('paid', 'in_progress') AND due_at IS NOT NULL AND due_at < ?",
-      [now]
-    ),
-    countRows(env, "audit_jobs", "status = 'queued' AND created_at < ?", [isoSecondsFromNow(-30 * 60)])
-  ]);
+  const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid, stuckQueued, serverErrorsHour] =
+    await Promise.all([
+      countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
+        isoSecondsFromNow(-24 * 60 * 60)
+      ]),
+      countRows(env, "fix_requests", "is_test = 0 AND notification_error != ''"),
+      countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [isoSecondsFromNow(-60 * 60)]),
+      countRows(
+        env,
+        "fix_requests",
+        "is_test = 0 AND status IN ('paid', 'in_progress') AND due_at IS NOT NULL AND due_at < ?",
+        [now]
+      ),
+      countRows(env, "audit_jobs", "status = 'queued' AND created_at < ?", [isoSecondsFromNow(-30 * 60)]),
+      countRows(env, "server_errors", "created_at >= ?", [isoSecondsFromNow(-60 * 60)])
+    ]);
 
   const conditions = [];
   if (stuckQueued > 0) {
@@ -734,6 +738,18 @@ async function sendUrgentOpsAlerts(env) {
   }
   if (failedJobsHour >= 5) {
     conditions.push({ key: "audit-failures", line: `${failedJobsHour} audits failed in the last hour.` });
+  }
+  if (serverErrorsHour >= SERVER_ERROR_ALERT_PER_HOUR) {
+    const latest = await env.WAITLIST_DB.prepare(
+      `SELECT method, path, message FROM server_errors ORDER BY created_at DESC LIMIT 1`
+    ).first();
+    conditions.push({
+      key: "server-errors",
+      line: `${serverErrorsHour} server errors in the last hour. Latest: ${latest?.method || ""} ${latest?.path || ""}: ${latest?.message || ""}`.slice(
+        0,
+        300
+      )
+    });
   }
   if (overduePaid > 0) {
     conditions.push({ key: "overdue-paid", line: `${overduePaid} paid Fix Pack request(s) are past their due date.` });

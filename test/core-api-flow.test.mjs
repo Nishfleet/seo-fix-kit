@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -262,4 +263,42 @@ test("another owner cannot read a saved report, and anonymous requests are rejec
 
   const missing = await call(world, "/api/reports/no-such-report-exists-here", { session: rivalSession });
   assert.equal(missing.status, 404);
+});
+
+test("unhandled server errors are recorded without query strings, and a spike emails the founder once", async () => {
+  const db = createTestD1();
+  const failing = {
+    prepare: (sql) => {
+      if (sql.includes("server_errors")) return db.prepare(sql);
+      throw new Error("boom");
+    }
+  };
+  const waits = [];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const response = await app.fetch(
+      new Request("https://seofixkit.com/api/reports?email=someone@example.com", {
+        headers: { cookie: "sfk_beta_session=abc" }
+      }),
+      { WAITLIST_DB: failing },
+      { waitUntil: (promise) => waits.push(promise), passThroughOnException() {} }
+    );
+    assert.equal(response.status, 500);
+  }
+  await Promise.all(waits);
+  const rows = db.rows("SELECT method, path, message FROM server_errors");
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows[0], { method: "GET", path: "/api/reports", message: "boom" });
+
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_ADMIN_EMAIL: "founder@example.com",
+    SEOFIXKIT_EMAIL_FROM: "hello@example.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  await sendUrgentOpsAlerts(env);
+  await sendUrgentOpsAlerts(env);
+  const alerts = sent.filter((message) => message.subject.includes("server errors"));
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].subject, /5 server errors in the last hour\. Latest: GET \/api\/reports: boom/);
 });
