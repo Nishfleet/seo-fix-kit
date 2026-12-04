@@ -5640,3 +5640,30 @@ a {
   font-size: 14px;
   margin: 0;
 }
+
+.report-language {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.report-language label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.report-language select {
+  font: inherit;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.report-language .form-message {
+  flex-basis: 100%;
+}
