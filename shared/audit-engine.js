@@ -52,6 +52,7 @@ import {
 import { navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
+import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
@@ -348,7 +349,8 @@ export function createAuditEngine({
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
-      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false })
+      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...coverageFindings({ pages })
     ];
     if (siteFindings.length) {
       findings = [
@@ -678,6 +680,7 @@ export function createAuditEngine({
     const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
+    const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
@@ -691,6 +694,7 @@ export function createAuditEngine({
       finalUrl,
       ...(extraction ? { extraction } : {}),
       ...(assets ? { assetSummary: assets } : {}),
+      ...(merchantGaps.length ? { merchantGaps } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -1487,6 +1491,40 @@ async function extractRenderedFacts(browser, url, options = {}) {
         }
       }
       const sample = (list) => ({ count: list.length, examples: list.slice(0, 5) });
+      const targets = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, [role=button]")]
+        .filter(visible)
+        .map((node) => ({ node, box: node.getBoundingClientRect() }))
+        .filter(({ box }) => box.width && box.height);
+      const centre = ({ box }) => [box.left + box.width / 2, box.top + box.height / 2];
+      const smallTargets = targets
+        .filter((target) => target.box.width < 24 || target.box.height < 24)
+        .filter((target) => {
+          const [x, y] = centre(target);
+          return targets.some((other) => {
+            if (other === target) return false;
+            const [ox, oy] = centre(other);
+            return Math.hypot(ox - x, oy - y) < 24;
+          });
+        })
+        .map(({ node }) => describe(node));
+      let focusOutlineRemoved = false;
+      for (const sheet of document.styleSheets) {
+        let rules;
+        try {
+          rules = sheet.cssRules || [];
+        } catch {
+          continue;
+        }
+        for (const rule of rules)
+          if (
+            /:focus(?!-visible|-within)/.test(rule.selectorText || "") &&
+            /^(none|0(px)?)$/.test(
+              rule.style?.getPropertyValue?.("outline-style") || rule.style?.getPropertyValue?.("outline") || ""
+            ) &&
+            !rule.style.getPropertyValue("box-shadow")
+          )
+            focusOutlineRemoved = true;
+      }
       const accessibility = {
         unlabeledControls: sample(unlabeledControls),
         unnamedButtons: sample(unnamedButtons),
@@ -1496,7 +1534,15 @@ async function extractRenderedFacts(browser, url, options = {}) {
         positiveTabindex: sample(positiveTabindex),
         lowContrast: sample(lowContrast),
         zoomBlocked,
-        contrastChecked
+        contrastChecked,
+        smallTargets: sample(smallTargets),
+        noMainLandmark: !document.querySelector("main, [role=main]"),
+        focusOutlineRemoved,
+        statementLink: [...document.querySelectorAll("a[href]")].some((node) =>
+          /accessibility|accesibilidad|barrierefreiheit|accessibilit[ée]/i.test(
+            `${node.textContent} ${node.getAttribute("href")}`
+          )
+        )
       };
       const bodyText = text(document.body);
       const leadText =
