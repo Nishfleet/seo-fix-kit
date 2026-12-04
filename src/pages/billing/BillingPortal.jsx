@@ -128,6 +128,8 @@ function ReferralCard({ referral }) {
         </button>
       </div>
     </section>
+  );
+}
 
 function YearlyToggle({ checked, onChange }) {
   return (
