@@ -377,6 +377,15 @@ function buildKeywordChecks(rows) {
     )
     .sort(opportunitySort);
   const missingLandingPageRows = rows.filter((row) => row.pageUrl && !row.pageMatched).sort(opportunitySort);
+  const targetKeywordRows = rows.filter(
+    (row) =>
+      row.pageMatched &&
+      !row.impressions &&
+      !row.clicks &&
+      !row.position &&
+      row.queryIntentTokens.length >= 1 &&
+      (!row.queryInTitleOrH1 || !row.queryInBody)
+  );
   const queryOnlyRows = rows.filter((row) => !row.pageUrl).sort(opportunitySort);
 
   return {
@@ -387,6 +396,7 @@ function buildKeywordChecks(rows) {
     cannibalizationGroups: cannibalizationGroups.slice(0, 8),
     landingMismatchRows: landingMismatchRows.slice(0, 12),
     missingLandingPageRows: missingLandingPageRows.slice(0, 12),
+    targetKeywordRows: targetKeywordRows.slice(0, 12),
     queryOnlyRows: queryOnlyRows.slice(0, 12)
   };
 }
@@ -472,6 +482,21 @@ function keywordRepairOpportunities(checks, superseded = new Set()) {
     });
   }
 
+  if (checks.targetKeywordRows?.length) {
+    const row = checks.targetKeywordRows[0];
+    const missing = [!row.queryInTitleOrH1 && "title, H1 or description", !row.queryInBody && "body text"]
+      .filter(Boolean)
+      .join(" and ");
+    addRepair({
+      severity: "notice",
+      title: "Pages don't use the keyword you're targeting",
+      proof: `${checks.targetKeywordRows.length} of your target keywords are missing from their page, led by "${row.query}" on ${row.pageLabel}, which is missing from the ${missing}.`,
+      fix: "Put the target phrase, or its main words, in the page's title, H1 and opening paragraph, and answer it in the body. Write for the reader; one natural use in each place is enough.",
+      acceptance:
+        "Rerun the audit with the same target keywords. Each page's title or H1 and its body now cover its keyword."
+    });
+  }
+
   if (checks.missingLandingPageRows.length) {
     const row = checks.missingLandingPageRows[0];
     addRepair({
@@ -519,6 +544,7 @@ function keywordSummary(rows, checks, repairOpportunities) {
     cannibalizationGroups: checks.cannibalizationGroups.length,
     landingMismatchRows: checks.landingMismatchRows.length,
     missingLandingPageRows: checks.missingLandingPageRows.length,
+    targetKeywordRows: checks.targetKeywordRows.length,
     queryOnlyRows: checks.queryOnlyRows.length,
     repairOpportunityCount: repairOpportunities.length
   };

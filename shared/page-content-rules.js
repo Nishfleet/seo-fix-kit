@@ -132,7 +132,8 @@ export const PAGE_CONTENT_LIMITS = Object.freeze({
   longFormMinH2: 5,
   minVagueAnchors: 3,
   tableMinWords: 300,
-  weakTitleLength: 12
+  weakTitleLength: 12,
+  videoTranscriptWords: 400
 });
 
 const clean = (value) =>
@@ -476,6 +477,24 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       acceptance: "The page's JSON-LD includes a VideoObject whose embedUrl matches the embedded video.",
       estimatedEffort: "15-45 min",
       workType: "code"
+    });
+  if (
+    videos.length &&
+    wordCount < PAGE_CONTENT_LIMITS.videoTranscriptWords &&
+    !/\btranscript\b/i.test(`${rendered.bodyText || ""} ${headings.map((heading) => heading.text || "").join(" ")}`)
+  )
+    add("enhancement", "notice", "Video has no transcript on the page", {
+      why: "Search engines and AI crawlers can't watch a video. A transcript or a written summary gives them the words to index and quote, and helps people who can't play sound.",
+      evidence: `${videos.length} video ${videos.length === 1 ? "embed" : "embeds"} (${videos
+        .slice(0, 2)
+        .join(", ")}), ${wordCount} words of text, and no transcript on the page.`,
+      fix: 'Add the transcript, or a written summary of the video\'s main points, under the video with a heading such as "Transcript". Most video hosts export captions you can tidy up.',
+      source: DOCS.video,
+      confidence: "needs-review",
+      acceptance:
+        'The page has a transcript (the word "transcript" in its text or a heading), or at least 400 words of text about the video.',
+      estimatedEffort: "30-60 min",
+      workType: "content"
     });
 
   return findings;

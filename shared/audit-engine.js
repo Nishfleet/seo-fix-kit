@@ -52,8 +52,8 @@ import {
 import { navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
-import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
-import { entityFindings, lookupWikidataEntity } from "./entity-rules.js";
+import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
+import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
@@ -352,7 +352,8 @@ export function createAuditEngine({
       }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...coverageFindings({ pages }),
-      ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") })
+      ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") }),
+      ...webRiskFindings(options.webRisk)
     ];
     if (siteFindings.length) {
       findings = [
@@ -683,6 +684,7 @@ export function createAuditEngine({
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
+    const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
@@ -697,6 +699,7 @@ export function createAuditEngine({
       ...(extraction ? { extraction } : {}),
       ...(assets ? { assetSummary: assets } : {}),
       ...(merchantGaps.length ? { merchantGaps } : {}),
+      ...(orgSameAs ? { orgSameAs } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),

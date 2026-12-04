@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coverageFindings, detectLanguage, merchantListingGaps } from "../shared/coverage-rules.js";
+import { coverageFindings, detectLanguage, merchantListingGaps, organizationSameAs } from "../shared/coverage-rules.js";
+import { pageContentFindings } from "../shared/page-content-rules.js";
+import { buildKeywordRankAudit } from "../shared/keyword-rank-audit.js";
 import { accessibilityFinding } from "../shared/site-audit-rules.js";
 
 const SPANISH =
@@ -78,4 +80,79 @@ test("WCAG 2.2 additions: small targets, hidden focus and a missing main landmar
   assert.match(found.evidence, /2\.5\.8/);
   assert.match(found.evidence, /2\.4\.7/);
   assert.match(found.evidence, /<main>/);
+});
+
+test("organization sameAs: bad entries and profiles that differ between pages", () => {
+  const org = (sameAs) => JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", sameAs });
+  assert.deepEqual(organizationSameAs([org(["https://www.linkedin.com/company/acme/", "@acme"])]), {
+    profiles: ["linkedin.com/company/acme"],
+    invalid: ["@acme"]
+  });
+  assert.equal(organizationSameAs(['{"@type":"WebSite","sameAs":"https://x.com/acme"}']), null);
+  const ga = [{ src: "https://www.googletagmanager.com/gtag/js?id=G-1" }];
+  const site = (path, json) =>
+    page(path, { lang: "en", bodyText: ENGLISH, scripts: ga }, { orgSameAs: organizationSameAs([json]) });
+  const titles = coverageFindings({
+    pages: [
+      site("/", org(["https://x.com/acme", "https://www.linkedin.com/company/acme"])),
+      site("/about", org(["https://x.com/acme", "acme on facebook"]))
+    ]
+  }).map((item) => item.title);
+  assert.deepEqual(titles, [
+    "Organization sameAs entries are not full URLs",
+    "Organization profiles differ between pages"
+  ]);
+  const same = coverageFindings({
+    pages: [site("/", org(["https://x.com/acme"])), site("/about", org("https://www.x.com/acme/"))]
+  });
+  assert.deepEqual(same, []);
+});
+
+test("a video page with little text and no transcript gets a transcript notice", () => {
+  const video = (bodyText, wordCount) =>
+    pageContentFindings({
+      url: "https://shop.example/demo",
+      rendered: {
+        finalUrl: "https://shop.example/demo",
+        title: "Product demo video for the saw",
+        h1s: ["Product demo"],
+        videoEmbeds: ["https://www.youtube.com/embed/abc"],
+        schemaTypes: ["VideoObject"],
+        bodyText,
+        wordCount
+      }
+    }).map((item) => item.title);
+  assert.ok(video("Watch the demo.", 3).includes("Video has no transcript on the page on page"));
+  assert.ok(
+    !video("Watch the demo. Transcript: hello", 5).some((title) => title.startsWith("Video has no transcript"))
+  );
+  assert.ok(!video("words ".repeat(500), 500).some((title) => title.startsWith("Video has no transcript")));
+});
+
+test("a target keyword with no search data is checked against its page's title and body", () => {
+  const report = {
+    url: "https://shop.example/",
+    pages: [
+      {
+        url: "https://shop.example/saws",
+        rendered: { title: "Hand tools", h1s: ["Tools"], description: "", bodyText: "We sell tools." }
+      },
+      {
+        url: "https://shop.example/drills",
+        rendered: { title: "Cordless drills", h1s: ["Cordless drills"], bodyText: "Our cordless drills last." }
+      }
+    ]
+  };
+  const audit = buildKeywordRankAudit(report, [
+    { query: "japanese pull saw", pageUrl: "https://shop.example/saws" },
+    { query: "cordless drills", pageUrl: "https://shop.example/drills" }
+  ]);
+  assert.equal(audit.summary.targetKeywordRows, 1);
+  const repair = audit.repairOpportunities.find(
+    (item) => item.title === "Pages don't use the keyword you're targeting"
+  );
+  assert.match(
+    repair.proof,
+    /"japanese pull saw" on \/saws, which is missing from the title, H1 or description and body text/
+  );
 });

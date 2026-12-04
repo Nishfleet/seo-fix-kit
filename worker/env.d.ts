@@ -29,6 +29,7 @@ interface EnvSecrets {
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_TOKEN_KEY?: string;
+  GOOGLE_WEB_RISK_API_KEY?: string;
   // GitHub App for fix pull requests (worker/lib/github-app.js). All four or the feature stays off.
   GITHUB_APP_SLUG?: string;
   GITHUB_APP_CLIENT_ID?: string;

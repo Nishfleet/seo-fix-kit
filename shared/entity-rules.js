@@ -52,3 +52,29 @@ export function entityFindings({ wikidata = null, hostname = "" } = {}) {
     }
   ];
 }
+
+const THREAT_LABELS = {
+  MALWARE: "malware",
+  SOCIAL_ENGINEERING: "phishing or deceptive content",
+  UNWANTED_SOFTWARE: "unwanted software"
+};
+
+export function webRiskFindings(webRisk = null) {
+  if (!webRisk?.checked || !webRisk.threats?.length) return [];
+  const labels = webRisk.threats.map((type) => THREAT_LABELS[type] || type.toLowerCase());
+  return [
+    {
+      type: "issue",
+      severity: "critical",
+      title: "Google lists this site as unsafe",
+      why: "Chrome, Firefox and Safari show a full-page red warning before anyone reaches a site on Google's unsafe list, and Google may drop or label it in search. Almost every visitor leaves.",
+      evidence: `Google Web Risk lists ${webRisk.url} for ${labels.join(" and ")}.`,
+      fix: "Find and remove the harmful content (often an injected script, a hacked plugin or a compromised upload), change all passwords and keys, then request a review under Security issues in Google Search Console.",
+      acceptance: "Google Web Risk no longer lists the site, and Search Console shows no security issues.",
+      source: "https://developers.google.com/search/docs/monitor-debug/security/malware",
+      confidence: "verified",
+      workType: "technical",
+      effort: "2-8 hours"
+    }
+  ];
+}
