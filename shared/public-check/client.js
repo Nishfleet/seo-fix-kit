@@ -258,20 +258,37 @@ export function renderResult(payload) {
   return card;
 }
 
-async function requestCheck(url) {
-  try {
-    const response = await fetch("/api/public-check", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url })
-    });
-    const payload = await response.json().catch(() => ({}));
+const BUSY_RETRIES = 4;
+
+async function requestCheck(url, onBusy = () => {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    let response;
+    let payload;
+    try {
+      response = await fetch("/api/public-check", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url })
+      });
+      payload = await response.json().catch(() => ({}));
+    } catch {
+      return { error: "Could not reach the check service. Check your connection and try again." };
+    }
+    if (response.status === 503 && payload.code === "BROWSER_BUSY" && attempt < BUSY_RETRIES) {
+      const seconds = Math.min(Math.max(Number(payload.retryAfterSeconds) || 15, 5), 60);
+      for (let left = seconds; left > 0; left -= 1) {
+        onBusy(left);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      continue;
+    }
     if (!response.ok || !payload.ok) return { error: payload.error || "The check failed. Try another public URL." };
     return { payload };
-  } catch {
-    return { error: "Could not reach the check service. Check your connection and try again." };
   }
 }
+
+const busyText = (seconds) =>
+  `Every check browser is busy right now. Trying again in ${seconds} second${seconds === 1 ? "" : "s"}…`;
 
 const problemCount = (p) =>
   p.issues ? p.issues.critical + p.issues.warnings + p.issues.notices : (p.findings || []).length;
@@ -388,8 +405,11 @@ function compareBlock(mine) {
     if (invalid) return out.replaceChildren(el("div", invalid, "error-box"));
     button.disabled = true;
     button.textContent = "Checking…";
-    out.replaceChildren(el("p", `Opening ${url} in a real browser. This can take up to a minute.`, "compare-wait"));
-    const { payload, error } = await requestCheck(url);
+    const wait = el("p", `Opening ${url} in a real browser. This can take up to a minute.`, "compare-wait");
+    out.replaceChildren(wait);
+    const { payload, error } = await requestCheck(url, (seconds) => {
+      wait.textContent = busyText(seconds);
+    });
     out.replaceChildren(error ? el("div", error, "error-box") : compareTable(mine, payload));
     button.disabled = false;
     button.textContent = "Compare";
@@ -409,6 +429,7 @@ function loadingCard(url) {
   let index = 0;
   const timer = setInterval(() => {
     if (!card.isConnected || index >= STEPS.length) return clearInterval(timer);
+    if (card.dataset.busy) return;
     step.textContent = STEPS[index++];
   }, 4000);
   return card;
@@ -435,9 +456,13 @@ function mount() {
     }
     button.disabled = true;
     button.textContent = "Checking…";
-    result.replaceChildren(loadingCard(url));
+    const loading = loadingCard(url);
+    result.replaceChildren(loading);
     result.classList.add("show");
-    const { payload, error } = await requestCheck(url);
+    const { payload, error } = await requestCheck(url, (seconds) => {
+      loading.dataset.busy = "true";
+      loading.querySelector(".step").textContent = busyText(seconds);
+    });
     result.replaceChildren(error ? el("div", error, "error-box") : renderResult(payload));
     button.disabled = false;
     button.textContent = "Check this page";
