@@ -1,4 +1,4 @@
-import { salesBySource, subscriptionSummary } from "../lib/attribution.js";
+import { accountHealth, salesBySource, subscriptionSummary } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
@@ -308,7 +308,8 @@ async function getFunnelSummary(request, env) {
     conversionPct: summary.conversionPct || {},
     totals: summary.totals || {},
     order: summary.order || [],
-    sources: await salesBySource(env, new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString())
+    sources: await salesBySource(env, new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString()),
+    health: await accountHealth(env)
   });
 }
 
@@ -693,7 +694,8 @@ async function buildOpsSnapshot(env, options = {}) {
     overdueSchedules,
     sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept },
     sources: await salesBySource(env, weekAgo),
-    subscriptions: await subscriptionSummary(env, weekAgo)
+    subscriptions: await subscriptionSummary(env, weekAgo),
+    health: await accountHealth(env)
   };
 }
 
