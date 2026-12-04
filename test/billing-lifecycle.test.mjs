@@ -56,7 +56,7 @@ test("a failed renewal and a cancellation each get one email, and the digest cou
   assert.equal(sent.filter((m) => m.to === "card@acme.dev").length, 1);
   assert.match(sent.find((m) => m.to === "bye@acme.dev").text, /what made you cancel/);
 
-  assert.deepEqual(await subscriptionSummary(env, iso(7)), { pro: 2, agency: 1, mrrUsd: 447, endedLast7Days: 2 });
+  assert.deepEqual(await subscriptionSummary(env, iso(7)), { pro: 2, agency: 1, yearly: 0, mrrUsd: 447, endedLast7Days: 2 });
 });
 
 test("a delivered Fix Pack earns one Pro email, a lapsed subscriber one win-back, and an unused plan one nudge a month", async () => {
