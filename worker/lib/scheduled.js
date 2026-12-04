@@ -13,6 +13,7 @@ import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runAiVisibility } from "./ai-visibility.js";
+import { recordStatusCheck } from "../routes/status.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -27,7 +28,8 @@ function scheduledTasks(env) {
     ["recheckPendingSiteClaims", recheckPendingSiteClaims],
     ["runDueAuditSchedules", runDueAuditSchedules],
     ["rerunFixPackAudits", rerunFixPackAudits],
-    ["runUptimeChecks", runUptimeChecks]
+    ["runUptimeChecks", runUptimeChecks],
+    ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)]
   ];
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],

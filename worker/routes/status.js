@@ -5,14 +5,27 @@ import { jsonNoStore } from "../lib/http.js";
 import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
 
-async function databaseCheck(env) {
+const CHECK_BUCKET_MS = 15 * 60_000;
+const HISTORY_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+async function databaseCheck(env, now = Date.now()) {
   try {
     const row = await env.WAITLIST_DB.prepare(
-      "SELECT MAX(completed_at) AS last FROM audit_jobs WHERE status = 'completed'"
-    ).first();
-    return { ok: true, lastAuditAt: row?.last || null };
+      `SELECT (SELECT MAX(completed_at) FROM audit_jobs WHERE status = 'completed') AS last,
+        (SELECT COUNT(*) FROM audit_jobs WHERE status = 'failed' AND updated_at >= ?) AS failed,
+        (SELECT COUNT(*) FROM audit_jobs WHERE status = 'completed' AND completed_at >= ?) AS completed`
+    )
+      .bind(...Array(2).fill(new Date(now - 60 * 60_000).toISOString()))
+      .first();
+    const failed = Number(row?.failed || 0);
+    return {
+      ok: true,
+      lastAuditAt: row?.last || null,
+      auditsFailing: failed >= 3 && failed > Number(row?.completed || 0)
+    };
   } catch {
-    return { ok: false, lastAuditAt: null };
+    return { ok: false, lastAuditAt: null, auditsFailing: false };
   }
 }
 
@@ -25,8 +38,10 @@ export async function serviceStatus(env = {}) {
     {
       key: "audits",
       name: "Page checks and site audits",
-      ok: bindings.browserRun && bindings.auditQueue && database.ok,
-      detail: "Real-browser rendering, the audit queue and the database."
+      ok: bindings.browserRun && bindings.auditQueue && database.ok && !database.auditsFailing,
+      detail: database.auditsFailing
+        ? "Most audits in the last hour failed. We’re looking into it."
+        : "Real-browser rendering, the audit queue and the database."
     },
     {
       key: "reports",
@@ -65,8 +80,99 @@ export async function serviceStatus(env = {}) {
   };
 }
 
+export async function recordStatusCheck(env, now = Date.now()) {
+  const status = await serviceStatus(env);
+  const down = status.components.filter((item) => item.status !== "operational").map((item) => item.name);
+  const bucket = new Date(Math.floor(now / CHECK_BUCKET_MS) * CHECK_BUCKET_MS).toISOString();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(`INSERT OR IGNORE INTO status_checks (checked_at, ok, down) VALUES (?, ?, ?)`).bind(
+      bucket,
+      status.ok ? 1 : 0,
+      down.join(", ")
+    ),
+    env.WAITLIST_DB.prepare(`DELETE FROM status_checks WHERE checked_at < ?`).bind(
+      new Date(now - HISTORY_DAYS * DAY_MS).toISOString()
+    )
+  ]);
+}
+
+export function summarizeStatusChecks(rows = [], now = Date.now()) {
+  const days = [];
+  const byDay = new Map();
+  for (let i = HISTORY_DAYS - 1; i >= 0; i -= 1) {
+    const date = new Date(now - i * DAY_MS).toISOString().slice(0, 10);
+    const day = { date, checks: 0, ok: 0 };
+    days.push(day);
+    byDay.set(date, day);
+  }
+  const incidents = [];
+  let open = null;
+  for (const row of [...rows].sort((a, b) => String(a.checked_at).localeCompare(String(b.checked_at)))) {
+    const day = byDay.get(String(row.checked_at).slice(0, 10));
+    if (day) {
+      day.checks += 1;
+      if (Number(row.ok)) day.ok += 1;
+    }
+    if (!Number(row.ok)) {
+      if (!open) {
+        open = { start: row.checked_at, end: row.checked_at, parts: new Set() };
+        incidents.push(open);
+      }
+      open.end = new Date(Date.parse(row.checked_at) + CHECK_BUCKET_MS).toISOString();
+      for (const part of String(row.down || "")
+        .split(", ")
+        .filter(Boolean))
+        open.parts.add(part);
+    } else open = null;
+  }
+  const checks = days.reduce((sum, day) => sum + day.checks, 0);
+  const ok = days.reduce((sum, day) => sum + day.ok, 0);
+  return {
+    days,
+    uptime: checks ? Math.floor((ok / checks) * 10000) / 100 : null,
+    incidents: incidents.reverse().map((item) => ({ start: item.start, end: item.end, parts: [...item.parts] }))
+  };
+}
+
+export async function statusHistory(env, now = Date.now()) {
+  try {
+    const { results } = await env.WAITLIST_DB.prepare(
+      `SELECT checked_at, ok, down FROM status_checks WHERE checked_at >= ? ORDER BY checked_at`
+    )
+      .bind(new Date(now - HISTORY_DAYS * DAY_MS).toISOString())
+      .all();
+    return summarizeStatusChecks(results || [], now);
+  } catch {
+    return summarizeStatusChecks([], now);
+  }
+}
+
+export function statusFeed(origin, history) {
+  const entries = history.incidents
+    .slice(0, 20)
+    .map(
+      (item) => `  <entry>
+    <id>${origin}/status#${esc(item.start)}</id>
+    <title>${esc(item.parts.join(", ") || "Service")} not working</title>
+    <updated>${esc(item.end)}</updated>
+    <link href="${origin}/status"/>
+    <summary>${esc(item.parts.join(", ") || "Part of SEO Fix Kit")} failed its checks from ${esc(item.start.slice(0, 16).replace("T", " "))} to ${esc(item.end.slice(0, 16).replace("T", " "))} UTC.</summary>
+  </entry>`
+    )
+    .join("\n");
+  return `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>${origin}/status/feed.xml</id>
+  <title>SEO Fix Kit status</title>
+  <link href="${origin}/status"/>
+  <updated>${esc(history.incidents[0]?.end || new Date().toISOString())}</updated>
+${entries}
+</feed>
+`;
+}
+
 export async function getStatusJson(_request, env) {
-  return jsonNoStore(await serviceStatus(env));
+  return jsonNoStore({ ...(await serviceStatus(env)), history: await statusHistory(env) });
 }
 
 function relativeTime(iso, now = Date.now()) {
@@ -81,7 +187,37 @@ function relativeTime(iso, now = Date.now()) {
   return `${days} days ago`;
 }
 
-export function statusHtml(origin, status) {
+function historyHtml(origin, history) {
+  if (!history?.days?.some((day) => day.checks)) return "";
+  const bars = history.days
+    .map((day) => {
+      const share = day.checks ? day.ok / day.checks : null;
+      const tone = share === null ? "none" : share === 1 ? "up" : share >= 0.95 ? "warn" : "down";
+      const label =
+        share === null ? `${day.date}: no data` : `${day.date}: ${Math.floor(share * 1000) / 10}% of checks passed`;
+      return `<span class="status-day ${tone}" title="${esc(label)}" aria-label="${esc(label)}"></span>`;
+    })
+    .join("");
+  const incidents = history.incidents.length
+    ? `<ul class="status-incidents">${history.incidents
+        .slice(0, 10)
+        .map(
+          (item) =>
+            `<li><strong>${esc(item.parts.join(", ") || "Service")}</strong> not working, ${esc(item.start.slice(0, 16).replace("T", " "))} to ${esc(item.end.slice(11, 16))} UTC</li>`
+        )
+        .join("")}</ul>`
+    : "<p>No incidents in the last 90 days.</p>";
+  return `
+      <section class="band" aria-label="Last 90 days">
+        <h2>Last 90 days${history.uptime === null ? "" : `: ${history.uptime}% of checks passed`}</h2>
+        <div class="status-days">${bars}</div>
+        <p class="status-days-key">Each bar is one day of checks every 15 minutes. Oldest on the left.</p>
+        ${incidents}
+        <p>Follow incidents in a feed reader: <a href="${origin}/status/feed.xml">status feed</a>.</p>
+      </section>`;
+}
+
+export function statusHtml(origin, status, history = null) {
   const rows = status.components
     .map(
       (component) => `<li class="status-row">
@@ -113,13 +249,13 @@ export function statusHtml(origin, status) {
         <ul class="status-list">
           ${rows}
         </ul>
-      </section>
+      </section>${historyHtml(origin, history)}
       <section class="band">
         <h2>About this page</h2>
         <p>Each part is checked live when you load this page: the services it depends on are connected and the database answers.${
           lastAudit ? ` The last site audit finished ${esc(lastAudit)}.` : ""
-        } It isn’t an uptime history.</p>
-        <p>Something not working that shows as working here? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Developers can read the same data as JSON at <code>${origin}/api/status</code>.</p>
+        } The history below comes from the same check, run every 15 minutes.</p>
+        <p>Something not working that shows as working here? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Developers can read the same data as JSON at <a href="${origin}/api/status"><code>/api/status</code></a>.</p>
       </section>`,
     extraStyle: `
       .status-board { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); margin: 0 0 40px; overflow: hidden; }
@@ -137,6 +273,14 @@ export function statusHtml(origin, status) {
       .status-dot.up { background: var(--success); box-shadow: 0 0 0 4px var(--success-surface); }
       .status-dot.down { background: var(--error); box-shadow: 0 0 0 4px var(--error-surface); }
       .status-word { font-size: 13px; font-weight: 600; }
+      .status-days { display: grid; gap: 2px; grid-template-columns: repeat(90, minmax(0, 1fr)); height: 34px; }
+      .status-day { border-radius: 2px; }
+      .status-day.up { background: var(--success); }
+      .status-day.warn { background: var(--warning); }
+      .status-day.down { background: var(--error); }
+      .status-day.none { background: var(--line); }
+      .status-days-key { color: var(--ink-muted); font-size: 13px; }
+      .status-incidents { padding-left: 20px; }
       .status-word.up { color: var(--success); }
       .status-word.down { color: var(--error); }
       @media (max-width: 600px) { .status-head, .status-row { padding-left: 16px; padding-right: 16px; } .status-head time { margin-left: 0; width: 100%; } }`
