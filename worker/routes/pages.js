@@ -5,6 +5,7 @@ import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
 import { publicPlans } from "../lib/plan-pricing.js";
 import { CHANGELOG, COMPARISONS, DOC_SECTIONS } from "../../shared/acquisition-pages.js";
+import { BLOG_POSTS } from "../../shared/blog-posts.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -1582,6 +1583,93 @@ const changelogHtml = (origin) =>
     ).join("")
   });
 
+const longDate = (date) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  });
+
+const blogIndexHtml = (origin) =>
+  publicProductPageHtml({
+    origin,
+    path: "/blog",
+    title: "Blog",
+    description: "Practical guides to technical SEO and AI search readiness from the SEO Fix Kit team.",
+    eyebrow: "Blog",
+    heading: "Guides to fixing what search engines and AI see",
+    lead: "Short, practical articles on the problems our audits find most often, and how to fix them.",
+    body: `
+      <section class="band"><ul class="check-list">${BLOG_POSTS.map(
+        (post) => `
+        <li><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><br /><span>${escapeHtml(post.description)}</span> <time datetime="${post.date}">${longDate(post.date)}</time></li>`
+      ).join("")}</ul>
+      <p><a href="${origin}/blog/feed.xml">RSS feed</a></p></section>`
+  });
+
+const blogPostHtml = (origin, slug) => {
+  const post = BLOG_POSTS.find((item) => item.slug === slug);
+  if (!post) return null;
+  const url = `${origin}/blog/${post.slug}`;
+  return publicProductPageHtml({
+    origin,
+    path: `/blog/${post.slug}`,
+    title: post.title,
+    description: post.description,
+    eyebrow: "Blog",
+    heading: post.title,
+    lead: `${post.description} Published ${longDate(post.date)} by the SEO Fix Kit team.`,
+    body: `${post.sections
+      .map(
+        (section) => `
+      <section class="band">
+        <h2>${escapeHtml(section.heading)}</h2>
+        ${section.paragraphs.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
+      </section>`
+      )
+      .join("")}
+      <section class="band"><p><a href="${origin}/check">Check one page free</a> or <a href="${origin}/blog">read more guides</a>.</p></section>`,
+    structuredData: [
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        headline: post.title,
+        description: post.description,
+        datePublished: post.date,
+        dateModified: post.date,
+        url,
+        mainEntityOfPage: url,
+        image: `${origin}/og-image.png`,
+        author: { "@type": "Organization", name: "SEO Fix Kit", url: origin },
+        publisher: { "@type": "Organization", name: "SEO Fix Kit", url: origin }
+      }
+    ]
+  });
+};
+
+const xmlText = (value = "") =>
+  String(value).replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char]);
+
+const blogFeed = (origin) => `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>SEO Fix Kit blog</title>
+    <link>${origin}/blog</link>
+    <description>Practical guides to technical SEO and AI search readiness.</description>
+${BLOG_POSTS.map(
+  (post) => `    <item>
+      <title>${xmlText(post.title)}</title>
+      <link>${origin}/blog/${post.slug}</link>
+      <guid>${origin}/blog/${post.slug}</guid>
+      <pubDate>${new Date(`${post.date}T00:00:00Z`).toUTCString()}</pubDate>
+      <description>${xmlText(post.description)}</description>
+    </item>`
+).join("\n")}
+  </channel>
+</rss>
+`;
+
 const docsHtml = (origin) =>
   publicProductPageHtml({
     origin,
@@ -1788,6 +1876,9 @@ export {
   comparisonHtml,
   changelogHtml,
   docsHtml,
+  blogIndexHtml,
+  blogPostHtml,
+  blogFeed,
   proofCaseHtml,
   proofCaseMarkdown,
   publicAssetHead,
