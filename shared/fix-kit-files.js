@@ -58,6 +58,40 @@ function indexablePages(report = {}) {
     .map((page) => page.url);
 }
 
+const xml = (value = "") =>
+  String(value).replace(
+    /[<>&'"]/g,
+    (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[char]
+  );
+
+export function withMedia(sitemap = "", summaries = []) {
+  const byUrl = new Map(summaries.map((page) => [page.url, page]));
+  let images = 0;
+  let videos = 0;
+  const filled = sitemap.replace(/<loc>([^<]+)<\/loc>/g, (match, loc) => {
+    const page = byUrl.get(loc.replace(/&amp;/g, "&"));
+    if (!page) return match;
+    const extra = [
+      ...(page.images || []).map((src) => {
+        images += 1;
+        return `\n    <image:image><image:loc>${xml(src)}</image:loc></image:image>`;
+      }),
+      ...(page.title && page.description ? page.videos || [] : []).map((src) => {
+        videos += 1;
+        const id = src.match(/\/embed\/([\w-]{6,})/)?.[1] || "";
+        return `\n    <video:video><video:thumbnail_loc>https://i.ytimg.com/vi/${xml(id)}/hqdefault.jpg</video:thumbnail_loc><video:title>${xml(page.title)}</video:title><video:description>${xml(page.description)}</video:description><video:player_loc>${xml(src)}</video:player_loc></video:video>`;
+      })
+    ];
+    return match + extra.join("");
+  });
+  if (!images && !videos) return sitemap;
+  const namespaces = [
+    images ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : "",
+    videos ? ' xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"' : ""
+  ].join("");
+  return filled.replace(/<urlset\b([^>]*)>/, `<urlset$1${namespaces}>`);
+}
+
 function pagesCsvRows(report = {}) {
   const summaries = report.pageSummaries || [];
   if (!summaries.length) return [];
@@ -280,7 +314,11 @@ export function buildFixKitFiles(report = {}) {
   const robots = robotsFile(report);
   if (robots) files.push(robots);
   const pages = indexablePages(report);
-  if (pages.length) files.push({ path: "sitemap.xml", content: sitemapXml({ urls: pages.join("\n") }).code });
+  if (pages.length)
+    files.push({
+      path: "sitemap.xml",
+      content: withMedia(sitemapXml({ urls: pages.join("\n") }).code, report.pageSummaries || [])
+    });
   const llms = llmsFile(report);
   if (llms) files.push(llms);
   const broken = brokenLinks(report);
