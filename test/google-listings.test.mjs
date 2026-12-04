@@ -4,7 +4,8 @@ import {
   googleListingFindings,
   localSeoFromListing,
   merchantIssueSummary,
-  pickListing
+  pickListing,
+  reviewSummary
 } from "../shared/google-listing-rules.js";
 import { authorizationUrl, grantedScopes, GOOGLE_SCOPES } from "../worker/lib/google.js";
 
@@ -106,4 +107,57 @@ test("Business Profile and Merchant Center scopes are asked for only when the ow
     business: false,
     merchant: true
   });
+});
+
+test("Business Profile reviews flag missing replies and a low rating", () => {
+  const now = Date.parse("2026-12-10T00:00:00Z");
+  const review = (starRating, createTime, replied) => ({ starRating, createTime, replied });
+  const reviews = {
+    averageRating: 3.64,
+    totalReviewCount: 22,
+    reviews: [
+      review("FIVE", "2026-12-08T00:00:00Z", true),
+      review("TWO", "2026-11-30T00:00:00Z", false),
+      review("FOUR", "2026-11-10T00:00:00Z", false)
+    ]
+  };
+  assert.deepEqual(reviewSummary(reviews, now), {
+    total: 22,
+    average: 3.6,
+    read: 3,
+    unanswered: 2,
+    unansweredLow: 1,
+    oldestUnansweredDays: 30
+  });
+  const listing = {
+    ...shop,
+    regularHours: { periods: [{}] },
+    profile: { description: "Coffee" },
+    categories: { ...shop.categories, additionalCategories: [{}] },
+    reviews
+  };
+  const findings = googleListingFindings({
+    googleListings: { business: { checked: true, locations: [listing] } },
+    hostname: "beanthere.example",
+    now
+  });
+  assert.deepEqual(
+    findings.map((finding) => [finding.title, finding.severity]),
+    [
+      ["2 Google reviews have no reply", "warning"],
+      ["Your Google rating is 3.6 from 22 reviews", "warning"]
+    ]
+  );
+  assert.match(findings[0].evidence, /1 of them 3 stars or fewer\. The oldest is 30 days old\./);
+  const happy = googleListingFindings({
+    googleListings: {
+      business: {
+        checked: true,
+        locations: [{ ...listing, reviews: { averageRating: 4.8, totalReviewCount: 3, reviews: [] } }]
+      }
+    },
+    hostname: "beanthere.example",
+    now
+  });
+  assert.deepEqual(happy, []);
 });

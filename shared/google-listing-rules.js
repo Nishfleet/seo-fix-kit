@@ -73,7 +73,64 @@ export function merchantIssueSummary(products = [], host = "") {
   };
 }
 
-function businessFindings(business, host) {
+const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+const DAY_MS = 86_400_000;
+
+export function reviewSummary(reviews, now = Date.now()) {
+  if (!reviews) return null;
+  const list = reviews.reviews || [];
+  const unanswered = list.filter((review) => !review.replied);
+  const oldest = unanswered
+    .map((review) => Date.parse(review.createTime))
+    .filter(Number.isFinite)
+    .reduce((min, time) => Math.min(min, time), Infinity);
+  return {
+    total: reviews.totalReviewCount || list.length,
+    average: Math.round((reviews.averageRating || 0) * 10) / 10,
+    read: list.length,
+    unanswered: unanswered.length,
+    unansweredLow: unanswered.filter((review) => (STARS[review.starRating] || 5) <= 3).length,
+    oldestUnansweredDays: Number.isFinite(oldest) ? Math.max(0, Math.floor((now - oldest) / DAY_MS)) : 0
+  };
+}
+
+function reviewFindings(listing, now) {
+  const summary = reviewSummary(listing.reviews, now);
+  if (!summary) return [];
+  const name = listing.title || "Your listing";
+  const findings = [];
+  if (summary.unanswered) {
+    findings.push({
+      type: "issue",
+      severity: summary.unansweredLow || summary.unanswered >= 3 ? "warning" : "notice",
+      title: `${summary.unanswered} Google ${summary.unanswered === 1 ? "review has" : "reviews have"} no reply`,
+      why: "Google says replying to reviews shows customers you value them, and people reading your listing see whether you answer, above all on low ratings.",
+      evidence: `${name}: ${summary.unanswered} of the latest ${summary.read} reviews have no owner reply${summary.unansweredLow ? `, ${summary.unansweredLow} of them 3 stars or fewer` : ""}. The oldest is ${summary.oldestUnansweredDays} days old.`,
+      fix: "Reply to each review in Google Business Profile, lowest ratings first: thank them, address the problem, and offer a way to follow up.",
+      acceptance: "Every recent review has an owner reply.",
+      source: "https://support.google.com/business/answer/3474050",
+      workType: "listing",
+      effort: summary.unanswered > 10 ? "1 hour" : "15 min"
+    });
+  }
+  if (summary.total >= 5 && summary.average && summary.average < 4) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: `Your Google rating is ${summary.average} from ${summary.total} reviews`,
+      why: "Ratings show next to your name in Maps and local results, and people often skip businesses under four stars.",
+      evidence: `${name} averages ${summary.average} stars across ${summary.total} reviews.`,
+      fix: "Fix what the low reviews have in common, reply to each one, and ask happy customers for a review after each sale. Never offer anything in return for a review.",
+      acceptance: "The average rating rises to 4.0 or more.",
+      source: "https://support.google.com/business/answer/3474122",
+      workType: "listing",
+      effort: "ongoing"
+    });
+  }
+  return findings;
+}
+
+function businessFindings(business, host, now) {
   if (!business?.checked) return [];
   const { listing, elsewhere } = pickListing(business.locations || [], host);
   if (elsewhere) {
@@ -137,7 +194,7 @@ function businessFindings(business, host) {
       effort: "5 min"
     });
   }
-  return findings;
+  return [...findings, ...reviewFindings(listing, now)];
 }
 
 function merchantFindings(merchant, host) {
@@ -176,10 +233,10 @@ function merchantFindings(merchant, host) {
   return findings;
 }
 
-export function googleListingFindings({ googleListings = null, hostname = "" } = {}) {
+export function googleListingFindings({ googleListings = null, hostname = "", now = Date.now() } = {}) {
   if (!googleListings) return [];
   return [
-    ...businessFindings(googleListings.business, hostname),
+    ...businessFindings(googleListings.business, hostname, now),
     ...merchantFindings(googleListings.merchant, hostname)
   ];
 }
