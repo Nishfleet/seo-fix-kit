@@ -29,6 +29,7 @@ test("writing slips catch common misspellings, doubled words and a before a vowe
     ['"definately" (definitely)', '"recieve" (receive)', '"the the" (repeated word)', '"a apple" (an apple)']
   );
   assert.deepEqual(writingSlips(PLAIN), []);
+  assert.deepEqual(writingSlips("Compared with SEOmator SEOmator lists tools. ONLY Only the report."), []);
 });
 
 test("writing findings only judge English pages with enough text", () => {

@@ -1591,7 +1591,7 @@ const docsHtml = (origin) =>
       "How to run an audit, read a report, ship fixes, connect Google, Bing and GitHub, manage billing, and use the API and MCP server.",
     eyebrow: "Docs",
     heading: "Help and API docs",
-    lead: "Everything you need to go from first audit to proven fixes. Can't find it? Email support@seofixkit.com.",
+    lead: "The SEO Fix Kit docs cover everything you need to go from first audit to proven fixes. Can't find it? Email support@seofixkit.com.",
     body: `
       <nav class="band" aria-label="On this page"><ul class="check-list">${DOC_SECTIONS.map(
         (section) => `<li><a href="#${section.id}">${escapeHtml(section.title)}</a></li>`
