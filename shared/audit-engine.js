@@ -3844,7 +3844,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-04T19:57:37Z",
+  "/": "2026-12-04T19:57:52Z",
   "/demo": "2026-12-04T19:57:37Z",
   "/check": "2026-12-04T19:57:37Z",
   "/methodology": "2026-12-04T19:57:37Z",
