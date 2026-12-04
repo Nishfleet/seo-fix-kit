@@ -665,6 +665,8 @@ export function createAuditEngine({
     const renderPrivateDnsBlocked = Boolean(renderPending) && !renderedFacts;
     const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
     const rendered = renderedFacts || staticFacts;
+    const rawUnavailable = rawHtmlUnavailable(staticFetch, staticFacts, renderedFacts);
+    const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
@@ -687,15 +689,16 @@ export function createAuditEngine({
             ? "This URL points at a private or internal address and cannot be audited."
             : finalUrlCheck.error || "Final URL left the audited origin."
           : "",
-      status: staticFetch.status,
-      ok: staticFetch.ok,
+      status: rawUnavailable ? renderedFacts.status : staticFetch.status,
+      ok: rawUnavailable ? true : staticFetch.ok,
+      ...(rawUnavailable ? { rawUnavailable } : {}),
       contentType: staticFetch.contentType,
-      headers: staticFetch.headers,
-      redirectChain: staticFetch.redirectChain,
+      headers: rawUnavailable ? {} : staticFetch.headers,
+      redirectChain: rawUnavailable ? [] : staticFetch.redirectChain,
       responseTimeMs: staticFetch.responseTimeMs || null,
-      transferSize: staticFetch.contentLength || byteLength(staticFetch.body),
+      transferSize: rawUnavailable ? null : staticFetch.contentLength || byteLength(staticFetch.body),
       isHtml,
-      static: staticFacts,
+      static: pageStatic,
       rendered,
       linkChecks: [],
       imageChecks: [],
@@ -1907,6 +1910,8 @@ function buildFindings({
     });
   };
 
+  const plainRequestsBlocked = pages.some((page) => page.rawUnavailable);
+  const refusedByBotWall = (check) => plainRequestsBlocked && (!check.status || [401, 403].includes(check.status));
   for (const page of pages) {
     activePage = page;
     const rendered = page.rendered;
@@ -1915,13 +1920,18 @@ function buildFindings({
     const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
     const finalUrlObject = new URL(finalUrl);
     const { linkChecks, imageChecks } = page;
-    const brokenInternalLinks = linkChecks.filter((check) => check.kind === "internal" && isBrokenResource(check));
+    const brokenInternalLinks = linkChecks.filter(
+      (check) => check.kind === "internal" && isBrokenResource(check) && !refusedByBotWall(check)
+    );
     const brokenExternalLinks = linkChecks.filter((check) => check.kind === "external" && isBrokenResource(check));
     const redirectedInternalLinks = linkChecks.filter(
       (check) =>
         check.kind === "internal" && !isBrokenResource(check) && !isThrottledResource(check) && check.redirected
     );
-    const brokenImages = imageChecks.filter(isBrokenResource);
+    const brokenImages = imageChecks.filter(
+      (check) =>
+        isBrokenResource(check) && !(refusedByBotWall(check) && sameOriginUrl(check.url, finalUrlObject.origin))
+    );
     const oversizedImages = imageChecks.filter(
       (check) => !isBrokenResource(check) && check.contentLength > RESOURCE_LIMITS.largeImageBytes
     );
@@ -2044,6 +2054,16 @@ function buildFindings({
         { source: DOCS.coreWebVitals, confidence: "needs-review" }
       );
 
+    if (page.rawUnavailable)
+      issue(
+        "notice",
+        "Plain requests can't read this page",
+        "A browser loaded this page, but a plain HTTP request did not get its HTML. Search and AI crawlers that skip JavaScript fetch pages the same plain way, so a firewall or bot check may be turning some of them away too. Checks that compare the raw HTML with the browser, and internal links refused the same way, were left out.",
+        `A browser loaded the page with HTTP ${page.status}, but ${page.rawUnavailable}.`,
+        "Check your CDN, firewall or bot-protection settings and make sure they let in the search and AI crawlers you want (Googlebot, Bingbot, OAI-SearchBot, PerplexityBot, Claude-SearchBot). Then rerun the audit.",
+        { source: DOCS.javascript, confidence: "needs-review" }
+      );
+
     if (page.transferSize > RESOURCE_LIMITS.largeHtmlBytes)
       issue(
         "notice",
@@ -2142,7 +2162,9 @@ function buildFindings({
         confidence: tag.confidence || "verified"
       });
 
-    const canonicalProbeFailedTransiently = isTransientCanonicalProbeFailure(page.canonicalCheck);
+    const canonicalProbeFailedTransiently =
+      isTransientCanonicalProbeFailure(page.canonicalCheck) ||
+      Boolean(page.canonicalCheck?.kind === "internal" && refusedByBotWall(page.canonicalCheck));
     if (
       rendered.canonical &&
       page.canonicalCheck &&
@@ -3268,6 +3290,36 @@ function formatBytes(bytes = 0) {
 
 function isLocalhost(hostname = "") {
   return ["localhost", "127.0.0.1", "::1"].includes(hostname) || hostname.endsWith(".local");
+}
+
+const BOT_CHALLENGE =
+  /cf-chl-|challenge-platform|just a moment\.\.\.|attention required|access denied|pardon our interruption|_incapsula_|px-captcha|client challenge|are you a robot|verify you are human/i;
+
+export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
+  const renderedStatus = Number(rendered?.status || 0);
+  if (!rendered || renderedStatus < 200 || renderedStatus >= 400) return "";
+  if (!staticFetch.status) return `the plain request failed${staticFetch.error ? `: ${staticFetch.error}` : ""}`;
+  if (staticFetch.status >= 400) return `the server refused the plain request with HTTP ${staticFetch.status}`;
+  const thinRaw = Number(staticFacts.wordCount || 0) < 50;
+  const sample = String(staticFetch.body || "").slice(0, 20_000);
+  if (thinRaw && BOT_CHALLENGE.test(sample) && !BOT_CHALLENGE.test(String(rendered.title || "")))
+    return "the plain request got a bot check instead of the page";
+  return "";
+}
+
+function rawStandIn(rendered) {
+  const facts = { ...rendered, source: "raw-unavailable" };
+  delete facts.extraction;
+  delete facts.schemaJson;
+  return facts;
+}
+
+function sameOriginUrl(value, origin) {
+  try {
+    return new URL(value).origin === origin;
+  } catch {
+    return false;
+  }
 }
 
 function isHtmlResponse(fetchResult, url) {
