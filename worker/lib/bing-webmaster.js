@@ -193,3 +193,65 @@ export async function bingBacklinksForAudit(env, job) {
     return { ...none, warnings: [cleanText(error?.message || "Bing Webmaster backlinks could not be read.", 240)] };
   }
 }
+
+const BING_MAX_SUBMIT_URLS = 10;
+
+export function fixedPageUrls(report = {}, host = "") {
+  const fixed = report?.reportDelta?.status === "ready" ? report.reportDelta.fixedIssues || [] : [];
+  const urls = [];
+  for (const issue of fixed) {
+    try {
+      const url = new URL(String(issue.pageUrl || ""));
+      if (!/^https?:$/.test(url.protocol) || url.hostname !== host) continue;
+      url.hash = "";
+      if (!urls.includes(url.href)) urls.push(url.href);
+    } catch {
+      continue;
+    }
+    if (urls.length >= BING_MAX_SUBMIT_URLS) break;
+  }
+  return urls;
+}
+
+export async function submitFixedPagesToBing(env, job, report) {
+  const ownerEmail = String(job?.owner_email || "");
+  if (!bingConfigured(env) || !ownerEmail) return { submitted: 0 };
+  let host;
+  try {
+    host = new URL(String(job.target_url)).hostname;
+  } catch {
+    return { submitted: 0 };
+  }
+  const urlList = fixedPageUrls(report, host);
+  if (!urlList.length) return { submitted: 0 };
+  const connection = await loadBingConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return { submitted: 0 };
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return { submitted: 0 };
+  const apiKey = await openSecret(env, connection.api_key_enc, bingKeyContext(ownerEmail));
+  if (!apiKey) return { submitted: 0 };
+  try {
+    const siteUrl = pickBingSite(await listBingSites(apiKey), host);
+    if (!siteUrl) return { submitted: 0 };
+    const url = new URL(`${BING_API}/SubmitUrlBatch`);
+    url.searchParams.set("apikey", apiKey);
+    // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: ssl.bing.com
+    const response = await fetch(url.href, {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=utf-8", accept: "application/json" },
+      body: JSON.stringify({ siteUrl, urlList }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+    if (response.status === 401 || response.status === 403) {
+      await markNeedsNewKey(
+        env,
+        ownerEmail,
+        "Bing Webmaster Tools rejected the saved API key. Paste a new one on the Sites page."
+      );
+      return { submitted: 0 };
+    }
+    return { submitted: response.ok ? urlList.length : 0 };
+  } catch (error) {
+    console.error("Bing URL submission failed", error);
+    return { submitted: 0 };
+  }
+}
