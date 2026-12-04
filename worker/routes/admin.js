@@ -1,3 +1,4 @@
+import { cancelReasonCounts } from "./feedback.js";
 import { accountHealth, salesBySource, subscriptionSummary } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
@@ -695,7 +696,8 @@ async function buildOpsSnapshot(env, options = {}) {
     sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept },
     sources: await salesBySource(env, weekAgo),
     subscriptions: await subscriptionSummary(env, weekAgo),
-    health: await accountHealth(env)
+    health: await accountHealth(env),
+    cancelReasons: await cancelReasonCounts(env, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString())
   };
 }
 

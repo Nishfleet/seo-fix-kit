@@ -227,8 +227,13 @@ async function listFeedback(request, env) {
   const answered = results.filter((row) => row.answered_at);
   const promoters = answered.filter((row) => row.recommend_score >= 9).length;
   const detractors = answered.filter((row) => row.recommend_score <= 6).length;
+  const { results: cancellations = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT event_id, owner_email, offer_key, reason, detail, answered_at FROM cancel_feedback
+      ORDER BY answered_at DESC LIMIT 200`
+  ).all();
   return jsonNoStore({
     ok: true,
+    cancellations,
     asked: results.length,
     answered: answered.length,
     nps: answered.length ? Math.round(((promoters - detractors) / answered.length) * 100) : null,
@@ -250,4 +255,96 @@ async function approveFeedback(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
-export { approveFeedback, buildFeedbackAsk, listFeedback, saveFeedback, sendFeedbackAsks, showFeedback };
+const CANCEL_REASONS = [
+  ["price", "Too expensive for what I got"],
+  ["missing", "It was missing something I needed"],
+  ["unused", "I didn't use it enough"],
+  ["done", "My problems are fixed, I don't need it now"],
+  ["switched", "I switched to another tool"],
+  ["other", "Something else"]
+];
+
+async function cancelEvent(env, eventId) {
+  if (!/^[0-9a-f-]{36}$/.test(eventId || "")) return null;
+  return env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key FROM offer_entitlement_events
+      WHERE id = ? AND event = 'subscription_inactive' AND from_status = 'active' LIMIT 1`
+  )
+    .bind(eventId)
+    .first();
+}
+
+async function showCancelFeedback(request, env) {
+  const url = new URL(request.url);
+  const event = await cancelEvent(env, url.pathname.split("/").pop());
+  if (!event) return gone(url.origin);
+  const answered = await env.WAITLIST_DB.prepare(`SELECT 1 AS done FROM cancel_feedback WHERE event_id = ?`)
+    .bind(event.id)
+    .first();
+  if (answered) return cancelThanks(url.origin);
+  const options = CANCEL_REASONS.map(
+    ([value, label]) =>
+      `<div class="check"><input type="radio" id="r-${value}" name="reason" value="${value}" required /><label for="r-${value}">${escapeHtml(label)}</label></div>`
+  ).join("");
+  return page(url.origin, {
+    title: "What made you cancel?",
+    body: `<p>One tap helps me decide what to fix next. I read every answer.</p>
+      <form method="post" action="${escapeHtml(url.pathname)}">
+        <fieldset><legend>The main reason</legend>${options}</fieldset>
+        <label for="detail">Anything to add? (optional)</label>
+        <textarea id="detail" name="detail" maxlength="600"></textarea>
+        <p><button class="btn btn-primary" type="submit">Send</button></p>
+      </form>`
+  });
+}
+
+const cancelThanks = (origin) =>
+  page(origin, {
+    title: "Thank you",
+    body: `<p>Got it. If something we change would bring you back, I'll tell you once, and only once.</p><p><a class="btn btn-secondary" href="${origin}/beta">Your reports stay here</a></p>`
+  });
+
+async function saveCancelFeedback(request, env) {
+  const url = new URL(request.url);
+  const event = await cancelEvent(env, url.pathname.split("/").pop());
+  if (!event) return gone(url.origin);
+  const form = await request.formData().catch(() => null);
+  const reason = String(form?.get("reason") || "");
+  if (!CANCEL_REASONS.some(([value]) => value === reason)) return showCancelFeedback(request, env);
+  await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO cancel_feedback (event_id, owner_email, offer_key, reason, detail, answered_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      event.id,
+      event.owner_email,
+      event.offer_key,
+      reason,
+      cleanText(String(form.get("detail") || ""), 600),
+      new Date().toISOString()
+    )
+    .run();
+  return cancelThanks(url.origin);
+}
+
+async function cancelReasonCounts(env, sinceIso) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT reason, COUNT(*) AS n FROM cancel_feedback WHERE answered_at >= ? GROUP BY reason ORDER BY n DESC`
+  )
+    .bind(sinceIso)
+    .all();
+  return results.map((row) => ({ reason: row.reason, count: Number(row.n || 0) }));
+}
+
+export {
+  approveFeedback,
+  buildFeedbackAsk,
+  cancelReasonCounts,
+  CANCEL_REASONS,
+  listFeedback,
+  saveCancelFeedback,
+  saveFeedback,
+  sendFeedbackAsks,
+  showCancelFeedback,
+  showFeedback
+};
