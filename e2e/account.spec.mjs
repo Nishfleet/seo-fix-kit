@@ -200,10 +200,10 @@ test("an owner embeds the audit widget and a visitor gets a score", async ({ pag
 
   await page.goto("/beta/developers");
   const card = page.locator(".audit-widget-card");
-  await expect(card.getByRole("link", { name: "See what the Fix Pack includes" })).toBeVisible();
+  await expect(card.getByRole("link", { name: "See Agency Workspace" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Get the widget" })).toHaveCount(0);
 
-  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email } });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   await page.reload();
   await card.getByRole("button", { name: "Get the widget" }).click();
   await expect(card.getByRole("button", { name: "Copy embed code" })).toBeVisible();

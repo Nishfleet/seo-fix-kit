@@ -369,13 +369,16 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
-    if (url.pathname === "/__e2e/ai-visibility/subscribe" && request.method === "POST") {
-      const { ownerEmail } = JSON.parse((await readBody(request)).toString());
+    if (
+      (url.pathname === "/__e2e/ai-visibility/subscribe" || url.pathname === "/__e2e/plan") &&
+      request.method === "POST"
+    ) {
+      const { ownerEmail, offerKey = "proof_monitoring" } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("offer_entitlements", {
         id: seedId("ent"),
         owner_email: ownerEmail,
-        offer_key: "proof_monitoring",
+        offer_key: offerKey,
         status: "active",
         source: "dodo_subscription",
         created_at: now,

@@ -200,7 +200,7 @@ export function ClientReportPanel({ report }) {
         <p>
           {brandingUnlocked
             ? "Send a link or PDF with your own name, logo and colours."
-            : "Send a link or PDF branded as SEO Fix Kit. Your own name, logo, colours and domain come with the Fix Pack."}
+            : "Send a link or PDF branded as SEO Fix Kit. Your own name, logo, colours and domain come with Agency Workspace."}
         </p>
         <StatusMessage tone={status}>{message}</StatusMessage>
       </div>
