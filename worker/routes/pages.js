@@ -765,6 +765,25 @@ const renderedVsStaticAuditHtml = (origin) =>
         <article class="panel"><strong>Repair queue</strong><p>Nothing to fix for those three. Rerun after the content changes.</p></article>
       </section>
       <section class="band">
+        <h2>What each view sees on a JavaScript page</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Raw HTML and rendered page compared">
+          <table class="view-compare">
+            <caption>The same JavaScript-built page, read two ways</caption>
+            <thead>
+              <tr><th scope="col">Signal</th><th scope="col">Raw HTML (no JavaScript)</th><th scope="col">Real browser (rendered)</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Main heading (H1)</th><td>Missing</td><td>Present</td></tr>
+              <tr><th scope="row">Internal links</th><td>None</td><td>Normal navigation links</td></tr>
+              <tr><th scope="row">Body text</th><td>A loading message</td><td>The full page content</td></tr>
+              <tr><th scope="row">Structured data added by JavaScript</th><td>Not seen</td><td>Seen</td></tr>
+              <tr><th scope="row">Who reads it this way</th><td>GPTBot, ClaudeBot, PerplexityBot, CCBot</td><td>Googlebot, visitors</td></tr>
+              <tr><th scope="row">Fix queued by SEO Fix Kit</th><td colspan="2">Only when the rendered page is wrong, or when content AI crawlers need is missing from the raw HTML</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="band">
         <h2>The same comparison shows what AI crawlers can read</h2>
         <p>Search Engine Journal reports that the major AI crawlers (GPTBot from OpenAI, ClaudeBot from Anthropic, PerplexityBot and CCBot) fetch raw HTML and do not run JavaScript. If your content only appears after rendering, those crawlers get an empty shell: no headings, no links, no text to quote. The raw-HTML side of the comparison is exactly what they can read.</p>
       </section>
@@ -1164,6 +1183,12 @@ ${extraLd.join("\n")}
       .faq-list { display: grid; gap: 12px; }
       .faq-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; min-width: 0; }
       .faq-item p { margin: 0; }
+      .table-scroll { overflow-x: auto; }
+      .view-compare { border-collapse: collapse; min-width: 520px; width: 100%; }
+      .view-compare caption { color: var(--ink-muted); font-size: 14px; padding-bottom: 10px; text-align: left; }
+      .view-compare th, .view-compare td { border-bottom: 1px solid var(--line); font-size: 15px; padding: 12px; text-align: left; vertical-align: top; }
+      .view-compare thead th { color: var(--ink); font-size: 14px; }
+      .view-compare tbody th { color: var(--ink); font-weight: 600; }
       @media (max-width: 760px) { .grid.three, .grid.two, .package-grid { grid-template-columns: 1fr; } main { padding-top: 32px; } }${extraStyle}
     </style>
   </head>
@@ -1486,7 +1511,7 @@ Canonical: ${origin}/.well-known/security.txt
 const termsHtml = (origin) =>
   policyPageHtml({
     origin,
-    title: "Terms of service for audits and plans",
+    title: "Terms of service for audits and subscriptions",
     path: "/terms",
     description:
       "The terms for using SEO Fix Kit: audits, the Fix Pack, Pro and Agency Workspace plans, renewals, cancellation, refunds and liability.",

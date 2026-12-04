@@ -60,9 +60,11 @@ export function SignIn({
 
   return (
     <div className="signin-shell">
-      <a className="app-brand signin-brand" href="/">
-        SEO Fix Kit
-      </a>
+      <header className="signin-brand">
+        <a className="app-brand" href="/">
+          SEO Fix Kit
+        </a>
+      </header>
       <main className="signin-card" aria-labelledby="beta-title">
         {linkSent ? (
           <div className="signin-sent">
@@ -148,9 +150,9 @@ export function SignIn({
           </>
         )}
       </main>
-      <p className="signin-legal">
+      <footer className="signin-legal">
         By continuing you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy policy</a>.
-      </p>
+      </footer>
     </div>
   );
 }

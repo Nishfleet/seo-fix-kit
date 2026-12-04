@@ -277,9 +277,11 @@ function ReportRows({ reports, detailed = false }) {
         <span role="columnheader">Date</span>
       </div>
       {reports.map((item) => (
-        <Link discover="none" className={rowClass} role="row" to={item.reportPath} key={item.id}>
+        <div className={`${rowClass} app-table-linkrow`} role="row" key={item.id}>
           <span role="cell" className="app-table-primary">
-            {reportLabel(item)}
+            <Link discover="none" className="app-table-rowlink" to={item.reportPath}>
+              {reportLabel(item)}
+            </Link>
           </span>
           <span role="cell">
             <ScoreBadge score={item.score} />
@@ -297,7 +299,7 @@ function ReportRows({ reports, detailed = false }) {
           <span role="cell" className="app-table-muted">
             {formatDate(item.createdAt || item.savedAt || item.generatedAt)}
           </span>
-        </Link>
+        </div>
       ))}
     </div>
   );
@@ -408,21 +410,17 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
                 <span role="columnheader">Updated</span>
               </div>
               {fixRequests.map((request) => (
-                <Link
-                  discover="none"
-                  className="app-table-row"
-                  role="row"
-                  to={request.reportPath || "/beta/billing"}
-                  key={request.id}
-                >
+                <div className="app-table-row app-table-linkrow" role="row" key={request.id}>
                   <span role="cell" className="app-table-primary">
-                    {request.targetHost || request.targetUrl || "Fix Pack"}
+                    <Link discover="none" className="app-table-rowlink" to={request.reportPath || "/beta/billing"}>
+                      {request.targetHost || request.targetUrl || "Fix Pack"}
+                    </Link>
                   </span>
                   <span role="cell">{request.statusLabel || statusLabel(request.status)}</span>
                   <span role="cell" className="app-table-muted">
                     {formatDate(request.updatedAt || request.createdAt)}
                   </span>
-                </Link>
+                </div>
               ))}
             </div>
           ) : (
@@ -708,7 +706,7 @@ const RepairAgentFeed = ({ items, nextAction }) => (
               <span className="status-pill">{repairStatusLabel(item.status)}</span>
             )}
           </div>
-          <h4>{item.title || item.nextActionLabel}</h4>
+          <h3>{item.title || item.nextActionLabel}</h3>
           <p>{item.nextActionId === "start-proof-repair" ? item.proof || item.acceptance : item.nextActionDetail}</p>
           <div className="repair-agent-meta">
             <span>{item.targetHost || "Saved report"}</span>

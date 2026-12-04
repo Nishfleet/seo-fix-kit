@@ -49,7 +49,7 @@ import {
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
-import { navFindings } from "./nav-rules.js";
+import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
@@ -66,7 +66,8 @@ const DOCS = {
   structuredData: "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
   hreflang: "https://developers.google.com/search/docs/specialty/international/localized-versions",
   coreWebVitals: "https://developers.google.com/search/docs/appearance/core-web-vitals",
-  linkBestPractices: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+  linkBestPractices: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+  noindex: "https://developers.google.com/search/docs/crawling-indexing/block-indexing"
 };
 
 const RESOURCE_LIMITS = {
@@ -2070,6 +2071,18 @@ function buildFindings({
     const rendered = page.rendered;
     const staticFacts = page.static;
     const label = pathLabel(page.url, startUrl);
+    if (isPrivateSignInPage(page)) {
+      add({
+        type: "guard",
+        severity: "good",
+        title: `False positive guarded on ${label}: noindex on a sign-in page is intentional`,
+        why: "Sign-in and account pages should stay out of search results, so their noindex is correct and their content is not judged for search.",
+        evidence: `Title: "${rendered.title || staticFacts.title || ""}"; ${page.indexability.reasons.map((reason) => reason.label).join("; ")}.`,
+        fix: "Nothing to fix.",
+        source: DOCS.noindex
+      });
+      continue;
+    }
     const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
     const finalUrlObject = new URL(finalUrl);
     const { linkChecks, imageChecks } = page;
@@ -3839,37 +3852,37 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-04T19:43:11Z",
-  "/demo": "2026-12-04T19:43:11Z",
-  "/check": "2026-12-04T18:29:43Z",
-  "/methodology": "2026-12-04T18:29:43Z",
-  "/pricing": "2026-12-04T19:43:11Z",
-  "/small-business-seo-audit": "2026-12-04T19:43:11Z",
-  "/rendered-vs-static-seo-audit": "2026-12-04T19:43:11Z",
-  "/ai-answer-readiness": "2026-12-04T19:43:11Z",
-  "/shopify-seo-audit": "2026-12-04T19:43:11Z",
-  "/privacy": "2026-12-04T19:48:31Z",
-  "/proof": "2026-12-04T19:43:11Z",
-  "/support": "2026-12-04T19:43:11Z",
-  "/terms": "2026-12-04T19:43:11Z",
-  "/dpa": "2026-12-04T19:43:11Z",
-  "/about": "2026-12-04T19:43:11Z",
-  "/tools": "2026-12-04T19:43:11Z",
-  "/tools/meta-tags": "2026-12-04T19:43:11Z",
-  "/tools/serp-preview": "2026-12-04T19:43:11Z",
-  "/tools/open-graph": "2026-12-04T19:43:11Z",
-  "/tools/schema": "2026-12-04T19:43:11Z",
-  "/tools/robots-txt": "2026-12-04T19:43:11Z",
-  "/tools/robots-txt-tester": "2026-12-04T19:43:11Z",
-  "/tools/llms-txt": "2026-12-04T19:43:11Z",
-  "/tools/hreflang": "2026-12-04T19:43:11Z",
-  "/tools/redirects": "2026-12-04T19:43:11Z",
-  "/tools/sitemap-generator": "2026-12-04T19:43:11Z",
-  "/tools/utm-builder": "2026-12-04T19:43:11Z",
-  "/tools/word-counter": "2026-12-04T19:43:11Z",
-  "/tools/keyword-density": "2026-12-04T19:43:11Z",
-  "/tools/disavow": "2026-12-04T19:43:11Z",
-  "/tools/seo-checklist": "2026-12-04T19:43:11Z"
+  "/": "2026-12-04T19:59:35Z",
+  "/demo": "2026-12-04T19:59:35Z",
+  "/check": "2026-12-04T19:59:35Z",
+  "/methodology": "2026-12-04T19:59:35Z",
+  "/pricing": "2026-12-04T19:59:35Z",
+  "/small-business-seo-audit": "2026-12-04T19:59:35Z",
+  "/rendered-vs-static-seo-audit": "2026-12-04T19:59:35Z",
+  "/ai-answer-readiness": "2026-12-04T19:59:35Z",
+  "/shopify-seo-audit": "2026-12-04T19:59:35Z",
+  "/privacy": "2026-12-04T19:59:35Z",
+  "/proof": "2026-12-04T19:59:35Z",
+  "/support": "2026-12-04T19:59:35Z",
+  "/terms": "2026-12-04T19:59:35Z",
+  "/dpa": "2026-12-04T19:59:35Z",
+  "/about": "2026-12-04T19:59:35Z",
+  "/tools": "2026-12-04T19:59:35Z",
+  "/tools/meta-tags": "2026-12-04T19:59:35Z",
+  "/tools/serp-preview": "2026-12-04T19:59:35Z",
+  "/tools/open-graph": "2026-12-04T19:59:35Z",
+  "/tools/schema": "2026-12-04T19:59:35Z",
+  "/tools/robots-txt": "2026-12-04T19:59:35Z",
+  "/tools/robots-txt-tester": "2026-12-04T19:59:35Z",
+  "/tools/llms-txt": "2026-12-04T19:59:35Z",
+  "/tools/hreflang": "2026-12-04T19:59:35Z",
+  "/tools/redirects": "2026-12-04T19:59:35Z",
+  "/tools/sitemap-generator": "2026-12-04T19:59:35Z",
+  "/tools/utm-builder": "2026-12-04T19:59:35Z",
+  "/tools/word-counter": "2026-12-04T19:59:35Z",
+  "/tools/keyword-density": "2026-12-04T19:59:35Z",
+  "/tools/disavow": "2026-12-04T19:59:35Z",
+  "/tools/seo-checklist": "2026-12-04T19:59:35Z"
 };
 
 export function rootSitemap(origin) {

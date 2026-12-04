@@ -184,6 +184,7 @@ const pageEvidenceRows = (pages = []) =>
       staticWordCount: Number(staticFacts.wordCount || 0),
       canonical: rendered.canonical || staticFacts.canonical || "",
       robots: rendered.robots || staticFacts.robots || "",
+      noindex: Boolean(page.indexability?.reasons?.some((reason) => reason.code === "noindex")),
       internalLinks,
       schemaTypes,
       staticSource: staticFacts.source || "",
@@ -1076,7 +1077,7 @@ function hasQuestionStructure(page) {
 
 function isIndexable(page) {
   if (!page.ok || (page.status && (page.status < 200 || page.status >= 300))) return false;
-  return !String(page.robots).toLowerCase().includes("noindex");
+  return !page.noindex && !String(page.robots).toLowerCase().includes("noindex");
 }
 
 const pageSummary = (page) => ({
