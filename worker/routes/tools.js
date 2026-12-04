@@ -132,13 +132,14 @@ function toolsIndexHtml(origin) {
   return publicProductPageHtml({
     origin,
     path: "/tools",
-    title: "Free SEO tools",
-    description: `${toolCount} free SEO tools that run in your browser: meta tags, schema, robots.txt with AI crawler rules, SERP preview, hreflang, redirects, sitemaps and more. No account.`,
+    title: "Free SEO tools: meta tags, schema, robots.txt",
+    description: `${toolCount} free SEO tools that run in your browser: meta tags, schema, robots.txt with AI crawler rules, SERP preview, hreflang, redirects and more. No account.`,
     eyebrow: "Free tools",
     heading: "Free SEO tools that check your work as you type.",
     lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. They run in your browser, need no account, and send nothing to us.`,
     body: `
-      <section class="tool-grid tools-start" aria-label="Start here">
+      <h2 class="sr-only" id="tools-start">Start here</h2>
+      <section class="tool-grid tools-start" aria-labelledby="tools-start">
         <a class="card tool-card featured" href="${origin}/check">
           <span class="tag">Most used</span>
           <h3>Free page check</h3>
@@ -227,18 +228,6 @@ function toolPageHtml(origin, tool) {
       </section>`,
     faq: tool.faq,
     structuredData: [
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        name: tool.name,
-        url: `${origin}/tools/${tool.slug}`,
-        description: tool.description,
-        applicationCategory: "BusinessApplication",
-        operatingSystem: "Web",
-        isAccessibleForFree: true,
-        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        provider: { "@type": "Organization", name: "SEO Fix Kit", url: origin }
-      },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",

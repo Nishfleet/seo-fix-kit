@@ -11,6 +11,31 @@ import "./landing.css";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
 
+function PlatformsMarquee() {
+  const [paused, setPaused] = useState(false);
+  return (
+    <section className="platforms" aria-label="Works with any public site" data-paused={paused || undefined}>
+      <p>Works on any public website</p>
+      <div className="platforms-track">
+        <ul>
+          {PLATFORMS.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+        <ul aria-hidden="true">
+          {PLATFORMS.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+      </div>
+      <button type="button" className="platforms-toggle" aria-pressed={paused} onClick={() => setPaused(!paused)}>
+        {paused ? "Play" : "Pause"}
+        <span className="sr-only"> scrolling list</span>
+      </button>
+    </section>
+  );
+}
+
 const STEPS = [
   {
     icon: "search",
@@ -88,7 +113,7 @@ function withLiveExtras(item, extras = []) {
 export function WaitlistPage() {
   const plans = useQuery({ queryKey: queryKeys.publicPlans, queryFn: fetchPublicPlans, staleTime: 300_000 });
   useEffect(() => {
-    document.title = "SEO Fix Kit - Google and AI search audit that checks its own work";
+    document.title = "SEO Fix Kit: Google and AI search audit that checks its work";
     const root = document.documentElement;
     root.dataset.theme = "light";
     return () => {
@@ -124,21 +149,7 @@ export function WaitlistPage() {
           </div>
         </section>
 
-        <section className="platforms" aria-label="Works with any public site">
-          <p>Works on any public website</p>
-          <div className="platforms-track">
-            <ul>
-              {PLATFORMS.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
-            </ul>
-            <ul aria-hidden="true">
-              {PLATFORMS.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        <PlatformsMarquee />
 
         <div className="stage" data-theme="dark">
           <ProductShot />
@@ -256,9 +267,11 @@ export function WaitlistPage() {
             ].map(([label, score, problems]) => (
               <div key={label}>
                 <dt>{label}</dt>
-                <dd>{score}</dd>
-                <span className="landing-proof-bar" style={{ "--score": score }} aria-hidden="true" />
-                <span>{problems}</span>
+                <dd>
+                  {score}
+                  <span className="landing-proof-bar" style={{ "--score": score }} aria-hidden="true" />
+                  <span>{problems}</span>
+                </dd>
               </div>
             ))}
           </dl>

@@ -146,6 +146,19 @@ Public proof before payment:
 Start at ${origin}/.
 `;
 
+const serviceLd = (origin, description, offers = null) => ({
+  "@context": "https://schema.org",
+  "@type": "Service",
+  "@id": `${origin}/#service`,
+  name: "SEO Fix Kit",
+  serviceType: "SEO and AI search audit",
+  url: `${origin}/`,
+  areaServed: "Worldwide",
+  provider: { "@type": "Organization", "@id": `${origin}/#organization`, name: "SEO Fix Kit", url: `${origin}/` },
+  description,
+  ...(offers?.length ? { offers } : {})
+});
+
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
@@ -255,9 +268,9 @@ const demoHtml = (origin) => `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sample Report - SEO Fix Kit</title>
+    <title>Sample SEO audit report - SEO Fix Kit</title>
     <meta name="description" content="Real SEO Fix Kit output for a test page: the warnings a real browser ruled out, and the problems that made the repair queue with fixes." />
-${pageSocialHead({ origin, title: "Sample Report - SEO Fix Kit", description: "Real SEO Fix Kit output for a test page: the warnings a real browser ruled out, and the problems that made the repair queue with fixes.", path: "/demo" })}
+${pageSocialHead({ origin, title: "Sample SEO audit report - SEO Fix Kit", description: "Real SEO Fix Kit output for a test page: the warnings a real browser ruled out, and the problems that made the repair queue with fixes.", path: "/demo" })}
     <style>
       body { margin: 0; min-width: 0; }
       main { margin: 0 auto; max-width: 1120px; padding: clamp(40px, 6vw, 72px) 22px 64px; min-width: 0; }
@@ -285,7 +298,7 @@ ${pageSocialHead({ origin, title: "Sample Report - SEO Fix Kit", description: "R
     <main class="hero-light" id="main">
       <section class="enter">
         <p class="kicker">Sample report</p>
-        <h1>See which warnings a real browser rules out.</h1>
+        <h1>Sample report: see which warnings a real browser rules out.</h1>
         <p>Basic SEO scanners read only a page’s raw code, so they flag headings and text that JavaScript adds later. SEO Fix Kit loads the page in a real browser, shows the evidence, and suggests a fix only when something is actually wrong.</p>
       </section>
       <section class="grid" aria-label="Sample audit outcome">
@@ -304,7 +317,7 @@ ${pageSocialHead({ origin, title: "Sample Report - SEO Fix Kit", description: "R
       </section>
       <section class="panel proof">
         <h2>Engine output for our test page</h2>
-        <p>Everything below is unedited output from the SEO Fix Kit audit engine, run against our own <a href="${origin}${DEMO_FIXTURE_PATH}">public test page</a>. It uses the same engine and the same fields as private reports. None of it is written by hand.</p>
+        <p>Everything below is unedited output from the SEO Fix Kit audit engine, run against our own public test page, <code>${origin}${DEMO_FIXTURE_PATH}</code>. It uses the same engine and the same fields as private reports. None of it is written by hand.</p>
         <p><strong>Measured on the test page:</strong> ${DEMO_PROOF.measured.staticWordCount} visible words in the raw HTML, against ${DEMO_PROOF.measured.renderedWordCount} words, one H1 and ${DEMO_PROOF.measured.renderedInternalLinkCount} internal links after rendering.</p>
         <p><strong>False alarms ruled out:</strong></p>
         <ul>
@@ -548,10 +561,32 @@ function pricingHtml(origin, pricing = publicPlans()) {
     )
     .join("");
   const fixPackLine = fixPack?.price ? `Fixes are ${fixPack.price} per report.` : "";
+  const offers = plans.flatMap((plan) => {
+    const amount = /^\$(\d+(?:\.\d{1,2})?)$/.exec(String(plan.price || "").trim());
+    if (!amount) return [];
+    return [
+      {
+        "@type": "Offer",
+        name: plan.name,
+        description: plan.short || plan.summary,
+        price: amount[1],
+        priceCurrency: "USD",
+        url: `${origin}/pricing`,
+        availability: "https://schema.org/InStock"
+      }
+    ];
+  });
   return publicProductPageHtml({
     origin,
     path: "/pricing",
-    title: "Pricing",
+    structuredData: [
+      serviceLd(
+        origin,
+        "Website and AI search audits that load every page in a real browser, list each problem with its evidence and fix, and rerun to confirm it.",
+        offers
+      )
+    ],
+    title: "Pricing: free audit, Fix Pack and plans",
     description: teaser
       ? "A free SEO audit shows your score and how many problems it found. Unlock one report with a Fix Pack, or every report with a plan."
       : "Free page checks and free site audits. The Fix Pack is offered only when a report finds real problems.",
@@ -644,7 +679,6 @@ function pricingHtml(origin, pricing = publicPlans()) {
       .compare td { color: var(--ink-soft); }
       .compare .tick { color: var(--accent); font-weight: 700; }
       .compare .dash { color: var(--ink-muted); }
-      .sr-only { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
       @media (max-width: 900px) { .plan-summary { min-height: 0; } }
       @media (max-width: 600px) { .compare th, .compare td { font-size: 12px; overflow-wrap: anywhere; padding: 10px 3px; } .compare th:first-child { width: 30%; } .compare thead th span { font-size: 11px; } }
     `
@@ -657,7 +691,7 @@ const smallBusinessSeoAuditHtml = (origin) =>
     path: "/small-business-seo-audit",
     title: "Small Business SEO Audit",
     description:
-      "An SEO audit for small business sites: check one page free, see the evidence behind each problem, and pay for a repair pass only when there is something real to fix.",
+      "An SEO audit for small business sites: check one page free, see the evidence behind each problem, and pay for repairs only when something real needs a fix.",
     eyebrow: "Small business SEO audit",
     heading: "An SEO audit that shows its evidence.",
     lead: "Most audit tools hand small businesses a long list of red flags and a generic checklist. SEO Fix Kit checks one page free, shows the rendered evidence behind each problem, and only queues a fix when the page a visitor sees is actually wrong.",
@@ -720,7 +754,7 @@ const renderedVsStaticAuditHtml = (origin) =>
     description:
       "AI crawlers like GPTBot read raw HTML and skip JavaScript. Compare the raw HTML with the rendered page to see what they miss, without false alarms.",
     eyebrow: "JavaScript sites and AI crawlers",
-    heading: "See your page the way a crawler sees it.",
+    heading: "Rendered vs static: see your page the way a crawler sees it.",
     lead: "Scanners that read only raw HTML flag problems on JavaScript sites that are not really there. AI crawlers read that same raw HTML and never run JavaScript. SEO Fix Kit loads the page in a real browser, compares it with the raw HTML, shows what a crawler without JavaScript can see, and only queues a fix when the page a visitor sees is actually wrong.",
     softwareDescription:
       "SEO audit software that loads pages in a real browser and compares them with the raw HTML, to show what crawlers that skip JavaScript can read and to filter out false alarms.",
@@ -909,8 +943,8 @@ function shopifySeoAuditHtml(origin) {
     path: "/shopify-seo-audit",
     title: "SEO Audit for Shopify Stores",
     description:
-      "What an SEO audit most often finds on real Shopify stores: problem counts from a " +
-      `${s.completed}-store sample of public Shopify sites, each with the evidence and the fix. Check one page free.`,
+      `What an SEO audit finds on real Shopify stores: problem counts from ${s.completed} public stores, ` +
+      "each with its evidence and fix. Check one page of your store free.",
     eyebrow: "Shopify SEO audit",
     heading: "An SEO audit built from real Shopify stores.",
     lead:
@@ -1015,14 +1049,15 @@ const aboutHtml = (origin) =>
   publicProductPageHtml({
     origin,
     path: "/about",
-    title: "About",
+    title: "About us: who builds it and why",
     description:
-      "Why SEO Fix Kit exists, how it works, and the limits it keeps: real-browser evidence, only problems that are really there, and a rerun that proves each fix.",
+      "Why SEO Fix Kit exists, how it works and the limits it keeps: real-browser evidence, only problems that are really there, and a rerun that proves each fix.",
     eyebrow: "About",
     heading: "We built the SEO audit we wanted to trust.",
     lead: "Most audit tools read raw HTML, flag hundreds of warnings and leave you to work out which are real. SEO Fix Kit loads each page in a real browser, reports only what it can prove, and reruns after you ship to show each fix worked.",
     body: `
-      <section class="grid two" aria-label="How we work">
+      <section class="grid two" aria-labelledby="how-we-work">
+        <h2 class="sr-only" id="how-we-work">How we work</h2>
         <article class="panel"><strong>Evidence over scores</strong><h3>Every problem shows its proof.</h3><p>Each finding comes with what the browser saw on your page, so you can check it yourself before you spend time on it.</p></article>
         <article class="panel"><strong>Fewer, real problems</strong><h3>False alarms are ruled out, in the open.</h3><p>When a simple crawler would flag something the rendered page gets right, the report says so instead of padding the list.</p></article>
         <article class="panel"><strong>Proof after the fix</strong><h3>Done means the rerun passed.</h3><p>A fix counts when a fresh audit of the live page confirms it, not when someone ticks a box. <a href="${origin}/proof">See a real before and after</a>.</p></article>
@@ -1060,18 +1095,7 @@ function publicProductPageHtml({
 }) {
   const extraLd = structuredData.map(ldBlock);
   if (softwareDescription) {
-    extraLd.push(
-      ldBlock({
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        name: "SEO Fix Kit",
-        applicationCategory: "SEO software",
-        operatingSystem: "Web",
-        url: origin,
-        provider: { "@type": "Organization", name: "SEO Fix Kit", url: origin },
-        description: softwareDescription
-      })
-    );
+    extraLd.push(ldBlock(serviceLd(origin, softwareDescription)));
   }
   if (faq.length > 0) {
     extraLd.push(
@@ -1167,29 +1191,24 @@ const PROOF_CASE = {
   owner: "Founder-owned (consented and redacted)",
   before: {
     score: 85,
-    findings: 7,
-    reportUrl: "https://seofixkit.com/beta/reports/tinystudio-in-96b716c9-22f3-4ffb-bb92-b912a421a44b"
+    findings: 7
   },
   intermediate: {
     score: 99,
-    findings: 2,
-    reportUrl: "https://seofixkit.com/beta/reports/tinystudio-in-75ffee26-02ae-41d3-b2ef-5beb40722e50"
+    findings: 2
   },
   after: {
     score: 100,
-    findings: 0,
-    reportUrl: "https://seofixkit.com/beta/reports/tinystudio-in-0a45637f-1354-4d26-ace3-d3b594162961"
+    findings: 0
   },
   changes: [
     {
       label: "PR #4",
-      ref: "https://github.com/nish3451/tinystudio-in/pull/4",
       summary:
         "Tracked static Pages bundle, removed Google Fonts from render path, non-blocking preload for styles, apple-touch-icon, /llms.txt, support ContactPage JSON-LD, /support heading hierarchy, mailto links in place of Cloudflare email-obfuscation, social preview images, expanded Promptly privacy copy."
     },
     {
       label: "PR #5",
-      ref: "https://github.com/nish3451/tinystudio-in/pull/5",
       summary: "Strict-Transport-Security header via public/_headers."
     }
   ]
@@ -1206,17 +1225,12 @@ function proofCaseHtml(origin) {
     <title>${escapeHtml(title)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
 ${pageSocialHead({ origin, title, description, path: "/proof" })}
-${ldBlock({
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "SEO Fix Kit",
-  applicationCategory: "SEO software",
-  operatingSystem: "Web",
-  url: origin,
-  provider: { "@type": "Organization", name: "SEO Fix Kit", url: origin },
-  description:
+${ldBlock(
+  serviceLd(
+    origin,
     "SEO audits in a real browser with a repair queue, implementation notes and reruns that confirm each fix. It never publishes changes to your site and makes no ranking promise."
-})}
+  )
+)}
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; min-width: 0; }
@@ -1242,7 +1256,7 @@ ${ldBlock({
       .panel.before.score::after { background: linear-gradient(90deg, var(--gold) calc(var(--score) * 1%), var(--surface-strong) 0); }
       .panel.score p:last-child { order: 3; }
       .receipt { background: var(--surface-sunken); border: 1px solid var(--line-accent); border-radius: var(--radius-lg); padding: 20px 22px; margin: 24px 0; min-width: 0; }
-      .receipt h3 { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .08em; margin: 0 0 12px; text-transform: uppercase; }
+      .receipt h2 { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .08em; margin: 0 0 12px; text-transform: uppercase; }
       .receipt dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
       .receipt dt { color: var(--ink-muted); font-weight: 500; }
       .receipt dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -1263,21 +1277,18 @@ ${ldBlock({
         <article class="panel before score" style="--score: ${PROOF_CASE.before.score}">
           <strong>Before</strong>
           <p>Score <strong>${PROOF_CASE.before.score}</strong>/100 &middot; ${PROOF_CASE.before.findings} problems</p>
-          <p><a href="${PROOF_CASE.before.reportUrl}">Report</a></p>
         </article>
         <article class="panel intermediate score" style="--score: ${PROOF_CASE.intermediate.score}">
           <strong>After fix 1</strong>
           <p>Score <strong>${PROOF_CASE.intermediate.score}</strong>/100 &middot; ${PROOF_CASE.intermediate.findings} problems</p>
-          <p><a href="${PROOF_CASE.intermediate.reportUrl}">Report</a></p>
         </article>
         <article class="panel after score" style="--score: ${PROOF_CASE.after.score}">
           <strong>After fix 2</strong>
           <p>Score <strong>${PROOF_CASE.after.score}</strong>/100 &middot; ${PROOF_CASE.after.findings} problems</p>
-          <p><a href="${PROOF_CASE.after.reportUrl}">Report</a></p>
         </article>
       </section>
       <section class="receipt" aria-label="Case details">
-        <h3>Details</h3>
+        <h2>Details</h2>
         <dl>
           <dt>Site</dt><dd>${escapeHtml(PROOF_CASE.siteLabel)} (${escapeHtml(PROOF_CASE.site)})</dd>
           <dt>Owner</dt><dd>${escapeHtml(PROOF_CASE.owner)}</dd>
@@ -1291,7 +1302,7 @@ ${ldBlock({
       <section>
         <h2>What changed</h2>
         <ul>
-${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.label)}</strong>: ${escapeHtml(change.summary)} (<a href="${escapeHtml(change.ref)}">${escapeHtml(change.ref)}</a>)</li>`).join("\n")}
+${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.label)}</strong>: ${escapeHtml(change.summary)}</li>`).join("\n")}
         </ul>
       </section>
       <section class="boundary">
@@ -1305,7 +1316,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
       </section>
       <section>
         <h2>How to read this page</h2>
-        <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The report links, scores, problem counts and PR links are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
+        <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
         <p><a href="${origin}/check">Check a page on your site</a>, read <a href="${origin}/methodology">how the audit works</a>, or see <a href="${origin}/pricing">pricing</a>.</p>
       </section>
       ${siteCtaBand(origin)}
@@ -1331,15 +1342,15 @@ Our founder’s ${PROOF_CASE.siteLabel} (${PROOF_CASE.site}) went from ${PROOF_C
 
 ## Scores
 
-| Stage | Score | Problems | Report |
-| --- | --- | --- | --- |
-| Before | ${PROOF_CASE.before.score} | ${PROOF_CASE.before.findings} | ${PROOF_CASE.before.reportUrl} |
-| After fix 1 | ${PROOF_CASE.intermediate.score} | ${PROOF_CASE.intermediate.findings} | ${PROOF_CASE.intermediate.reportUrl} |
-| After fix 2 | ${PROOF_CASE.after.score} | ${PROOF_CASE.after.findings} | ${PROOF_CASE.after.reportUrl} |
+| Stage | Score | Problems |
+| --- | --- | --- |
+| Before | ${PROOF_CASE.before.score} | ${PROOF_CASE.before.findings} |
+| After fix 1 | ${PROOF_CASE.intermediate.score} | ${PROOF_CASE.intermediate.findings} |
+| After fix 2 | ${PROOF_CASE.after.score} | ${PROOF_CASE.after.findings} |
 
 ## What changed
 
-${PROOF_CASE.changes.map((change) => `- ${change.label}: ${change.summary} (${change.ref})`).join("\n")}
+${PROOF_CASE.changes.map((change) => `- ${change.label}: ${change.summary}`).join("\n")}
 
 ## What this case study does not claim
 
@@ -1350,7 +1361,7 @@ ${PROOF_CASE.changes.map((change) => `- ${change.label}: ${change.summary} (${ch
 
 ## How to read this page
 
-The same audit ran three times on the same host: before the repair, after the first merge and after the second. The report links, scores, problem counts and PR links are all here, so anyone can audit https://${PROOF_CASE.site}/ again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.
+The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit https://${PROOF_CASE.site}/ again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.
 
 - Anonymous one-page check: ${origin}/check
 - How the audit works: ${origin}/methodology
@@ -1360,7 +1371,7 @@ The same audit ran three times on the same host: before the repair, after the fi
 const privacyHtml = (origin) =>
   policyPageHtml({
     origin,
-    title: "Privacy",
+    title: "Privacy policy: what we collect and why",
     path: "/privacy",
     description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.",
     body: `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
@@ -1391,7 +1402,7 @@ const privacyHtml = (origin) =>
 const supportHtml = (origin) =>
   policyPageHtml({
     origin,
-    title: "Support",
+    title: "Support: help with audits, billing and fixes",
     path: "/support",
     description:
       "Email support@seofixkit.com for help with audits, the Fix Pack, billing, refunds or security reports.",
@@ -1427,7 +1438,7 @@ const dpaHtml = (origin) =>
     title: "Data processing agreement",
     path: "/dpa",
     description:
-      "The data processing agreement for agencies and businesses that use SEO Fix Kit on their clients' sites: roles, subprocessors, security, breaches and deletion.",
+      "The data processing agreement for agencies and businesses using SEO Fix Kit on client sites: roles, subprocessors, security, breaches and deletion.",
     body: `
       <p>This agreement applies when you (the "customer") use SEO Fix Kit to process personal data on behalf of your own clients or users, for example their Search Console data, team members' emails or audit-widget leads. It forms part of the <a href="${origin}/terms">terms</a>. It needs no signature; email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> if your procurement needs a countersigned copy.</p>
 
@@ -1475,7 +1486,7 @@ Canonical: ${origin}/.well-known/security.txt
 const termsHtml = (origin) =>
   policyPageHtml({
     origin,
-    title: "Terms",
+    title: "Terms of service for audits and plans",
     path: "/terms",
     description:
       "The terms for using SEO Fix Kit: audits, the Fix Pack, Pro and Agency Workspace plans, renewals, cancellation, refunds and liability.",
