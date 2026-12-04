@@ -1,4 +1,4 @@
-import { accountHealth, salesBySource, subscriptionSummary } from "../lib/attribution.js";
+import { accountHealth, aiEngineHealth, salesBySource, subscriptionSummary } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
@@ -695,7 +695,8 @@ async function buildOpsSnapshot(env, options = {}) {
     sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept },
     sources: await salesBySource(env, weekAgo),
     subscriptions: await subscriptionSummary(env, weekAgo),
-    health: await accountHealth(env)
+    health: await accountHealth(env),
+    aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
   };
 }
 
