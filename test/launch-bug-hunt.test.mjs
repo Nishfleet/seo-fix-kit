@@ -712,7 +712,7 @@ test("ASVS V3.4.3: every HTML page runs inline scripts only with its own nonce, 
     const nonce = /'nonce-([^']+)'/.exec(scriptSrc)[1];
     assert.notEqual(nonce, /'nonce-([^']+)'/.exec(second.headers.get("content-security-policy"))[1], path);
     const html = await first.text();
-    for (const tag of html.match(/<script\b[^>]*>/g) || [])
+    for (const tag of html.match(/<script\b[^>]*>/gi) || [])
       assert.ok(tag.includes(`nonce="${nonce}"`), `${path}: ${tag}`);
   }
 });
