@@ -434,9 +434,20 @@ app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
 app.get("/tools", htmlPage(toolsIndexHtml));
 app.get("/about", htmlPage(pages.aboutHtml));
 app.get("/status", async (c) =>
-  textResponse(status.statusHtml(originOf(c), await status.serviceStatus(c.env)), "text/html; charset=utf-8", {
-    "cache-control": "no-store"
-  })
+  textResponse(
+    status.statusHtml(originOf(c), await status.serviceStatus(c.env), await status.statusHistory(c.env)),
+    "text/html; charset=utf-8",
+    { "cache-control": "no-store" }
+  )
+);
+app.get("/status/feed.xml", async (c) =>
+  textResponse(
+    status.statusFeed(originOf(c), await status.statusHistory(c.env)),
+    "application/atom+xml; charset=utf-8",
+    {
+      "cache-control": "public, max-age=300"
+    }
+  )
 );
 for (const tool of FREE_TOOLS) {
   app.get(
