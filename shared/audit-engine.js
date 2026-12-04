@@ -53,6 +53,7 @@ import { navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
+import { entityFindings, lookupWikidataEntity } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
@@ -350,7 +351,8 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
-      ...coverageFindings({ pages })
+      ...coverageFindings({ pages }),
+      ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") })
     ];
     if (siteFindings.length) {
       findings = [
@@ -732,16 +734,18 @@ export function createAuditEngine({
     const hostname = new URL(startUrl).hostname;
     const home = pages[0];
     const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
-    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe] = await Promise.all([
-      Promise.all(uncrawled.map((url) => fetchText(url))),
-      variantResultsPending,
-      probeAiReach(startUrl, pages, sitemapUrls, robots),
-      Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
-      allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
-        ? null
-        : lookupEmailDns(fetchImpl, hostname),
-      declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`)
-    ]);
+    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe, wikidata] =
+      await Promise.all([
+        Promise.all(uncrawled.map((url) => fetchText(url))),
+        variantResultsPending,
+        probeAiReach(startUrl, pages, sitemapUrls, robots),
+        Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
+        allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
+          ? null
+          : lookupEmailDns(fetchImpl, hostname),
+        declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+        allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
+      ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
         path,
@@ -773,7 +777,7 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon };
+    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon, wikidata };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -3844,7 +3848,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/rendered-vs-static-seo-audit": "2026-12-04T19:43:11Z",
   "/ai-answer-readiness": "2026-12-04T19:43:11Z",
   "/shopify-seo-audit": "2026-12-04T19:43:11Z",
-  "/privacy": "2026-12-04T19:43:11Z",
+  "/privacy": "2026-12-04T19:48:31Z",
   "/proof": "2026-12-04T19:43:11Z",
   "/support": "2026-12-04T19:43:11Z",
   "/terms": "2026-12-04T19:43:11Z",

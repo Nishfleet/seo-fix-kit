@@ -308,6 +308,65 @@ async function analyticsLandingPages(accessToken, property, range, host) {
   return { pages, currencyCode: String(payload?.metadata?.currencyCode || "") };
 }
 
+export const AI_ASSISTANT_SOURCES = [
+  ["ChatGPT", /(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com)$/],
+  ["Perplexity", /(^|\.)perplexity\.ai$/],
+  ["Gemini", /(^|\.)gemini\.google\.com$|^bard\.google\.com$/],
+  ["Copilot", /(^|\.)copilot\.microsoft\.com$|^copilot\.cloud\.microsoft$/],
+  ["Claude", /(^|\.)claude\.ai$/],
+  ["DeepSeek", /(^|\.)chat\.deepseek\.com$/],
+  ["Meta AI", /(^|\.)meta\.ai$/],
+  ["You.com", /(^|\.)you\.com$/]
+];
+const AI_SOURCE_REGEX =
+  ".*(chatgpt\\.com|openai\\.com|perplexity\\.ai|gemini\\.google\\.com|bard\\.google\\.com|copilot\\.microsoft\\.com|copilot\\.cloud\\.microsoft|claude\\.ai|chat\\.deepseek\\.com|meta\\.ai|you\\.com).*";
+
+export function aiReferralSummary(rows = [], host = "") {
+  const wanted = hostKey(host);
+  const bySource = new Map();
+  const byPage = new Map();
+  let sessions = 0;
+  let keyEvents = 0;
+  for (const row of rows) {
+    const [hostName, source, landingPage] = (row?.dimensionValues || []).map((value) => String(value?.value || ""));
+    if (wanted && hostKey(hostName) !== wanted) continue;
+    const name = AI_ASSISTANT_SOURCES.find(([, pattern]) => pattern.test(source.toLowerCase()))?.[0];
+    if (!name) continue;
+    const [rowSessions, rowEvents] = (row?.metricValues || []).map((value) => Number(value?.value || 0));
+    sessions += rowSessions;
+    keyEvents += rowEvents;
+    const entry = bySource.get(name) || { source: name, sessions: 0, keyEvents: 0 };
+    entry.sessions += rowSessions;
+    entry.keyEvents += rowEvents;
+    bySource.set(name, entry);
+    const path = landingPage.split("?")[0] || "/";
+    byPage.set(path, (byPage.get(path) || 0) + rowSessions);
+  }
+  return {
+    sessions,
+    keyEvents,
+    sources: [...bySource.values()].sort((a, b) => b.sessions - a.sessions),
+    pages: [...byPage]
+      .map(([path, count]) => ({ path, sessions: count }))
+      .sort((a, b) => b.sessions - a.sessions)
+      .slice(0, 10)
+  };
+}
+
+async function analyticsAiReferrals(accessToken, property, range, host) {
+  const payload = await googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
+    dateRanges: [range],
+    dimensions: [{ name: "hostName" }, { name: "sessionSource" }, { name: "landingPage" }],
+    metrics: [{ name: "sessions" }, { name: "keyEvents" }],
+    dimensionFilter: {
+      filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: AI_SOURCE_REGEX } }
+    },
+    orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+    limit: 500
+  });
+  return aiReferralSummary(payload?.rows || [], host);
+}
+
 export async function loadGoogleConnection(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM google_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
@@ -476,7 +535,17 @@ export async function searchDataForAudit(env, job) {
     const gsc = link.gscSiteUrl && scopes.searchConsole;
     const ga4 = link.ga4PropertyId && scopes.analytics;
     const longRange = searchDataDateRanges(now, LONG_WINDOW_DAYS).current;
-    const [queries, previousQueries, gscPages, gscPagesPrevious, analytics, longQueries, sitemaps] = await Promise.all([
+    const [
+      queries,
+      previousQueries,
+      gscPages,
+      gscPagesPrevious,
+      analytics,
+      longQueries,
+      sitemaps,
+      aiCurrent,
+      aiPrevious
+    ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
         : null,
@@ -485,7 +554,9 @@ export async function searchDataForAudit(env, job) {
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["page"]).catch(() => []) : null,
       ga4 ? settle(analyticsLandingPages(accessToken, link.ga4PropertyId, ranges.current, host), "GA4") : null,
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["query", "page"]).catch(() => []) : null,
-      gsc ? listSitemaps(accessToken, link.gscSiteUrl).catch(() => null) : null
+      gsc ? listSitemaps(accessToken, link.gscSiteUrl).catch(() => null) : null,
+      ga4 ? analyticsAiReferrals(accessToken, link.ga4PropertyId, ranges.current, host).catch(() => null) : null,
+      ga4 ? analyticsAiReferrals(accessToken, link.ga4PropertyId, ranges.previous, host).catch(() => null) : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -497,6 +568,7 @@ export async function searchDataForAudit(env, job) {
       ga4Pages: analytics?.pages || [],
       currencyCode: analytics?.currencyCode || ""
     });
+    if (aiCurrent) searchPerformance.aiReferrals = { ...aiCurrent, previousSessions: aiPrevious?.sessions ?? null };
     let searchOpportunities = null;
     const searchConsolePageKeys = new Set();
     if (queries && gscPages) {
