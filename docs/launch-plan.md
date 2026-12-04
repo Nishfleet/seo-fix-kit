@@ -82,6 +82,16 @@ reruns to prove the fix worked. Free check, no account: seofixkit.com/check
 6. For Google verification only, add: the consent screen, then Search Console
    clicks and queries shown in the report (20s).
 
+## Founder outreach
+
+Send each prospect a link that runs the free check on their own page as
+soon as it opens, tagged so a sign-in and a sale are credited to outreach:
+
+`https://seofixkit.com/check?url=https://their-site.com/&utm_source=outreach&utm_campaign=<their-domain>`
+
+Lead with one problem the check finds on their page, in your own words.
+Never claim a result the check didn't show.
+
 ## After launch
 
 - Week 1: reply to every support email the same day; write up what people
