@@ -9,6 +9,7 @@ import {
 const AUDIT_ENGINE = new URL("../shared/audit-engine.js", import.meta.url);
 const SITEMAP = new URL("../public/sitemap.xml", import.meta.url);
 const ORIGIN = "https://seofixkit.com";
+const UNDATED_PATHS = ["/status"];
 
 const current = await currentPublicPageFingerprints();
 const recorded = recordedPublicPageFingerprints();
@@ -28,7 +29,7 @@ writeFileSync(AUDIT_ENGINE, engine.replace(/export const ROOT_PUBLIC_LASTMODS = 
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${ROOT_PUBLIC_PATHS.map(
   (path) => `  <url><loc>${ORIGIN}${path}</loc><lastmod>${lastmods[path]}</lastmod></url>`
-).join("\n")}\n</urlset>\n`;
+).join("\n")}\n${UNDATED_PATHS.map((path) => `  <url><loc>${ORIGIN}${path}</loc></url>`).join("\n")}\n</urlset>\n`;
 writeFileSync(SITEMAP, sitemap);
 
 writeFileSync(FINGERPRINTS_FILE, `${JSON.stringify(current, null, 2)}\n`);
