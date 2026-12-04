@@ -295,7 +295,7 @@ test("the WordPress plugin zip meets the WordPress.org readme and header rules",
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/zip");
   const header = WORDPRESS_PLUGIN_PHP.slice(0, WORDPRESS_PLUGIN_PHP.indexOf("*/"));
-  assert.match(header, new RegExp(`Version: ${WORDPRESS_PLUGIN_VERSION.replace(/\./g, "\\.")}\\n`));
+  assert.ok(header.includes(`Version: ${WORDPRESS_PLUGIN_VERSION}\n`));
   assert.match(header, /Text Domain: seo-fix-kit-connector\n/);
   assert.match(header, /License: GPLv2 or later/);
   const readme = WORDPRESS_PLUGIN_README.split("\n");
@@ -307,7 +307,7 @@ test("the WordPress plugin zip meets the WordPress.org readme and header rules",
   const summary = readme[readme.findIndex((line) => line.startsWith("License URI: ")) + 2];
   assert.ok(summary.length > 0 && summary.length <= 150);
   assert.match(WORDPRESS_PLUGIN_README, /== External services ==/);
-  assert.match(WORDPRESS_PLUGIN_README, new RegExp(`= ${WORDPRESS_PLUGIN_VERSION.replace(/\./g, "\\.")} =`));
+  assert.ok(WORDPRESS_PLUGIN_README.includes(`= ${WORDPRESS_PLUGIN_VERSION} =`));
   assert.ok(Buffer.byteLength(WORDPRESS_PLUGIN_README) < 10_000);
   assert.match(WORDPRESS_PLUGIN_PHP, /check_admin_referer\('seofixkit_check'\)/);
   assert.match(WORDPRESS_PLUGIN_PHP, /current_user_can\('manage_options'\)/);
