@@ -59,7 +59,7 @@ const OFFER_CATALOG = [
     type: "subscription",
     stage: "beta_gated",
     statusLabel: "Config gated",
-    priceRange: "$49-$99/mo target",
+    priceRange: "$99/mo",
     checkoutState: "account_checkout",
     description: "Scheduled reruns on verified sites, with a list of what got fixed, what's still open and what's new.",
     availability:
@@ -100,7 +100,7 @@ const OFFER_CATALOG = [
     type: "subscription",
     stage: "beta_gated",
     statusLabel: "Config gated",
-    priceRange: "$99/mo target",
+    priceRange: "$249/mo",
     checkoutState: "account_checkout",
     description:
       "Your logo, colours and domain on client reports, client share links and PDFs, the lead-capture audit widget, team seats, and fix files for every report.",
