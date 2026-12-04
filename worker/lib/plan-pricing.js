@@ -1,9 +1,11 @@
 import { earlyBirdOffer, EARLY_BIRD } from "../../shared/early-bird.js";
 import {
+  dodoAgencyAnnualProductId,
   dodoAgencyProductId,
   dodoApiKey,
   dodoBaseUrl,
   dodoFixPackProductId,
+  dodoMonitoringAnnualProductId,
   dodoMonitoringProductId
 } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
@@ -32,6 +34,7 @@ const PAID_PLANS = [
   {
     key: OFFER_KEYS.MONITORING,
     productId: dodoMonitoringProductId,
+    annualProductId: dodoMonitoringAnnualProductId,
     name: "Pro",
     summary:
       "Every report you run, unlocked, with fix files for each one. For site owners who audit again after every change.",
@@ -41,6 +44,7 @@ const PAID_PLANS = [
   {
     key: OFFER_KEYS.AGENCY_WORKSPACE,
     productId: dodoAgencyProductId,
+    annualProductId: dodoAgencyAnnualProductId,
     name: "Agency Workspace",
     summary:
       "Every report unlocked, plus your logo, colours and domain on client reports, the lead-capture audit widget and room for 25 client sites.",
@@ -119,6 +123,15 @@ export function keyedPlanFeatures(env = {}) {
   return KEYED_FEATURES.filter((feature) => feature.on(env)).map(({ key, label, values }) => ({ key, label, values }));
 }
 
+export function annualOffer(monthly, yearly) {
+  if (!yearly || yearly.cadence !== "Per year") return null;
+  const savePct =
+    monthly && monthly.cadence === "Per month" && monthly.currency === yearly.currency
+      ? Math.round((1 - yearly.amountMinor / (monthly.amountMinor * 12)) * 100)
+      : 0;
+  return { price: yearly.price, cadence: "Per year", savePct: savePct > 0 ? savePct : 0 };
+}
+
 export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) {
   const teaser = teaserReportsOn(env);
   const free = {
@@ -136,8 +149,9 @@ export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) 
     cta: { label: "Audit your site free", href: "/#get-started" },
     featured: true
   };
-  const paid = PAID_PLANS.filter((plan) => plan.productId(env)).map(({ productId, ...plan }) => {
+  const paid = PAID_PLANS.filter((plan) => plan.productId(env)).map(({ productId, annualProductId, ...plan }) => {
     void productId;
+    void annualProductId;
     const fromDodo = dodoProductPrice(products[plan.key]);
     const listed =
       fromDodo || (plan.key === OFFER_KEYS.FIX_PACK ? fixPackScheduledPrice(env.SEOFIXKIT_LAUNCH_DATE, now) : null);
@@ -150,7 +164,8 @@ export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) 
           ? "One-time, per report"
           : listed.cadence
         : "Price shown at checkout",
-      earlyBird: offer && listed?.currency === "USD" && listed.amountMinor === EARLY_BIRD.price * 100 ? offer : null
+      earlyBird: offer && listed?.currency === "USD" && listed.amountMinor === EARLY_BIRD.price * 100 ? offer : null,
+      annual: annualOffer(fromDodo, dodoProductPrice(products[`${plan.key}:year`]))
     };
   });
   return { teaser, plans: [free, ...paid], extras: keyedPlanFeatures(env) };
@@ -185,7 +200,10 @@ export async function loadPublicPlans(
   env = {},
   { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}
 ) {
-  const configured = PAID_PLANS.map((plan) => [plan.key, plan.productId(env)]).filter(([, id]) => id);
+  const configured = PAID_PLANS.flatMap((plan) => [
+    [plan.key, plan.productId(env)],
+    [`${plan.key}:year`, plan.annualProductId?.(env) || ""]
+  ]).filter(([, id]) => id);
   const products = Object.fromEntries(
     await Promise.all(configured.map(async ([key, id]) => [key, await dodoProduct(env, id, { fetchImpl, cache })]))
   );
