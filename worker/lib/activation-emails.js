@@ -99,6 +99,7 @@ async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https:
         const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
         await sendWorkerEmail(env, {
           to: preferences.ownerEmail,
+          unsubscribeUrl,
           ...buildFirstAuditNudge({ appOrigin, unsubscribeUrl })
         });
         sent.push(preferences.ownerEmail);

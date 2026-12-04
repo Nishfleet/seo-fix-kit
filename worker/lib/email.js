@@ -49,11 +49,16 @@ function shouldSkipOwnedInternalEmail(env, { to, tag }) {
   );
 }
 
-async function sendWorkerEmail(env, { to, subject, text, html, preheader = "", tag }) {
+async function sendWorkerEmail(env, { to, subject, text, html, preheader = "", tag, unsubscribeUrl = "" }) {
   const from = emailSender(env);
   const replyTo = normalizeEmail(env.SEOFIXKIT_REPLY_TO || "");
   const headers = {};
   if (tag) headers["X-SEOFIXKIT-Tag"] = tag;
+  // upstream: RFC 8058 one-click unsubscribe; Gmail and Yahoo require it for bulk senders.
+  if (/^https:\/\//.test(unsubscribeUrl)) {
+    headers["List-Unsubscribe"] = `<${unsubscribeUrl}>`;
+    headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+  }
   const result = await env.EMAIL.send({
     from,
     to,

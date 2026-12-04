@@ -107,6 +107,28 @@ function htmlPage(render) {
   return (c) => textResponse(render(originOf(c)), "text/html; charset=utf-8");
 }
 
+const IMMUTABLE_ASSET = /^\/assets\//;
+const LONG_LIVED_ASSET = /^\/fonts\/|\.(?:png|webp|jpe?g|svg|ico|avif|woff2)$/;
+const SHORT_LIVED_ASSET = /\.(?:css|js|txt|xml|json|webmanifest)$/;
+
+function withAssetHeaders(response, pathname) {
+  const headers = new Headers(response.headers);
+  if (response.ok || response.status === 304) {
+    if (IMMUTABLE_ASSET.test(pathname)) headers.set("cache-control", "public, max-age=31536000, immutable");
+    else if (LONG_LIVED_ASSET.test(pathname))
+      headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
+    else if (SHORT_LIVED_ASSET.test(pathname))
+      headers.set("cache-control", "public, max-age=3600, stale-while-revalidate=86400");
+  }
+  const type = headers.get("content-type") || "";
+  if (/^text\/(html|css|plain)|javascript/.test(type) && !/charset/i.test(type)) {
+    headers.set("content-type", `${type}; charset=utf-8`);
+  }
+  return withSecurityHeaders(
+    new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+  );
+}
+
 const app = new Hono();
 
 app.use("*", async (c, next) => {
@@ -464,13 +486,13 @@ app.get("/", async (c) => {
   if ((c.req.header("accept") || "").includes("text/markdown")) {
     return textResponse(pages.homeMarkdown(originOf(c)), "text/markdown; charset=utf-8");
   }
-  return withSecurityHeaders(await c.env.ASSETS.fetch(c.req.raw));
+  return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), "/");
 });
 
 app.notFound(async (c) => {
   const { pathname } = new URL(c.req.url);
   if (API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return json({ error: "Not found." }, 404);
-  return withSecurityHeaders(await c.env.ASSETS.fetch(c.req.raw));
+  return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), pathname);
 });
 
 app.onError((error, c) => {

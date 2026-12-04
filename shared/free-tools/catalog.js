@@ -199,7 +199,7 @@ export const FREE_TOOLS = [
     short: "JSON-LD for 10 types, checked against Google’s required fields.",
     title: "Free schema markup generator (JSON-LD)",
     description:
-      "Generate JSON-LD structured data for organizations, local businesses, articles, products, FAQs, breadcrumbs, events and more, checked against Google’s required fields.",
+      "Generate JSON-LD for organizations, local businesses, articles, products, FAQs, breadcrumbs, events and more, checked against Google’s required fields.",
     lead: "Structured data tells search engines and AI assistants exactly what a page is about. Pick a type, fill in what’s true, and paste the block into the page.",
     generate: schemaMarkup,
     fields: [
@@ -334,9 +334,9 @@ export const FREE_TOOLS = [
     category: "generate",
     name: "Robots.txt generator",
     short: "Rules for search engines and AI crawlers, with mistakes flagged.",
-    title: "Free robots.txt generator with AI crawler rules",
+    title: "Robots.txt generator with AI crawler rules",
     description:
-      "Generate a robots.txt file that controls search engines and AI crawlers separately: allow AI search, block AI training, or both. Common mistakes are flagged.",
+      "Generate a robots.txt that controls search engines and AI crawlers separately: allow AI search, block AI training, or both. Common mistakes are flagged.",
     lead: "Decide separately whether AI assistants may read your pages to answer questions and whether AI companies may use them for training.",
     generate: robotsTxt,
     fields: [
@@ -475,7 +475,7 @@ export const FREE_TOOLS = [
         a: "None of the major AI search engines has said it uses llms.txt. Developer tools and some assistants do read it. It’s worth the few minutes, but clear pages and structured data matter more."
       }
     ],
-    related: ["robots-txt", "schema", "sitemap-generator"]
+    related: ["robots-txt", "schema", "seo-checklist"]
   },
   {
     slug: "hreflang",
@@ -521,7 +521,7 @@ export const FREE_TOOLS = [
     short: "301 rules for Apache, Nginx, Netlify, Vercel and Next.js, with loops caught.",
     title: "Free 301 redirect generator",
     description:
-      "Turn a list of old and new URLs into redirect rules for Apache .htaccess, Nginx, Netlify or Cloudflare Pages, Vercel or Next.js. Chains and loops are flagged.",
+      "Turn old and new URLs into redirect rules for Apache .htaccess, Nginx, Netlify, Cloudflare Pages, Vercel or Next.js. Chains and loops are flagged.",
     lead: "Paste old and new paths, pick your server, and copy the rules. Chains and loops are caught before they slow down crawlers or break pages.",
     generate: redirects,
     fields: [
@@ -568,7 +568,7 @@ export const FREE_TOOLS = [
         a: "No. Google treats redirects to an unrelated page as soft 404s. Send each old URL to the closest matching new page."
       }
     ],
-    related: ["sitemap-generator", "hreflang", "robots-txt"]
+    related: ["sitemap-generator", "hreflang", "disavow"]
   },
   {
     slug: "sitemap-generator",
@@ -725,7 +725,7 @@ export const FREE_TOOLS = [
     short: "The basics in order, with progress saved in your browser.",
     title: "Free SEO and AI search checklist",
     description:
-      "A practical SEO checklist for technical SEO, on-page, content and AI search, with progress saved in your browser and the items a free page check can test for you.",
+      "A practical checklist for technical SEO, on-page, content and AI search, with progress saved in your browser and the items a free page check tests for you.",
     lead: "Work through the basics in order. Your progress stays in this browser. Items marked “Checked for you” are tested automatically by the free page check.",
     checklist: SEO_CHECKLIST,
     fields: [],
