@@ -58,3 +58,70 @@ test("a failed renewal and a cancellation each get one email, and the digest cou
 
   assert.deepEqual(await subscriptionSummary(env, iso(7)), { pro: 2, agency: 1, mrrUsd: 447, endedLast7Days: 2 });
 });
+
+test("a delivered Fix Pack earns one Pro email, a lapsed subscriber one win-back, and an unused plan one nudge a month", async () => {
+  const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const plan = (id, owner, createdDaysAgo, status = "active") =>
+    db.insert("offer_entitlements", {
+      id,
+      owner_email: owner,
+      offer_key: "proof_monitoring",
+      status,
+      source: "dodo-webhook",
+      provider: "dodo",
+      created_at: iso(createdDaysAgo),
+      updated_at: iso(createdDaysAgo)
+    });
+  const delivered = (id, owner) =>
+    db.insert("fix_requests", {
+      id,
+      report_id: `r-${id}`,
+      owner_email: owner,
+      target_url: "https://acme.dev/",
+      target_host: "acme.dev",
+      status: "delivered",
+      is_test: 0,
+      delivered_at: iso(1),
+      created_at: iso(5),
+      updated_at: iso(1)
+    });
+  delivered("f1", "fixpack@acme.dev");
+  delivered("f2", "already-pro@acme.dev");
+  plan("p0", "already-pro@acme.dev", 2);
+  db.insert("offer_entitlement_events", {
+    id: "gone",
+    entitlement_id: "x",
+    owner_email: "lapsed@acme.dev",
+    offer_key: "proof_monitoring",
+    event: "subscription_inactive",
+    from_status: "active",
+    to_status: "cancelled",
+    detail_json: "{}",
+    created_at: iso(31)
+  });
+  plan("p1", "idle@acme.dev", 40);
+  plan("p2", "busy@acme.dev", 40);
+  db.insert("audit_jobs", {
+    id: "j1",
+    owner_email: "busy@acme.dev",
+    target_url: "https://busy.dev/",
+    target_host: "busy.dev",
+    status: "completed",
+    created_at: iso(3),
+    updated_at: iso(3)
+  });
+
+  await sendLifecycleEmails(env);
+  await sendLifecycleEmails(env);
+  const to = (tag) => sent.filter((m) => m.headers?.["X-SEOFIXKIT-Tag"] === tag).map((m) => m.to);
+  assert.deepEqual(to("pro-upsell"), ["fixpack@acme.dev"]);
+  assert.deepEqual(to("win-back"), ["lapsed@acme.dev"]);
+  assert.deepEqual(to("inactive-nudge"), ["idle@acme.dev"]);
+});
