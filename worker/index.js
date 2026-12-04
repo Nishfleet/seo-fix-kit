@@ -440,6 +440,12 @@ for (const path of ["/.well-known/security.txt", "/security.txt"]) {
 }
 app.get("/docs", htmlPage(pages.docsHtml));
 app.get("/changelog", htmlPage(pages.changelogHtml));
+app.get("/blog", htmlPage(pages.blogIndexHtml));
+app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));
+app.get("/blog/:slug", (c) => {
+  const html = pages.blogPostHtml(originOf(c), c.req.param("slug"));
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+});
 app.get("/vs/:slug", (c) => {
   const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
