@@ -22,7 +22,7 @@ import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
-import { mcpEndpoint } from "./routes/mcp.js";
+import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
@@ -281,6 +281,7 @@ app.post("/api/large-crawls/:id/batches/:batchId/proof", route(saveLargeRendered
 app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge));
 
 app.all("/mcp", route(mcpEndpoint));
+app.get("/.well-known/mcp/server-card.json", route(mcpServerCard));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
