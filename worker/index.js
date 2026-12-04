@@ -12,7 +12,7 @@ import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as github from "./routes/github.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
 import * as auditWidget from "./routes/audit-widget.js";
-import { json, secureHeaders, withPrivateHeaders, withSecurityHeaders } from "./lib/http.js";
+import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -130,6 +130,15 @@ function withAssetHeaders(response, pathname) {
 }
 
 const app = new Hono();
+
+app.use("*", async (c, next) => {
+  await next();
+  if (c.req.method === "HEAD") return;
+  const nonced = await withScriptNonce(c.res);
+  if (nonced === c.res) return;
+  c.res = undefined;
+  c.res = nonced;
+});
 
 app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
@@ -495,6 +504,9 @@ app.notFound(async (c) => {
   return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), pathname);
 });
 
+const isAppErrorCode = (code) =>
+  typeof code === "string" && /^[A-Z][A-Z0-9_]+$/.test(code) && !/^(SQLITE|ERR_|E[A-Z]+$)/.test(code);
+
 app.onError((error, c) => {
   if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
   const { pathname } = new URL(c.req.url);
@@ -503,7 +515,7 @@ app.onError((error, c) => {
   return json(
     {
       error:
-        error?.code && error?.message
+        isAppErrorCode(error?.code) && error?.message
           ? error.message
           : "The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com."
     },

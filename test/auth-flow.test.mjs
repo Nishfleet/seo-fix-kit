@@ -58,7 +58,9 @@ function setCookies(response) {
 }
 
 function sessionCookieFrom(response) {
-  const raw = setCookies(response).find((cookie) => cookie.startsWith("sfk_beta_session="));
+  const raw = setCookies(response).find(
+    (cookie) => cookie.startsWith("__Host-sfk_session=") && !/Max-Age=0/i.test(cookie)
+  );
   if (!raw) return null;
   return raw.split(";")[0];
 }
@@ -103,7 +105,9 @@ test("access link request emails a one-use link that unlocks a self-serve sessio
 
   const cookie = sessionCookieFrom(verified);
   assert.ok(cookie, "verify should set a session cookie");
-  const rawCookie = setCookies(verified).find((value) => value.startsWith("sfk_beta_session="));
+  const rawCookie = setCookies(verified).find((value) => value.startsWith("__Host-sfk_session="));
+  assert.match(rawCookie, /Path=\//);
+  assert.doesNotMatch(rawCookie, /Domain=/i);
   assert.match(rawCookie, /HttpOnly/i);
   assert.match(rawCookie, /Secure/i);
   assert.match(rawCookie, /SameSite=Strict/i);
