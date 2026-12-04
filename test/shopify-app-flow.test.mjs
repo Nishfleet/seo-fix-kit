@@ -99,7 +99,7 @@ test("installing from Shopify signs in right after OAuth, connects the store and
   const done = await install();
   assert.equal(done.status, 200);
   const cookies = done.headers.get("set-cookie");
-  assert.match(cookies, /sfk_beta_session=[^;]{20,}/);
+  assert.match(cookies, /__Host-sfk_session=[^;]{20,}/);
   assert.match(await done.text(), /url=\/beta\?url=https%3A%2F%2Facme-widgets\.example%2F/);
   assert.equal(shopify.tokenCalls[0].expiring, 1);
   assert.equal(shopify.tokenCalls[0].code, "auth-code");
@@ -113,7 +113,7 @@ test("installing from Shopify signs in right after OAuth, connects the store and
   assert.equal(loaded.credentials.refreshToken, "shprt_1");
 
   const reopened = await install();
-  assert.match(reopened.headers.get("set-cookie"), /sfk_beta_session=[^;]{20,}/);
+  assert.match(reopened.headers.get("set-cookie"), /__Host-sfk_session=[^;]{20,}/);
   assert.equal(db.rows("SELECT * FROM fix_connections").length, 1);
 
   const later = await loadConnection(env, "owner@acme.example", connection.id, Date.now() + 2 * 3600_000);
@@ -139,7 +139,7 @@ test("a store whose email already has an account must sign in by email link, not
   });
   const done = await install();
   assert.equal(done.status, 200);
-  assert.doesNotMatch(done.headers.get("set-cookie") || "", /sfk_beta_session=[^;]{20,}/);
+  assert.doesNotMatch(done.headers.get("set-cookie") || "", /__Host-sfk_session=[^;]{20,}/);
   assert.match(await done.text(), /already has an SEO Fix Kit account/);
   assert.equal(db.rows("SELECT * FROM fix_connections").length, 1);
 });
@@ -214,7 +214,7 @@ function billingWorld(t) {
 test("a store installed from Shopify pays through Shopify Billing, and a cancelled plan turns off", async (t) => {
   const { db, env, install, charges, get } = billingWorld(t);
   const installed = await install();
-  const session = installed.headers.get("set-cookie").match(/sfk_beta_session=[^;]+/)[0];
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
   const report = JSON.parse(
     await (await import("node:fs/promises")).readFile(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8")
   );

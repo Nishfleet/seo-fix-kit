@@ -1,5 +1,6 @@
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
+import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
 import { cleanupExpiredRows } from "./db.js";
 import {
@@ -13,6 +14,7 @@ import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runAiVisibility } from "./ai-visibility.js";
+import { recordStatusCheck } from "../routes/status.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -27,11 +29,13 @@ function scheduledTasks(env) {
     ["recheckPendingSiteClaims", recheckPendingSiteClaims],
     ["runDueAuditSchedules", runDueAuditSchedules],
     ["rerunFixPackAudits", rerunFixPackAudits],
-    ["runUptimeChecks", runUptimeChecks]
+    ["runUptimeChecks", runUptimeChecks],
+    ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)]
   ];
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],
     ["sendLifecycleEmails", sendLifecycleEmails],
+    ["sendFeedbackAsks", sendFeedbackAsks],
     ["sendDailyOpsDigest", sendDailyOpsDigest],
     ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
   );

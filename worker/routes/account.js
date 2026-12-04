@@ -1,6 +1,6 @@
 import { jsonNoStore } from "../lib/http.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
-import { betaAccessResponse, betaAccessStatus, clearSessionCookie } from "../lib/auth.js";
+import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 import { agencyWorkspaceAccessForOwner, monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
@@ -355,7 +355,7 @@ async function deleteOwnAccount(request, env) {
     storedFilesFailed: result.storedFilesFailed || 0,
     auditRecorded: result.auditRecorded !== false
   });
-  response.headers.append("set-cookie", clearSessionCookie(request));
+  for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
   return response;
 }
 

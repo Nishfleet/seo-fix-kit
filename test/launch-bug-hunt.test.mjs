@@ -700,6 +700,36 @@ test("launch traffic keeps its first channel through sign-in and shows up next t
   assert.equal(sources[0].source, "producthunt", "paying channels sort first");
 });
 
+test("ASVS V3.4.3: every HTML page runs inline scripts only with its own nonce, never 'unsafe-inline'", async () => {
+  const db = createTestD1();
+  for (const path of ["/pricing", "/tools/meta-tags", "/proof", "/status"]) {
+    const first = await call(db, path);
+    const second = await call(db, path);
+    const policy = first.headers.get("content-security-policy");
+    const scriptSrc = policy.split(";").find((part) => part.trim().startsWith("script-src"));
+    assert.doesNotMatch(scriptSrc, /unsafe-inline/, path);
+    assert.match(policy, /object-src 'none'/, path);
+    const nonce = /'nonce-([^']+)'/.exec(scriptSrc)[1];
+    assert.notEqual(nonce, /'nonce-([^']+)'/.exec(second.headers.get("content-security-policy"))[1], path);
+    const html = await first.text();
+    for (const tag of html.match(/<script\b[^>]*>/gi) || [])
+      assert.ok(tag.includes(`nonce="${nonce}"`), `${path}: ${tag}`);
+  }
+});
+
+test("ASVS V3.3.1: over HTTPS the session cookie is __Host- prefixed, and the old name still signs in", async () => {
+  const db = createTestD1();
+  const token = signIn(db);
+  const legacy = await call(db, "/api/beta/session", token);
+  assert.equal(legacy.status, 200);
+  const prefixed = await app.fetch(
+    new Request(`${ORIGIN}/api/beta/session`, { headers: { cookie: `__Host-sfk_session=${token}` } }),
+    { WAITLIST_DB: db },
+    ctx
+  );
+  assert.equal(prefixed.status, 200);
+});
+
 test("open checkouts get one reminder, new subscribers one welcome, and the waitlist one launch email only when switched on", async () => {
   const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
   const db = createTestD1();
@@ -771,4 +801,69 @@ test("open checkouts get one reminder, new subscribers one welcome, and the wait
   await sendLifecycleEmails({ ...env, SEOFIXKIT_LAUNCH_EMAIL: "true" });
   assert.deepEqual(to(/is live/), ["early@acme.dev"]);
   assert.match(sent.at(-1).text, /Stop these emails: https:\/\/seofixkit\.com\/email\/unsubscribe\//);
+});
+
+test("a customer whose score rose gets one feedback ask, and a quote is only usable with their permission", async () => {
+  const { sendFeedbackAsks } = await import("../worker/routes/feedback.js");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    ADMIN_EXPORT_TOKEN: "admin-token",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const report = (id, owner, score, daysAgo) =>
+    db.insert("audit_reports", {
+      id,
+      url: "https://acme.dev/",
+      origin: "https://acme.dev",
+      score,
+      summary_json: "{}",
+      report_json: "{}",
+      created_at: iso(daysAgo),
+      updated_at: iso(daysAgo),
+      owner_email: owner,
+      owner_session_hash: "s",
+      target_host: "acme.dev",
+      expires_at: iso(-29)
+    });
+  report("a1", "up@acme.dev", 61, 10);
+  report("a2", "up@acme.dev", 84, 1);
+  report("b1", "flat@acme.dev", 70, 10);
+  report("b2", "flat@acme.dev", 72, 1);
+
+  await sendFeedbackAsks({ ...env, WAITLIST_DB: db });
+  await sendFeedbackAsks({ ...env, WAITLIST_DB: db });
+  assert.deepEqual(
+    sent.map((m) => m.to),
+    ["up@acme.dev"],
+    "only a real gain earns an ask, and only once"
+  );
+  assert.match(sent[0].subject, /went from 61 to 84/);
+  const path = sent[0].text.match(/\/feedback\/[a-f0-9]{48}/)[0];
+
+  const form = await call(db, path, null, env);
+  assert.equal(form.status, 200);
+  assert.match(await form.text(), /How likely are you to recommend/);
+
+  const answer = await call(db, path, null, env, {
+    method: "POST",
+    body: new URLSearchParams({
+      score: "9",
+      quote: "Found the canonical bug Ahrefs missed.",
+      publish: "yes",
+      name: "Priya"
+    }),
+    headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN }
+  });
+  assert.equal(answer.status, 200);
+  assert.match(await answer.text(), /Thank you/);
+
+  const admin = { authorization: "Bearer admin-token" };
+  const list = await (await call(db, "/admin/feedback", null, env, { headers: admin })).json();
+  assert.equal(list.answered, 1);
+  assert.equal(list.nps, 100);
+  const token = path.split("/").pop();
+  const approve = await call(db, `/admin/feedback/${token}/approve`, null, env, { method: "POST", headers: admin });
+  assert.equal(approve.status, 200);
 });

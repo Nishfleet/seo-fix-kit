@@ -61,6 +61,7 @@ function secureHeaders(input = {}) {
   headers.set("x-frame-options", "DENY");
   headers.set("strict-transport-security", "max-age=31536000; includeSubDomains; preload");
   if ((headers.get("content-type") || "").includes("text/html")) {
+    headers.set("cross-origin-opener-policy", "same-origin");
     headers.set(
       "content-security-policy",
       [
@@ -71,6 +72,7 @@ function secureHeaders(input = {}) {
         "connect-src 'self' https://cloudflareinsights.com",
         "form-action 'self' https://live.dodopayments.com https://test.dodopayments.com",
         "base-uri 'self'",
+        "object-src 'none'",
         "frame-ancestors 'none'"
       ].join("; ")
     );
@@ -78,4 +80,47 @@ function secureHeaders(input = {}) {
   return headers;
 }
 
-export { cookieValue, json, jsonNoStore, secureHeaders, withPrivateHeaders, withSecurityHeaders };
+// upstream: OWASP ASVS 5.0 V3.4.3 - inline scripts run only with this response's nonce, and plugins never load.
+/** @param {string} policy
+ * @param {string} nonce
+ * @returns {string}
+ */
+function nonceContentSecurityPolicy(policy, nonce) {
+  const directives = policy
+    .split(";")
+    .map((/** @type {string} */ part) => part.trim())
+    .filter(Boolean)
+    .map((/** @type {string} */ directive) =>
+      /^script-src\s/i.test(directive) ? directive.replace(/\s'unsafe-inline'/g, ` 'nonce-${nonce}'`) : directive
+    );
+  if (!directives.some((/** @type {string} */ directive) => /^object-src\s/i.test(directive)))
+    directives.push("object-src 'none'");
+  return directives.join("; ");
+}
+
+/** @param {Response} response
+ * @returns {Promise<Response>}
+ */
+async function withScriptNonce(response) {
+  const policy = response.headers.get("content-security-policy") || "";
+  if (!policy || response.status === 204 || response.status === 304 || !response.body) return response;
+  if (!(response.headers.get("content-type") || "").includes("text/html")) return response;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const nonce = btoa(String.fromCharCode(...bytes));
+  const html = (await response.text()).replace(/<script\b(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`);
+  const headers = new Headers(response.headers);
+  headers.set("content-security-policy", nonceContentSecurityPolicy(policy, nonce));
+  headers.delete("content-length");
+  return new Response(html, { status: response.status, statusText: response.statusText, headers });
+}
+
+export {
+  cookieValue,
+  json,
+  jsonNoStore,
+  nonceContentSecurityPolicy,
+  secureHeaders,
+  withPrivateHeaders,
+  withScriptNonce,
+  withSecurityHeaders
+};
