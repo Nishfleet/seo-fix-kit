@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import { hasAgencyExtras } from "../worker/lib/paid-features.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -125,4 +126,53 @@ test("the pricing page lists a keyed feature only once its keys are set", async 
   assert.ok(keyed.includes("Google rank tracking and keyword difficulty"));
   assert.ok(keyed.includes("AI answer tracking"));
   assert.ok(!keyed.includes("GitHub pull request"), "GitHub PRs stay off without the GitHub App secrets");
+});
+
+test("branded reports and the widget come with Agency Workspace, and only older Fix Packs keep them", async () => {
+  const db = createTestD1();
+  const fixPack = (id, owner, paidAt, extra = {}) =>
+    db.seed("fix_requests", {
+      id,
+      report_id: `r-${id}`,
+      owner_email: owner,
+      target_url: "https://acme-widgets.example/",
+      target_host: "acme-widgets.example",
+      status: "paid",
+      paid_at: paidAt,
+      created_at: paidAt,
+      updated_at: paidAt,
+      ...extra
+    });
+  fixPack("old", "old@example.com", "2026-12-04T23:59:59Z");
+  fixPack("new", "new@example.com", "2026-12-05T00:00:00Z");
+  fixPack("refunded", "refunded@example.com", "2026-11-20T10:00:00Z", { refunded_at: "2026-11-21T10:00:00Z" });
+  db.seed("offer_entitlements", {
+    id: "ent-agency",
+    owner_email: "agency@example.com",
+    offer_key: "agency_workspace",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: "2026-12-10T00:00:00Z",
+    updated_at: "2026-12-10T00:00:00Z"
+  });
+  db.seed("offer_entitlements", {
+    id: "ent-pro",
+    owner_email: "pro@example.com",
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: "2026-12-10T00:00:00Z",
+    updated_at: "2026-12-10T00:00:00Z"
+  });
+  const env = { WAITLIST_DB: db };
+  const expected = {
+    "old@example.com": true,
+    "new@example.com": false,
+    "refunded@example.com": false,
+    "agency@example.com": true,
+    "pro@example.com": false,
+    "nobody@example.com": false
+  };
+  for (const [owner, has] of Object.entries(expected)) assert.equal(await hasAgencyExtras(env, owner), has, owner);
+  assert.equal(await hasAgencyExtras(env, "nobody@example.com", { accessMode: "founder-override" }), true);
 });

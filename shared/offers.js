@@ -104,7 +104,8 @@ const OFFER_CATALOG = [
     checkoutState: "account_checkout",
     description:
       "Your logo, colours and domain on client reports, client share links and PDFs, the lead-capture audit widget, team seats, and fix files for every report.",
-    availability: "Sold only once checkout is turned on. Anyone who bought a Fix Pack keeps these features.",
+    availability:
+      "Sold only once checkout is turned on. Anyone who bought a Fix Pack before 5 December 2026 keeps these features.",
     requirements: ["Branding", "Client share links", "Team members", "Workspace entitlements"],
     limits: { ...PAID_AGENCY_LIMITS }
   }
@@ -293,8 +294,8 @@ function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, op
     message: entitlement
       ? "Agency Workspace is active for this workspace."
       : options.checkoutLive
-        ? "Branded client reports, your own report domain and the audit widget come with Agency Workspace or a Fix Pack."
-        : "Branded client reports and the audit widget come with the Fix Pack. Agency Workspace isn't on sale yet."
+        ? "Branded client reports, your own report domain and the audit widget come with Agency Workspace."
+        : "Branded client reports and the audit widget come with Agency Workspace, which isn't on sale yet."
   };
 }
 

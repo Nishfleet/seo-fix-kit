@@ -478,13 +478,13 @@ const PRICING_FEATURES = [
   },
   {
     label: "Your logo, colours and domain on client reports",
-    values: () => ({ fix_pack: true, agency_workspace: true })
+    values: () => ({ agency_workspace: true })
   },
   {
     label: "Lead-capture audit widget",
-    values: () => ({ fix_pack: true, agency_workspace: true })
+    values: () => ({ agency_workspace: true })
   },
-  { label: "Custom report domains", values: () => ({ fix_pack: "1", agency_workspace: "3" }) },
+  { label: "Custom report domains", values: () => ({ agency_workspace: "3" }) },
   { label: "Client sites", values: () => ({ free: "5", fix_pack: "5", proof_monitoring: "5", agency_workspace: "25" }) }
 ];
 
@@ -611,10 +611,8 @@ function pricingHtml(origin, pricing = publicPlans()) {
           : "Yes. Every account gets a weekly rerun on up to 5 verified sites, with a list of what got fixed, what is still open and what is new."
       },
       {
-        q: "Do I keep the Fix Pack extras?",
-        a: teaser
-          ? "Yes. Branded client reports, a custom report domain and the audit widget stay on for good once you have bought a Fix Pack."
-          : "Yes. Branded client reports, a custom report domain, the audit widget and downtime alerts stay on for good once you have bought a Fix Pack."
+        q: "Where are branded reports and the audit widget?",
+        a: "Branded client reports, custom report domains and the lead-capture audit widget come with Agency Workspace. If you bought a Fix Pack before 5 December 2026, you keep them for good."
       }
     ],
     extraStyle: `
