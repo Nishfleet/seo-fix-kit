@@ -634,3 +634,18 @@ test("a deep crawl that outlasts one run picks up where it stopped and never pay
     "the last run used the data gathered by the first, not a second paid lookup"
   );
 });
+
+test("public legal pages match the product and security.txt never goes stale", async () => {
+  const get = async (path) =>
+    (await app.fetch(new Request(`${ORIGIN}${path}`), { WAITLIST_DB: createTestD1() }, ctx)).text();
+  const privacy = await get("/privacy");
+  assert.ok(privacy.includes("Limited Use"), "Google OAuth verification needs the Limited Use statement");
+  for (const processor of ["OpenAI", "Anthropic", "Gemini", "Perplexity", "Dodo Payments", "Cloudflare"])
+    assert.ok(privacy.includes(processor), processor);
+  assert.match(await get("/terms"), /renew automatically/);
+  assert.doesNotMatch(await get("/support"), /do not log in to your CMS/);
+  assert.match(await get("/dpa"), /Subprocessors/);
+  assert.doesNotMatch(await get("/llms.txt"), /private-beta|checkout is not live/);
+  const expires = Date.parse((await get("/.well-known/security.txt")).match(/Expires: (\S+)/)[1]);
+  assert.ok(expires > Date.now() + 90 * DAY && expires < Date.now() + 366 * DAY);
+});

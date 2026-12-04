@@ -83,6 +83,7 @@ export const SITE_FOOTER = [
       { href: "/status", label: "Status" },
       { href: "/terms", label: "Terms" },
       { href: "/privacy", label: "Privacy" },
+      { href: "/dpa", label: "DPA" },
       { href: "mailto:support@seofixkit.com", label: "support@seofixkit.com" }
     ]
   }

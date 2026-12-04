@@ -395,6 +395,10 @@ app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c)), "text/plai
 app.get("/privacy", htmlPage(pages.privacyHtml));
 app.get("/support", htmlPage(pages.supportHtml));
 app.get("/terms", htmlPage(pages.termsHtml));
+app.get("/dpa", htmlPage(pages.dpaHtml));
+for (const path of ["/.well-known/security.txt", "/security.txt"]) {
+  app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
+}
 app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
