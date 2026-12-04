@@ -57,6 +57,7 @@ import { entityFindings, lookupWikidataEntity } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { sitemapFindings } from "./sitemap-rules.js";
+import { writingFindings } from "./writing-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
@@ -357,6 +358,7 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...coverageFindings({ pages }),
       ...hygieneFindings({ pages }),
+      ...writingFindings({ pages }),
       ...sitemapFindings({
         pages,
         inventory: crawlInventory,
