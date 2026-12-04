@@ -657,9 +657,9 @@
   font-size: 12.5px;
   line-height: 1.7;
   margin: 0;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   padding: 14px 16px;
-  white-space: pre;
+  white-space: pre-wrap;
 }
 
 .tok-tag {

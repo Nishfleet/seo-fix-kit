@@ -7,6 +7,21 @@ const PRICING_PATH = /^\/(pricing|plans|prices)$/i;
 const ACCOUNT_PATH =
   /^\/(log-?in|sign-?in|sign-?up|sign-?out|log-?out|register|join|account|my-account|dashboard|app|cart|basket|checkout|auth)(\/|$)/i;
 
+const SIGN_IN_PATH = /^\/(log-?in|sign-?in|sign-?up|register|account|my-account|dashboard|app|auth|beta)(\/|$)/i;
+const SIGN_IN_TITLE = /^\s*(sign|log)\s?(in|on|up)\b|^\s*create (an |your )?account\b/i;
+
+export function isPrivateSignInPage(page) {
+  if (!page.indexability?.reasons?.some((reason) => reason.code === "noindex")) return false;
+  const path = (() => {
+    try {
+      return new URL(page.rendered?.finalUrl || page.finalUrl || page.url).pathname;
+    } catch {
+      return "";
+    }
+  })();
+  return SIGN_IN_PATH.test(path) || SIGN_IN_TITLE.test(page.rendered?.title || page.static?.title || "");
+}
+
 export const NAV_LIMITS = Object.freeze({
   minMissing: 2,
   minMissingShare: 0.2,
@@ -99,7 +114,7 @@ export function navFindings({ pages = [], rules = null } = {}) {
 
   const noindexed = menu.filter((key) => {
     const target = crawled.get(key);
-    if (!target || ACCOUNT_PATH.test(pathOf(key))) return false;
+    if (!target || ACCOUNT_PATH.test(pathOf(key)) || isPrivateSignInPage(target)) return false;
     return indexabilityOf(target, rules).reasons.some((reason) => reason.code === "noindex");
   });
   if (noindexed.length) {

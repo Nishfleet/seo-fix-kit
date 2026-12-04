@@ -4,6 +4,7 @@ import { escapeHtml } from "../../shared/audit-engine.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
 import { publicPlans } from "../lib/plan-pricing.js";
+import { CHANGELOG, COMPARISONS, DOC_SECTIONS } from "../../shared/acquisition-pages.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -381,7 +382,7 @@ function methodologyHtml(origin) {
       "How SEO Fix Kit audits a site: real-browser rendering, a repair queue of confirmed problems, and reruns that mark each one fixed. Plus what it does not do.",
     eyebrow: "How it works",
     heading: "How SEO Fix Kit works",
-    lead: "Every audit loads your pages in a real browser, keeps only the problems it has evidence for, and runs the same checks again after you ship a fix. It never edits your site.",
+    lead: "Every audit loads your pages in a real browser, keeps only the problems it has evidence for, and runs the same checks again after you ship a fix. It changes your site only when you approve a fix.",
     body: `
       <section class="band">
         <h2>The audit loop</h2>
@@ -767,6 +768,25 @@ const renderedVsStaticAuditHtml = (origin) =>
         <article class="panel"><strong>Raw HTML scanner</strong><p>No H1. No internal links. Thin content.</p></article>
         <article class="panel proof"><strong>Real browser</strong><p>One H1, normal internal links, and the full page content.</p></article>
         <article class="panel"><strong>Repair queue</strong><p>Nothing to fix for those three. Rerun after the content changes.</p></article>
+      </section>
+      <section class="band">
+        <h2>What each view sees on a JavaScript page</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Raw HTML and rendered page compared">
+          <table class="view-compare">
+            <caption>The same JavaScript-built page, read two ways</caption>
+            <thead>
+              <tr><th scope="col">Signal</th><th scope="col">Raw HTML (no JavaScript)</th><th scope="col">Real browser (rendered)</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Main heading (H1)</th><td>Missing</td><td>Present</td></tr>
+              <tr><th scope="row">Internal links</th><td>None</td><td>Normal navigation links</td></tr>
+              <tr><th scope="row">Body text</th><td>A loading message</td><td>The full page content</td></tr>
+              <tr><th scope="row">Structured data added by JavaScript</th><td>Not seen</td><td>Seen</td></tr>
+              <tr><th scope="row">Who reads it this way</th><td>GPTBot, ClaudeBot, PerplexityBot, CCBot</td><td>Googlebot, visitors</td></tr>
+              <tr><th scope="row">Fix queued by SEO Fix Kit</th><td colspan="2">Only when the rendered page is wrong, or when content AI crawlers need is missing from the raw HTML</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
       <section class="band">
         <h2>The same comparison shows what AI crawlers can read</h2>
@@ -1168,6 +1188,12 @@ ${extraLd.join("\n")}
       .faq-list { display: grid; gap: 12px; }
       .faq-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; min-width: 0; }
       .faq-item p { margin: 0; }
+      .table-scroll { overflow-x: auto; }
+      .view-compare { border-collapse: collapse; min-width: 520px; width: 100%; }
+      .view-compare caption { color: var(--ink-muted); font-size: 14px; padding-bottom: 10px; text-align: left; }
+      .view-compare th, .view-compare td { border-bottom: 1px solid var(--line); font-size: 15px; padding: 12px; text-align: left; vertical-align: top; }
+      .view-compare thead th { color: var(--ink); font-size: 14px; }
+      .view-compare tbody th { color: var(--ink); font-weight: 600; }
       @media (max-width: 760px) { .grid.three, .grid.two, .package-grid { grid-template-columns: 1fr; } main { padding-top: 32px; } }${extraStyle}
     </style>
   </head>
@@ -1487,10 +1513,84 @@ Canonical: ${origin}/.well-known/security.txt
 `;
 };
 
+const listItems = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+
+const comparisonHtml = (origin, slug) => {
+  const page = COMPARISONS.find((item) => item.slug === slug);
+  if (!page) return null;
+  return publicProductPageHtml({
+    origin,
+    path: `/vs/${page.slug}`,
+    title: `SEO Fix Kit vs ${page.rival}`,
+    description: `How SEO Fix Kit compares with ${page.rival}: what each does better, and which to pick.`,
+    eyebrow: "Compare",
+    heading: `SEO Fix Kit vs ${page.rival}`,
+    lead: page.summary,
+    body: `
+      <section class="band">
+        <h2>Where ${escapeHtml(page.rival)} is stronger</h2>
+        <ul class="check-list">${listItems(page.theyWin)}</ul>
+      </section>
+      <section class="band">
+        <h2>Where SEO Fix Kit is stronger</h2>
+        <ul class="check-list">${listItems(page.weWin)}</ul>
+      </section>
+      <section class="band">
+        <h2>Which to pick</h2>
+        <p>${escapeHtml(page.bestFor)}</p>
+        <p>Facts about ${escapeHtml(page.rival)} come from <a href="${escapeHtml(page.rivalUrl)}" rel="nofollow noopener">its own site</a> as of December 2026; check it for current prices. <a href="${origin}/check">Check a page free</a> to see SEO Fix Kit's evidence for yourself.</p>
+        <p>Other comparisons: ${COMPARISONS.filter((item) => item.slug !== page.slug)
+          .map((item) => `<a href="${origin}/vs/${item.slug}">vs ${escapeHtml(item.rival)}</a>`)
+          .join(" · ")}.</p>
+      </section>`
+  });
+};
+
+const changelogHtml = (origin) =>
+  publicProductPageHtml({
+    origin,
+    path: "/changelog",
+    title: "Changelog",
+    description: "What's new in SEO Fix Kit: new checks, integrations and fixes, newest first.",
+    eyebrow: "Changelog",
+    heading: "What's new",
+    lead: "New checks, integrations and fixes, newest first.",
+    body: CHANGELOG.map(
+      (entry) => `
+      <section class="band" id="${entry.date}">
+        <h2><time datetime="${entry.date}">${new Date(`${entry.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time></h2>
+        <ul class="check-list">${listItems(entry.items)}</ul>
+      </section>`
+    ).join("")
+  });
+
+const docsHtml = (origin) =>
+  publicProductPageHtml({
+    origin,
+    path: "/docs",
+    title: "Help and API docs",
+    description:
+      "How to run an audit, read a report, ship fixes, connect Google, Bing and GitHub, manage billing, and use the API and MCP server.",
+    eyebrow: "Docs",
+    heading: "Help and API docs",
+    lead: "Everything you need to go from first audit to proven fixes. Can't find it? Email support@seofixkit.com.",
+    body: `
+      <nav class="band" aria-label="On this page"><ul class="check-list">${DOC_SECTIONS.map(
+        (section) => `<li><a href="#${section.id}">${escapeHtml(section.title)}</a></li>`
+      ).join("")}</ul></nav>
+      ${DOC_SECTIONS.map(
+        (section) => `
+      <section class="band" id="${section.id}">
+        <h2>${escapeHtml(section.title)}</h2>
+        ${section.body.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
+      </section>`
+      ).join("")}`
+  });
+
 const termsHtml = (origin) =>
   policyPageHtml({
     origin,
-    title: "Terms of service for audits and plans",
+    title: "Terms of service for audits and subscriptions",
     path: "/terms",
     description:
       "The terms for using SEO Fix Kit: audits, the Fix Pack, Pro and Agency Workspace plans, renewals, cancellation, refunds and liability.",
@@ -1666,6 +1766,9 @@ export {
   privacyHtml,
   dpaHtml,
   securityTxt,
+  comparisonHtml,
+  changelogHtml,
+  docsHtml,
   proofCaseHtml,
   proofCaseMarkdown,
   publicAssetHead,

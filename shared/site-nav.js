@@ -63,7 +63,10 @@ export const SITE_FOOTER = [
       { href: "/ai-answer-readiness", label: "AI answer readiness" },
       { href: "/shopify-seo-audit", label: "Shopify SEO audit" },
       { href: "/wordpress-seo-audit", label: "WordPress SEO audit" },
-      { href: "/webflow-seo-audit", label: "Webflow SEO audit" }
+      { href: "/webflow-seo-audit", label: "Webflow SEO audit" },
+      { href: "/vs/ahrefs-webmaster-tools", label: "vs Ahrefs Webmaster Tools" },
+      { href: "/vs/semrush-site-audit", label: "vs Semrush Site Audit" },
+      { href: "/vs/screaming-frog", label: "vs Screaming Frog" }
     ]
   },
   {
@@ -81,6 +84,8 @@ export const SITE_FOOTER = [
     links: [
       { href: "/about", label: "About" },
       { href: "/methodology", label: "How it works" },
+      { href: "/docs", label: "Help and API docs" },
+      { href: "/changelog", label: "Changelog" },
       { href: "/support", label: "Support" },
       { href: "/status", label: "Status" },
       { href: "/terms", label: "Terms" },

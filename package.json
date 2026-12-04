@@ -27,7 +27,7 @@
     "tour:capture": "node e2e/capture-tour.mjs"
   },
   "dependencies": {
-    "@cloudflare/puppeteer": "^1.4.0",
+    "@cloudflare/puppeteer": "^2.0.1",
     "@modelcontextprotocol/server": "^2.4.0",
     "@tanstack/react-query": "^5.105.0",
     "cookie": "^1.1.1",
@@ -67,6 +67,6 @@
   },
   "overrides": {
     "esbuild": "0.28.2",
-    "ws": "^8.20.1"
+    "ws": "^8.23.1"
   }
 }
