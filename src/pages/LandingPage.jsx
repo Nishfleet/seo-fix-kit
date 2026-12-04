@@ -71,6 +71,13 @@ const FAQ = [
   }
 ];
 
+const PULL_REQUEST_LINE = " Or connect GitHub and we open the fixes as a pull request for you to merge.";
+
+function withPullRequests(step, extras = []) {
+  if (step.title !== "Fix" || !extras.some((extra) => extra.key === "githubPullRequests")) return step;
+  return { ...step, text: step.text + PULL_REQUEST_LINE };
+}
+
 const AI_TRACKING_LINE = " Pro and Agency Workspace also track whether ChatGPT, Claude, Perplexity or Gemini cite you.";
 
 function withLiveExtras(item, extras = []) {
@@ -107,6 +114,9 @@ export function WaitlistPage() {
               We load your pages in a real browser, check what Google and the AI crawlers behind ChatGPT, Claude and
               Perplexity can read, prove each problem with evidence, and give you the fix. Then we rerun the audit to
               confirm it worked.
+              {plans.data?.extras?.some((extra) => extra.key === "githubPullRequests")
+                ? " Connect GitHub and the fixes arrive as a pull request."
+                : ""}
             </p>
             <div className="enter" style={{ "--enter-delay": "140ms" }}>
               <HeroCheckForm />
@@ -161,7 +171,7 @@ export function WaitlistPage() {
             <h2 id="how-title">Every audit ends with a rerun.</h2>
           </header>
           <ol className="landing-steps">
-            {STEPS.map((step, index) => (
+            {STEPS.map((step) => withPullRequests(step, plans.data?.extras)).map((step, index) => (
               <li className="card reveal" key={step.title}>
                 <span className="landing-step-icon">
                   <Icon name={step.icon} />
