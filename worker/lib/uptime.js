@@ -115,13 +115,14 @@ async function sendUptimeEmail(env, schedule, details) {
   try {
     const preferences = await emailPreferencesFor(env, schedule.owner_email);
     if (!preferences?.auditEmails) return "skipped";
+    const unsubscribeUrl = `${details.appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
     const message = buildUptimeEmail({
       ...details,
       host: schedule.target_host,
       url: schedule.target_url,
-      unsubscribeUrl: `${details.appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`
+      unsubscribeUrl
     });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message });
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return "sent";
   } catch (error) {
     console.error("Uptime email failed", error);

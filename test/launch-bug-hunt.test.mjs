@@ -650,6 +650,56 @@ test("public legal pages match the product and security.txt never goes stale", a
   assert.ok(expires > Date.now() + 90 * DAY && expires < Date.now() + 366 * DAY);
 });
 
+test("launch traffic keeps its first channel through sign-in and shows up next to sales", async () => {
+  const { salesBySource } = await import("../worker/lib/attribution.js");
+  const db = createTestD1();
+  const join = (body, referer = `${ORIGIN}/pricing`) =>
+    call(db, "/api/waitlist", null, {}, { method: "POST", body: JSON.stringify(body), headers: { referer } });
+
+  let response = await join({
+    email: "ph@acme.dev",
+    ref: "producthunt",
+    firstReferrer: "https://www.producthunt.com/posts/x"
+  });
+  assert.equal(response.status, 200);
+  response = await join({ email: "ph@acme.dev" });
+  assert.equal(response.status, 200);
+  await join({ email: "hn@acme.dev", firstReferrer: "https://news.ycombinator.com/item?id=1" });
+  await join({ email: "direct@acme.dev" }, `${ORIGIN}/`);
+
+  const lead = await db
+    .prepare("SELECT utm_source, referrer FROM waitlist_leads WHERE email = ?")
+    .bind("ph@acme.dev")
+    .first();
+  assert.deepEqual({ ...lead }, { utm_source: "producthunt", referrer: "https://www.producthunt.com/posts/x" });
+
+  db.insert("fix_requests", {
+    id: "fr-1",
+    report_id: "r-1",
+    owner_email: "ph@acme.dev",
+    target_url: "https://acme.dev/",
+    target_host: "acme.dev",
+    status: "paid",
+    is_test: 0,
+    payment_amount: 9900,
+    payment_currency: "USD",
+    paid_at: iso(0),
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+  const sources = await salesBySource({ WAITLIST_DB: db }, iso(7));
+  const by = Object.fromEntries(sources.map((row) => [row.source, row]));
+  assert.deepEqual(by.producthunt, {
+    source: "producthunt",
+    signIns: 1,
+    buyers: 1,
+    fixPackRevenueMinor: { USD: 9900 }
+  });
+  assert.equal(by["news.ycombinator.com"].signIns, 1);
+  assert.equal(by.direct.signIns, 1);
+  assert.equal(sources[0].source, "producthunt", "paying channels sort first");
+});
+
 test("open checkouts get one reminder, new subscribers one welcome, and the waitlist one launch email only when switched on", async () => {
   const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
   const db = createTestD1();

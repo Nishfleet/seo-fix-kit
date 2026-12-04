@@ -1,4 +1,23 @@
 (() => {
+  // First touch for sign-up attribution; same shape as captureFirstTouch in src/lib/browser.js.
+  try {
+    const key = "seofixkit_first_touch";
+    if (!sessionStorage.getItem(key)) {
+      const params = new URLSearchParams(location.search);
+      const utm = {};
+      for (const name of ["source", "medium", "campaign", "term", "content"]) utm[name] = params.get(`utm_${name}`) || "";
+      const ref = params.get("ref") || "";
+      let firstReferrer = "";
+      try {
+        const url = new URL(document.referrer);
+        if (url.host !== location.host) firstReferrer = url.origin + url.pathname;
+      } catch {}
+      if (ref || firstReferrer || Object.values(utm).some(Boolean)) {
+        sessionStorage.setItem(key, JSON.stringify({ utm, ref, firstReferrer, landingPath: location.pathname + location.search }));
+      }
+    }
+  } catch {}
+
   const groups = [...document.querySelectorAll("[data-nav-group]")];
 
   function setGroup(group, open) {

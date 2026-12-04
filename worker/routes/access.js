@@ -27,6 +27,7 @@ import { recordAccessEvent, isFunnelStep } from "../lib/access-events.js";
 import { body, email, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 
 const trackingFields = { funnelKey: text(64), landingPath: text(500), source: text(80) };
+const firstTouchFields = { ref: text(120), firstReferrer: text(500) };
 const trackingAliases = { funnel_key: "funnelKey", landing_path: "landingPath" };
 
 const botTrapFields = {
@@ -40,16 +41,26 @@ const utmFields = {
   ...Object.fromEntries(Object.entries(utmTag).map(([key, schema]) => [`utm_${key}`, schema]))
 };
 
-const utmTags = (body) =>
-  Object.fromEntries(Object.keys(utmTag).map((key) => [key, body.utm?.[key] || body[`utm_${key}`] || ""]));
+const utmTags = (body) => {
+  const tags = Object.fromEntries(Object.keys(utmTag).map((key) => [key, body.utm?.[key] || body[`utm_${key}`] || ""]));
+  if (!tags.source && body.ref) tags.source = body.ref;
+  return tags;
+};
 
 const WaitlistBody = body(
-  { ...trackingFields, ...botTrapFields, ...utmFields, email: z.unknown().optional() },
+  { ...trackingFields, ...firstTouchFields, ...botTrapFields, ...utmFields, email: z.unknown().optional() },
   trackingAliases
 );
 
 const AccessLinkRequestBody = body(
-  { ...trackingFields, ...botTrapFields, ...utmFields, email: z.unknown().optional(), returnTo: text(500) },
+  {
+    ...trackingFields,
+    ...firstTouchFields,
+    ...botTrapFields,
+    ...utmFields,
+    email: z.unknown().optional(),
+    returnTo: text(500)
+  },
   { ...trackingAliases, ownerEmail: "email", return_to: "returnTo" }
 );
 
@@ -297,13 +308,15 @@ async function recordWaitlistLead(
   now = new Date().toISOString()
 ) {
   const utm = utmTags(body);
+  const keep = (column) =>
+    `CASE WHEN COALESCE(waitlist_leads.${column}, '') <> '' THEN waitlist_leads.${column} ELSE excluded.${column} END`;
   await env.WAITLIST_DB.prepare(
     `INSERT INTO waitlist_leads (email, source, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
       landing_path, submit_ms, referrer, user_agent, country, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET source = excluded.source, utm_source = excluded.utm_source,
-      utm_medium = excluded.utm_medium, utm_campaign = excluded.utm_campaign, utm_term = excluded.utm_term,
-      utm_content = excluded.utm_content, landing_path = excluded.landing_path, submit_ms = excluded.submit_ms,
-      referrer = excluded.referrer, user_agent = excluded.user_agent, country = excluded.country, updated_at =
+      ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET source = excluded.source, utm_source = ${keep("utm_source")},
+      utm_medium = ${keep("utm_medium")}, utm_campaign = ${keep("utm_campaign")}, utm_term = ${keep("utm_term")},
+      utm_content = ${keep("utm_content")}, landing_path = ${keep("landing_path")}, submit_ms = excluded.submit_ms,
+      referrer = ${keep("referrer")}, user_agent = excluded.user_agent, country = excluded.country, updated_at =
       excluded.updated_at`
   )
     .bind(
@@ -316,13 +329,28 @@ async function recordWaitlistLead(
       utm.content,
       body.landingPath || "/",
       body.timeToSubmitMs,
-      cleanText(request.headers.get("referer") || "", 500),
+      externalReferrer(body.firstReferrer, request),
       cleanText(request.headers.get("user-agent") || "", 500),
       cleanText(request.cf?.country || "", 8),
       now,
       now
     )
     .run();
+}
+
+function externalReferrer(firstReferrer, request) {
+  const own = new URL(request.url).hostname.replace(/^www\./, "");
+  for (const candidate of [firstReferrer, request.headers.get("referer")]) {
+    try {
+      const url = new URL(candidate || "");
+      if (!/^https?:$/.test(url.protocol)) continue;
+      if (url.hostname.replace(/^www\./, "") === own) continue;
+      return cleanText(url.origin + url.pathname, 500);
+    } catch {
+      continue;
+    }
+  }
+  return "";
 }
 
 async function betaLogin(request, env) {

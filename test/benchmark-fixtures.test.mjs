@@ -64,6 +64,8 @@ function pageHtml({ origin, path, withCanonical = true, title, description, h1 =
     `<meta property="og:image" content="${origin}/og-image.svg" />`,
     `<meta name="twitter:image" content="${origin}/og-image.svg" />`,
     '<link rel="apple-touch-icon" href="/apple-icon.svg" />',
+    '<link rel="icon" href="/apple-icon.svg" />',
+    '<script defer src="https://static.cloudflareinsights.com/beacon.min.js"></script>',
     `<script type="application/ld+json">${faqSchemaJson()}</script>`,
     "</head>",
     "<body>",

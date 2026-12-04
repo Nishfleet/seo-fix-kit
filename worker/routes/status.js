@@ -95,11 +95,11 @@ export function statusHtml(origin, status) {
   return publicProductPageHtml({
     origin,
     path: "/status",
-    title: "Status",
+    title: "Service status and uptime",
     description:
       "Live status of SEO Fix Kit: page checks, site audits, saved reports, sign-in emails and Fix Pack checkout, checked when you load the page.",
     eyebrow: "Status",
-    heading: status.ok ? "All systems working." : "Some things aren’t working.",
+    heading: status.ok ? "Service status: all systems working." : "Service status: some things aren’t working.",
     lead: status.ok
       ? "Every part of SEO Fix Kit passed its check just now."
       : "Parts marked below are not working right now. We’re on it.",
@@ -119,7 +119,7 @@ export function statusHtml(origin, status) {
         <p>Each part is checked live when you load this page: the services it depends on are connected and the database answers.${
           lastAudit ? ` The last site audit finished ${esc(lastAudit)}.` : ""
         } It isn’t an uptime history.</p>
-        <p>Something not working that shows as working here? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Developers can read the same data as JSON at <a href="${origin}/api/status"><code>/api/status</code></a>.</p>
+        <p>Something not working that shows as working here? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Developers can read the same data as JSON at <code>${origin}/api/status</code>.</p>
       </section>`,
     extraStyle: `
       .status-board { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); margin: 0 0 40px; overflow: hidden; }

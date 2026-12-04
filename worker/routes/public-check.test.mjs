@@ -3,7 +3,7 @@ import test from "node:test";
 import {} from "../../shared/audit-engine.js";
 import {} from "../../shared/public-check/client.js";
 import {} from "../../shared/public-check/check-handoff.js";
-import { runPublicCheck, validatePublicCheckUrl } from "./public-check.js";
+import { auditWhenBrowserFrees, runPublicCheck, validatePublicCheckUrl } from "./public-check.js";
 test("public check URL validation rejects malformed and private targets", () => {
   assert.equal(validatePublicCheckUrl("").ok, false);
   assert.equal(validatePublicCheckUrl("not a url").ok, false);
@@ -80,4 +80,36 @@ test("public check route returns 429 from an exhausted audit_usage bucket with z
     "the quota decision really went through the audit_usage table"
   );
   assert.deepEqual(engineBindingsRead, [], "the audit engine must never be constructed when the quota is exhausted");
+});
+
+test("a launch-day spike waits for a free browser before telling the visitor it is busy", async () => {
+  const busy = () => Object.assign(new Error("busy"), { code: "BROWSER_BUSY" });
+  let calls = 0;
+  const report = await auditWhenBrowserFrees(async () => {
+    calls += 1;
+    if (calls < 3) throw busy();
+    return { score: 90 };
+  }, [1, 1]);
+  assert.deepEqual(report, { score: 90 });
+  assert.equal(calls, 3);
+
+  calls = 0;
+  await assert.rejects(
+    auditWhenBrowserFrees(async () => {
+      calls += 1;
+      throw busy();
+    }, [1, 1]),
+    { code: "BROWSER_BUSY" }
+  );
+  assert.equal(calls, 3, "gives up after the last wait so the browser can retry on its own");
+
+  calls = 0;
+  await assert.rejects(
+    auditWhenBrowserFrees(async () => {
+      calls += 1;
+      throw new Error("page timed out");
+    }, [1, 1]),
+    /page timed out/
+  );
+  assert.equal(calls, 1, "other errors are never retried");
 });

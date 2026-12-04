@@ -298,7 +298,7 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
     const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
     const locked = !(await hasFullReportAccess(env, { ownerEmail: preferences.ownerEmail }, report.id || ""));
     const message = buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message });
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return { sent: true, tag: message.tag };
   } catch (error) {
     console.error("Audit email failed", error);

@@ -195,6 +195,20 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   };
 }
 
+const BUSY_SERVER_WAITS_MS = [3000, 6000];
+const BUSY_CLIENT_RETRY_SECONDS = 15;
+
+export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (error?.code !== "BROWSER_BUSY" || attempt >= waits.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waits[attempt]));
+    }
+  }
+}
+
 export function runPublicCheck(request, env) {
   return runPageCheck(request, env, { teaser: teaserReportsOn(env) });
 }
@@ -217,14 +231,25 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   try {
-    const report = await auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin });
+    const report = await auditWhenBrowserFrees(() =>
+      auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
+    );
     return jsonNoStore(buildPublicCheckResponse(report, { teaser }));
   } catch (error) {
     await releaseQuotaSet(env, checks).catch((releaseError) =>
       console.error("check quota release failed", releaseError)
     );
     if (error?.code === "BROWSER_BUSY") {
-      return jsonNoStore({ error: "All check browsers are busy right now. Wait a minute and try again." }, 503);
+      const response = jsonNoStore(
+        {
+          error: "Lots of people are checking pages right now. We'll keep trying for you.",
+          code: "BROWSER_BUSY",
+          retryAfterSeconds: BUSY_CLIENT_RETRY_SECONDS
+        },
+        503
+      );
+      response.headers.set("retry-after", String(BUSY_CLIENT_RETRY_SECONDS));
+      return response;
     }
     const message = friendlyCheckError(error?.message);
     return jsonNoStore({ error: message }, 422);

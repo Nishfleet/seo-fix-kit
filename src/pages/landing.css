@@ -163,7 +163,7 @@
   border-top: 1px solid var(--line);
   display: grid;
   gap: 32px;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   padding: 22px 0;
 }
 
@@ -192,11 +192,10 @@
 }
 
 .platforms li {
-  color: var(--ink);
   font-size: 21px;
   font-weight: var(--weight-semibold);
   letter-spacing: -0.03em;
-  opacity: 0.55;
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 
@@ -210,6 +209,26 @@
   font-size: 18px;
   font-weight: var(--weight-medium);
   letter-spacing: -0.02em;
+}
+
+.platforms[data-paused] ul {
+  animation-play-state: paused;
+}
+
+.platforms-toggle {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-13);
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.platforms-toggle:hover {
+  color: var(--ink);
 }
 
 @keyframes sfk-marquee {
@@ -933,6 +952,8 @@
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-semibold);
   letter-spacing: -0.04em;
+  display: grid;
+  gap: 6px;
   line-height: 1;
   margin: 0;
 }
@@ -946,6 +967,7 @@
 }
 
 .landing-proof-bar {
+  display: block;
   background: var(--surface-strong);
   border-radius: var(--radius-full);
   height: 4px;
@@ -967,6 +989,9 @@
 .landing-proof-scores span:last-child {
   color: var(--ink-muted);
   font-size: 13px;
+  font-weight: var(--weight-regular, 400);
+  letter-spacing: normal;
+  line-height: 1.4;
 }
 
 .landing-plans {
@@ -1231,6 +1256,10 @@
     gap: 12px;
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .platforms-toggle {
+    justify-self: start;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1239,5 +1268,9 @@
   .platforms ul,
   .proof-field {
     animation: none;
+  }
+
+  .platforms-toggle {
+    display: none;
   }
 }

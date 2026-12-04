@@ -51,6 +51,8 @@ import {
 } from "./site-audit-rules.js";
 import { navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import { assetSummary, speedFindings } from "./speed-rules.js";
+import { coverageFindings, merchantListingGaps } from "./coverage-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
 import { severityRank } from "./text.js";
@@ -346,7 +348,9 @@ export function createAuditEngine({
         probes: siteProbes.securityProbes,
         emailDns: siteProbes.emailDns,
         now: clock.now()
-      })
+      }),
+      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...coverageFindings({ pages })
     ];
     if (siteFindings.length) {
       findings = [
@@ -676,16 +680,21 @@ export function createAuditEngine({
     const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
+    const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
     const extraction = rendered.extraction || null;
     delete rendered.extraction;
+    const assets = assetSummary(rendered, finalUrl);
+    delete rendered.assetHeaders;
 
     return {
       url,
       finalUrl,
       ...(extraction ? { extraction } : {}),
+      ...(assets ? { assetSummary: assets } : {}),
+      ...(merchantGaps.length ? { merchantGaps } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -721,14 +730,17 @@ export function createAuditEngine({
     const variants = hostVariantProbes(startUrl);
     const origin = new URL(startUrl).origin;
     const hostname = new URL(startUrl).hostname;
-    const [sitemapResults, variantResults, aiReach, securityResults, emailDns] = await Promise.all([
+    const home = pages[0];
+    const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
+    const [sitemapResults, variantResults, aiReach, securityResults, emailDns, faviconProbe] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
       probeAiReach(startUrl, pages, sitemapUrls, robots),
       Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
       allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
         ? null
-        : lookupEmailDns(fetchImpl, hostname)
+        : lookupEmailDns(fetchImpl, hostname),
+      declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`)
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -736,6 +748,8 @@ export function createAuditEngine({
         { status: securityResults[position].status, body: securityResults[position].body.slice(0, 2000) }
       ])
     );
+    const hasFavicon =
+      Boolean(declaredFavicon) || !home || (faviconProbe?.status === 200 && !/html/i.test(faviconProbe.contentType));
     const factsFor = (result, url) =>
       isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
@@ -759,7 +773,7 @@ export function createAuditEngine({
         canonical: factsFor(result, variants[position].url).canonical || ""
       }
     }));
-    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns };
+    return { sitemapProbes, hostVariants, aiReach, securityProbes, emailDns, hasFavicon };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -1281,7 +1295,11 @@ async function extractRenderedFacts(browser, url, options = {}) {
           width: node.getAttribute("width") || null,
           height: node.getAttribute("height") || null,
           loading: (node.getAttribute("loading") || "").toLowerCase(),
-          fetchpriority: (node.getAttribute("fetchpriority") || "").toLowerCase()
+          fetchpriority: (node.getAttribute("fetchpriority") || "").toLowerCase(),
+          responsive: node.hasAttribute("srcset") || Boolean(node.closest("picture")),
+          naturalWidth: node.naturalWidth || 0,
+          displayWidth: Math.round(node.getBoundingClientRect().width) || 0,
+          top: Math.round(node.getBoundingClientRect().top + window.scrollY)
         };
       });
       const scripts = [...document.querySelectorAll("script[src]")].map((node) => ({
@@ -1473,6 +1491,40 @@ async function extractRenderedFacts(browser, url, options = {}) {
         }
       }
       const sample = (list) => ({ count: list.length, examples: list.slice(0, 5) });
+      const targets = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, [role=button]")]
+        .filter(visible)
+        .map((node) => ({ node, box: node.getBoundingClientRect() }))
+        .filter(({ box }) => box.width && box.height);
+      const centre = ({ box }) => [box.left + box.width / 2, box.top + box.height / 2];
+      const smallTargets = targets
+        .filter((target) => target.box.width < 24 || target.box.height < 24)
+        .filter((target) => {
+          const [x, y] = centre(target);
+          return targets.some((other) => {
+            if (other === target) return false;
+            const [ox, oy] = centre(other);
+            return Math.hypot(ox - x, oy - y) < 24;
+          });
+        })
+        .map(({ node }) => describe(node));
+      let focusOutlineRemoved = false;
+      for (const sheet of document.styleSheets) {
+        let rules;
+        try {
+          rules = sheet.cssRules || [];
+        } catch {
+          continue;
+        }
+        for (const rule of rules)
+          if (
+            /:focus(?!-visible|-within)/.test(rule.selectorText || "") &&
+            /^(none|0(px)?)$/.test(
+              rule.style?.getPropertyValue?.("outline-style") || rule.style?.getPropertyValue?.("outline") || ""
+            ) &&
+            !rule.style.getPropertyValue("box-shadow")
+          )
+            focusOutlineRemoved = true;
+      }
       const accessibility = {
         unlabeledControls: sample(unlabeledControls),
         unnamedButtons: sample(unnamedButtons),
@@ -1482,7 +1534,15 @@ async function extractRenderedFacts(browser, url, options = {}) {
         positiveTabindex: sample(positiveTabindex),
         lowContrast: sample(lowContrast),
         zoomBlocked,
-        contrastChecked
+        contrastChecked,
+        smallTargets: sample(smallTargets),
+        noMainLandmark: !document.querySelector("main, [role=main]"),
+        focusOutlineRemoved,
+        statementLink: [...document.querySelectorAll("a[href]")].some((node) =>
+          /accessibility|accesibilidad|barrierefreiheit|accessibilit[ée]/i.test(
+            `${node.textContent} ${node.getAttribute("href")}`
+          )
+        )
       };
       const bodyText = text(document.body);
       const leadText =
@@ -1602,6 +1662,24 @@ async function extractRenderedFacts(browser, url, options = {}) {
           }
           return found;
         })(),
+        viewportHeight: window.innerHeight || 0,
+        fontsWithoutDisplay: (() => {
+          const families = new Set();
+          for (const sheet of document.styleSheets) {
+            let rules;
+            try {
+              rules = sheet.cssRules || [];
+            } catch {
+              continue;
+            }
+            for (const rule of rules) {
+              const display = rule.style?.getPropertyValue?.("font-display") || "";
+              if (rule.constructor?.name === "CSSFontFaceRule" && (!display || display === "auto"))
+                families.add(rule.style.getPropertyValue("font-family").replace(/["']/g, "").trim());
+            }
+          }
+          return [...families].slice(0, 10);
+        })(),
         videoEmbeds: [...document.querySelectorAll("iframe[src]")]
           .map((node) => absolute(node.getAttribute("src")))
           .filter(Boolean)
@@ -1616,6 +1694,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
       ...(extraction ? { extraction } : {}),
       status: response?.status() || null,
       tls: await tlsDetails(response),
+      assetHeaders: network?.assets || [],
       loadSettled,
       loadDurationMs: clock.now() - started
     };
@@ -1648,13 +1727,31 @@ function trackRequests(page) {
     inFlight.add(request);
     changed();
   });
+  const assets = [];
+  page.on("response", (response) => {
+    try {
+      const type = response.request?.()?.resourceType?.() || "";
+      if (assets.length >= 60 || !["script", "stylesheet", "image", "font"].includes(type)) return;
+      const headers = response.headers?.() || {};
+      assets.push({
+        url: response.url(),
+        type,
+        status: response.status(),
+        cacheControl: String(headers["cache-control"] || ""),
+        contentEncoding: String(headers["content-encoding"] || ""),
+        contentLength: Number(headers["content-length"]) || 0
+      });
+    } catch {
+      return;
+    }
+  });
   for (const event of ["requestfinished", "requestfailed"]) {
     page.on(event, (request) => {
       inFlight.delete(request);
       changed();
     });
   }
-  return { inFlight, listeners };
+  return { inFlight, listeners, assets };
 }
 
 async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
@@ -3738,37 +3835,37 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-04T18:29:43Z",
-  "/demo": "2026-12-04T18:29:43Z",
+  "/": "2026-12-04T19:43:11Z",
+  "/demo": "2026-12-04T19:43:11Z",
   "/check": "2026-12-04T18:29:43Z",
   "/methodology": "2026-12-04T18:29:43Z",
-  "/pricing": "2026-12-04T18:29:59Z",
-  "/small-business-seo-audit": "2026-12-04T18:29:43Z",
-  "/rendered-vs-static-seo-audit": "2026-12-04T18:29:43Z",
-  "/ai-answer-readiness": "2026-12-04T18:29:43Z",
-  "/shopify-seo-audit": "2026-12-04T18:29:43Z",
-  "/privacy": "2026-12-04T18:29:43Z",
-  "/proof": "2026-12-04T18:29:43Z",
-  "/support": "2026-12-04T18:29:43Z",
-  "/terms": "2026-12-04T18:29:43Z",
-  "/dpa": "2026-12-04T18:29:43Z",
-  "/about": "2026-12-04T18:29:43Z",
-  "/tools": "2026-12-04T18:29:43Z",
-  "/tools/meta-tags": "2026-12-04T18:29:43Z",
-  "/tools/serp-preview": "2026-12-04T18:29:43Z",
-  "/tools/open-graph": "2026-12-04T18:29:43Z",
-  "/tools/schema": "2026-12-04T18:29:43Z",
-  "/tools/robots-txt": "2026-12-04T18:29:43Z",
-  "/tools/robots-txt-tester": "2026-12-04T18:29:43Z",
-  "/tools/llms-txt": "2026-12-04T18:29:43Z",
-  "/tools/hreflang": "2026-12-04T18:29:43Z",
-  "/tools/redirects": "2026-12-04T18:29:43Z",
-  "/tools/sitemap-generator": "2026-12-04T18:29:43Z",
-  "/tools/utm-builder": "2026-12-04T18:29:43Z",
-  "/tools/word-counter": "2026-12-04T18:29:43Z",
-  "/tools/keyword-density": "2026-12-04T18:29:43Z",
-  "/tools/disavow": "2026-12-04T18:29:43Z",
-  "/tools/seo-checklist": "2026-12-04T18:29:43Z"
+  "/pricing": "2026-12-04T19:43:11Z",
+  "/small-business-seo-audit": "2026-12-04T19:43:11Z",
+  "/rendered-vs-static-seo-audit": "2026-12-04T19:43:11Z",
+  "/ai-answer-readiness": "2026-12-04T19:43:11Z",
+  "/shopify-seo-audit": "2026-12-04T19:43:11Z",
+  "/privacy": "2026-12-04T19:43:11Z",
+  "/proof": "2026-12-04T19:43:11Z",
+  "/support": "2026-12-04T19:43:11Z",
+  "/terms": "2026-12-04T19:43:11Z",
+  "/dpa": "2026-12-04T19:43:11Z",
+  "/about": "2026-12-04T19:43:11Z",
+  "/tools": "2026-12-04T19:43:11Z",
+  "/tools/meta-tags": "2026-12-04T19:43:11Z",
+  "/tools/serp-preview": "2026-12-04T19:43:11Z",
+  "/tools/open-graph": "2026-12-04T19:43:11Z",
+  "/tools/schema": "2026-12-04T19:43:11Z",
+  "/tools/robots-txt": "2026-12-04T19:43:11Z",
+  "/tools/robots-txt-tester": "2026-12-04T19:43:11Z",
+  "/tools/llms-txt": "2026-12-04T19:43:11Z",
+  "/tools/hreflang": "2026-12-04T19:43:11Z",
+  "/tools/redirects": "2026-12-04T19:43:11Z",
+  "/tools/sitemap-generator": "2026-12-04T19:43:11Z",
+  "/tools/utm-builder": "2026-12-04T19:43:11Z",
+  "/tools/word-counter": "2026-12-04T19:43:11Z",
+  "/tools/keyword-density": "2026-12-04T19:43:11Z",
+  "/tools/disavow": "2026-12-04T19:43:11Z",
+  "/tools/seo-checklist": "2026-12-04T19:43:11Z"
 };
 
 export function rootSitemap(origin) {
