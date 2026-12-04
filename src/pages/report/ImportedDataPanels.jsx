@@ -382,6 +382,7 @@ export function SearchPerformancePanel({ performance }) {
   const totals = performance.totals || {};
   const pages = (performance.pages || []).slice(0, 8);
   const analytics = performance.sources?.analytics;
+  const ai = analytics ? performance.aiReferrals : null;
   const money = (value) =>
     performance.currencyCode
       ? new Intl.NumberFormat("en-US", { style: "currency", currency: performance.currencyCode }).format(value || 0)
@@ -410,7 +411,20 @@ export function SearchPerformancePanel({ performance }) {
         {analytics && <Metric label="Organic sessions" value={formatCount(totals.sessions)} />}
         {analytics && <Metric label="Key events" value={formatCount(totals.keyEvents)} />}
         {analytics && totals.revenue > 0 && <Metric label="Revenue" value={money(totals.revenue)} />}
+        {ai && <Metric label="Visits from AI assistants" value={formatCount(ai.sessions)} />}
       </div>
+      {ai?.sessions > 0 && (
+        <p className="search-performance-ai">
+          AI assistants sent {formatCount(ai.sessions)} visit{ai.sessions === 1 ? "" : "s"}
+          {ai.previousSessions !== null ? ` (${formatCount(ai.previousSessions)} the period before)` : ""}:{" "}
+          {ai.sources.map((item) => `${item.source} ${formatCount(item.sessions)}`).join(", ")}. Top landing pages:{" "}
+          {ai.pages
+            .slice(0, 3)
+            .map((page) => page.path)
+            .join(", ")}
+          .
+        </p>
+      )}
       <div className="search-performance-scroll">
         <table className="search-performance-table">
           <thead>
