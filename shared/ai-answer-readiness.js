@@ -1214,10 +1214,13 @@ export function normalizePageKey(value = "") {
     const port = url.port ? `:${url.port}` : "";
     return `${url.hostname}${port}${path}`;
   } catch {
-    return String(value || "")
+    const raw = String(value || "");
+    const defaultPort = /^https:/i.test(raw) ? "443" : /^http:/i.test(raw) ? "80" : "";
+    return raw
       .split("#")[0]
       .replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i, "")
       .replace(/^www\./i, "")
+      .replace(defaultPort ? new RegExp(`^([^/]+):${defaultPort}(?=/|$)`) : /^$/, "$1")
       .replace(/\/$/, "")
       .trim()
       .toLowerCase();
