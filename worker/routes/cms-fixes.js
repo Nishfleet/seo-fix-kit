@@ -29,10 +29,12 @@ import {
   adapterFor,
   customerSiteRequest,
   deleteConnectionRow,
+  exchangeShopifyCode,
   listConnections,
   loadConnection,
   providerAvailability,
   saveConnection,
+  shopifyTokenCredentials,
   touchConnection,
   vendorRequest
 } from "../lib/fix-connections.js";
@@ -122,7 +124,12 @@ const repairItems = async (env, context) =>
   ensureRepairQueueRows(env, context.access, context.reportId, context.report);
 
 async function connectionForReport(env, context, connectionId) {
-  const connection = await loadConnection(env, context.access.ownerEmail, connectionId);
+  let connection;
+  try {
+    connection = await loadConnection(env, context.access.ownerEmail, connectionId);
+  } catch (error) {
+    return { response: jsonNoStore({ error: String(error?.message || error).slice(0, 300) }, 409) };
+  }
   if (!connection) return { response: jsonNoStore({ error: "Connect your CMS first." }, 404) };
   if (connection.siteHost !== context.siteHost) {
     return {
@@ -398,17 +405,7 @@ export async function finishShopifyConnection(request, env) {
   }
   let token;
   try {
-    const response = await vendorRequest(`https://${shop}/admin/oauth/access_token`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({
-        client_id: env.SHOPIFY_API_KEY,
-        client_secret: env.SHOPIFY_API_SECRET,
-        code: url.searchParams.get("code") || ""
-      })
-    });
-    token = await response.json();
-    if (!response.ok || !token?.access_token) throw new Error("no token");
+    token = await exchangeShopifyCode(env, shop, url.searchParams.get("code") || "");
   } catch {
     return redirectTo(reportPath(state.r, { cms_error: "Shopify did not issue an access token." }));
   }
@@ -416,7 +413,8 @@ export async function finishShopifyConnection(request, env) {
   const missing = SHOPIFY_SCOPES.filter(
     (scope) => !granted.includes(scope) && !granted.includes(scope.replace("read_", "write_"))
   );
-  const connection = { meta: { shop }, credentials: { accessToken: token.access_token } };
+  const credentials = shopifyTokenCredentials(token);
+  const connection = { meta: { shop }, credentials };
   let info;
   try {
     info = await shopifyShopInfo(vendorRequest, connection);
@@ -438,7 +436,7 @@ export async function finishShopifyConnection(request, env) {
     siteHost: state.h,
     accountLabel: info.name || shop,
     meta: { shop, missingScopes: missing },
-    credentials: { accessToken: token.access_token }
+    credentials
   });
   return redirectTo(reportPath(state.r, { cms: "shopify" }));
 }

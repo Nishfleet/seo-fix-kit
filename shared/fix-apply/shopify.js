@@ -204,10 +204,11 @@ export async function shopifyShopInfo(request, connection) {
   const data = await shopifyGraphql(
     request,
     connection,
-    `query { shop { name myshopifyDomain primaryDomain { host } } }`
+    `query { shop { name email myshopifyDomain primaryDomain { host } } }`
   );
   return {
     name: String(data?.shop?.name || ""),
+    email: String(data?.shop?.email || ""),
     myshopifyDomain: String(data?.shop?.myshopifyDomain || ""),
     primaryHost: String(data?.shop?.primaryDomain?.host || "")
   };
