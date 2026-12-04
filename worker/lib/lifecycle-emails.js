@@ -5,6 +5,7 @@ import { OFFER_KEYS } from "../../shared/offers.js";
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
+import { dueReferralRewards, REFERRAL_PERCENT } from "./referrals.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -215,6 +216,25 @@ function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl }) {
     unsubscribeUrl
   });
   return { subject, ...body, preheader: "One click turns on weekly checks.", tag: "inactive-nudge" };
+}
+
+function buildReferralReward({ appOrigin }) {
+  const body = render({
+    eyebrow: "Referral reward",
+    headline: `Someone you referred bought a Fix Pack. Your next purchase is ${REFERRAL_PERCENT}% off.`,
+    paragraphs: [
+      `Thank you for sharing SEO Fix Kit. Your next Fix Pack is ${REFERRAL_PERCENT}% off, or your first month of Pro if you start it.`,
+      "There's no code to enter: the discount is applied at checkout when you're signed in with this email."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "Open billing" },
+    why: "You're getting this because someone signed up with your referral link and paid."
+  });
+  return {
+    subject: `You earned ${REFERRAL_PERCENT}% off your next SEO Fix Kit purchase`,
+    ...body,
+    preheader: "Applied at checkout, no code needed.",
+    tag: "referral-reward"
+  };
 }
 
 async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
@@ -435,6 +455,13 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         build: (unsubscribeUrl) => buildInactiveNudge({ appOrigin, offerKey: row.offer_key, unsubscribeUrl })
       })),
     async () =>
+      (await dueReferralRewards(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `referral-reward:${row.referred_email}`,
+        marketing: false,
+        build: () => buildReferralReward({ appOrigin })
+      })),
+    async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "launch-announcement",
@@ -457,6 +484,7 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
 export {
   buildCancelled,
   buildInactiveNudge,
+  buildReferralReward,
   buildProUpsell,
   buildWinBack,
   buildCheckoutReminder,

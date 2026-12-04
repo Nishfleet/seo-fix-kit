@@ -63,7 +63,7 @@ const OFFER_CATALOG = [
     checkoutState: "account_checkout",
     description: "Scheduled reruns on verified sites, with a list of what got fixed, what's still open and what's new.",
     availability:
-      "For verified sites. Weekly monitoring is free during the beta. The paid plan is sold only once checkout is turned on.",
+      "For verified sites. Weekly reruns and every report unlocked. Sold only once checkout is turned on.",
     requirements: ["Verified site", "Audit schedules", "Report deltas", "Billing entitlement"],
     limits: { monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }
   },

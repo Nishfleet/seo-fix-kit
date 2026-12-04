@@ -3063,6 +3063,17 @@ a {
   font-weight: 600;
 }
 
+.referral-link {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.referral-link code {
+  overflow-wrap: anywhere;
+}
+
 .app-button,
 .app-button-secondary {
   align-items: center;

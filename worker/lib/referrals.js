@@ -1,0 +1,197 @@
+import { dodoApiKey, dodoBaseUrl, dodoFixPackProductId, dodoMonitoringProductId } from "../../shared/dodo.js";
+import { normalizeEmail } from "../../shared/fulfillment.js";
+import { hasAnyPaidPlan } from "./paid-features.js";
+
+const REFERRAL_PERCENT = 20;
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const REWARD_LOOKBACK_DAYS = 14;
+
+export function referralsOn(env = {}) {
+  return (
+    String(env.SEOFIXKIT_REFERRALS || "").toLowerCase() === "true" &&
+    Boolean(dodoApiKey(env) && dodoBaseUrl(env) && dodoFixPackProductId(env))
+  );
+}
+
+function randomCode(length = 8) {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return [...bytes].map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
+}
+
+export async function referralCodeFor(env, ownerEmail) {
+  const email = normalizeEmail(ownerEmail);
+  if (!email) return "";
+  const existing = await env.WAITLIST_DB.prepare("SELECT code FROM referral_codes WHERE owner_email = ?")
+    .bind(email)
+    .first();
+  if (existing?.code) return existing.code;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const result = await env.WAITLIST_DB.prepare(
+      "INSERT OR IGNORE INTO referral_codes (owner_email, code, created_at) VALUES (?, ?, ?)"
+    )
+      .bind(email, randomCode(), new Date().toISOString())
+      .run();
+    if (result.meta.changes) break;
+  }
+  const row = await env.WAITLIST_DB.prepare("SELECT code FROM referral_codes WHERE owner_email = ?")
+    .bind(email)
+    .first();
+  return row?.code || "";
+}
+
+export async function referrerOf(env, ownerEmail) {
+  const email = normalizeEmail(ownerEmail);
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT r.owner_email FROM waitlist_leads l
+       JOIN referral_codes r ON r.code = upper(trim(l.utm_source))
+      WHERE lower(l.email) = ? AND r.owner_email != ? LIMIT 1`
+  )
+    .bind(email, email)
+    .first();
+  return row?.owner_email || "";
+}
+
+// eslint-disable-next-line no-restricted-globals -- Dodo Payments API, fixed vendor host, not a customer URL
+async function createDodoDiscount(env, { name, productIds, ownerEmail, kind }, fetchImpl = fetch) {
+  const response = await fetchImpl(`${dodoBaseUrl(env)}/discounts`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${dodoApiKey(env)}` },
+    body: JSON.stringify({
+      amount: REFERRAL_PERCENT * 100,
+      type: "percentage",
+      name,
+      usage_limit: 1,
+      restricted_to: productIds,
+      subscription_cycles: 1,
+      metadata: { owner_email: ownerEmail, referral_kind: kind }
+    }),
+    signal: AbortSignal.timeout(8_000)
+  });
+  if (!response.ok) throw new Error(`Dodo discount was not created (${response.status}).`);
+  const payload = await response.json();
+  if (!payload?.code) throw new Error("Dodo discount has no code.");
+  return String(payload.code);
+}
+
+async function storeDiscount(env, row) {
+  const result = await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO referral_discounts
+       (id, owner_email, kind, dodo_code, referrer_email, referred_email, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(crypto.randomUUID(), row.ownerEmail, row.kind, row.code, row.referrerEmail, row.referredEmail, row.now)
+    .run();
+  return Boolean(result.meta.changes);
+}
+
+export async function checkoutDiscountCodes(env, ownerEmail, productId, { fetchImpl, now = new Date() } = {}) {
+  if (!referralsOn(env)) return [];
+  try {
+    const email = normalizeEmail(ownerEmail);
+    const fixPack = productId === dodoFixPackProductId(env);
+    const reward = await env.WAITLIST_DB.prepare(
+      `SELECT id, dodo_code FROM referral_discounts WHERE owner_email = ? AND kind = 'reward' AND used_at IS NULL
+        ORDER BY created_at LIMIT 1`
+    )
+      .bind(email)
+      .first();
+    let chosen = reward;
+    if (!chosen && fixPack && !(await hasAnyPaidPlan(env, email))) {
+      const referrer = await referrerOf(env, email);
+      if (referrer) {
+        chosen = await env.WAITLIST_DB.prepare(
+          `SELECT id, dodo_code FROM referral_discounts WHERE owner_email = ? AND kind = 'welcome' AND used_at IS NULL`
+        )
+          .bind(email)
+          .first();
+        if (!chosen) {
+          const code = await createDodoDiscount(
+            env,
+            { name: "Referral welcome", productIds: [dodoFixPackProductId(env)], ownerEmail: email, kind: "welcome" },
+            fetchImpl
+          );
+          await storeDiscount(env, {
+            ownerEmail: email,
+            kind: "welcome",
+            code,
+            referrerEmail: referrer,
+            referredEmail: email,
+            now: now.toISOString()
+          });
+          chosen = await env.WAITLIST_DB.prepare(
+            `SELECT id, dodo_code FROM referral_discounts WHERE owner_email = ? AND kind = 'welcome' AND used_at IS NULL`
+          )
+            .bind(email)
+            .first();
+        }
+      }
+    }
+    if (!chosen) return [];
+    if (reward && !fixPack && productId !== dodoMonitoringProductId(env)) return [];
+    await env.WAITLIST_DB.prepare("UPDATE referral_discounts SET attached_at = ? WHERE id = ?")
+      .bind(now.toISOString(), chosen.id)
+      .run();
+    return [chosen.dodo_code];
+  } catch (error) {
+    console.error("Referral discount skipped", error);
+    return [];
+  }
+}
+
+export async function markUsedReferralDiscounts(env) {
+  await env.WAITLIST_DB.prepare(
+    // eslint-disable-next-line no-restricted-syntax -- asks whether a payment landed after a discount was attached, a time question the per-owner view cannot answer
+    `UPDATE referral_discounts SET used_at = ?
+      WHERE used_at IS NULL AND attached_at IS NOT NULL AND (
+        EXISTS (SELECT 1 FROM fix_requests f WHERE f.owner_email = referral_discounts.owner_email
+                  AND f.is_test = 0 AND f.paid_at >= referral_discounts.attached_at)
+        OR EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = referral_discounts.owner_email
+                  AND e.provider = 'dodo' AND e.created_at >= referral_discounts.attached_at))`
+  )
+    .bind(new Date().toISOString())
+    .run();
+}
+
+export async function dueReferralRewards(env, now = new Date(), { fetchImpl } = {}) {
+  if (!referralsOn(env)) return [];
+  await markUsedReferralDiscounts(env);
+  const since = new Date(now.getTime() - REWARD_LOOKBACK_DAYS * 86_400_000).toISOString();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    "SELECT DISTINCT d.referrer_email, d.referred_email FROM referral_discounts d " +
+      "JOIN fix_requests f ON f.owner_email = d.referred_email " +
+      "WHERE d.kind = 'welcome' AND f.is_test = 0 AND f.paid_at >= ? AND f.refunded_at IS NULL " +
+      "AND NOT EXISTS (SELECT 1 FROM referral_discounts r WHERE r.kind = 'reward' " +
+      "AND r.referrer_email = d.referrer_email AND r.referred_email = d.referred_email) LIMIT 20"
+  )
+    .bind(since)
+    .all();
+  const rewarded = [];
+  for (const row of results) {
+    try {
+      const code = await createDodoDiscount(
+        env,
+        {
+          name: "Referral reward",
+          productIds: [dodoFixPackProductId(env), dodoMonitoringProductId(env)].filter(Boolean),
+          ownerEmail: row.referrer_email,
+          kind: "reward"
+        },
+        fetchImpl
+      );
+      const stored = await storeDiscount(env, {
+        ownerEmail: row.referrer_email,
+        kind: "reward",
+        code,
+        referrerEmail: row.referrer_email,
+        referredEmail: row.referred_email,
+        now: now.toISOString()
+      });
+      if (stored) rewarded.push({ owner_email: row.referrer_email, referred_email: row.referred_email });
+    } catch (error) {
+      console.error("Referral reward failed", error);
+    }
+  }
+  return rewarded;
+}
+
+export { REFERRAL_PERCENT };

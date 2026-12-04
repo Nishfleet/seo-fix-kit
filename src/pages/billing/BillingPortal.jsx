@@ -100,6 +100,37 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
   );
 }
 
+function ReferralCard({ referral }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(referral.url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <section className="app-card" aria-labelledby="referral-title">
+      <div className="app-card-head">
+        <h2 id="referral-title">
+          Give {referral.percent}%, get {referral.percent}%
+        </h2>
+      </div>
+      <p className="app-card-text">
+        Share your link. Anyone who signs up with it gets {referral.percent}% off their first Fix Pack. When they pay,
+        your next Fix Pack is {referral.percent}% off too, applied at checkout with no code to enter.
+      </p>
+      <div className="referral-link">
+        <code>{referral.url}</code>
+        <button className="app-button-secondary" onClick={copy} type="button">
+          {copied ? "Copied" : "Copy link"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) {
   const billingQuery = useQuery({ queryKey: queryKeys.billing, queryFn: fetchBillingSummary });
   const billing = billingQuery.data || null;
@@ -248,6 +279,8 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
               )}
             </section>
           )}
+
+          {billing.referral && <ReferralCard referral={billing.referral} />}
 
           <section className="app-card" aria-labelledby="fixpack-title">
             <div className="app-card-head">
