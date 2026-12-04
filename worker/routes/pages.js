@@ -177,7 +177,8 @@ const publicAssetHead = (origin) => `
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
     <script>document.documentElement.classList.add("js")</script>
-    <script src="/site.js" defer></script>`;
+    <script src="/site.js" defer></script>
+    <script src="/chat.js" defer></script>`;
 
 function siteHeader(origin, currentPath = "") {
   const current = (href) => (href === currentPath ? ' aria-current="page"' : "");
