@@ -3014,6 +3014,13 @@ a {
   margin: 0;
 }
 
+.app-checkbox {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
 .app-card-text,
 .app-empty,
 .app-footnote {

@@ -43,19 +43,38 @@ and otherwise once a year.
 | Encryption at rest | `FIX_APPLY_ENCRYPTION_KEY`, `GOOGLE_TOKEN_KEY` | Do not rotate casually: stored CMS and Google tokens become unreadable and customers must reconnect. |
 | Payments | `DODO_SEOFIXKIT_API_KEY`, `DODO_SEOFIXKIT_WEBHOOK_SECRET`, `DODO_SEOFIXKIT_WEBHOOK_KEY`, `DODO_SEOFIXKIT_BRAND_ID`, `DODO_SEOFIXKIT_BUSINESS_ID`, `DODO_SEOFIXKIT_PRODUCT_*_ID`, `DODO_SEOFIXKIT_ENVIRONMENT` | Dodo dashboard, Developer: new key, update secret, delete old key. |
 | GitHub fix PRs | `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` | GitHub App settings: new private key or client secret, update, revoke old. |
-| Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY` | Google Cloud console, Credentials. |
+| Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `GOOGLE_WEB_RISK_API_KEY` | Google Cloud console, Credentials. |
 | CMS apps | `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `WEBFLOW_CLIENT_ID`, `WEBFLOW_CLIENT_SECRET` | Each app's partner dashboard. |
 | AI visibility | `AI_VISIBILITY_{OPENAI,ANTHROPIC,PERPLEXITY,GEMINI}_API_KEY`, optional `_MODEL` overrides | Each provider console. Set a hard monthly spend cap there too. |
 | Keyword volumes | `MSADS_*`, `GOOGLE_ADS_*`, `KEYWORD_VOLUME_COUNTRY`, `KEYWORD_PLANNER_ENABLED`, `SERPER_API_KEY` | Each provider console. |
 | Developer webhooks | `SEOFIXKIT_API_WEBHOOK_SECRET` | Setting a new value; customers re-verify signatures. |
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
-| Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `INTERNAL_EMAIL_DOMAINS` | n/a |
+| Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
 
 Accounts that hold the business, each with a hardware key or app 2FA and
 recovery codes stored offline: GitHub, Cloudflare, Dodo, Google (Cloud and
 Workspace mail), Porkbun, Shopify Partners, WordPress.org, OpenAI, Anthropic,
 Perplexity, Google AI Studio, Microsoft Advertising.
+
+## AI model retirements
+
+The daily digest lists each AI answer engine's answered and failed calls for
+the last 24 hours. A line starting with FAILING means every call failed, which
+usually means the provider retired the model. Check the provider's
+deprecations page, then set the new model name in
+`AI_VISIBILITY_{OPENAI,ANTHROPIC,PERPLEXITY,GEMINI}_MODEL`. No deploy is
+needed.
+
+## Compliance dates
+
+- 13 May 2027: India's DPDP Rules (notice, consent, security, breach
+  reporting, retention and data-principal rights) apply in full. The privacy
+  page already lists DPDP rights and the grievance contact. Before that date,
+  check the notice wording and the 72-hour breach report to the Data
+  Protection Board.
+- 13 January 2027: the Fix Pack early-bird price ends. Raise the Dodo price to
+  $299 that day.
 
 ## Saved support replies
 

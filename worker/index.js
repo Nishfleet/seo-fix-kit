@@ -47,6 +47,7 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
+import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
 import {
   getBillingSummary,
   finishShopifyCharge,
@@ -459,6 +460,9 @@ app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));
 app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
 app.get("/tools", htmlPage(toolsIndexHtml));
 app.get("/about", htmlPage(pages.aboutHtml));
+app.get("/security", htmlPage(securityHtml));
+app.get("/agencies", htmlPage(agenciesHtml));
+app.get("/press", htmlPage(pressHtml));
 app.get("/status", async (c) =>
   textResponse(
     status.statusHtml(originOf(c), await status.serviceStatus(c.env), await status.statusHistory(c.env)),

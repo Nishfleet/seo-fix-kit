@@ -263,6 +263,7 @@ Cloudflare vars in `cloudflare.config.ts` hold the public Dodo brand/product ide
 - `DODO_SEOFIXKIT_PRODUCT_MONITORING_ID`
 - `DODO_SEOFIXKIT_PRODUCT_REPAIR_SPRINT_ID` (added to `cloudflare.config.ts` when the Repair Sprint product is wired; Repair Sprint checkout stays gated until then)
 - `DODO_SEOFIXKIT_PRODUCT_AGENCY_ID` (the Agency Workspace subscription product; `/api/beta/agency-checkout` stays closed until it is set)
+- `DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID` and `DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID` (optional yearly subscription products; when set, the pricing page shows the yearly price and billing offers "Pay yearly". Webhooks accept either product for the plan)
 - `DODO_SEOFIXKIT_ENVIRONMENT`
 - `DODO_SEOFIXKIT_ADAPTIVE_CURRENCY_FEES_INCLUSIVE`
 

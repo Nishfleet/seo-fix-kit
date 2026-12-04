@@ -34,6 +34,9 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
 - [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
 - [${origin}/support](https://seofixkit.com/support): Support and contact page.
+- [${origin}/agencies](https://seofixkit.com/agencies): Agency Workspace: white-label client reports, client sites, team seats and the lead-capture audit widget.
+- [${origin}/security](https://seofixkit.com/security): Security: sign-in, encrypted tokens, site verification, retention, deletion and vulnerability reporting.
+- [${origin}/press](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
 - [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
 - [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
 - [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
@@ -539,6 +542,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
           <h2>${escapeHtml(plan.name)}</h2>
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
+          ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
@@ -667,6 +671,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
       .plan-price strong { color: var(--ink); font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
       .plan-price span { color: var(--ink-muted); font-size: 14px; }
       .plan-summary { margin: 0; min-height: 104px; }
+      .plan-annual { color: var(--ink-soft); font-size: 14px; margin: 0; }
       .plan-early { color: var(--ink-soft); font-size: 14px; line-height: 1.5; margin: 0; }
       .plan-early-badge { background: var(--accent); border-radius: 999px; color: var(--accent-ink); display: inline-block; font-size: 13px; font-weight: 700; margin: 0 6px 4px 0; padding: 3px 10px; }
       .plan-early s { color: var(--ink-muted); }
@@ -1425,8 +1430,14 @@ const privacyHtml = (origin) =>
         <li>We do not sell your personal data and do not send unrelated promotions.</li>
         <li>Deletion: delete your account yourself under Billing in your account (sign in with an email link first, even if you only joined the waitlist). It takes effect right away and removes your reports and stored report files, sites, checks, alerts, API keys, team, widget and badge data, settings, sign-in records and waitlist signup, and your email from other accounts' teams and repair boards. We keep only the payment records accounting and tax rules require (amounts, dates, payment, refund and dispute IDs), with your email, site and notes removed; Dodo Payments keeps its own records as merchant of record. If a Fix Pack is paid but not delivered, or a refund, dispute or subscription is still open, deletion waits until it settles. Deletion requests sent to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> run through the same process once we confirm the address is yours.</li>
         <li>Access: email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> (or reply to any email we send) for a copy of your data. We answer verified requests within 30 days.</li>
+        <li>Correction: you can change your email and site details in your account, or ask us to correct anything else we hold.</li>
       </ul>
-      <p>Last updated: December 1, 2026.</p>`
+      <h2>Your rights where you live</h2>
+      <ul>
+        <li>EU, UK and similar laws: you can ask for access, correction, deletion, a portable copy, or a restriction of processing, and object to processing based on our legitimate interests. You can also complain to your local data protection authority.</li>
+        <li>India (Digital Personal Data Protection Act, 2023): you can ask for a summary of the personal data we hold and how we use it, have it corrected, completed, updated or erased, withdraw consent at any time (as easily as you gave it), and nominate someone to act for you if you die or become unable to. Send these requests and any grievance to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. If we don't resolve a grievance, you can complain to the Data Protection Board of India.</li>
+      </ul>
+      <p>Last updated: December 4, 2026.</p>`
   });
 
 const supportHtml = (origin) =>

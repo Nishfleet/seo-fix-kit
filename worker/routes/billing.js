@@ -22,7 +22,9 @@ import {
   dodoCountryFromRequest,
   dodoMonitoringCheckoutConfigStatus,
   dodoAgencyCheckoutConfigStatus,
+  dodoAgencyAnnualProductId,
   dodoAgencyProductId,
+  dodoMonitoringAnnualProductId,
   dodoMonitoringProductId,
   dodoProductId,
   dodoProductMatches,
@@ -103,7 +105,12 @@ const MonitoringCheckoutBody = body({
   targetHost: text(500),
   host: text(500),
   targetUrl: z.string().nullish(),
-  url: z.string().nullish()
+  url: z.string().nullish(),
+  interval: z.enum(["month", "year"]).nullish()
+});
+
+const PlanCheckoutBody = body({
+  interval: z.enum(["month", "year"]).nullish()
 });
 
 const FIX_PACK_OFFER = {
@@ -130,18 +137,38 @@ const SUBSCRIPTION_PLANS = {
   [MONITORING_OFFER.productKey]: {
     ...MONITORING_OFFER,
     productId: dodoMonitoringProductId,
+    annualProductId: dodoMonitoringAnnualProductId,
     limits: () => ({ monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }),
     notConfiguredReason: "monitoring_product_not_configured"
   },
   [AGENCY_OFFER.productKey]: {
     ...AGENCY_OFFER,
     productId: dodoAgencyProductId,
+    annualProductId: dodoAgencyAnnualProductId,
     limits: () => ({ ...PAID_AGENCY_LIMITS }),
     notConfiguredReason: "agency_product_not_configured"
   }
 };
 
 const MONITORING_PLAN = SUBSCRIPTION_PLANS[MONITORING_OFFER.productKey];
+
+function planProductIdFor(env, plan, interval) {
+  return interval === "year" ? plan.annualProductId(env) : plan.productId(env);
+}
+
+function annualUnavailableResponse(offer, reason) {
+  return jsonNoStore(
+    {
+      error:
+        reason === "shopify"
+          ? "Yearly billing isn't available through Shopify. Choose monthly, or email support@seofixkit.com."
+          : "Yearly billing isn't open yet. Choose monthly. You have not been charged.",
+      code: "ANNUAL_BILLING_UNAVAILABLE",
+      offer
+    },
+    409
+  );
+}
 
 /** @param {{ metadataProductKey?: string }} [subscription] */
 function subscriptionPlanFor(subscription = {}) {
@@ -734,6 +761,10 @@ async function requestMonitoringCheckout(request, env) {
       target: monitoringCheckoutTargetResponse()
     });
   }
+  const interval = body.interval === "year" ? "year" : "month";
+  if (interval === "year" && (shopifyConnection || !dodoMonitoringAnnualProductId(env))) {
+    return annualUnavailableResponse(MONITORING_OFFER, shopifyConnection ? "shopify" : "");
+  }
   const monitoringLimited = await checkoutQuotaResponse(env, access, "monitoring");
   if (monitoringLimited) return monitoringLimited;
 
@@ -802,7 +833,7 @@ async function requestMonitoringCheckout(request, env) {
 
   let lock;
   try {
-    lock = await claimMonitoringCheckout(env, access.ownerEmail, context.targetHost);
+    lock = await claimMonitoringCheckout(env, access.ownerEmail, context.targetHost, interval);
   } catch {
     return monitoringCheckoutErrorResponse({
       status: 503,
@@ -827,7 +858,7 @@ async function requestMonitoringCheckout(request, env) {
   try {
     checkout = shopifyConnection
       ? await createShopifyPlanCharge(request, env, shopifyConnection, access, MONITORING_PLAN)
-      : await createDodoMonitoringCheckout(request, env, access, context);
+      : await createDodoMonitoringCheckout(request, env, access, context, interval);
   } catch (error) {
     await releaseMonitoringCheckoutLock(env, access.ownerEmail);
     return monitoringCheckoutErrorResponse({
@@ -842,10 +873,18 @@ async function requestMonitoringCheckout(request, env) {
   await env.WAITLIST_DB.prepare(
     `UPDATE monitoring_checkout_sessions
      SET target_host = ?, checkout_session_id = ?, checkout_url = ?, checkout_created_at = ?,
-         lock_until = NULL, updated_at = ?
+         billing_interval = ?, lock_until = NULL, updated_at = ?
      WHERE owner_email = ?`
   )
-    .bind(context.targetHost, checkout.checkoutSessionId, checkout.checkoutUrl, createdAt, createdAt, access.ownerEmail)
+    .bind(
+      context.targetHost,
+      checkout.checkoutSessionId,
+      checkout.checkoutUrl,
+      createdAt,
+      interval,
+      createdAt,
+      access.ownerEmail
+    )
     .run();
 
   return checkoutResponse(checkout.checkoutUrl);
@@ -857,6 +896,12 @@ async function requestAgencyCheckout(request, env) {
   const plan = SUBSCRIPTION_PLANS[AGENCY_OFFER.productKey];
   const config = dodoAgencyCheckoutConfigStatus(env);
   const shopifyConnection = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
+  const parsed = await parseJsonBody(request, PlanCheckoutBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const interval = parsed.data?.interval === "year" ? "year" : "month";
+  if (interval === "year" && (shopifyConnection || !plan.annualProductId(env))) {
+    return annualUnavailableResponse(AGENCY_OFFER, shopifyConnection ? "shopify" : "");
+  }
   if (!shopifyConnection && !config.checkoutReady) {
     return jsonNoStore(
       {
@@ -901,7 +946,7 @@ async function requestAgencyCheckout(request, env) {
         : "Checkout opens on Dodo Payments. Agency Workspace starts once Dodo confirms your payment.",
       offer: AGENCY_OFFER
     });
-  const lock = await claimPlanCheckout(env, access.ownerEmail, plan.offerKey);
+  const lock = await claimPlanCheckout(env, access.ownerEmail, plan.offerKey, interval);
   if (lock.cachedUrl) return checkoutResponse(lock.cachedUrl);
   if (!lock.claimed) {
     return jsonNoStore(
@@ -913,7 +958,7 @@ async function requestAgencyCheckout(request, env) {
   try {
     checkout = shopifyConnection
       ? await createShopifyPlanCharge(request, env, shopifyConnection, access, plan)
-      : await createDodoPlanCheckout(request, env, access, plan);
+      : await createDodoPlanCheckout(request, env, access, plan, interval);
   } catch (error) {
     await env.WAITLIST_DB.prepare(
       "UPDATE plan_checkout_sessions SET lock_until = NULL WHERE owner_email = ? AND offer_key = ?"
@@ -932,15 +977,24 @@ async function requestAgencyCheckout(request, env) {
   const createdAt = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
     `UPDATE plan_checkout_sessions
-     SET checkout_session_id = ?, checkout_url = ?, checkout_created_at = ?, lock_until = NULL, updated_at = ?
+     SET checkout_session_id = ?, checkout_url = ?, checkout_created_at = ?, billing_interval = ?, lock_until = NULL,
+         updated_at = ?
      WHERE owner_email = ? AND offer_key = ?`
   )
-    .bind(checkout.checkoutSessionId, checkout.checkoutUrl, createdAt, createdAt, access.ownerEmail, plan.offerKey)
+    .bind(
+      checkout.checkoutSessionId,
+      checkout.checkoutUrl,
+      createdAt,
+      interval,
+      createdAt,
+      access.ownerEmail,
+      plan.offerKey
+    )
     .run();
   return checkoutResponse(checkout.checkoutUrl);
 }
 
-async function claimPlanCheckout(env, ownerEmail, offerKey) {
+async function claimPlanCheckout(env, ownerEmail, offerKey, interval = "month") {
   const row = await env.WAITLIST_DB.prepare(
     "SELECT * FROM plan_checkout_sessions WHERE owner_email = ? AND offer_key = ? LIMIT 1"
   )
@@ -948,6 +1002,7 @@ async function claimPlanCheckout(env, ownerEmail, offerKey) {
     .first();
   if (
     row?.checkout_url &&
+    (row.billing_interval || "month") === interval &&
     row.checkout_created_at &&
     row.checkout_created_at > isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60)
   ) {
@@ -967,13 +1022,13 @@ async function claimPlanCheckout(env, ownerEmail, offerKey) {
   return { claimed: Number(result?.meta?.changes || 0) === 1, cachedUrl: "" };
 }
 
-async function createDodoPlanCheckout(request, env, access, plan) {
+async function createDodoPlanCheckout(request, env, access, plan, interval = "month") {
   const returnUrl = new URL(request.url);
   returnUrl.pathname = "/beta/billing";
   returnUrl.search = "";
   returnUrl.searchParams.set("checkout", `${plan.offerKey}-return`);
   const body = {
-    product_cart: [{ product_id: plan.productId(env), quantity: 1 }],
+    product_cart: [{ product_id: planProductIdFor(env, plan, interval), quantity: 1 }],
     return_url: returnUrl.toString(),
     adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
     feature_flags: { allow_discount_code: false },
@@ -1210,8 +1265,9 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   return { revoked: true };
 }
 
-function freshMonitoringCheckoutUrl(row, targetHost) {
+function freshMonitoringCheckoutUrl(row, targetHost, interval = "month") {
   if (!row?.checkout_url || row.target_host !== targetHost || !row.checkout_created_at) return "";
+  if ((row.billing_interval || "month") !== interval) return "";
   return row.checkout_created_at > isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60) ? row.checkout_url : "";
 }
 
@@ -1227,8 +1283,8 @@ async function releaseMonitoringCheckoutLock(env, ownerEmail) {
     .run();
 }
 
-async function claimMonitoringCheckout(env, ownerEmail, targetHost) {
-  const cachedUrl = freshMonitoringCheckoutUrl(await monitoringCheckoutRow(env, ownerEmail), targetHost);
+async function claimMonitoringCheckout(env, ownerEmail, targetHost, interval = "month") {
+  const cachedUrl = freshMonitoringCheckoutUrl(await monitoringCheckoutRow(env, ownerEmail), targetHost, interval);
   if (cachedUrl) return { claimed: false, cachedUrl };
   const now = new Date().toISOString();
   const result = await env.WAITLIST_DB.prepare(
@@ -1242,7 +1298,7 @@ async function claimMonitoringCheckout(env, ownerEmail, targetHost) {
     .bind(ownerEmail, isoSecondsFromNow(CHECKOUT_LOCK_SECONDS), now, now)
     .run();
   const claimed = Number(result?.meta?.changes || 0) === 1;
-  const raced = freshMonitoringCheckoutUrl(await monitoringCheckoutRow(env, ownerEmail), targetHost);
+  const raced = freshMonitoringCheckoutUrl(await monitoringCheckoutRow(env, ownerEmail), targetHost, interval);
   if (raced) {
     if (claimed) await releaseMonitoringCheckoutLock(env, ownerEmail);
     return { claimed: false, cachedUrl: raced };
@@ -1367,7 +1423,11 @@ async function getBillingSummary(request, env) {
       monitoringMissing: dodoConfigMissing(monitoringConfig),
       repairSprintCheckoutReady: repairSprintConfig.checkoutReady,
       repairSprintMissing: dodoConfigMissing(repairSprintConfig),
-      monitoringEntitlementSchemaReady: monitoringEntitlementSchema.ok
+      monitoringEntitlementSchemaReady: monitoringEntitlementSchema.ok,
+      annualReady: {
+        [OFFER_KEYS.MONITORING]: Boolean(dodoMonitoringAnnualProductId(env)),
+        [OFFER_KEYS.AGENCY_WORKSPACE]: Boolean(dodoAgencyAnnualProductId(env))
+      }
     },
     billingLayer: {
       name: "BillingSDK-compatible customer portal",
@@ -2310,10 +2370,11 @@ function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, acc
   });
 }
 
-async function createDodoMonitoringCheckout(request, env, access, context) {
+async function createDodoMonitoringCheckout(request, env, access, context, interval = "month") {
+  const productId = planProductIdFor(env, MONITORING_PLAN, interval);
   return createDodoCheckout(request, env, {
-    productId: dodoMonitoringProductId(env),
-    discountCodes: await checkoutDiscountCodes(env, access.ownerEmail, dodoMonitoringProductId(env)),
+    productId,
+    discountCodes: await checkoutDiscountCodes(env, access.ownerEmail, productId),
     returnPath: "/beta/billing",
     returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
     email: access.ownerEmail,
@@ -3257,7 +3318,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
       eventType,
       webhookId,
       subscriptionId: subscription.subscriptionId || "",
-      productId: plan.productId(env),
+      productId: subscription.productIds?.[0] || plan.productId(env),
       targetHost: subscription.metadataTargetHost || "",
       subscriptionStatus: subscription.status || ""
     }
@@ -3327,7 +3388,11 @@ function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}) {
   }
   const expectedProductId = plan.productId(env);
   if (!expectedProductId) return { ok: false, reason: plan.notConfiguredReason, ownerEmail };
-  if (!dodoProductMatches(subscription, expectedProductId)) {
+  const annualProductId = plan.annualProductId(env);
+  if (
+    !dodoProductMatches(subscription, expectedProductId) &&
+    !(annualProductId && dodoProductMatches(subscription, annualProductId))
+  ) {
     return {
       ok: false,
       reason: subscription.productIds.length ? "product_mismatch" : "missing_product_cart",
@@ -3369,7 +3434,7 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
   const { source, provider, productId } = billing || {
     source: "dodo_subscription",
     provider: "dodo",
-    productId: plan.productId(env)
+    productId: subscription.productIds?.[0] || plan.productId(env)
   };
   const existing = await findPlanEntitlement(env, ownerEmail, subscription.subscriptionId, {
     subscriptionFirst: true,

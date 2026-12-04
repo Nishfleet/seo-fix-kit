@@ -122,6 +122,20 @@ export function dodoMonitoringProductId(env = {}) {
 /** @param {DodoEnv} [env]
  * @returns {string}
  */
+export function dodoMonitoringAnnualProductId(env = {}) {
+  return env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID || "";
+}
+
+/** @param {DodoEnv} [env]
+ * @returns {string}
+ */
+export function dodoAgencyAnnualProductId(env = {}) {
+  return env.DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID || "";
+}
+
+/** @param {DodoEnv} [env]
+ * @returns {string}
+ */
 export function dodoRepairSprintProductId(env = {}) {
   return env.DODO_SEOFIXKIT_PRODUCT_REPAIR_SPRINT_ID || "";
 }

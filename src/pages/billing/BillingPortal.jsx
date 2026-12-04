@@ -128,6 +128,13 @@ function ReferralCard({ referral }) {
         </button>
       </div>
     </section>
+
+function YearlyToggle({ checked, onChange }) {
+  return (
+    <label className="app-checkbox">
+      <input checked={checked} onChange={(event) => onChange(event.target.checked)} type="checkbox" /> Pay yearly (the
+      yearly price is shown at checkout)
+    </label>
   );
 }
 
@@ -138,6 +145,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
   const [agencyCheckoutMessage, setAgencyCheckoutMessage] = useState("");
+  const [yearly, setYearly] = useState(false);
+  const annualReady = billing?.provider?.annualReady || {};
+  const interval = (offerKey) => (yearly && annualReady[offerKey] ? "year" : "month");
   const agencyOffer = (billing?.offers || []).find((offer) => offer.key === "agency_workspace") || null;
   const agencyActive = agencyOffer?.entitlementStatus === "active";
 
@@ -162,7 +172,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
         method: "POST",
         credentials: "include",
         headers: { accept: "application/json" },
-        body: {}
+        body: { interval: interval("proof_monitoring") }
       });
       if (!response.ok && payload.checkoutAvailable !== false) {
         throw new Error(apiErrorMessage(payload, "Pro checkout is unavailable.", ["error", "message"]));
@@ -188,7 +198,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
         method: "POST",
         credentials: "include",
         headers: { accept: "application/json" },
-        body: {}
+        body: { interval: interval("agency_workspace") }
       });
       if (!response.ok)
         throw new Error(apiErrorMessage(payload, "Agency Workspace checkout is unavailable.", ["error"]));
@@ -242,6 +252,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
             {billing.manageBilling && <ManageBillingButton />}
             {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
               <div>
+                {annualReady.proof_monitoring && <YearlyToggle checked={yearly} onChange={setYearly} />}
                 <button
                   className="app-button"
                   disabled={monitoringDisabled}
@@ -265,6 +276,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
               <p className="app-card-text">{agencyOffer.description}</p>
               {!agencyActive && (
                 <div>
+                  {annualReady.agency_workspace && <YearlyToggle checked={yearly} onChange={setYearly} />}
                   <button
                     className="app-button"
                     disabled={agencyCheckoutStatus === "submitting"}
