@@ -39,7 +39,7 @@ export const BLOG_POSTS = [
   {
     slug: "soft-404-errors",
     date: "2026-12-04",
-    title: "Soft 404s: why a missing page should say it's missing",
+    title: "Soft 404s: why missing pages should say so",
     description:
       "When a page that doesn't exist returns 200 OK, search engines waste crawls on it and may drop your real pages. How to spot a soft 404 and fix it.",
     sections: [
