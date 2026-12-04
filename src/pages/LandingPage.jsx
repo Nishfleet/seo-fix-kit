@@ -92,7 +92,7 @@ const FAQ = [
   },
   {
     q: "What doesn’t SEO Fix Kit do?",
-    a: "It never changes your site or publishes content for you. It doesn’t guarantee rankings, traffic, indexing, AI citations or revenue. It shows what is broken and confirms when it is fixed."
+    a: "It changes your site only when you approve a fix, and every CMS change is previewed first and can be undone. It doesn’t publish content for you or guarantee rankings, traffic, indexing, AI citations or revenue. It shows what is broken and confirms when it is fixed."
   }
 ];
 
