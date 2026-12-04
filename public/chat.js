@@ -10,9 +10,24 @@
 
   const root = document.createElement("div");
   root.id = "sfk-chat";
-  root.innerHTML = `
-    <button class="sfk-chat-toggle" type="button" aria-expanded="false" aria-controls="sfk-chat-panel">Questions? Chat</button>
-    <section class="sfk-chat-panel" id="sfk-chat-panel" role="dialog" aria-labelledby="sfk-chat-title" hidden>
+  root.innerHTML = `<button class="sfk-chat-toggle" type="button" aria-expanded="false" aria-controls="sfk-chat-panel">Questions? Chat</button>`;
+  document.body.append(root);
+
+  const toggle = root.querySelector(".sfk-chat-toggle");
+  let panel = null;
+  let form = null;
+  let message = null;
+  let status = null;
+  let suggestions = null;
+
+  function buildPanel() {
+    panel = document.createElement("section");
+    panel.className = "sfk-chat-panel";
+    panel.id = "sfk-chat-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", "sfk-chat-title");
+    panel.hidden = true;
+    panel.innerHTML = `
       <header>
         <h2 id="sfk-chat-title">Ask us anything</h2>
         <button class="sfk-chat-close" type="button" aria-label="Close chat">\u00d7</button>
@@ -27,18 +42,19 @@
         <p class="sfk-chat-status" role="status"></p>
         <button class="sfk-chat-send" type="submit">Send</button>
         <p class="sfk-chat-note">A person reads every message and replies by email, usually within one business day.</p>
-      </form>
-    </section>`;
-  document.body.append(root);
-
-  const toggle = root.querySelector(".sfk-chat-toggle");
-  const panel = root.querySelector(".sfk-chat-panel");
-  const form = root.querySelector("form");
-  const message = form.elements.message;
-  const status = root.querySelector(".sfk-chat-status");
-  const suggestions = root.querySelector(".sfk-chat-answers");
+      </form>`;
+    root.append(panel);
+    form = panel.querySelector("form");
+    message = form.elements.message;
+    status = panel.querySelector(".sfk-chat-status");
+    suggestions = panel.querySelector(".sfk-chat-answers");
+    panel.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
+    message.addEventListener("input", showAnswers);
+    form.addEventListener("submit", submit);
+  }
 
   function setOpen(open) {
+    if (!panel) buildPanel();
     toggle.setAttribute("aria-expanded", String(open));
     panel.hidden = !open;
     if (open) {
@@ -89,14 +105,12 @@
     );
   }
 
-  toggle.addEventListener("click", () => setOpen(panel.hidden));
-  root.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
+  toggle.addEventListener("click", () => setOpen(!panel || panel.hidden));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !panel.hidden) setOpen(false);
+    if (event.key === "Escape" && panel && !panel.hidden) setOpen(false);
   });
-  message.addEventListener("input", showAnswers);
 
-  form.addEventListener("submit", async (event) => {
+  async function submit(event) {
     event.preventDefault();
     if (!message.value.trim()) {
       status.textContent = "Write your question first.";
@@ -133,5 +147,5 @@
     } finally {
       send.disabled = false;
     }
-  });
+  }
 })();
