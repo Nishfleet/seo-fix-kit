@@ -15,18 +15,49 @@ export async function copyText(value) {
   }
 }
 
+const FIRST_TOUCH_KEY = "seofixkit_first_touch";
+const UTM_KEYS = ["source", "medium", "campaign", "term", "content"];
+
+export function captureFirstTouch(location = window.location, referrer = document.referrer) {
+  try {
+    if (window.sessionStorage.getItem(FIRST_TOUCH_KEY)) return;
+    const params = new URLSearchParams(location.search);
+    const utm = Object.fromEntries(UTM_KEYS.map((key) => [key, params.get(`utm_${key}`) || ""]));
+    const ref = params.get("ref") || "";
+    let firstReferrer = "";
+    try {
+      const url = new URL(referrer);
+      if (url.host !== location.host) firstReferrer = url.origin + url.pathname;
+    } catch {
+      firstReferrer = "";
+    }
+    if (!ref && !firstReferrer && !Object.values(utm).some(Boolean)) return;
+    window.sessionStorage.setItem(
+      FIRST_TOUCH_KEY,
+      JSON.stringify({ utm, ref, firstReferrer, landingPath: `${location.pathname}${location.search}` })
+    );
+  } catch {
+    return;
+  }
+}
+
+function storedFirstTouch() {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(FIRST_TOUCH_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
 export function trackingPayload(formStartedAt) {
   const params = new URLSearchParams(window.location.search);
+  const first = storedFirstTouch();
   return {
-    landingPath: `${window.location.pathname}${window.location.search}` || "/",
+    landingPath: first?.landingPath || `${window.location.pathname}${window.location.search}` || "/",
     timeToSubmitMs: Date.now() - formStartedAt,
-    utm: {
-      source: params.get("utm_source") || "",
-      medium: params.get("utm_medium") || "",
-      campaign: params.get("utm_campaign") || "",
-      term: params.get("utm_term") || "",
-      content: params.get("utm_content") || ""
-    }
+    ref: first?.ref || params.get("ref") || "",
+    firstReferrer: first?.firstReferrer || "",
+    utm: first?.utm || Object.fromEntries(UTM_KEYS.map((key) => [key, params.get(`utm_${key}`) || ""]))
   };
 }
 

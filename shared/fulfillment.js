@@ -287,6 +287,15 @@ export function buildStatusNotificationEmail({
   };
 }
 
+function sourceLines(sources = []) {
+  return (sources || []).map((entry) => {
+    const money = Object.entries(entry.fixPackRevenueMinor || {})
+      .map(([currency, minor]) => `${currency} ${(minor / 100).toFixed(2)}`)
+      .join(", ");
+    return `${entry.source}: ${entry.signIns} sign-ins, ${entry.buyers} paid${money ? ` (Fix Packs ${money})` : ""}`;
+  });
+}
+
 function salesLines(sales) {
   if (!sales) return [];
   return [
@@ -300,6 +309,7 @@ function salesLines(sales) {
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue`;
   const sales = salesLines(snapshot.sales);
+  const sources = sourceLines(snapshot.sources);
   const text = [
     "SEO Fix Kit daily ops digest.",
     "",
@@ -313,6 +323,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     `Monitors overdue: ${snapshot.overdueSchedules ?? 0}`,
     snapshot.oldestOpenCreatedAt ? `Oldest open request: ${snapshot.oldestOpenCreatedAt}` : "",
     ...(sales.length ? ["", "Sales, last 7 days:", ...sales] : []),
+    ...(sources.length ? ["", "Where they came from, last 7 days:", ...sources] : []),
     "",
     `Admin: ${appOrigin}/beta/admin`
   ]
@@ -335,6 +346,11 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     "</ul>",
     sales.length
       ? `<p style="font-weight:600;margin:12px 0 4px">Sales, last 7 days</p><ul style="margin:0 0 4px;padding-left:20px">${sales
+          .map((line) => `<li>${escapeHtml(line)}</li>`)
+          .join("")}</ul>`
+      : "",
+    sources.length
+      ? `<p style="font-weight:600;margin:12px 0 4px">Where they came from, last 7 days</p><ul style="margin:0 0 4px;padding-left:20px">${sources
           .map((line) => `<li>${escapeHtml(line)}</li>`)
           .join("")}</ul>`
       : "",

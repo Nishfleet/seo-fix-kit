@@ -1,3 +1,4 @@
+import { salesBySource } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
@@ -306,7 +307,8 @@ async function getFunnelSummary(request, env) {
     steps: summary.steps || {},
     conversionPct: summary.conversionPct || {},
     totals: summary.totals || {},
-    order: summary.order || []
+    order: summary.order || [],
+    sources: await salesBySource(env, new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString())
   });
 }
 
@@ -689,7 +691,8 @@ async function buildOpsSnapshot(env, options = {}) {
     queuedJobs,
     failedJobs24h,
     overdueSchedules,
-    sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept }
+    sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept },
+    sources: await salesBySource(env, weekAgo)
   };
 }
 
