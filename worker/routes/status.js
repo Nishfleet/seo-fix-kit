@@ -195,7 +195,7 @@ function historyHtml(origin, history) {
       const tone = share === null ? "none" : share === 1 ? "up" : share >= 0.95 ? "warn" : "down";
       const label =
         share === null ? `${day.date}: no data` : `${day.date}: ${Math.floor(share * 1000) / 10}% of checks passed`;
-      return `<span class="status-day ${tone}" title="${esc(label)}" aria-label="${esc(label)}"></span>`;
+      return `<span class="status-day ${tone}" role="img" title="${esc(label)}" aria-label="${esc(label)}"></span>`;
     })
     .join("");
   const incidents = history.incidents.length

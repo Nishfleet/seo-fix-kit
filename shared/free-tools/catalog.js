@@ -337,7 +337,7 @@ export const FREE_TOOLS = [
     title: "Robots.txt generator with AI crawler rules",
     description:
       "Generate a robots.txt that controls search engines and AI crawlers separately: allow AI search, block AI training, or both. Common mistakes are flagged.",
-    lead: "Decide separately whether AI assistants may read your pages to answer questions and whether AI companies may use them for training.",
+    lead: "This robots.txt generator writes rules that decide separately whether AI assistants may read your pages to answer questions and whether AI companies may use them for training.",
     generate: robotsTxt,
     fields: [
       select(

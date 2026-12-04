@@ -101,7 +101,7 @@ export function hygieneFindings({ pages = [] } = {}) {
   const byH1 = new Map();
   for (const { page, h1 } of h1s) {
     const key = h1.trim().toLowerCase();
-    if (!key) continue;
+    if (!key || page.indexability?.reasons?.some((reason) => reason.code === "noindex")) continue;
     byH1.set(key, [...(byH1.get(key) || []), page]);
   }
   const sharedH1 = [...byH1.entries()].filter(([, group]) => group.length > 1);

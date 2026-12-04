@@ -1539,12 +1539,19 @@ const comparisonHtml = (origin, slug) => {
     lead: page.summary,
     body: `
       <section class="band">
-        <h2>Where ${escapeHtml(page.rival)} is stronger</h2>
-        <ul class="check-list">${listItems(page.theyWin)}</ul>
-      </section>
-      <section class="band">
-        <h2>Where SEO Fix Kit is stronger</h2>
-        <ul class="check-list">${listItems(page.weWin)}</ul>
+        <h2>Where each tool is stronger</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Strengths compared">
+          <table class="view-compare">
+            <caption>Strengths of ${escapeHtml(page.rival)} and SEO Fix Kit</caption>
+            <thead><tr><th scope="col">Strength</th><th scope="col">Stronger tool</th></tr></thead>
+            <tbody>${[
+              ...page.theyWin.map((item) => [item, page.rival]),
+              ...page.weWin.map((item) => [item, "SEO Fix Kit"])
+            ]
+              .map(([item, tool]) => `<tr><td>${escapeHtml(item)}</td><td>${escapeHtml(tool)}</td></tr>`)
+              .join("")}</tbody>
+          </table>
+        </div>
       </section>
       <section class="band">
         <h2>Which to pick</h2>
