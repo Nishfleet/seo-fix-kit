@@ -10,6 +10,7 @@ import {
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
+import { articleMeta, schemaNodes } from "./aeo-signals.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
@@ -705,6 +706,7 @@ export function createAuditEngine({
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
+    const schemaArticle = articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []));
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
@@ -745,7 +747,8 @@ export function createAuditEngine({
       imageChecks: [],
       canonicalCheck: null,
       resourceWaterfall,
-      schemaProblems
+      schemaProblems,
+      schemaArticle
     };
   }
 
@@ -4027,50 +4030,50 @@ export const ROOT_PUBLIC_PATHS = [
 
 export const ROOT_PUBLIC_LASTMODS = {
   "/": "2026-12-04T20:38:50Z",
-  "/demo": "2026-12-04T20:33:26Z",
-  "/check": "2026-12-04T20:33:26Z",
-  "/methodology": "2026-12-04T20:33:26Z",
-  "/pricing": "2026-12-04T20:33:26Z",
-  "/small-business-seo-audit": "2026-12-04T20:33:26Z",
-  "/rendered-vs-static-seo-audit": "2026-12-04T20:33:26Z",
-  "/ai-answer-readiness": "2026-12-04T20:33:26Z",
-  "/shopify-seo-audit": "2026-12-04T20:33:26Z",
-  "/wordpress-seo-audit": "2026-12-04T20:33:26Z",
-  "/webflow-seo-audit": "2026-12-04T20:33:26Z",
+  "/demo": "2026-12-04T19:47:40Z",
+  "/check": "2026-12-04T13:37:40Z",
+  "/methodology": "2026-12-04T20:10:32Z",
+  "/pricing": "2026-12-04T20:20:50Z",
+  "/small-business-seo-audit": "2026-12-04T19:47:40Z",
+  "/rendered-vs-static-seo-audit": "2026-12-04T20:16:05Z",
+  "/ai-answer-readiness": "2026-12-02T18:29:08Z",
+  "/shopify-seo-audit": "2026-12-04T19:47:40Z",
+  "/wordpress-seo-audit": "2026-12-04T20:03:59Z",
+  "/webflow-seo-audit": "2026-12-04T20:03:59Z",
   "/privacy": "2026-12-04T20:37:46Z",
-  "/proof": "2026-12-04T20:33:26Z",
-  "/support": "2026-12-04T20:33:26Z",
+  "/proof": "2026-12-04T19:47:40Z",
+  "/support": "2026-12-04T19:47:40Z",
   "/terms": "2026-12-04T20:37:46Z",
-  "/dpa": "2026-12-04T20:33:26Z",
-  "/about": "2026-12-04T20:33:26Z",
-  "/agencies": "2026-12-04T20:33:26Z",
+  "/dpa": "2026-12-04T19:47:40Z",
+  "/about": "2026-12-04T19:47:40Z",
+  "/agencies": "2026-12-04T20:20:42Z",
   "/security": "2026-12-04T20:37:46Z",
-  "/press": "2026-12-04T20:33:26Z",
+  "/press": "2026-12-04T20:20:42Z",
   "/docs": "2026-12-04T20:37:46Z",
-  "/changelog": "2026-12-04T20:33:26Z",
-  "/vs/ahrefs-webmaster-tools": "2026-12-04T20:33:26Z",
-  "/vs/semrush-site-audit": "2026-12-04T20:33:26Z",
-  "/vs/screaming-frog": "2026-12-04T20:33:26Z",
-  "/blog": "2026-12-04T20:33:26Z",
+  "/changelog": "2026-12-04T20:10:32Z",
+  "/vs/ahrefs-webmaster-tools": "2026-12-04T20:23:57Z",
+  "/vs/semrush-site-audit": "2026-12-04T20:23:57Z",
+  "/vs/screaming-frog": "2026-12-04T20:23:57Z",
+  "/blog": "2026-12-04T20:50:51Z",
   "/blog/can-ai-crawlers-read-your-site": "2026-12-04T20:33:26Z",
-  "/blog/soft-404-errors": "2026-12-04T20:33:26Z",
+  "/blog/soft-404-errors": "2026-12-04T20:50:51Z",
   "/blog/robots-txt-mistakes": "2026-12-04T20:33:26Z",
-  "/tools": "2026-12-04T20:33:26Z",
-  "/tools/meta-tags": "2026-12-04T20:33:26Z",
-  "/tools/serp-preview": "2026-12-04T20:33:26Z",
-  "/tools/open-graph": "2026-12-04T20:33:26Z",
-  "/tools/schema": "2026-12-04T20:33:26Z",
-  "/tools/robots-txt": "2026-12-04T20:33:26Z",
-  "/tools/robots-txt-tester": "2026-12-04T20:33:26Z",
-  "/tools/llms-txt": "2026-12-04T20:33:26Z",
-  "/tools/hreflang": "2026-12-04T20:33:26Z",
-  "/tools/redirects": "2026-12-04T20:33:26Z",
-  "/tools/sitemap-generator": "2026-12-04T20:33:26Z",
-  "/tools/utm-builder": "2026-12-04T20:33:26Z",
-  "/tools/word-counter": "2026-12-04T20:33:26Z",
-  "/tools/keyword-density": "2026-12-04T20:33:26Z",
-  "/tools/disavow": "2026-12-04T20:33:26Z",
-  "/tools/seo-checklist": "2026-12-04T20:33:26Z"
+  "/tools": "2026-12-04T19:47:40Z",
+  "/tools/meta-tags": "2026-12-04T20:16:05Z",
+  "/tools/serp-preview": "2026-12-02T04:55:48Z",
+  "/tools/open-graph": "2026-12-04T20:16:05Z",
+  "/tools/schema": "2026-12-04T20:16:05Z",
+  "/tools/robots-txt": "2026-12-04T20:23:34Z",
+  "/tools/robots-txt-tester": "2026-12-02T04:55:48Z",
+  "/tools/llms-txt": "2026-12-04T20:16:05Z",
+  "/tools/hreflang": "2026-12-04T20:16:05Z",
+  "/tools/redirects": "2026-12-04T20:16:05Z",
+  "/tools/sitemap-generator": "2026-12-04T20:16:05Z",
+  "/tools/utm-builder": "2026-12-04T20:16:05Z",
+  "/tools/word-counter": "2026-12-02T04:55:48Z",
+  "/tools/keyword-density": "2026-12-02T04:55:48Z",
+  "/tools/disavow": "2026-12-04T20:16:05Z",
+  "/tools/seo-checklist": "2026-12-04T19:47:40Z"
 };
 
 export const ROOT_UNDATED_PATHS = ["/status"];
