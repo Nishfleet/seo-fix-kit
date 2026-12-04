@@ -59,6 +59,7 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
   const privateAddressResolver =
     !allowPrivate && typeof options.privateAddressResolver === "function" ? options.privateAddressResolver : null;
   let currentUrl = url;
+  /** @type {Array<{ status: number, from: string, to: string }>} */
   const redirectChain = [];
 
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
