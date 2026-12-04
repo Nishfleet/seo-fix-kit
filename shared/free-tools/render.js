@@ -155,7 +155,7 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
               ${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}">Download</button>` : ""}
             </span>
           </div>
-          <pre class="code-block" data-code data-language="${esc(result.language)}">${esc(result.code)}</pre>
+          <pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
         </div>`
     : "";
   const status = errors ? `${errors} thing${errors === 1 ? "" : "s"} to fix` : "Ready to use";
