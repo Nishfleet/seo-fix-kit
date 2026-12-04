@@ -136,7 +136,6 @@ const app = new Hono();
 
 app.use("*", async (c, next) => {
   await next();
-  if (c.req.method === "HEAD") return;
   const nonced = await withScriptNonce(c.res);
   if (nonced === c.res) return;
   c.res = undefined;
