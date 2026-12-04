@@ -77,3 +77,25 @@ back in the report's `custom_extraction`. `start_audit` takes the same list.
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of
 endpoints is returned by `GET /api/developer`.
+
+## Directory listings
+
+`server.json` at the repo root is the listing for the official MCP Registry, and
+`/.well-known/mcp/server-card.json` is built from the live tool list for Smithery and
+other directories. Keep `server.json`'s `version` equal to `VERSION` in
+`shared/audit-engine.js`; a test checks this.
+
+Official MCP Registry (once, then after each version bump):
+
+```sh
+brew install mcp-publisher
+mcp-publisher login github   # sign in as a member of the Nishfleet organization
+mcp-publisher publish        # run from the repo root
+```
+
+Check it with `curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=seo-fix-kit"`.
+The registry feeds GitHub's MCP list, PulseMCP and other directories.
+
+Smithery: sign in at smithery.ai/new, enter `https://seofixkit.com/mcp`, and finish the
+publish flow. It scans the tools on its own, and reads the server card if the scan
+cannot finish. Then complete Settings, Verification on the server page.

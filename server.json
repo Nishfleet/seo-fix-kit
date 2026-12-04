@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Nishfleet/seo-fix-kit",
+  "title": "SEO Fix Kit",
+  "description": "Audit any site in a real browser for Google and AI search, then get each fix with its evidence.",
+  "version": "0.9.0",
+  "websiteUrl": "https://seofixkit.com",
+  "repository": { "url": "https://github.com/Nishfleet/seo-fix-kit", "source": "github" },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://seofixkit.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional. Bearer followed by your SEO Fix Kit API key, for full results on a paid plan. Leave empty to use page_check free.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

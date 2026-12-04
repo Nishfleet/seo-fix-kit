@@ -4,6 +4,8 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { VERSION } from "../shared/audit-engine.js";
+import serverJson from "../server.json" with { type: "json" };
 
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "owner@example.com";
@@ -301,4 +303,30 @@ test("unhandled server errors are recorded without query strings, and a spike em
   const alerts = sent.filter((message) => message.subject.includes("server errors"));
   assert.equal(alerts.length, 1);
   assert.match(alerts[0].subject, /5 server errors in the last hour\. Latest: GET \/api\/reports: boom/);
+});
+
+test("the MCP directory listing matches the live server and its tools", async () => {
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const response = await app.fetch(new Request(`${ORIGIN}/.well-known/mcp/server-card.json`), {}, ctx);
+  assert.equal(response.status, 200);
+  const card = await response.json();
+  const listed = await app.fetch(
+    new Request(`${ORIGIN}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
+    }),
+    {},
+    ctx
+  );
+  const names = [...(await listed.text()).matchAll(/"name":"([a-z_]+)","title"/g)].map((match) => match[1]);
+  assert.ok(names.includes("page_check"));
+  assert.deepEqual(
+    card.tools.map((tool) => tool.name),
+    names
+  );
+  assert.equal(card.serverInfo.version, VERSION);
+  assert.equal(serverJson.version, VERSION);
+  assert.equal(serverJson.remotes[0].url, `${ORIGIN}/mcp`);
+  assert.ok(serverJson.description.length <= 100);
 });

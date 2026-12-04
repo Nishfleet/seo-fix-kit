@@ -10,6 +10,7 @@ import {
   apiListAudits,
   apiPageCheck
 } from "./developer-api.js";
+import { json } from "../lib/http.js";
 import { runPublicCheck } from "./public-check.js";
 
 const auditId = z.string().describe("The audit_id that start_audit or list_audits returned");
@@ -147,4 +148,33 @@ function createServer(request, env, ctx) {
 
 export function mcpEndpoint(request, env, ctx) {
   return createMcpHandler(() => createServer(request, env, ctx)).fetch(request);
+}
+
+async function listedTools(request, env, ctx) {
+  const listRequest = new Request(new URL("/mcp", request.url), {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
+  });
+  const text = await (await mcpEndpoint(listRequest, env, ctx)).text();
+  const data = text
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("");
+  return JSON.parse(data || text).result.tools;
+}
+
+export async function mcpServerCard(request, env, ctx) {
+  const tools = await listedTools(request, env, ctx);
+  const response = json({
+    serverInfo: { name: "SEO Fix Kit", version: VERSION },
+    authentication: { required: false, schemes: ["bearer"] },
+    tools: tools.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
+    resources: [],
+    prompts: []
+  });
+  response.headers.set("cache-control", "public, max-age=3600");
+  response.headers.set("access-control-allow-origin", "*");
+  return response;
 }
