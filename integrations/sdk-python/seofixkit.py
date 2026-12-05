@@ -60,8 +60,8 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
-    def list_looker_audits(self, params=None):
-        """List audit history rows for Looker Studio. GET /v1/looker/audits"""
+    def list_looker_audit_rows(self, params=None):
+        """Audit history for Looker Studio. GET /v1/looker/audits"""
         params = params or {}
         return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
 
