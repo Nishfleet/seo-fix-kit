@@ -2,18 +2,40 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark light" />
     <title>SEO Fix Kit</title>
+    <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <header>
-      <img src="icons/icon-32.png" alt="" width="20" height="20" />
-      <strong>SEO Fix Kit</strong>
+    <header class="bar">
+      <img class="logo" src="icons/icon-48.png" alt="" width="24" height="24" />
+      <strong class="brand">SEO Fix Kit</strong>
+      <span id="host" class="host"></span>
     </header>
-    <p id="status">Checking this page…</p>
-    <ul id="checks"></ul>
-    <a id="audit" class="button" target="_blank" rel="noopener" hidden>Run a full audit</a>
-    <p class="small">The full audit checks the raw HTML, every page, speed, links and AI crawler access.</p>
+
+    <main id="view" class="view" data-state="loading" aria-busy="true">
+      <section class="summary" aria-labelledby="status">
+        <span class="summary-icon" aria-hidden="true"></span>
+        <div class="summary-text">
+          <p id="status" class="summary-title" role="status" aria-live="polite">Checking this page</p>
+          <p id="summary-detail" class="summary-detail"></p>
+        </div>
+      </section>
+
+      <div id="skeleton" class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+      <div id="checks" class="groups"></div>
+    </main>
+
+    <footer id="footer" class="footer" hidden>
+      <a id="audit" class="button" target="_blank" rel="noopener">
+        Run a full audit
+        <span class="button-arrow" aria-hidden="true"></span>
+      </a>
+      <p class="note">Checks raw HTML, every page, speed, links and AI crawlers.</p>
+    </footer>
+
     <script type="module" src="popup.js"></script>
   </body>
 </html>

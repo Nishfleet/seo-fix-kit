@@ -57,16 +57,23 @@ function workerAppHost(host = "", env = {}) {
   return appHosts.has(clean) || clean.endsWith(".workers.dev");
 }
 
-function claimHostFromInput(input) {
+/** @param {unknown} input
+ * @returns {{ host: string, error: string }}
+ */
+function claimHostCheck(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return { host: "", error: "Enter the domain you want to verify, like example.com." };
   try {
-    const url = new URL(normalizeUrl(String(input || "").trim()));
+    const url = new URL(normalizeUrl(raw));
     const check = publicAuditUrlStatus(url.href);
-    if (!check.ok) return "";
-    return url.hostname.toLowerCase().replace(/\.$/, "");
+    if (!check.ok) return { host: "", error: check.error || "Enter a valid public website URL." };
+    return { host: url.hostname.toLowerCase().replace(/\.$/, ""), error: "" };
   } catch {
-    return "";
+    return { host: "", error: "Enter a valid public website URL." };
   }
 }
+
+const claimHostFromInput = (input) => claimHostCheck(input).host;
 
 const normalizeEmail = (input) => parsedOrEmpty(emailSchema, String(input || ""));
 
@@ -150,6 +157,7 @@ const isDeletedAccountEmail = (value) => String(value || "").startsWith(DELETED_
 
 export {
   DELETED_ACCOUNT_PREFIX,
+  claimHostCheck,
   claimHostFromInput,
   clampScheduleInterval,
   cleanAccessMode,

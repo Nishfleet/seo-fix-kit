@@ -5769,6 +5769,32 @@ a {
   text-align: right;
 }
 
+.crawl-settings {
+  border: 1px solid rgba(251, 248, 239, 0.12);
+  border-radius: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 12px 14px;
+}
+
+.crawl-settings legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.crawl-auth-row {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.checkbox-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
 /* Design system layer. One field, panel, heading and button look across the signed-in app and report, from
    tokens.css only. Later features get it for free: a bare <label> + <input> or a "*-panel" section is on brand. */
 .app-shell
@@ -5943,4 +5969,49 @@ a {
   .severity-filter button {
     white-space: nowrap;
   }
+}
+
+.bulk-sites {
+  margin-top: 16px;
+}
+
+.bulk-sites summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.bulk-sites-form {
+  margin-top: 12px;
+}
+
+.bulk-sites-form textarea {
+  font-family: var(--font-mono, monospace);
+  width: 100%;
+}
+
+.bulk-sites-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.bulk-sites-results {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.bulk-sites-results li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bulk-sites-results small {
+  color: var(--ink-muted);
 }

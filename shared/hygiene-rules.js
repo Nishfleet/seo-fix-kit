@@ -1,3 +1,5 @@
+import { technicalFacts } from "./technical-rules.js";
+
 const LIST = 4;
 const LONG_H1 = 70;
 const LONG_ALT = 100;
@@ -123,7 +125,8 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
     uncrawlableLinks: [...new Set(uncrawlable)].slice(0, 10),
     uncrawlableCount: uncrawlable.length,
     malformedLinks: malformed.slice(0, 10).map((item) => `${item.href.trim().slice(0, 80)} (${item.reason})`),
-    malformedCount: malformed.length
+    malformedCount: malformed.length,
+    technical: technicalFacts(html, markup, base)
   };
 }
 

@@ -112,9 +112,25 @@ Add `"extraction_rules": ["Price | .price", "GA ID | /G-[A-Z0-9]+/"]` to pull yo
 fields from every page (CSS selector, optional `@attribute`, or `/regex/`); results come
 back in the report's `custom_extraction`. `start_audit` takes the same list.
 
+Add `"crawl_settings"` to control the crawl: `include` and `exclude` path patterns
+(`"/blog/*"`, or plain text matched anywhere in the path), `stripParams` (`none`, `all`,
+or `listed` with `paramNames`), `userAgent` (`seofixkit`, `googlebot-smartphone`,
+`googlebot-desktop`, `bingbot`, `chrome`), `urlList` (audit exactly these URLs; set
+`followLinks: true` to crawl their links too), and `auth` (`{"username","password"}` for
+a staging site behind HTTP basic auth, encrypted at rest and sent only to that site's
+origin). Scheduled re-audits reuse the last settings for the same site.
+
 `GET /v1/audits/{audit_id}/link-opportunities` and `PUT /v1/audits/{audit_id}/outreach`
 (`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
 link tools. See [link-engine.md](link-engine.md).
+
+Add sites with `POST /v1/projects` (`{"host":"example.com"}`) or many at once with
+`POST /v1/projects/bulk` (`{"hosts":["example.com","client.com"]}`, or `{"text":"..."}`
+with one domain or URL per line, up to 200). Each row comes back as `added`, `existing`,
+`duplicate`, `invalid` or `over_limit` with a `reason`, plus the new site's verification
+steps under `project.verification`. Sites past your plan's limit are not added; the
+`limit` field shows how many fit. The same list can be pasted or uploaded as a CSV on
+the Sites page.
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of

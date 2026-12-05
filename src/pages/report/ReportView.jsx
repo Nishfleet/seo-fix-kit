@@ -290,6 +290,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {formatCount(pagesScanned)} of {formatCount(maxPages)} pages
               {report.summary?.crawlLimitHit ? " (page limit reached)" : ""}
             </span>
+            {report.crawlSettings?.summary?.length > 0 && (
+              <span>Crawled with {report.crawlSettings.summary.join(", ")}</span>
+            )}
             {expiresAt && <span>Kept until {expiresAt}</span>}
             {report.storageNote && <span>{report.storageNote}</span>}
           </p>
