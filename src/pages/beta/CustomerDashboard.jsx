@@ -31,6 +31,9 @@ const BingWebmasterCard = lazy(() =>
 const ClientReportRecipients = lazy(() =>
   import("./ClientReportRecipients.jsx").then((module) => ({ default: module.ClientReportRecipients }))
 );
+const AnalyticsSourceCard = lazy(() =>
+  import("./AnalyticsSourceCard.jsx").then((module) => ({ default: module.AnalyticsSourceCard }))
+);
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
@@ -746,6 +749,7 @@ export function SitesPage({
       </section>
       <Suspense fallback={null}>
         <GoogleDataCard sites={sites} />
+        <AnalyticsSourceCard sites={sites} />
         <BingWebmasterCard />
         <MicrosoftAdsCard />
       </Suspense>

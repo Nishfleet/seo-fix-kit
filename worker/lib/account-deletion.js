@@ -155,6 +155,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM ignored_issues WHERE owner_email = ?`, e),
     run(`DELETE FROM content_policies WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM analytics_sources WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_pushes WHERE owner_email = ?`, e),
     run(`DELETE FROM report_feeds WHERE owner_email = ?`, e),
     shareLinks,

@@ -558,7 +558,10 @@ export function SearchPerformancePanel({ performance, site = "" }) {
   const totals = performance.totals || {};
   const pages = (performance.pages || []).slice(0, 8);
   const analytics = performance.sources?.analytics;
-  const ai = analytics ? performance.aiReferrals : null;
+  const gsc = performance.sources?.searchConsole;
+  const conversions = analytics && analytics.keyEvents !== false;
+  const sourceLabel = analytics?.label || "GA4";
+  const ai = conversions ? performance.aiReferrals : null;
   const money = (value) =>
     performance.currencyCode
       ? new Intl.NumberFormat("en-US", { style: "currency", currency: performance.currencyCode }).format(value || 0)
@@ -567,26 +570,32 @@ export function SearchPerformancePanel({ performance, site = "" }) {
   return (
     <section className="keyword-rank-panel" aria-labelledby="search-performance-title">
       <div className="section-heading">
-        <p className="beta-eyebrow">Search Console{analytics ? " and GA4" : ""}</p>
+        <p className="beta-eyebrow">
+          {[gsc && "Search Console", analytics && sourceLabel].filter(Boolean).join(" and ")}
+        </p>
         <h2 id="search-performance-title">The fixes are ordered by the traffic and conversions behind them</h2>
         <p>
           Last {performance.windowDays} days
           {performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}, from{" "}
-          {[performance.sources?.searchConsole, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a
-          fix on a page that converts comes before a fix on a page nobody visits.
+          {[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that converts
+          comes before a fix on a page nobody visits.
         </p>
+        {analytics && !conversions && <p>Traffic from {sourceLabel}: visits that arrived from a search engine.</p>}
       </div>
       <div className="keyword-rank-metrics" aria-label="Search performance summary">
-        <Metric label="Clicks" value={formatCount(totals.clicks)} />
-        <Metric
-          label="vs previous period"
-          value={change === null ? "–" : `${change >= 0 ? "+" : ""}${Math.round(change * 100)}%`}
-          tone={change === null ? undefined : change >= 0 ? "good" : "bad"}
-        />
-        <Metric label="Impressions" value={formatCount(totals.impressions)} />
-        {analytics && <Metric label="Organic sessions" value={formatCount(totals.sessions)} />}
-        {analytics && <Metric label="Key events" value={formatCount(totals.keyEvents)} />}
-        {analytics && totals.revenue > 0 && <Metric label="Revenue" value={money(totals.revenue)} />}
+        {gsc && <Metric label="Clicks" value={formatCount(totals.clicks)} />}
+        {gsc && (
+          <Metric
+            label="vs previous period"
+            value={change === null ? "–" : `${change >= 0 ? "+" : ""}${Math.round(change * 100)}%`}
+            tone={change === null ? undefined : change >= 0 ? "good" : "bad"}
+          />
+        )}
+        {gsc && <Metric label="Impressions" value={formatCount(totals.impressions)} />}
+        {conversions && <Metric label="Organic sessions" value={formatCount(totals.sessions)} />}
+        {analytics && !conversions && <Metric label="Visits from search" value={formatCount(totals.sessions)} />}
+        {conversions && <Metric label="Key events" value={formatCount(totals.keyEvents)} />}
+        {conversions && totals.revenue > 0 && <Metric label="Revenue" value={money(totals.revenue)} />}
         {ai && <Metric label="Visits from AI assistants" value={formatCount(ai.sessions)} />}
       </div>
       {performance.trafficAlert && <TrafficAlertNote alert={performance.trafficAlert} />}
@@ -612,18 +621,20 @@ export function SearchPerformancePanel({ performance, site = "" }) {
           <thead>
             <tr>
               <th scope="col">Page</th>
-              <th scope="col">Clicks</th>
-              <th scope="col">Position</th>
-              {analytics && <th scope="col">Key events</th>}
+              {gsc && <th scope="col">Clicks</th>}
+              {gsc && <th scope="col">Position</th>}
+              {analytics && !conversions && <th scope="col">Visits from search</th>}
+              {conversions && <th scope="col">Key events</th>}
             </tr>
           </thead>
           <tbody>
             {pages.map((page) => (
               <tr key={page.url}>
                 <th scope="row">{safePath(page.url)}</th>
-                <td>{formatCount(page.clicks)}</td>
-                <td>{page.position ? formatPosition(page.position) : "–"}</td>
-                {analytics && <td>{formatCount(page.keyEvents)}</td>}
+                {gsc && <td>{formatCount(page.clicks)}</td>}
+                {gsc && <td>{page.position ? formatPosition(page.position) : "–"}</td>}
+                {analytics && !conversions && <td>{formatCount(page.sessions)}</td>}
+                {conversions && <td>{formatCount(page.keyEvents)}</td>}
               </tr>
             ))}
           </tbody>
