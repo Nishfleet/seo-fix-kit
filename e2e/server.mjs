@@ -94,13 +94,19 @@ globalThis.fetch = async (input, options = {}) => {
       prefixes: url === CRAWLER_RANGE_SOURCES.googlebot ? [{ ipv4Prefix: "66.249.64.0/19" }] : []
     });
   }
-  if (url === "https://api.perplexity.ai/chat/completions") {
+  if (url === "https://api.perplexity.ai/v1/agent") {
     const content = [
       "1. widget sizes for small kitchens",
       "- widget warranty claims",
       "**how long do widgets last**"
     ].join("\n");
-    return Response.json({ choices: [{ message: { content } }], search_results: [] });
+    return Response.json({
+      status: "completed",
+      output: [
+        { type: "search_results", results: [] },
+        { type: "message", content: [{ type: "output_text", text: content }] }
+      ]
+    });
   }
   const google = fakeGoogle(url, options);
   if (google) return google;
