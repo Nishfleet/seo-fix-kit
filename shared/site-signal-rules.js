@@ -1,0 +1,440 @@
+const LIST = 4;
+const THIN_HOST_WORDS = 150;
+const MAX_DOCS_HOSTS = 2;
+const MAX_AMP_PROBES = 3;
+
+const MEDIA_EMBED =
+  /(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|vimeo\.com|wistia\.(?:com|net)|loom\.com|google\.com|spotify\.com|soundcloud\.com|twitter\.com|x\.com|instagram\.com|facebook\.com|tiktok\.com|calendly\.com|typeform\.com|stripe\.com|recaptcha\.net)$/i;
+const LAZY_SOURCE = /\sdata-(?:src|lazy-src|original|lazy|srcset|lazy-srcset)\s*=/i;
+const PLACEHOLDER_SRC =
+  /^(?:data:|about:blank$)|(?:blank|placeholder|spacer|lazy|loading|pixel|transparent)\.(?:gif|png|svg|webp)(?:$|\?)/i;
+const OVERLAY_WIDGETS = [
+  [/(?:^|\.)(?:acsbapp\.com|accessibe\.com)$/i, "accessiBe"],
+  [/(?:^|\.)userway\.org$/i, "UserWay"],
+  [/(?:^|\.)audioeye\.com$/i, "AudioEye"],
+  [/(?:^|\.)(?:equalweb\.com|nagich\.co\.il)$/i, "EqualWeb"],
+  [/(?:^|\.)maxaccess\.io$/i, "MaxAccess"],
+  [/(?:^|\.)accessibilityplugin\.net$/i, "Accessibility Plugin"],
+  [/(?:^|\.)(?:enable\.co\.il|user1st\.info)$/i, "User1st"]
+];
+const TRANSLATION_PROXIES = [
+  [/(?:^|\.)weglot\.com$/i, "Weglot"],
+  [/^translate\.google(?:apis)?\.com$/i, "Google Translate widget"],
+  [/(?:^|\.)(?:localizecdn\.com|localizejs\.com)$/i, "Localize"],
+  [/(?:^|\.)conveythis\.com$/i, "ConveyThis"],
+  [/(?:^|\.)gtranslate\.net$/i, "GTranslate"]
+];
+const DOCS_TOOL_HOST =
+  /\.(?:gitbook\.io|readme\.io|mintlify\.app|mintlify\.dev|readthedocs\.io|document360\.io|helpscoutdocs\.com|intercom\.help)$/i;
+const DOCS_SUBDOMAIN = /^(?:docs|developers?|dev|help|support|api|kb|learn)\./i;
+const DOCS_VERSION = /\/(docs|api|reference|developers?|guides?)\/v(\d+)(?:\/|$)/i;
+
+const quotedAttr = (tag, name) => {
+  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+  return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
+};
+const listed = (items) => {
+  const unique = [...new Set(items)];
+  const shown = unique.slice(0, LIST).join(", ");
+  return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
+};
+const pathOf = (url) => {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.pathname}${parsed.search}` || "/";
+  } catch {
+    return String(url || "");
+  }
+};
+const absolute = (value, base) => {
+  try {
+    return new URL(String(value || "").trim(), base).href;
+  } catch {
+    return "";
+  }
+};
+const hostOf = (value) => {
+  try {
+    return new URL(value).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+};
+const siteOf = (host = "") =>
+  host
+    .replace(/^www\./, "")
+    .split(".")
+    .slice(-2)
+    .join(".");
+const comparable = (value = "") => {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    return url.href.replace(/\/$/, "");
+  } catch {
+    return "";
+  }
+};
+const named = (hosts, table) => [
+  ...new Set(hosts.flatMap((host) => table.filter(([pattern]) => pattern.test(host)).map(([, name]) => name)))
+];
+
+function finding(severity, title, why, evidence, fix, extra = {}) {
+  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
+}
+
+export function siteSignalFacts(html = "", markup = "", base = "") {
+  const origin = (() => {
+    try {
+      return new URL(base).origin;
+    } catch {
+      return "";
+    }
+  })();
+  const ownHost = hostOf(base);
+  const head = String(html).match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
+  const amphtml = absolute(
+    quotedAttr(head.match(/<link\b(?=[^>]*\brel\s*=\s*["']?amphtml\b)[^>]*>/i)?.[0] || "", "href"),
+    base
+  );
+  const scriptHosts = [...String(html).matchAll(/<script\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)]
+    .map((match) => hostOf(absolute(match[1], base)))
+    .filter(Boolean);
+  const iframes = [...String(markup).matchAll(/<iframe\b[^>]*>/gi)]
+    .map((match) => absolute(quotedAttr(match[0], "src"), base))
+    .filter((src) => /^https?:/i.test(src) && new URL(src).origin !== origin && !MEDIA_EMBED.test(hostOf(src)));
+  const hasNoscriptImage = /<noscript\b[^>]*>[\s\S]*?<img\b[\s\S]*?<\/noscript>/i.test(html);
+  const lazy = [...String(markup).matchAll(/<img\b[^>]*>/gi)]
+    .map((match) => match[0])
+    .filter((tag) => {
+      if (!LAZY_SOURCE.test(tag)) return false;
+      const src = quotedAttr(tag, "src");
+      return src === null || !src.trim() || PLACEHOLDER_SRC.test(src.trim());
+    })
+    .map((tag) =>
+      absolute(
+        quotedAttr(tag, "data-src") || quotedAttr(tag, "data-lazy-src") || quotedAttr(tag, "data-original") || "",
+        base
+      )
+    )
+    .filter(Boolean);
+  const anchors = [...String(markup).matchAll(/<a\b[^>]*>/gi)].map((match) =>
+    absolute(quotedAttr(match[0], "href"), base)
+  );
+  const appStoreLinks = anchors.filter((href) =>
+    /^https:\/\/(?:apps|itunes)\.apple\.com\/|^https:\/\/play\.google\.com\/store\/apps/i.test(href)
+  );
+  const alternates = [...head.matchAll(/<link\b(?=[^>]*\brel\s*=\s*["']?alternate\b)[^>]*>/gi)].map(
+    (match) => quotedAttr(match[0], "href") || ""
+  );
+  const docsHosts = [
+    ...new Set(
+      anchors
+        .map(hostOf)
+        .filter(
+          (host) =>
+            host &&
+            host !== ownHost &&
+            (DOCS_TOOL_HOST.test(host) || (DOCS_SUBDOMAIN.test(host) && siteOf(host) === siteOf(ownHost)))
+        )
+    )
+  ].slice(0, 5);
+  return {
+    amphtml: amphtml && amphtml !== absolute(base, base) ? amphtml : "",
+    isAmp: /<html\b[^>]*\s(?:amp|⚡)(?=[\s=>])/i.test(html),
+    iframes: [...new Set(iframes)].slice(0, 5),
+    lazyImages: hasNoscriptImage ? [] : [...new Set(lazy)].slice(0, 5),
+    lazyImageCount: hasNoscriptImage ? 0 : lazy.length,
+    app: {
+      ios:
+        /<meta\b(?=[^>]*name\s*=\s*["']?apple-itunes-app\b)/i.test(head) ||
+        alternates.some((href) => /^ios-app:/i.test(href)) ||
+        appStoreLinks.some((href) => /apple\.com/i.test(href)),
+      android:
+        alternates.some((href) => /^android-app:/i.test(href)) ||
+        appStoreLinks.some((href) => /play\.google\.com/i.test(href))
+    },
+    overlayWidgets: named(scriptHosts, OVERLAY_WIDGETS),
+    translationProxies: named(scriptHosts, TRANSLATION_PROXIES),
+    docsHosts
+  };
+}
+
+export function hreflangHeader(value = "") {
+  return String(value || "")
+    .split(/,(?=\s*<)/)
+    .map((part) => ({
+      href: part.match(/<([^>]+)>/)?.[1] || "",
+      rel: part.match(/;\s*rel\s*=\s*"?([^";]+)"?/i)?.[1] || "",
+      hreflang: part.match(/;\s*hreflang\s*=\s*"?([^";]+)"?/i)?.[1] || ""
+    }))
+    .filter((link) => link.href && link.hreflang && /\balternate\b/i.test(link.rel))
+    .map(({ href, hreflang }) => ({ href, hreflang }));
+}
+
+function hreflangMap(tags = []) {
+  return new Map(tags.map((tag) => [String(tag.hreflang).toLowerCase(), comparable(tag.href)]));
+}
+
+export function hreflangConflicts(htmlTags = [], headerTags = []) {
+  if (!htmlTags.length || !headerTags.length) return [];
+  const html = hreflangMap(htmlTags);
+  const header = hreflangMap(headerTags);
+  const conflicts = [];
+  for (const code of new Set([...html.keys(), ...header.keys()])) {
+    if (!html.has(code)) conflicts.push(`${code} only in the HTTP header`);
+    else if (!header.has(code)) conflicts.push(`${code} only in the HTML`);
+    else if (html.get(code) !== header.get(code)) conflicts.push(`${code} points to different URLs`);
+  }
+  return conflicts;
+}
+
+export function docsVersionPages(pages = []) {
+  const versioned = pages
+    .map((page) => {
+      const url = page.finalUrl || page.url || "";
+      const match = pathOf(url).match(DOCS_VERSION);
+      return match
+        ? {
+            page,
+            url,
+            version: Number(match[2]),
+            section: `${pathOf(url).slice(0, match.index)}/${match[1].toLowerCase()}`
+          }
+        : null;
+    })
+    .filter(Boolean);
+  const latest = new Map();
+  for (const item of versioned) latest.set(item.section, Math.max(latest.get(item.section) || 0, item.version));
+  return versioned
+    .filter((item) => item.version < latest.get(item.section))
+    .filter((item) => item.page.indexability?.indexable !== false)
+    .map((item) => ({ ...item, latest: latest.get(item.section) }));
+}
+
+export function appLinkProblem(probe = {}) {
+  if (!probe || probe.status === null || probe.status === undefined) return "";
+  if (probe.status !== 200) return `returns HTTP ${probe.status}`;
+  if (probe.redirected) return "redirects, and app platforms won't follow redirects for this file";
+  try {
+    JSON.parse(probe.body || "");
+  } catch {
+    return "isn't valid JSON";
+  }
+  return "";
+}
+
+export function ampProbeTargets(pages = []) {
+  return pages
+    .filter((page) => page.static?.hygiene?.technical?.signals?.amphtml)
+    .slice(0, MAX_AMP_PROBES)
+    .map((page) => ({ page: page.finalUrl || page.url, amp: page.static.hygiene.technical.signals.amphtml }));
+}
+
+export function docsProbeHosts(pages = []) {
+  return [...new Set(pages.flatMap((page) => page.static?.hygiene?.technical?.signals?.docsHosts || []))].slice(
+    0,
+    MAX_DOCS_HOSTS
+  );
+}
+
+export function siteSignalFindings({ pages = [], probes = {} } = {}) {
+  const findings = [];
+  const html = pages.filter((page) => page.isHtml !== false && page.static && !page.rawUnavailable);
+  const signals = (page) => page.static?.hygiene?.technical?.signals || {};
+  const label = (page) => pathOf(page.finalUrl || page.url);
+  const where = (picked) => listed(picked.map(label));
+  const home = html[0];
+
+  const ampBroken = (probes.amp || []).filter(
+    (probe) => probe.status !== 200 || (probe.canonical && comparable(probe.canonical) !== comparable(probe.page))
+  );
+  if (ampBroken.length)
+    findings.push(
+      finding(
+        "warning",
+        "AMP versions are broken or point their canonical elsewhere",
+        "A rel=amphtml link tells Google an AMP copy exists. When that copy fails to load, or its canonical points somewhere other than the page that links to it, Google gets conflicting signals and may show the wrong URL. AMP is no longer needed for Top Stories, so leftovers often break quietly.",
+        `${listed(
+          ampBroken.map((probe) =>
+            probe.status !== 200
+              ? `${pathOf(probe.page)} → ${pathOf(probe.amp)} returns ${probe.status ? `HTTP ${probe.status}` : "no response"}`
+              : `${pathOf(probe.amp)} canonical points to ${pathOf(probe.canonical)}, not ${pathOf(probe.page)}`
+          )
+        )}.`,
+        "If you no longer maintain AMP, remove the rel=amphtml links and 301 redirect the AMP URLs to their normal pages. If you keep it, give each AMP page a canonical to the page that links to it.",
+        { source: "https://developers.google.com/search/docs/crawling-indexing/amp" }
+      )
+    );
+
+  const framed = html.filter(
+    (page) =>
+      (signals(page).iframes || []).length &&
+      (page.rendered?.wordCount ?? page.static?.wordCount ?? 0) < THIN_HOST_WORDS
+  );
+  if (framed.length)
+    findings.push(
+      finding(
+        "warning",
+        "Main content sits in an iframe from another site",
+        "Google indexes framed content under the frame's own URL, not your page. A listings, booking or catalogue widget in a cross-site iframe leaves your page with almost no text of its own to rank for.",
+        `${listed(framed.map((page) => `${label(page)} (${hostOf(signals(page).iframes[0])})`))}.`,
+        "Ask the provider for a version that renders on your own domain (an API, a server-side include or a subdomain/proxy option), or write real intro text, details and links on the page around the frame.",
+        {
+          effort: "1-3 hours",
+          source: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+        }
+      )
+    );
+
+  const lazy = html.filter((page) => signals(page).lazyImageCount > 0);
+  if (lazy.length)
+    findings.push(
+      finding(
+        "warning",
+        "Lazy-loaded images have no real src",
+        "These images keep their address in data-src and show a placeholder until a script swaps it in on scroll. Google doesn't scroll, so it may index the placeholder and miss the images, which also keeps them out of Google Images.",
+        `${lazy.reduce((sum, page) => sum + signals(page).lazyImageCount, 0)} images on ${where(lazy)}, e.g. ${listed(lazy.flatMap((page) => signals(page).lazyImages))}.`,
+        'Use native lazy loading: put the real URL in src and add loading="lazy". If the script must stay, add a <noscript> copy of each image, and list the images in an image sitemap.',
+        { source: "https://developers.google.com/search/docs/crawling-indexing/javascript/lazy-loading" }
+      )
+    );
+
+  const appProblems = (probes.appLinks || [])
+    .map((probe) => ({ probe, problem: appLinkProblem(probe) }))
+    .filter((item) => item.problem);
+  if (appProblems.length)
+    findings.push(
+      finding(
+        "warning",
+        "App link files don't load cleanly",
+        "Your site promotes a mobile app. Android App Links and iOS Universal Links only open the app when /.well-known/assetlinks.json and apple-app-site-association load directly as JSON with HTTP 200. Otherwise links open in the browser, and Google can't connect pages to app screens.",
+        `${listed(appProblems.map(({ probe, problem }) => `${probe.path} ${problem}`))}.`,
+        "Serve each file at its exact path with HTTP 200, no redirect, and Content-Type application/json. Generate assetlinks.json with Android Studio's App Links Assistant and the Apple file from your app's associated domains.",
+        { source: "https://developer.android.com/training/app-links/verify-android-applinks" }
+      )
+    );
+
+  const overlay = html.filter((page) => (signals(page).overlayWidgets || []).length);
+  if (overlay.length)
+    findings.push(
+      finding(
+        "warning",
+        "An accessibility overlay widget is installed",
+        "Overlay widgets don't fix the underlying code, and screen reader users often find they make pages harder to use. The US FTC fined accessiBe $1 million in 2025 for claiming its widget made sites compliant, and sites using overlays still get accessibility lawsuits. The European Accessibility Act has applied to most consumer e-commerce since June 2025.",
+        `${listed(overlay.flatMap((page) => signals(page).overlayWidgets))} on ${where(overlay)}.`,
+        "Fix the issues in the site itself (the accessibility findings in this report list them), then remove the overlay. Keep an accessibility statement with a contact route.",
+        {
+          effort: "1-3 hours",
+          source:
+            "https://www.ftc.gov/news-events/news/press-releases/2025/04/ftc-approves-final-order-requiring-accessibe-pay-1-million"
+        }
+      )
+    );
+
+  const proxied = html.filter((page) => {
+    const hasHreflang =
+      (page.static?.hreflangs || []).length ||
+      (page.rendered?.hreflangs || []).length ||
+      hreflangHeader(Object.entries(page.headers || {}).find(([key]) => key.toLowerCase() === "link")?.[1]).length;
+    return (signals(page).translationProxies || []).length && !hasHreflang;
+  });
+  if (proxied.length)
+    findings.push(
+      finding(
+        "warning",
+        "Translations exist only in JavaScript",
+        "A translation script swaps the text after the page loads, on the same URL. Search engines index one language only, so the translated versions never rank in their own countries.",
+        `${listed(proxied.flatMap((page) => signals(page).translationProxies))} on ${where(proxied)}, with no hreflang alternates.`,
+        "Turn on the tool's separate language URLs (a subdirectory like /de/ or a subdomain) so each language is served as HTML, and add hreflang tags that link the versions together.",
+        {
+          effort: "1-3 hours",
+          source: "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites"
+        }
+      )
+    );
+
+  const locale = probes.locale;
+  if (home && locale?.status >= 200 && locale.status < 300) {
+    const homeUrl = home.finalUrl || home.url;
+    const homeLang = (home.static?.lang || "").toLowerCase();
+    if (comparable(locale.finalUrl) !== comparable(homeUrl))
+      findings.push(
+        finding(
+          "warning",
+          "Visitors are redirected by browser language",
+          "Googlebot usually crawls without an Accept-Language header from US addresses. Redirecting by language means it may only ever see one version, and visitors can't reach the version they want by link.",
+          `${pathOf(homeUrl)} sent a browser asking for German to ${locale.finalUrl}, while a plain request stays on ${pathOf(homeUrl)}.`,
+          "Serve every language on its own URL without automatic redirects. Suggest the right version with a dismissible banner, and connect versions with hreflang.",
+          { source: "https://developers.google.com/search/docs/specialty/international/locale-adaptive-pages" }
+        )
+      );
+    else if ((locale.lang || "").toLowerCase() !== homeLang || (locale.title || "") !== (home.static?.title || ""))
+      findings.push(
+        finding(
+          "warning",
+          "The same URL changes language by browser setting",
+          "Serving different languages on one URL by Accept-Language (locale-adaptive pages) means Google may index only one of them, and the other versions can't rank.",
+          `${pathOf(homeUrl)} answered a German browser with ${locale.lang ? `lang="${locale.lang}"` : "a different page"}${locale.title !== (home.static?.title || "") ? ` and the title "${String(locale.title).slice(0, 60)}"` : ""}, against ${homeLang ? `lang="${homeLang}"` : "the default"} for a plain request.`,
+          "Give each language its own URL and link them with hreflang. If you keep locale-adaptive serving, send Vary: Accept-Language and test with Search Console's URL Inspection.",
+          { source: "https://developers.google.com/search/docs/specialty/international/locale-adaptive-pages" }
+        )
+      );
+  }
+
+  const conflicting = html
+    .map((page) => {
+      const header = hreflangHeader(
+        Object.entries(page.headers || {}).find(([key]) => key.toLowerCase() === "link")?.[1]
+      );
+      return { page, conflicts: hreflangConflicts(page.static?.hreflangs || [], header) };
+    })
+    .filter((item) => item.conflicts.length);
+  if (conflicting.length)
+    findings.push(
+      finding(
+        "warning",
+        "hreflang in the HTTP header disagrees with the HTML",
+        "Google reads hreflang from HTML tags, HTTP Link headers and sitemaps and combines them. When two sources disagree, it may ignore the cluster or pick the wrong alternate for a country.",
+        `${listed(conflicting.map((item) => `${label(item.page)}: ${item.conflicts.slice(0, 3).join(", ")}`))}.`,
+        "Declare hreflang in one place, usually the HTML or the sitemap, and remove the other. If you need both, generate them from the same list.",
+        { source: "https://developers.google.com/search/docs/specialty/international/localized-versions" }
+      )
+    );
+
+  const docsGaps = (probes.docs || []).filter((probe) => probe.status === 200 && (!probe.linksBack || !probe.sitemap));
+  if (docsGaps.length)
+    findings.push(
+      finding(
+        "notice",
+        "Docs site is cut off from the main site",
+        "Docs on a separate subdomain or hosted tool are a separate site to Google. Without links back and its own sitemap, they pass no value to your main site and their pages get discovered slowly.",
+        `${listed(
+          docsGaps.map(
+            (probe) =>
+              `${probe.host}: ${[!probe.linksBack ? "no link back to the main site" : "", !probe.sitemap ? "no /sitemap.xml" : ""].filter(Boolean).join(" and ")}`
+          )
+        )}.`,
+        "Link the docs header or footer back to the main site, publish a sitemap for the docs and submit it in Search Console. Where the tool allows it, serve the docs under a /docs path on the main domain.",
+        { effort: "30-90 min", source: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview" }
+      )
+    );
+
+  const oldDocs = docsVersionPages(html);
+  if (oldDocs.length)
+    findings.push(
+      finding(
+        "notice",
+        "Old docs versions compete with the latest",
+        "When /v1/ and /v3/ copies of the same docs are both indexable, searches often land on outdated instructions, and the versions split links and rankings.",
+        `${listed(oldDocs.map((item) => `${pathOf(item.url)} (latest is v${item.latest})`))}.`,
+        "Point each old version's canonical at the matching latest page, or noindex old versions and show a banner linking to the current one.",
+        {
+          effort: "30-90 min",
+          source: "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls"
+        }
+      )
+    );
+
+  return findings;
+}

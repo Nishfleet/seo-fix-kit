@@ -74,6 +74,7 @@ import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
+import { ampProbeTargets, docsProbeHosts, siteSignalFindings } from "./site-signal-rules.js";
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
@@ -467,6 +468,7 @@ export function createAuditEngine({
       ...storeMarkupFindings({ pages, googleListings: options.googleListings, now: clock.now() }),
       ...hygieneFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
+      ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -937,6 +939,13 @@ export function createAuditEngine({
     const homeOk = home && home.isHtml !== false && home.status === 200 && !home.rawUnavailable;
     const validators = homeOk ? conditionalRequestHeaders(home.headers) : null;
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
+    const ampTargets = ampProbeTargets(pages);
+    const docsHosts = docsProbeHosts(pages);
+    const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
+    const appPaths = [
+      appSignals.some((signal) => signal.android) ? "/.well-known/assetlinks.json" : "",
+      appSignals.some((signal) => signal.ios) ? "/.well-known/apple-app-site-association" : ""
+    ].filter(Boolean);
     const [
       sitemapResults,
       variantResults,
@@ -948,7 +957,11 @@ export function createAuditEngine({
       parityResults,
       wikidata,
       clickIdResults,
-      conditionalResult
+      conditionalResult,
+      ampResults,
+      docsResults,
+      appLinkResults,
+      localeResult
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -969,7 +982,13 @@ export function createAuditEngine({
       ),
       allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname),
       Promise.all(clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url) => fetchText(url))),
-      validators?.request ? fetchText(conditionalUrl, { headers: validators.request }) : null
+      validators?.request ? fetchText(conditionalUrl, { headers: validators.request }) : null,
+      Promise.all(ampTargets.map((target) => fetchText(target.amp))),
+      Promise.all(
+        docsHosts.map((host) => Promise.all([fetchText(`https://${host}/`), fetchText(`https://${host}/sitemap.xml`)]))
+      ),
+      Promise.all(appPaths.map((path) => fetchText(`${origin}${path}`))),
+      homeOk ? fetchText(conditionalUrl, { headers: { "accept-language": "de-DE,de;q=0.9" } }) : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1023,6 +1042,44 @@ export function createAuditEngine({
         vary: { desktop: desktop.headers?.vary || "", mobile: mobile.headers?.vary || "" },
         bytes: { desktop: desktop.body.length, mobile: mobile.body.length }
       }));
+    const ownSite = hostname.replace(/^www\./, "");
+    const signalProbes = {
+      amp: ampTargets.map((target, position) => ({
+        ...target,
+        status: ampResults[position].status,
+        canonical: factsFor(ampResults[position], target.amp).canonical || ""
+      })),
+      docs: docsHosts.map((host, position) => {
+        const [docsHome, docsSitemap] = docsResults[position];
+        const links = factsFor(docsHome, `https://${host}/`).links || [];
+        return {
+          host,
+          status: docsHome.status,
+          linksBack: links.some((link) => {
+            try {
+              return new URL(link.href).hostname.replace(/^www\./, "") === ownSite;
+            } catch {
+              return false;
+            }
+          }),
+          sitemap: docsSitemap.status === 200 && /<(?:urlset|sitemapindex)\b/i.test(docsSitemap.body)
+        };
+      }),
+      appLinks: appPaths.map((path, position) => ({
+        path,
+        status: appLinkResults[position].status,
+        redirected: appLinkResults[position].url !== `${origin}${path}`,
+        body: appLinkResults[position].body.slice(0, 20_000)
+      })),
+      locale: localeResult
+        ? {
+            status: localeResult.status,
+            finalUrl: localeResult.url,
+            lang: factsFor(localeResult, conditionalUrl).lang || "",
+            title: factsFor(localeResult, conditionalUrl).title || ""
+          }
+        : null
+    };
     const conditionalProbe = validators
       ? {
           url: conditionalUrl,
@@ -1047,7 +1104,8 @@ export function createAuditEngine({
       wikidata,
       slashProbe,
       parity,
-      conditionalProbe
+      conditionalProbe,
+      signalProbes
     };
   }
 
