@@ -94,10 +94,11 @@ a new `MSADS_REFRESH_TOKEN` replaces the saved one.
 
 ## Later: Google Ads Keyword Planner (optional)
 
-Exact-ish Google numbers replace the estimate when this is on. It needs a
-Google Ads manager account and a developer token with **Basic or Standard
-access** (the Test access token returns no real data); Google reviews the
-application. Then set `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CUSTOMER_ID`,
+Exact-ish Google numbers replace the estimate when this is on. Google retired
+developer tokens on 9 September 2026, so access comes from the Google Cloud
+project that owns `GOOGLE_ADS_CLIENT_ID`: enable the Google Ads API there and
+apply for **Explorer** or Basic access on its API overview page (Test access
+returns no real data). Then set `GOOGLE_ADS_CUSTOMER_ID`,
 `GOOGLE_ADS_LOGIN_CUSTOMER_ID` (the manager account, if any),
 `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`
 (scope `https://www.googleapis.com/auth/adwords`) and finally

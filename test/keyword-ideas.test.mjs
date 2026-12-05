@@ -6,7 +6,6 @@ import { keywordIdeasForAudit } from "../worker/lib/keyword-volumes.js";
 
 const GOOGLE_ADS = {
   KEYWORD_PLANNER_ENABLED: "true",
-  GOOGLE_ADS_DEVELOPER_TOKEN: "dev",
   GOOGLE_ADS_CUSTOMER_ID: "123-456-7890",
   GOOGLE_ADS_CLIENT_ID: "id",
   GOOGLE_ADS_CLIENT_SECRET: "secret",

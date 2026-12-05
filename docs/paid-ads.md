@@ -88,35 +88,21 @@ allowance (`shared/spend-budget.js`) and the daily ceiling. Needs
 
 ### Owner setup (once)
 
-1. Google Ads API developer token with **Basic access**: in a Google Ads
-   manager account, Admin, API Center. Apply for Basic access (Test access only
-   reads test accounts). This is the same token Keyword Planner uses.
-2. In the Google Cloud project that holds `GOOGLE_OAUTH_CLIENT_ID`: enable the
-   **Google Ads API**, add the scope `https://www.googleapis.com/auth/adwords`
-   under Data Access, and include it in the app's verification.
-3. `npx cf workers secrets update GOOGLE_ADS_DEVELOPER_TOKEN --worker seo-fix-kit --text <token>`
-   (skip if already set for Keyword Planner).
+Google retired Google Ads API developer tokens on 9 September 2026: access now
+belongs to the Google Cloud project behind the OAuth client, and no token is
+sent.
 
-Until the token is set the "Add Google Ads" button stays hidden and audits skip
-the account read.
+1. In the Google Cloud project that holds `GOOGLE_OAUTH_CLIENT_ID`: enable the
+   **Google Ads API**, then on its API overview page apply for **Explorer**
+   access (real accounts, about 2,880 operations a day; plenty for audits) or
+   Basic. Test access only reads test accounts.
+2. In the same project, add the scope `https://www.googleapis.com/auth/adwords`
+   under Data Access and include it in the app's verification.
+3. `npx cf workers secrets update GOOGLE_ADS_ENABLED --worker seo-fix-kit --text true`
+   once the access level is approved.
 
-### Approved changes (paid plans)
-
-The account audit proposes changes in `paidAds.account.changes`; today these
-are the mined negative keywords, each with the campaigns (by id) that wasted
-money on it. Nothing is written to Google Ads until the owner approves:
-
-- Report panel: tick changes, "Apply to Google Ads", then "Yes, apply".
-- `POST /v1/audits/{id}/ads-changes` with `{"change_ids": [...], "confirm": true}`,
-  or the MCP tool `apply_ads_changes` (marked destructive; its description tells
-  the agent to show each change and get the owner's approval first).
-
-Only ids the server itself proposed for that report are applied (at most 50 a
-call), as campaign negative keywords through `campaignCriteria:mutate` with
-`partialFailure`. Each result is stored in `ads_changes` (migration 0123);
-a change already applied to that campaign in the same account is skipped, even
-from a newer report, and a failed one can be retried. `GET .../paid-ads` lists
-what was applied in `appliedChanges`. Code: `worker/lib/ads-changes.js`.
+Until `GOOGLE_ADS_ENABLED` is `true` the "Add Google Ads" button stays hidden
+and audits skip the account read.
 
 ## Microsoft Advertising account audit (paid plans, "Connect Microsoft Advertising" on Sites)
 

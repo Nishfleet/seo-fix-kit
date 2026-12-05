@@ -551,13 +551,12 @@ app.get("/about", htmlPage(pages.aboutHtml));
 app.get("/security", htmlPage(securityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
-app.get("/status", async (c) =>
-  textResponse(
-    status.statusHtml(originOf(c), await status.serviceStatus(c.env), await status.statusHistory(c.env)),
-    "text/html; charset=utf-8",
-    { "cache-control": "no-store" }
-  )
-);
+app.get("/status", async (c) => {
+  const [current, history] = await Promise.all([status.serviceStatus(c.env), status.statusHistory(c.env)]);
+  return textResponse(status.statusHtml(originOf(c), current, history), "text/html; charset=utf-8", {
+    "cache-control": "no-store"
+  });
+});
 app.get("/status/feed.xml", async (c) =>
   textResponse(
     status.statusFeed(originOf(c), await status.statusHistory(c.env)),
