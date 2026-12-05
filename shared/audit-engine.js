@@ -19,6 +19,7 @@ import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import {
+  CRAWL_USER_AGENTS,
   EMPTY_CRAWL_SETTINGS,
   crawlScope,
   crawlSettingsSummary,
@@ -80,6 +81,7 @@ import {
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -571,6 +573,7 @@ export function createAuditEngine({
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -1108,6 +1111,7 @@ export function createAuditEngine({
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
     const pdfTargets = pdfProbeTargets(pages);
+    const cloakTargets = cloakProbeTargets(pages);
     const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
     const docsHosts = docsProbeHosts(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
@@ -1132,7 +1136,8 @@ export function createAuditEngine({
       appLinkResults,
       localeResult,
       pdfResults,
-      greenResult
+      greenResult,
+      cloakResults
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1165,7 +1170,19 @@ export function createAuditEngine({
         ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
             anyType: true
           })
-        : null
+        : null,
+      Promise.all(
+        cloakTargets.map((url) =>
+          Promise.all([
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS.chrome.value }),
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS["googlebot-smartphone"].value }),
+            fetchText(url, {
+              userAgent: CRAWL_USER_AGENTS.chrome.value,
+              headers: { referer: "https://www.google.com/" }
+            })
+          ])
+        )
+      )
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1221,6 +1238,10 @@ export function createAuditEngine({
       }));
     const ownSite = hostname.replace(/^www\./, "");
     const signalProbes = {
+      cloak: cloakTargets.map((url, position) => {
+        const [browser, googlebot, fromGoogle] = cloakResults[position];
+        return { url, browser: cloakView(browser), googlebot: cloakView(googlebot), fromGoogle: cloakView(fromGoogle) };
+      }),
       amp: ampTargets.map((target, position) => ({
         ...target,
         status: ampResults[position].status,

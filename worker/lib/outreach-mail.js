@@ -1,0 +1,535 @@
+import { registrableDomain } from "../../shared/link-graph.js";
+import {
+  DAILY_SEND_CAP,
+  base64Url,
+  cleanBody,
+  followUpPlan,
+  followUpSubject,
+  isEmail,
+  mimeMessage,
+  replyFromThread,
+  unfilledFields
+} from "../../shared/outreach-mail.js";
+import { cleanText } from "../../shared/text.js";
+import { openSecret, sealSecret, sealingConfigured } from "./google.js";
+import { saveOutreach } from "./link-opportunities.js";
+
+export const MAIL_CALLBACK_PATH = "/api/outreach/mailbox/callback";
+export const MAIL_STATE_COOKIE = "sfk_mail_state";
+const GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send";
+const GMAIL_METADATA = "https://www.googleapis.com/auth/gmail.metadata";
+export const gmailScopes = (env) => [
+  "openid",
+  "email",
+  GMAIL_SEND,
+  ...(String(env?.MAIL_GMAIL_READ || "").toLowerCase() === "true" ? [GMAIL_METADATA] : [])
+];
+export const OUTLOOK_SCOPES = ["openid", "email", "offline_access", "User.Read", "Mail.Send", "Mail.ReadWrite"];
+
+const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
+const MS_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+const MS_TOKEN = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+const GRAPH = "https://graph.microsoft.com/v1.0/me";
+const TIMEOUT_MS = 20_000;
+const FOLLOW_UPS_PER_RUN = 50;
+const REPLY_CHECKS_PER_RUN = 60;
+const DAY_MS = 86_400_000;
+
+export class MailError extends Error {
+  constructor(message, code = "") {
+    super(message);
+    this.code = code;
+  }
+}
+
+const microsoftClient = (env) => ({
+  id: String(env.MAIL_MICROSOFT_CLIENT_ID || env.MICROSOFT_ADS_CLIENT_ID || ""),
+  secret: String(env.MAIL_MICROSOFT_CLIENT_SECRET || env.MICROSOFT_ADS_CLIENT_SECRET || "")
+});
+
+export function mailProvidersOn(env) {
+  const sealing = sealingConfigured(env);
+  const microsoft = microsoftClient(env);
+  return {
+    google: Boolean(sealing && env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET),
+    microsoft: Boolean(sealing && microsoft.id && microsoft.secret)
+  };
+}
+
+const tokenContext = (ownerEmail) => `mail-refresh-token:${String(ownerEmail).toLowerCase()}`;
+export const mailStateContext = () => "mail-oauth-state";
+
+export function mailAuthorizationUrl(env, provider, { redirectUri, state, challenge, loginHint = "" }) {
+  const google = provider === "google";
+  const url = new URL(google ? GOOGLE_AUTH : MS_AUTH);
+  url.search = new URLSearchParams({
+    client_id: google ? String(env.GOOGLE_OAUTH_CLIENT_ID || "") : microsoftClient(env).id,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: (google ? gmailScopes(env) : OUTLOOK_SCOPES).join(" "),
+    state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    ...(google ? { access_type: "offline", prompt: "consent" } : { response_mode: "query", prompt: "select_account" }),
+    ...(loginHint ? { login_hint: loginHint } : {})
+  }).toString();
+  return url.toString();
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed Google and Microsoft OAuth and mail API hosts
+  return fetch(input, init);
+}
+
+async function call(fetcher, url, init = {}) {
+  let response;
+  try {
+    response = await fetcher(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch {
+    throw new MailError("The mailbox did not answer. Try again.", "network");
+  }
+  const payload = response.status === 202 || response.status === 204 ? {} : await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const code = String(payload?.error?.code || payload?.error?.status || payload?.error || "");
+    const message = cleanText(
+      payload?.error?.message || payload?.error_description || `The mailbox answered ${response.status}.`,
+      240
+    );
+    throw new MailError(message, code || String(response.status));
+  }
+  return payload;
+}
+
+async function tokenRequest(env, provider, params, fetcher) {
+  const google = provider === "google";
+  const client = google
+    ? { id: String(env.GOOGLE_OAUTH_CLIENT_ID || ""), secret: String(env.GOOGLE_OAUTH_CLIENT_SECRET || "") }
+    : microsoftClient(env);
+  return call(fetcher, google ? GOOGLE_TOKEN : MS_TOKEN, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: client.id,
+      client_secret: client.secret,
+      ...(google ? {} : { scope: OUTLOOK_SCOPES.join(" ") }),
+      ...params
+    }).toString()
+  });
+}
+
+function idTokenEmail(idToken) {
+  try {
+    const part = String(idToken || "").split(".")[1] || "";
+    const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    return cleanText(claims.email || claims.preferred_username || "", 200).toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+export async function exchangeMailCode(env, provider, { code, verifier, redirectUri }, fetcher = vendorFetch) {
+  const payload = await tokenRequest(
+    env,
+    provider,
+    { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri },
+    fetcher
+  );
+  const scope = String(payload.scope || "");
+  if (provider === "google" && !scope.split(/\s+/).includes(GMAIL_SEND)) {
+    throw new MailError("Tick “Send email on your behalf” on Google's screen to send from Gmail.", "scope");
+  }
+  return {
+    refreshToken: String(payload.refresh_token || ""),
+    email: idTokenEmail(payload.id_token),
+    canRead: provider === "microsoft" || scope.split(/\s+/).includes(GMAIL_METADATA)
+  };
+}
+
+export function loadMailConnection(env, ownerEmail) {
+  return env.WAITLIST_DB.prepare(`SELECT * FROM mail_connections WHERE owner_email = ? LIMIT 1`)
+    .bind(ownerEmail)
+    .first();
+}
+
+export async function saveMailConnection(env, ownerEmail, provider, { refreshToken, email, canRead = false }) {
+  const now = new Date().toISOString();
+  const sealed = await sealSecret(env, refreshToken, tokenContext(ownerEmail));
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO mail_connections (owner_email, provider, mail_email, can_read, refresh_token_enc, status, last_error,
+      created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', NULL, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
+      provider = excluded.provider, mail_email = excluded.mail_email, can_read = excluded.can_read,
+      refresh_token_enc = excluded.refresh_token_enc, status = 'active', last_error = NULL,
+      updated_at = excluded.updated_at`
+  )
+    .bind(ownerEmail, provider, email, canRead ? 1 : 0, sealed, now, now)
+    .run();
+}
+
+export async function deleteMailConnection(env, ownerEmail) {
+  await env.WAITLIST_DB.prepare(`DELETE FROM mail_connections WHERE owner_email = ?`).bind(ownerEmail).run();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET status = 'cancelled', error = 'Mailbox disconnected.' WHERE owner_email = ? AND
+      status = 'scheduled'`
+  )
+    .bind(ownerEmail)
+    .run();
+}
+
+async function accessToken(env, connection, fetcher) {
+  const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
+  let reason = "The saved mailbox sign-in can no longer be read. Reconnect your mailbox.";
+  if (refreshToken) {
+    try {
+      const payload = await tokenRequest(
+        env,
+        connection.provider,
+        { grant_type: "refresh_token", refresh_token: refreshToken },
+        fetcher
+      );
+      const rotated = payload.refresh_token && payload.refresh_token !== refreshToken;
+      const sealed = rotated
+        ? await sealSecret(env, payload.refresh_token, tokenContext(connection.owner_email))
+        : null;
+      await env.WAITLIST_DB.prepare(
+        `UPDATE mail_connections SET last_used_at = ?, refresh_token_enc = COALESCE(?, refresh_token_enc)
+          WHERE owner_email = ?`
+      )
+        .bind(new Date().toISOString(), sealed, connection.owner_email)
+        .run();
+      return String(payload.access_token || "");
+    } catch (error) {
+      if (!(error instanceof MailError && /invalid_grant|interaction_required/.test(error.code))) throw error;
+      reason = "Mailbox access was revoked or expired. Reconnect your mailbox.";
+    }
+  }
+  await env.WAITLIST_DB.prepare(
+    `UPDATE mail_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+  )
+    .bind(reason, new Date().toISOString(), connection.owner_email)
+    .run();
+  throw new MailError(reason, "needs_reconnect");
+}
+
+const bearer = (token, json = true) => ({
+  authorization: `Bearer ${token}`,
+  ...(json ? { "content-type": "application/json" } : {})
+});
+
+async function sendWithGmail(token, connection, message, fetcher) {
+  const raw = base64Url(mimeMessage({ from: connection.mail_email, ...message }));
+  const payload = await call(fetcher, `${GMAIL_API}/messages/send`, {
+    method: "POST",
+    headers: bearer(token),
+    body: JSON.stringify({ raw, ...(message.threadId ? { threadId: message.threadId } : {}) })
+  });
+  return { messageId: String(payload.id || ""), threadId: String(payload.threadId || message.threadId || "") };
+}
+
+async function sendWithOutlook(token, connection, message, fetcher) {
+  const draft = await call(fetcher, `${GRAPH}/messages`, {
+    method: "POST",
+    headers: bearer(token),
+    body: JSON.stringify({
+      subject: message.subject,
+      body: { contentType: "Text", content: message.body },
+      toRecipients: [{ emailAddress: { address: message.to } }]
+    })
+  });
+  await call(fetcher, `${GRAPH}/messages/${encodeURIComponent(draft.id)}/send`, {
+    method: "POST",
+    headers: bearer(token, false)
+  });
+  return { messageId: String(draft.id || ""), threadId: String(draft.conversationId || message.threadId || "") };
+}
+
+async function threadMessages(token, connection, threadId, fetcher) {
+  if (connection.provider === "google") {
+    const payload = await call(
+      fetcher,
+      `${GMAIL_API}/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=From`,
+      { headers: bearer(token, false) }
+    );
+    return (payload.messages || []).map((message) => ({
+      from: (message.payload?.headers || []).find((header) => /^from$/i.test(header.name))?.value || ""
+    }));
+  }
+  const filter = encodeURIComponent(`conversationId eq '${String(threadId).replace(/'/g, "''")}'`);
+  const payload = await call(fetcher, `${GRAPH}/messages?$filter=${filter}&$select=from&$top=25`, {
+    headers: bearer(token, false)
+  });
+  return (payload.value || []).map((message) => ({ from: message.from?.emailAddress?.address || "" }));
+}
+
+async function sentToday(env, ownerEmail, now) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(*) AS sent FROM outreach_messages WHERE owner_email = ? AND status = 'sent' AND sent_at >= ?`
+  )
+    .bind(ownerEmail, new Date(now - DAY_MS).toISOString())
+    .first();
+  return Number(row?.sent || 0);
+}
+
+async function insertMessage(env, row) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO outreach_messages (id, owner_email, site_domain, prospect_domain, to_email, subject, body, step,
+      provider, provider_message_id, thread_id, status, send_at, sent_at, error, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      crypto.randomUUID(),
+      row.ownerEmail,
+      row.site,
+      row.prospect,
+      row.to,
+      row.subject,
+      row.body,
+      row.step,
+      row.provider,
+      row.messageId || "",
+      row.threadId || "",
+      row.status,
+      row.sendAt,
+      row.sentAt || null,
+      row.error || null,
+      row.createdAt
+    )
+    .run();
+}
+
+export async function sendOutreach(env, ownerEmail, site, input, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const prospect = registrableDomain(input?.domain);
+  const to = String(input?.to || "")
+    .trim()
+    .toLowerCase();
+  const subject = cleanText(input?.subject || "", 200);
+  const body = cleanBody(input?.body);
+  if (!prospect || prospect === site) return { ok: false, status: 400, error: "Pick the site you're writing to." };
+  if (!isEmail(to)) return { ok: false, status: 400, error: "Enter the email address to write to." };
+  if (!subject || !body) return { ok: false, status: 400, error: "Write a subject and a message." };
+  const blanks = unfilledFields(`${subject}\n${body}`);
+  if (blanks.length) {
+    return { ok: false, status: 400, error: `Fill in or remove ${blanks.map((key) => `{${key}}`).join(", ")}.` };
+  }
+  const stamp = new Date(now).toISOString();
+  const followUps = followUpPlan(input?.followUps, stamp);
+  if (!followUps.ok) return { ok: false, status: 400, error: followUps.error };
+  const connection = await loadMailConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") {
+    return { ok: false, status: 409, error: "Connect Gmail or Outlook first.", code: "MAILBOX_NOT_CONNECTED" };
+  }
+  if ((await sentToday(env, ownerEmail, now)) >= DAILY_SEND_CAP) {
+    return {
+      ok: false,
+      status: 429,
+      error: `You've sent ${DAILY_SEND_CAP} outreach emails in the last 24 hours. More a day hurts how your mailbox lands in inboxes, so the rest wait until tomorrow.`
+    };
+  }
+  const earlier = await env.WAITLIST_DB.prepare(
+    `SELECT id FROM outreach_messages WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ? AND step = 0 AND
+      status = 'sent' LIMIT 1`
+  )
+    .bind(ownerEmail, site, prospect)
+    .first();
+  if (earlier) return { ok: false, status: 409, error: `You've already emailed ${prospect} from here.` };
+  let sent;
+  try {
+    const token = await accessToken(env, connection, fetcher);
+    const send = connection.provider === "google" ? sendWithGmail : sendWithOutlook;
+    sent = await send(token, connection, { to, subject, body }, fetcher);
+  } catch (error) {
+    return { ok: false, status: 502, error: cleanText(error?.message || "The email didn't send.", 240) };
+  }
+  const base = { ownerEmail, site, prospect, to, provider: connection.provider, createdAt: stamp };
+  await insertMessage(env, {
+    ...base,
+    subject,
+    body,
+    step: 0,
+    ...sent,
+    status: "sent",
+    sendAt: stamp,
+    sentAt: stamp
+  });
+  for (const row of followUps.plan) {
+    await insertMessage(env, {
+      ...base,
+      subject: followUpSubject(subject),
+      body: row.body,
+      step: row.step,
+      threadId: sent.threadId,
+      status: "scheduled",
+      sendAt: row.sendAt
+    });
+  }
+  await saveOutreach(env, ownerEmail, site, { domain: prospect, status: "contacted", note: `Emailed ${to}` }, stamp);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_prospects SET contact_email = ? WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
+  )
+    .bind(to, ownerEmail, site, prospect)
+    .run()
+    .catch(() => null);
+  return { ok: true, sent: { to, threadId: sent.threadId, followUps: followUps.plan.length } };
+}
+
+export async function outreachMessagesFor(env, ownerEmail, site) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT prospect_domain, to_email, subject, step, status, send_at, sent_at, error FROM outreach_messages
+      WHERE owner_email = ? AND site_domain = ? ORDER BY created_at DESC, step ASC LIMIT 300`
+  )
+    .bind(ownerEmail, site)
+    .all();
+  return (rows.results || []).map((row) => ({
+    domain: row.prospect_domain,
+    to: row.to_email,
+    subject: row.subject,
+    step: Number(row.step),
+    status: row.status,
+    sendAt: row.send_at,
+    sentAt: row.sent_at,
+    error: row.error || ""
+  }));
+}
+
+async function cancelFollowUps(env, ownerEmail, site, prospect, reason) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET status = 'cancelled', error = ? WHERE owner_email = ? AND site_domain = ? AND
+      prospect_domain = ? AND status = 'scheduled'`
+  )
+    .bind(reason, ownerEmail, site, prospect)
+    .run();
+}
+
+async function prospectStatus(env, ownerEmail, site, prospect) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT status FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ? LIMIT 1`
+  )
+    .bind(ownerEmail, site, prospect)
+    .first();
+  return String(row?.status || "");
+}
+
+export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  if (!env?.WAITLIST_DB || !sealingConfigured(env)) return { sent: 0, replies: 0 };
+  const stamp = new Date(now).toISOString();
+  const tokens = new Map();
+  const tokenFor = async (ownerEmail) => {
+    if (!tokens.has(ownerEmail)) {
+      const connection = await loadMailConnection(env, ownerEmail);
+      tokens.set(
+        ownerEmail,
+        connection?.status === "active"
+          ? accessToken(env, connection, fetcher).then(
+              (token) => ({ token, connection }),
+              () => null
+            )
+          : Promise.resolve(null)
+      );
+    }
+    return tokens.get(ownerEmail);
+  };
+
+  let replies = 0;
+  const open = await env.WAITLIST_DB.prepare(
+    `SELECT m.owner_email, m.site_domain, m.prospect_domain, m.thread_id FROM outreach_messages m
+      JOIN outreach_prospects p ON p.owner_email = m.owner_email AND p.site_domain = m.site_domain AND
+      p.prospect_domain = m.prospect_domain JOIN mail_connections c ON c.owner_email = m.owner_email AND
+      c.can_read = 1 AND c.status = 'active' WHERE m.step = 0 AND m.status = 'sent' AND m.thread_id != '' AND
+      p.status = 'contacted' AND m.sent_at >= ? ORDER BY m.sent_at DESC LIMIT ?`
+  )
+    .bind(new Date(now - 45 * DAY_MS).toISOString(), REPLY_CHECKS_PER_RUN)
+    .all();
+  for (const row of open.results || []) {
+    const mailbox = await tokenFor(row.owner_email);
+    if (!mailbox) continue;
+    const messages = await threadMessages(mailbox.token, mailbox.connection, row.thread_id, fetcher).catch(() => null);
+    if (!messages || !replyFromThread(messages, mailbox.connection.mail_email)) continue;
+    replies += 1;
+    await saveOutreach(
+      env,
+      row.owner_email,
+      row.site_domain,
+      { domain: row.prospect_domain, status: "replied" },
+      stamp
+    );
+    await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "They replied.");
+  }
+
+  let sent = 0;
+  const due = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM outreach_messages WHERE status = 'scheduled' AND send_at <= ? ORDER BY send_at LIMIT ?`
+  )
+    .bind(stamp, FOLLOW_UPS_PER_RUN)
+    .all();
+  for (const row of due.results || []) {
+    const status = await prospectStatus(env, row.owner_email, row.site_domain, row.prospect_domain);
+    if (status !== "contacted") {
+      await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "Prospect closed or replied.");
+      continue;
+    }
+    const mailbox = await tokenFor(row.owner_email);
+    if (!mailbox) continue;
+    if ((await sentToday(env, row.owner_email, now)) >= DAILY_SEND_CAP) continue;
+    const claimed = await env.WAITLIST_DB.prepare(
+      `UPDATE outreach_messages SET status = 'sent', sent_at = ? WHERE id = ? AND status = 'scheduled'`
+    )
+      .bind(stamp, row.id)
+      .run();
+    if (Number(claimed?.meta?.changes || 0) !== 1) continue;
+    try {
+      const send = mailbox.connection.provider === "google" ? sendWithGmail : sendWithOutlook;
+      const result = await send(
+        mailbox.token,
+        mailbox.connection,
+        { to: row.to_email, subject: row.subject, body: row.body, threadId: row.thread_id },
+        fetcher
+      );
+      await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET provider_message_id = ? WHERE id = ?`)
+        .bind(result.messageId, row.id)
+        .run();
+      sent += 1;
+    } catch (error) {
+      await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET status = 'failed', error = ? WHERE id = ?`)
+        .bind(cleanText(error?.message || "Send failed.", 240), row.id)
+        .run();
+    }
+  }
+  return { sent, replies };
+}
+
+export async function listTemplates(env, ownerEmail) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, name, subject, body FROM outreach_templates WHERE owner_email = ? ORDER BY updated_at DESC LIMIT 50`
+  )
+    .bind(ownerEmail)
+    .all();
+  return rows.results || [];
+}
+
+export async function saveTemplate(env, ownerEmail, input) {
+  const name = cleanText(input?.name || "", 80);
+  const subject = cleanText(input?.subject || "", 200);
+  const body = cleanBody(input?.body);
+  if (!name || !subject || !body) return { ok: false, error: "A template needs a name, a subject and a message." };
+  const now = new Date().toISOString();
+  const id = /^[a-f0-9-]{36}$/.test(String(input?.id || "")) ? String(input.id) : crypto.randomUUID();
+  const count = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS n FROM outreach_templates WHERE owner_email = ?`)
+    .bind(ownerEmail)
+    .first();
+  if (Number(count?.n || 0) >= 50 && id !== input?.id) return { ok: false, error: "You can keep up to 50 templates." };
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO outreach_templates (id, owner_email, name, subject, body, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, subject = excluded.subject,
+      body = excluded.body, updated_at = excluded.updated_at WHERE outreach_templates.owner_email = excluded.owner_email`
+  )
+    .bind(id, ownerEmail, name, subject, body, now, now)
+    .run();
+  return { ok: true, template: { id, name, subject, body } };
+}
+
+export async function deleteTemplate(env, ownerEmail, id) {
+  await env.WAITLIST_DB.prepare(`DELETE FROM outreach_templates WHERE id = ? AND owner_email = ?`)
+    .bind(String(id || ""), ownerEmail)
+    .run();
+}
