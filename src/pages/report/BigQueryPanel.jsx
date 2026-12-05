@@ -1,0 +1,159 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiErrorMessage, apiRequest } from "../../api.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+const QUERY_KEY = ["bigquery-export"];
+
+async function call(path, init) {
+  const { ok, payload } = await apiRequest(path, init);
+  if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again."));
+  return payload;
+}
+
+function when(value) {
+  return value ? new Date(value).toLocaleString() : "not yet";
+}
+
+function ConnectForm({ host, onSaved }) {
+  const [form, setForm] = useState({ key: "", projectId: "", datasetId: "seo_fix_kit", location: "US", scope: "site" });
+  const [state, setState] = useState({ busy: false, error: "" });
+  const set = (name) => (event) => setForm({ ...form, [name]: event.target.value });
+  async function submit(event) {
+    event.preventDefault();
+    setState({ busy: true, error: "" });
+    try {
+      await call("/api/bigquery", {
+        method: "POST",
+        body: {
+          key: form.key,
+          projectId: form.projectId,
+          datasetId: form.datasetId,
+          location: form.location,
+          host,
+          allSites: form.scope === "all"
+        }
+      });
+      setForm({ ...form, key: "" });
+      setState({ busy: false, error: "" });
+      onSaved();
+    } catch (failure) {
+      setState({ busy: false, error: failure.message });
+    }
+  }
+  return (
+    <form className="content-score-form" onSubmit={submit}>
+      <ol>
+        <li>
+          In Google Cloud, open IAM and admin, Service accounts, and create a service account. Give it the BigQuery Data
+          Editor and BigQuery Job User roles.
+        </li>
+        <li>Open the service account, Keys, Add key, Create new key, JSON. A file downloads.</li>
+        <li>Paste the whole file below, with your project ID and the dataset to write to. We create what’s missing.</li>
+      </ol>
+      <label>
+        Service account key (JSON)
+        <textarea autoComplete="off" onChange={set("key")} required rows={4} spellCheck={false} value={form.key} />
+      </label>
+      <label>
+        Project ID
+        <input
+          autoComplete="off"
+          onChange={set("projectId")}
+          placeholder="Leave empty to use the key’s project"
+          value={form.projectId}
+        />
+      </label>
+      <label>
+        Dataset ID
+        <input autoComplete="off" onChange={set("datasetId")} required value={form.datasetId} />
+      </label>
+      <label>
+        Location
+        <input autoComplete="off" onChange={set("location")} required value={form.location} />
+      </label>
+      <label>
+        What to send
+        <select onChange={set("scope")} value={form.scope}>
+          <option value="site">This site only</option>
+          <option value="all">All my sites</option>
+        </select>
+      </label>
+      <small>
+        The key is encrypted when saved and never shown again. Streaming rows needs billing switched on for the project.
+      </small>
+      <button className="app-button-secondary" disabled={state.busy} type="submit">
+        {state.busy ? "Checking…" : "Connect BigQuery"}
+      </button>
+      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+    </form>
+  );
+}
+
+export default function BigQueryPanel({ host }) {
+  const queryClient = useQueryClient();
+  const status = useQuery({ queryKey: QUERY_KEY, queryFn: () => call("/api/bigquery") });
+  const [state, setState] = useState({ busy: false, message: "", tone: "" });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+  async function exportNow() {
+    setState({ busy: true, message: "", tone: "" });
+    try {
+      const result = await call("/api/bigquery/export", { method: "POST", body: {} });
+      const more = result.more ? " More is on its way in the next few minutes." : "";
+      setState({ busy: false, tone: "good", message: `Sent ${result.rows} new rows.${more}` });
+    } catch (failure) {
+      setState({ busy: false, tone: "error", message: failure.message });
+    }
+    await refresh();
+  }
+  async function disconnect() {
+    await call("/api/bigquery", { method: "DELETE" }).catch(() => null);
+    await refresh();
+  }
+  if (!status.data) return null;
+  const { available, included, connection } = status.data;
+  return (
+    <section className="log-analysis-panel" aria-labelledby="bigquery-heading">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Your data warehouse</p>
+        <h2 id="bigquery-heading">Send audits, rankings and AI answers to BigQuery</h2>
+        <p>
+          Every day we add new audits, problems, Google positions and AI visibility answers to tables in your own Google
+          Cloud project. Query them, join them with your data, or chart them in Looker Studio.
+        </p>
+      </div>
+      {!available && <p>BigQuery export is switching on soon.</p>}
+      {available && !included && <p>BigQuery export comes with the Pro and Agency Workspace plans.</p>}
+      {available && included && connection && (
+        <div>
+          <p className="cms-edge-actions">
+            <strong>
+              {connection.projectId}.{connection.datasetId}
+            </strong>{" "}
+            <span>{connection.host ? connection.host : "All sites"}</span>
+            <button className="app-button-secondary" disabled={state.busy} onClick={exportNow} type="button">
+              {state.busy ? "Exporting…" : "Export now"}
+            </button>
+            <button className="action-link" onClick={disconnect} type="button">
+              Disconnect
+            </button>
+          </p>
+          <p>
+            Last export: {when(connection.lastExportAt)}
+            {connection.lastExportAt ? ` (${connection.lastRows} rows)` : ""}. Writes as{" "}
+            <code>{connection.serviceAccount}</code>.
+          </p>
+          <small>Tables: audits, issues, ranks and ai_visibility.</small>
+          {connection.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
+        </div>
+      )}
+      {state.message && <StatusMessage tone={state.tone}>{state.message}</StatusMessage>}
+      {available && included && (
+        <details open={!connection}>
+          <summary>{connection ? "Change the key or dataset" : "Connect BigQuery"}</summary>
+          <ConnectForm host={host} onSaved={refresh} />
+        </details>
+      )}
+    </section>
+  );
+}
