@@ -518,6 +518,12 @@ export const postReviewReply = async (reportId, reviewId, comment) =>
     { comment },
     "Google didn’t take that reply. Try again."
   );
+export const fetchLinkOutreach = async (reportId, action, query = "") =>
+  apiFetch(`/api/reports/${enc(reportId)}/link-outreach/${action}${query ? `?${query}` : ""}`, {
+    fallbackError: "That didn’t load. Try again."
+  });
+export const runLinkOutreach = async (reportId, action, body = {}) =>
+  send("POST", `/api/reports/${enc(reportId)}/link-outreach/${action}`, body, "That didn’t work. Try again.");
 export const saveOutreach = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
 export const fetchSerpInsights = async (reportId) =>

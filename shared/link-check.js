@@ -13,7 +13,7 @@ function attr(tag, name) {
   return match ? decode(match[1] ?? match[2] ?? match[3]) : null;
 }
 
-const stripTags = (html) =>
+export const htmlText = (html) =>
   decode(
     String(html)
       .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
@@ -42,7 +42,7 @@ export function anchorsIn(html) {
     const image = /<img\b[^>]*>/i.exec(match[2]);
     anchors.push({
       href: href.trim(),
-      text: stripTags(match[2]) || (image ? attr(image[0], "alt") || "" : ""),
+      text: htmlText(match[2]) || (image ? attr(image[0], "alt") || "" : ""),
       rel: attr(match[1], "rel") || ""
     });
   }
@@ -52,14 +52,17 @@ export function anchorsIn(html) {
 export function pageDirectives(html, robotsHeader = "") {
   let base = "";
   let nofollow = /\bnofollow\b|\bnone\b/i.test(robotsHeader);
+  let noindex = /\bnoindex\b|\bnone\b/i.test(robotsHeader);
   for (const match of String(html || "").matchAll(/<(base|meta)\b[^>]*>/gi)) {
     const tag = match[0];
     if (match[1].toLowerCase() === "base") base ||= attr(tag, "href") || "";
-    else if (/^(robots|seofixkitbot)$/i.test(attr(tag, "name") || "")) {
-      nofollow ||= /\bnofollow\b|\bnone\b/i.test(attr(tag, "content") || "");
+    else if (/^(robots|googlebot|seofixkitbot)$/i.test(attr(tag, "name") || "")) {
+      const content = attr(tag, "content") || "";
+      nofollow ||= /\bnofollow\b|\bnone\b/i.test(content);
+      noindex ||= /\bnoindex\b|\bnone\b/i.test(content);
     }
   }
-  return { base, nofollow };
+  return { base, nofollow, noindex };
 }
 
 export function htmlBacklinks(pageUrl, html, targets, robotsHeader = "") {
@@ -108,14 +111,38 @@ export function linkListPages(pageUrl, html, limit = 2) {
   return [...out];
 }
 
-export function verifyPage(result, domain) {
-  if (result.status === "gone") return { status: "page-gone" };
+const pathOf = (value) => {
+  try {
+    const url = new URL(value);
+    return `${registrableDomain(url.hostname)}${url.pathname.replace(/\/$/, "")}`;
+  } catch {
+    return "";
+  }
+};
+
+export function verifyPage(result, domain, source = "") {
+  if (result.status === "gone") return { status: "page-gone", reason: "page-gone" };
   if (result.status !== "ok") return { status: "unchecked" };
   const found = result.links.filter((link) => link.domain === domain);
-  if (!found.length) return { status: "removed" };
+  if (!found.length) {
+    const moved = source && result.url && pathOf(result.url) !== pathOf(source);
+    return {
+      status: "removed",
+      reason: moved ? "redirected" : result.noindex ? "noindex" : "link-removed",
+      ...(moved ? { movedTo: result.url } : {})
+    };
+  }
   const followed = found.find((link) => !link.nofollow) || found[0];
   return { status: "live", target: followed.target, anchor: followed.anchor, nofollow: followed.nofollow };
 }
+
+export const LOST_REASONS = Object.freeze({
+  "page-gone": "The linking page was deleted (404 or 410).",
+  redirected: "The linking page now redirects to another page without your link.",
+  noindex: "The linking page is still up, but noindexed, so Google drops it.",
+  "link-removed": "The page is still up, but your link was taken out.",
+  "now-nofollow": "The link is still there, but now nofollow, so it passes no ranking credit."
+});
 
 export function liveFile({ domain, crawl, checkedAt, known, previous, results }) {
   const pages = {};
@@ -128,7 +155,13 @@ export function liveFile({ domain, crawl, checkedAt, known, previous, results })
       if (before) pages[source] = before;
       continue;
     }
-    const verdict = verifyPage(result, domain);
+    const checked = verifyPage(result, domain, source);
+    const verdict =
+      checked.status === "live" && checked.nofollow && before?.status === "live" && before.nofollow === false
+        ? { ...checked, reason: "now-nofollow" }
+        : checked.status === "live" && before?.reason === "now-nofollow" && checked.nofollow
+          ? { ...checked, reason: "now-nofollow" }
+          : checked;
     counts[verdict.status] += 1;
     if (verdict.status === "unchecked" && before) pages[source] = before;
     else {

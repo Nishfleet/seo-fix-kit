@@ -397,6 +397,7 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/link-outreach/*",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
   "/api/reports/:id/ads-changes",
@@ -445,6 +446,8 @@ app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReview
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
+app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
+app.post("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
