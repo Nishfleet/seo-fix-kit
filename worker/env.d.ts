@@ -17,6 +17,7 @@ interface EnvVars {
   SEOFIXKIT_LAUNCH_DATE?: string;
   SEOFIXKIT_LAUNCH_EMAIL?: string;
   SEOFIXKIT_REFERRALS?: string;
+  SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS?: string;
 }
 
 interface EnvSecrets {

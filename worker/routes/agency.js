@@ -1,6 +1,8 @@
 import { serialize as serializeCookie } from "cookie";
 import {
   AUDIT_TEMPLATES,
+  accessChecklist,
+  intakeAuditBody,
   PROPOSAL_BILLING,
   PROPOSAL_CURRENCIES,
   SUMMARY_SCHEMA,
@@ -26,6 +28,8 @@ import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
 import { buildWhiteLabelReportHtml } from "../../shared/white-label-report.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { implementationByHost, reportInsights } from "../lib/agency-insights.js";
+import { clientEmailBrand, clientEmailSender } from "../lib/agency-sender.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
@@ -72,21 +76,21 @@ const nowIso = () => new Date().toISOString();
 const hostVariants = (host) => [host, host.startsWith("www.") ? host.slice(4) : `www.${host}`];
 const summaryLanguages = () => ({ en: "English", ...REPORT_LANGUAGES });
 
-async function agencyAccess(request, env) {
+export async function agencyAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   if (!(await hasAgencyExtras(env, access.ownerEmail, access))) return { response: paidFeatureLockedResponse() };
   return { access, owner: access.ownerEmail };
 }
 
-function hostParam(value) {
+export function hostParam(value) {
   const host = String(decodeURIComponent(value || ""))
     .trim()
     .toLowerCase();
   return HOST.test(host) && host.includes(".") ? host : "";
 }
 
-async function logWork(env, owner, host, kind, note) {
+export async function logWork(env, owner, host, kind, note) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO agency_work_log (owner_email, host, kind, note, created_at) VALUES (?, ?, ?, ?, ?)`
   )
@@ -132,7 +136,7 @@ export async function listAgencyClients(request, env) {
   if (!(await hasAgencyExtras(env, owner, access))) {
     return jsonNoStore({ ok: true, unlocked: false, clients: [], templates: AUDIT_TEMPLATES, areas: WIDGET_AREAS });
   }
-  const [reports, saved, users, prospects] = await Promise.all([
+  const [reports, saved, users, prospects, accessRows, intakeLinks, intake, implementation] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT id, target_host, score, created_at FROM audit_reports WHERE owner_email = ? AND target_host IS NOT NULL
         ORDER BY created_at DESC LIMIT 2000`
@@ -147,8 +151,31 @@ export async function listAgencyClients(request, env) {
     )
       .bind(owner)
       .all(),
-    prospectReportIds(env, owner)
+    prospectReportIds(env, owner),
+    env.WAITLIST_DB.prepare(`SELECT host, item, status, updated_at FROM agency_client_access WHERE owner_email = ?`)
+      .bind(owner)
+      .all(),
+    env.WAITLIST_DB.prepare(`SELECT id, host FROM agency_intake_links WHERE owner_email = ? AND revoked_at IS NULL`)
+      .bind(owner)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT id, host, answers_json, created_at FROM agency_intake_submissions WHERE owner_email = ? AND dismissed_at IS
+        NULL ORDER BY created_at DESC LIMIT 100`
+    )
+      .bind(owner)
+      .all(),
+    implementationByHost(env, owner).catch(() => new Map())
   ]);
+  const origin = await proposalOrigin(env, owner, new URL(request.url).origin);
+  const intakeUrl = (id) => (id ? `${origin}/intake/${id}` : "");
+  const linkByHost = new Map(intakeLinks.results.map((row) => [row.host, row.id]));
+  const submissions = intake.results.map((row) => ({
+    id: row.id,
+    host: row.host,
+    createdAt: row.created_at,
+    answers: parseJson(row.answers_json, {}),
+    auditBody: intakeAuditBody(parseJson(row.answers_json, {}))
+  }));
   const clients = new Map();
   for (const row of reports.results) {
     const client = clients.get(row.target_host) || {
@@ -161,7 +188,11 @@ export async function listAgencyClients(request, env) {
       lastAuditAt: row.created_at,
       reports: 0,
       clientReports: 0,
-      portalUsers: []
+      portalUsers: [],
+      implementation: implementation.get(row.target_host) || null,
+      access: [],
+      intakeUrl: intakeUrl(linkByHost.get(row.target_host)),
+      intake: []
     };
     client.reports += 1;
     if (!prospects.has(row.id)) client.clientReports += 1;
@@ -179,17 +210,29 @@ export async function listAgencyClients(request, env) {
     clients.get(row.host)?.portalUsers.push({ id: row.id, email: row.email, lastLoginAt: row.last_login_at || "" });
   }
   const list = [...clients.values()].filter((client) => client.clientReports > 0);
+  const listed = new Map(list.flatMap((client) => hostVariants(client.host).map((host) => [host, client])));
+  for (const client of list) {
+    client.access = accessChecklist(accessRows.results.filter((row) => row.host === client.host));
+  }
+  const newIntake = [];
+  for (const submission of submissions) {
+    const client = listed.get(submission.host);
+    if (client) client.intake.push(submission);
+    else newIntake.push(submission);
+  }
   return jsonNoStore({
     ok: true,
     unlocked: true,
     portalUrl: await portalUrlFor(env, owner, new URL(request.url).origin),
     templates: AUDIT_TEMPLATES,
     areas: WIDGET_AREAS,
+    intakeUrl: intakeUrl(linkByHost.get("")),
+    newIntake,
     clients: list.map((client) => Object.fromEntries(Object.entries(client).filter(([key]) => key !== "clientReports")))
   });
 }
 
-async function knownClientHost(env, owner, host) {
+export async function knownClientHost(env, owner, host) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT 1 AS found FROM audit_reports WHERE owner_email = ? AND target_host = ? LIMIT 1`
   )
@@ -367,13 +410,17 @@ export async function addPortalUser(request, env, params) {
     await logWork(env, gate.owner, host, "portal", `Gave ${userEmail} a portal login`);
     if (env.EMAIL) {
       const branding = await reportBrandingForOwner(env, gate.owner);
+      const sender = await clientEmailSender(env, gate.owner, branding.agencyName);
+      const agencyName = sender.brandName || branding.agencyName;
       await sendWorkerEmail(env, {
+        sender,
+        brand: clientEmailBrand(branding, sender),
         to: userEmail,
-        subject: `${branding.agencyName} shared your SEO reports`,
+        subject: `${agencyName} shared your SEO reports`,
         preheader: `Sign in to see the reports for ${host}.`,
         tag: "client-portal-invite",
-        text: `${branding.agencyName} gave you access to the SEO reports for ${host}.\n\nSign in with this email address: ${portalUrl}`,
-        html: `<p>${escapeHtml(branding.agencyName)} gave you access to the SEO reports for <strong>${escapeHtml(host)}</strong>.</p><p><a href="${escapeHtml(portalUrl)}">Open your client portal</a> and sign in with this email address.</p>`
+        text: `${agencyName} gave you access to the SEO reports for ${host}.\n\nSign in with this email address: ${portalUrl}`,
+        html: `<p>${escapeHtml(agencyName)} gave you access to the SEO reports for <strong>${escapeHtml(host)}</strong>.</p><p><a href="${escapeHtml(portalUrl)}">Open your client portal</a> and sign in with this email address.</p>`
       }).catch(() => {});
     }
   }
@@ -595,7 +642,7 @@ export async function listProposals(request, env) {
   return jsonNoStore({ ok: true, proposals: rows.results.map((row) => proposalView(row, origin)) });
 }
 
-async function proposalOrigin(env, owner, origin) {
+export async function proposalOrigin(env, owner, origin) {
   const portal = await portalUrlFor(env, owner, origin);
   return portal.endsWith("/portal") ? portal.slice(0, -"/portal".length) : origin;
 }
@@ -664,7 +711,7 @@ export async function revokeProposal(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
-function htmlResponse(html, status = 200) {
+export function htmlResponse(html, status = 200) {
   return new Response(html, {
     status,
     headers: secureHeaders({
@@ -968,9 +1015,12 @@ export async function clientPortal(request, env, _params, origin) {
         )
         .run();
       const link = `${origin}${base}/verify/${token}`;
+      const sender = await clientEmailSender(env, owner, branding.agencyName);
       await sendWorkerEmail(env, {
+        sender,
+        brand: clientEmailBrand(branding, sender),
         to: userEmail,
-        subject: `Sign in to ${branding.agencyName}`,
+        subject: `Sign in to ${sender.brandName || branding.agencyName}`,
         preheader: `Your sign-in link works for ${LOGIN_MINUTES} minutes.`,
         tag: "client-portal-login",
         text: `Sign in to your SEO reports: ${link}\n\nThe link works for ${LOGIN_MINUTES} minutes. If you didn't ask for it, ignore this email.`,
@@ -1034,6 +1084,11 @@ export async function clientPortal(request, env, _params, origin) {
   if (!userEmail || !hosts.length) return htmlResponse(portalLoginHtml({ branding, origin, action: `${base}/login` }));
   if (action === "reports" && value) return portalReport(env, { owner, hosts, reportId: value, branding, origin });
   const clients = [];
+  const implementation = await implementationByHost(
+    env,
+    owner,
+    hosts.map((item) => item.host)
+  ).catch(() => new Map());
   for (const { host, name } of hosts) {
     const [reports, proposals] = await Promise.all([
       env.WAITLIST_DB.prepare(
@@ -1057,7 +1112,8 @@ export async function clientPortal(request, env, _params, origin) {
         score: row.score,
         date: String(row.created_at).slice(0, 10)
       })),
-      proposals: proposals.results
+      proposals: proposals.results,
+      implementation: implementation.get(host) || null
     });
   }
   return htmlResponse(portalHomeHtml({ branding, origin, base, email: userEmail, clients }));
@@ -1085,7 +1141,8 @@ async function portalReport(env, { owner, hosts, reportId, branding, origin }) {
       branding,
       origin,
       share: { clientName: client?.name || "" },
-      clientSummary: await latestClientSummary(env, row.id)
+      clientSummary: await latestClientSummary(env, row.id),
+      ...(await reportInsights(env, owner, report))
     })
   );
 }
