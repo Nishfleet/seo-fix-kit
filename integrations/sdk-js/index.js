@@ -158,10 +158,6 @@ export class SeoFixKit {
     return this.request("POST", `/v1/draft-check`, { body });
   }
 
-  listLookerAudits(params = {}) {
-    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
-  }
-
   listProjects() {
     return this.request("GET", `/v1/projects`);
   }
