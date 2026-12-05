@@ -39,12 +39,13 @@ const SplitBody = z.object({
     .max(400)
 });
 
-async function context(request, env, reportId) {
+async function context(request, env, reportId, { lockedAsData = false } = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const row = await ownerReportRow(env, reportId, access);
   if (!row?.target_host) return { response: json({ error: "Report not found." }, 404) };
-  if (!(await reportFixesUnlocked(env, access, reportId))) return { response: jsonNoStore(LOCKED, 402) };
+  if (!(await reportFixesUnlocked(env, access, reportId)))
+    return { response: lockedAsData ? jsonNoStore({ ok: true, locked: true, ...LOCKED }) : jsonNoStore(LOCKED, 402) };
   return { access, reportId, host: comparableHost(row.target_host) };
 }
 
@@ -101,7 +102,7 @@ async function goals(env, ownerEmail, host) {
 }
 
 export async function getProof(request, env, params) {
-  const loaded = await context(request, env, params.id);
+  const loaded = await context(request, env, params.id, { lockedAsData: true });
   if (loaded.response) return loaded.response;
   const { ownerEmail } = loaded.access;
   const now = Date.now();

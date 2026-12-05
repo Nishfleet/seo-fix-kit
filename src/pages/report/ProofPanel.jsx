@@ -143,7 +143,7 @@ export default function ProofPanel({ reportId, forecast }) {
   const proof = useQuery({ queryKey: queryKeys.proof(reportId), queryFn: () => loadProof(reportId), retry: false });
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.proof(reportId) });
   const stop = useMutation({ mutationFn: (testId) => endSplitTest(reportId, testId), onSuccess: refresh });
-  const data = proof.data;
+  const data = proof.data?.locked ? null : proof.data;
   if (!forecast && !data) return null;
   return (
     <section className="keyword-rank-panel" aria-labelledby="proof-title">

@@ -211,7 +211,9 @@ test("proof routes: locked without the Fix Pack; paid owners save goals and star
       );
     return { db, call };
   };
-  assert.equal((await world(false).call("GET", "/proof")).status, 402);
+  const unpaid = world(false);
+  assert.equal((await (await unpaid.call("GET", "/proof")).json()).locked, true);
+  assert.equal((await unpaid.call("PUT", "/goals", { metric: "clicks", target: 5 })).status, 402);
   const paid = world(true);
   assert.equal((await paid.call("PUT", "/goals", { metric: "clicks", target: 500 })).status, 200);
   const ops = ["a", "b", "c", "d"].map((slug) => ({
