@@ -46,6 +46,16 @@ const DOCS = {
 export const estimateTokens = (text = "") => Math.ceil(String(text).length / 4);
 
 export function htmlToMarkdown(html = "", baseUrl = "") {
+  const removeAll = (value, pattern, by = "") => {
+    let out = String(value);
+    let before;
+    do {
+      before = out;
+      out = out.replace(pattern, by);
+    } while (out !== before);
+    return out;
+  };
+  const tagless = (value, by = "") => removeAll(value, /<[^<>]*>/g, by).replace(/[<>]/g, by);
   const decode = (text) =>
     text
       .replace(/&nbsp;/gi, " ")
@@ -69,20 +79,18 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
     }
   };
   const source = String(html);
-  const title = decode((source.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/<[^>]+>/g, "")).trim();
+  const title = decode(tagless(source.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "")).trim();
   let body = source.match(/<body\b[\s\S]*?(?:<\/body>|$)/i)?.[0] || source.replace(/<head\b[\s\S]*?<\/head>/i, "");
-  body = body
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|noscript|template|svg|canvas|iframe|form|button|select)\b[\s\S]*?<\/\1>/gi, "");
+  body = removeAll(
+    removeAll(body, /<!--[\s\S]*?-->/g),
+    /<(script|style|noscript|template|svg|canvas|iframe|form|button|select)\b[\s\S]*?<\/\1>/gi
+  );
   const main = body.match(/<main\b[\s\S]*?<\/main>/i)?.[0];
   if (main) body = main;
-  else body = body.replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, "");
+  else body = removeAll(body, /<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi);
   let text = body
     .replace(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, tag, inner) => {
-      const label = inner
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+      const label = tagless(inner, " ").replace(/\s+/g, " ").trim();
       return label ? `\n\n${"#".repeat(Number(tag[1]))} ${label}\n\n` : "";
     })
     .replace(/<img\b[^>]*>/gi, (tag) => {
@@ -91,27 +99,20 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
       return alt && src ? `![${alt}](${src})` : "";
     })
     .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (tag, attrs, inner) => {
-      const label = inner
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+      const label = tagless(inner, " ").replace(/\s+/g, " ").trim();
       const href = absolute(attr(`<a ${attrs}>`, "href"));
       if (!label) return "";
       return href && !href.startsWith("#") ? `[${label.replace(/[[\]]/g, "")}](${href})` : label;
     })
     .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `**${inner.trim()}**` : ""))
     .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `_${inner.trim()}_` : ""))
-    .replace(
-      /<pre\b[^>]*>([\s\S]*?)<\/pre>/gi,
-      (_, inner) => `\n\n\`\`\`\n${inner.replace(/<[^>]+>/g, "")}\n\`\`\`\n\n`
-    )
-    .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_, inner) => `\`${inner.replace(/<[^>]+>/g, "")}\``)
+    .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner) => `\n\n\`\`\`\n${tagless(inner)}\n\`\`\`\n\n`)
+    .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_, inner) => `\`${tagless(inner)}\``)
     .replace(/<li\b[^>]*>/gi, "\n- ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(td|th)>/gi, " | ")
-    .replace(/<\/?(p|div|section|article|ul|ol|table|tr|blockquote|dl|dt|dd|figure|figcaption|hr)\b[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, "");
-  text = decode(text)
+    .replace(/<\/?(p|div|section|article|ul|ol|table|tr|blockquote|dl|dt|dd|figure|figcaption|hr)\b[^>]*>/gi, "\n");
+  text = decode(tagless(text))
     .replace(/[ \t\f\v]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
