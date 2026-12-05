@@ -819,6 +819,68 @@ test("a paid report shows monthly Google searches with ranges and confidence", a
   }
 });
 
+test("a report shows each keyword's ranking trend and compares periods", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "ranks");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const day = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  const keyword = (name, position, history) => ({
+    keyword: name,
+    position,
+    url: "https://acme-widgets.example/",
+    competitors: {},
+    difficulty: 30,
+    top: [{ position: 1, domain: "rival.example", authority: 40 }],
+    history,
+    previousPosition: history.at(-2)?.[1] ?? null
+  });
+  const rankTracking = {
+    status: "ready",
+    market: "US",
+    domain: "acme-widgets.example",
+    competitors: [],
+    checkedAt: new Date().toISOString(),
+    keywords: [
+      keyword("widget pricing", 3, [
+        [day(45), 14],
+        [day(21), 8],
+        [day(0), 3]
+      ]),
+      keyword("buy widgets", 0, [
+        [day(45), 6],
+        [day(0), 0]
+      ])
+    ],
+    summary: { tracked: 2, top10: 1, top3: 1, averageDifficulty: 30 },
+    warnings: []
+  };
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, rankTracking } })).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", { name: "Where acme-widgets.example ranks on Google" });
+  await expect(panel.getByText("▲ 5", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Dropped out")).toBeVisible();
+  await expect(panel.getByRole("img", { name: /widget pricing: #14 on .*#3 on/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByText("▼ 7 vs previous")).toBeVisible();
+  await panel.getByRole("button", { name: "90 days" }).click();
+  await expect(panel.getByText("The comparison starts once there are checks from before this period.")).toBeVisible();
+  await panel.screenshot({ path: testInfo.outputPath("rank-history.png") });
+  if (isMobile) {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow, "no horizontal scroll on a phone").toBe(false);
+  }
+});
+
 test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources", async ({
   page,
   request,

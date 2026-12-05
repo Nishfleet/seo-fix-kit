@@ -1,0 +1,57 @@
+.rank-row-wrap {
+  position: relative;
+}
+
+.rank-row-wrap .keyword-rank-row {
+  height: 100%;
+}
+
+.rank-row-trend {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+
+.rank-spark polyline {
+  stroke: var(--accent-strong);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.rank-spark circle {
+  fill: var(--accent-strong);
+}
+
+.rank-period {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.rank-period-stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.rank-period-stat {
+  background: rgba(7, 13, 10, 0.38);
+  border: 1px solid rgba(251, 248, 239, 0.1);
+  border-radius: 12px;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
+.rank-period-stat span {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.rank-period-stat strong {
+  font-size: 22px;
+}
