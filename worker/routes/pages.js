@@ -7,6 +7,8 @@ import { publicPlans } from "../lib/plan-pricing.js";
 import { CHANGELOG, COMPARISONS, DOC_SECTIONS } from "../../shared/acquisition-pages.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
+import { RUM_WINDOW_DAYS, ownRumTag } from "../../shared/real-visitors.js";
+import { formatSpeedValue } from "../lib/performance.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -172,14 +174,14 @@ const serviceLd = (origin, description, offers = null) => ({
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
-const publicAssetHead = (origin) => `
+const publicAssetHead = (origin, { rum = true } = {}) => `
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${origin}/apple-touch-icon.png" sizes="180x180" />
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
     <script>document.documentElement.classList.add("js")</script>
     <script src="/site.js" defer></script>
-    <script src="/chat.js" defer></script>`;
+    <script src="/chat.js" defer></script>${rum ? `\n    ${ownRumTag()}` : ""}`;
 
 function siteHeader(origin, currentPath = "") {
   const current = (href) => (href === currentPath ? ' aria-current="page"' : "");
@@ -1260,7 +1262,30 @@ const PROOF_CASE = {
   ]
 };
 
-function proofCaseHtml(origin) {
+const SPEED_LABELS = {
+  lcp: "Largest Contentful Paint",
+  inp: "Interaction to Next Paint",
+  cls: "Cumulative Layout Shift"
+};
+
+const ownSpeedSection = (speed) =>
+  speed?.ready
+    ? `
+      <section class="receipt" aria-label="Our own page speed">
+        <h2>Our own speed, measured on real visits</h2>
+        <dl>
+${Object.entries(SPEED_LABELS)
+  .map(
+    ([metric, label]) =>
+      `          <dt>${label}</dt><dd>${formatSpeedValue(metric, speed[metric].p75)}${speed[metric].rating ? ` (${speed[metric].rating.replace("-", " ")})` : ""}</dd>`
+  )
+  .join("\n")}
+          <dt>Measured</dt><dd>75th percentile of ${speed.views} visits to seofixkit.com over the last ${RUM_WINDOW_DAYS} days, by the same speed script customers add to their sites.</dd>
+        </dl>
+      </section>`
+    : "";
+
+function proofCaseHtml(origin, speed = null) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
   return `<!doctype html>
@@ -1360,6 +1385,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
           <li>Another site will start from different numbers and end at different ones. This result applies to this site only.</li>
         </ul>
       </section>
+${ownSpeedSection(speed)}
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
@@ -1426,7 +1452,7 @@ const privacyHtml = (origin) =>
         <li>Private audits store the website URL, rendered-page audit findings, screenshots or extracted page facts when available, report owner, session reference, target host, and report expiry timestamp.</li>
         <li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfillment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>
         <li>Audit widgets and score badges: when you check a site through an audit widget on someone else's website, we store the email and site address you enter, the score and problem count, and pass them to that widget's owner, who decides how to contact you. Public score badges and score pages show only a site's score, problem count and trend, never the problems themselves. Widget leads are deleted after 12 months.</li>
-        <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set.</li>
+        <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set. We measure how fast our own pages load with the same cookieless speed script our customers use: it sends the page path, phone or desktop, the referring site and timing numbers, with no cookies or identifiers.</li>
         <li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
         <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to OpenAI, Anthropic, Google (Gemini) and Perplexity through their APIs, and stores the answers they return. We send no email addresses or Google user data to them. Their API terms say they do not train models on API traffic.</li>
         <li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, Common Crawl's public web graph for backlinks, and Wikidata to see whether your site has an entity record. On paid plans, we send your home page address to Google Web Risk to check whether Google lists the site as unsafe. Keyword volumes come from our own Google Ads and Microsoft Advertising accounts; we send them keywords only.</li>

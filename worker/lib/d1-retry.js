@@ -14,17 +14,20 @@ function isReplayable(error, readOnly) {
 /** @template T
  * @param {() => T | Promise<T>} run
  * @param {boolean} readOnly
- * @param {{ attempts: number, delayMs: number }} options
+ * @param {{ attempts: number, delayMs: number, onTime?: (ms: number) => void }} options
  * @returns {Promise<T>}
  */
-async function retrying(run, readOnly, { attempts, delayMs }) {
+async function retrying(run, readOnly, { attempts, delayMs, onTime }) {
   for (let attempt = 1; ; attempt += 1) {
+    const started = performance.now();
     try {
       return await run();
     } catch (error) {
       if (attempt >= attempts || !isReplayable(error, readOnly)) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delayMs * 2 ** (attempt - 1) * (0.5 + Math.random())));
+    } finally {
+      onTime?.(performance.now() - started);
     }
+    await new Promise((resolve) => setTimeout(resolve, delayMs * 2 ** (attempt - 1) * (0.5 + Math.random())));
   }
 }
 
@@ -40,7 +43,7 @@ async function retrying(run, readOnly, { attempts, delayMs }) {
 
 /** @param {D1PreparedStatement} inner
  * @param {string} sql
- * @param {{ attempts: number, delayMs: number }} options
+ * @param {{ attempts: number, delayMs: number, onTime?: (ms: number) => void }} options
  * @returns {D1RetryStatement}
  */
 function wrapStatement(inner, sql, options) {
@@ -57,11 +60,11 @@ function wrapStatement(inner, sql, options) {
 }
 
 /** @param {D1Database} db
- * @param {{ attempts?: number, delayMs?: number }} [options]
+ * @param {{ attempts?: number, delayMs?: number, onTime?: (ms: number) => void }} [options]
  * @returns {{ prepare: (sql: string) => D1RetryStatement, batch: (statements: D1RetryStatement[]) => Promise<D1Result<unknown>[]> }}
  */
-function withD1Retry(db, { attempts = 3, delayMs = 250 } = {}) {
-  const options = { attempts, delayMs };
+function withD1Retry(db, { attempts = 3, delayMs = 250, onTime } = {}) {
+  const options = { attempts, delayMs, onTime };
   return {
     prepare: (sql) => wrapStatement(db.prepare(sql), sql, options),
     batch: (statements) =>
