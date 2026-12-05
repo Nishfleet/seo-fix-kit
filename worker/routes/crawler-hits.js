@@ -1,0 +1,128 @@
+import { analyzeBingAiPerformance, MAX_BING_EXPORT_BYTES } from "../../shared/bing-ai-performance.js";
+import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../../shared/crawler-beacon.js";
+import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { ownerReportRow } from "../lib/report-data.js";
+import { randomToken, sha256Hex } from "../lib/security.js";
+import { parseJson } from "../lib/text.js";
+
+const MAX_BEACON_BYTES = 64_000;
+const MAX_ROWS_PER_SITE_DAY = 20_000;
+const TOKEN_PREFIX = "sfk_beacon_";
+
+const reportIdFrom = (request, suffix) => {
+  const match = new URL(request.url).pathname.match(new RegExp(`^/api/reports/([^/]+)/${suffix}$`));
+  return match ? decodeURIComponent(match[1]) : "";
+};
+
+async function ownedReport(request, env, suffix) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return { error: betaAccessResponse(access) };
+  const row = await ownerReportRow(env, reportIdFrom(request, suffix), access);
+  if (!row?.target_host) return { error: json({ error: "Report not found." }, 404) };
+  return { access, row, ownerEmail: row.owner_email || access.ownerEmail, host: row.target_host.toLowerCase() };
+}
+
+async function createCrawlerBeacon(request, env) {
+  const owned = await ownedReport(request, env, "crawler-beacon");
+  if (owned.error) return owned.error;
+  const token = `${TOKEN_PREFIX}${randomToken()}`;
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO crawler_beacons (owner_email, target_host, token_hash, created_at) VALUES (?, ?, ?, ?) ON
+      CONFLICT(owner_email, target_host) DO UPDATE SET token_hash = excluded.token_hash, created_at =
+      excluded.created_at`
+  )
+    .bind(owned.ownerEmail, owned.host, await sha256Hex(token), new Date().toISOString())
+    .run();
+  const ingestUrl = `${new URL(request.url).origin}/api/crawler-hits`;
+  return jsonNoStore({ ok: true, token, ingestUrl, snippets: beaconSnippets({ ingestUrl, token }) });
+}
+
+async function getCrawlerHits(request, env) {
+  const owned = await ownedReport(request, env, "crawler-hits");
+  if (owned.error) return owned.error;
+  const beacon = await env.WAITLIST_DB.prepare(
+    `SELECT created_at, last_seen_at FROM crawler_beacons WHERE owner_email = ? AND target_host = ? LIMIT 1`
+  )
+    .bind(owned.ownerEmail, owned.host)
+    .first();
+  if (!beacon) return jsonNoStore({ ok: true, connected: false });
+  const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
+      ORDER BY hits DESC LIMIT 5000`
+  )
+    .bind(owned.ownerEmail, owned.host, since)
+    .all();
+  const report = parseJson(owned.row.report_json, {});
+  return jsonNoStore({
+    ok: true,
+    connected: true,
+    connectedAt: beacon.created_at,
+    lastSeenAt: beacon.last_seen_at || "",
+    summary: summarizeCrawlerHits(rows.results || [], { pages: report.pages || [] })
+  });
+}
+
+async function ingestCrawlerHits(request, env) {
+  const auth = request.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token.startsWith(TOKEN_PREFIX)) return json({ error: "Send the beacon token as a Bearer token." }, 401);
+  if (Number(request.headers.get("content-length") || 0) > MAX_BEACON_BYTES)
+    return json({ error: "Send at most 100 hits per request." }, 413);
+  const text = await request.text();
+  if (text.length > MAX_BEACON_BYTES) return json({ error: "Send at most 100 hits per request." }, 413);
+  const beacon = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, target_host FROM crawler_beacons WHERE token_hash = ? LIMIT 1`
+  )
+    .bind(await sha256Hex(token))
+    .first();
+  if (!beacon) return json({ error: "Unknown beacon token. Copy a fresh snippet from your report." }, 401);
+  const rows = cleanBeaconHits(parseJson(text, {}));
+  const now = new Date().toISOString();
+  if (rows.length) {
+    const today = now.slice(0, 10);
+    const used = await env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS count FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day = ?`
+    )
+      .bind(beacon.owner_email, beacon.target_host, today)
+      .first();
+    if (Number(used?.count || 0) < MAX_ROWS_PER_SITE_DAY) {
+      for (const row of rows)
+        await env.WAITLIST_DB.prepare(
+          `INSERT INTO crawler_hits (owner_email, target_host, day, crawler, path, status, hits) VALUES (?, ?, ?, ?, ?,
+            ?, 1) ON CONFLICT(owner_email, target_host, day, crawler, path, status) DO UPDATE SET hits = hits + 1`
+        )
+          .bind(beacon.owner_email, beacon.target_host, row.day, row.crawler, row.path, row.status)
+          .run();
+    }
+  }
+  await env.WAITLIST_DB.prepare(`UPDATE crawler_beacons SET last_seen_at = ? WHERE token_hash = ?`)
+    .bind(now, await sha256Hex(token))
+    .run();
+  return json({ ok: true, accepted: rows.length });
+}
+
+async function analyzeBingAiExport(request, env) {
+  const owned = await ownedReport(request, env, "bing-ai-performance");
+  if (owned.error) return owned.error;
+  if (Number(request.headers.get("content-length") || 0) > MAX_BING_EXPORT_BYTES)
+    return jsonNoStore({ error: "That export is over 5 MB. Export a shorter date range." }, 413);
+  const text = await request.text();
+  if (text.length > MAX_BING_EXPORT_BYTES)
+    return jsonNoStore({ error: "That export is over 5 MB. Export a shorter date range." }, 413);
+  const analysis = analyzeBingAiPerformance(text, { host: owned.host });
+  if (analysis.status !== "ready")
+    return jsonNoStore(
+      {
+        error:
+          analysis.status === "unrecognized"
+            ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export the grounding queries or pages as CSV."
+            : "That export has no citations in it."
+      },
+      422
+    );
+  return jsonNoStore({ ok: true, analysis });
+}
+
+export { analyzeBingAiExport, createCrawlerBeacon, getCrawlerHits, ingestCrawlerHits };

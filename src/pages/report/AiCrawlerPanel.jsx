@@ -1,0 +1,213 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiErrorMessage, apiRequest } from "../../api.js";
+import { CodeBlock } from "../../components/CodeBlock.jsx";
+import { Metric } from "../../components/Metric.jsx";
+import { formatCount } from "../../lib/format.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+const PLATFORMS = [
+  ["cloudflare", "Cloudflare"],
+  ["nextjs", "Vercel / Next.js"],
+  ["netlify", "Netlify"],
+  ["wordpress", "WordPress"]
+];
+
+const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}`;
+
+async function readJson(path, init) {
+  const { ok, payload } = await apiRequest(path, init);
+  if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again."));
+  return payload;
+}
+
+function BingAiUpload({ reportId }) {
+  const [state, setState] = useState({ status: "idle", analysis: null, error: "" });
+  async function onFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setState({ status: "loading", analysis: null, error: "" });
+    try {
+      const response = await fetch(`${base(reportId)}/bing-ai-performance`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "text/csv" },
+        body: await file.text()
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That file couldn’t be read."));
+      setState({ status: "ready", analysis: payload.analysis, error: "" });
+    } catch (error) {
+      setState({ status: "error", analysis: null, error: error.message });
+    }
+    event.target.value = "";
+  }
+  const { analysis } = state;
+  return (
+    <div className="ai-crawler-bing">
+      <h3>Bing AI citations</h3>
+      <p>
+        Bing Webmaster Tools shows how often Copilot and Bing’s AI answers cite your pages, but has no API for it yet.
+        Open AI Performance there, export the grounding queries or pages as CSV, and drop the file here. It isn’t
+        stored.
+      </p>
+      <input
+        accept=".csv,.tsv,.txt,text/csv"
+        className="visually-hidden"
+        disabled={state.status === "loading"}
+        id="bing-ai-file"
+        onChange={onFile}
+        type="file"
+      />
+      <label className="app-button-secondary" htmlFor="bing-ai-file">
+        {state.status === "loading" ? "Reading…" : "Upload a Bing AI Performance export"}
+      </label>
+      {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {analysis && (
+        <div aria-live="polite">
+          <div className="performance-grid">
+            <Metric label="AI citations" value={formatCount(analysis.totalCitations)} />
+            {analysis.queryCount > 0 && <Metric label="Grounding queries" value={formatCount(analysis.queryCount)} />}
+            {analysis.pageCount > 0 && <Metric label="Pages cited" value={formatCount(analysis.pageCount)} />}
+          </div>
+          {[
+            ["Top grounding queries", analysis.queries],
+            ["Most cited pages", analysis.pages],
+            ["Intents", analysis.intents],
+            ["Topics", analysis.topics]
+          ]
+            .filter(([, rows]) => rows?.length)
+            .map(([title, rows]) => (
+              <details key={title}>
+                <summary>{title}</summary>
+                <ul>
+                  {rows.slice(0, 15).map((row) => (
+                    <li key={row.key}>
+                      {row.key} <small>{formatCount(row.citations)}</small>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AiCrawlerPanel({ reportId }) {
+  const queryClient = useQueryClient();
+  const key = ["crawler-hits", reportId];
+  const hits = useQuery({ queryKey: key, queryFn: () => readJson(`${base(reportId)}/crawler-hits`) });
+  const [setup, setSetup] = useState(null);
+  const [platform, setPlatform] = useState("cloudflare");
+  const [error, setError] = useState("");
+  async function connect() {
+    setError("");
+    try {
+      setSetup(await readJson(`${base(reportId)}/crawler-beacon`, { method: "POST", body: {} }));
+      await queryClient.invalidateQueries({ queryKey: key });
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+  const summary = hits.data?.summary;
+  return (
+    <section className="log-analysis-panel" aria-labelledby="ai-crawlers-heading">
+      <div className="section-heading">
+        <p className="beta-eyebrow">AI crawlers</p>
+        <h2 id="ai-crawlers-heading">See every visit from ChatGPT, Claude, Perplexity and Google, as it happens</h2>
+        <p>
+          Add a few lines at your edge or in WordPress and each crawler visit is counted here, with the page and the
+          status it got. AI crawlers don’t run JavaScript, so analytics tags never see them.
+        </p>
+      </div>
+      {hits.data?.connected && summary?.status === "ready" && (
+        <div aria-live="polite">
+          <div className="performance-grid">
+            <Metric label={`AI crawler visits, ${summary.windowDays} days`} value={formatCount(summary.totals.ai)} />
+            <Metric label="Search crawler visits" value={formatCount(summary.totals.search)} />
+            <Metric label="Pages AI never fetched" value={formatCount(summary.neverCrawledByAiCount)} />
+            <Metric
+              label="AI visits that hit an error"
+              value={formatCount(summary.aiErrors.reduce((s, e) => s + e.hits, 0))}
+            />
+          </div>
+          <div className="search-performance-scroll">
+            <table className="search-performance-table">
+              <thead>
+                <tr>
+                  <th scope="col">Crawler</th>
+                  <th scope="col">Visits</th>
+                  <th scope="col">Pages</th>
+                  <th scope="col">Last seen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.crawlers.map((crawler) => (
+                  <tr key={crawler.crawler}>
+                    <th scope="row">
+                      {crawler.crawler}
+                      {crawler.answers ? " (answers)" : crawler.ai ? " (training)" : ""}
+                    </th>
+                    <td>{formatCount(crawler.hits)}</td>
+                    <td>{formatCount(crawler.pages)}</td>
+                    <td>{crawler.lastDay}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {summary.aiErrors.length > 0 && (
+            <details open>
+              <summary>AI crawlers got errors on these pages</summary>
+              <ul>
+                {summary.aiErrors.map((item) => (
+                  <li key={`${item.crawler}-${item.status}-${item.path}`}>
+                    {item.path} <small>{`${item.crawler} got HTTP ${item.status} ${item.hits}×`}</small>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {summary.neverCrawledByAi.length > 0 && (
+            <details>
+              <summary>Audited pages no AI crawler fetched in {summary.windowDays} days</summary>
+              <ul>
+                {summary.neverCrawledByAi.map((path) => (
+                  <li key={path}>{path}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+      {hits.data?.connected && summary?.status !== "ready" && !setup && (
+        <p className="quiet-note">
+          Connected{hits.data.lastSeenAt ? `, last visit ${hits.data.lastSeenAt.slice(0, 10)}` : ""}. Waiting for the
+          first crawler visit.
+        </p>
+      )}
+      {!setup && (
+        <button className="app-button-secondary" onClick={connect} type="button">
+          {hits.data?.connected ? "Get a new snippet (old one stops working)" : "Get my tracking snippet"}
+        </button>
+      )}
+      {setup && (
+        <div className="ai-crawler-setup">
+          <div className="severity-filter" role="group" aria-label="Where your site runs">
+            {PLATFORMS.map(([id, label]) => (
+              <button aria-pressed={platform === id} key={id} onClick={() => setPlatform(id)} type="button">
+                {label}
+              </button>
+            ))}
+          </div>
+          <CodeBlock code={setup.snippets[platform]} />
+          <small>The snippet carries a key for this site only. Keep it out of public repositories.</small>
+        </div>
+      )}
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
+      <BingAiUpload reportId={reportId} />
+    </section>
+  );
+}

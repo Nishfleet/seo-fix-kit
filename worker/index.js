@@ -32,6 +32,7 @@ import * as status from "./routes/status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
+import * as crawlerHits from "./routes/crawler-hits.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
@@ -286,6 +287,9 @@ for (const path of [
   "/api/reports/:id/collaboration",
   "/api/reports/:id/ignored-issues",
   "/api/reports/:id/log-analysis",
+  "/api/reports/:id/crawler-beacon",
+  "/api/reports/:id/crawler-hits",
+  "/api/reports/:id/bing-ai-performance",
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
@@ -311,6 +315,10 @@ app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
+app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeacon));
+app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
+app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
+app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
 app.get("/api/reports/:id/competitor-playbook", route(getCompetitorPlaybook));
 app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
