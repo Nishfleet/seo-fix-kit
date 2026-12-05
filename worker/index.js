@@ -739,6 +739,7 @@ app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.get("/api/reports/:id/wordpress-site", paramRoute(wordpressSite.getWordPressSite));
 app.post("/api/reports/:id/wordpress-site/redirects", paramRoute(wordpressSite.saveWordPressRedirects));
 app.post("/api/reports/:id/wordpress-site/schema", paramRoute(wordpressSite.saveWordPressSiteSchema));
+app.post("/api/reports/:id/wordpress-site/settings", paramRoute(wordpressSite.saveWordPressSettings));
 app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
 app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
 app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
