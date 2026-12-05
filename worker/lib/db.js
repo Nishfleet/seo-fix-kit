@@ -1,4 +1,5 @@
 import { SCORE_HISTORY_DAYS, deleteReportRowsWithBlobs } from "./report-data.js";
+import { AUDIT_KEEP_DAYS } from "./audit-log.js";
 import { isoSecondsFromNow } from "./text.js";
 import { RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
 
@@ -44,6 +45,9 @@ async function cleanupExpiredRows(env) {
     env.WAITLIST_DB.prepare(
       `DELETE FROM admin_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)`
     ).bind(now, isoSecondsFromNow(-24 * 60 * 60)),
+    env.WAITLIST_DB.prepare(`DELETE FROM workspace_audit_log WHERE created_at < ?`).bind(
+      isoSecondsFromNow(-AUDIT_KEEP_DAYS * 24 * 60 * 60)
+    ),
     env.WAITLIST_DB.prepare(`DELETE FROM audit_usage WHERE updated_at < ?`).bind(isoSecondsFromNow(-7 * 24 * 60 * 60)),
     env.WAITLIST_DB.prepare(`DELETE FROM support_answer_views WHERE created_at < ?`).bind(
       isoSecondsFromNow(-180 * 24 * 60 * 60)

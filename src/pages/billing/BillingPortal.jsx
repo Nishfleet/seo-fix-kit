@@ -17,6 +17,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
+const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 
 const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
 
@@ -432,6 +433,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       )}
       <Suspense fallback={null}>
         <SecurityCard onSignedOut={onSignedOut} />
+        <ActivityCard />
       </Suspense>
       <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
     </div>
