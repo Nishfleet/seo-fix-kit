@@ -101,3 +101,20 @@ the saved history.
 
 Until the three secrets are set, the Sites card is hidden and the routes answer
 503, so merging changes nothing live.
+
+## When a connection breaks
+
+A revoked or expired Google sign-in, Bing API key or Microsoft Advertising sign-in
+marks the connection `needs_reconnect`. A scheduled job (`runConnectionAlerts`) then
+sends paying owners one email and a `connection.broken` webhook, which also posts to
+Slack, Teams, Discord and Google Chat channels. The alert explains that audits, alerts
+and scheduled client reports will lack that data until the owner reconnects. It fires
+once for each break: `broken_alerted_at` (migration 0143) is compared with the
+connection's `updated_at`, so a reconnect followed by a later break alerts again.
+
+## Search types
+
+`POST /v1/search-console/query` and the MCP `gsc_query` tool accept `webMultimodal` as
+well as the classic types. It covers Google Lens, Circle to Search and image uploads,
+and has no query text. They also accept the `brandedClassification` dimension, for
+Google's own branded and non-branded split.

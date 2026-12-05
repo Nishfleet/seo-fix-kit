@@ -164,6 +164,7 @@ function apiReportResponse(report = {}, options = {}) {
     paid_ads: report.paidAds || null,
     local_seo_pack: report.localSeoPack || null,
     local_depth: report.localDepth || null,
+    multi_location: report.multiLocation || null,
     search_performance: report.searchPerformance || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
