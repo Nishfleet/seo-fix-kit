@@ -535,7 +535,8 @@ export function siteRuleFindings({
   robots = null,
   sitemapUrls = [],
   sitemapProbes = [],
-  hostVariants = []
+  hostVariants = [],
+  hreflangProbes = []
 } = {}) {
   const findings = [];
   const rules = robotsRules(robots);
@@ -611,7 +612,7 @@ export function siteRuleFindings({
     });
   }
 
-  findings.push(...hreflangFindings(pages, rules));
+  findings.push(...hreflangFindings(pages, rules, hreflangProbes));
   const suggestions = internalLinkSuggestions(pages);
   if (suggestions.length) {
     findings.push({
@@ -635,9 +636,37 @@ export function siteRuleFindings({
   return findings;
 }
 
-function hreflangFindings(pages = [], rules = null) {
+export function hreflangProbeTargets(pages = [], limit = 10) {
+  const hostOf = (value) => {
+    try {
+      return new URL(value).hostname.toLowerCase();
+    } catch {
+      return "";
+    }
+  };
+  const crawled = new Set(pages.flatMap((page) => pageAliases(page)));
+  const ownHosts = new Set(pages.map((page) => hostOf(page.finalUrl || page.url)));
+  const targets = [];
+  for (const page of pages)
+    for (const entry of page.rendered?.hreflangs || page.static?.hreflangs || []) {
+      const target = comparableUrl(entry.href);
+      if (!target || crawled.has(target) || ownHosts.has(hostOf(entry.href)) || targets.includes(entry.href)) continue;
+      targets.push(entry.href);
+      if (targets.length >= limit) return targets;
+    }
+  return targets;
+}
+
+function hreflangFindings(pages = [], rules = null, probes = []) {
   const byUrl = new Map();
   for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
+  const probed = new Set();
+  for (const probe of probes)
+    for (const alias of [comparableUrl(probe.url), comparableUrl(probe.finalUrl)].filter(Boolean))
+      if (!byUrl.has(alias)) {
+        byUrl.set(alias, { ...probe, rendered: { ...probe.rendered, hreflangs: probe.static?.hreflangs || [] } });
+        probed.add(alias);
+      }
   const missingReturn = [];
   const notIndexable = [];
   for (const page of pages) {
@@ -648,7 +677,7 @@ function hreflangFindings(pages = [], rules = null) {
       if (!target || selfAliases.has(target)) continue;
       const other = byUrl.get(target);
       if (!other) continue;
-      const verdict = indexabilityOf(other, rules);
+      const verdict = indexabilityOf(other, probed.has(target) ? null : rules);
       if (!verdict.indexable) {
         notIndexable.push(`${self} → ${target} (${verdict.reasons[0].label})`);
         continue;

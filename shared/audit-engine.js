@@ -71,9 +71,11 @@ import {
   internalLinkScores,
   pageRuleFindings,
   robotsRules,
+  hreflangProbeTargets,
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
+import { headMetadata, platformFindings, platformProbeTargets } from "./platform-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
@@ -483,7 +485,10 @@ export function createAuditEngine({
 
     const siteProbes = await siteProbesPending;
     const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
-    if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
+    if (report.crawlerAccess && siteProbes.aiReach) {
+      Object.assign(report.crawlerAccess, siteProbes.aiReach);
+      delete report.crawlerAccess.aiHeads;
+    }
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -542,6 +547,10 @@ export function createAuditEngine({
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...platformFindings({
+        pages,
+        probes: { ...(siteProbes.signalProbes || {}), aiHeads: siteProbes.aiReach?.aiHeads || [] }
+      }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -1068,6 +1077,10 @@ export function createAuditEngine({
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
     const pdfTargets = pdfProbeTargets(pages);
+    const hreflangTargets = hreflangProbeTargets(pages);
+    const platformTargets = home
+      ? platformProbeTargets(JSON.stringify(home.static || {}).slice(0, 500_000), hostname)
+      : [];
     const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
     const docsHosts = docsProbeHosts(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
@@ -1092,7 +1105,9 @@ export function createAuditEngine({
       appLinkResults,
       localeResult,
       pdfResults,
-      greenResult
+      greenResult,
+      hreflangResults,
+      platformResults
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1125,7 +1140,9 @@ export function createAuditEngine({
         ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
             anyType: true
           })
-        : null
+        : null,
+      Promise.all(hreflangTargets.map((url) => fetchText(url))),
+      Promise.all(platformTargets.map((host) => fetchText(`https://${host}/`)))
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1180,7 +1197,31 @@ export function createAuditEngine({
         bytes: { desktop: desktop.body.length, mobile: mobile.body.length }
       }));
     const ownSite = hostname.replace(/^www\./, "");
+    const hreflangProbes = hreflangResults.map((result, position) => {
+      const url = hreflangTargets[position];
+      const facts = factsFor(result, url);
+      return {
+        url,
+        finalUrl: result.url,
+        status: result.status,
+        headers: result.headers,
+        static: facts,
+        rendered: facts
+      };
+    });
     const signalProbes = {
+      platformHosts: platformTargets.map((host, position) => {
+        const result = platformResults[position];
+        const facts = factsFor(result, `https://${host}/`);
+        return {
+          host,
+          status: result.status,
+          finalUrl: result.url,
+          canonical: facts.canonical || "",
+          title: facts.title || "",
+          robotsNoindex: /noindex/i.test(facts.robots || "") || /noindex/i.test(result.headers?.["x-robots-tag"] || "")
+        };
+      }),
       amp: ampTargets.map((target, position) => ({
         ...target,
         status: ampResults[position].status,
@@ -1259,7 +1300,8 @@ export function createAuditEngine({
       slashProbe,
       parity,
       conditionalProbe,
-      signalProbes
+      signalProbes,
+      hreflangProbes
     };
   }
 
@@ -1313,7 +1355,14 @@ export function createAuditEngine({
           : null
       )
       .filter(Boolean);
-    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents };
+    const aiHeads = probes
+      .map((probe, position) => ({
+        agent: AI_PROBE_AGENTS[position].agent,
+        status: probe.status,
+        ...(probe.status === 200 && /html/i.test(probe.contentType || "") ? headMetadata(probe.body) : {})
+      }))
+      .filter((probe) => probe.head);
+    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents, aiHeads };
   }
 
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
