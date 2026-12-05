@@ -36,7 +36,8 @@ import { AdminDashboard } from "../admin/AdminDashboard.jsx";
 import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerDashboard.jsx";
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
-import { ReportView } from "../report/ReportView.jsx";
+const loadReportView = () => import("../report/ReportView.jsx");
+const ReportView = lazy(() => loadReportView().then((module) => ({ default: module.ReportView })));
 
 const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
@@ -191,6 +192,7 @@ export function BetaApp() {
   const reportQuery = useQuery({
     queryKey: queryKeys.report(reportId),
     queryFn: async () => {
+      loadReportView().catch(() => {});
       try {
         return await fetchReport(reportId);
       } catch (error) {
@@ -646,12 +648,14 @@ export function BetaApp() {
             </Suspense>
           )}
           {report && !report.teaser && (
-            <ReportView
-              onRerun={() => rerunReport(report)}
-              report={report}
-              rerunMessage={rerunMessage}
-              rerunStatus={rerunStatus}
-            />
+            <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
+              <ReportView
+                onRerun={() => rerunReport(report)}
+                report={report}
+                rerunMessage={rerunMessage}
+                rerunStatus={rerunStatus}
+              />
+            </Suspense>
           )}
         </section>
       </div>

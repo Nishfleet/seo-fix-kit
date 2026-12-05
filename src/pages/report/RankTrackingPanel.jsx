@@ -1,3 +1,4 @@
+import "./rank-tracking.css";
 import { useState } from "react";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
@@ -125,7 +126,7 @@ export default function RankTrackingPanel({ tracking }) {
                 }
                 tone={row.position && row.position <= 10 ? "is-live" : "is-lost"}
               />
-              {(row.history?.length > 1 || row.previousPosition !== undefined) && (
+              {row.history?.length > 1 && (
                 <div className="rank-row-trend">
                   <ChangeBadge change={positionChange(row.position, row.previousPosition ?? null)} />
                   <RankSpark history={row.history} keyword={row.keyword} />

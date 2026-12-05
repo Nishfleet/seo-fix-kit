@@ -307,7 +307,7 @@ export function WaitlistPage() {
             <p className="eyebrow">Questions</p>
             <h2 id="faq-title">Common questions</h2>
           </header>
-          <div className="landing-faq reveal">
+          <div className="faq reveal">
             {FAQ.map((item) => withLiveExtras(item, plans.data?.extras)).map((item) => (
               <details key={item.q}>
                 <summary>{item.q}</summary>
