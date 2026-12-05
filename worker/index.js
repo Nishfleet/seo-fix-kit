@@ -543,6 +543,8 @@ app.get("/roadmap", route(roadmap.showRoadmap));
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
+app.get("/api/fix-connections/:id/uninstall-check", paramRoute(cmsFixes.getUninstallCheck));
+app.post("/api/fix-connections/:id/revert-all", paramRoute(cmsFixes.revertAllFixes));
 app.post("/api/fix-connections/wordpress/start", route(cmsFixes.startWordPressConnection));
 app.get("/api/fix-connections/wordpress/callback", route(cmsFixes.finishWordPressConnection));
 app.post("/api/fix-connections/shopify/start", route(cmsFixes.startShopifyConnection));

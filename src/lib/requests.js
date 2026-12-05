@@ -427,6 +427,12 @@ export const startCmsConnection = async (provider, body) =>
   send("POST", `/api/fix-connections/${provider}/start`, body, "The connection didn’t start. Try again.");
 export const disconnectCms = async (connectionId) =>
   send("DELETE", `/api/fix-connections/${enc(connectionId)}`, {}, "The connection wasn’t removed. Try again.");
+export const loadUninstallCheck = async (connectionId) =>
+  apiFetch(`/api/fix-connections/${enc(connectionId)}/uninstall-check`, {
+    fallbackError: "The list of changes didn’t load. Try again."
+  });
+export const revertAllCmsFixes = async (connectionId) =>
+  send("POST", `/api/fix-connections/${enc(connectionId)}/revert-all`, {}, "Your CMS didn’t answer. Try again.");
 export const cmsFixAction = async (reportId, action, body = {}) =>
   send(
     "POST",
