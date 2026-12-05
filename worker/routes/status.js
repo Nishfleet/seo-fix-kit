@@ -172,7 +172,8 @@ ${entries}
 }
 
 export async function getStatusJson(_request, env) {
-  return jsonNoStore({ ...(await serviceStatus(env)), history: await statusHistory(env) });
+  const [status, history] = await Promise.all([serviceStatus(env), statusHistory(env)]);
+  return jsonNoStore({ ...status, history });
 }
 
 function relativeTime(iso, now = Date.now()) {
