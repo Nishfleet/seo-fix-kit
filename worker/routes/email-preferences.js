@@ -37,7 +37,7 @@ const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doct
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)} - SEO Fix Kit</title>
-    <meta name="robots" content="noindex, nofollow" />${publicAssetHead(origin)}
+    <meta name="robots" content="noindex, nofollow" />${publicAssetHead(origin, { rum: false })}
     <style>
       main { margin: 0 auto; max-width: 560px; min-width: 0; padding: clamp(48px, 8vw, 96px) 22px 72px; }
       h1 { font-size: clamp(30px, 5vw, 40px); line-height: var(--leading-heading); margin: 0 0 16px; overflow-wrap: break-word; }

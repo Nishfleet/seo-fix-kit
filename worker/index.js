@@ -24,6 +24,16 @@ import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
+import {
+  dbTimeOf,
+  ownSiteSpeed,
+  recordLatency,
+  routeKey,
+  serverTimingHeader,
+  shouldSample,
+  trackDbTime
+} from "./lib/performance.js";
+import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
@@ -67,6 +77,7 @@ import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
 import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
+import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
   finishShopifyCharge,
@@ -152,6 +163,26 @@ function withAssetHeaders(response, pathname) {
 }
 
 const app = new Hono();
+
+const TIMED_PATH = (pathname) => pathname === "/mcp" || API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+
+app.use("*", async (c, next) => {
+  const { pathname } = new URL(c.req.url);
+  if (!TIMED_PATH(pathname)) return next();
+  const started = performance.now();
+  await next();
+  const totalMs = performance.now() - started;
+  if (c.res.status === 101) return;
+  const headers = new Headers(c.res.headers);
+  headers.append("server-timing", serverTimingHeader(totalMs, dbTimeOf(c.req.raw)));
+  const timed = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = timed;
+  const ctx = executionContext(c);
+  const db = c.env?.WAITLIST_DB;
+  const route = routeKey(c.req.method, routePath(c, -1));
+  if (ctx?.waitUntil && db && shouldSample(route)) ctx.waitUntil(recordLatency(db, route, totalMs));
+});
 
 app.use("*", async (c, next) => {
   await next();
@@ -590,6 +621,26 @@ app.get("/vs/:slug", (c) => {
   const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
 });
+const optionalPage = (render) => (c) => {
+  const html = render(originOf(c), c.req.param("slug"));
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+};
+app.get("/vs", htmlPage(growth.comparisonsIndexHtml));
+app.get("/alternatives/:slug", optionalPage(growth.alternativesHtml));
+app.get("/integrations", htmlPage(growth.integrationsIndexHtml));
+app.get("/integrations/:slug", optionalPage(growth.integrationHtml));
+app.get("/glossary", htmlPage(growth.glossaryIndexHtml));
+app.get("/glossary/:slug", optionalPage(growth.glossaryTermHtml));
+app.get("/templates", htmlPage(growth.templatesIndexHtml));
+app.get("/templates/:slug", optionalPage(growth.templateHtml));
+app.get("/templates/:slug/:file", (c) => {
+  const file = growth.templateDownload(c.req.param("slug"), c.req.param("file"));
+  if (!file) return c.notFound();
+  return textResponse(file.body, file.contentType, {
+    "content-disposition": `attachment; filename="${file.filename}"`,
+    "x-robots-tag": "noindex"
+  });
+});
 app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
@@ -637,12 +688,14 @@ for (const tool of FREE_TOOLS) {
   );
 }
 
-function proofPage(c) {
+async function proofPage(c) {
   const acceptsMarkdown =
     new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
   return acceptsMarkdown
     ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
-    : textResponse(pages.proofCaseHtml(originOf(c)), "text/html; charset=utf-8");
+    : textResponse(pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env)), "text/html; charset=utf-8", {
+        "cache-control": "public, max-age=900"
+      });
 }
 app.get("/proof", proofPage);
 app.get("/proof.md", proofPage);
@@ -745,7 +798,8 @@ export default {
     }
   },
 
-  fetch: (request, env, ctx) => app.fetch(request, withRetryingDb(env), ctx)
+  fetch: (request, env, ctx) => app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx)
 };
 
-const withRetryingDb = (env) => (env?.WAITLIST_DB ? { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) } : env);
+const withRetryingDb = (env, onTime) =>
+  env?.WAITLIST_DB ? { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB, { onTime }) } : env;
