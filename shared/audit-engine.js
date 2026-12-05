@@ -41,6 +41,7 @@ import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
+import { reviewRequestKit } from "./review-requests.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -626,6 +627,12 @@ export function createAuditEngine({
       if (serpInsights) report.serpInsights = serpInsights;
     }
     if (options.localRankGrid?.status === "ready") report.localRankGrid = options.localRankGrid;
+    const reviewRequest = reviewRequestKit({
+      listing: listedBusiness(options, startUrl),
+      grid: options.localRankGrid,
+      businessName: (options.localSeo || {}).businessName
+    });
+    if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
@@ -4892,6 +4899,7 @@ export const ROOT_PUBLIC_PATHS = [
   "/docs/api",
   ...HELP_PATHS,
   "/changelog",
+  "/checks",
   ...ISSUE_PATHS,
   "/vs/ahrefs-webmaster-tools",
   "/vs/semrush-site-audit",
@@ -4924,7 +4932,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-05T11:23:17Z",
   "/wordpress-seo-audit": "2026-12-05T11:23:17Z",
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
-  "/privacy": "2026-12-05T16:21:58Z",
+  "/privacy": "2026-12-05T21:02:22Z",
   "/proof": "2026-12-05T16:12:12Z",
   "/support": "2026-12-05T16:21:58Z",
   "/terms": "2026-12-05T16:21:58Z",
@@ -4934,8 +4942,9 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/security": "2026-12-05T16:28:59Z",
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
+  "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-05T16:17:01Z",
-  "/docs/api": "2026-12-05T16:31:27Z",
+  "/docs/api": "2026-12-05T21:11:50Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -4965,9 +4974,9 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/api-keys": "2026-12-05T16:17:01Z",
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
-  "/ai-prompts": "2026-12-05T18:00:00Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/issues": "2026-12-05T16:19:20Z",
+  "/checks": "2026-12-05T21:09:57Z",
+  "/issues": "2026-12-05T21:09:57Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

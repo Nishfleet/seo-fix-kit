@@ -503,6 +503,13 @@ const ACCESSIBILITY_CHECKS = [
   ["smallTargets", "tap target smaller than 24 by 24 pixels", "2.5.8", false]
 ];
 
+export const ACCESSIBILITY_CHECK_LIST = [
+  ...ACCESSIBILITY_CHECKS.map(([, noun, criterion, serious]) => ({ noun, criterion, serious })),
+  { noun: "viewport tag that stops pinch zoom", criterion: "1.4.4", serious: true },
+  { noun: "focus outline removed with no replacement", criterion: "2.4.7", serious: true },
+  { noun: "page with no main landmark", criterion: "1.3.1 and 2.4.1", serious: false }
+];
+
 export function accessibilityFinding(report, label) {
   if (!report) return null;
   const parts = [];

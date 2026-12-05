@@ -1,9 +1,10 @@
 import { KEYWORD_MARKETS, marketFor, normalizeKeyword, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import {
   GRID_KEYWORD_CAPS,
-  GRID_SIZE,
-  GRID_SPACING_KM,
+  MAPS_COST_USD,
+  affordableKeywords,
   gridPoints,
+  gridSetting,
   keywordGridSummary,
   parsePlaces,
   rankAt,
@@ -22,8 +23,8 @@ const PLACES_URL = "https://google.serper.dev/places";
 const TIMEOUT_MS = 20_000;
 const CACHE_MS = 6 * 86_400_000;
 const CONCURRENCY = 5;
-const ZOOM = 14;
-export const MAPS_COST_USD = 0.003;
+
+const zoomFor = (spacingKm) => (spacingKm <= 0.5 ? 15 : spacingKm <= 1 ? 14 : spacingKm <= 3 ? 13 : 12);
 
 class BudgetSpent extends Error {}
 
@@ -73,8 +74,9 @@ export async function localRankGridForAudit(
   try {
     const ownerEmail = String(job?.owner_email || "");
     const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""));
-    const keywords = gridKeywords(localSeo, [...keywordRows, ...searchConsoleRows], plan ? GRID_KEYWORD_CAPS[plan] : 0);
-    if (!keywords.length) return null;
+    const wanted = gridKeywords(localSeo, [...keywordRows, ...searchConsoleRows], plan ? GRID_KEYWORD_CAPS[plan] : 0);
+    if (!wanted.length) return null;
+    const { size, spacingKm } = gridSetting(localSeo.gridSize, localSeo.gridSpacingKm);
     const host = (() => {
       try {
         return new URL(job.target_url).hostname;
@@ -87,6 +89,15 @@ export async function localRankGridForAudit(
     const hl = languageCode(KEYWORD_MARKETS[market]?.language);
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
     const warnings = [];
+    const keywords = wanted.slice(
+      0,
+      Math.max(1, affordableKeywords(wanted.length, size, allowance.left, MAPS_COST_USD))
+    );
+    if (keywords.length < wanted.length) {
+      warnings.push(
+        `A ${size}\u00d7${size} grid for every keyword would pass this month's Google data allowance, so ${keywords.length} of ${wanted.length} keywords were checked. Pick a smaller grid to cover more.`
+      );
+    }
     let budgetSpent = false;
     const finish = async (result) => {
       await recordSpend(env, ownerEmail, "serper-maps", allowance, now);
@@ -118,6 +129,7 @@ export async function localRankGridForAudit(
       name: localSeo.businessName,
       listedName: pin.title,
       cid: pin.cid,
+      placeId: pin.placeId,
       lat: pin.lat,
       lng: pin.lng,
       rating: pin.rating,
@@ -127,14 +139,14 @@ export async function localRankGridForAudit(
       phone: pin.phone,
       address: pin.address
     };
-    const points = gridPoints(pin.lat, pin.lng, GRID_SIZE, GRID_SPACING_KM);
+    const points = gridPoints(pin.lat, pin.lng, size, spacingKm);
     const jobs = keywords.flatMap((keyword) => points.map((point) => ({ keyword, point })));
     const answers = await runBounded(jobs, CONCURRENCY, async ({ keyword, point }) => {
       try {
         const places = await serperPlaces(
           env,
           MAPS_URL,
-          { q: keyword, ll: `@${point.lat},${point.lng},${ZOOM}z`, gl, hl },
+          { q: keyword, ll: `@${point.lat},${point.lng},${zoomFor(spacingKm)}z`, gl, hl },
           fetcher,
           now,
           allowance
@@ -165,8 +177,8 @@ export async function localRankGridForAudit(
       status: "ready",
       market,
       business,
-      size: GRID_SIZE,
-      spacingKm: GRID_SPACING_KM,
+      size,
+      spacingKm,
       checkedAt: new Date(now).toISOString(),
       provider: "Google Maps results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
