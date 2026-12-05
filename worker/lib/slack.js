@@ -365,7 +365,7 @@ function connectionBroken(data, origin) {
  * @param {SlackEventData} [data]
  * @param {string} [origin]
  */
-function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
+export function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
   if (eventType === "lead.created") return leadCreated(data, base);
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);

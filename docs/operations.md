@@ -233,6 +233,7 @@ and otherwise once a year.
 | AI visibility | `AI_VISIBILITY_{OPENAI,ANTHROPIC,PERPLEXITY,GEMINI}_API_KEY`, optional `_MODEL` overrides | Each provider console. Set a hard monthly spend cap there too. |
 | Keyword volumes | `MSADS_*`, `GOOGLE_ADS_*`, `KEYWORD_VOLUME_COUNTRY`, `KEYWORD_PLANNER_ENABLED`, `SERPER_API_KEY` | Each provider console. |
 | Developer webhooks | `SEOFIXKIT_API_WEBHOOK_SECRET` | Setting a new value; customers re-verify signatures. |
+| Push alerts | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Do not rotate casually: every subscribed device stops receiving push until the person turns it on again. `npm run push:keys` makes a new pair. |
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
 | Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |

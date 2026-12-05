@@ -18,6 +18,7 @@ export const queryKeys = {
   reports: ["reports"],
   developer: ["developer"],
   emailPreferences: ["email-preferences"],
+  pushSettings: ["push-settings"],
   billing: ["billing-summary"],
   pricing: ["pricing-preview"],
   publicPlans: ["public-plans"],

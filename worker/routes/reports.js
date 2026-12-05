@@ -13,6 +13,7 @@ import {
   workspacesFor
 } from "../lib/auth.js";
 import { sendTeamEmail, teamAssignedMessage, teamInviteMessage } from "../lib/team-emails.js";
+import { deliverPushToUser } from "../lib/web-push.js";
 import { sha256Hex } from "../lib/security.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
@@ -481,6 +482,13 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       assignee,
       teamAssignedMessage({ assignerEmail: actor, items: assigned, reportId, appOrigin })
     );
+    await deliverPushToUser(env, assignee, "issue.assigned", {
+      title:
+        assigned.length === 1 ? `Assigned to you: ${assigned[0].title}` : `${assigned.length} problems assigned to you`,
+      body: `${actor} assigned ${assigned.length === 1 ? "this problem" : "these problems"} to you.`,
+      url: `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}#repair`,
+      tag: `assigned-${reportId}`.slice(0, 64)
+    });
   }
   return { ok: true, notified: [...newlyAssigned.keys()] };
 }

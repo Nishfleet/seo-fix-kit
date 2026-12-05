@@ -2,6 +2,7 @@ import { isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-sa
 import { hmacSha256Hex } from "./security.js";
 import { cleanText, parseJson } from "./text.js";
 import { chatMessage, chatWebhookKind } from "./slack.js";
+import { deliverPushAlerts } from "./web-push.js";
 
 const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
 const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
@@ -59,6 +60,7 @@ async function apiWebhookSignature(env, webhookId, timestamp, body) {
 }
 
 async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options = {}) {
+  await deliverPushAlerts(env, ownerEmail, eventType, data);
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL ORDER BY created_at
       ASC LIMIT 20`

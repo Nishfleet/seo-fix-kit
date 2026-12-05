@@ -22,6 +22,7 @@ import { reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../../lib/constants.js";
 import { sectionFromPath } from "../../lib/app-sections.js";
+import { registerAppWorker } from "../../lib/push.js";
 import { queryKeys } from "../../lib/queries.js";
 import { formatCount, safeHostnameLabel } from "../../lib/format.js";
 import {
@@ -57,6 +58,7 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const PushCard = lazy(() => import("./PushCard.jsx"));
 const AiVisibilityPage = lazy(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
@@ -275,6 +277,10 @@ export function BetaApp() {
   useEffect(() => {
     document.title = `${pageTitle} · SEO Fix Kit`;
   }, [pageTitle]);
+
+  useEffect(() => {
+    if (isAuthed) registerAppWorker();
+  }, [isAuthed]);
 
   useEffect(() => {
     if (!hasInviteParam) return;
@@ -787,6 +793,9 @@ export function BetaApp() {
           title="Alerts & API"
           description="Get alerts when audits finish and when fixed problems come back, collect leads with a free audit on your own site, and run audits from your own code."
         />
+        <Suspense fallback={null}>
+          <PushCard />
+        </Suspense>
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
           developerData={developerData}

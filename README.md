@@ -275,6 +275,7 @@ Cloudflare secrets hold private credentials:
 - `SEOFIXKIT_EMAIL_FROM`
 - `SEOFIXKIT_API_WEBHOOK_SECRET` (seeds customer webhook signing; webhook delivery fails closed without it)
 - `SEOFIXKIT_COOKIE_SECRET` (signs client-report unlock cookies; password unlock fails closed without it)
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (Web Push alerts; make the pair with `npm run push:keys`; push stays off without them, see `docs/push-notifications.md`)
 
 The Dodo webhook endpoint is:
 
