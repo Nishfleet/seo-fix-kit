@@ -147,6 +147,7 @@ function apiReportResponse(report = {}, options = {}) {
     link_profile: report.linkProfile || null,
     rank_tracking: report.rankTracking || null,
     local_rank_grid: report.localRankGrid || null,
+    paid_ads: report.paidAds || null,
     search_performance: report.searchPerformance || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,

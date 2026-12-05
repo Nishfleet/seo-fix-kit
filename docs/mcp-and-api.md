@@ -52,6 +52,8 @@ Leave the header out to use only `page_check` without an account.
 | `get_audit` | Yes | Returns one audit's status |
 | `get_audit_issues` | Yes | Returns a finished audit's problems |
 | `get_audit_report` | Yes | Returns a finished audit's report |
+| `get_paid_ads_audit` | Yes | Paid ads checks, keyword plan, negative keywords and an ad draft |
+| `domain_links` | Yes | Authority score, referring domains and link gap against competitors |
 
 Each tool returns the JSON of the matching API endpoint below.
 
@@ -68,6 +70,7 @@ curl -X POST https://seofixkit.com/v1/audits \
 
 curl https://seofixkit.com/v1/audits/$AUDIT_ID -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
 curl https://seofixkit.com/v1/audits/$AUDIT_ID/issues -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
+curl https://seofixkit.com/v1/audits/$AUDIT_ID/paid-ads -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
 ```
 
 Add `"extraction_rules": ["Price | .price", "GA ID | /G-[A-Z0-9]+/"]` to pull your own

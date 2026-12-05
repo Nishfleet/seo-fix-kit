@@ -5708,3 +5708,21 @@ a {
   color: var(--error);
   background: color-mix(in srgb, var(--error) 14%, transparent);
 }
+
+.paid-ads-checks {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.paid-ads-checks .is-lost {
+  color: var(--error);
+}
+
+.paid-ads-copy {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 14px;
+}

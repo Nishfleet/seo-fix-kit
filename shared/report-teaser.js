@@ -1,8 +1,13 @@
 import { linkProfileTeaser } from "./link-graph.js";
 import { localRankGridTeaser } from "./local-rank-grid.js";
+import { paidAdsTeaser } from "./paid-ads.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 
 const AREAS = [
+  [
+    "Paid ads",
+    /\b(Google Ads|ad pixels?|ad click IDs|ad conversion tags?|consent mode|call to action|privacy policy link)\b/i
+  ],
   [
     "Security",
     /\b(https|hsts|security|ssl|tls|certificate|spf|dmarc|cookies|vulnerabilit(y|ies)|private files|plain http|localhost|protocol-relative|noopener)\b/i
@@ -103,6 +108,7 @@ function teaseReport(report = {}, extra = {}) {
     linkProfile: linkProfileTeaser(report.linkProfile),
     rankTracking: rankTrackingTeaser(report.rankTracking),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
+    paidAds: paidAdsTeaser(report.paidAds),
     ...extra
   };
 }

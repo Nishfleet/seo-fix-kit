@@ -6,6 +6,7 @@ import {
   apiGetAudit,
   apiGetAuditIssues,
   apiGetAuditReport,
+  apiGetPaidAds,
   apiLinkProfile,
   apiListAudits,
   apiPageCheck
@@ -121,6 +122,17 @@ function createServer(request, env, ctx) {
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/report`, apiGetAuditReport)
+  );
+
+  server.registerTool(
+    "get_paid_ads_audit",
+    {
+      title: "Get paid ads audit",
+      description:
+        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). Needs an API key; without a paid plan it returns counts only.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/paid-ads`, apiGetPaidAds)
   );
 
   server.registerTool(
