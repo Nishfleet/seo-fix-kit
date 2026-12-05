@@ -199,11 +199,6 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/sites/{_need(params, 'host')}/segments", body=body, query=None)
 
-    def list_audit_history_rows(self, params=None):
-        """Audit history as flat rows. GET /v1/looker/audits"""
-        params = params or {}
-        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
-
     def get_link_profile(self, params=None):
         """Get a domain's link profile. GET /v1/links"""
         params = params or {}
