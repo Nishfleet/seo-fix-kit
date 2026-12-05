@@ -2,12 +2,28 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { issueCategory } from "../shared/issue-list.js";
 import { issueSlugFor } from "../shared/issue-match.js";
+import { createRequire } from "node:module";
+import { AXE_COVERED_ELSEWHERE, AXE_TAGS, wcagLevel } from "../shared/axe-rules.js";
 import { ACCESSIBILITY_CHECK_LIST } from "../shared/site-audit-rules.js";
 
 const SHARED = new URL("../shared/", import.meta.url);
 export const CHECK_CATALOGUE_FILE = fileURLToPath(new URL("check-catalogue.json", SHARED));
 
-const SKIP_FILES = new Set(["large-crawl-issues.js", "check-catalogue.js"]);
+const SKIP_FILES = new Set(["large-crawl-issues.js", "check-catalogue.js", "axe-rules.js"]);
+
+export function axeChecks() {
+  const axe = createRequire(import.meta.url)("axe-core");
+  return axe
+    .getRules(AXE_TAGS)
+    .filter((rule) => !AXE_COVERED_ELSEWHERE.has(rule.ruleId) && !rule.tags.includes("experimental"))
+    .map((rule) => ({
+      title: `Accessibility: ${rule.help.replace(/\.$/, "")}`,
+      severity: wcagLevel(rule.tags) ? "warning" : "notice",
+      area: "accessibility",
+      source: "axe-core",
+      issue: ""
+    }));
+}
 
 const FILE_AREAS = {
   "ai-answer-readiness.js": "ai",
@@ -111,6 +127,8 @@ export async function scanChecks() {
       }
     }
   }
+  for (const check of axeChecks())
+    if (!byTitle.has(check.title.toLowerCase())) byTitle.set(check.title.toLowerCase(), check);
   for (const check of ACCESSIBILITY_CHECK_LIST) {
     const title = `${check.noun[0].toUpperCase()}${check.noun.slice(1)} (WCAG ${check.criterion})`;
     byTitle.set(title.toLowerCase(), {
