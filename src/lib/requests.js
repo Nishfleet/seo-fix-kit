@@ -450,6 +450,24 @@ export const loadCmsFixes = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/cms-fixes`, { fallbackError: "Your CMS connection didn’t load. Try again." });
 export const startCmsConnection = async (provider, body) =>
   send("POST", `/api/fix-connections/${provider}/start`, body, "The connection didn’t start. Try again.");
+export const connectCmsWithToken = async (provider, body) =>
+  send(
+    "POST",
+    `/api/fix-connections/${provider}/token`,
+    body,
+    "Those details didn’t connect. Check them and try again."
+  );
+export const loadWordPressSite = async (reportId, connectionId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/wordpress-site?connectionId=${enc(connectionId)}`, {
+    fallbackError: "WordPress didn’t answer. Try again."
+  });
+export const wordpressSiteAction = async (reportId, action, body) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/wordpress-site/${action}`,
+    body,
+    "WordPress didn’t save that. Try again."
+  );
 export const disconnectCms = async (connectionId) =>
   send("DELETE", `/api/fix-connections/${enc(connectionId)}`, {}, "The connection wasn’t removed. Try again.");
 export const loadUninstallCheck = async (connectionId) =>
