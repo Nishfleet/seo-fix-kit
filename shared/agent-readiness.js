@@ -175,7 +175,12 @@ const looksLikeJson = (result) => {
   }
 };
 
-export function summariseAgentProbes({ homeUrl = "", homeHeaders = {}, markdown = null, files = {} } = {}) {
+export function summariseAgentProbes({
+  homeUrl = "",
+  homeHeaders = { vary: "", link: "" },
+  markdown = null,
+  files = {}
+} = {}) {
   const found = AGENT_DISCOVERY_FILES.map((file) => {
     const result = files[file.key];
     return {
