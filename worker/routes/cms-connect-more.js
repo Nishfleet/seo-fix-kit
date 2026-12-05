@@ -1,7 +1,15 @@
 import { BIGCOMMERCE_HASH, bigcommerceStoreHost, magentoJson } from "../../shared/fix-apply/commerce.js";
 import { CONTENTFUL_ID, contentfulJson } from "../../shared/fix-apply/contentful.js";
 import { ghostJson, normalizeGhostUrl, parseGhostAdminKey } from "../../shared/fix-apply/ghost.js";
-import { STORYBLOK_HOSTS, dudaJson, storyblokJson, strapiJson } from "../../shared/fix-apply/headless.js";
+import {
+  STORYBLOK_HOSTS,
+  datoJson,
+  datoModels,
+  dudaJson,
+  payloadJson,
+  storyblokJson,
+  strapiJson
+} from "../../shared/fix-apply/headless.js";
 import { HUBSPOT_SCOPES, hubspotJson } from "../../shared/fix-apply/hubspot.js";
 import { comparableHost } from "../../shared/fix-apply/ops.js";
 import { SANITY_DATASET, SANITY_PROJECT, sanityJson } from "../../shared/fix-apply/sanity.js";
@@ -41,10 +49,29 @@ const TokenBody = body({
   region: text(8),
   siteName: text(80),
   user: text(120),
-  password: text(200)
+  password: text(200),
+  authCollection: text(60)
 });
 
-const TOKEN_PROVIDERS = ["ghost", "contentful", "sanity", "bigcommerce", "magento", "strapi", "storyblok", "duda"];
+const TOKEN_PROVIDERS = [
+  "ghost",
+  "contentful",
+  "sanity",
+  "bigcommerce",
+  "magento",
+  "strapi",
+  "storyblok",
+  "duda",
+  "payload",
+  "datocms"
+];
+
+const collectionList = (value) =>
+  String(value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => /^[a-z][a-z0-9-]{0,60}$/.test(item))
+    .slice(0, 10);
 
 function httpsBase(value) {
   try {
@@ -143,11 +170,7 @@ async function tokenConnection(provider, data, siteHost) {
   }
   if (provider === "strapi") {
     const baseUrl = httpsBase(data.baseUrl);
-    const collections = String(data.collections || "")
-      .split(",")
-      .map((item) => item.trim())
-      .filter((item) => /^[a-z][a-z0-9-]{0,60}$/.test(item))
-      .slice(0, 10);
+    const collections = collectionList(data.collections);
     if (!baseUrl || !collections.length || !data.token)
       return {
         error:
@@ -178,6 +201,32 @@ async function tokenConnection(provider, data, siteHost) {
     if (host !== siteHost)
       return { error: `That Duda site is published at ${host || "another address"}, not ${siteHost}.` };
     return { ...connection, accountLabel: host };
+  }
+  if (provider === "payload") {
+    const baseUrl = httpsBase(data.baseUrl);
+    const collections = collectionList(data.collections);
+    const authCollection = String(data.authCollection || "users").trim();
+    if (!baseUrl || !collections.length || !data.token || !/^[a-z][a-z0-9-]{0,60}$/.test(authCollection))
+      return {
+        error:
+          "Enter your Payload address, the collections that hold pages (for example posts, pages) and an API key from a user with update access."
+      };
+    const connection = { meta: { baseUrl, collections, authCollection }, credentials: { token: data.token.trim() } };
+    await payloadJson(customerSiteRequest, connection, "GET", `/${collections[0]}?limit=1&depth=0`);
+    return { ...connection, accountLabel: `${comparableHost(baseUrl)} (${collections.join(", ")})` };
+  }
+  if (provider === "datocms") {
+    if (!data.token) return { error: "Enter a DatoCMS API token with write access (Project settings, API tokens)." };
+    const connection = { meta: {}, credentials: { token: data.token.trim() } };
+    const site = (await datoJson(vendorRequest, connection, "GET", "/site"))?.data?.attributes || {};
+    const models = await datoModels(vendorRequest, connection);
+    if (!models.length) return { error: "No DatoCMS model has both a slug field and an SEO field." };
+    const locale = Array.isArray(site.locales) && site.locales[0] ? String(site.locales[0]).slice(0, 20) : "en";
+    return {
+      meta: { models, locale },
+      credentials: connection.credentials,
+      accountLabel: String(site.name || "DatoCMS project").slice(0, 120)
+    };
   }
   return { error: "Unknown CMS." };
 }

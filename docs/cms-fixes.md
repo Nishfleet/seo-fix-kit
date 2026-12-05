@@ -61,9 +61,11 @@ Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), the
 | Strapi | Strapi address + collections + API token | entries matched by `slug`, fields of the shared `seo` component |
 | Storyblok | Space ID + region + personal access token | stories matched by full slug, an `seo` object or top-level SEO fields; republished only when it had no pending changes |
 | Duda | Site ID + partner API user and password | page SEO title and description; optional publish |
+| Payload | Payload address + collections + users collection + API key | documents matched by `slug`, the SEO plugin's `meta` group (or top-level SEO fields); drafts stay drafts |
+| DatoCMS | API token with write access | records of any model that has a slug field and an SEO field, in the project's main locale; published records are republished |
 | Framer | none (no SEO API) | guided page-by-page steps |
 
-Magento and Strapi addresses go through the private-address guard like WordPress and Ghost.
+Magento, Strapi and Payload addresses go through the private-address guard like WordPress and Ghost.
 
 ## Internal links
 

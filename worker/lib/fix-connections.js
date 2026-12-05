@@ -1,7 +1,13 @@
 import { createBigCommerceAdapter, createMagentoAdapter } from "../../shared/fix-apply/commerce.js";
 import { createContentfulAdapter } from "../../shared/fix-apply/contentful.js";
 import { createGhostAdapter } from "../../shared/fix-apply/ghost.js";
-import { createDudaAdapter, createStoryblokAdapter, createStrapiAdapter } from "../../shared/fix-apply/headless.js";
+import {
+  createDatoCmsAdapter,
+  createDudaAdapter,
+  createPayloadAdapter,
+  createStoryblokAdapter,
+  createStrapiAdapter
+} from "../../shared/fix-apply/headless.js";
 import { createHubSpotAdapter } from "../../shared/fix-apply/hubspot.js";
 import { createSanityAdapter } from "../../shared/fix-apply/sanity.js";
 import { createShopifyAdapter } from "../../shared/fix-apply/shopify.js";
@@ -26,7 +32,8 @@ const VENDOR_HOSTS = new Set([
   "api-us.storyblok.com",
   "api-ca.storyblok.com",
   "api-ap.storyblok.com",
-  "api.duda.co"
+  "api.duda.co",
+  "site-api.datocms.com"
 ]);
 const SANITY_HOST = /^[a-z0-9]{6,16}\.api\.sanity\.io$/;
 
@@ -45,7 +52,9 @@ export function providerAvailability(env) {
     magento: sealed,
     strapi: sealed,
     storyblok: sealed,
-    duda: sealed
+    duda: sealed,
+    payload: sealed,
+    datocms: sealed
   };
 }
 
@@ -54,7 +63,7 @@ export function vendorRequest(url, init = {}) {
   if (!VENDOR_HOSTS.has(host) && !SHOPIFY_HOST.test(host) && !SANITY_HOST.test(host)) {
     return Promise.reject(new Error(`Refusing to call ${host}.`));
   }
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Shopify, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda), checked above
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Shopify, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda, DatoCMS), checked above
   return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
@@ -107,6 +116,8 @@ export function adapterFor(provider) {
   if (provider === "strapi") return createStrapiAdapter({ request: customerSiteRequest });
   if (provider === "storyblok") return createStoryblokAdapter({ request: vendorRequest });
   if (provider === "duda") return createDudaAdapter({ request: vendorRequest });
+  if (provider === "payload") return createPayloadAdapter({ request: customerSiteRequest });
+  if (provider === "datocms") return createDatoCmsAdapter({ request: vendorRequest });
   return null;
 }
 

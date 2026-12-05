@@ -232,3 +232,175 @@ export function createDudaAdapter({ request }) {
     }
   };
 }
+
+export function payloadJson(request, connection, method, path, body = undefined) {
+  return json(
+    request,
+    `${connection.meta.baseUrl}/api${path}`,
+    {
+      method,
+      headers: {
+        accept: "application/json",
+        authorization: `${connection.meta.authCollection || "users"} API-Key ${connection.credentials.token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" })
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    },
+    "Payload"
+  );
+}
+
+const payloadSeo = (doc = {}) =>
+  doc.meta && typeof doc.meta === "object" && !Array.isArray(doc.meta)
+    ? { holder: "meta", map: { title: "title", description: "description", ...seoObjectKeys(doc.meta) } }
+    : { holder: "", map: seoObjectKeys(doc) };
+
+export function createPayloadAdapter({ request }) {
+  const load = (connection, target) =>
+    payloadJson(request, connection, "GET", `/${target.kind}/${encodeURIComponent(target.id)}?depth=0`);
+  const holderOf = (doc, target) => (target.holder ? doc[target.holder] || {} : doc);
+  return {
+    provider: "payload",
+    label: "Payload",
+    supportedKeys: (connection, target) => Object.keys(target?.fields || {}),
+    async resolve(connection, pageUrl) {
+      const slug = lastPathSegment(pageUrl);
+      for (const collection of connection.meta.collections || []) {
+        const query = new URLSearchParams({ "where[slug][equals]": slug, limit: "1", depth: "0" });
+        const doc = (await payloadJson(request, connection, "GET", `/${collection}?${query}`))?.docs?.[0];
+        if (doc?.id !== undefined) {
+          const seo = payloadSeo(doc);
+          return {
+            ok: true,
+            target: {
+              id: String(doc.id),
+              kind: collection,
+              label: String(doc.title || slug).slice(0, 200),
+              adminUrl: `${connection.meta.baseUrl}/admin/collections/${collection}/${encodeURIComponent(doc.id)}`,
+              holder: seo.holder,
+              fields: seo.map
+            }
+          };
+        }
+      }
+      return {
+        ok: false,
+        reason: `No Payload document in ${(connection.meta.collections || []).join(", ") || "your collections"} has the slug "${slug}".`
+      };
+    },
+    async read(connection, target, keys) {
+      const seo = holderOf(await load(connection, target), target);
+      return Object.fromEntries(keys.map((key) => [key, seoValue(seo[target.fields[key]], key)]));
+    },
+    async write(connection, target, values) {
+      const doc = await load(connection, target);
+      const seo = { ...holderOf(doc, target) };
+      for (const [key, value] of Object.entries(values)) seo[target.fields[key]] = seoInput(value, key);
+      const patch = target.holder ? { [target.holder]: seo } : seo;
+      const draft = doc._status === "draft";
+      await payloadJson(
+        request,
+        connection,
+        "PATCH",
+        `/${target.kind}/${encodeURIComponent(target.id)}?depth=0${draft ? "&draft=true" : ""}`,
+        doc._status ? { ...patch, _status: doc._status } : patch
+      );
+    }
+  };
+}
+
+export const DATOCMS_HOST = "site-api.datocms.com";
+
+export function datoJson(request, connection, method, path, body = undefined) {
+  return json(
+    request,
+    `https://${DATOCMS_HOST}${path}`,
+    {
+      method,
+      headers: {
+        accept: "application/json",
+        authorization: `Bearer ${connection.credentials.token}`,
+        "x-api-version": "3",
+        ...(body === undefined ? {} : { "content-type": "application/vnd.api+json" })
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    },
+    "DatoCMS"
+  );
+}
+
+export async function datoModels(request, connection) {
+  const types = (await datoJson(request, connection, "GET", "/item-types"))?.data || [];
+  const models = [];
+  for (const type of types.slice(0, 40)) {
+    const fields = (await datoJson(request, connection, "GET", `/item-types/${type.id}/fields`))?.data || [];
+    const slug = fields.find((field) => field.attributes?.field_type === "slug");
+    const seo = fields.find((field) => field.attributes?.field_type === "seo");
+    if (slug && seo)
+      models.push({
+        id: String(type.id),
+        name: String(type.attributes?.name || type.attributes?.api_key || type.id).slice(0, 80),
+        slug: slug.attributes.api_key,
+        seo: seo.attributes.api_key,
+        localized: Boolean(seo.attributes.localized)
+      });
+    if (models.length >= 20) break;
+  }
+  return models;
+}
+
+const DATO_FIELDS = { title: "title", description: "description" };
+
+export function createDatoCmsAdapter({ request }) {
+  const load = async (connection, id) => (await datoJson(request, connection, "GET", `/items/${id}`))?.data || {};
+  const seoOf = (item, target) => {
+    const value = item.attributes?.[target.seoField];
+    const seo = target.locale ? value?.[target.locale] : value;
+    return seo && typeof seo === "object" ? seo : {};
+  };
+  return {
+    provider: "datocms",
+    label: "DatoCMS",
+    supportedKeys: () => Object.keys(DATO_FIELDS),
+    async resolve(connection, pageUrl) {
+      const slug = lastPathSegment(pageUrl);
+      for (const model of connection.meta.models || []) {
+        const query = new URLSearchParams({
+          "filter[type]": model.id,
+          [`filter[fields][${model.slug}][eq]`]: slug,
+          "page[limit]": "1"
+        });
+        const item = (await datoJson(request, connection, "GET", `/items?${query}`))?.data?.[0];
+        if (item?.id)
+          return {
+            ok: true,
+            target: {
+              id: String(item.id),
+              kind: model.id,
+              label: `${model.name}: ${slug}`.slice(0, 200),
+              adminUrl: "",
+              seoField: model.seo,
+              locale: model.localized ? connection.meta.locale || "en" : ""
+            }
+          };
+      }
+      return { ok: false, reason: `No DatoCMS record with an SEO field has the slug "${slug}".` };
+    },
+    async read(connection, target, keys) {
+      const seo = seoOf(await load(connection, target.id), target);
+      return Object.fromEntries(keys.map((key) => [key, nullable(seo[DATO_FIELDS[key]])]));
+    },
+    async write(connection, target, values) {
+      const item = await load(connection, target.id);
+      const seo = { ...seoOf(item, target) };
+      for (const [key, value] of Object.entries(values)) seo[DATO_FIELDS[key]] = value ?? null;
+      const current = item.attributes?.[target.seoField];
+      const next = target.locale ? { ...(current || {}), [target.locale]: seo } : seo;
+      await datoJson(request, connection, "PUT", `/items/${target.id}`, {
+        data: { type: "item", id: target.id, attributes: { [target.seoField]: next } }
+      });
+      if (item.meta?.status === "published")
+        await datoJson(request, connection, "PUT", `/items/${target.id}/publish`, undefined);
+    }
+  };
+}

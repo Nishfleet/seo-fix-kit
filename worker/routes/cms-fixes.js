@@ -67,7 +67,9 @@ export const PROVIDER_LABELS = {
   magento: "Magento",
   strapi: "Strapi",
   storyblok: "Storyblok",
-  duda: "Duda"
+  duda: "Duda",
+  payload: "Payload",
+  datocms: "DatoCMS"
 };
 const LOCKED = {
   error: "Applying fixes in your CMS comes with the Fix Pack for this report.",

@@ -115,7 +115,8 @@ const ASSETS = [
   ["framer", /framerusercontent\.com/i],
   ["bigcommerce", /cdn\d*\.bigcommerce\.com/i],
   ["storyblok", /a\.storyblok\.com/i],
-  ["duda", /irp\.cdn-website\.com|dudamobile/i]
+  ["duda", /irp\.cdn-website\.com|dudamobile/i],
+  ["datocms", /datocms-assets\.com/i]
 ];
 
 export function detectSitePlatform(report = {}) {

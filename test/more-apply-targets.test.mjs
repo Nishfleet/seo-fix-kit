@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createBigCommerceAdapter, createMagentoAdapter } from "../shared/fix-apply/commerce.js";
 import { applyFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
-import { createDudaAdapter, createStoryblokAdapter, createStrapiAdapter } from "../shared/fix-apply/headless.js";
+import {
+  createDatoCmsAdapter,
+  createDudaAdapter,
+  createPayloadAdapter,
+  createStoryblokAdapter,
+  createStrapiAdapter
+} from "../shared/fix-apply/headless.js";
 import { detectSitePlatform, guidedSteps } from "../shared/fix-apply/site-tools.js";
 
 const SITE = "https://acme-widgets.example";
@@ -157,4 +163,77 @@ test("Framer sites get guided steps", () => {
   );
   const [page] = guidedSteps("framer", OPS);
   assert.ok(page.steps.some((step) => step.includes('"Title" to: Steel widget | Acme')));
+});
+
+test("Payload and DatoCMS adapters write SEO fields, keep draft or publish state, and undo", async () => {
+  const doc = { id: 42, slug: "steel-widget", title: "Steel widget", _status: "published", meta: { title: "Old" } };
+  const patches = [];
+  const payload = createPayloadAdapter({
+    request: async (url, init = {}) => {
+      const { pathname, searchParams } = new URL(url);
+      assert.equal(init.headers.authorization, "editors API-Key pk");
+      if (pathname === "/api/pages")
+        return Response.json({ docs: searchParams.get("where[slug][equals]") === "steel-widget" ? [doc] : [] });
+      if (init.method === "PATCH") {
+        patches.push({ status: body(init)._status, draft: searchParams.get("draft") });
+        doc.meta = body(init).meta;
+      }
+      return Response.json(doc);
+    }
+  });
+  await roundTrip(
+    payload,
+    {
+      meta: { baseUrl: "https://cms.example", collections: ["posts", "pages"], authCollection: "editors" },
+      credentials: { token: "pk" }
+    },
+    () => ({ title: doc.meta.title || null, description: doc.meta.description || null })
+  );
+  assert.deepEqual(patches[0], { status: "published", draft: null }, "a published document stays published");
+
+  const record = {
+    id: "rec1",
+    attributes: { slug: "steel-widget", seo: { "en-GB": { title: "Old", description: null, image: null } } },
+    meta: { status: "published" }
+  };
+  const published = [];
+  const dato = createDatoCmsAdapter({
+    request: async (url, init = {}) => {
+      const { pathname, searchParams, hostname } = new URL(url);
+      assert.equal(hostname, "site-api.datocms.com");
+      assert.equal(init.headers["x-api-version"], "3");
+      if (pathname === "/items") {
+        const hit =
+          searchParams.get("filter[type]") === "m2" && searchParams.get("filter[fields][slug][eq]") === "steel-widget";
+        return Response.json({ data: hit ? [record] : [] });
+      }
+      if (pathname.endsWith("/publish")) {
+        published.push(record.id);
+        record.meta.status = "published";
+      } else if (init.method === "PUT") {
+        record.attributes.seo = body(init).data.attributes.seo;
+        record.meta.status = "updated";
+      }
+      return Response.json({ data: record });
+    }
+  });
+  await roundTrip(
+    dato,
+    {
+      meta: {
+        locale: "en-GB",
+        models: [
+          { id: "m1", name: "Post", slug: "slug", seo: "seo", localized: true },
+          { id: "m2", name: "Page", slug: "slug", seo: "seo", localized: true }
+        ]
+      },
+      credentials: { token: "dt" }
+    },
+    () => ({
+      title: record.attributes.seo["en-GB"].title || null,
+      description: record.attributes.seo["en-GB"].description || null
+    })
+  );
+  assert.ok(published.length >= 1, "a published record is published again after the edit");
+  assert.equal(record.attributes.seo["en-GB"].image, null, "other SEO keys are kept");
 });

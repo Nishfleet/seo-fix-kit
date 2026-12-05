@@ -23,7 +23,9 @@ const PROVIDERS = {
   magento: "Magento",
   strapi: "Strapi",
   storyblok: "Storyblok",
-  duda: "Duda"
+  duda: "Duda",
+  payload: "Payload",
+  datocms: "DatoCMS"
 };
 const STATUS_LABELS = {
   applying: "Applying",

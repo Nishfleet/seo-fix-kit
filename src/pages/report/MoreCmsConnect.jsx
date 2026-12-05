@@ -72,6 +72,21 @@ const TOKEN_FORMS = {
       { name: "user", label: "API user", placeholder: "API user" },
       { name: "password", label: "API password", placeholder: "API password", secret: true }
     ]
+  },
+  payload: {
+    title: "Payload",
+    help: "Turn on API keys for your users collection, then copy the key of a user who can edit pages. Documents need a slug field and the SEO plugin's meta fields.",
+    fields: [
+      { name: "baseUrl", label: "Payload address", placeholder: "https://cms.example.com" },
+      { name: "collections", label: "Collections", placeholder: "pages, posts" },
+      { name: "authCollection", label: "Users collection", placeholder: "users" },
+      { name: "token", label: "API key", placeholder: "API key", secret: true }
+    ]
+  },
+  datocms: {
+    title: "DatoCMS",
+    help: "Create an API token with read and write access under Project settings, API tokens. Models need a slug field and an SEO field.",
+    fields: [{ name: "token", label: "API token", placeholder: "API token", secret: true }]
   }
 };
 
