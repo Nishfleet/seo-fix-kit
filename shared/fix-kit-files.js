@@ -5,6 +5,7 @@ import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
 import { csv, slug } from "./text.js";
 import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
+import { STORE_FEED_DESCRIPTIONS, storeFeedFiles } from "./store-markup.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
@@ -251,7 +252,8 @@ function readme(report, files, groups) {
       "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
     "pages.csv":
       "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems.",
-    "extraction.csv": "What your custom extraction rules found on each page, with the number of matches per rule."
+    "extraction.csv": "What your custom extraction rules found on each page, with the number of matches per rule.",
+    ...STORE_FEED_DESCRIPTIONS
   };
   const lines = [
     `# SEO Fix Kit files for ${report.url || report.origin}`,
@@ -343,6 +345,7 @@ export function buildFixKitFiles(report = {}) {
     description: report.pages?.[0]?.metaDescription || report.pages?.[0]?.description || ""
   });
   if (citationRows.length > 1) files.push({ path: "citations.csv", content: csv(citationRows) });
+  files.push(...storeFeedFiles(report));
   files.push(...headSnippetFiles(report));
   const playbook = buildGrowthPlaybook(report);
   if (playbook) files.push(playbook);

@@ -1,3 +1,4 @@
+import { scheduleClientResponse } from "./client-reports.js";
 import { crawlDepthSummary } from "../../shared/crawl-depth.js";
 import { fixRequestStatusLabel, repairDeliveryReadiness } from "../../shared/fulfillment.js";
 import { keywordRowsSummary } from "../../shared/keyword-rank-audit.js";
@@ -54,11 +55,17 @@ function auditScheduleResponse(row = {}) {
     createdAt: row.created_at || "",
     updatedAt: row.updated_at || "",
     pausedAt: row.paused_at || "",
+    ...scheduleClientResponse(row),
     uptime: {
       status: row.uptime_status || "",
       checkedAt: row.uptime_checked_at || "",
       downSince: row.uptime_down_since || "",
       lastError: row.uptime_status === "down" ? row.uptime_last_error || "" : ""
+    },
+    expiry: {
+      domainExpiresAt: row.domain_expires_at || "",
+      certExpiresAt: row.cert_expires_at || "",
+      checkedAt: row.expiry_checked_at || ""
     }
   };
 }
@@ -155,6 +162,7 @@ function apiReportResponse(report = {}, options = {}) {
     search_performance: report.searchPerformance || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
+    store_markup: report.storeMarkup || null,
     ai_answer_readiness: report.aiAnswerReadiness || null,
     growth_opportunities: report.growthOpportunities || null,
     geo_readiness: report.geoReadiness || null,

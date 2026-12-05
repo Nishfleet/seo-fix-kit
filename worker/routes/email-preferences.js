@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../shared/html.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { emailPreferencesFor, preferencesForToken, setAuditEmails } from "../lib/audit-emails.js";
+import { removeClientRecipient, scheduleForClientToken } from "../lib/client-reports.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
@@ -118,4 +119,49 @@ async function confirmUnsubscribe(request, env) {
   );
 }
 
-export { confirmUnsubscribe, getEmailPreferences, maskEmail, saveEmailPreferences, showUnsubscribe };
+const clientLinkGone = (origin) =>
+  htmlResponse(
+    unsubscribePageHtml(origin, {
+      title: "You’re not on this list",
+      message: "This address doesn’t get these SEO reports any more, or the link was copied incompletely."
+    }),
+    404
+  );
+
+async function showClientUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const found = await scheduleForClientToken(env, url.pathname.split("/").pop());
+  if (!found) return clientLinkGone(url.origin);
+  const host = escapeHtml(found.schedule.target_host || "this site");
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "Stop these SEO reports?",
+      message: `${escapeHtml(maskEmail(found.recipient.email))} will stop getting the scheduled SEO report for ${host}.`,
+      action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop these reports</button></form>`
+    })
+  );
+}
+
+async function confirmClientUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const token = url.pathname.split("/").pop();
+  const found = await scheduleForClientToken(env, token);
+  if (!found) return clientLinkGone(url.origin);
+  await removeClientRecipient(env, found.schedule, token);
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "You’re unsubscribed",
+      message: `${escapeHtml(maskEmail(found.recipient.email))} won’t get these reports any more.`
+    })
+  );
+}
+
+export {
+  confirmClientUnsubscribe,
+  confirmUnsubscribe,
+  getEmailPreferences,
+  maskEmail,
+  saveEmailPreferences,
+  showClientUnsubscribe,
+  showUnsubscribe
+};

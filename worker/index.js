@@ -20,6 +20,7 @@ import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
+import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
@@ -36,6 +37,7 @@ import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
 import * as realVisitors from "./routes/real-visitors.js";
+import * as siteNotes from "./routes/site-notes.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
@@ -50,6 +52,7 @@ import * as repairAgent from "./routes/repair-agent.js";
 import {
   createAuditSchedule,
   deleteAuditSchedule,
+  updateScheduleClients,
   getAuditJob,
   listAuditSchedules,
   processAuditJob,
@@ -217,6 +220,9 @@ app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
 app.post("/api/sites/verify", route(access.verifySiteClaim));
+app.get("/api/sites/:host/notes", route(siteNotes.getSiteNotes));
+app.post("/api/sites/:host/notes", route(siteNotes.postSiteNote));
+app.delete("/api/sites/:host/notes/:id", route(siteNotes.removeSiteNote));
 app.get("/api/google", route(google.getGoogleStatus));
 app.post("/api/google/connect", route(google.startGoogleConnect));
 app.get("/api/google/callback", route(google.finishGoogleConnect));
@@ -264,6 +270,8 @@ app.get("/api/account/email-preferences", route(emailPreferences.getEmailPrefere
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
+app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));
+app.post("/email/client-unsubscribe/:token", route(emailPreferences.confirmClientUnsubscribe));
 app.get("/feedback/:token", route(feedback.showFeedback));
 app.post("/feedback/:token", route(feedback.saveFeedback));
 app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
@@ -281,6 +289,7 @@ app.get("/api/audit/jobs/:id", route(getAuditJob));
 app.get("/api/audit/schedules", route(listAuditSchedules));
 app.post("/api/audit/schedules", route(createAuditSchedule));
 app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
+app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
 app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
 
@@ -412,6 +421,9 @@ app.post("/v1/search-console/inspect", route(searchConsoleApi.apiGscInspect));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
+app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
+app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
+app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
 app.get("/v1/audits", route(developerApi.apiListAudits));
@@ -561,7 +573,11 @@ app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
 app.get("/pricing", async (c) =>
-  textResponse(pages.pricingHtml(originOf(c), await loadPublicPlans(c.env)), "text/html; charset=utf-8")
+  textResponse(
+    pages.pricingHtml(originOf(c), await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) })),
+    "text/html; charset=utf-8",
+    { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
+  )
 );
 app.get("/small-business-seo-audit", htmlPage(pages.smallBusinessSeoAuditHtml));
 app.get("/wordpress-seo-audit", (c) =>

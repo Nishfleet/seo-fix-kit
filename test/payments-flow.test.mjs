@@ -89,9 +89,10 @@ async function send(env, request) {
   return { status: response.status, body };
 }
 
-function apiRequest(path, { method = "GET", token = "", body } = {}) {
+function apiRequest(path, { method = "GET", token = "", body, country = "" } = {}) {
   const headers = {};
   if (token) headers["x-beta-session"] = token;
+  if (country) headers["cf-ipcountry"] = country;
   if (body !== undefined) headers["content-type"] = "application/json";
   return new Request(`${ORIGIN}${path}`, {
     method,
@@ -616,4 +617,167 @@ test("the pricing page shows a yearly price and its saving only when Dodo return
   const pro = plans.plans.find((plan) => plan.key === "proof_monitoring");
   assert.equal(pro.annual.price, "$990");
   assert.match(pricingHtml(ORIGIN, plans), /Or \$990 a year, 17% less than monthly\./);
+});
+
+const REGIONAL_ENV = {
+  DODO_SEOFIXKIT_PRODUCT_FIX_PACK_T1_ID: "pdt_fix_pack_t1",
+  DODO_SEOFIXKIT_PRODUCT_MONITORING_T2_ID: "pdt_monitoring_t2",
+  DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency",
+  DODO_SEOFIXKIT_PRODUCT_AGENCY_T2_ID: "pdt_agency_t2"
+};
+
+test("Regional Fix Pack: India checks out on the regional product with the country locked, and its payment unlocks", async () => {
+  const world = createWorld(REGIONAL_ENV);
+  const token = await arrangeOwnerSession(world.db);
+  arrangeSavedReport(world.db);
+
+  const { response, calls } = await withDodo(async (calls) => ({
+    response: await send(
+      world.env,
+      apiRequest("/api/beta/fix-request", { method: "POST", token, country: "IN", body: { reportId: REPORT_ID } })
+    ),
+    calls
+  }));
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  const preview = calls.find((call) => call.url.endsWith("/checkouts/preview"));
+  assert.deepEqual(preview.body.product_cart, [{ product_id: "pdt_fix_pack_t1", quantity: 1 }]);
+  const [checkout] = dodoCheckoutCalls(calls);
+  assert.deepEqual(checkout.body.product_cart, [{ product_id: "pdt_fix_pack_t1", quantity: 1 }]);
+  assert.deepEqual(checkout.body.billing_address, { country: "IN" });
+  assert.deepEqual(checkout.body.feature_flags, { allow_discount_code: false, allow_customer_editing_country: false });
+  const fixRequest = fixRequestRow(world.db);
+  assert.equal(fixRequest.product_id, "pdt_fix_pack_t1");
+
+  const payload = {
+    type: "payment.succeeded",
+    data: paymentData(fixRequest, queueItem(world.db), {
+      total_amount: 3900,
+      product_cart: [{ product_id: "pdt_fix_pack_t1", quantity: 1 }]
+    })
+  };
+  const paid = await withDodo(() => send(world.env, webhookRequest(payload, "wh_paid_regional")));
+  assert.equal(paid.status, 200, JSON.stringify(paid.body));
+  assert.equal(paid.body.paid, true);
+  assert.equal(fixRequestRow(world.db).status, "paid");
+});
+
+test("Regional Fix Pack: a payment on an unset or other plan's regional product does not unlock", async () => {
+  for (const productId of ["pdt_fix_pack_t2", "pdt_monitoring_t2", "pdt_unknown"]) {
+    const world = createWorld(REGIONAL_ENV);
+    const token = await arrangeOwnerSession(world.db);
+    arrangeSavedReport(world.db);
+    const fixRequest = await startFixPackCheckout(world, token);
+    const payload = {
+      type: "payment.succeeded",
+      data: paymentData(fixRequest, queueItem(world.db), { product_cart: [{ product_id: productId, quantity: 1 }] })
+    };
+    const result = await withDodo(() => send(world.env, webhookRequest(payload, `wh_${productId}`)));
+    assert.notEqual(result.body.paid, true, productId);
+    assert.notEqual(fixRequestRow(world.db).status, "paid", productId);
+    const rejected = world.db.rows(
+      "SELECT reason FROM fix_request_events WHERE fix_request_id = ? AND event = 'payment_identity_rejected'",
+      fixRequest.id
+    );
+    assert.deepEqual(
+      rejected.map((row) => row.reason),
+      ["product_mismatch"],
+      productId
+    );
+  }
+});
+
+test("Regional Fix Pack: outside a priced region, or with no regional product set, checkout is the normal product", async () => {
+  for (const [country, overrides] of [
+    ["US", REGIONAL_ENV],
+    ["", REGIONAL_ENV],
+    ["IN", {}]
+  ]) {
+    const world = createWorld(overrides);
+    const token = await arrangeOwnerSession(world.db);
+    arrangeSavedReport(world.db);
+    const { calls } = await withDodo(async (calls) => ({
+      response: await send(
+        world.env,
+        apiRequest("/api/beta/fix-request", { method: "POST", token, country, body: { reportId: REPORT_ID } })
+      ),
+      calls
+    }));
+    const [checkout] = dodoCheckoutCalls(calls);
+    assert.deepEqual(checkout.body.product_cart, [{ product_id: "pdt_fix_pack", quantity: 1 }], country);
+    assert.deepEqual(checkout.body.feature_flags, { allow_discount_code: false }, country);
+    assert.equal(fixRequestRow(world.db).product_id, "pdt_fix_pack");
+  }
+});
+
+test("Regional Pro and Agency: Brazil checks out on the regional products, and their subscriptions activate", async () => {
+  const world = createWorld(REGIONAL_ENV);
+  const token = await arrangeOwnerSession(world.db);
+  arrangeVerifiedSite(world.db);
+  const pro = await withDodo(async (calls) => ({
+    response: await send(
+      world.env,
+      apiRequest("/api/beta/monitoring-checkout", { method: "POST", token, country: "BR", body: {} })
+    ),
+    calls
+  }));
+  assert.equal(pro.response.status, 200, JSON.stringify(pro.response.body));
+  const [proCheckout] = dodoCheckoutCalls(pro.calls);
+  assert.deepEqual(proCheckout.body.product_cart, [{ product_id: "pdt_monitoring_t2", quantity: 1 }]);
+  assert.deepEqual(proCheckout.body.billing_address, { country: "BR" });
+  assert.equal(proCheckout.body.feature_flags.allow_customer_editing_country, false);
+
+  const agency = await withDodo(async (calls) => ({
+    response: await send(
+      world.env,
+      apiRequest("/api/beta/agency-checkout", { method: "POST", token, country: "BR", body: {} })
+    ),
+    calls
+  }));
+  assert.equal(agency.response.status, 200, JSON.stringify(agency.response.body));
+  const [agencyCheckout] = dodoCheckoutCalls(agency.calls);
+  assert.deepEqual(agencyCheckout.body.product_cart, [{ product_id: "pdt_agency_t2", quantity: 1 }]);
+  assert.equal(agencyCheckout.body.feature_flags.allow_customer_editing_country, false);
+
+  const active = {
+    type: "subscription.active",
+    data: subscriptionData({ product_cart: [{ product_id: "pdt_monitoring_t2", quantity: 1 }] })
+  };
+  const activated = await withDodo(() => send(world.env, webhookRequest(active, "wh_sub_regional")));
+  assert.equal(activated.status, 200, JSON.stringify(activated.body));
+  assert.equal(activated.body.entitlementStatus, "active");
+  assert.equal(world.db.rows("SELECT product_id FROM offer_entitlements")[0].product_id, "pdt_monitoring_t2");
+});
+
+test("Regional Pro: a subscription on another plan's regional product is refused", async () => {
+  const world = createWorld(REGIONAL_ENV);
+  const wrong = {
+    type: "subscription.active",
+    data: subscriptionData({ product_cart: [{ product_id: "pdt_agency_t2", quantity: 1 }] })
+  };
+  const result = await withDodo(() => send(world.env, webhookRequest(wrong, "wh_sub_wrong_regional")));
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.reason, "product_mismatch");
+  assert.equal(world.db.rows("SELECT id FROM offer_entitlements WHERE status = 'active'").length, 0);
+});
+
+test("Public pricing shows the regional Fix Pack price with the country only where a regional product is set", async () => {
+  const launch = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const regional = createWorld({ ...REGIONAL_ENV, SEOFIXKIT_LAUNCH_DATE: launch });
+  const india = await withDodo(() => send(regional.env, apiRequest("/api/public-pricing", { country: "IN" })));
+  const indiaFixPack = india.body.plans.find((plan) => plan.key === "fix_pack");
+  assert.deepEqual(india.body.region, { country: "IN", name: "India" });
+  assert.equal(indiaFixPack.price, "$39");
+  assert.equal(indiaFixPack.earlyBird.regularPrice, "$119");
+
+  const us = await withDodo(() => send(regional.env, apiRequest("/api/public-pricing", { country: "US" })));
+  assert.equal(us.body.region, null);
+  assert.equal(us.body.plans.find((plan) => plan.key === "fix_pack").price, "$99");
+
+  const unset = createWorld({ SEOFIXKIT_LAUNCH_DATE: launch });
+  const fallback = await withDodo(() => send(unset.env, apiRequest("/api/public-pricing", { country: "IN" })));
+  assert.equal(fallback.body.region, null);
+  assert.equal(fallback.body.plans.find((plan) => plan.key === "fix_pack").price, "$99");
+
+  const page = await withDodo(() => send(regional.env, apiRequest("/pricing", { country: "IN" })));
+  assert.match(page.body, /Prices adjusted for India/);
 });

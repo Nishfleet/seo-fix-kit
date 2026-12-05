@@ -176,6 +176,15 @@ function problem(key, severity, evidence, fix, extra = {}) {
 }
 
 const digitsOnly = (value) => /^\d+$/.test(String(value || ""));
+const firstBy = (rows, key) => {
+  const seen = new Set();
+  return rows.filter((row) => {
+    const id = key(row);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+};
 
 export function proposedChanges(negatives = [], searchTerms = []) {
   const ids = new Map();
@@ -197,7 +206,7 @@ export function proposedChanges(negatives = [], searchTerms = []) {
 export function pauseKeywordChanges(keywords = [], totals = accountTotals()) {
   if (!(totals.conversions > 0)) return [];
   const floor = Math.max(totals.cpa || 0, 0);
-  return keywords
+  return firstBy(keywords, (row) => `${row.adGroupId}:${row.criterionId}`)
     .filter(
       (row) =>
         num(row.conversions) === 0 &&
@@ -224,7 +233,7 @@ export function pauseKeywordChanges(keywords = [], totals = accountTotals()) {
 export function budgetMoveChanges(campaigns = [], { wastedCost = 0, totals = accountTotals(), days = 30 } = {}) {
   const freedPerDay = money(wastedCost / days);
   if (!(freedPerDay > 0) || !(totals.conversions > 0)) return [];
-  const candidates = campaigns
+  const candidates = firstBy(campaigns, (row) => String(row.id))
     .filter(
       (row) =>
         num(row.budgetLost) >= 0.1 &&
