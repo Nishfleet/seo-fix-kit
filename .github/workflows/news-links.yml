@@ -1,0 +1,68 @@
+name: News links daily
+
+# Reads the newest Common Crawl CC-NEWS files (news pages fetched in the last
+# hours) for links to tracked sites (server/build-news-links.js,
+# docs/backlinks.md#links-from-the-news), so new links show within days.
+# Each run continues where the last stopped (backlinks/news/progress.json).
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: news-links
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SHARDS: 4
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+    timeout-minutes: 130
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      SHARD: ${{ matrix.shard }}
+      BACKLINKS_EXTRA_TARGETS: ${{ vars.BACKLINKS_EXTRA_TARGETS }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Scan news shard ${{ matrix.shard }}
+        run: >-
+          node --max-old-space-size=6144 server/build-news-links.js scan --shard "$SHARD/$SHARDS" --minutes 110
+          --run "$GITHUB_RUN_ID"
+
+  publish:
+    needs: scan
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Merge news links
+        run: node server/build-news-links.js publish --shards "$SHARDS" --run "$GITHUB_RUN_ID"

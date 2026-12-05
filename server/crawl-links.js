@@ -7,11 +7,13 @@ import {
   BACKLINKS_POINTER_KEY,
   BACKLINKS_TARGETS_KEY,
   backlinksKey,
-  backlinksLiveKey
+  backlinksLiveKey,
+  newsLinksKey
 } from "../shared/backlinks.js";
 import {
   CRAWLER_AGENT_TOKEN,
   CRAWLER_USER_AGENT,
+  dueForCheck,
   htmlBacklinks,
   linkListPages,
   liveFile,
@@ -19,7 +21,7 @@ import {
 } from "../shared/link-check.js";
 import { r2Api } from "./build-backlinks.js";
 
-const PAGES_PER_TARGET = 150;
+const PAGES_PER_TARGET = 300;
 const PAGES_PER_HOST = 30;
 const MAX_PAGES = 60_000;
 const HOSTS_AT_ONCE = 32;
@@ -208,14 +210,19 @@ async function main(args) {
   const known = new Map();
   const previous = new Map();
   const pages = [];
+  const now = Date.now();
   for (const domain of domains) {
     const file = ungz(await r2.get(backlinksKey(pointer.crawl, domain)).catch(() => null));
     const before = ungz(await r2.get(backlinksLiveKey(domain)).catch(() => null));
-    known.set(domain, file?.links || []);
+    const news = ungz(await r2.get(newsLinksKey(domain)).catch(() => null));
+    const links = [...(news?.links || []), ...(file?.links || [])];
+    known.set(domain, links);
     previous.set(domain, before);
     pages.push(
       ...pagesToCheck(
-        [...(file?.links || []), ...(before?.discovered || [])].filter((link) => link.source),
+        [...links, ...(before?.discovered || [])].filter(
+          (link) => link.source && dueForCheck(before?.pages?.[link.source], now)
+        ),
         PAGES_PER_TARGET
       )
     );

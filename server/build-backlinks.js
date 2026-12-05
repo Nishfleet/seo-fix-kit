@@ -26,14 +26,14 @@ const MERGED_CAP = 5000;
 const SCRIPT = fileURLToPath(import.meta.url);
 const HOST_PATTERN = /(?:\\?\/){2}([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
 
-async function* gunzippedLines(source) {
+export async function* gunzippedLines(source) {
   const input = /^https?:\/\//.test(source) ? Readable.fromWeb((await fetchOk(source)).body) : createReadStream(source);
   const gunzip = createGunzip();
   pipeline(input, gunzip, () => {});
   yield* createInterface({ input: gunzip, crlfDelay: Infinity });
 }
 
-function targetMatcher(targets) {
+export function targetMatcher(targets) {
   const cache = new Map();
   return (line) => {
     for (const match of line.matchAll(HOST_PATTERN)) {
@@ -256,12 +256,12 @@ export function shareOf(items, shard) {
   return items.filter((_, position) => position % count === index);
 }
 
-function argValue(args, name) {
+export function argValue(args, name) {
   const at = args.indexOf(`--${name}`);
   return at >= 0 ? args[at + 1] || "" : "";
 }
 
-function r2FromEnv() {
+export function r2FromEnv() {
   const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_API_TOKEN: token } = process.env;
   if (!accountId || !token) throw new Error("needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN");
   return r2Api({ accountId, token, bucket: process.env.BACKLINKS_BUCKET || "seofixkit-reports" });
