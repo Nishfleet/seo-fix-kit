@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.4.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.5.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -40,6 +40,8 @@ final class SEOFixKit_Connector {
 		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
 		add_action('wp_head', array(__CLASS__, 'site_schema'), 2);
 		add_action('template_redirect', array(__CLASS__, 'redirects'), 1);
+		add_action('wp_abilities_api_categories_init', array(__CLASS__, 'ability_category'));
+		add_action('wp_abilities_api_init', array(__CLASS__, 'abilities'));
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
 	}
 
@@ -283,6 +285,120 @@ final class SEOFixKit_Connector {
 		if ('' !== $json && is_array(json_decode($json, true))) {
 			echo '<script type="application/ld+json">' . $json . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stored with JSON_HEX_TAG, so it cannot close the script tag.
 		}
+	}
+
+	public static function ability_category() {
+		if (function_exists('wp_register_ability_category')) {
+			wp_register_ability_category('seofixkit', array(
+				'label' => 'SEO Fix Kit',
+				'description' => 'Read and change page SEO fields, 404s and redirects.',
+			));
+		}
+	}
+
+	private static function page_input() {
+		return array(
+			'type' => 'object',
+			'properties' => array('url' => array('type' => 'string', 'description' => 'The full address of a post or page on this site.')),
+			'required' => array('url'),
+		);
+	}
+
+	private static function ability_page($input) {
+		$found = self::resolve(array('url' => isset($input['url']) ? (string) $input['url'] : ''));
+		return is_wp_error($found) ? $found : (int) $found['id'];
+	}
+
+	public static function abilities() {
+		if (!function_exists('wp_register_ability')) {
+			return;
+		}
+		$read_meta = array('public' => true, 'annotations' => array('readonly' => true), 'mcp' => array('public' => true, 'type' => 'tool'));
+		$write_meta = array('public' => true, 'annotations' => array('readonly' => false, 'destructive' => false, 'idempotent' => true), 'mcp' => array('public' => true, 'type' => 'tool'));
+		wp_register_ability('seofixkit/get-seo-fields', array(
+			'label' => 'Get page SEO fields',
+			'description' => 'Returns the title, meta description, canonical URL, social share fields and structured data of a post or page, as your SEO plugin stores them.',
+			'category' => 'seofixkit',
+			'input_schema' => self::page_input(),
+			'execute_callback' => function ($input) {
+				$id = self::ability_page($input);
+				return is_wp_error($id) ? $id : array('id' => $id, 'seoPlugin' => self::seo_plugin(), 'fields' => self::get_fields($id));
+			},
+			'permission_callback' => function () {
+				return current_user_can('edit_posts');
+			},
+			'meta' => $read_meta,
+		));
+		wp_register_ability('seofixkit/set-seo-fields', array(
+			'label' => 'Set page SEO fields',
+			'description' => 'Sets the title, meta description or canonical URL of a post or page. Pass an empty string to clear a field. Ask the site owner before changing a live page.',
+			'category' => 'seofixkit',
+			'input_schema' => array(
+				'type' => 'object',
+				'properties' => array(
+					'url' => array('type' => 'string'),
+					'title' => array('type' => 'string', 'maxLength' => 300),
+					'description' => array('type' => 'string', 'maxLength' => 500),
+					'canonical' => array('type' => 'string', 'maxLength' => 2000),
+				),
+				'required' => array('url'),
+			),
+			'execute_callback' => function ($input) {
+				$id = self::ability_page($input);
+				if (is_wp_error($id)) {
+					return $id;
+				}
+				$fields = array();
+				foreach (array('title', 'description', 'canonical') as $field) {
+					if (isset($input[$field])) {
+						$fields[$field] = (string) $input[$field];
+					}
+				}
+				if (!$fields) {
+					return new WP_Error('seofixkit_nothing', 'Pass a title, description or canonical to set.', array('status' => 400));
+				}
+				return self::write(array('id' => $id, 'fields' => $fields));
+			},
+			'permission_callback' => function ($input) {
+				$id = self::ability_page(is_array($input) ? $input : array());
+				return !is_wp_error($id) && current_user_can('edit_post', $id);
+			},
+			'meta' => $write_meta,
+		));
+		wp_register_ability('seofixkit/list-404s', array(
+			'label' => 'List addresses that return 404',
+			'description' => 'Returns the most-hit addresses on this site that answered 404, with hit counts and the page that linked to them.',
+			'category' => 'seofixkit',
+			'input_schema' => array('type' => 'object', 'properties' => new stdClass()),
+			'execute_callback' => function () {
+				return self::not_found_list();
+			},
+			'permission_callback' => array(__CLASS__, 'can_manage'),
+			'meta' => $read_meta,
+		));
+		wp_register_ability('seofixkit/add-redirect', array(
+			'label' => 'Add a redirect',
+			'description' => 'Redirects a path on this site to another page on this site (301 by default). Ask the site owner first.',
+			'category' => 'seofixkit',
+			'input_schema' => array(
+				'type' => 'object',
+				'properties' => array(
+					'from' => array('type' => 'string', 'description' => 'Path to redirect, like /old-page'),
+					'to' => array('type' => 'string', 'description' => 'Full address of the page to send visitors to'),
+					'code' => array('type' => 'integer', 'enum' => array(301, 302)),
+				),
+				'required' => array('from', 'to'),
+			),
+			'execute_callback' => function ($input) {
+				return self::redirect_save(array('redirects' => array(array(
+					'from' => isset($input['from']) ? (string) $input['from'] : '',
+					'to' => isset($input['to']) ? (string) $input['to'] : '',
+					'code' => isset($input['code']) ? (int) $input['code'] : 301,
+				))));
+			},
+			'permission_callback' => array(__CLASS__, 'can_manage'),
+			'meta' => $write_meta,
+		));
 	}
 
 	public static function can_edit($request) {
@@ -773,6 +889,7 @@ With this plugin you can:
 * Undo any applied fix.
 * See which addresses return 404 and redirect them to the right page.
 * Add site-wide Organization and WebSite structured data.
+* Let AI assistants that use the WordPress MCP Adapter read and fix page SEO, list 404s and add redirects (WordPress 6.9 and later).
 
 If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
 
@@ -810,6 +927,9 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.5.0 =
+* New: on WordPress 6.9 and later, AI assistants connected through the WordPress MCP Adapter can read and set page SEO fields, list 404s and add redirects, with the permissions of the signed-in user.
 
 = 1.4.0 =
 * New: a log of addresses that return 404, and redirects you approve in SEO Fix Kit (301 or 302).

@@ -51,3 +51,41 @@ Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), the
 - Site-wide schema: one Organization + WebSite graph built from the report (brand name, logo, social profiles, language)
   with the `/#organization` and `/#website` IDs that Yoast and Rank Math use, so the nodes merge instead of duplicating.
   The plugin prints it on every page.
+
+## More apply targets
+
+| CMS | Connect with | What changes |
+| --- | --- | --- |
+| BigCommerce | Store hash + store-level API token | products, categories and web pages: page title and meta description |
+| Magento (Adobe Commerce) | Store address + integration access token | products, categories and CMS pages: meta title and meta description |
+| Strapi | Strapi address + collections + API token | entries matched by `slug`, fields of the shared `seo` component |
+| Storyblok | Space ID + region + personal access token | stories matched by full slug, an `seo` object or top-level SEO fields; republished only when it had no pending changes |
+| Duda | Site ID + partner API user and password | page SEO title and description; optional publish |
+| Framer | none (no SEO API) | guided page-by-page steps |
+
+Magento and Strapi addresses go through the private-address guard like WordPress and Ghost.
+
+## Internal links
+
+The "Internal link opportunities" finding lists unlinked mentions of weak pages on stronger pages. On WordPress each one
+is an apply row (`link:<target URL>`, value = the words to link): the first plain-text mention outside links, headings,
+code and comments becomes a link, in the block editor content through the core REST API. Applying twice adds nothing,
+the live check looks for the link on the page, and undo removes it.
+
+## Ask this report
+
+Paid reports get a question box answered from the report's own findings and pages (`POST /api/reports/:id/assistant`,
+also `POST /v1/audits/:id/ask` and the `ask_audit` MCP tool). Each question costs $0.05 from the plan's monthly
+allowance.
+
+## Google Docs add-on
+
+`integrations/google-docs` is an editor add-on that sends the open document to `POST /v1/draft-check` with the user's
+API key. Publishing it needs a Google Cloud project and Marketplace review (steps in its README).
+
+## WordPress plugin 1.5.0: MCP abilities
+
+On WordPress 6.9+, the plugin registers four abilities in the `seofixkit` category, marked public for the WordPress MCP
+Adapter: `seofixkit/get-seo-fields`, `seofixkit/set-seo-fields`, `seofixkit/list-404s` and `seofixkit/add-redirect`.
+They run with the signed-in user's own capabilities (`edit_post` for SEO fields, `manage_options` for 404s and
+redirects).
