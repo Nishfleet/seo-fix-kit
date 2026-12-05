@@ -248,7 +248,9 @@ function subscriptionData(overrides = {}) {
 
 function databaseSnapshot(db) {
   const tables = db
-    .rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .rows(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'api_latency' ORDER BY name"
+    )
     .map((row) => row.name);
   return Object.fromEntries(tables.map((table) => [table, db.rows(`SELECT * FROM "${table}" ORDER BY rowid`)]));
 }

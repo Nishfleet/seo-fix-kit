@@ -1,4 +1,5 @@
 import { validateOp } from "./ops.js";
+import { htmlToMarkdown } from "../agent-readiness.js";
 
 const pathKey = (pageUrl) => {
   const url = new URL(pageUrl);
@@ -36,12 +37,22 @@ const PATH_OF = `function pathOf(url) {
   return FIXES[path + url.search] ? path + url.search : path;
 }`;
 
-export function edgeWorkerScript(ops = [], { siteHost = "", generatedAt = "" } = {}) {
+export function agentLinks({ sitemaps = [], llmsTxt = false, origin = "" } = {}) {
+  const links = sitemaps.slice(0, 3).map((url) => `<${url}>; rel="sitemap"`);
+  if (llmsTxt && origin) links.push(`<${origin}/llms.txt>; rel="describedby"; type="text/plain"`);
+  return links.join(", ");
+}
+
+export function edgeWorkerScript(ops = [], { siteHost = "", generatedAt = "", markdown = true, links = "" } = {}) {
   const { pages, count } = edgeFixMap(ops, siteHost);
   return `// SEO Fix Kit edge fixes for ${siteHost || "your site"}${generatedAt ? `, generated ${generatedAt}` : ""}.
 // ${count} fix${count === 1 ? "" : "es"}. Deploy as a Cloudflare Worker with the route ${siteHost || "example.com"}/*.
 // Crawlers and visitors get the fixed HTML. Remove a page from FIXES once your CMS has the fix.
+// AI agents that send "Accept: text/markdown" get the same page as Markdown (set MARKDOWN to false to stop).
 const FIXES = ${scriptJson(pages)};
+const MARKDOWN = ${markdown ? "true" : "false"};
+const LINKS = ${JSON.stringify(links || "")};
+const htmlToMarkdown = ${htmlToMarkdown.toString()};
 
 const META = {
   description: ["name", "description"],
@@ -57,11 +68,36 @@ ${PATH_OF}
 
 export default {
   async fetch(request) {
+    const wantsMarkdown = MARKDOWN && request.method === "GET" && /text\\/markdown/i.test(request.headers.get("accept") || "");
+    if (wantsMarkdown) {
+      const headers = new Headers(request.headers);
+      headers.set("accept", "text/html");
+      request = new Request(request, { headers });
+    }
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (request.method !== "GET" || !type.includes("text/html")) return response;
     const fields = FIXES[pathOf(new URL(request.url))];
-    if (!fields) return response;
+    const fixed = fields ? await rewrite(response, fields) : response;
+    if (wantsMarkdown) {
+      const markdown = htmlToMarkdown(await fixed.text(), request.url);
+      const headers = new Headers(fixed.headers);
+      headers.set("content-type", "text/markdown; charset=utf-8");
+      headers.set("x-markdown-tokens", String(Math.ceil(markdown.length / 4)));
+      headers.delete("content-length");
+      headers.delete("content-encoding");
+      headers.append("vary", "Accept");
+      return new Response(markdown, { status: fixed.status, headers });
+    }
+    if (!MARKDOWN && !LINKS) return fixed;
+    const out = new Response(fixed.body, fixed);
+    if (MARKDOWN) out.headers.append("vary", "Accept");
+    if (LINKS && new URL(request.url).pathname === "/") out.headers.append("link", LINKS);
+    return out;
+  }
+};
+
+function rewrite(response, fields) {
     const seen = new Set();
     let rewriter = new HTMLRewriter();
     if (fields.title !== undefined)
@@ -126,8 +162,7 @@ export default {
       }
     });
     return rewriter.transform(response);
-  }
-};
+}
 `;
 }
 

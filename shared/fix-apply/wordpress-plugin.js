@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.2.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.3.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -33,6 +33,8 @@ final class SEOFixKit_Connector {
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
+		add_action('send_headers', array(__CLASS__, 'agent_headers'));
+		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
 	}
 
@@ -480,6 +482,70 @@ final class SEOFixKit_Connector {
 		return '' !== $own ? $own : $title;
 	}
 
+	private static function wants_markdown() {
+		$accept = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
+		return false !== stripos($accept, 'text/markdown');
+	}
+
+	public static function sitemap_url() {
+		$plugin = self::seo_plugin();
+		if ('yoast' === $plugin || 'rankmath' === $plugin) {
+			return home_url('/sitemap_index.xml');
+		}
+		if ('seopress' === $plugin) {
+			return home_url('/sitemaps.xml');
+		}
+		if ('aioseo' === $plugin) {
+			return home_url('/sitemap.xml');
+		}
+		return function_exists('get_sitemap_url') ? get_sitemap_url('index') : home_url('/wp-sitemap.xml');
+	}
+
+	// Tell AI agents the page also comes as Markdown, and where the sitemap is.
+	public static function agent_headers() {
+		if (is_admin() || headers_sent()) {
+			return;
+		}
+		header('Vary: Accept', false);
+		$path = isset($_SERVER['REQUEST_URI']) ? (string) wp_parse_url(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH) : '';
+		$home = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
+		$sitemap = self::sitemap_url();
+		if ($sitemap && rtrim($path, '/') === rtrim($home, '/')) {
+			header('Link: <' . esc_url_raw($sitemap) . '>; rel="sitemap"', false);
+		}
+	}
+
+	// Serve a post or page as Markdown to agents that send "Accept: text/markdown".
+	public static function markdown() {
+		if (!self::wants_markdown() || !is_singular()) {
+			return;
+		}
+		$post = get_queried_object();
+		if (!$post || 'publish' !== get_post_status($post) || post_password_required($post)) {
+			return;
+		}
+		$html = apply_filters('the_content', $post->post_content); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter.
+		$html = preg_replace('#<(script|style|noscript|form|iframe)\b[^>]*>.*?</\1>#is', '', $html);
+		$html = preg_replace_callback('#<h([1-6])\b[^>]*>(.*?)</h\1>#is', function ($m) {
+			return "\n\n" . str_repeat('#', (int) $m[1]) . ' ' . trim(wp_strip_all_tags($m[2])) . "\n\n";
+		}, $html);
+		$html = preg_replace_callback('#<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>#is', function ($m) {
+			$label = trim(wp_strip_all_tags($m[2]));
+			return '' === $label ? '' : '[' . $label . '](' . esc_url_raw($m[1]) . ')';
+		}, $html);
+		$html = preg_replace('#<li\b[^>]*>#i', "\n- ", $html);
+		$html = preg_replace('#</?(p|div|ul|ol|br|tr|table|blockquote|section)\b[^>]*>#i', "\n", $html);
+		$text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8');
+		$text = trim(preg_replace("/\n{3,}/", "\n\n", preg_replace('/[ \t]+/', ' ', $text)));
+		$markdown = '# ' . get_the_title($post) . "\n\n" . $text . "\n";
+		status_header(200);
+		header('Content-Type: text/markdown; charset=utf-8');
+		header('Vary: Accept', false);
+		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
+		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
+		exit;
+	}
+
 	public static function head() {
 		if (!is_singular() && !is_front_page()) {
 			return;
@@ -582,8 +648,11 @@ Only your home page address, and only when you press the button. See External se
 
 == Changelog ==
 
-= 1.2.0 =
+= 1.3.0 =
 * New: approved image alt text is written into the page content, or the media library for images outside it.
+
+= 1.2.0 =
+* New: AI agents that ask for Markdown get your posts and pages as Markdown, and the home page names your sitemap in a Link header.
 
 = 1.1.0 =
 * New: check your home page's score from Tools > SEO Fix Kit.

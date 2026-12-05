@@ -1,3 +1,4 @@
+import { normalizeKeyword } from "./keyword-volume.js";
 import { registrableDomain } from "./link-graph.js";
 import { FEATURE_LABELS, featureCodes, serpFeatureRow } from "./serp-features.js";
 
@@ -466,5 +467,70 @@ export function serpInsightsTeaser(insights) {
     questions: (insights.questions || []).reduce((sum, row) => sum + row.missing.length, 0),
     wrongPages: (insights.wrongPages || []).length,
     drops: (insights.drops?.rows || []).length
+  };
+}
+
+export const POSITION_GAP = 3;
+
+export function searchConsolePositions(rows) {
+  const byKeyword = new Map();
+  for (const row of rows || []) {
+    const keyword = normalizeKeyword(row?.query ?? row?.keyword);
+    const position = Number(row?.position);
+    const impressions = Number(row?.impressions) || 0;
+    if (!keyword || !(position > 0) || row?.source !== "search-console-api") continue;
+    if (!byKeyword.has(keyword))
+      byKeyword.set(keyword, { weighted: 0, weights: 0, impressions: 0, clicks: 0, best: null });
+    const entry = byKeyword.get(keyword);
+    const weight = Math.max(1, impressions);
+    entry.weighted += position * weight;
+    entry.weights += weight;
+    entry.impressions += impressions;
+    entry.clicks += Number(row?.clicks) || 0;
+    if (!entry.best || impressions > entry.best.impressions)
+      entry.best = { url: String(row?.pageUrl || ""), impressions };
+  }
+  const out = new Map();
+  for (const [keyword, entry] of byKeyword) {
+    out.set(keyword, {
+      position: Math.round((entry.weighted / entry.weights) * 10) / 10,
+      impressions: entry.impressions,
+      clicks: entry.clicks,
+      url: entry.best?.url || ""
+    });
+  }
+  return out;
+}
+
+export function positionVerdict(tracked, searchConsole, gap = POSITION_GAP) {
+  const seen = tracked > 0 ? tracked : 11;
+  if (seen > 10 && searchConsole > 10) return "agree";
+  const difference = seen - searchConsole;
+  if (difference >= gap) return "lower";
+  if (difference <= -gap) return "higher";
+  return "agree";
+}
+
+export function positionChecks(keywords) {
+  const rows = (keywords || []).filter((row) => row?.gsc?.position > 0);
+  const out = [];
+  for (const row of rows) {
+    const verdict = positionVerdict(row.position, row.gsc.position);
+    const pageDiffers = Boolean(row.position > 0 && row.url && row.gsc.url && urlKey(row.url) !== urlKey(row.gsc.url));
+    if (verdict === "agree" && !pageDiffers) continue;
+    out.push({
+      keyword: row.keyword,
+      tracked: row.position || 0,
+      searchConsole: row.gsc.position,
+      impressions: row.gsc.impressions,
+      verdict,
+      trackedUrl: row.url || "",
+      searchConsoleUrl: pageDiffers ? row.gsc.url : ""
+    });
+  }
+  return {
+    checked: rows.length,
+    agree: rows.length - out.length,
+    rows: out.sort((a, b) => b.impressions - a.impressions || a.keyword.localeCompare(b.keyword)).slice(0, 25)
   };
 }

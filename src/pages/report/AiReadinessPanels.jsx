@@ -54,6 +54,13 @@ export function AiAnswerReadinessPanel({ audit }) {
             value={`${summary.aiCrawlersAllowed}/${summary.aiCrawlersChecked}`}
           />
         ) : null}
+        {summary.agentReadinessLevel !== null && summary.agentReadinessLevel !== undefined ? (
+          <Metric
+            label="Agent ready"
+            tone={summary.agentReadinessLevel === 5 ? "good" : undefined}
+            value={`${summary.agentReadinessLevel}/5`}
+          />
+        ) : null}
         <Metric label="llms.txt" value={summary.llmsTxtStatus === "reachable" ? "Yes" : "No"} />
         <Metric label="Ranked by" value={summary.trafficRanked ? "Search traffic" : "Report order"} />
       </div>
@@ -114,6 +121,22 @@ export function AiAnswerReadinessPanel({ audit }) {
             title={page.label || page.url}
             detail={page.title || "Canonical or internal links need review"}
             proof="Set one canonical URL and link to related pages."
+          />
+        ))}
+        {(checks.agentReadiness?.steps || []).map((step) => (
+          <AiReadinessRow
+            key={`agent-${step.level}`}
+            state={step.passed ? "live" : "lost"}
+            label={`Agent level ${step.level}`}
+            title={step.label}
+            detail={step.passed ? "Passed" : "Not yet"}
+            proof={
+              step.level === 4 && checks.agentReadiness.tokenSavingsPercent
+                ? `Markdown would cut what agents read by about ${checks.agentReadiness.tokenSavingsPercent}%.`
+                : step.level === 5 && checks.agentReadiness.present?.length
+                  ? `Found: ${checks.agentReadiness.present.join(", ")}.`
+                  : ""
+            }
           />
         ))}
         {summary.llmsTxtStatus === "reachable" ? (

@@ -19,6 +19,7 @@ Check these first, in this order:
 | Emails not arriving | Sender domain auth or binding | Cloudflare Email Service logs. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS. |
 | Database wrong after a bad change | Bad migration or bulk update | `docs/restore-runbook.md` (D1 Time Travel, last 30 days). |
 | Google connect fails for everyone | OAuth client or verification | Google Cloud console, OAuth consent screen status; `GOOGLE_OAUTH_*` secrets. |
+| "API p95 over budget" alert email | Slow D1 queries, a slow upstream, or a slow deploy | Every API response has a `Server-Timing` header (`total`, `db`). Hourly p95 per route: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT hour, route, count, total_ms / count AS avg_ms FROM api_latency ORDER BY hour DESC, count DESC LIMIT 40"`. Budgets live in `LATENCY_BUDGETS` (`worker/lib/performance.js`). |
 
 After any outage longer than 15 minutes: post a line on `/status` incidents
 (once that feed ships), email affected paying customers, and write three

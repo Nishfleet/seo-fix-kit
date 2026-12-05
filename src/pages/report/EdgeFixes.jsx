@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { edgeSnippetScript, edgeWorkerScript } from "../../../shared/fix-apply/edge.js";
+import { agentLinks, edgeSnippetScript, edgeWorkerScript } from "../../../shared/fix-apply/edge.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 
@@ -14,12 +14,16 @@ function download(filename, text) {
   URL.revokeObjectURL(url);
 }
 
-export function EdgeFixes({ candidates, siteHost }) {
+export function EdgeFixes({ candidates, siteHost, agentFiles }) {
   const [mode, setMode] = useState("worker");
   const code = useMemo(() => {
-    const options = { siteHost, generatedAt: new Date().toISOString().slice(0, 10) };
+    const options = {
+      siteHost,
+      generatedAt: new Date().toISOString().slice(0, 10),
+      links: agentLinks(agentFiles || {})
+    };
     return mode === "worker" ? edgeWorkerScript(candidates, options) : edgeSnippetScript(candidates, options);
-  }, [candidates, mode, siteHost]);
+  }, [agentFiles, candidates, mode, siteHost]);
   if (!candidates?.length) return null;
   return (
     <details className="cms-edge">
@@ -36,7 +40,8 @@ export function EdgeFixes({ candidates, siteHost }) {
         <p>
           If your site runs through Cloudflare, create a Worker, paste this in, and add the route {siteHost}/*. Search
           engines and AI crawlers get the fixed titles, descriptions, canonicals and structured data in the HTML, with
-          no change to your site. Download a fresh copy after each audit.
+          no change to your site. AI agents that ask for Markdown get each page as Markdown, and the homepage tells them
+          where your sitemap is. Download a fresh copy after each audit.
         </p>
       ) : (
         <p>

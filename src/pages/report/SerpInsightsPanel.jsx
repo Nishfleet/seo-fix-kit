@@ -6,6 +6,14 @@ import StatusMessage from "../../StatusMessage.jsx";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
+const POSITION_NOTES = {
+  lower:
+    "Most searchers see you higher than this check. Your rank depends on place or device, so check the market you sell in.",
+  higher:
+    "This check sees you higher than most searchers do. You rank in some places or on some devices but not others, so the position isn't secure yet.",
+  agree: "Google ranks a different page of yours for most searchers. Pick one page for this keyword."
+};
+
 const rank = (position) => (position ? `#${position}` : "not in top 10");
 
 function featureNote(row) {
@@ -240,6 +248,34 @@ export default function SerpInsightsPanel({ reportId }) {
                   <small>{row.urls.join(" · ")}</small>
                 </div>
                 <p>Pick one page for this keyword and merge or redirect the other.</p>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {serp.positionCheck?.rows.length > 0 && (
+        <>
+          <h3>Our rank check vs your Search Console</h3>
+          <p className="quiet-note">
+            They agree on {formatCount(serp.positionCheck.agree)} of {formatCount(serp.positionCheck.checked)} keywords.
+            Search Console averages every searcher, place and device; our check is one desktop search in {serp.market}.
+          </p>
+          <div className="keyword-rank-grid">
+            {serp.positionCheck.rows.slice(0, 10).map((row) => (
+              <article key={`gsc-${row.keyword}`} className="keyword-rank-row">
+                <div>
+                  <span>
+                    This check: {rank(row.tracked)} · Search Console: #{row.searchConsole}
+                  </span>
+                  <strong>{row.keyword}</strong>
+                  <small>
+                    {row.searchConsoleUrl
+                      ? `Search Console's top page: ${row.searchConsoleUrl}`
+                      : `${formatCount(row.impressions)} impressions`}
+                  </small>
+                </div>
+                <p>{POSITION_NOTES[row.verdict]}</p>
               </article>
             ))}
           </div>

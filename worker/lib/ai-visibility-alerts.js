@@ -1,0 +1,129 @@
+import robotsParser from "robots-parser";
+import { listPageMentions } from "../../shared/ai-visibility-depth.js";
+import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../shared/ai-visibility.js";
+import { escapeHtml } from "../../shared/html.js";
+import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { emailPreferencesFor } from "./audit-emails.js";
+import { runBounded } from "./bounded.js";
+import { emailSender, sendWorkerEmail } from "./email.js";
+import { deliverApiWebhooks } from "./webhooks.js";
+
+const LIST_TIMEOUT_MS = 10_000;
+const LIST_BYTES = 600_000;
+const USER_AGENT =
+  "SEOFixKitBot/1.0 (+https://github.com/Nishfleet/seo-fix-kit/blob/main/docs/backlinks.md#our-link-crawler)";
+
+async function readCapped(response, limit) {
+  if (!response.body?.getReader) return (await response.text().catch(() => "")).slice(0, limit);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  while (text.length < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+  }
+  reader.cancel().catch(() => {});
+  return text.slice(0, limit);
+}
+
+async function politeGet(url, fetcher, resolver) {
+  const { response } = await fetchPublicUrl(
+    fetcher,
+    url,
+    {
+      method: "GET",
+      headers: { "user-agent": USER_AGENT, accept: "text/html,text/plain;q=0.9,*/*;q=0.5" },
+      signal: AbortSignal.timeout(LIST_TIMEOUT_MS)
+    },
+    { privateAddressResolver: resolver, maxRedirects: 3 }
+  );
+  return response;
+}
+
+async function robotsAllow(url, fetcher, resolver, memo) {
+  const origin = new URL(url).origin;
+  if (!memo.has(origin)) {
+    memo.set(
+      origin,
+      politeGet(`${origin}/robots.txt`, fetcher, resolver)
+        .then(async (response) => (response.ok ? readCapped(response, 200_000) : ""))
+        .catch(() => "")
+        .then((text) => robotsParser(`${origin}/robots.txt`, text))
+    );
+  }
+  const robots = await memo.get(origin);
+  return robots.isAllowed(url, "SEOFixKitBot") !== false;
+}
+
+export async function checkListPages(
+  pages,
+  plan,
+  { fetcher, resolver = (host) => resolvesToPrivateAddress(host, fetcher) } = {}
+) {
+  if (!pages?.length || !fetcher) return pages || [];
+  const names = [plan.brand?.name, ...(plan.brand?.aliases || []), plan.brand?.host].filter(Boolean);
+  const memo = new Map();
+  return runBounded(pages, 4, async (page) => {
+    try {
+      if (!(await robotsAllow(page.url, fetcher, resolver, memo))) return { ...page, includesYou: null, rivals: [] };
+      const response = await politeGet(page.url, fetcher, resolver);
+      if (!response.ok) {
+        response.body?.cancel?.().catch?.(() => {});
+        return { ...page, includesYou: null, rivals: [] };
+      }
+      return { ...page, ...listPageMentions(await readCapped(response, LIST_BYTES), names, plan.competitors || []) };
+    } catch {
+      return { ...page, includesYou: null, rivals: [] };
+    }
+  });
+}
+
+const sourceLabel = (source) => CITATION_SOURCE_LABELS[source] || PROVIDER_LABELS[source] || source;
+
+export function citationAlertEmail({ host, lost, appOrigin, unsubscribeUrl }) {
+  const subject = `${host} lost ${lost.length} AI citation${lost.length === 1 ? "" : "s"}`;
+  const link = `${appOrigin}/beta/ai-visibility`;
+  const lines = lost
+    .slice(0, 10)
+    .map(
+      (row) =>
+        `${sourceLabel(row.source)} no longer cites ${host} for “${row.prompt}”${row.replacedBy?.length ? `; it cites ${row.replacedBy.join(", ")} now` : ""}.`
+    );
+  return {
+    subject,
+    preheader: lines[0] || subject,
+    text: `${subject}.\n\n${lines.map((line) => `- ${line}`).join("\n")}\n\nSee what changed: ${link}\n\nStop these emails: ${unsubscribeUrl}`,
+    html:
+      `<h1 style="font-size:20px;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</h1>` +
+      `<ul style="padding-left:18px;margin:0 0 16px">${lines.map((line) => `<li style="margin:0 0 6px">${escapeHtml(line)}</li>`).join("")}</ul>` +
+      `<p style="margin:0 0 16px"><a href="${escapeHtml(link)}">See what changed and how to win them back</a></p>` +
+      `<p style="font-size:12px;color:#6b6a65;margin:0"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6a65">Stop these emails</a>.</p>`,
+    tag: "ai-citation-lost"
+  };
+}
+
+export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = {}) {
+  const host = plan.brand?.host || "";
+  await deliverApiWebhooks(
+    env,
+    run.owner_email,
+    "ai_visibility.citation_lost",
+    {
+      site: { host, id: run.site_id },
+      run_id: run.id,
+      lost: lost.slice(0, 20)
+    },
+    webhookOptions
+  ).catch(() => {});
+  if (!env.EMAIL || !emailSender(env)) return;
+  const preferences = await emailPreferencesFor(env, run.owner_email);
+  if (!preferences?.auditEmails) return;
+  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
+  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
+  await sendWorkerEmail(env, {
+    to: preferences.ownerEmail,
+    ...citationAlertEmail({ host, lost, appOrigin, unsubscribeUrl }),
+    unsubscribeUrl
+  });
+}

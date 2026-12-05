@@ -438,10 +438,22 @@ export const loadAiFixes = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/ai-fixes`, { fallbackError: "AI-written fixes didn’t load. Try again." });
 export const aiFixAction = async (reportId, action, body = {}) =>
   send("POST", `/api/reports/${enc(reportId)}/ai-fixes/${action}`, body, "The AI writer didn’t answer. Try again.");
+export const loadProof = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/proof`, { fallbackError: "Your results didn’t load. Try again." });
+export const saveGoal = async (reportId, goal) =>
+  send("PUT", `/api/reports/${enc(reportId)}/goals`, goal, "Your goal wasn’t saved. Try again.");
+export const startSplitTest = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/split-tests`, body, "The split test didn’t start. Try again.");
+export const endSplitTest = async (reportId, testId) =>
+  send("POST", `/api/reports/${enc(reportId)}/split-tests/${enc(testId)}/end`, {}, "The test didn’t stop. Try again.");
 export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}`, { fallbackError: "This site’s AI answers didn’t load. Try again." });
+export const fetchAiVisibilityIdeas = (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
+    fallbackError: "Suggested questions didn’t load. Try again."
+  });
 export const addAiVisibilitySite = async (body) =>
   send("POST", "/api/ai-visibility/sites", body, "The site wasn’t added. Try again.");
 export const updateAiVisibilitySite = async (id, body) =>
