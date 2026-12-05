@@ -8,6 +8,16 @@ export const BACKLINKS_SHOWN = 50;
 export const BACKLINK_TARGETS_MAX = 5000;
 export const BACKLINK_TARGET_DAYS = 120;
 
+export const BACKLINKS_LIVE_PREFIX = `${BACKLINKS_PREFIX}/live`;
+
+export function backlinksProgressKey(crawl) {
+  return `${BACKLINKS_PREFIX}/${crawl}/progress.json`;
+}
+
+export function backlinksLiveKey(domain) {
+  return `${BACKLINKS_LIVE_PREFIX}/${domain}.json.gz`;
+}
+
 export function backlinksKey(crawl, domain) {
   return `${BACKLINKS_PREFIX}/${crawl}/${domain}.json.gz`;
 }

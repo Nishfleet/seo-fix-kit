@@ -1,9 +1,10 @@
+import { spawn } from "node:child_process";
 import { createReadStream, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable, pipeline } from "node:stream";
 import { createGunzip, gunzipSync, gzipSync } from "node:zlib";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { fetchOk } from "./build-link-graph.js";
 import { registrableDomain } from "../shared/link-graph.js";
 import {
@@ -12,6 +13,7 @@ import {
   BACKLINKS_PREFIX,
   BACKLINKS_TARGETS_KEY,
   backlinksKey,
+  backlinksProgressKey,
   diverseLinks,
   pageBacklinks
 } from "../shared/backlinks.js";
@@ -19,7 +21,9 @@ import {
 const CC_DATA = "https://data.commoncrawl.org";
 const PART_CAP = 5000;
 const PER_SOURCE_CAP = 20;
-const PARALLEL_FILES = 3;
+const PARALLEL_FILES = 2;
+const MERGED_CAP = 5000;
+const SCRIPT = fileURLToPath(import.meta.url);
 const HOST_PATTERN = /(?:\\?\/){2}([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
 
 async function* gunzippedLines(source) {
@@ -53,6 +57,7 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
   const byTarget = new Map();
   const perSource = new Map();
   const stats = { files: 0, failed: 0, skipped: 0, pages: 0, kept: 0 };
+  const done = [];
 
   const keep = (link) => {
     let rows = byTarget.get(link.domain);
@@ -82,9 +87,10 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
     }
   };
 
-  const queue = [...files];
+  const queue = files.map((file, index) => [file, index]);
   const worker = async () => {
-    for (let file = queue.shift(); file; file = queue.shift()) {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [file, index] = next;
       if (Date.now() > deadline) {
         stats.skipped += 1;
         continue;
@@ -92,6 +98,7 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
       try {
         await scanOne(file);
         stats.files += 1;
+        done.push(index);
       } catch (error) {
         stats.failed += 1;
         log(`skipped ${file}: ${String(error?.message || error).slice(0, 200)}`);
@@ -103,14 +110,26 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
   log(`${shard}: ${JSON.stringify(stats)}`);
   const links = {};
   for (const [domain, rows] of byTarget) links[domain] = [...rows.values()];
-  return { crawl, shard, ...stats, targets: [...targetSet], links };
+  return { crawl, shard, ...stats, done, targets: [...targetSet], links };
 }
 
-export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt = new Date().toISOString() }) {
+export function mergeBacklinkParts({
+  parts,
+  crawl,
+  previous = "",
+  previousFiles = 0,
+  progress = null,
+  out,
+  builtAt = new Date().toISOString()
+}) {
   mkdirSync(out, { recursive: true });
   const targets = new Set(parts.flatMap((part) => part.targets || []));
   const byTarget = new Map([...targets].map((domain) => [domain, new Map()]));
+  const extra = new Map();
   for (const part of parts) {
+    for (const [domain, count] of Object.entries(part.extra || {})) {
+      if (byTarget.has(domain)) extra.set(domain, (extra.get(domain) || 0) + Number(count || 0));
+    }
     for (const [domain, rows] of Object.entries(part.links || {})) {
       const merged = byTarget.get(domain);
       if (!merged) continue;
@@ -120,12 +139,18 @@ export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt =
       }
     }
   }
+  const compact = { crawl, targets: [...targets], links: {}, extra: {} };
   let withLinks = 0;
   for (const [domain, merged] of byTarget) {
-    const { links, sourceDomains } = diverseLinks([...merged.values()], BACKLINKS_PER_DOMAIN);
+    const all = [...merged.values()];
+    const total = all.length + (extra.get(domain) || 0);
+    const { links, sourceDomains } = diverseLinks(all, BACKLINKS_PER_DOMAIN);
     if (links.length) withLinks += 1;
-    const file = { domain, crawl, builtAt, total: merged.size, sourceDomains, links };
+    const file = { domain, crawl, builtAt, total, sourceDomains, links };
     writeFileSync(join(out, `${domain}.json.gz`), gzipSync(JSON.stringify(file)));
+    const kept = all.length > MERGED_CAP ? diverseLinks(all, MERGED_CAP).links : all;
+    compact.links[domain] = kept.map((link) => [link.source, link.target, link.anchor, link.nofollow ? 1 : 0]);
+    if (total > kept.length) compact.extra[domain] = total - kept.length;
   }
   const sum = (key) => parts.reduce((total, part) => total + Number(part[key] || 0), 0);
   const pointer = {
@@ -136,12 +161,52 @@ export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt =
     targets: targets.size,
     withLinks,
     shards: parts.length,
-    files: sum("files"),
+    files: progress ? progress.files : sum("files"),
+    crawlFiles: progress?.total || 0,
+    previousFiles: previous && previous !== crawl ? previousFiles : 0,
     failedFiles: sum("failed"),
     pages: sum("pages")
   };
   writeFileSync(join(out, "current.json"), JSON.stringify(pointer, null, 2));
-  return pointer;
+  return { pointer, compact };
+}
+
+export function readProgress(body, crawl, total) {
+  const stored = body ? JSON.parse(String(body)) : null;
+  const size = stored?.crawl === crawl && stored.total ? stored.total : total;
+  const bits = Buffer.alloc(Math.ceil(size / 8));
+  if (stored?.crawl === crawl && stored.total === size) Buffer.from(stored.done || "", "base64").copy(bits);
+  let files = 0;
+  for (const byte of bits) for (let bit = byte; bit; bit &= bit - 1) files += 1;
+  return { crawl, total: size, bits, files };
+}
+
+export const isDone = (progress, position) => Boolean(progress.bits[position >> 3] & (1 << (position & 7)));
+
+export function markDone(progress, positions) {
+  for (const position of positions) {
+    if (position < 0 || position >= progress.total || isDone(progress, position)) continue;
+    progress.bits[position >> 3] |= 1 << (position & 7);
+    progress.files += 1;
+  }
+  return progress;
+}
+
+export const progressJson = (progress) =>
+  JSON.stringify({
+    crawl: progress.crawl,
+    total: progress.total,
+    files: progress.files,
+    done: progress.bits.toString("base64")
+  });
+
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+export function crawlOrder(count) {
+  if (count < 3) return Array.from({ length: count }, (_, index) => index);
+  let step = Math.round(count * 0.381966);
+  while (gcd(step, count) !== 1) step += 1;
+  return Array.from({ length: count }, (_, index) => (index * step) % count);
 }
 
 export function r2Api({ accountId, token, bucket }) {
@@ -170,15 +235,10 @@ export async function uploadBacklinks(r2, out, pointer) {
   await r2.put(BACKLINKS_POINTER_KEY, JSON.stringify(pointer), "application/json");
 }
 
-export function pickFiles(paths, maxFiles, shard) {
+export function shareOf(items, shard) {
   const [index, count] = shard.split("/").map(Number);
   if (!(count >= 1 && index >= 0 && index < count)) throw new Error(`--shard must look like 0/20, got ${shard}`);
-  const step = maxFiles > 0 && paths.length > maxFiles ? paths.length / maxFiles : 1;
-  const picked = [];
-  for (let at = 0; Math.floor(at) < paths.length && (!maxFiles || picked.length < maxFiles); at += step) {
-    picked.push(paths[Math.floor(at)]);
-  }
-  return picked.filter((_, i) => i % count === index);
+  return items.filter((_, position) => position % count === index);
 }
 
 function argValue(args, name) {
@@ -211,8 +271,39 @@ async function main(args) {
   const run = argValue(args, "run") || "local";
   const partKey = (index) => `${BACKLINKS_PREFIX}/${crawl}/parts/${run}-${index}.json.gz`;
 
+  const mergedKey = (id) => `${BACKLINKS_PREFIX}/${id}/parts/merged.json.gz`;
+  const readPart = (body) => (body ? JSON.parse(gunzipSync(body).toString("utf8")) : null);
+
   if (command === "scan") {
     const shard = argValue(args, "shard") || "0/1";
+    const procs = Number(argValue(args, "procs")) || 1;
+    if (procs > 1) {
+      const [index, count] = shard.split("/").map(Number);
+      const rest = args.filter(
+        (_, at) => !["--procs", "--shard"].includes(args[at]) && !["--procs", "--shard"].includes(args[at - 1])
+      );
+      const codes = await Promise.all(
+        Array.from(
+          { length: procs },
+          (_, sub) =>
+            new Promise((resolve) => {
+              spawn(
+                process.execPath,
+                [
+                  `--max-old-space-size=${Number(argValue(args, "heap-mb")) || 3072}`,
+                  SCRIPT,
+                  ...rest,
+                  "--shard",
+                  `${index * procs + sub}/${count * procs}`
+                ],
+                { stdio: "inherit" }
+              ).on("exit", resolve);
+            })
+        )
+      );
+      if (codes.some((code) => code !== 0)) throw new Error(`scan processes exited with ${codes.join(", ")}`);
+      return;
+    }
     const r2 = args.includes("--upload") || !argValue(args, "targets") ? r2FromEnv() : null;
     const targetsFile = argValue(args, "targets");
     const stored = targetsFile
@@ -224,16 +315,29 @@ async function main(args) {
     ].filter(Boolean);
     if (!targets.length) throw new Error("no targets: run a paid audit first or set BACKLINKS_EXTRA_TARGETS");
     let files = argValue(args, "files").split(",").filter(Boolean);
-    if (!files.length) {
+    let positions = null;
+    let totalFiles = 0;
+    if (files.length) files = shareOf(files, shard);
+    else {
       const paths = [];
       for await (const line of gunzippedLines(`${CC_DATA}/crawl-data/${crawl}/wat.paths.gz`)) {
         if (line.trim()) paths.push(`${CC_DATA}/${line.trim()}`);
       }
-      files = paths;
+      totalFiles = paths.length;
+      const progress = readProgress(await r2?.get(backlinksProgressKey(crawl)), crawl, totalFiles);
+      positions = shareOf(
+        crawlOrder(totalFiles).filter((position) => !isDone(progress, position)),
+        shard
+      );
+      files = positions.map((position) => paths[position]);
+      console.log(`${shard}: ${progress.files} of ${totalFiles} WAT files already scanned for ${crawl}`);
     }
-    files = pickFiles(files, Number(argValue(args, "max-files")) || 0, shard);
-    console.log(`${shard}: ${targets.length} targets, ${files.length} WAT files`);
+    const maxFiles = Number(argValue(args, "max-files")) || 0;
+    if (maxFiles) files = files.slice(0, maxFiles);
+    console.log(`${shard}: ${targets.length} targets, ${files.length} WAT files queued`);
     const part = await scanWatFiles({ files, targets, crawl, shard, minutes: Number(argValue(args, "minutes")) || 0 });
+    if (positions) part.done = part.done.map((at) => positions[at]);
+    part.totalFiles = totalFiles;
     const body = gzipSync(JSON.stringify(part));
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, `part-${shard.split("/")[0]}.json.gz`), body);
@@ -246,17 +350,39 @@ async function main(args) {
     const shards = Number(argValue(args, "shards")) || 1;
     const parts = [];
     for (let index = 0; index < shards; index += 1) {
-      const body = await r2.get(partKey(index));
-      if (body) parts.push(JSON.parse(gunzipSync(body).toString("utf8")));
+      const part = readPart(await r2.get(partKey(index)));
+      if (part) parts.push(part);
       else console.log(`part ${index} missing, publishing without it`);
     }
     if (!parts.length) throw new Error("no shard parts were uploaded");
+    const earlier = readPart(await r2.get(mergedKey(crawl)));
+    const totalFiles = Math.max(0, ...parts.map((part) => Number(part.totalFiles || 0)));
+    const progress = readProgress(await r2.get(backlinksProgressKey(crawl)), crawl, totalFiles);
+    for (const part of parts) markDone(progress, part.done || []);
     const current = await r2.get(BACKLINKS_POINTER_KEY);
     const live = current ? JSON.parse(String(current)) : null;
-    const previous = live?.crawl === crawl ? live.previous || "" : live?.crawl || "";
-    const pointer = mergeBacklinkParts({ parts, crawl, previous, out });
+    const sameCrawl = live?.crawl === crawl;
+    const previous = sameCrawl ? live.previous || "" : live?.crawl || "";
+    const previousFiles = sameCrawl ? Number(live.previousFiles || 0) : Number(live?.files || 0);
+    const { pointer, compact } = mergeBacklinkParts({
+      parts: earlier ? [earlier, ...parts] : parts,
+      crawl,
+      previous,
+      previousFiles,
+      progress,
+      out
+    });
     await uploadBacklinks(r2, out, pointer);
+    await r2.put(mergedKey(crawl), gzipSync(JSON.stringify(compact)), "application/gzip");
+    await r2.put(backlinksProgressKey(crawl), progressJson(progress), "application/json");
     for (let index = 0; index < shards; index += 1) await r2.delete(partKey(index)).catch(() => {});
+    if (live?.crawl && !sameCrawl) {
+      await r2.delete(mergedKey(live.crawl)).catch(() => {});
+      await r2.delete(backlinksProgressKey(live.crawl)).catch(() => {});
+      if (live.previous) {
+        for (const domain of compact.targets) await r2.delete(backlinksKey(live.previous, domain)).catch(() => {});
+      }
+    }
     console.log(`published ${crawl}: ${JSON.stringify(pointer)}`);
     return;
   }

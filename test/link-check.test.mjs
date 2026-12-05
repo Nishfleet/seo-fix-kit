@@ -1,0 +1,265 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { gunzipSync, gzipSync } from "node:zlib";
+import fc from "fast-check";
+import {
+  crawlOrder,
+  isDone,
+  markDone,
+  mergeBacklinkParts,
+  progressJson,
+  readProgress,
+  shareOf
+} from "../server/build-backlinks.js";
+import { crawlPages, politeFetcher } from "../server/crawl-links.js";
+import { BACKLINKS_POINTER_KEY, backlinksKey, backlinksLiveKey } from "../shared/backlinks.js";
+import { htmlBacklinks, liveFile } from "../shared/link-check.js";
+import { backlinksFor, comparableSamples, resetBacklinksCache } from "../worker/lib/backlinks.js";
+
+test("weekly runs resume a crawl without rescanning a file and end up reading all of it", () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 1, max: 400 }),
+      fc.integer({ min: 1, max: 9 }),
+      fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 1, maxLength: 6 }),
+      (total, shards, finished) => {
+        const order = crawlOrder(total);
+        assert.deepEqual(
+          [...order].sort((a, b) => a - b),
+          Array.from({ length: total }, (_, index) => index)
+        );
+        let stored = null;
+        const scanned = [];
+        for (const share of [...finished, 1]) {
+          const progress = readProgress(stored, "CC-MAIN-2026-49", total);
+          const left = order.filter((position) => !isDone(progress, position));
+          for (let shard = 0; shard < shards; shard += 1) {
+            const mine = shareOf(left, `${shard}/${shards}`);
+            const done = mine.slice(0, Math.round(mine.length * share));
+            scanned.push(...done);
+            markDone(progress, done);
+          }
+          stored = progressJson(progress);
+        }
+        assert.equal(new Set(scanned).size, scanned.length, "no file is scanned twice");
+        assert.equal(readProgress(stored, "CC-MAIN-2026-49", total).files, total);
+        assert.equal(readProgress(stored, "CC-MAIN-2026-50", total).files, 0, "a new crawl starts over");
+      }
+    )
+  );
+});
+
+test("merging a run into the earlier runs keeps every link counted once", () => {
+  const dir = mkdtempSync(join(tmpdir(), "merge-"));
+  try {
+    const rows = (from, to) =>
+      Array.from({ length: to - from }, (_, i) => [`https://s${from + i}.org/p`, "https://site.com/", "a", 0]);
+    const first = mergeBacklinkParts({
+      parts: [{ targets: ["site.com"], links: { "site.com": rows(0, 6000) } }],
+      crawl: "test-1",
+      out: join(dir, "a")
+    });
+    assert.equal(first.compact.links["site.com"].length, 5000);
+    assert.equal(first.compact.extra["site.com"], 1000);
+    const second = mergeBacklinkParts({
+      parts: [first.compact, { targets: ["site.com"], links: { "site.com": rows(5990, 6500) } }],
+      crawl: "test-1",
+      out: join(dir, "b")
+    });
+    const file = JSON.parse(gunzipSync(readFileSync(join(dir, "b", "site.com.json.gz"))).toString("utf8"));
+    assert.equal(second.pointer.targets, 1);
+    assert.ok(file.total >= 6500 && file.total <= 6510, `total ${file.total}`);
+    assert.ok(comparableSamples({ files: 900, previousFiles: 1000 }));
+    assert.ok(!comparableSamples({ files: 300, previousFiles: 1000 }), "a partial sample is not compared");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const html = (body, head = "") => `<html><head>${head}</head><body>${body}</body></html>`;
+
+test("the crawler reads links like Common Crawl does, with meta robots and base", () => {
+  const targets = new Set(["site.com"]);
+  const links = htmlBacklinks(
+    "https://blog.net/post",
+    html(
+      `<a href="https://www.site.com/a?x=1&amp;y=2" rel="sponsored">Best <b>tool</b></a>
+       <!-- <a href="https://site.com/hidden">x</a> -->
+       <a href='docs'><img src="l.png" alt="Site logo"></a><a href="https://other.org/">o</a>`,
+      `<base href="https://site.com/">`
+    ),
+    targets
+  );
+  assert.deepEqual(
+    links.map((link) => [link.target, link.anchor, link.nofollow]),
+    [
+      ["https://www.site.com/a?x=1&y=2", "Best tool", true],
+      ["https://site.com/docs", "Site logo", false]
+    ]
+  );
+  const blocked = htmlBacklinks(
+    "https://blog.net/post",
+    html(`<a href="https://site.com/">x</a>`, `<meta content="noindex, nofollow" name="robots">`),
+    targets
+  );
+  assert.equal(blocked[0].nofollow, true, "a nofollow page passes no link");
+});
+
+function fakeWeb(pages) {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push(url);
+    assert.match(init.headers["user-agent"], /^SEOFixKitBot\//);
+    const page = pages[url];
+    if (!page) return new Response("", { status: 404 });
+    if (page.location) return new Response("", { status: 301, headers: { location: page.location } });
+    return new Response(page.body, {
+      status: page.status || 200,
+      headers: { "content-type": page.type || "text/html" }
+    });
+  };
+  return { calls, fetcher };
+}
+
+test("the crawler obeys robots.txt and spaces requests to a host", async () => {
+  const { calls, fetcher } = fakeWeb({
+    "https://blog.net/robots.txt": {
+      body: "User-agent: SEOFixKitBot\nDisallow: /private\nCrawl-delay: 5",
+      type: "text/plain"
+    },
+    "https://blog.net/a": { body: html(`<a href="https://site.com/">s</a> <a href="/resources">Useful links</a>`) },
+    "https://blog.net/resources": { body: html(`<a href="https://site.com/new">new</a>`) },
+    "https://blog.net/private": { body: html("") },
+    "https://blog.net/old": { location: "/gone" },
+    "https://down.org/robots.txt": { status: 503, body: "" },
+    "https://down.org/a": { body: html(`<a href="https://site.com/">s</a>`) }
+  });
+  let clock = 0;
+  const waits = [];
+  const get = politeFetcher({
+    fetcher,
+    now: () => clock,
+    wait: async (ms) => {
+      waits.push(ms);
+      clock += ms;
+    }
+  });
+  const { results } = await crawlPages({
+    pages: [
+      "https://blog.net/a",
+      "https://blog.net/private",
+      "https://blog.net/old",
+      "https://down.org/a",
+      "http://10.0.0.1/x"
+    ],
+    targets: new Set(["site.com"]),
+    get
+  });
+  assert.equal(results.get("https://blog.net/private").status, "blocked");
+  assert.equal(results.get("https://down.org/a").status, "blocked", "an unreachable robots.txt means stay out");
+  assert.equal(results.get("https://blog.net/old").status, "gone");
+  assert.ok(
+    !results.has("http://10.0.0.1/x") && !calls.some((url) => url.includes("10.0.0.1")),
+    "private addresses are never fetched"
+  );
+  assert.deepEqual(
+    results.get("https://blog.net/resources").links.map((link) => link.target),
+    ["https://site.com/new"],
+    "links pages one hop away are read too"
+  );
+  assert.ok(!calls.includes("https://blog.net/private") && !calls.includes("https://down.org/a"));
+  assert.equal(calls.filter((url) => url.endsWith("/robots.txt")).length, 2, "robots.txt once per site");
+  assert.ok(waits.length >= 2 && waits.every((ms) => ms >= 5000), "Crawl-delay is respected");
+});
+
+test("re-checked links feed the report: live, removed and newly found", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "live-"));
+  try {
+    const known = [
+      { source: "https://a.org/1", target: "https://site.com/", anchor: "a", nofollow: false },
+      { source: "https://b.org/1", target: "https://site.com/", anchor: "b", nofollow: false },
+      { source: "https://c.org/1", target: "https://site.com/", anchor: "c", nofollow: false },
+      { source: "https://d.org/1", target: "https://site.com/", anchor: "d", nofollow: false }
+    ];
+    const ok = (links) => ({
+      status: "ok",
+      links: links.map((target) => ({ target, domain: "site.com", anchor: "x", nofollow: false, source: "" }))
+    });
+    const results = new Map([
+      ["https://a.org/1", ok(["https://site.com/pricing"])],
+      ["https://b.org/1", ok([])],
+      ["https://c.org/1", { status: "gone" }],
+      ["https://d.org/1", { status: "blocked" }],
+      [
+        "https://e.org/links",
+        {
+          status: "ok",
+          links: [
+            {
+              source: "https://e.org/links",
+              target: "https://site.com/",
+              domain: "site.com",
+              anchor: "e",
+              nofollow: false
+            }
+          ]
+        }
+      ]
+    ]);
+    const live = liveFile({
+      domain: "site.com",
+      crawl: "test-1",
+      checkedAt: "2026-12-10T00:00:00Z",
+      known,
+      previous: null,
+      results
+    });
+    assert.deepEqual(live.counts, { live: 1, removed: 1, "page-gone": 1, unchecked: 1 });
+    assert.deepEqual(
+      live.discovered.map((link) => link.source),
+      ["https://e.org/links"]
+    );
+
+    const { pointer } = mergeBacklinkParts({
+      parts: [{ targets: ["site.com"], links: { "site.com": known.map((l) => [l.source, l.target, l.anchor, 0]) } }],
+      crawl: "test-1",
+      out: dir
+    });
+    const objects = new Map([
+      [BACKLINKS_POINTER_KEY, Buffer.from(JSON.stringify(pointer))],
+      [backlinksKey("test-1", "site.com"), readFileSync(join(dir, "site.com.json.gz"))],
+      [backlinksLiveKey("site.com"), gzipSync(JSON.stringify(live))]
+    ]);
+    const env = {
+      REPORTS: {
+        get: async (key) => {
+          const bytes = objects.get(key);
+          if (!bytes) return null;
+          return { body: new Blob([new Uint8Array(bytes)]).stream(), json: async () => JSON.parse(String(bytes)) };
+        }
+      }
+    };
+    resetBacklinksCache();
+    const backlinks = await backlinksFor(env, "site.com");
+    const bySource = Object.fromEntries(backlinks.links.map((link) => [link.source, link.verified]));
+    assert.deepEqual(bySource, {
+      "https://a.org/1": "live",
+      "https://d.org/1": "unchecked",
+      "https://e.org/links": "live"
+    });
+    assert.deepEqual(
+      backlinks.lostLinks.map((link) => [link.source, link.status]),
+      [
+        ["https://b.org/1", "removed"],
+        ["https://c.org/1", "page-gone"]
+      ]
+    );
+    assert.equal(backlinks.total, 5);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetBacklinksCache();
+  }
+});

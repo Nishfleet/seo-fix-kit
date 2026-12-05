@@ -1,0 +1,171 @@
+import { pageBacklinks } from "./backlinks.js";
+import { registrableDomain } from "./link-graph.js";
+
+export const CRAWLER_AGENT_TOKEN = "SEOFixKitBot";
+export const CRAWLER_USER_AGENT = `${CRAWLER_AGENT_TOKEN}/1.0 (+https://github.com/Nishfleet/seo-fix-kit/blob/main/docs/backlinks.md#our-link-crawler)`;
+export const LIVE_DISCOVERED_CAP = 300;
+
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", "#x27": "'", "#x2F": "/" };
+const decode = (value) => String(value || "").replace(/&(#?\w+);/g, (match, name) => ENTITIES[name] ?? match);
+
+function attr(tag, name) {
+  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i").exec(tag);
+  return match ? decode(match[1] ?? match[2] ?? match[3]) : null;
+}
+
+const stripTags = (html) =>
+  decode(
+    String(html)
+      .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+
+export function anchorsIn(html) {
+  const text = String(html || "").replace(/<!--[\s\S]*?-->/g, "");
+  const anchors = [];
+  for (const match of text.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+    const href = attr(match[1], "href");
+    if (!href) continue;
+    const image = /<img\b[^>]*>/i.exec(match[2]);
+    anchors.push({
+      href: href.trim(),
+      text: stripTags(match[2]) || (image ? attr(image[0], "alt") || "" : ""),
+      rel: attr(match[1], "rel") || ""
+    });
+  }
+  return anchors;
+}
+
+export function pageDirectives(html, robotsHeader = "") {
+  let base = "";
+  let nofollow = /\bnofollow\b|\bnone\b/i.test(robotsHeader);
+  for (const match of String(html || "").matchAll(/<(base|meta)\b[^>]*>/gi)) {
+    const tag = match[0];
+    if (match[1].toLowerCase() === "base") base ||= attr(tag, "href") || "";
+    else if (/^(robots|seofixkitbot)$/i.test(attr(tag, "name") || "")) {
+      nofollow ||= /\bnofollow\b|\bnone\b/i.test(attr(tag, "content") || "");
+    }
+  }
+  return { base, nofollow };
+}
+
+export function htmlBacklinks(pageUrl, html, targets, robotsHeader = "") {
+  const { base, nofollow } = pageDirectives(html, robotsHeader);
+  const links = anchorsIn(html).map((anchor) => ({
+    path: "A@/href",
+    url: anchor.href,
+    text: anchor.text,
+    rel: nofollow ? `nofollow ${anchor.rel}` : anchor.rel
+  }));
+  return pageBacklinks(
+    {
+      Envelope: {
+        "WARC-Header-Metadata": { "WARC-Target-URI": pageUrl },
+        "Payload-Metadata": { "HTTP-Response-Metadata": { "HTML-Metadata": { Head: { Base: base }, Links: links } } }
+      }
+    },
+    targets
+  );
+}
+
+const LINK_LIST =
+  /resource|links?\b|partner|sponsor|friends|blogroll|directory|recommend|useful|suppliers|members|vendors/i;
+
+export function linkListPages(pageUrl, html, limit = 2) {
+  let page;
+  try {
+    page = new URL(pageUrl);
+  } catch {
+    return [];
+  }
+  const out = new Set();
+  for (const anchor of anchorsIn(html)) {
+    if (out.size >= limit) break;
+    let url;
+    try {
+      url = new URL(anchor.href, page);
+    } catch {
+      continue;
+    }
+    if (url.hostname !== page.hostname || !/^https?:$/.test(url.protocol)) continue;
+    url.hash = "";
+    if (url.href === page.href || !LINK_LIST.test(`${url.pathname} ${anchor.text}`)) continue;
+    out.add(url.href);
+  }
+  return [...out];
+}
+
+export function verifyPage(result, domain) {
+  if (result.status === "gone") return { status: "page-gone" };
+  if (result.status !== "ok") return { status: "unchecked" };
+  const found = result.links.filter((link) => link.domain === domain);
+  if (!found.length) return { status: "removed" };
+  const followed = found.find((link) => !link.nofollow) || found[0];
+  return { status: "live", target: followed.target, anchor: followed.anchor, nofollow: followed.nofollow };
+}
+
+export function liveFile({ domain, crawl, checkedAt, known, previous, results }) {
+  const pages = {};
+  const counts = { live: 0, removed: 0, "page-gone": 0, unchecked: 0 };
+  const sources = new Set(known.map((link) => link.source));
+  for (const source of sources) {
+    const result = results.get(source);
+    if (!result) continue;
+    const verdict = verifyPage(result, domain);
+    counts[verdict.status] += 1;
+    if (verdict.status === "unchecked" && previous?.pages?.[source]) pages[source] = previous.pages[source];
+    else pages[source] = { ...verdict, checkedAt };
+  }
+  const discovered = new Map();
+  const keep = (link, firstSeen) => {
+    if (sources.has(link.source) || discovered.size >= LIVE_DISCOVERED_CAP) return;
+    const key = `${link.source} ${link.target}`;
+    if (!discovered.has(key)) discovered.set(key, { ...link, firstSeen });
+  };
+  for (const [source, result] of results) {
+    if (result.status !== "ok" || sources.has(source)) continue;
+    for (const link of result.links) if (link.domain === domain) keep(link, checkedAt);
+  }
+  for (const link of previous?.discovered || []) {
+    const result = results.get(link.source);
+    if (result?.status === "ok" || result?.status === "gone") continue;
+    keep(link, link.firstSeen || checkedAt);
+  }
+  return {
+    domain,
+    crawl,
+    checkedAt,
+    counts,
+    pages,
+    discovered: [...discovered.values()].map(({ source, target, anchor, nofollow, firstSeen }) => ({
+      source,
+      target,
+      anchor,
+      nofollow,
+      firstSeen
+    }))
+  };
+}
+
+export function pagesToCheck(links, cap) {
+  const bySource = new Map();
+  for (const link of links) {
+    const domain = registrableDomain(link.source);
+    if (!bySource.has(domain)) bySource.set(domain, []);
+    if (!bySource.get(domain).includes(link.source)) bySource.get(domain).push(link.source);
+  }
+  const out = [];
+  for (let round = 0; out.length < cap; round += 1) {
+    let added = false;
+    for (const list of bySource.values()) {
+      if (round < list.length && out.length < cap) {
+        out.push(list[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return out;
+}
