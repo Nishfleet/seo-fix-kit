@@ -4800,6 +4800,7 @@ export const ROOT_PUBLIC_PATHS = [
   "/docs/api",
   ...HELP_PATHS,
   "/changelog",
+  "/checks",
   ...ISSUE_PATHS,
   "/vs/ahrefs-webmaster-tools",
   "/vs/semrush-site-audit",
@@ -4832,7 +4833,11 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-05T11:23:17Z",
   "/wordpress-seo-audit": "2026-12-05T11:23:17Z",
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
+<<<<<<< HEAD
   "/privacy": "2026-12-05T21:07:31Z",
+=======
+  "/privacy": "2026-12-05T21:02:22Z",
+>>>>>>> origin/main
   "/proof": "2026-12-05T16:12:12Z",
   "/support": "2026-12-05T16:21:58Z",
   "/terms": "2026-12-05T16:21:58Z",
@@ -4842,9 +4847,15 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/security": "2026-12-05T16:28:59Z",
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
+<<<<<<< HEAD
   "/ai-prompts": "2026-12-05T21:07:31Z",
   "/docs": "2026-12-05T21:07:31Z",
   "/docs/api": "2026-12-05T21:15:25Z",
+=======
+  "/ai-prompts": "2026-12-05T21:02:22Z",
+  "/docs": "2026-12-05T16:17:01Z",
+  "/docs/api": "2026-12-05T21:11:50Z",
+>>>>>>> origin/main
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -4876,7 +4887,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/issues": "2026-12-05T16:19:20Z",
+  "/checks": "2026-12-05T21:09:57Z",
+  "/issues": "2026-12-05T21:09:57Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
