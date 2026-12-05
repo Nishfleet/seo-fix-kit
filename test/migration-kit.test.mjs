@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
-import { buildRedirectMap, legacyUrls, loosePath, redirectExport, stagingDiff } from "../shared/migration-kit.js";
-import { buildSiteMigration } from "../worker/routes/site-migration.js";
+import {
+  buildRedirectMap,
+  legacyUrls,
+  loosePath,
+  parseWaybackUrls,
+  redirectExport,
+  stagingDiff
+} from "../shared/migration-kit.js";
+import { saveConnection } from "../worker/lib/fix-connections.js";
+import { buildSiteMigration, pushShopifyRedirects } from "../worker/routes/site-migration.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const page = (url, extra = {}) => ({
@@ -52,19 +60,59 @@ const newSite = {
   ]
 };
 
-test("legacy addresses come from the crawl, Search Console, backlinks, sitemaps and a pasted list", () => {
-  const urls = legacyUrls(oldSite, { extraUrls: ["/gone-page", "https://elsewhere.example/x"] });
+test("legacy addresses come from the crawl, Search Console, backlinks, sitemaps, the Wayback Machine and a pasted list", () => {
+  const urls = legacyUrls(oldSite, {
+    extraUrls: ["/gone-page", "https://elsewhere.example/x"],
+    archiveUrls: ["http://old.example/2014/old-news", "https://old.example/app.js"]
+  });
   const byPath = Object.fromEntries(urls.map((entry) => [entry.path, entry]));
   assert.equal(urls[0].path, "/old-promo?id=7", "the page with search clicks comes first");
   assert.deepEqual(byPath["/blog/blue-widget-guide"].sources, ["crawl", "links"]);
   assert.equal(byPath["/blog/blue-widget-guide"].backlinks, 1);
   assert.ok(byPath["/press/kit"].sources.includes("sitemap"));
   assert.ok(byPath["/gone-page"].sources.includes("list"));
-  assert.ok(
-    !urls.some(
-      (entry) => entry.url.includes("other.example") || entry.url.includes("elsewhere") || entry.path.endsWith(".png")
-    )
+  assert.deepEqual(byPath["/2014/old-news"].sources, ["archive"]);
+  assert.equal(byPath["/logo.png"].file, true, "images stay in the map, as Google's site-move guide asks");
+  assert.ok(!urls.some((entry) => /other\.example|elsewhere|\.js$/.test(entry.url)));
+});
+
+test("Wayback CDX rows become unique addresses", () => {
+  const payload = [
+    ["original"],
+    ["http://old.example:80/a"],
+    ["http://old.example:80/a"],
+    ["https://old.example/b"],
+    ["junk"]
+  ];
+  assert.deepEqual(parseWaybackUrls(payload), ["http://old.example/a", "https://old.example/b"]);
+  assert.deepEqual(parseWaybackUrls({}), []);
+});
+
+test("images and PDFs map one to one, never to a page", () => {
+  const before = {
+    url: "https://old.example/",
+    pageSummaries: [
+      page("https://old.example/", { images: ["https://old.example/img/hero.jpg", "https://old.example/img/team.png"] })
+    ],
+    crawlInventory: { sampleUrls: [{ url: "https://old.example/files/menu.pdf" }] }
+  };
+  const after = {
+    url: "https://new.example/",
+    pageSummaries: [page("https://new.example/", { images: ["https://new.example/assets/hero.jpg"] })]
+  };
+  const map = buildRedirectMap(legacyUrls(before), after);
+  const to = Object.fromEntries(map.rows.map((row) => [row.from, row]));
+  assert.equal(to["/img/hero.jpg"].to, "/assets/hero.jpg");
+  assert.equal(to["/img/hero.jpg"].confidence, "high");
+  assert.equal(to["/files/menu.pdf"].toUrl, "https://new.example/files/menu.pdf");
+  assert.equal(to["/files/menu.pdf"].confidence, "low");
+  assert.equal(map.files, 3);
+  const same = buildRedirectMap(
+    legacyUrls(before),
+    { ...before, pageSummaries: [page("https://old.example/new-home")] },
+    { sameSite: true }
   );
+  assert.equal(same.rows.find((row) => row.from === "/img/team.png").confidence, "none");
 });
 
 test("loose paths ignore case, trailing slashes, index files and extensions", () => {
@@ -121,6 +169,21 @@ test("redirect rules export for nginx, Apache, Netlify, Cloudflare and CSV", () 
   );
   assert.match(redirectExport(map, "netlify"), /^\/About\.html https:\/\/new\.example\/about 301$/m);
   assert.match(redirectExport(map, "cloudflare"), /^source_url,target_url,status_code\n/);
+  assert.match(
+    redirectExport(map, "shopify"),
+    /^Redirect from,Redirect to\n[\s\S]*^\/About\.html,https:\/\/new\.example\/about$/m
+  );
+  const vercel = JSON.parse(redirectExport(map, "vercel"));
+  assert.deepEqual(
+    vercel.redirects.find((rule) => rule.source === "/About.html"),
+    {
+      source: "/About.html",
+      destination: "https://new.example/about",
+      permanent: true
+    }
+  );
+  assert.ok(!vercel.redirects.some((rule) => rule.source.includes("?")));
+  assert.match(redirectExport(map, "next"), /async redirects\(\)[\s\S]*source: "\/About\.html"/);
   const csv = redirectExport(map, "csv");
   assert.match(csv, /^old_url,new_url,confidence,reason,clicks,backlinks/);
   assert.equal(csv.split("\n").length, map.rows.length + 1);
@@ -256,6 +319,10 @@ test("the migration route maps the owner's old site to their new one and refuses
   seed(w, "new-example-migration-report-1", "owner@example.com", newSite);
   seed(w, "new-example-migration-report-2", "rival@example.org", newSite);
   const options = {
+    archiveFetcher: async (url) => {
+      assert.match(String(url), /^https:\/\/web\.archive\.org\/cdx\/search\/cdx\?url=old\.example%2F\*/);
+      return Response.json([["original"], ["http://old.example/2012/launch-party"]]);
+    },
     privateAddressResolver: () => false,
     fetcher: async (url) =>
       String(url).endsWith("robots.txt")
@@ -276,6 +343,7 @@ test("the migration route maps the owner's old site to their new one and refuses
   const body = await response.json();
   assert.ok(body.sources.sitemap >= 2);
   assert.equal(body.sources.list, 2);
+  assert.equal(body.sources.archive, 1);
   assert.ok(body.redirects.rows.some((row) => row.from === "/faq.html"));
   assert.equal(body.redirects.rows.find((row) => row.from === "/About.html").to, "/about");
   assert.equal(body.diff.livePages, 5);
@@ -297,4 +365,68 @@ test("the migration route maps the owner's old site to their new one and refuses
     options
   );
   assert.equal(same.status, 400);
+});
+
+test("sure redirects go straight into the Shopify store that serves the old site", async () => {
+  const w = world();
+  w.env.FIX_APPLY_ENCRYPTION_KEY = randomBytes(32).toString("base64url");
+  const owner = signIn(w, "owner@example.com");
+  seed(w, "old-example-migration-report-9", "owner@example.com", oldSite);
+  await saveConnection(w.env, {
+    ownerEmail: "owner@example.com",
+    provider: "shopify",
+    siteHost: "old.example",
+    accountLabel: "Old Example store",
+    meta: { shop: "old-example.myshopify.com" },
+    credentials: { accessToken: "shpat_test", refreshToken: "r", expiresAt: Date.now() + 86_400_000 }
+  });
+  const { connectionId } = await w.db
+    .prepare("SELECT id AS connectionId FROM fix_connections WHERE owner_email = ?")
+    .bind("owner@example.com")
+    .first();
+  const sent = [];
+  const shopifyRequest = async (url, init) => {
+    const { variables } = JSON.parse(init.body);
+    sent.push(variables.redirect);
+    assert.equal(init.headers["x-shopify-access-token"], "shpat_test");
+    const taken = variables.redirect.path === "/taken";
+    return Response.json({
+      data: {
+        urlRedirectCreate: {
+          urlRedirect: taken ? null : { id: "gid://1" },
+          userErrors: taken ? [{ message: "Path has already been taken" }] : []
+        }
+      }
+    });
+  };
+  const push = (body) =>
+    pushShopifyRedirects(
+      new Request("https://seofixkit.com/api/reports/old-example-migration-report-9/migration/shopify", {
+        method: "POST",
+        headers: {
+          cookie: `sfk_beta_session=${owner}`,
+          "cf-connecting-ip": "203.0.113.7",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify(body)
+      }),
+      w.env,
+      { shopifyRequest }
+    );
+  const response = await push({
+    connectionId,
+    redirects: [
+      { from: "/About.html", to: "/about" },
+      { from: "/taken", to: "/new" },
+      { from: "javascript:x", to: "/x" },
+      { from: "/About.html", to: "/again" }
+    ]
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.created, 1);
+  assert.equal(body.failedCount, 1);
+  assert.match(body.failed[0].error, /already been taken/);
+  assert.equal(sent.length, 2);
+  assert.equal((await push({ connectionId: "nope", redirects: [{ from: "/a", to: "/b" }] })).status, 404);
 });

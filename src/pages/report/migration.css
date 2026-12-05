@@ -8,10 +8,20 @@
   margin: 12px 0 0;
 }
 
-.migration-exports {
+.migration-exports,
+.migration-push {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
+}
+
+.migration-exports select {
+  min-width: 16rem;
+}
+
+.migration-push .form-message {
+  margin: 0;
 }
 
 .migration-table th[scope="row"],

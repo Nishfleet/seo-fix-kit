@@ -2,6 +2,32 @@ import { cosine, tfidfVectors } from "./crawl-intelligence.js";
 
 export { redirectExport } from "./redirect-export.js";
 
+export function parseWaybackUrls(payload, limit = MIGRATION_URL_LIMIT) {
+  if (!Array.isArray(payload) || payload.length < 2) return [];
+  const column = Array.isArray(payload[0]) ? payload[0].indexOf("original") : -1;
+  if (column < 0) return [];
+  const seen = new Set();
+  const urls = [];
+  for (const row of payload.slice(1)) {
+    const value = String(Array.isArray(row) ? row[column] || "" : "").replace(/:80(?=\/)/, "");
+    if (!/^https?:\/\//i.test(value) || seen.has(value)) continue;
+    seen.add(value);
+    urls.push(value);
+    if (urls.length >= limit) break;
+  }
+  return urls;
+}
+
+export const waybackListUrl = (host, limit = MIGRATION_URL_LIMIT) =>
+  `https://web.archive.org/cdx/search/cdx?${new URLSearchParams({
+    url: `${host}/*`,
+    output: "json",
+    fl: "original",
+    collapse: "urlkey",
+    filter: "statuscode:200",
+    limit: String(limit)
+  })}`;
+
 export const MIGRATION_URL_LIMIT = 5000;
 
 const STOP_WORDS = new Set(
@@ -9,7 +35,16 @@ const STOP_WORDS = new Set(
     " "
   )
 );
-const ASSET = /\.(?:css|js|mjs|json|xml|txt|ico|png|jpe?g|gif|webp|avif|svg|woff2?|ttf|eot|mp4|webm|mp3|zip|gz)$/i;
+const ASSET = /\.(?:css|js|mjs|map|json|xml|txt|ico|woff2?|ttf|otf|eot|gz)$/i;
+const FILE = /\.(?:png|jpe?g|gif|webp|avif|svg|pdf|docx?|xlsx?|pptx?|csv|zip|mp4|webm|mov|mp3)$/i;
+const fileName = (path = "") => {
+  const name = String(path).split(/[?#]/)[0].split("/").pop() || "";
+  try {
+    return decodeURIComponent(name).toLowerCase();
+  } catch {
+    return name.toLowerCase();
+  }
+};
 
 function parse(value) {
   try {
@@ -73,7 +108,17 @@ function addSource(map, url, host, source, extra = {}) {
   let entry = map.get(key);
   if (!entry) {
     if (map.size >= MIGRATION_URL_LIMIT) return;
-    entry = { url: parsed.href, path, sources: [], clicks: 0, backlinks: 0, title: "", h1: "", description: "" };
+    entry = {
+      url: parsed.href,
+      path,
+      ...(FILE.test(parsed.pathname) ? { file: true } : {}),
+      sources: [],
+      clicks: 0,
+      backlinks: 0,
+      title: "",
+      h1: "",
+      description: ""
+    };
     map.set(key, entry);
   }
   if (!entry.sources.includes(source)) entry.sources.push(source);
@@ -83,7 +128,7 @@ function addSource(map, url, host, source, extra = {}) {
   if (extra.status) entry.status = extra.status;
 }
 
-export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [] } = {}) {
+export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], archiveUrls = [] } = {}) {
   const host = parse(report.url)?.hostname || "";
   const map = new Map();
   for (const page of report.pageSummaries || []) {
@@ -94,6 +139,8 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [] } = {
       status: page.status
     });
   }
+  for (const page of report.pageSummaries || [])
+    for (const image of page.images || []) addSource(map, image, host, "crawl");
   for (const page of report.searchPerformance?.pages || [])
     addSource(map, page.url, host, "search", { clicks: page.clicks });
   const linked = new Map();
@@ -104,6 +151,7 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [] } = {
   for (const [url, count] of linked) addSource(map, url, host, "links", { backlinks: count });
   for (const item of [...(report.crawlInventory?.sampleUrls || []), ...sitemapUrls])
     addSource(map, typeof item === "string" ? item : item?.url, host, "sitemap");
+  for (const url of archiveUrls) addSource(map, url, host, "archive");
   for (const raw of extraUrls) {
     const value = String(raw || "").trim();
     const absolute = value.startsWith("/") && host ? `https://${host}${value}` : value;
@@ -133,8 +181,58 @@ function parentTarget(path, byLoose) {
   return null;
 }
 
-export function buildRedirectMap(oldPages = [], newReport = {}, { sameSite = false } = {}) {
+function fileTargets(report = {}) {
+  const byPath = new Map();
+  const byName = new Map();
+  for (const page of report.pageSummaries || [])
+    for (const image of page.images || []) {
+      const url = parse(image);
+      if (!url) continue;
+      const entry = { url: url.href, path: addressOf(url.href) };
+      byPath.set(entry.path, entry);
+      const name = fileName(entry.path);
+      if (name) byName.set(name, [...(byName.get(name) || []), entry]);
+    }
+  return { byPath, byName };
+}
+
+function fileRow(base, page, files, { sameSite, newOrigin }) {
+  const exact = files.byPath.get(page.path);
+  if (exact)
+    return sameSite
+      ? { ...base, to: exact.path, toUrl: exact.url, confidence: "keep", reason: "Still at the same address" }
+      : { ...base, to: exact.path, toUrl: exact.url, confidence: "high", reason: "Same file on the new site" };
+  const named = files.byName.get(fileName(page.path)) || [];
+  if (named.length === 1)
+    return {
+      ...base,
+      to: named[0].path,
+      toUrl: named[0].url,
+      confidence: "high",
+      reason: "Same file name in a new folder"
+    };
+  if (!sameSite && newOrigin)
+    return {
+      ...base,
+      to: page.path,
+      toUrl: `${newOrigin}${page.path}`,
+      confidence: "low",
+      reason: "Same file path on the new site; check the file was moved"
+    };
+  return {
+    ...base,
+    to: "",
+    toUrl: "",
+    confidence: "none",
+    reason: "File not found on the new site. Move it and redirect it"
+  };
+}
+
+export function buildRedirectMap(allOldPages = [], newReport = {}, { sameSite = false } = {}) {
   const targets = liveTargets(newReport);
+  const files = fileTargets(newReport);
+  const oldPages = allOldPages.filter((page) => !page.file);
+  const oldFiles = allOldPages.filter((page) => page.file);
   const newOrigin = parse(newReport.url)?.origin || "";
   const byExact = new Map(targets.map((page) => [page.path, page]));
   const byLoose = new Map();
@@ -226,6 +324,23 @@ export function buildRedirectMap(oldPages = [], newReport = {}, { sameSite = fal
       reason: "No matching page. Rebuild it or let it return 410"
     };
   });
+  const fileRows = oldFiles.map((page) =>
+    fileRow(
+      {
+        from: page.path,
+        fromUrl: page.url,
+        clicks: page.clicks,
+        backlinks: page.backlinks,
+        sources: page.sources,
+        file: true
+      },
+      page,
+      files,
+      { sameSite, newOrigin }
+    )
+  );
+  rows.push(...fileRows);
+  rows.sort((a, b) => (b.clicks || 0) - (a.clicks || 0) || (b.backlinks || 0) - (a.backlinks || 0));
   const redirects = rows.filter((row) => row.confidence !== "keep");
   const counts = { high: 0, medium: 0, low: 0, none: 0, keep: 0 };
   for (const row of rows) counts[row.confidence] += 1;
@@ -235,6 +350,7 @@ export function buildRedirectMap(oldPages = [], newReport = {}, { sameSite = fal
     counts,
     total: rows.length,
     atRisk: redirects.filter((row) => row.confidence === "none" && (row.clicks || row.backlinks)).length,
+    files: fileRows.length,
     rows: redirects
   };
 }

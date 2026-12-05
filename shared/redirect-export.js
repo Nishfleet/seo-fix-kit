@@ -1,6 +1,8 @@
 const quoteCsv = (value) => (/[",\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
 const regexEscape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const routePattern = (path) => path.replace(/[()[\]{}:*+?!]/g, "\\$&");
+
 export function redirectExport(map = {}, format = "csv") {
   const rows = (map.rows || []).filter((row) => row.to && row.to !== row.from);
   const target = (row) => (map.sameSite ? row.to : row.toUrl || row.to);
@@ -23,6 +25,40 @@ export function redirectExport(map = {}, format = "csv") {
       })
     ].join("\n");
   }
+  if (format === "shopify")
+    return ["Redirect from,Redirect to", ...rows.map((row) => [row.from, target(row)].map(quoteCsv).join(","))].join(
+      "\n"
+    );
+  if (format === "vercel")
+    return JSON.stringify(
+      {
+        redirects: rows
+          .filter((row) => !row.from.includes("?"))
+          .map((row) => ({
+            source: routePattern(row.from),
+            destination: target(row),
+            permanent: true
+          }))
+      },
+      null,
+      2
+    );
+  if (format === "next")
+    return [
+      "// next.config.js",
+      "module.exports = {",
+      "  async redirects() {",
+      "    return [",
+      ...rows
+        .filter((row) => !row.from.includes("?"))
+        .map(
+          (row) =>
+            `      { source: ${JSON.stringify(routePattern(row.from))}, destination: ${JSON.stringify(target(row))}, permanent: true },`
+        ),
+      "    ];",
+      "  }",
+      "};"
+    ].join("\n");
   if (format === "netlify") return rows.map((row) => `${row.from} ${target(row)} 301`).join("\n");
   if (format === "cloudflare") {
     return [

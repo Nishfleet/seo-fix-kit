@@ -14,15 +14,87 @@ const SOURCE_LABELS = {
   search: "Search Console pages",
   links: "pages with backlinks",
   sitemap: "sitemap entries",
+  archive: "Wayback Machine captures",
   list: "pasted addresses"
 };
 const EXPORTS = [
   ["csv", "Spreadsheet (CSV)", "redirect-map.csv", "text/csv"],
   ["nginx", "nginx", "redirects.nginx.conf", "text/plain"],
   ["apache", "Apache .htaccess", "redirects.htaccess", "text/plain"],
+  ["shopify", "Shopify import (CSV)", "shopify-redirects.csv", "text/csv"],
+  ["cloudflare", "Cloudflare bulk redirects (CSV)", "cloudflare-bulk-redirects.csv", "text/csv"],
   ["netlify", "Netlify _redirects", "_redirects", "text/plain"],
-  ["cloudflare", "Cloudflare bulk redirects", "cloudflare-bulk-redirects.csv", "text/csv"]
+  ["vercel", "Vercel vercel.json", "vercel.json", "application/json"],
+  ["next", "Next.js next.config.js", "next.config.redirects.js", "text/javascript"]
 ];
+
+function ExportPicker({ redirects }) {
+  const [format, setFormat] = useState(EXPORTS[0][0]);
+  const [, label, filename, type] = EXPORTS.find((item) => item[0] === format) || EXPORTS[0];
+  return (
+    <div className="migration-exports">
+      <label>
+        <span className="visually-hidden">Format</span>
+        <select onChange={(event) => setFormat(event.target.value)} value={format}>
+          {EXPORTS.map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        className="app-button-secondary"
+        disabled={!redirects.rows.length}
+        onClick={() => downloadText(filename, redirectExport(redirects, format), type)}
+        type="button"
+      >
+        {`Download ${label.replace(/ \(CSV\)$/, "")}`}
+      </button>
+    </div>
+  );
+}
+
+function ShopifyPush({ reportId, store, redirects }) {
+  const rows = redirects.rows.filter((row) => row.to && (row.confidence === "high" || row.confidence === "medium"));
+  const [state, setState] = useState({ status: "idle", message: "" });
+  if (!rows.length) return null;
+  async function push() {
+    setState({ status: "loading", message: "" });
+    const { ok, payload } = await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/migration/shopify`, {
+      method: "POST",
+      body: {
+        connectionId: store.id,
+        redirects: rows.slice(0, 500).map((row) => ({ from: row.from, to: redirects.sameSite ? row.to : row.toUrl }))
+      }
+    });
+    if (!ok || !payload.ok) {
+      setState({
+        status: "error",
+        message: apiErrorMessage(payload, "The redirects didn’t reach Shopify. Try again.")
+      });
+      return;
+    }
+    setState({
+      status: payload.failedCount ? "error" : "done",
+      message: payload.failedCount
+        ? `${formatCount(payload.created)} added to Shopify. ${formatCount(payload.failedCount)} failed: ${payload.failed[0]?.error || ""}`
+        : `${formatCount(payload.created)} redirects added to ${store.label}.`
+    });
+  }
+  return (
+    <div className="migration-push">
+      <button className="app-button" disabled={state.status === "loading"} onClick={push} type="button">
+        {state.status === "loading"
+          ? "Sending to Shopify…"
+          : `Add ${formatCount(Math.min(rows.length, 500))} sure and likely redirects to ${store.label}`}
+      </button>
+      {state.message && (
+        <StatusMessage tone={state.status === "error" ? "error" : "success"}>{state.message}</StatusMessage>
+      )}
+    </div>
+  );
+}
 const ROWS_SHOWN = 100;
 
 function downloadText(filename, text, type) {
@@ -169,23 +241,14 @@ function Result({ result }) {
       <p className="quiet-note">
         {redirects.sameSite
           ? "Addresses that moved within the site, with the page each should point to."
-          : `Every old address on ${hostOf(result.oldSite.url)}, with the page on ${hostOf(result.newSite.url)} it should point to.`}{" "}
-        Pages with no match get no rule: rebuild them, or let them return 410. Sending them to the homepage counts as a
-        soft 404 in Google.
+          : `Every old address and file on ${hostOf(result.oldSite.url)}, with the page on ${hostOf(result.newSite.url)} it should point to.`}{" "}
+        Images and files are mapped one to one, as Google’s site-move guide asks. Pages with no match get no rule:
+        rebuild them, or let them return 410. Sending them to the homepage counts as a soft 404 in Google.
       </p>
-      <div className="migration-exports">
-        {EXPORTS.map(([format, label, filename, type]) => (
-          <button
-            className="app-button-secondary"
-            disabled={!redirects.rows.length}
-            key={format}
-            onClick={() => downloadText(filename, redirectExport(redirects, format), type)}
-            type="button"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <ExportPicker redirects={redirects} />
+      {result.shopify?.[0] && (
+        <ShopifyPush redirects={redirects} reportId={result.oldSite.id} store={result.shopify[0]} />
+      )}
       <RedirectTable redirects={redirects} />
 
       <h3>Before and after, page by page</h3>
@@ -237,8 +300,8 @@ export default function MigrationPanel({ reportId, siteUrl }) {
         <h2 id="migration-heading">Move to a new site without losing traffic</h2>
         <p>
           Audit the new or staging site, then pick its report here. We gather every address of {hostOf(siteUrl)} worth
-          keeping, from this crawl, Search Console, backlinks and the sitemaps, match each one to its new page, and show
-          what changed on every page before you launch.
+          keeping, from this crawl, Search Console, backlinks, the sitemaps and the Wayback Machine, match each one to
+          its new page, and show what changed on every page before you launch.
         </p>
       </div>
       <form className="content-score-form" onSubmit={submit}>
