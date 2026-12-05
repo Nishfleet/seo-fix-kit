@@ -1,0 +1,119 @@
+import { CRAWLERS, classifyCrawler } from "./log-file-analysis.js";
+
+export const BEACON_MAX_HITS = 100;
+export const BEACON_WINDOW_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+const BOT_PATTERN =
+  "GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User|Googlebot|bingbot|Applebot|Amazonbot|Bytespider|CCBot|DuckDuckBot|YandexBot|Baiduspider";
+
+export function cleanBeaconHits(body = {}, now = Date.now()) {
+  const hits = Array.isArray(body?.hits) ? body.hits.slice(0, BEACON_MAX_HITS) : [];
+  const rows = [];
+  for (const hit of hits) {
+    const crawler = classifyCrawler(String(hit?.ua || hit?.userAgent || "").slice(0, 500));
+    if (!crawler) continue;
+    let path = String(hit?.path || "/").slice(0, 300);
+    if (!path.startsWith("/")) {
+      try {
+        path = new URL(path).pathname;
+      } catch {
+        continue;
+      }
+    }
+    path = path.split(/[?#]/)[0] || "/";
+    const status = Number(hit?.status);
+    const time = Date.parse(String(hit?.ts || "")) || now;
+    const day = new Date(Math.abs(time - now) > 2 * DAY_MS ? now : time).toISOString().slice(0, 10);
+    rows.push({
+      crawler: crawler.name,
+      path,
+      status: Number.isInteger(status) && status >= 100 && status < 600 ? status : 0,
+      day
+    });
+  }
+  return rows;
+}
+
+const AI = new Set(CRAWLERS.filter((crawler) => crawler.ai).map((crawler) => crawler.name));
+const ANSWERS = new Set(CRAWLERS.filter((crawler) => crawler.answers).map((crawler) => crawler.name));
+
+export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now() } = {}) {
+  const since = new Date(now - BEACON_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const recent = rows.filter((row) => row.day >= since);
+  const byCrawler = new Map();
+  const byDay = new Map();
+  const aiPaths = new Map();
+  const errors = new Map();
+  for (const row of recent) {
+    const hits = Number(row.hits) || 0;
+    const entry = byCrawler.get(row.crawler) || {
+      crawler: row.crawler,
+      ai: AI.has(row.crawler),
+      answers: ANSWERS.has(row.crawler),
+      hits: 0,
+      paths: new Set(),
+      lastDay: ""
+    };
+    entry.hits += hits;
+    entry.paths.add(row.path);
+    if (row.day > entry.lastDay) entry.lastDay = row.day;
+    byCrawler.set(row.crawler, entry);
+    const day = byDay.get(row.day) || { day: row.day, ai: 0, search: 0 };
+    day[AI.has(row.crawler) ? "ai" : "search"] += hits;
+    byDay.set(row.day, day);
+    if (AI.has(row.crawler)) aiPaths.set(row.path, (aiPaths.get(row.path) || 0) + hits);
+    if (row.status >= 400) {
+      const key = `${row.crawler} ${row.status} ${row.path}`;
+      const error = errors.get(key) || { crawler: row.crawler, status: row.status, path: row.path, hits: 0 };
+      error.hits += hits;
+      errors.set(key, error);
+    }
+  }
+  const crawlers = [...byCrawler.values()]
+    .map(({ paths, ...entry }) => ({ ...entry, pages: paths.size }))
+    .sort((a, b) => Number(b.ai) - Number(a.ai) || b.hits - a.hits);
+  const pathOf = (url) => {
+    try {
+      return new URL(url).pathname || "/";
+    } catch {
+      return "";
+    }
+  };
+  const crawledPaths = [
+    ...new Set(pages.filter((page) => page.isHtml !== false).map((page) => pathOf(page.finalUrl || page.url)))
+  ];
+  const neverByAi = crawledPaths.filter((path) => path && !aiPaths.has(path) && !aiPaths.has(path.replace(/\/$/, "")));
+  return {
+    status: recent.length ? "ready" : "waiting",
+    windowDays: BEACON_WINDOW_DAYS,
+    totals: {
+      ai: crawlers.filter((entry) => entry.ai).reduce((sum, entry) => sum + entry.hits, 0),
+      search: crawlers.filter((entry) => !entry.ai).reduce((sum, entry) => sum + entry.hits, 0)
+    },
+    crawlers,
+    daily: [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)),
+    topAiPages: [...aiPaths.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 15)
+      .map(([path, hits]) => ({ path, hits })),
+    aiErrors: [...errors.values()]
+      .filter((error) => AI.has(error.crawler))
+      .sort((a, b) => b.hits - a.hits)
+      .slice(0, 15),
+    neverCrawledByAi: neverByAi.slice(0, 20),
+    neverCrawledByAiCount: neverByAi.length
+  };
+}
+
+export function beaconSnippets({ ingestUrl, token }) {
+  const constants = `const INGEST = ${JSON.stringify(ingestUrl)};\nconst TOKEN = ${JSON.stringify(token)};\nconst BOTS = /${BOT_PATTERN}/i;`;
+  const send = (statusExpr) =>
+    `fetch(INGEST, {\n      method: "POST",\n      headers: { authorization: \`Bearer \${TOKEN}\`, "content-type": "application/json" },\n      body: JSON.stringify({ hits: [{ ua, path: url.pathname, status: ${statusExpr} }] })\n    }).catch(() => {})`;
+  return {
+    cloudflare: `// Cloudflare Worker: add a route for your site (example.com/*), then deploy.\n${constants}\n\nexport default {\n  async fetch(request, env, ctx) {\n    const response = await fetch(request);\n    const ua = request.headers.get("user-agent") || "";\n    if (BOTS.test(ua)) {\n      const url = new URL(request.url);\n      ctx.waitUntil(\n        ${send("response.status")}\n      );\n    }\n    return response;\n  }\n};\n`,
+    nextjs: `// Next.js on Vercel: save as middleware.js (or middleware.ts) in the project root.\nimport { NextResponse } from "next/server";\n${constants}\n\nexport function middleware(request, event) {\n  const ua = request.headers.get("user-agent") || "";\n  if (BOTS.test(ua)) {\n    const url = request.nextUrl;\n    event.waitUntil(\n      ${send("0")}\n    );\n  }\n  return NextResponse.next();\n}\n`,
+    netlify: `// Netlify: save as netlify/edge-functions/ai-crawlers.js\n${constants}\n\nexport default async (request, context) => {\n  const response = await context.next();\n  const ua = request.headers.get("user-agent") || "";\n  if (BOTS.test(ua)) {\n    const url = new URL(request.url);\n    context.waitUntil(\n      ${send("response.status")}\n    );\n  }\n  return response;\n};\n\nexport const config = { path: "/*" };\n`,
+    wordpress: `<?php\n// WordPress: paste into a code snippets plugin, or your theme's functions.php.\nadd_action('shutdown', function () {\n  $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';\n  if (!preg_match('/${BOT_PATTERN}/i', $ua)) return;\n  wp_remote_post(${JSON.stringify(ingestUrl)}, [\n    'blocking' => false,\n    'timeout' => 1,\n    'headers' => ['Authorization' => 'Bearer ' . ${JSON.stringify(token)}, 'Content-Type' => 'application/json'],\n    'body' => wp_json_encode(['hits' => [[\n      'ua' => $ua,\n      'path' => parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH),\n      'status' => http_response_code(),\n    ]]]),\n  ]);\n});\n`
+  };
+}

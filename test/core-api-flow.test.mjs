@@ -565,3 +565,33 @@ test("an owner ignores a problem, the report drops it from the score, and stop i
   const back = await (await call(world, path, { session })).json();
   assert.equal(back.findings.length, 1);
 });
+
+test("an owner connects the AI crawler beacon and sees crawler visits; a wrong token is refused", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-crawlers", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-crawlers";
+  assert.equal((await (await call(world, `${path}/crawler-hits`, { session })).json()).connected, false);
+  const setup = await (await call(world, `${path}/crawler-beacon`, { method: "POST", session, body: {} })).json();
+  assert.match(setup.token, /^sfk_beacon_/);
+  assert.match(setup.snippets.cloudflare, new RegExp(setup.token));
+
+  const refused = await call(world, "/api/crawler-hits", { method: "POST", bearer: "sfk_beacon_nope", body: {} });
+  assert.equal(refused.status, 401);
+  const sent = await call(world, "/api/crawler-hits", {
+    method: "POST",
+    bearer: setup.token,
+    body: {
+      hits: [
+        { ua: "GPTBot/1.1", path: "/", status: 200 },
+        { ua: "GPTBot/1.1", path: "/", status: 200 }
+      ]
+    }
+  });
+  assert.equal((await sent.json()).accepted, 2);
+
+  const seen = await (await call(world, `${path}/crawler-hits`, { session })).json();
+  assert.equal(seen.summary.totals.ai, 2);
+  const stranger = await call(world, `${path}/crawler-hits`, { session: signIn(world, OTHER) });
+  assert.equal(stranger.status, 404);
+});
