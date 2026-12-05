@@ -1,5 +1,6 @@
 import { linkProfileTeaser } from "./link-graph.js";
 import { localRankGridTeaser } from "./local-rank-grid.js";
+import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 
 const AREAS = [
@@ -103,6 +104,7 @@ function teaseReport(report = {}, extra = {}) {
     linkProfile: linkProfileTeaser(report.linkProfile),
     rankTracking: rankTrackingTeaser(report.rankTracking),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
+    localSeoPack: localSeoPackTeaser(report.localSeoPack),
     ...extra
   };
 }
