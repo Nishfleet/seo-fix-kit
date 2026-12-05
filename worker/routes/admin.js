@@ -5,12 +5,11 @@ import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
   FIX_REQUEST_STATUSES,
   adminNotificationEmail,
+  buildOpsAlertEmail,
   buildOpsDigestEmail,
   isEmailConfigured,
   repairDeliveryReadiness
 } from "../../shared/fulfillment.js";
-import { escapeHtml } from "../../shared/audit-engine.js";
-import { emailButton } from "../../shared/email-layout.js";
 import { D1_MAX_CONCURRENCY, runBounded } from "../lib/bounded.js";
 import { shouldSkipOwnedInternalEmail, sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -784,10 +783,7 @@ async function sendUrgentOpsAlerts(env) {
       }
       await sendWorkerEmail(env, {
         to: adminEmail,
-        subject: `SEO Fix Kit alert: ${condition.line}`,
-        text: `${condition.line}\n\nAdmin queue: https://seofixkit.com/beta/admin`,
-        html: `<p style="font-size:18px;font-weight:600;margin:0 0 4px">${escapeHtml(condition.line)}</p>${emailButton("https://seofixkit.com/beta/admin", "Open admin queue")}`,
-        preheader: condition.line,
+        ...buildOpsAlertEmail({ appOrigin: "https://seofixkit.com", line: condition.line }),
         tag: "ops-alert"
       });
       await env.WAITLIST_DB.prepare(

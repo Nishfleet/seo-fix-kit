@@ -1,4 +1,5 @@
 import { SUPPORT_ANSWERS } from "../../shared/support-answers.js";
+import { emailDetails, emailEyebrow, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { betaAccessStatus } from "../lib/auth.js";
 import { SUPPORT_EMAIL, sendWorkerEmail } from "../lib/email.js";
@@ -22,6 +23,23 @@ export function getSupportAnswers() {
   const response = json({ ok: true, answers: SUPPORT_ANSWERS });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;
+}
+
+export function buildSupportChatEmail({ message, context }) {
+  return {
+    text: `${message}\n\n${context.join("\n")}`,
+    html: [
+      emailEyebrow("Support chat"),
+      emailText(escapeHtml(message).replaceAll("\n", "<br />"), { html: true }),
+      emailDetails(
+        context.map((line) => {
+          const [label, ...rest] = line.split(": ");
+          return rest.length ? [label, rest.join(": ")] : ["Account", line];
+        })
+      )
+    ].join(""),
+    preheader: message.slice(0, 120)
+  };
 }
 
 export async function postSupportMessage(request, env) {
@@ -65,8 +83,7 @@ export async function postSupportMessage(request, env) {
       to: SUPPORT_EMAIL,
       replyTo: from,
       subject: `Chat: ${message.slice(0, 60)}`,
-      text: `${message}\n\n${context.join("\n")}`,
-      html: `<p>${escapeHtml(message).replaceAll("\n", "<br />")}</p><p>${context.map(escapeHtml).join("<br />")}</p>`,
+      ...buildSupportChatEmail({ message, context }),
       tag: "support-chat"
     }).catch((error) => console.error("Support chat email failed", error?.message || "unknown"));
   }
