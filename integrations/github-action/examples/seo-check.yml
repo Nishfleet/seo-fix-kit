@@ -1,0 +1,23 @@
+name: SEO check
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  seo:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment != 'Production'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Nishfleet/seofixkit-action@v1
+        with:
+          api-key: ${{ secrets.SEOFIXKIT_API_KEY }}
+          production-url: https://www.example.com
+          paths: |
+            /
+            /pricing
+            /blog
+          fail-on: critical

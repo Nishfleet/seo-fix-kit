@@ -124,6 +124,9 @@ origin). Scheduled re-audits reuse the last settings for the same site.
 (`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
 link tools. See [link-engine.md](link-engine.md).
 
+To check every pull request's preview deploy for new SEO problems, use the GitHub Action in
+[github-action.md](github-action.md).
+
 Add sites with `POST /v1/projects` (`{"host":"example.com"}`) or many at once with
 `POST /v1/projects/bulk` (`{"hosts":["example.com","client.com"]}`, or `{"text":"..."}`
 with one domain or URL per line, up to 200). Each row comes back as `added`, `existing`,

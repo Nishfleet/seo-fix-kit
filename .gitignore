@@ -1,5 +1,6 @@
 node_modules/
 dist/
+!integrations/github-action/dist/
 .cloudflare/
 .DS_Store
 .env

@@ -228,4 +228,4 @@ async function runUptimeChecks(env) {
   return outcomes;
 }
 
-export { buildUptimeEmail, runUptimeChecks, uptimeAlertsIncluded };
+export { PAID_OWNER_SQL, buildUptimeEmail, runUptimeChecks, uptimeAlertsIncluded };

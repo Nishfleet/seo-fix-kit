@@ -5730,39 +5730,3 @@
   cursor: pointer;
   font-weight: 600;
 }
-
-.bulk-sites-form {
-  margin-top: 12px;
-}
-
-.bulk-sites-form textarea {
-  font-family: var(--font-mono, monospace);
-  width: 100%;
-}
-
-.bulk-sites-actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 10px 0;
-}
-
-.bulk-sites-results {
-  display: grid;
-  gap: 6px;
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-}
-
-.bulk-sites-results li {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.bulk-sites-results small {
-  color: var(--ink-muted);
-}
