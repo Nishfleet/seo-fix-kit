@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
+import { passkeysSupported } from "../../lib/passkeys-support.js";
 
 const RESEND_WAIT_SECONDS = 30;
 
@@ -11,6 +12,7 @@ export function SignIn({
   onEmailChange,
   onInviteCodeChange,
   onLinkRequest,
+  onPasskeySignIn = undefined,
   returningToReport = false,
   status
 }) {
@@ -19,7 +21,9 @@ export function SignIn({
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [resent, setResent] = useState(false);
-  const busy = status === "submitting";
+  const [passkey, setPasskey] = useState({ status: "idle", message: "" });
+  const busy = status === "submitting" || passkey.status === "working";
+  const canUsePasskey = passkeysSupported();
   const inbox = inboxFor(email);
 
   const resendIn = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -47,6 +51,17 @@ export function SignIn({
     if (sent) {
       setLinkSent(true);
       startResendWait();
+    }
+  }
+
+  async function passkeySignIn() {
+    setPasskey({ status: "working", message: "" });
+    try {
+      const { signInWithPasskey } = await import("../../lib/passkeys.js");
+      const payload = await signInWithPasskey();
+      onPasskeySignIn?.(payload.ownerEmail);
+    } catch (error) {
+      setPasskey({ status: "error", message: error.message });
     }
   }
 
@@ -138,11 +153,21 @@ export function SignIn({
               <button className="signin-submit" disabled={busy} type="submit">
                 {busy ? (useCode ? "Signing in…" : "Sending link…") : useCode ? "Sign in" : "Email me a sign-in link"}
               </button>
-              <p className={`form-message ${status}`} aria-live="polite">
-                {message || (useCode ? "" : "No password needed. The link in the email signs you in.")}
+              <p className={`form-message ${passkey.message ? "error" : status}`} aria-live="polite">
+                {passkey.message ||
+                  message ||
+                  (useCode ? "" : "No password needed. The link in the email signs you in.")}
               </p>
             </form>
             <div className="signin-alt">
+              {canUsePasskey && (
+                <>
+                  <button className="text-button accent-text" disabled={busy} onClick={passkeySignIn} type="button">
+                    {passkey.status === "working" ? "Waiting for your passkey…" : "Sign in with a passkey"}
+                  </button>
+                  <span aria-hidden="true"> · </span>
+                </>
+              )}
               <button className="text-button accent-text" onClick={() => setUseCode((value) => !value)} type="button">
                 {useCode ? "Email me a link instead" : "Use an invite code"}
               </button>

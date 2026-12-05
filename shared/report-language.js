@@ -6,8 +6,21 @@ export const REPORT_LANGUAGES = {
   it: "Italiano",
   nl: "Nederlands",
   ja: "日本語",
-  hi: "हिन्दी"
+  hi: "हिन्दी",
+  pl: "Polski",
+  sv: "Svenska",
+  tr: "Türkçe",
+  id: "Bahasa Indonesia",
+  ko: "한국어",
+  zh: "简体中文",
+  ar: "العربية"
 };
+
+export const RTL_LANGUAGES = Object.freeze(["ar"]);
+
+export function languageDirection(code) {
+  return RTL_LANGUAGES.includes(String(code || "")) ? "rtl" : "ltr";
+}
 
 export const MAX_TRANSLATED_STRINGS = 600;
 

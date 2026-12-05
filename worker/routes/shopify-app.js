@@ -169,7 +169,12 @@ export async function finishShopifyInstall(request, env) {
   }
 
   if (account === "new") await recordInstall(env, ownerEmail, shop, now);
-  const session = await createBetaSession(request, env, { ownerEmail, inviteId: null, accessMode: "self-serve" });
+  const session = await createBetaSession(request, env, {
+    ownerEmail,
+    inviteId: null,
+    accessMode: "self-serve",
+    signInMethod: "shopify"
+  });
   await recordAccessEvent(env, {
     step: "session_created",
     funnelKey: "",

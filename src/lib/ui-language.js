@@ -1,3 +1,4 @@
+import { languageDirection } from "../../shared/report-language.js";
 import { isUiLanguage, pickUiLanguage, translateText } from "../../shared/ui-language.js";
 
 const STORAGE_KEY = "seofixkit-language";
@@ -16,8 +17,16 @@ function storedLanguage() {
   }
 }
 
+export function pathUiLanguage() {
+  if (typeof window === "undefined") return "";
+  const code = window.location.pathname.match(/^\/([a-z]{2})(?:\/|$)/)?.[1] || "";
+  return code !== "en" && isUiLanguage(code) ? code : "";
+}
+
 export function currentUiLanguage() {
   if (typeof window === "undefined") return "en";
+  const fromPath = pathUiLanguage();
+  if (fromPath) return fromPath;
   const fromUrl = new URLSearchParams(window.location.search).get("lang") || "";
   return pickUiLanguage(isUiLanguage(fromUrl) ? fromUrl : storedLanguage(), [...(window.navigator?.languages || [])]);
 }
@@ -31,6 +40,13 @@ export function setUiLanguage(code) {
     stored = false;
   }
   const url = new URL(window.location.href);
+  const fromPath = pathUiLanguage();
+  if (fromPath) {
+    const rest = url.pathname.slice(fromPath.length + 1) || "/";
+    url.pathname = code === "en" ? rest : `/${code}${rest}`;
+    window.location.assign(url.toString());
+    return;
+  }
   if (!stored || url.searchParams.has("lang")) {
     url.searchParams.set("lang", code);
     window.location.replace(url.toString());
@@ -90,6 +106,7 @@ export async function startUiTranslation() {
   if (language === "en" || observer) return;
   dictionary = await loadDictionary(language);
   if (!Object.keys(dictionary).length) return;
+  document.documentElement.dir = languageDirection(language);
   translateTree(document.body);
   document.title = translateText(document.title, dictionary);
   observer = new MutationObserver((records) => {
