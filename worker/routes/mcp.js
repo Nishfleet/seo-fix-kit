@@ -8,6 +8,7 @@ import {
   apiGetAuditReport,
   apiGetPaidAds,
   apiWriteAdCopy,
+  apiApplyAdsChanges,
   apiLinkProfile,
   apiListAudits,
   apiPageCheck
@@ -190,6 +191,30 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/ad-copy`, apiWriteAdCopy, {
         method: "POST",
         body: { ...(landing_url ? { landing_url } : {}), ...(keywords?.length ? { keywords } : {}) }
+      })
+  );
+
+  server.registerTool(
+    "apply_ads_changes",
+    {
+      title: "Apply approved Google Ads changes",
+      description:
+        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (today: negative keywords added to the campaigns that wasted money on them) to the customer's connected Google Ads account. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        change_ids: z
+          .array(z.string())
+          .min(1)
+          .max(50)
+          .describe("Ids from paidAds.account.changes that the owner approved"),
+        confirm: z.literal(true).describe("true only after the owner approved these exact changes")
+      }),
+      annotations: { destructiveHint: true, idempotentHint: true }
+    },
+    ({ audit_id, change_ids, confirm }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/ads-changes`, apiApplyAdsChanges, {
+        method: "POST",
+        body: { change_ids, confirm }
       })
   );
 
