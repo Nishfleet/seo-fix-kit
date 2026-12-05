@@ -293,18 +293,38 @@ function sourceLines(sources = []) {
   });
 }
 
-function salesLines(sales, subscriptions) {
+function salesLines(sales, subscriptions, revenue) {
   if (!sales) return [];
   return [
     ...(subscriptions
       ? [
-          `Subscribers now: ${subscriptions.pro} Pro, ${subscriptions.agency} Agency, about $${subscriptions.mrrUsd}/mo from monthly plans${subscriptions.yearly ? `, plus ${subscriptions.yearly} paid yearly` : ""}. Ended in the last 7 days: ${subscriptions.endedLast7Days}`
+          `Subscribers now: ${subscriptions.pro} Pro, ${subscriptions.agency} Agency, MRR about $${subscriptions.mrrUsd}${subscriptions.yearly ? ` (${subscriptions.yearly} paid yearly, counted at a twelfth)` : ""}. Ended in the last 7 days: ${subscriptions.endedLast7Days}`
         ]
       : []),
     `Sign-ins: ${sales.signIns}, audits finished: ${sales.auditsCompleted}`,
     `Fix Pack checkouts: ${sales.fixPackCheckouts} started, ${sales.fixPacksPaid} paid`,
     `Plan checkouts: ${sales.planCheckouts} started, ${sales.plansStarted} plans started`,
-    `Fix Packs delivered and kept, all time: ${sales.fixPacksKept}`
+    `Fix Packs delivered and kept, all time: ${sales.fixPacksKept}`,
+    ...revenueLines(revenue)
+  ];
+}
+
+const usd = (minor) => `$${Math.round(Number(minor || 0) / 100).toLocaleString("en-US")}`;
+const pctText = (value) => (value === null || value === undefined ? "n/a" : `${value}%`);
+
+function revenueLines(revenue) {
+  if (!revenue?.month) return [];
+  const { month, lastMonth, rates } = revenue;
+  const rateLine = (label, entry) =>
+    `${label}: ${entry.refunded} refunded (${pctText(entry.refundPct)}), ${entry.disputed} disputed (${pctText(entry.disputePct)}) of ${entry.paid} paid`;
+  return [
+    `MRR ${usd(month.endMinor)} from ${month.endAccounts} accounts, ARPA ${usd(month.arpaMinor)}. This month: +${usd(month.newMinor)} new, +${usd(month.expansionMinor)} expansion, +${usd(month.reactivationMinor)} reactivation, -${usd(month.contractionMinor)} contraction, -${usd(month.churnMinor)} churned`,
+    ...(lastMonth
+      ? [`Last month (${lastMonth.month}): NRR ${pctText(lastMonth.nrrPct)}, GRR ${pctText(lastMonth.grrPct)}`]
+      : []),
+    ...(rates
+      ? [rateLine("Fix Packs, 30 days", rates.fixPacks), rateLine("All Dodo payments, 30 days", rates.allPayments)]
+      : [])
   ];
 }
 
@@ -338,7 +358,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue${
     failingEngines ? `, ${failingEngines} AI engine${failingEngines === 1 ? "" : "s"} failing` : ""
   }`;
-  const sales = salesLines(snapshot.sales, snapshot.subscriptions);
+  const sales = salesLines(snapshot.sales, snapshot.subscriptions, snapshot.revenue);
   const sources = sourceLines(snapshot.sources);
   const health = healthLines(snapshot.health, snapshot.cancelReasons);
   const engines = aiEngineLines(snapshot.aiEngines);

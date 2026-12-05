@@ -1,5 +1,6 @@
 import { cancelReasonCounts } from "./feedback.js";
 import { supportStats } from "./support.js";
+import { revenueDigest } from "./admin-metrics.js";
 import { accountHealth, aiEngineHealth, salesBySource, subscriptionSummary } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
@@ -841,7 +842,7 @@ async function sendDailyOpsDigest(env) {
 
   let snapshot = null;
   try {
-    snapshot = await buildOpsSnapshot(env);
+    snapshot = { ...(await buildOpsSnapshot(env)), revenue: await revenueDigest(env) };
     snapshot.speed = await speedDigestLines(env).catch(() => []);
     snapshot.reliability = await reliabilityDigest(env).catch((error) => {
       console.error("Reliability digest failed", error);

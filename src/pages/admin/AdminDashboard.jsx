@@ -7,6 +7,9 @@ import { postAdminInvite } from "../../lib/requests.js";
 import { FixPackQueue } from "./FixPackQueue.jsx";
 
 const SupportOps = lazy(() => import("./SupportOps.jsx").then((module) => ({ default: module.SupportOps })));
+const RevenueProductPanel = lazy(() =>
+  import("./RevenueProductPanel.jsx").then((module) => ({ default: module.RevenueProductPanel }))
+);
 
 export function AdminDashboard({
   adminData,
@@ -20,6 +23,7 @@ export function AdminDashboard({
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteLabel, setInviteLabel] = useState("");
   const [inviteResult, setInviteResult] = useState(null);
+  const [showRevenue, setShowRevenue] = useState(false);
   const metrics = adminData?.metrics || {};
   const opsLoaded = Boolean(adminData) && adminStatus !== "error";
   const stat = (value) => (adminData ? value || 0 : "—");
@@ -89,9 +93,29 @@ export function AdminDashboard({
       />
 
       {opsLoaded && (
-        <Suspense fallback={null}>
-          <SupportOps />
-        </Suspense>
+        <>
+          <Suspense fallback={null}>
+            <SupportOps />
+          </Suspense>
+          <section className="admin-panel" aria-label="Revenue and product">
+            <div className="section-heading admin-heading">
+              <div>
+                <p className="beta-eyebrow">Revenue &amp; product</p>
+                <h2>MRR, cohorts, adoption and refunds</h2>
+              </div>
+              {!showRevenue && (
+                <button className="action-link" onClick={() => setShowRevenue(true)} type="button">
+                  Show revenue &amp; product
+                </button>
+              )}
+            </div>
+            {showRevenue && (
+              <Suspense fallback={<p className="quiet-note">Loading…</p>}>
+                <RevenueProductPanel />
+              </Suspense>
+            )}
+          </section>
+        </>
       )}
 
       <section className="admin-grid">
