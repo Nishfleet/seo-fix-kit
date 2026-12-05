@@ -16,7 +16,8 @@ const SOURCES = {
   review: "https://developers.google.com/search/docs/appearance/structured-data/review-snippet",
   proscons: "https://developers.google.com/search/docs/appearance/structured-data/product#pros-cons",
   chatgpt: "https://developers.openai.com/commerce/specs/file-upload/products",
-  perplexity: "https://www.perplexity.ai/hub/blog/shop-like-a-pro"
+  perplexity: "https://www.perplexity.ai/hub/blog/shop-like-a-pro",
+  imageSize: "https://support.google.com/merchants/answer/12159030"
 };
 
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
@@ -281,11 +282,43 @@ export function merchantPageMismatches(products = [], merchantProducts = []) {
   return rows;
 }
 
-export function storeMarkupFindings({ pages = [], googleListings = null, now = Date.now() } = {}) {
+export const PRODUCT_IMAGE_MIN_PX = 500;
+
+export function smallProductImages(imageProbes = []) {
+  return (imageProbes || []).filter(
+    (probe) =>
+      probe?.ok &&
+      probe.kind === "product" &&
+      probe.meta?.width > 0 &&
+      probe.meta?.height > 0 &&
+      Math.min(probe.meta.width, probe.meta.height) < PRODUCT_IMAGE_MIN_PX
+  );
+}
+
+export function storeMarkupFindings({ pages = [], googleListings = null, imageProbes = [], now = Date.now() } = {}) {
   const findings = [];
   const { rows, products, org, label } = siteStore(pages);
   const offered = products.filter((product) => product.hasOffer);
   const isStore = offered.length > 0;
+
+  const small = isStore ? smallProductImages(imageProbes) : [];
+  if (small.length) {
+    const checked = (imageProbes || []).filter((probe) => probe?.ok && probe.kind === "product" && probe.meta?.width);
+    findings.push(
+      finding(
+        now >= Date.UTC(2027, 0, 31) ? "warning" : "notice",
+        "Product images are smaller than Google Shopping's new 500 x 500 minimum",
+        "From 31 January 2027 Google Merchant Center rejects product images under 500 x 500 pixels, so those products stop showing in Shopping ads and free listings. Google recommends 1500 x 1500 or larger.",
+        `${small.length} of ${plural(checked.length, "product image")} checked are too small: ${listed(
+          small.map(
+            (probe) => `${pathOf(probe.url)} (${probe.meta.width} x ${probe.meta.height}) on ${pathOf(probe.page)}`
+          )
+        )}.`,
+        "Upload product photos at 1500 x 1500 pixels or larger and point the Product image (and your feed's image_link) at the full-size file, not a thumbnail.",
+        { source: SOURCES.imageSize }
+      )
+    );
+  }
 
   if (isStore && !org.shipping && !offered.some((product) => product.shipping))
     findings.push(

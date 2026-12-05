@@ -1,0 +1,387 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import test from "node:test";
+import { app } from "../worker/index.js";
+import {
+  cleanSummary,
+  parseProspectList,
+  pickWidgetProblems,
+  projectedScore,
+  proposalHtml,
+  prospectNeed,
+  prospectsCsv,
+  templateSummary
+} from "../shared/agency-kit.js";
+import { clientSummaryHandler, processProspect, startProspectsHandler } from "../worker/routes/agency.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const OWNER = "agency@example.com";
+const now = () => new Date().toISOString();
+const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+const REPORT = {
+  url: "https://client.example/",
+  score: 62,
+  summary: { critical: 1, warnings: 2, notices: 1, pagesScanned: 4 },
+  findings: [
+    { severity: "critical", title: "Missing title", why: "w", fix: "Add a title." },
+    { severity: "warning", title: "Missing structured data", why: "w", fix: "Add JSON-LD." },
+    { severity: "warning", title: "Slow largest contentful paint", why: "w", fix: "Shrink the hero image." }
+  ],
+  repairPlan: [
+    { severity: "critical", title: "Missing title", fix: "Add a title.", scoreGain: 8 },
+    { severity: "warning", title: "Missing structured data", fix: "Add JSON-LD.", scoreGain: 5 },
+    { severity: "warning", title: "Slow largest contentful paint", fix: "Shrink the hero image.", scoreGain: 40 }
+  ]
+};
+
+function world({ agency = true } = {}) {
+  const db = createTestD1();
+  const token = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(token).digest("hex"),
+    owner_email: OWNER,
+    created_at: now(),
+    expires_at: later(1),
+    last_seen_at: now(),
+    access_mode: "self-serve"
+  });
+  if (agency) {
+    db.insert("offer_entitlements", {
+      id: "ent-1",
+      owner_email: OWNER,
+      offer_key: "agency_workspace",
+      status: "active",
+      created_at: now(),
+      updated_at: now()
+    });
+  }
+  db.insert("audit_reports", {
+    id: "client-report-0001",
+    url: REPORT.url,
+    origin: "https://client.example",
+    score: REPORT.score,
+    summary_json: "{}",
+    report_json: JSON.stringify(REPORT),
+    created_at: now(),
+    updated_at: now(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "client.example",
+    expires_at: later(30)
+  });
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    AI_VISIBILITY_ANTHROPIC_API_KEY: "key",
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const call = (method, path, body, headers = {}) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: {
+          cookie: `sfk_beta_session=${token}`,
+          ...(body ? { "content-type": "application/json" } : {}),
+          ...headers
+        },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+  const cookie = `sfk_beta_session=${token}`;
+  return { db, env, call, sent, cookie };
+}
+
+test("prospect lists accept CSV, URLs and bare domains, deduped and capped", () => {
+  const { urls, skipped, extra } = parseProspectList(
+    '﻿domain,notes\nacme.com,lead\nhttps://www.acme.com/\n"shop.example.org"\nnot a site\nbad..dots\nb.io',
+    2
+  );
+  assert.deepEqual(
+    urls.map((item) => item.host),
+    ["acme.com", "shop.example.org"]
+  );
+  assert.equal(extra, 1);
+  assert.equal(skipped, 1);
+});
+
+test("need never drops when a site gets worse", () => {
+  for (let i = 0; i < 500; i += 1) {
+    const base = {
+      score: Math.floor(Math.random() * 101),
+      critical: Math.floor(Math.random() * 10),
+      warnings: Math.floor(Math.random() * 30),
+      notices: Math.floor(Math.random() * 30)
+    };
+    const need = prospectNeed(base);
+    assert.ok(need >= 0 && need <= 100);
+    assert.ok(prospectNeed({ ...base, critical: base.critical + 1 }) >= need);
+    assert.ok(prospectNeed({ ...base, warnings: base.warnings + 1 }) >= need);
+    assert.ok(prospectNeed({ ...base, score: Math.max(0, base.score - 5) }) >= need);
+  }
+});
+
+test("prospect CSV puts the neediest first and defuses spreadsheet formulas", () => {
+  const csv = prospectsCsv([
+    { host: "=cmd.example", status: "done", need: 10, critical: 0, warnings: 1, notices: 0, top: [] },
+    {
+      host: "b.example",
+      status: "done",
+      need: 90,
+      critical: 3,
+      warnings: 1,
+      notices: 0,
+      top: [{ title: "Missing title" }]
+    }
+  ]);
+  const lines = csv.trim().split("\n");
+  assert.match(lines[1], /^1,b\.example,90/);
+  assert.match(lines[2], /^2,'=cmd\.example/);
+});
+
+test("templates, widget areas and proposals stay honest", () => {
+  const scope = templateSummary("store", REPORT);
+  assert.equal(scope.label, "Online store");
+  assert.equal(scope.focusFindings, 3);
+  assert.equal(templateSummary("nope", REPORT), null);
+  assert.deepEqual(
+    pickWidgetProblems(REPORT.repairPlan, ["Speed"]).map((item) => item.title),
+    ["Slow largest contentful paint"]
+  );
+  assert.equal(projectedScore(62, REPORT.repairPlan), 100);
+  assert.equal(projectedScore(10, [{ scoreGain: 5 }]), 15);
+  const html = proposalHtml({
+    proposal: {
+      title: "<b>Plan</b>",
+      host: "client.example",
+      items: [],
+      priceCents: 150000,
+      currency: "EUR",
+      bookingUrl: "javascript:alert(1)"
+    },
+    branding: { agencyName: "Acme Agency" }
+  });
+  assert.ok(html.includes("&lt;b&gt;Plan&lt;/b&gt;"));
+  assert.ok(!html.includes("javascript:"));
+  assert.ok(html.includes("€1,500"));
+  assert.equal(cleanSummary({ headline: "" }), null);
+  assert.equal(cleanSummary({ headline: "Good", wins: ["a", "b", "c", "d"] }).wins.length, 3);
+});
+
+test("agency clients: list, archive pauses schedules, restore resumes, work log records it", async () => {
+  const { db, call } = world();
+  db.insert("audit_schedules", {
+    id: "sch-1",
+    owner_email: OWNER,
+    target_url: REPORT.url,
+    target_host: "client.example",
+    status: "active",
+    next_run_at: later(7),
+    created_at: now(),
+    updated_at: now()
+  });
+  const listed = await (await call("GET", "/api/agency/clients")).json();
+  assert.equal(listed.unlocked, true);
+  assert.equal(listed.clients[0].host, "client.example");
+  assert.match(listed.portalUrl, /\/portal\/[a-f0-9]{16}$/);
+
+  const archived = await call("PATCH", "/api/agency/clients/client.example", { archived: true, name: "Client Co" });
+  assert.equal(archived.status, 200);
+  assert.equal(db.rows(`SELECT status FROM audit_schedules WHERE id = 'sch-1'`)[0].status, "paused");
+  const restored = await (await call("PATCH", "/api/agency/clients/client.example", { archived: false })).json();
+  assert.equal(restored.archived, false);
+  assert.equal(restored.name, "Client Co");
+  assert.equal(db.rows(`SELECT status FROM audit_schedules WHERE id = 'sch-1'`)[0].status, "active");
+
+  await call("POST", "/api/agency/clients/client.example/log", { note: "Called the client" });
+  const log = await (await call("GET", "/api/agency/clients/client.example/log")).json();
+  const texts = log.entries.map((entry) => entry.text);
+  assert.ok(texts.includes("Called the client"));
+  assert.ok(texts.some((text) => text.startsWith("Client archived")));
+  assert.ok(texts.some((text) => text.startsWith("Audit ran, score 62")));
+  assert.equal((await call("PATCH", "/api/agency/clients/other.example", { archived: true })).status, 404);
+});
+
+test("agency features are locked without Agency Workspace", async () => {
+  const { call } = world({ agency: false });
+  const listed = await (await call("GET", "/api/agency/clients")).json();
+  assert.equal(listed.unlocked, false);
+  assert.equal((await call("POST", "/api/reports/client-report-0001/proposals", { price: 100 })).status, 402);
+  assert.equal((await call("GET", "/api/agency/prospects")).status, 402);
+});
+
+test("a proposal page shows scope and price, and tells the agency on first view", async () => {
+  const { call, sent } = world();
+  const created = await call("POST", "/api/reports/client-report-0001/proposals", {
+    title: "SEO repair plan",
+    clientName: "Client Co",
+    items: ["Missing title", "Missing structured data"],
+    price: 1200,
+    currency: "usd",
+    bookingUrl: "https://cal.example/acme"
+  });
+  assert.equal(created.status, 201);
+  const { proposal } = await created.json();
+  assert.equal(proposal.items, 2);
+  assert.equal(proposal.price, "$1,200");
+  const viewed = await call("GET", `/p/${proposal.id}`);
+  assert.equal(viewed.status, 200);
+  const html = await viewed.text();
+  assert.ok(html.includes("Missing structured data"));
+  assert.ok(html.includes("Book a call"));
+  assert.ok(html.includes(">75<"));
+  await call("GET", `/p/${proposal.id}`);
+  assert.equal(sent.filter((message) => message.subject?.includes("opened your proposal")).length, 1);
+  assert.equal(
+    (await call("POST", "/api/reports/client-report-0001/proposals", { items: ["Missing title"], price: 0 })).status,
+    400
+  );
+  await call("DELETE", `/api/agency/proposals/${proposal.id}`);
+  assert.equal((await call("GET", `/p/${proposal.id}`)).status, 404);
+});
+
+test("client portal: magic link, session, only the client's own reports, archive cuts access", async () => {
+  const { db, env, call, sent } = world();
+  db.insert("audit_reports", {
+    id: "other-report-0001",
+    url: "https://other.example/",
+    origin: "https://other.example",
+    score: 40,
+    summary_json: "{}",
+    report_json: JSON.stringify({ ...REPORT, url: "https://other.example/" }),
+    created_at: now(),
+    updated_at: now(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "other.example",
+    expires_at: later(30)
+  });
+  const added = await (
+    await call("POST", "/api/agency/clients/client.example/portal-users", { email: "Boss@Client.example" })
+  ).json();
+  const base = new URL(added.portalUrl).pathname;
+  assert.ok(sent.some((message) => message.to === "boss@client.example"));
+
+  const portal = (method, path, { cookie = "", form } = {}) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: {
+          ...(cookie ? { cookie } : {}),
+          ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {})
+        },
+        body: form ? new URLSearchParams(form).toString() : undefined
+      }),
+      env,
+      ctx
+    );
+  assert.match(await (await portal("GET", base)).text(), /Email me a sign-in link/);
+  await portal("POST", `${base}/login`, { form: { email: "stranger@example.com" } });
+  const before = sent.length;
+  await portal("POST", `${base}/login`, { form: { email: "boss@client.example" } });
+  assert.equal(sent.length, before + 1);
+  const link = sent.at(-1).text.match(/https?:\/\/\S+\/verify\/[a-f0-9]+/)[0];
+  const verified = await portal("GET", new URL(link).pathname);
+  assert.equal(verified.status, 303);
+  const cookie = verified.headers.get("set-cookie").split(";")[0];
+  assert.equal((await portal("GET", new URL(link).pathname)).status, 401);
+
+  const home = await (await portal("GET", base, { cookie })).text();
+  assert.ok(home.includes("client.example"));
+  assert.ok(!home.includes("other.example"));
+  assert.equal((await portal("GET", `${base}/reports/client-report-0001`, { cookie })).status, 200);
+  assert.equal((await portal("GET", `${base}/reports/other-report-0001`, { cookie })).status, 404);
+
+  await call("PATCH", "/api/agency/clients/client.example", { archived: true });
+  assert.match(await (await portal("GET", base, { cookie })).text(), /Email me a sign-in link/);
+});
+
+test("bulk prospects run one-page checks and rank by need", async () => {
+  const { db, env, call, cookie } = world();
+  const audits = { "https://a.example/": { score: 90, c: 0 }, "https://b.example/": { score: 30, c: 4 } };
+  const audit = async (url) => ({
+    ...REPORT,
+    url,
+    origin: new URL(url).origin,
+    score: audits[url].score,
+    summary: { critical: audits[url].c, warnings: 1, notices: 0, pagesScanned: 1 }
+  });
+  const process = (e, id, options) => processProspect(e, id, { ...options, audit, isPrivate: async () => false });
+  const start = startProspectsHandler({ process });
+  const response = await start(
+    new Request(`${ORIGIN}/api/agency/prospects`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ list: "a.example\nb.example\nb.example" })
+    }),
+    env,
+    {},
+    ORIGIN,
+    ctx
+  );
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).queued, 2);
+  const ranked = await (await call("GET", "/api/agency/prospects")).json();
+  assert.deepEqual(
+    ranked.prospects.map((item) => item.host),
+    ["b.example", "a.example"]
+  );
+  assert.ok(ranked.prospects[0].need > ranked.prospects[1].need);
+  assert.ok(ranked.prospects[0].reportId);
+  assert.equal(db.rows(`SELECT id FROM agency_prospects WHERE status = 'done'`).length, 2);
+  const clients = await (await call("GET", "/api/agency/clients")).json();
+  assert.deepEqual(
+    clients.clients.map((client) => client.host),
+    ["client.example"]
+  );
+  const csv = await (await call("GET", "/api/agency/prospects.csv")).text();
+  assert.match(csv.split("\n")[1], /^1,b\.example/);
+});
+
+test("client summaries are written in the chosen language and shown on the client link", async () => {
+  const { env, call, cookie } = world();
+  const prompts = [];
+  const fetcher = async (_url, init) => {
+    prompts.push(JSON.parse(init.body).messages[0].content);
+    return Response.json({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            headline: "Buenas noticias",
+            wins: ["Rápido"],
+            problems: ["Falta el título"],
+            nextSteps: ["Añadir título"],
+            labels: { eyebrow: "Resumen", wins: "Logros", problems: "Problemas", nextSteps: "Próximos pasos" }
+          })
+        }
+      ]
+    });
+  };
+  const run = (language) =>
+    clientSummaryHandler({ fetcher })(
+      new Request(`${ORIGIN}/api/reports/client-report-0001/client-summary`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ language })
+      }),
+      env,
+      { id: "client-report-0001" }
+    );
+  assert.equal((await run("xx")).status, 400);
+  const written = await (await run("es")).json();
+  assert.equal(written.summary.headline, "Buenas noticias");
+  assert.match(prompts[0], /in Español/);
+  assert.match(prompts[0], /"score":62/);
+  const stored = await (await call("GET", "/api/reports/client-report-0001/client-summary?language=es")).json();
+  assert.equal(stored.summary.labels.nextSteps, "Próximos pasos");
+  const share = await (await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" })).json();
+  const page = await (await call("GET", `/r/${share.share.id}`)).text();
+  assert.ok(page.includes("Buenas noticias"));
+  assert.ok(page.includes("Próximos pasos"));
+});
