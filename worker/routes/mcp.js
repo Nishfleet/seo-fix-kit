@@ -1,6 +1,7 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { VERSION } from "../../shared/audit-engine.js";
+import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
 import {
   apiCreateAudit,
   apiGetAudit,
@@ -415,11 +416,42 @@ function createServer(request, env, ctx) {
   );
 
   registerSearchConsoleTools(server, call);
+  registerPrompts(server);
   return server;
 }
 
 const PAID_NOTE =
   " Reads the user's own connected Search Console (read-only); needs a Fix Pack, Pro or Agency Workspace. If Search Console isn't connected it returns connect_url for the user.";
+
+export function promptListing() {
+  return PROMPT_LIBRARY.map(({ name, title, description, argument }) => ({
+    name,
+    title,
+    description,
+    arguments: [{ name: argument.name, description: argument.description, required: true }]
+  }));
+}
+
+function registerPrompts(server) {
+  for (const prompt of PROMPT_LIBRARY) {
+    server.registerPrompt(
+      prompt.name,
+      {
+        title: prompt.title,
+        description: prompt.description,
+        argsSchema: z.object({ [prompt.argument.name]: z.string().max(300).describe(prompt.argument.description) })
+      },
+      (args) => ({
+        messages: [
+          {
+            role: "user",
+            content: { type: "text", text: prompt.template(String(args[prompt.argument.name] || "").slice(0, 300)) }
+          }
+        ]
+      })
+    );
+  }
+}
 
 function registerSearchConsoleTools(server, call) {
   server.registerTool(
@@ -427,7 +459,7 @@ function registerSearchConsoleTools(server, call) {
     {
       title: "List Search Console properties",
       annotations: { title: "List Search Console properties", ...READ_ONLY_WEB },
-      description: `List the Search Console properties in the user's connected Google account. Call this first.${PAID_NOTE}`,
+      description: `List the Search Console properties in the user's connected Google account, with the property names the other Search Console tools take.${PAID_NOTE}`,
       inputSchema: z.object({})
     },
     () => call("/v1/search-console/properties", apiGscProperties)
@@ -647,7 +679,7 @@ export async function mcpServerCard(request, env, ctx) {
       annotations
     })),
     resources: [],
-    prompts: []
+    prompts: promptListing()
   });
   response.headers.set("cache-control", "public, max-age=3600");
   response.headers.set("access-control-allow-origin", "*");
