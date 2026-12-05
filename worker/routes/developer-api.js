@@ -157,7 +157,9 @@ async function getDeveloperApiSummary(request, env) {
         "publish_ad_draft",
         "domain_links",
         "link_opportunities",
-        "record_outreach"
+        "record_outreach",
+        "serp_insights",
+        "serp_settings"
       ]
     },
     docs: {
@@ -177,7 +179,7 @@ async function getDeveloperApiSummary(request, env) {
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
       webhookEvents:
-        "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring"
+        "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring"
     },
     issueFields: {
       repair_queue:
