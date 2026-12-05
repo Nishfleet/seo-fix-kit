@@ -18,7 +18,12 @@ const PROVIDERS = {
   contentful: "Contentful",
   sanity: "Sanity",
   hubspot: "HubSpot",
-  wix: "Wix"
+  wix: "Wix",
+  bigcommerce: "BigCommerce",
+  magento: "Magento",
+  strapi: "Strapi",
+  storyblok: "Storyblok",
+  duda: "Duda"
 };
 const STATUS_LABELS = {
   applying: "Applying",
@@ -414,7 +419,7 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
           <WordPressSiteTools connectionId={connection.id} reportId={reportId} />
         </Suspense>
       )}
-      {["squarespace", "wix"].includes(data.platform) && (
+      {["squarespace", "wix", "framer"].includes(data.platform) && (
         <Suspense fallback={null}>
           <GuidedSteps candidates={data.candidates} platform={data.platform} />
         </Suspense>

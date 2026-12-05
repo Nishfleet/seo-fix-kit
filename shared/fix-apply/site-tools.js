@@ -99,7 +99,9 @@ const GENERATORS = [
   ["framer", /framer/i],
   ["duda", /duda/i],
   ["wordpress", /wordpress/i],
-  ["shopify", /shopify/i]
+  ["shopify", /shopify/i],
+  ["bigcommerce", /bigcommerce/i],
+  ["magento", /magento/i]
 ];
 /** @type {Array<[string, RegExp]>} */
 const ASSETS = [
@@ -110,7 +112,10 @@ const ASSETS = [
   ["shopify", /cdn\.shopify\.com/i],
   ["wordpress", /\/wp-content\//i],
   ["ghost", /\/ghost\/|ghost\.io/i],
-  ["framer", /framerusercontent\.com/i]
+  ["framer", /framerusercontent\.com/i],
+  ["bigcommerce", /cdn\d*\.bigcommerce\.com/i],
+  ["storyblok", /a\.storyblok\.com/i],
+  ["duda", /irp\.cdn-website\.com|dudamobile/i]
 ];
 
 export function detectSitePlatform(report = {}) {
@@ -149,6 +154,17 @@ const STEPS = {
     jsonLd: () => 'Open "Advanced SEO", then "Structured data markup", and paste the structured data below.',
     alt: (value, src) => `Click the image ${src}, open Settings and set "What's in the image?" to: ${value}`,
     save: "Click Publish in the top bar."
+  },
+  framer: {
+    page: (path) => [
+      `In Framer, open the Pages panel and find the page at ${path}.`,
+      "Click the gear icon next to it to open its page settings."
+    ],
+    title: (value) => `Under SEO, set "Title" to: ${value}`,
+    description: (value) => `Under SEO, set "Description" to: ${value}`,
+    jsonLd: () => 'Scroll to "Custom Code" and paste the structured data below into "Start of <head> tag".',
+    alt: (value, src) => `Select the image ${src} on the canvas and, in the right panel, set "Alt Text" to: ${value}`,
+    save: "Click Publish, then Update, at the top right."
   }
 };
 

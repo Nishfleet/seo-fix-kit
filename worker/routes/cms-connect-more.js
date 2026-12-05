@@ -1,5 +1,7 @@
+import { BIGCOMMERCE_HASH, bigcommerceStoreHost, magentoJson } from "../../shared/fix-apply/commerce.js";
 import { CONTENTFUL_ID, contentfulJson } from "../../shared/fix-apply/contentful.js";
 import { ghostJson, normalizeGhostUrl, parseGhostAdminKey } from "../../shared/fix-apply/ghost.js";
+import { STORYBLOK_HOSTS, dudaJson, storyblokJson, strapiJson } from "../../shared/fix-apply/headless.js";
 import { HUBSPOT_SCOPES, hubspotJson } from "../../shared/fix-apply/hubspot.js";
 import { comparableHost } from "../../shared/fix-apply/ops.js";
 import { SANITY_DATASET, SANITY_PROJECT, sanityJson } from "../../shared/fix-apply/sanity.js";
@@ -32,8 +34,27 @@ const TokenBody = body({
   environment: text(80),
   token: text(400),
   projectId: text(40),
-  dataset: text(80)
+  dataset: text(80),
+  storeHash: text(40),
+  baseUrl: text(300),
+  collections: text(300),
+  region: text(8),
+  siteName: text(80),
+  user: text(120),
+  password: text(200)
 });
+
+const TOKEN_PROVIDERS = ["ghost", "contentful", "sanity", "bigcommerce", "magento", "strapi", "storyblok", "duda"];
+
+function httpsBase(value) {
+  try {
+    const url = new URL(String(value || "").trim());
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return "";
+  }
+}
 const StartBody = body({ reportId: text(120) });
 
 async function connectContext(request, env, provider, schema) {
@@ -94,12 +115,76 @@ async function tokenConnection(provider, data, siteHost) {
     );
     return { ...connection, accountLabel: `${data.projectId} / ${dataset}` };
   }
+  if (provider === "bigcommerce") {
+    const storeHash = String(data.storeHash || "")
+      .trim()
+      .toLowerCase();
+    if (!BIGCOMMERCE_HASH.test(storeHash) || !data.token)
+      return {
+        error: "Enter your BigCommerce store hash and an API account access token (Settings, Store-level API accounts)."
+      };
+    const connection = { meta: { storeHash }, credentials: { token: data.token.trim() } };
+    const host = await bigcommerceStoreHost(vendorRequest, connection);
+    if (host !== siteHost)
+      return { error: `That BigCommerce store is published at ${host || "another address"}, not ${siteHost}.` };
+    return { ...connection, accountLabel: host };
+  }
+  if (provider === "magento") {
+    const baseUrl = httpsBase(data.baseUrl);
+    if (!baseUrl || !data.token)
+      return { error: "Enter your Magento store address and an integration access token (System, Integrations)." };
+    const connection = { meta: { baseUrl }, credentials: { token: data.token.trim() } };
+    const configs = await magentoJson(customerSiteRequest, connection, "GET", "/store/storeConfigs");
+    const hosts = (configs || [])
+      .flatMap((item) => [item.secure_base_url, item.base_url])
+      .map((url) => comparableHost(url || ""));
+    if (!hosts.includes(siteHost)) return { error: `That Magento store does not serve ${siteHost}.` };
+    return { ...connection, accountLabel: siteHost };
+  }
+  if (provider === "strapi") {
+    const baseUrl = httpsBase(data.baseUrl);
+    const collections = String(data.collections || "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => /^[a-z][a-z0-9-]{0,60}$/.test(item))
+      .slice(0, 10);
+    if (!baseUrl || !collections.length || !data.token)
+      return {
+        error:
+          "Enter your Strapi address, the collections that hold pages (for example articles, pages) and an API token with update access."
+      };
+    const connection = { meta: { baseUrl, collections }, credentials: { token: data.token.trim() } };
+    await strapiJson(customerSiteRequest, connection, "GET", `/${collections[0]}?pagination[pageSize]=1`);
+    return { ...connection, accountLabel: `${comparableHost(baseUrl)} (${collections.join(", ")})` };
+  }
+  if (provider === "storyblok") {
+    const spaceId = String(data.spaceId || "").trim();
+    const region = STORYBLOK_HOSTS[data.region] ? data.region : "eu";
+    if (!/^\d{1,12}$/.test(spaceId) || !data.token)
+      return {
+        error: "Enter your Storyblok space ID and a personal access token (My account, Personal access tokens)."
+      };
+    const connection = { meta: { spaceId, region }, credentials: { token: data.token.trim() } };
+    const space = (await storyblokJson(vendorRequest, connection, "GET", ""))?.space;
+    return { ...connection, accountLabel: space?.name || `Space ${spaceId}` };
+  }
+  if (provider === "duda") {
+    const siteName = String(data.siteName || "").trim();
+    if (!/^[\w-]{3,60}$/.test(siteName) || !data.user || !data.password)
+      return { error: "Enter your Duda site ID and your API user and password (Duda partner API)." };
+    const connection = { meta: { siteName }, credentials: { user: data.user.trim(), password: data.password } };
+    const site = await dudaJson(vendorRequest, connection, "GET", "");
+    const host = comparableHost(site?.site_domain ? `https://${site.site_domain}` : "");
+    if (host !== siteHost)
+      return { error: `That Duda site is published at ${host || "another address"}, not ${siteHost}.` };
+    return { ...connection, accountLabel: host };
+  }
   return { error: "Unknown CMS." };
 }
 
 export async function connectWithToken(request, env, params) {
   const provider = String(params.provider || "");
-  if (!["ghost", "contentful", "sanity"].includes(provider)) return refused("Unknown CMS.");
+  if (!TOKEN_PROVIDERS.includes(provider)) return refused("Unknown CMS.");
   const context = await connectContext(request, env, provider, TokenBody);
   if (context.response) return context.response;
   let checked;

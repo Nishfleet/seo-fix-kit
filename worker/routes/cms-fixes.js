@@ -60,7 +60,12 @@ export const PROVIDER_LABELS = {
   contentful: "Contentful",
   sanity: "Sanity",
   hubspot: "HubSpot",
-  wix: "Wix"
+  wix: "Wix",
+  bigcommerce: "BigCommerce",
+  magento: "Magento",
+  strapi: "Strapi",
+  storyblok: "Storyblok",
+  duda: "Duda"
 };
 const LOCKED = {
   error: "Applying fixes in your CMS comes with the Fix Pack for this report.",
