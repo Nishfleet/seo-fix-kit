@@ -25,6 +25,7 @@ import {
   normalizeEmail
 } from "../lib/text.js";
 import { recordAccessEvent, isFunnelStep } from "../lib/access-events.js";
+import { ssoRequiredForEmail } from "./sso.js";
 import { body, email, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 
 const trackingFields = { funnelKey: text(64), landingPath: text(500), source: text(80) };
@@ -138,6 +139,13 @@ async function requestAccessLink(request, env) {
 
   const quota = await accessLinkQuotaStatus(request, env, ownerEmail);
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+
+  if (await ssoRequiredForEmail(env, ownerEmail)) {
+    return jsonNoStore(
+      { error: "Your team signs in with Google or Microsoft. Use one of the buttons above.", code: "SSO_REQUIRED" },
+      403
+    );
+  }
 
   if (!isEmailConfigured(env)) {
     return jsonNoStore({ error: "Email sign-in is not set up yet. Sign in with an invite code instead." }, 503);

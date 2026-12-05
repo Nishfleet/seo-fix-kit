@@ -45,6 +45,7 @@ import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.j
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { cruxHistoryFindings } from "./crux-history.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
+import { labelPlatformLimits } from "./platform-limits.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import {
   buildResourceWaterfall,
@@ -690,6 +691,8 @@ export function createAuditEngine({
       withScoreGains(report.repairPlan, findings, score),
       report.searchPerformance
     );
+    Object.assign(report, labelPlatformLimits(report));
+    findings = report.findings;
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief(report);
