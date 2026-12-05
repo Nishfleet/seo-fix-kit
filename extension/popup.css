@@ -1,0 +1,52 @@
+body {
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  margin: 0;
+  padding: 12px;
+  width: 340px;
+  color: #1a1a1a;
+}
+header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+li {
+  border-left: 3px solid #999;
+  margin-bottom: 6px;
+  padding-left: 8px;
+}
+li.bad {
+  border-color: #c62828;
+}
+li.warn {
+  border-color: #e0a100;
+}
+li.good {
+  border-color: #2e7d32;
+}
+li small {
+  color: #555;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.button {
+  background: #1a56db;
+  border-radius: 6px;
+  color: #fff;
+  display: block;
+  padding: 8px;
+  text-align: center;
+  text-decoration: none;
+}
+.small {
+  color: #555;
+  font-size: 11px;
+}
