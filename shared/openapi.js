@@ -1245,6 +1245,56 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listLookerAudits",
+        summary: "List audit scores as flat rows for Looker Studio",
+        description:
+          "Returns one flat row per audit, oldest first, for dashboards such as Looker Studio or Google Sheets. Filter by site and by date (YYYY-MM-DD). At most 1,000 rows.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            description: "Domain to filter by.",
+            schema: { type: "string" },
+            example: "example.com"
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            description: "First day, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            description: "Last day, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: { type: "array", items: { type: "object", additionalProperties: true } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/links": {
       get: {
         operationId: "getLinkProfile",
