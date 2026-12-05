@@ -297,6 +297,11 @@ export function WaitlistPage() {
               </article>
             ))}
           </div>
+          {plans.data?.region?.name && (
+            <p className="landing-cadence">
+              Prices adjusted for <span translate="no">{plans.data.region.name}</span>.
+            </p>
+          )}
           <a className="link-arrow landing-more" href="/pricing">
             Compare plans <span className="arrow">→</span>
           </a>

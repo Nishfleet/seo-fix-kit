@@ -1314,6 +1314,7 @@
   "Price | .price SKU | [itemprop=sku] @content Analytics ID | /G-[A-Z0-9]+/",
   "Price shown at checkout",
   "Price unavailable",
+  "Prices adjusted for",
   "Pricing",
   "Pricing page is set to noindex",
   "Pricing unavailable.",
