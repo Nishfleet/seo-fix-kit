@@ -535,3 +535,12 @@ export const fetchSerpInsights = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/serp-insights`, { fallbackError: "Google results insights didn’t load." });
 export const saveSerpSettings = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/serp-insights`, body, "That didn’t save. Try again.");
+
+export const fetchLargeCrawls = async () =>
+  apiFetch("/api/large-crawls", { fallbackError: "Your large crawls didn’t load." });
+
+export const fetchLargeCrawl = async (id) =>
+  apiFetch(`/api/large-crawls/${enc(id)}`, { fallbackError: "This large crawl didn’t load." });
+
+export const startLargeCrawl = async ({ url, targetPages }) =>
+  send("POST", "/api/large-crawls", { url, targetPages }, "The large crawl didn’t start.");

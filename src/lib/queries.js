@@ -31,6 +31,8 @@ export const queryKeys = {
   google: ["google"],
   googleProperties: ["google", "properties"],
   bingWebmaster: ["bing-webmaster"],
+  largeCrawls: ["large-crawls"],
+  largeCrawl: (id) => ["large-crawls", id],
   fixPullRequests: (id) => ["report", id, "github-pr"],
   github: ["github"],
   cmsFixes: (id) => ["report", id, "cms-fixes"],
