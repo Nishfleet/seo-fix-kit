@@ -10,6 +10,34 @@ const FIELD_LIMITS = {
   jsonLd: 16000
 };
 
+export const ALT_PREFIX = "alt:";
+export const ALT_KEYS = "alt:*";
+export const isAltKey = (key = "") => String(key).startsWith(ALT_PREFIX);
+export const altSource = (key = "") => (isAltKey(key) ? String(key).slice(ALT_PREFIX.length) : "");
+const ALT_LIMIT = 250;
+
+export function imageSrcKey(src = "", base = "") {
+  try {
+    const url = new URL(decodeEntities(String(src).trim()), base || undefined);
+    url.hash = "";
+    url.hostname = url.hostname.toLowerCase();
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+export function readImageAlts(html = "", pageUrl = "") {
+  const alts = {};
+  const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
+  for (const tag of source.match(/<img\b[^>]*>/gi) || []) {
+    const attrs = attributes(tag);
+    const key = imageSrcKey(attrs.src || "", pageUrl);
+    if (key && alts[key] === undefined) alts[key] = attrs.alt === undefined ? null : cleanValue(attrs.alt);
+  }
+  return alts;
+}
+
 const URL_FIELDS = new Set(["canonical", "og:image"]);
 const META_NAME_FIELDS = { description: "description" };
 const META_PROPERTY_FIELDS = { "og:title": "og:title", "og:description": "og:description", "og:image": "og:image" };
@@ -54,7 +82,7 @@ const cleanValue = (value = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
-export function readHeadFields(html = "") {
+export function readHeadFields(html = "", pageUrl = "") {
   const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
   const head = source.split(/<\/head\s*>/i)[0];
   const fields = {};
@@ -85,6 +113,7 @@ export function readHeadFields(html = "") {
     if (parsed !== null) jsonLd.push(parsed);
   }
   if (jsonLd.length) fields.jsonLdBlocks = jsonLd;
+  if (pageUrl) fields.imageAlts = readImageAlts(source, pageUrl);
   return fields;
 }
 
@@ -166,12 +195,21 @@ export function comparableHost(value = "") {
 }
 
 export function validateOp(op = {}, siteHost = "") {
-  const key = String(op.key || "");
-  if (!FIELD_KEYS.includes(key)) return { ok: false, error: `Unknown field "${key}".` };
+  let key = String(op.key || "");
+  if (!FIELD_KEYS.includes(key) && !isAltKey(key)) return { ok: false, error: `Unknown field "${key}".` };
   const pageUrl = normalizePageUrl(op.pageUrl);
   if (!pageUrl || !/^https?:$/.test(new URL(pageUrl).protocol)) return { ok: false, error: "Page URL is not valid." };
   if (siteHost && comparableHost(pageUrl) !== comparableHost(siteHost)) {
     return { ok: false, error: "That page is not on the connected site." };
+  }
+  if (isAltKey(key)) {
+    const src = imageSrcKey(altSource(key), pageUrl);
+    if (!/^https?:/.test(src)) return { ok: false, error: "The image address is not valid." };
+    key = `${ALT_PREFIX}${src}`;
+    if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
+    const alt = cleanValue(stripTags(op.value ?? ""));
+    if (alt.length > ALT_LIMIT) return { ok: false, error: `The new alt text is longer than ${ALT_LIMIT} characters.` };
+    return { ok: true, op: { ...op, key, pageUrl, value: alt } };
   }
   if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
   let value = key === "jsonLd" ? String(op.value ?? "").trim() : cleanValue(stripTags(op.value ?? ""));
@@ -200,6 +238,7 @@ export function validateOp(op = {}, siteHost = "") {
 }
 
 export function fieldLabel(key = "") {
+  if (isAltKey(key)) return "image alt text";
   return (
     {
       title: "title",
@@ -222,6 +261,11 @@ export function sameFieldValue(key, a, b) {
 }
 
 export function liveFieldMatches(key, expected, liveFields = {}) {
+  if (isAltKey(key)) {
+    const live = liveFields.imageAlts?.[altSource(key)];
+    if (live === undefined) return false;
+    return expected === null ? live === null : cleanValue(live ?? "") === cleanValue(expected);
+  }
   if (key === "jsonLd") {
     const want = canonicalJsonLd(expected);
     return (liveFields.jsonLdBlocks || []).some((block) => canonicalJsonLd(block) === want);

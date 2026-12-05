@@ -1,5 +1,6 @@
 import { clampPageLimit } from "../../shared/audit-engine.js";
 import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
+import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
 import { comparableHost, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import {
   SHOPIFY_SCOPES,
@@ -25,6 +26,7 @@ import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "../../shared/fix-apply/wordpress
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { zipFiles } from "../../shared/zip.js";
+import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   adapterFor,
@@ -57,7 +59,7 @@ const LOCKED = {
 
 const OpSchema = z.object({
   pageUrl: z.string().max(2048),
-  key: z.string().max(40),
+  key: z.string().max(2100),
   value: z.string().max(20000).nullable(),
   issueIds: z.array(z.string().max(160)).max(50).optional()
 });
@@ -105,7 +107,7 @@ async function session(request, env) {
   return { access };
 }
 
-async function reportContext(request, env, reportId) {
+export async function reportContext(request, env, reportId) {
   const base = await session(request, env);
   if (base.response) return base;
   const row = await ownerReportRow(env, reportId, base.access);
@@ -115,7 +117,7 @@ async function reportContext(request, env, reportId) {
   return { access: base.access, report, row, reportId, siteHost };
 }
 
-async function unlockedReportContext(request, env, reportId) {
+export async function unlockedReportContext(request, env, reportId) {
   const context = await reportContext(request, env, reportId);
   if (context.response) return context;
   if (!(await reportFixesUnlocked(env, context.access, reportId))) return { response: jsonNoStore(LOCKED, 402) };
@@ -124,6 +126,12 @@ async function unlockedReportContext(request, env, reportId) {
 
 const repairItems = async (env, context) =>
   ensureRepairQueueRows(env, context.access, context.reportId, context.report);
+
+const candidateOps = async (env, context) =>
+  opsFromDrafts(
+    await loadAiDrafts(env, context.access.ownerEmail, context.reportId),
+    opsFromRepairItems(await repairItems(env, context))
+  );
 
 async function connectionForReport(env, context, connectionId) {
   let connection;
@@ -660,7 +668,7 @@ export async function getCmsFixes(request, env, params) {
     .all();
   const applications = [];
   for (const row of rows.results) applications.push(await withRerun(env, context, publicApplication(row)));
-  const candidates = unlocked ? opsFromRepairItems(await repairItems(env, context)) : [];
+  const candidates = unlocked ? await candidateOps(env, context) : [];
   return jsonNoStore({
     ok: true,
     unlocked,
@@ -686,7 +694,9 @@ async function withRerun(env, context, application) {
     const row = await ownerReportRow(env, job.report_id, context.access);
     const rerunReport = row ? parseJson(row.report_json, null) : null;
     if (rerunReport) {
-      const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))];
+      const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))].filter(
+        (issueId) => !issueId.startsWith("ai-")
+      );
       rerun.issues = issueIds.map((issueId) => {
         const issue = repairProofIssueForAction(context.report, { issue_id: issueId });
         return { issueId, title: issue.title || issueId, fixed: rerunReportProvesIssue(rerunReport, issue, "fixed") };
@@ -703,7 +713,7 @@ export async function previewCmsFixes(request, env, params) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const resolved = await connectionForReport(env, context, parsed.data.connectionId);
   if (resolved.response) return resolved.response;
-  const ops = parsed.data.ops || opsFromRepairItems(await repairItems(env, context));
+  const ops = parsed.data.ops || (await candidateOps(env, context));
   let preview;
   try {
     preview = await previewFixes(resolved.adapter, resolved.connection, ops);
