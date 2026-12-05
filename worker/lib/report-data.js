@@ -21,7 +21,12 @@ async function ownerReportRow(env, reportId, access) {
     row.expires_at = null;
   }
   if (row.owner_email && row.owner_email !== access.ownerEmail) return null;
-  if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
     return null;
   }
   const hydrated = await hydrateReportRow(env, row);

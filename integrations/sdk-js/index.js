@@ -138,6 +138,33 @@ export class SeoFixKit {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/link-opportunities`);
   }
 
+  listPostStacks(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks`);
+  }
+
+  createPostStack(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks`, { body });
+  }
+
+  checkPostStackLinks(params = {}) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks/check`);
+  }
+
+  recordPost(params = {}, body) {
+    return this.request(
+      "PUT",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks/${encodeURIComponent(need(params, "stack_id"))}`,
+      { body }
+    );
+  }
+
+  nudgePostStackIndexing(params = {}) {
+    return this.request(
+      "POST",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks/${encodeURIComponent(need(params, "stack_id"))}/index`
+    );
+  }
+
   getSerpInsights(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`);
   }
@@ -189,10 +216,6 @@ export class SeoFixKit {
 
   updateSiteSegments(params = {}, body) {
     return this.request("PUT", `/v1/sites/${encodeURIComponent(need(params, "host"))}/segments`, { body });
-  }
-
-  listLookerAudits(params = {}) {
-    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
 
   getLinkProfile(params = {}) {

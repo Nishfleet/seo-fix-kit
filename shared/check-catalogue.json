@@ -2765,6 +2765,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Key images load only as CSS backgrounds",
+    "severity": "notice",
+    "area": "speed",
+    "source": "background-image-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Large total page payload",
     "severity": "notice",
     "area": "speed",

@@ -343,7 +343,12 @@ async function requestFixPack(request, env) {
     .bind(reportId)
     .first();
   if (!row?.id || row.owner_email !== access.ownerEmail) return json({ error: "Report not found." }, 404);
-  if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
     return json({ error: "Report not found." }, 404);
   }
   if (row.expires_at && row.expires_at <= new Date().toISOString())
@@ -586,7 +591,12 @@ async function requestRepairSprintCheckout(request, env) {
     .bind(reportId)
     .first();
   if (!row?.id || row.owner_email !== access.ownerEmail) return json({ error: "Report not found." }, 404);
-  if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
     return json({ error: "Report not found." }, 404);
   }
   if (row.expires_at && row.expires_at <= new Date().toISOString())
