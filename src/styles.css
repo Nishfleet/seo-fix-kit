@@ -5930,3 +5930,32 @@ a {
   display: flex;
   gap: 1rem;
 }
+
+.issue-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.issue-toolbar label:first-child {
+  flex: 1 1 220px;
+}
+
+.issue-toolbar input,
+.issue-toolbar select {
+  background: rgba(251, 248, 239, 0.035);
+  border: 1px solid rgba(251, 248, 239, 0.14);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 0 12px;
+  width: 100%;
+}
+
+.issue-toolbar select {
+  width: auto;
+}

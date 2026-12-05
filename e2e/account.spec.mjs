@@ -114,6 +114,18 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   const target = page.locator("details", { has: page.getByRole("heading", { name: "Missing H1 on /pricing" }) });
   await expect(target).toHaveAttribute("open", "");
   await expect(target.getByText("Evidence", { exact: true })).toBeInViewport();
+
+  const search = page.getByRole("searchbox", { name: "Search problems" });
+  await search.fill("pricing");
+  await expect(rows.filter({ hasText: "/pricing" })).toHaveCount(await rows.count());
+  await expect(page.getByText(/Showing \d+ of 6/)).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /^Download CSV/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/problems\.csv$/);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(rows).toHaveCount(6);
+  await page.getByRole("combobox", { name: "Sort by" }).selectOption("title");
+  await expect(rows).toHaveCount(6);
 });
 
 test("a report shows what each fix is worth and hands over ready-to-paste AI fix prompts", async ({
