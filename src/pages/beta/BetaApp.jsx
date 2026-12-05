@@ -36,8 +36,10 @@ import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerD
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
 import { ReportView } from "../report/ReportView.jsx";
-import { TeaserReport } from "../report/TeaserReport.jsx";
 
+const TeaserReport = lazy(() =>
+  import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
+);
 const AiVisibilityPage = lazy(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
@@ -637,7 +639,11 @@ export function BetaApp() {
               </Link>
             </ErrorAuditState>
           )}
-          {report?.teaser && <TeaserReport report={report} />}
+          {report?.teaser && (
+            <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
+              <TeaserReport report={report} />
+            </Suspense>
+          )}
           {report && !report.teaser && (
             <ReportView
               onRerun={() => rerunReport(report)}

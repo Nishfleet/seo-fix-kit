@@ -104,6 +104,12 @@ export function BacklinkAuditPanel({ audit }) {
         <Metric label="Risky" value={summary.toxicRisk || 0} />
         <Metric label="Broken" value={summary.brokenTargets || 0} />
       </div>
+      {summary.assetLinksFiltered > 0 && (
+        <p className="quiet-note">
+          {summary.assetLinksFiltered} links to images, scripts or CDN hosts were left out. They are files your pages
+          embed, not backlinks, and tools that count them inflate the total.
+        </p>
+      )}
 
       <PriorityRepair className="backlink-priority" repair={repairs[0]} workType="review" />
 

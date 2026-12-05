@@ -725,6 +725,7 @@
   "Links ·",
   "Links to",
   "links to images, scripts and CDN hosts are left out because they are embedded files, not backlinks.",
+  "links to images, scripts or CDN hosts were left out. They are files your pages embed, not backlinks, and tools that count them inflate the total.",
   "Links with parameters",
   "Links won",
   "List the problems found",
