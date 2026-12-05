@@ -80,6 +80,11 @@ function offerOf(node) {
     price: text(offer?.price ?? offer?.lowPrice ?? spec.price ?? "", 20),
     currency: text(offer?.priceCurrency ?? spec.priceCurrency ?? aggregate?.priceCurrency ?? "", 3).toUpperCase(),
     availability: normalizeAvailability(offer?.availability),
+    stockState: /discontinued/i.test(String(offer?.availability || ""))
+      ? "discontinued"
+      : /soldout/i.test(String(offer?.availability || "").replace(/[\s_-]/g, ""))
+        ? "sold"
+        : "",
     priceValidUntil: text(offer?.priceValidUntil || "", 30),
     shipping: present(offer?.shippingDetails),
     returns: present(offer?.hasMerchantReturnPolicy),
@@ -109,6 +114,7 @@ function productFacts(node, inGroup) {
     price: offer.price,
     currency: offer.currency,
     availability: offer.availability,
+    stockState: offer.stockState,
     priceValidUntil: offer.priceValidUntil,
     offerCount: offer.count,
     hasOffer: offer.count > 0,
@@ -511,7 +517,185 @@ export function storeMarkupFindings({ pages = [], googleListings = null, now = D
         )
       );
   }
+  findings.push(
+    ...expiredItemFindings(products),
+    ...localePriceFindings(pages, label),
+    ...leftoverCodeFindings(pages, label)
+  );
   return findings;
+}
+
+const NAME_WORD = /[\p{L}\p{N}]{4,}/gu;
+const parentPath = (value = "") => {
+  try {
+    const url = new URL(value);
+    const parts = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+    if (parts.length < 2 || /^products?$/i.test(parts[parts.length - 2])) return "";
+    return `${url.origin}/${parts.slice(0, -1).join("/")}`;
+  } catch {
+    return "";
+  }
+};
+
+export function expiredItemPlan(products = []) {
+  const live = products.filter((product) => product.hasOffer && product.availability === "in_stock");
+  const words = (product) =>
+    new Set((product.name.toLowerCase().match(NAME_WORD) || []).filter((word) => !/^\d+$/.test(word)));
+  return products
+    .filter((product) => product.hasOffer && (product.availability === "out_of_stock" || product.stockState))
+    .map((product) => {
+      const own = words(product);
+      const parent = parentPath(product.page);
+      const alternatives = live
+        .map((item) => ({ item, shared: [...words(item)].filter((word) => own.has(word)).length }))
+        .filter(
+          ({ item, shared }) =>
+            item.page !== product.page && (shared > 0 || (parent && parentPath(item.page) === parent))
+        )
+        .sort((a, b) => b.shared - a.shared)
+        .slice(0, 3)
+        .map(({ item }) => item.url || item.page);
+      const state = product.stockState || "out_of_stock";
+      const action =
+        state === "discontinued"
+          ? alternatives.length || parent
+            ? "301 redirect"
+            : "410 gone"
+          : state === "sold"
+            ? "Keep 30 days, then 301"
+            : "Keep live with alternatives";
+      return {
+        name: product.name,
+        page: product.page,
+        label: product.label,
+        state,
+        action,
+        redirectTo: action.includes("301") ? alternatives[0] || parent : "",
+        alternatives
+      };
+    });
+}
+
+function expiredItemFindings(products) {
+  const plan = expiredItemPlan(products);
+  if (!plan.length) return [];
+  return [
+    finding(
+      "notice",
+      "Out-of-stock, sold and discontinued items need a plan",
+      "Removing unavailable products returns 404s that lose their links and rankings, while leaving dead pages up frustrates shoppers. Each item needs the right choice: keep it with alternatives, redirect it, or mark it gone.",
+      `${listed(plan.map((row) => `${row.label} (${row.state.replace("_", " ")}: ${row.action.toLowerCase()})`))}.`,
+      "Keep items that will come back in search with an OutOfStock offer, in-stock alternatives and a back-in-stock signup. Redirect discontinued items to the closest product or their category, and answer 410 only when nothing is close. The Fix Pack lists each item with its target.",
+      { source: "https://www.botify.com/blog/expired-content-seo", workType: "review", confidence: "needs-review" }
+    )
+  ];
+}
+
+const CURRENCY_SYMBOLS = [
+  [/(?:US\$|USD)\s?\d/g, ["USD"]],
+  [/(?:C\$|CA\$|CAD)\s?\d/g, ["CAD"]],
+  [/(?:A\$|AU\$|AUD)\s?\d/g, ["AUD"]],
+  [/(?:£|GBP)\s?\d|\d\s?(?:£|GBP)\b/g, ["GBP"]],
+  [/(?:€|EUR)\s?\d|\d\s?(?:€|EUR)\b/g, ["EUR"]],
+  [/(?:₹|INR|Rs\.?)\s?\d/g, ["INR"]],
+  [/(?:¥|JPY|CNY|RMB)\s?\d/g, ["JPY", "CNY"]],
+  [/(?:^|[^A-Z$])\$\s?\d/g, ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]]
+];
+
+export function visibleCurrencies(text = "") {
+  const counts = CURRENCY_SYMBOLS.map(([pattern, codes]) => ({
+    codes,
+    count: (String(text).match(pattern) || []).length
+  }))
+    .filter((row) => row.count)
+    .sort((a, b) => b.count - a.count);
+  return counts.length ? counts[0].codes : [];
+}
+
+function localePriceFindings(pages, label) {
+  const mismatched = [];
+  for (const page of pages) {
+    const products = page.storeFacts?.products?.filter((product) => product.currency) || [];
+    if (!products.length) continue;
+    const shown = visibleCurrencies(page.rendered?.bodyText || "");
+    if (!shown.length) continue;
+    const wrong = products.find((product) => !shown.includes(product.currency));
+    if (wrong)
+      mismatched.push(`${label(page)} (markup ${wrong.currency}, page shows ${shown.length > 1 ? "$" : shown[0]})`);
+  }
+  if (!mismatched.length) return [];
+  return [
+    finding(
+      "warning",
+      "Product markup currency doesn't match the price shown",
+      "Google and AI shopping assistants compare the markup price with the page. When a country or language version shows one currency but the markup says another, Google drops the price or disapproves the product, and shoppers see the wrong price.",
+      `${listed(mismatched)}.`,
+      "Output priceCurrency and price from the same currency and price the visitor sees on each country or language URL, not from the store's base currency.",
+      {
+        source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
+        effort: "30-90 min"
+      }
+    )
+  ];
+}
+
+const APP_ASSET =
+  /\/wp-content\/plugins\/|cdn\.shopify\.com\/(s\/files\/[^?#]*\/assets\/|extensions\/)|\/apps\/|\/cdn\/shop\/t\/\d+\/assets\//i;
+const LIQUID_MISSING = /Liquid error[^:]*:\s*(?:Could not find asset\s+)?(?:snippets\/)?([\w.-]+\.liquid)?/gi;
+
+export function leftoverAppCode(rendered = {}) {
+  const missingAssets = (rendered.assetHeaders || [])
+    .filter(
+      (asset) =>
+        Number(asset.status) >= 400 && ["script", "stylesheet"].includes(asset.type) && APP_ASSET.test(asset.url || "")
+    )
+    .map((asset) => cleanText(String(asset.url), 200))
+    .slice(0, 6);
+  const liquidErrors = [...String(rendered.bodyText || "").matchAll(LIQUID_MISSING)]
+    .map((match) => match[1] || "Liquid error")
+    .slice(0, 6);
+  return missingAssets.length || liquidErrors.length
+    ? { missingAssets, liquidErrors: [...new Set(liquidErrors)] }
+    : null;
+}
+
+function leftoverCodeFindings(pages, label) {
+  const hits = pages.filter((page) => page.leftoverCode);
+  if (!hits.length) return [];
+  const assets = [...new Set(hits.flatMap((page) => page.leftoverCode.missingAssets))];
+  const liquid = [...new Set(hits.flatMap((page) => page.leftoverCode.liquidErrors))];
+  return [
+    finding(
+      "warning",
+      "Leftover code from removed apps or plugins",
+      "Apps and plugins often leave snippets in the theme after they are removed. The page still asks for their files, which fail, slow every page and can print errors that shoppers and Google see.",
+      [
+        assets.length && `Missing app files: ${listed(assets.map((url) => pathOf(url)))}`,
+        liquid.length && `Liquid errors shown on the page: ${listed(liquid)}`,
+        `on ${listed(hits.map(label))}`
+      ]
+        .filter(Boolean)
+        .join("; ") + ".",
+      "Remove the include or render tag for each missing snippet from theme.liquid and your section files (or the enqueue call in your WordPress theme), then delete the leftover snippet files.",
+      { effort: "15-60 min", workType: "code" }
+    )
+  ];
+}
+
+export function expiredItemsCsvRows(report = {}) {
+  const plan = expiredItemPlan(siteStore(report.pages || []).products);
+  if (!plan.length) return [];
+  return [
+    ["Item", "Page", "Status", "Action", "Redirect to", "In-stock alternatives"],
+    ...plan.map((row) => [
+      row.name,
+      row.page,
+      row.state.replace("_", " "),
+      row.action,
+      row.redirectTo,
+      row.alternatives.join(" ")
+    ])
+  ];
 }
 
 function feedCountry(product, org) {
@@ -609,6 +793,8 @@ export function storeFeedFiles(report = {}) {
 
 export const STORE_FEED_DESCRIPTIONS = {
   "feeds/chatgpt-products.tsv": `Product feed in the ChatGPT merchant format (${SOURCES.chatgpt}), made from the products on your pages. Check the countries column, then upload it when OpenAI approves your store.`,
+  "expired-items.csv":
+    "Each out-of-stock, sold or discontinued product with what to do (keep, redirect or 410), where to redirect it and in-stock alternatives to show.",
   "feeds/perplexity-products.tsv":
     "The same products in the Google Shopping format that the Perplexity merchant program and Merchant Center accept."
 };

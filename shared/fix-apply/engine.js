@@ -1,4 +1,14 @@
-import { fieldLabel, liveFieldMatches, opKey, readHeadFields, sameFieldValue, validateOp } from "./ops.js";
+import {
+  ALT_KEYS,
+  altSource,
+  fieldLabel,
+  isAltKey,
+  liveFieldMatches,
+  opKey,
+  readHeadFields,
+  sameFieldValue,
+  validateOp
+} from "./ops.js";
 
 export const MAX_OPS_PER_APPLY = 100;
 
@@ -31,7 +41,7 @@ async function resolvePages(adapter, connection, ops) {
     const supported = new Set(adapter.supportedKeys(connection, result.target));
     const usable = [];
     for (const op of pageOps) {
-      if (supported.has(op.key)) usable.push(op);
+      if (supported.has(op.key) || (isAltKey(op.key) && supported.has(ALT_KEYS))) usable.push(op);
       else
         unsupported.push({
           ...op,
@@ -261,7 +271,7 @@ export async function verifyLive(fetchHtml, changes = []) {
     let live = null;
     let error = "";
     try {
-      live = readHeadFields(await fetchHtml(pageUrl));
+      live = readHeadFields(await fetchHtml(pageUrl), pageUrl);
     } catch (caught) {
       error = errorMessage(caught);
     }
@@ -280,6 +290,7 @@ export async function verifyLive(fetchHtml, changes = []) {
 }
 
 function liveValue(key, live) {
+  if (isAltKey(key)) return live.imageAlts?.[altSource(key)] ?? null;
   if (key === "jsonLd") return (live.jsonLdBlocks || []).length ? `${live.jsonLdBlocks.length} JSON-LD block(s)` : null;
   return live[key] ?? null;
 }

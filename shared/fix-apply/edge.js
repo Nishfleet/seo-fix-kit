@@ -125,6 +125,24 @@ function rewrite(response, fields) {
           element.setAttribute("href", fields.canonical);
         }
       });
+    const alts = new Map(
+      Object.entries(fields)
+        .filter(([key]) => key.startsWith("alt:"))
+        .map(([key, value]) => [key.slice(4), value])
+    );
+    if (alts.size)
+      rewriter = rewriter.on("img[src]", {
+        element(element) {
+          let src;
+          try {
+            src = new URL(element.getAttribute("src"), response.url || "https://invalid/");
+          } catch {
+            return;
+          }
+          src.hash = "";
+          if (alts.has(src.href)) element.setAttribute("alt", alts.get(src.href));
+        }
+      });
     rewriter = rewriter.on("head", {
       element(element) {
         element.onEndTag((end) => {
@@ -174,6 +192,16 @@ export function edgeSnippetScript(ops = [], { siteHost = "" } = {}) {
     tag('meta[' + pair[1] + '="' + pair[0] + '"]', ["meta", pair[1], pair[0]]).setAttribute("content", fields[pair[0]]);
   });
   if (fields.canonical !== undefined) tag('link[rel="canonical"]', ["link", "rel", "canonical"]).setAttribute("href", fields.canonical);
+  function setAlts() {
+    Object.keys(fields).forEach(function (key) {
+      if (key.indexOf("alt:") !== 0) return;
+      Array.prototype.forEach.call(document.images, function (image) {
+        if (image.src.split("#")[0] === key.slice(4)) image.setAttribute("alt", fields[key]);
+      });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setAlts);
+  else setAlts();
   if (fields.jsonLd !== undefined) {
     var script = document.createElement("script");
     script.type = "application/ld+json";
