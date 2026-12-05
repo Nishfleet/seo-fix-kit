@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractStaticFacts } from "../shared/audit-engine.js";
+import { stripRawTextBlocks } from "../shared/html.js";
 import {
   appLinkProblem,
   docsVersionPages,
@@ -26,7 +27,7 @@ test("signal facts: AMP, iframes, lazy images, apps, overlays, translation scrip
 <script src="https://acsbapp.com/apps/app/dist/js/app.js"></script><script src="https://cdn.weglot.com/weglot.min.js"></script>
 <a href="https://docs.shop.example/start">Docs</a><a href="https://shop.gitbook.io/x">More</a><a href="https://help.other.example/">x</a>
 </body></html>`;
-  const facts = siteSignalFacts(html, html.replace(/<script[\s\S]*?<\/script>/g, ""), "https://shop.example/page");
+  const facts = siteSignalFacts(html, stripRawTextBlocks(html, ["script", "style"]), "https://shop.example/page");
   assert.equal(facts.amphtml, "https://shop.example/amp/page");
   assert.equal(facts.isAmp, true);
   assert.deepEqual(facts.iframes, ["https://idx.example-listings.com/search"]);
