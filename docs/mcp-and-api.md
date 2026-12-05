@@ -54,6 +54,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_audit_issues` | Returns a finished audit's problems |
 | `get_audit_report` | Returns a finished audit's report |
 | `domain_links` | Authority, referring domains and link gap |
+| `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
+| `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
 | `gsc_comparison_queries` | vs, alternatives and switch-from searches, with update-or-create advice |
@@ -101,6 +103,10 @@ Search Console endpoints: `GET /v1/search-console/properties`, `GET /v1/search-c
 Add `"extraction_rules": ["Price | .price", "GA ID | /G-[A-Z0-9]+/"]` to pull your own
 fields from every page (CSS selector, optional `@attribute`, or `/regex/`); results come
 back in the report's `custom_extraction`. `start_audit` takes the same list.
+
+`GET /v1/audits/{audit_id}/link-opportunities` and `PUT /v1/audits/{audit_id}/outreach`
+(`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
+link tools. See [link-engine.md](link-engine.md).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of

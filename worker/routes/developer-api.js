@@ -875,6 +875,7 @@ const teaserLock = (request) => ({
 const randomApiTokenSecret = () => `sfk_live_${randomHex(24)}`;
 
 export {
+  teaserLock,
   apiAuditIdFromPath,
   apiLinkProfile,
   apiPageCheck,

@@ -7,6 +7,7 @@ import {
   keywordGridSummary,
   parsePlaces,
   rankAt,
+  rivalProfiles,
   sameBusiness,
   topRivals
 } from "../../shared/local-rank-grid.js";
@@ -112,7 +113,19 @@ export async function localRankGridForAudit(
       warnings.push(`Google Maps has no listing that matches "${cleanText(localSeo.businessName, 80)}".`);
       return finish({ status: "skipped" });
     }
-    const business = { name: localSeo.businessName, cid: pin.cid, lat: pin.lat, lng: pin.lng };
+    const business = {
+      name: localSeo.businessName,
+      listedName: pin.title,
+      cid: pin.cid,
+      lat: pin.lat,
+      lng: pin.lng,
+      rating: pin.rating,
+      ratingCount: pin.ratingCount,
+      category: pin.category,
+      website: pin.website,
+      phone: pin.phone,
+      address: pin.address
+    };
     const points = gridPoints(pin.lat, pin.lng, GRID_SIZE, GRID_SPACING_KM);
     const jobs = keywords.flatMap((keyword) => points.map((point) => ({ keyword, point })));
     const answers = await runBounded(jobs, CONCURRENCY, async ({ keyword, point }) => {
@@ -127,11 +140,12 @@ export async function localRankGridForAudit(
         );
         return {
           keyword,
+          places: places.slice(0, 3),
           cell: { ...point, rank: rankAt(places, business), top3: places.slice(0, 3).map((p) => p.title) }
         };
       } catch (error) {
         if (error instanceof BudgetSpent) budgetSpent = true;
-        return { keyword, cell: { ...point, rank: null, top3: [] } };
+        return { keyword, places: [], cell: { ...point, rank: null, top3: [] } };
       }
     });
     const rows = keywords.map((keyword) => {
@@ -148,7 +162,11 @@ export async function localRankGridForAudit(
       checkedAt: new Date(now).toISOString(),
       provider: "Google Maps results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
-      keywords: rows
+      keywords: rows,
+      rivals: rivalProfiles(
+        answers.map((answer) => answer.places),
+        business
+      )
     });
   } catch (error) {
     return {

@@ -1,3 +1,4 @@
+import { citationChecklistRows } from "./local-seo-pack.js";
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
@@ -337,6 +338,11 @@ export function buildFixKitFiles(report = {}) {
   if (pageRows.length) files.push({ path: "pages.csv", content: csv(pageRows) });
   const extractionRows = extractionCsvRows(report.customExtraction);
   if (extractionRows.length) files.push({ path: "extraction.csv", content: csv(extractionRows) });
+  const citationRows = citationChecklistRows(report.localSeoPack, {
+    website: report.url || "",
+    description: report.pages?.[0]?.metaDescription || report.pages?.[0]?.description || ""
+  });
+  if (citationRows.length > 1) files.push({ path: "citations.csv", content: csv(citationRows) });
   files.push(...headSnippetFiles(report));
   const playbook = buildGrowthPlaybook(report);
   if (playbook) files.push(playbook);
