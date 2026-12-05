@@ -1,0 +1,327 @@
+import { useEffect, useState } from "react";
+import { Metric } from "../../components/Metric.jsx";
+import { formatCount } from "../../lib/format.js";
+import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
+
+const rank = (position) => (position ? `#${position}` : "not in top 10");
+
+function featureNote(row) {
+  const parts = [];
+  if (row.aiPlacement) parts.push(`AI Overview ${PLACEMENT[row.aiPlacement]}`);
+  if (row.snippetOwner)
+    parts.push(row.ownSnippet ? "You hold the featured snippet" : `Snippet held by ${row.snippetOwner}`);
+  if (row.aboveFold !== null) parts.push(row.aboveFold ? "You show above the fold" : "You sit below the fold");
+  return parts.length ? `${parts.join(". ")}.` : "";
+}
+
+function FeatureCards({ features, labels }) {
+  return (
+    <>
+      <h3>What Google shows for each keyword</h3>
+      <div className="keyword-rank-grid">
+        {features.rows.slice(0, 20).map((row) => (
+          <article key={row.keyword} className="keyword-rank-row">
+            <div>
+              <span>You: {rank(row.position)}</span>
+              <strong>{row.keyword}</strong>
+              <small>{row.codes.map((code) => labels[code]).join(", ") || "Plain results"}</small>
+            </div>
+            {featureNote(row) && <p>{featureNote(row)}</p>}
+          </article>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ShareTable({ rows, caption }) {
+  return (
+    <div className="scroll-x">
+      <table className="log-bots">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Site</th>
+            <th scope="col">Share of clicks</th>
+            <th scope="col">Keywords in top 10</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.domain}>
+              <th scope="row">
+                {row.domain}
+                {row.own ? " (you)" : row.named ? " (named)" : ""}
+              </th>
+              <td>{row.share}%</td>
+              <td>{formatCount(row.keywords)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Settings({ serp, busy, onSave }) {
+  const [keyword, setKeyword] = useState(serp.tags[0]?.keyword || "");
+  const current = serp.tags.find((row) => row.keyword === keyword);
+  const [tags, setTags] = useState(current?.tags.join(", ") || "");
+  const [dropBy, setDropBy] = useState(String(serp.drops.threshold));
+  return (
+    <div className="cms-connect">
+      <form
+        className="invite-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave({ keyword, tags: tags.split(",") });
+        }}
+      >
+        <label>
+          Keyword
+          <select
+            value={keyword}
+            onChange={(event) => {
+              setKeyword(event.target.value);
+              setTags(serp.tags.find((row) => row.keyword === event.target.value)?.tags.join(", ") || "");
+            }}
+          >
+            {serp.tags.map((row) => (
+              <option key={row.keyword} value={row.keyword}>
+                {row.keyword}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Groups, comma separated
+          <input value={tags} maxLength={200} onChange={(event) => setTags(event.target.value)} />
+        </label>
+        <button type="submit" className="app-button-secondary" disabled={busy}>
+          Save groups
+        </button>
+      </form>
+      <form
+        className="invite-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave({ dropBy: Number(dropBy) });
+        }}
+      >
+        <label>
+          Alert when a keyword falls this many places
+          <input type="number" min="1" max="50" value={dropBy} onChange={(event) => setDropBy(event.target.value)} />
+        </label>
+        <button type="submit" className="app-button-secondary" disabled={busy}>
+          Save alert
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default function SerpInsightsPanel({ reportId }) {
+  const [state, setState] = useState({ status: "loading", serp: null, error: "", busy: false });
+
+  useEffect(() => {
+    let live = true;
+    fetchSerpInsights(reportId).then(
+      (payload) => live && setState({ status: "ready", serp: payload.serp, error: "", busy: false }),
+      () => live && setState({ status: "hidden", serp: null, error: "", busy: false })
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  async function onSave(body) {
+    setState((current) => ({ ...current, busy: true, error: "" }));
+    try {
+      const payload = await saveSerpSettings(reportId, body);
+      setState({ status: "ready", serp: payload.serp, error: "", busy: false });
+    } catch (error) {
+      setState((current) => ({ ...current, busy: false, error: error.message }));
+    }
+  }
+
+  const { serp } = state;
+  if (state.status !== "ready" || !serp?.site || !serp.keywords) return null;
+  const own = serp.shareOfVoice.rows[0];
+  const trend = serp.shareOfVoice.trend;
+  const turbulenceToday = serp.turbulence.market[serp.turbulence.market.length - 1];
+  const labels = Object.fromEntries(serp.features.counts.map((row) => [row.code, row.label]));
+  const unanswered = serp.questions.reduce((sum, row) => sum + row.missing.length, 0);
+
+  return (
+    <section className="serp-insights-panel" aria-labelledby="serp-insights-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Google results · {serp.market}</p>
+        <h2 id="serp-insights-title">What Google shows for your keywords</h2>
+        <p>
+          Read from the {formatCount(serp.keywords)} results pages your rank checks already saved, over{" "}
+          {formatCount(serp.checks)} check days. No extra data cost.
+        </p>
+      </div>
+      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      <div className="performance-grid">
+        <Metric label="Your share of clicks" value={`${own.share}%`} />
+        <Metric label="Questions to answer" value={formatCount(unanswered)} />
+        <Metric label="Wrong page ranking" value={formatCount(serp.wrongPages.length)} />
+        <Metric
+          label={`Rank drops of ${serp.drops.threshold}+`}
+          value={formatCount(serp.drops.rows.length)}
+          tone={serp.drops.rows.length ? "warning" : undefined}
+        />
+      </div>
+
+      {serp.drops.rows.length > 0 && (
+        <>
+          <h3>Dropped since the last check</h3>
+          <div className="keyword-rank-grid">
+            {serp.drops.rows.slice(0, 10).map((row) => (
+              <article key={row.keyword} className="keyword-rank-row is-lost">
+                <div>
+                  <span>
+                    {rank(row.from)} → {rank(row.to)}
+                  </span>
+                  <strong>{row.keyword}</strong>
+                  <small>{row.url}</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {serp.questions.length > 0 && (
+        <>
+          <h3>People also ask questions your page doesn&apos;t answer</h3>
+          <div className="keyword-rank-grid">
+            {serp.questions.slice(0, 10).map((row) => (
+              <article key={row.keyword} className="keyword-rank-row">
+                <div>
+                  <span>{row.keyword}</span>
+                  <strong>{row.url}</strong>
+                  <small>{row.missing.join(" · ")}</small>
+                </div>
+                <p>Add each question as a heading with a short, direct answer under it.</p>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {(serp.wrongPages.length > 0 || serp.switches.length > 0) && (
+        <>
+          <h3>Google ranks the wrong page</h3>
+          <div className="keyword-rank-grid">
+            {serp.wrongPages.slice(0, 10).map((row) => (
+              <article key={`wrong-${row.keyword}`} className="keyword-rank-row is-lost">
+                <div>
+                  <span>
+                    {row.keyword} · {rank(row.position)}
+                  </span>
+                  <strong>{row.rankingUrl}</strong>
+                  <small>Better match: {row.betterUrl}</small>
+                </div>
+                <p>
+                  Link to the better page from the ranking one with the keyword as anchor text, and tighten its title.
+                </p>
+              </article>
+            ))}
+            {serp.switches.slice(0, 5).map((row) => (
+              <article key={`switch-${row.keyword}`} className="keyword-rank-row">
+                <div>
+                  <span>Google keeps switching pages</span>
+                  <strong>{row.keyword}</strong>
+                  <small>{row.urls.join(" · ")}</small>
+                </div>
+                <p>Pick one page for this keyword and merge or redirect the other.</p>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {serp.features.rows.length > 0 && <FeatureCards features={serp.features} labels={labels} />}
+
+      <ShareTable rows={serp.shareOfVoice.rows} caption="Share of voice against your named competitors" />
+      {trend.length > 1 && (
+        <p className="quiet-note">
+          Your share by week: {trend.map((row) => `${row.week.slice(5)} ${row.share}%`).join(" · ")}.
+        </p>
+      )}
+      {serp.competitors.length > 0 && (
+        <ShareTable rows={serp.competitors} caption="Competitors found in your results" />
+      )}
+
+      {serp.groups.length > 0 && (
+        <div className="scroll-x">
+          <table className="log-bots">
+            <caption>Keyword groups</caption>
+            <thead>
+              <tr>
+                <th scope="col">Group</th>
+                <th scope="col">Keywords</th>
+                <th scope="col">Top 3</th>
+                <th scope="col">Top 10</th>
+                <th scope="col">Average position</th>
+                <th scope="col">Share of clicks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {serp.groups.map((row) => (
+                <tr key={row.tag}>
+                  <th scope="row">{row.tag}</th>
+                  <td>{formatCount(row.keywords)}</td>
+                  <td>{formatCount(row.top3)}</td>
+                  <td>{formatCount(row.top10)}</td>
+                  <td>{row.averagePosition ?? "–"}</td>
+                  <td>{row.share}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {serp.clusters.length > 0 && (
+        <>
+          <h3>Topic clusters</h3>
+          <p className="quiet-note">
+            Keywords whose results share 3 or more pages. One strong page can rank for each group.
+          </p>
+          <div className="keyword-rank-grid">
+            {serp.clusters.slice(0, 8).map((row) => (
+              <article key={row.name} className="keyword-rank-row">
+                <div>
+                  <span>
+                    {formatCount(row.keywords.length)} keywords · best {rank(row.bestPosition)}
+                  </span>
+                  <strong>{row.name}</strong>
+                  <small>{row.keywords.join(", ")}</small>
+                </div>
+                {row.ownPages > 1 && <p>{row.ownPages} of your pages split this topic. Consider one page for it.</p>}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {turbulenceToday && (
+        <p className="quiet-note">
+          Google turbulence in {serp.market}: {turbulenceToday.score}/10 on {turbulenceToday.day} across{" "}
+          {formatCount(turbulenceToday.keywords)} tracked keywords
+          {serp.turbulence.site ? `; your keywords moved ${serp.turbulence.site.score}/10 at their last check` : ""}.
+          High days usually mean a Google update, not something you changed.
+        </p>
+      )}
+
+      <h3>Group keywords and set alerts</h3>
+      <Settings key={serp.drops.threshold} serp={serp} busy={state.busy} onSave={onSave} />
+    </section>
+  );
+}
