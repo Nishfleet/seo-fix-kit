@@ -700,6 +700,7 @@ export function createAuditEngine({
     }
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
+    if (options.bingOrganic?.status === "ready") report.bingOrganic = options.bingOrganic;
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
