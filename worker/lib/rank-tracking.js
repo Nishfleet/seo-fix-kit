@@ -249,9 +249,10 @@ export async function rankTrackingForAudit(
     const found = results.filter(Boolean);
     if (!found.length) return { status: "skipped", warnings };
     const histories = await rankHistoriesFor(env, ownerEmail, domain, market, found, now);
+    const today = new Date(now).toISOString().slice(0, 10);
     const ranked = found.map((row) => {
       const history = histories.get(row.keyword.toLowerCase()) || [];
-      return { ...row, history, previousPosition: previousPosition(history) };
+      return { ...row, history, previousPosition: previousPosition(history, today) };
     });
     return {
       status: "ready",
@@ -284,7 +285,7 @@ async function rankHistoriesFor(env, ownerEmail, domain, market, rows, now) {
     const result = await env.WAITLIST_DB.prepare(
       `SELECT keyword, checked_at, position FROM serp_snapshots
         WHERE owner_email = ? AND site_domain = ? AND market = ? AND checked_at >= ?
-        ORDER BY checked_at ASC LIMIT 5000`
+        ORDER BY checked_at DESC LIMIT 5000`
     )
       .bind(ownerEmail, domain, market, since)
       .all();

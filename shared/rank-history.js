@@ -13,22 +13,28 @@ export function keywordHistories(rows = [], keywords = []) {
   for (const row of rows) {
     const keyword = String(row.keyword || "").toLowerCase();
     if (wanted.size && !wanted.has(keyword)) continue;
-    const day = String(row.checked_at || row.checkedAt || "").slice(0, 10);
+    const at = String(row.checked_at || row.checkedAt || "");
+    const day = at.slice(0, 10);
     if (!day) continue;
     const days = byKeyword.get(keyword) || new Map();
-    days.set(day, Math.max(0, Number(row.position) || 0));
+    const seen = days.get(day);
+    if (!seen || at >= seen.at) days.set(day, { at, position: Math.max(0, Number(row.position) || 0) });
     byKeyword.set(keyword, days);
   }
   return new Map(
     [...byKeyword].map(([keyword, days]) => [
       keyword,
-      [...days].sort(([a], [b]) => a.localeCompare(b)).slice(-HISTORY_POINTS)
+      [...days]
+        .map(([day, point]) => [day, point.position])
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-HISTORY_POINTS)
     ])
   );
 }
 
-export function previousPosition(history = []) {
-  return history.length > 1 ? history[history.length - 2][1] : null;
+export function previousPosition(history = [], currentDay = "") {
+  const before = currentDay ? history.filter(([day]) => day < currentDay) : history.slice(0, -1);
+  return before.length ? before[before.length - 1][1] : null;
 }
 
 export function positionChange(position, previous) {

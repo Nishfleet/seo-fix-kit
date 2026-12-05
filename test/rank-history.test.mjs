@@ -25,6 +25,11 @@ test("keyword histories keep one point per day, oldest first, capped", () => {
   for (let index = 1; index < history.length; index += 1) assert.ok(history[index - 1][0] < history[index][0]);
   assert.equal(history.at(-1)[1], 4);
   assert.equal(previousPosition(history), history.at(-2)[1]);
+  const today = iso(0).slice(0, 10);
+  assert.equal(previousPosition(history, today), history.at(-2)[1], "with today's check stored");
+  assert.equal(previousPosition(history.slice(0, -1), today), history.at(-2)[1], "before today's check is stored");
+  const shuffled = keywordHistories([...rows].reverse(), ["blue widgets"]).get("blue widgets");
+  assert.deepEqual(shuffled, history, "row order does not change the history");
 });
 
 test("position change reads up as good and handles entering or leaving the results", () => {
