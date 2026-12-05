@@ -50,6 +50,9 @@ const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
 const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
 const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
+const LinkOpportunitiesPanel = lazy(() =>
+  import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
+);
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
 export function ReportView({ report: original, onRerun, rerunStatus, rerunMessage }) {
@@ -142,6 +145,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     linkProfile?.status === "ready" && (
       <Suspense key="links" fallback={null}>
         <LinkProfilePanel profile={linkProfile} />
+      </Suspense>
+    ),
+    report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
+      <Suspense key="link-engine" fallback={null}>
+        <LinkOpportunitiesPanel reportId={report.id} />
       </Suspense>
     ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
