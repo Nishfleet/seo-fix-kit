@@ -537,7 +537,7 @@ function TrafficAlertNote({ alert }) {
   const range = alert.startDay === alert.day ? alert.day : `${alert.startDay} to ${alert.day}`;
   const notes = [...alert.causes, ...alert.losses];
   return (
-    <div className="search-performance-ai" role="note">
+    <div className="traffic-alert" data-tone={alert.active ? "critical" : "good"} role="note">
       <p>
         <strong>Traffic drop alert:</strong> clicks fell {Math.round(alert.drop * 100)}% on {range} (
         {formatCount(alert.clicks)} against about {formatCount(alert.baselineClicks)} on the same weekdays).
