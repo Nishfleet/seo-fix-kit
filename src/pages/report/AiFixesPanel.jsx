@@ -4,6 +4,7 @@ import { AI_FIX_LIMITS, descriptionPixels, titlePixels } from "../../../shared/a
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { aiFixAction, loadAiFixes } from "../../lib/requests.js";
+import "./AiFixesPanel.css";
 
 const KINDS = [
   { key: "title", label: "Titles" },
