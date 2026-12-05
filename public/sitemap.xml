@@ -51,6 +51,43 @@
   <url><loc>https://seofixkit.com/docs/webhooks</loc><lastmod>2026-12-05T16:17:01Z</lastmod></url>
   <url><loc>https://seofixkit.com/docs/mcp</loc><lastmod>2026-12-05T16:17:01Z</lastmod></url>
   <url><loc>https://seofixkit.com/changelog</loc><lastmod>2026-12-05T11:23:17Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/missing-title</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/long-title</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/duplicate-titles</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/missing-meta-description</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/missing-h1</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/multiple-h1</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/thin-content</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/near-duplicate-content</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/noindex</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/missing-canonical</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/robots-txt</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/sitemap</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/soft-404</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/javascript-content</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/viewport-and-basics</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/internal-links</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/broken-links</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/parameter-urls</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/hreflang</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/social-preview</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/core-web-vitals</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/page-weight</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/ai-crawlers-blocked</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/llms-txt</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/ai-answer-readiness</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/security-headers</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/unsafe-site</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/accessibility</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/local-seo</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/product-markup</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/mobile-parity</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/link-attributes</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/tracking-tags</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/site-hygiene</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/structured-data</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues/search-console-signals</loc><lastmod>2026-12-05T16:19:20Z</lastmod></url>
   <url><loc>https://seofixkit.com/vs/ahrefs-webmaster-tools</loc><lastmod>2026-12-05T11:23:17Z</lastmod></url>
   <url><loc>https://seofixkit.com/vs/semrush-site-audit</loc><lastmod>2026-12-05T11:23:17Z</lastmod></url>
   <url><loc>https://seofixkit.com/vs/screaming-frog</loc><lastmod>2026-12-05T11:23:17Z</lastmod></url>

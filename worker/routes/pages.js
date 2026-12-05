@@ -46,6 +46,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
 - [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
 - [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
+- [${origin}/issues](https://seofixkit.com/issues): Issue library: what each audit check means, why it matters and how to fix it. Each page also has a .md version.
 - [${origin}/status](https://seofixkit.com/status): Live service status, including each integration.
 - [${origin}/docs](https://seofixkit.com/docs): Searchable help center and API docs.
 - [${origin}/changelog](https://seofixkit.com/changelog): What shipped, newest first.

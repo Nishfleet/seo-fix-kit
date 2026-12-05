@@ -84,6 +84,7 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
+import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
 import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
 import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
 import * as growth from "./routes/growth-pages.js";
@@ -661,6 +662,16 @@ app.get("/docs/:slug", (c) => {
     : c.notFound();
 });
 app.get("/changelog", htmlPage(pages.changelogHtml));
+app.get("/issues", htmlPage(issuesIndexHtml));
+app.get("/issues/:slug", (c) => {
+  const slug = c.req.param("slug");
+  if (slug.endsWith(".md")) {
+    const markdown = issueMarkdownText(originOf(c), slug.slice(0, -3));
+    return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
+  }
+  const html = issueHtml(originOf(c), slug);
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+});
 app.get("/blog", htmlPage(pages.blogIndexHtml));
 app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));
 app.get("/blog/:slug", (c) => {
