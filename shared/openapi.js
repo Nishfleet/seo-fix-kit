@@ -1410,6 +1410,76 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listLookerAudits",
+        summary: "Audit history for Looker Studio",
+        description:
+          "Returns one flat row per audit, oldest first, for dashboards such as Looker Studio. At most 1,000 rows.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "Only audits of this domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, as YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, as YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string", format: "date" },
+                          audited_at: { type: "string", format: "date-time" },
+                          site: { type: "string" },
+                          url: { type: "string" },
+                          report_id: { type: "string" },
+                          report_available: { type: "boolean" },
+                          score: { type: "number" },
+                          total_issues: { type: "integer" },
+                          critical: { type: ["integer", "null"] },
+                          warnings: { type: ["integer", "null"] },
+                          notices: { type: ["integer", "null"] },
+                          pages_crawled: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/large-crawls": {
       get: {
         operationId: "listLargeCrawls",

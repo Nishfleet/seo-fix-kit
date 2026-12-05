@@ -199,6 +199,10 @@ export class SeoFixKit {
     return this.request("DELETE", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}`);
   }
 
+  listLookerAudits(params = {}) {
+    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listLargeCrawls() {
     return this.request("GET", `/v1/large-crawls`);
   }
