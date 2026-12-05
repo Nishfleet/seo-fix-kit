@@ -90,7 +90,7 @@ Agent-readable acquisition and action surfaces:
 - Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET /v1/projects, POST /v1/large-crawls, and GET /v1/large-crawls/{large_crawl_id}.
 - Webhook events agents can subscribe to today: audit.completed, audit.failed, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, and repair_action.regressed.
 - Worker-only large-crawl batch claim/process/proof endpoints require x-seofixkit-worker-token and are not available to normal bearer API keys.
-- MCP server: ${origin}/mcp (streamable HTTP) with tools page_check, start_audit, list_audits, get_audit, get_audit_issues, and get_audit_report. page_check works without an API key under the same per-network limits as ${origin}/check; the audit tools need an API key sent as Authorization: Bearer. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
+- MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, domain_links, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
 
 Current product boundary:
 - Public methodology and pricing pages describe the live proof loop, limits, and plans; they are not a public anonymous audit.
@@ -108,7 +108,7 @@ Current product boundary:
 - Implementation packs and repair proof receipts are private handoff/proof documents. SEO Fix Kit never merges code; GitHub pull requests and CMS changes happen only when the owner asks for them.
 - Does not replace Ahrefs or Semrush.
 - Does not provide anonymous multi-page audits; the anonymous surface is a single-page proof check with per-network and per-site rate limits.
-- Does not expose unauthenticated agent actions beyond the single-page check at ${origin}/check and the MCP page_check tool.
+- Does not expose unauthenticated agent actions beyond the single-page check at ${origin}/check.
 - Does not guarantee rankings, traffic, indexing, or revenue.
 
 Useful routes:

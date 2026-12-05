@@ -258,6 +258,12 @@ export function BetaApp() {
     if (checkedPage) storageSet(CHECK_URL_KEY, checkedPage);
   }, [location.search]);
 
+  useEffect(() => {
+    if (location.pathname === "/beta/connect-ai" && session?.ownerEmail) {
+      window.location.assign("/oauth/authorize/resume");
+    }
+  }, [location.pathname, session?.ownerEmail]);
+
   const auditPollRef = useRef(null);
   useEffect(() => () => auditPollRef.current?.abort(), []);
 

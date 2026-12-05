@@ -1,0 +1,424 @@
+// upstream: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization (OAuth 2.1, PKCE, RFC 7591, RFC 9728)
+import { serialize as serializeCookie } from "cookie";
+import { betaAccessStatus } from "../lib/auth.js";
+import { cookieValue, json, secureHeaders } from "../lib/http.js";
+import { hasAnyPaidPlan } from "../lib/paid-features.js";
+import { checkQuotaSet, sha256Hex } from "../lib/security.js";
+import { hourWindow, randomHex } from "../lib/text.js";
+import { insertApiToken } from "./developer-api.js";
+
+export const OAUTH_SCOPE = "seofixkit";
+export const MCP_OAUTH_SCOPE = "mcp:oauth";
+const CODE_TTL_SECONDS = 300;
+const PENDING_COOKIE = "sfk_mcp_oauth";
+const PENDING_TTL_SECONDS = 1800;
+const RESUME_PATH = "/beta/connect-ai";
+const MAX_OAUTH_KEYS = 10;
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+const escapeHtml = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]
+  );
+
+const cors = (response) => {
+  response.headers.set("access-control-allow-origin", "*");
+  response.headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
+  response.headers.set("access-control-allow-headers", "authorization, content-type, mcp-protocol-version");
+  response.headers.set("access-control-expose-headers", "www-authenticate");
+  return response;
+};
+
+const oauthJson = (value, status = 200) => {
+  const response = cors(json(value, status));
+  response.headers.set("cache-control", "no-store");
+  return response;
+};
+
+const oauthError = (error, description, status = 400) => oauthJson({ error, error_description: description }, status);
+
+export const resourceMetadataUrl = (origin) => `${origin}/.well-known/oauth-protected-resource`;
+
+export function mcpUnauthorized(request, error = "") {
+  const origin = new URL(request.url).origin;
+  const response = oauthJson(
+    {
+      error: error ? "invalid_token" : "unauthorized",
+      error_description: error
+        ? "This API key is invalid or revoked. Sign in again, or create a new key in your SEO Fix Kit account."
+        : "Sign in to SEO Fix Kit. Your MCP client opens the sign-in page; or send Authorization: Bearer YOUR_API_KEY."
+    },
+    401
+  );
+  response.headers.set(
+    "www-authenticate",
+    `Bearer resource_metadata="${resourceMetadataUrl(origin)}", scope="${OAUTH_SCOPE}"${error ? ', error="invalid_token"' : ""}`
+  );
+  return response;
+}
+
+export const oauthPreflight = () => cors(new Response(null, { status: 204, headers: secureHeaders() }));
+
+export function protectedResourceMetadata(request) {
+  const origin = new URL(request.url).origin;
+  const response = oauthJson({
+    resource: `${origin}/mcp`,
+    authorization_servers: [origin],
+    scopes_supported: [OAUTH_SCOPE],
+    bearer_methods_supported: ["header"],
+    resource_name: "SEO Fix Kit",
+    resource_documentation: `${origin}/docs#api`
+  });
+  response.headers.set("cache-control", "public, max-age=3600");
+  return response;
+}
+
+export function authorizationServerMetadata(request) {
+  const origin = new URL(request.url).origin;
+  const response = oauthJson({
+    issuer: origin,
+    authorization_endpoint: `${origin}/oauth/authorize`,
+    token_endpoint: `${origin}/oauth/token`,
+    registration_endpoint: `${origin}/oauth/register`,
+    scopes_supported: [OAUTH_SCOPE],
+    response_types_supported: ["code"],
+    response_modes_supported: ["query"],
+    grant_types_supported: ["authorization_code"],
+    token_endpoint_auth_methods_supported: ["none"],
+    code_challenge_methods_supported: ["S256"],
+    authorization_response_iss_parameter_supported: true,
+    service_documentation: `${origin}/docs#api`
+  });
+  response.headers.set("cache-control", "public, max-age=3600");
+  return response;
+}
+
+// upstream: RFC 8252 7.3 - loopback redirects may use any port; RFC 8252 7.1 - private-use URI schemes.
+export function allowedRedirectUri(value) {
+  const raw = String(value || "");
+  if (!raw || raw.length > 500 || /[\s<>"]/.test(raw)) return false;
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.hash || url.username || url.password) return false;
+  if (url.protocol === "https:") return Boolean(url.hostname);
+  if (url.protocol === "http:") return LOOPBACK.has(url.hostname);
+  return (
+    /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) &&
+    !/^(javascript|data|file|blob|vbscript|about|ftp|ws|wss):$/.test(url.protocol)
+  );
+}
+
+export function redirectMatches(registered, requested) {
+  if (registered === requested) return true;
+  try {
+    const left = new URL(registered);
+    const right = new URL(requested);
+    return (
+      left.protocol === "http:" &&
+      right.protocol === "http:" &&
+      LOOPBACK.has(left.hostname) &&
+      left.hostname === right.hostname &&
+      left.pathname === right.pathname &&
+      left.search === right.search
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function pkceS256(verifier) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  return btoa(String.fromCharCode(...digest))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+async function readForm(request) {
+  const type = (request.headers.get("content-type") || "").toLowerCase();
+  if (type.includes("application/json")) {
+    const data = await request.json().catch(() => null);
+    return data && typeof data === "object" ? data : {};
+  }
+  const text = await request.text().catch(() => "");
+  return Object.fromEntries(new URLSearchParams(text));
+}
+
+export async function registerClient(request, env) {
+  const data = await request.json().catch(() => null);
+  if (!data || typeof data !== "object") return oauthError("invalid_client_metadata", "Send client metadata as JSON.");
+  const uris = Array.isArray(data.redirect_uris) ? data.redirect_uris.map(String) : [];
+  if (!uris.length || uris.length > 10 || !uris.every(allowedRedirectUri)) {
+    return oauthError(
+      "invalid_redirect_uri",
+      "redirect_uris must be 1 to 10 https URLs, http loopback URLs, or an app's own scheme."
+    );
+  }
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const hour = hourWindow(new Date());
+  const limited = await checkQuotaSet(env, [
+    {
+      bucket: `oauth-register:${hour.key}:${await sha256Hex(ip)}`,
+      limit: 30,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "Too many client registrations from this network. Try again in an hour."
+    }
+  ]);
+  if (!limited.ok) return oauthError("temporarily_unavailable", limited.error, 429);
+  const clientName =
+    String(data.client_name || "")
+      .replace(/[\u0000-\u001f<>]/g, "")
+      .trim()
+      .slice(0, 80) || "MCP client";
+  const id = `mcp_${randomHex(16)}`;
+  const now = new Date();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO oauth_clients (id, client_name, redirect_uris_json, created_at) VALUES (?, ?, ?, ?)`
+  )
+    .bind(id, clientName, JSON.stringify(uris), now.toISOString())
+    .run();
+  return oauthJson(
+    {
+      client_id: id,
+      client_id_issued_at: Math.floor(now.getTime() / 1000),
+      client_name: clientName,
+      redirect_uris: uris,
+      grant_types: ["authorization_code"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+      scope: OAUTH_SCOPE
+    },
+    201
+  );
+}
+
+async function loadClient(env, clientId) {
+  if (!/^mcp_[a-f0-9]{32}$/.test(String(clientId || ""))) return null;
+  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM oauth_clients WHERE id = ? LIMIT 1`).bind(clientId).first();
+  if (!row) return null;
+  let redirectUris;
+  try {
+    redirectUris = JSON.parse(row.redirect_uris_json);
+  } catch {
+    redirectUris = [];
+  }
+  return { id: row.id, name: row.client_name, redirectUris: Array.isArray(redirectUris) ? redirectUris : [] };
+}
+
+const AUTHORIZE_KEYS = [
+  "response_type",
+  "client_id",
+  "redirect_uri",
+  "state",
+  "code_challenge",
+  "code_challenge_method",
+  "scope",
+  "resource"
+];
+
+function htmlPage(title, bodyHtml, { status = 200, formTarget = "" } = {}) {
+  const headers = secureHeaders({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-robots-tag": "noindex, nofollow",
+    "referrer-policy": "no-referrer"
+  });
+  if (formTarget) {
+    headers.set(
+      "content-security-policy",
+      (headers.get("content-security-policy") || "").replace(/form-action [^;]+/, `form-action 'self' ${formTarget}`)
+    );
+  }
+  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} · SEO Fix Kit</title><style>body{font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f7f9;color:#14181f;margin:0;display:grid;min-height:100vh;place-items:center}main{background:#fff;border:1px solid #e3e6ea;border-radius:14px;max-width:440px;width:calc(100% - 32px);padding:28px;box-sizing:border-box}h1{font-size:21px;margin:0 0 12px}p,li{color:#3b4350}ul{padding-left:20px}.row{display:flex;gap:10px;margin-top:22px}button,a.button{flex:1;font:inherit;font-weight:600;border-radius:9px;padding:11px 14px;text-align:center;text-decoration:none;cursor:pointer}button{background:#14181f;color:#fff;border:0}a.button{border:1px solid #cfd4da;color:#14181f}.small{font-size:13px;color:#5d6673}</style></head><body><main>${bodyHtml}</main></body></html>`;
+  return new Response(page, { status, headers });
+}
+
+const errorPage = (message, status = 400) =>
+  htmlPage(
+    "Sign-in problem",
+    `<h1>This sign-in link does not work</h1><p>${escapeHtml(message)}</p><p class="small">Start again from your MCP client.</p>`,
+    { status }
+  );
+
+function redirectWithParams(target, params) {
+  const url = new URL(target);
+  for (const [key, value] of Object.entries(params)) if (value) url.searchParams.set(key, value);
+  return new Response(null, {
+    status: 303,
+    headers: secureHeaders({ location: url.toString(), "cache-control": "no-store", "referrer-policy": "no-referrer" })
+  });
+}
+
+async function validateAuthorize(env, params, origin) {
+  const client = await loadClient(env, params.client_id);
+  if (!client) return { page: errorPage("This app is not registered with SEO Fix Kit any more.") };
+  const redirectUri = String(params.redirect_uri || (client.redirectUris.length === 1 ? client.redirectUris[0] : ""));
+  if (!client.redirectUris.some((registered) => redirectMatches(registered, redirectUri))) {
+    return { page: errorPage("The app's return address does not match the one it registered.") };
+  }
+  const fail = (error, description) => ({
+    redirect: redirectWithParams(redirectUri, {
+      error,
+      error_description: description,
+      state: params.state,
+      iss: origin
+    })
+  });
+  if (params.response_type !== "code")
+    return fail("unsupported_response_type", "Only response_type=code is supported.");
+  if (!/^[A-Za-z0-9_-]{43,128}$/.test(String(params.code_challenge || "")) || params.code_challenge_method !== "S256") {
+    return fail("invalid_request", "PKCE with code_challenge_method=S256 is required.");
+  }
+  return { client, redirectUri };
+}
+
+function authorizeParams(source) {
+  return Object.fromEntries(AUTHORIZE_KEYS.map((key) => [key, String(source.get?.(key) ?? source[key] ?? "")]));
+}
+
+function signInHandoff(request, params, url) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
+  if (!url.searchParams.has("hop")) {
+    const next = `/oauth/authorize?${query}&hop=1`;
+    return htmlPage(
+      "Signing in",
+      `<h1>Opening SEO Fix Kit…</h1><p><a href="${escapeHtml(next)}">Continue</a></p><meta http-equiv="refresh" content="0;url=${escapeHtml(next)}">`
+    );
+  }
+  const headers = secureHeaders({ location: RESUME_PATH, "cache-control": "no-store" });
+  headers.append(
+    "set-cookie",
+    serializeCookie(PENDING_COOKIE, query, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: PENDING_TTL_SECONDS,
+      secure: url.protocol === "https:"
+    })
+  );
+  return new Response(null, { status: 303, headers });
+}
+
+export async function authorizePage(request, env) {
+  const url = new URL(request.url);
+  const params = authorizeParams(url.searchParams);
+  const checked = await validateAuthorize(env, params, url.origin);
+  if (checked.page) return checked.page;
+  if (checked.redirect) return checked.redirect;
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return signInHandoff(request, params, url);
+  const paid = await hasAnyPaidPlan(env, access.ownerEmail, access);
+  const target = new URL(checked.redirectUri);
+  const returnsTo =
+    target.protocol === "http:" || target.protocol === "https:"
+      ? target.host
+      : `the ${target.protocol.slice(0, -1)} app`;
+  const formTarget = target.protocol === "http:" || target.protocol === "https:" ? target.origin : target.protocol;
+  const hidden = Object.entries(params)
+    .map(([key, value]) => `<input type="hidden" name="${key}" value="${escapeHtml(value)}">`)
+    .join("");
+  const cancel = new URL(checked.redirectUri);
+  cancel.searchParams.set("error", "access_denied");
+  if (params.state) cancel.searchParams.set("state", params.state);
+  cancel.searchParams.set("iss", url.origin);
+  const response = htmlPage(
+    "Connect your AI assistant",
+    `<h1>Connect ${escapeHtml(checked.client.name)} to SEO Fix Kit?</h1>
+<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. ${escapeHtml(checked.client.name)} will be able to:</p>
+<ul><li>check pages and run audits of your verified sites</li><li>read your reports, problems and fixes</li><li>read your connected Search Console data (read-only)</li></ul>
+${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a>.</p>`}
+<form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
+<p class="small">You'll return to ${escapeHtml(returnsTo)}. Disconnect any time under Developer API in your account.</p>`,
+    { formTarget }
+  );
+  response.headers.append("set-cookie", serializeCookie(PENDING_COOKIE, "", { path: "/", maxAge: 0 }));
+  return response;
+}
+
+export function resumeAuthorize(request) {
+  const saved = cookieValue(request, PENDING_COOKIE);
+  const target = saved && /^[\w%.~=&+*-]+$/.test(saved) ? `/oauth/authorize?${saved}&hop=1` : "/beta";
+  return new Response(null, { status: 303, headers: secureHeaders({ location: target, "cache-control": "no-store" }) });
+}
+
+export async function approveAuthorize(request, env) {
+  const url = new URL(request.url);
+  const sourceOrigin = request.headers.get("origin");
+  if (sourceOrigin && sourceOrigin !== url.origin) return errorPage("This form must be sent from SEO Fix Kit.", 403);
+  const params = authorizeParams(await readForm(request));
+  const checked = await validateAuthorize(env, params, url.origin);
+  if (checked.page) return checked.page;
+  if (checked.redirect) return checked.redirect;
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return signInHandoff(request, params, url);
+  const code = randomHex(32);
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at) VALUES
+      (?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      await sha256Hex(code),
+      checked.client.id,
+      access.ownerEmail,
+      checked.redirectUri,
+      params.code_challenge,
+      new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString()
+    )
+    .run();
+  return redirectWithParams(checked.redirectUri, { code, state: params.state, iss: url.origin });
+}
+
+export async function exchangeToken(request, env) {
+  const form = await readForm(request);
+  if (form.grant_type !== "authorization_code") {
+    return oauthError("unsupported_grant_type", "Only grant_type=authorization_code is supported.");
+  }
+  const code = String(form.code || "");
+  const verifier = String(form.code_verifier || "");
+  if (!/^[a-f0-9]{64}$/.test(code) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
+    return oauthError("invalid_grant", "The code or code_verifier is missing or malformed.");
+  }
+  const codeHash = await sha256Hex(code);
+  const now = new Date().toISOString();
+  const spent = await env.WAITLIST_DB.prepare(
+    `UPDATE oauth_codes SET used_at = ? WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?`
+  )
+    .bind(now, codeHash, now)
+    .run();
+  if (Number(spent?.meta?.changes || 0) !== 1)
+    return oauthError("invalid_grant", "This code expired or was already used.");
+  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM oauth_codes WHERE code_hash = ? LIMIT 1`)
+    .bind(codeHash)
+    .first();
+  if (
+    !row ||
+    (form.client_id && form.client_id !== row.client_id) ||
+    (form.redirect_uri && form.redirect_uri !== row.redirect_uri) ||
+    (await pkceS256(verifier)) !== row.code_challenge
+  ) {
+    return oauthError("invalid_grant", "The code does not match this client, return address or code_verifier.");
+  }
+  const client = await loadClient(env, row.client_id);
+  const label = `${client?.name || "MCP client"} (sign-in)`.slice(0, 80);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE owner_email = ? AND label = ? AND
+      status = 'active' AND scopes_json LIKE '%"${MCP_OAUTH_SCOPE}"%'`
+  )
+    .bind(now, now, row.owner_email, label)
+    .run();
+  const { tokenSecret } = await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE]);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE id IN (SELECT id FROM api_tokens
+      WHERE owner_email = ? AND status = 'active' AND scopes_json LIKE '%"${MCP_OAUTH_SCOPE}"%' ORDER BY created_at
+      DESC LIMIT -1 OFFSET ${MAX_OAUTH_KEYS})`
+  )
+    .bind(now, now, row.owner_email)
+    .run();
+  return oauthJson({ access_token: tokenSecret, token_type: "Bearer", scope: OAUTH_SCOPE });
+}

@@ -66,6 +66,13 @@ export const COMPARISONS = [
 
 export const CHANGELOG = [
   {
+    date: "2026-12-05",
+    items: [
+      "Your Search Console in Claude Code, Cursor and Codex: one command, sign in in the browser, no Google Cloud setup. Striking distance, CTR leaks, unindexed pages and more, fixed against your codebase.",
+      "Search Console reports now find comparison searches (vs, alternatives, switch from) and unanswered questions, with a page outline or FAQ fix for each."
+    ]
+  },
+  {
     date: "2026-12-04",
     items: [
       "Security checks: SSL certificate expiry, SPF and DMARC, exposed .git and .env files, Content-Security-Policy, cookie flags, vulnerable JavaScript libraries and security.txt.",
@@ -158,7 +165,8 @@ export const DOC_SECTIONS = [
       "Create an API key under Developers in your account and send it as Authorization: Bearer <key>.",
       "POST /v1/page-check checks one page. POST /v1/audits starts a site audit; GET /v1/audits/{id}, /issues and /report read it. GET and PATCH /v1/audits/{id}/repair-queue manage the repair queue. GET /v1/links returns authority, referring domains and the link gap.",
       "Webhooks: audit.completed, audit.failed and the repair_action.* lifecycle events, signed with an HMAC header.",
-      "MCP: point any MCP client at https://seofixkit.com/mcp (streamable HTTP). page_check works without a key; the audit tools need one.",
+      "MCP: run claude mcp add --transport http seofixkit https://seofixkit.com/mcp (or add the URL in Cursor, Codex or Windsurf) and sign in in the browser. No API key and no Google Cloud setup. npx skills add seofixkit.com installs the matching skill.",
+      "With Search Console connected, the gsc_ tools find striking-distance pages, CTR leaks, comparison and question searches, cannibalization and unindexed pages, so your coding agent can fix them in your codebase. The same data is at /v1/search-console/*.",
       "Without a paid plan, results are a teaser: the score and problem counts by area and severity."
     ]
   }

@@ -1,0 +1,11 @@
+{
+  "skills": [
+    {
+      "name": "seofixkit-search-console",
+      "description": "Query your own Google Search Console from your coding agent through SEO Fix Kit's hosted MCP: browser sign-in, no Google Cloud setup. Striking distance, CTR leaks, comparison and question searches, cannibalization, indexing and sitemaps, fixed in your codebase.",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

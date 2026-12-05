@@ -10,7 +10,6 @@ while signed in. Send it as `Authorization: Bearer sfk_live_...`.
 
 | Caller | Page check | Audit results |
 | --- | --- | --- |
-| No key | Teaser, per-network limits (6 an hour, 15 a day) | Not available |
 | Key, no paid plan | Teaser, per-network limits | Teaser: score and problem counts by area and severity, `upgrade_url` |
 | Key on Pro or Agency Workspace | Every problem with evidence and fix, 60 an hour and 500 a day per key | Full issues and report |
 
@@ -20,40 +19,60 @@ repair action endpoints return `402` without a paid plan.
 
 ## MCP
 
-The server is at `https://seofixkit.com/mcp` (streamable HTTP, stateless).
+The server is at `https://seofixkit.com/mcp` (streamable HTTP, stateless). It signs
+you in with OAuth in the browser, so there is no key to copy and no Google Cloud setup.
 
 Claude Code:
 
 ```sh
-claude mcp add --transport http seofixkit https://seofixkit.com/mcp \
-  --header "Authorization: Bearer $SEOFIXKIT_API_KEY"
+claude mcp add --transport http seofixkit https://seofixkit.com/mcp
 ```
 
-Cursor (`.cursor/mcp.json`):
+Then run `/mcp`, pick `seofixkit` and choose Authenticate. Cursor (`.cursor/mcp.json`):
 
 ```json
-{
-  "mcpServers": {
-    "seofixkit": {
-      "url": "https://seofixkit.com/mcp",
-      "headers": { "Authorization": "Bearer sfk_live_..." }
-    }
-  }
-}
+{ "mcpServers": { "seofixkit": { "url": "https://seofixkit.com/mcp" } } }
 ```
 
-Leave the header out to use only `page_check` without an account.
+Codex: `codex mcp add seofixkit --url https://seofixkit.com/mcp`. Clients without
+OAuth can still send `Authorization: Bearer sfk_live_...`.
 
-| Tool | Needs a key | Does |
-| --- | --- | --- |
-| `page_check` | No | Checks one public page in a real browser |
-| `start_audit` | Yes | Queues a multi-page audit of a verified site |
-| `list_audits` | Yes | Lists your recent audits |
-| `get_audit` | Yes | Returns one audit's status |
-| `get_audit_issues` | Yes | Returns a finished audit's problems |
-| `get_audit_report` | Yes | Returns a finished audit's report |
+Install the matching skill, which teaches the agent the Search Console workflows:
 
-Each tool returns the JSON of the matching API endpoint below.
+```sh
+npx skills add seofixkit.com
+```
+
+It is served from `/.well-known/agent-skills/index.json`.
+
+| Tool | Does |
+| --- | --- |
+| `page_check` | Checks one public page in a real browser |
+| `start_audit` | Queues a multi-page audit of a verified site |
+| `list_audits` | Lists your recent audits |
+| `get_audit` | Returns one audit's status |
+| `get_audit_issues` | Returns a finished audit's problems |
+| `get_audit_report` | Returns a finished audit's report |
+| `domain_links` | Authority, referring domains and link gap |
+| `gsc_list_properties` | Search Console properties in your connected Google account |
+| `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
+| `gsc_comparison_queries` | vs, alternatives and switch-from searches, with update-or-create advice |
+| `gsc_question_queries` | Question searches with few clicks, and the heading to add |
+| `gsc_query` | Raw Search Analytics rows, any dimensions, up to 5,000 rows a call |
+| `gsc_inspect_url` | URL Inspection for up to 25 URLs |
+| `gsc_list_sitemaps` | Sitemaps with submitted and indexed counts |
+
+Each tool returns the JSON of the matching API endpoint below. The `gsc_*` tools need
+Search Console connected under Sites (read-only Google sign-in) and a Fix Pack, Pro or
+Agency Workspace; otherwise they return `connect_url` or `upgrade_url`. Limits per
+account: 300 Search Analytics queries an hour, 500 URL inspections and 40
+`gsc_opportunities` runs a day.
+
+How sign-in works: `/mcp` answers 401 with `WWW-Authenticate` pointing at
+`/.well-known/oauth-protected-resource`; the client registers itself at `/oauth/register`
+(RFC 7591), sends the user to `/oauth/authorize` with PKCE, and swaps the code at
+`/oauth/token` for an API key labelled after the client. It shows under Developer API
+and can be revoked there. Signing in again from the same app replaces its key.
 
 ## HTTP API
 
@@ -68,7 +87,16 @@ curl -X POST https://seofixkit.com/v1/audits \
 
 curl https://seofixkit.com/v1/audits/$AUDIT_ID -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
 curl https://seofixkit.com/v1/audits/$AUDIT_ID/issues -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
+
+curl "https://seofixkit.com/v1/search-console/opportunities?site=example.com" -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
+curl -X POST https://seofixkit.com/v1/search-console/query \
+  -H "Authorization: Bearer $SEOFIXKIT_API_KEY" -H "content-type: application/json" \
+  -d '{"site":"sc-domain:example.com","period":"28d","dimensions":["query","page"],"limit":500}'
 ```
+
+Search Console endpoints: `GET /v1/search-console/properties`, `GET /v1/search-console/opportunities?site=`,
+`GET /v1/search-console/intent?kind=comparison|question&site=`, `POST /v1/search-console/query`,
+`POST /v1/search-console/inspect` (`{"urls": [...]}`) and `GET /v1/search-console/sitemaps?site=`.
 
 Add `"extraction_rules": ["Price | .price", "GA ID | /G-[A-Z0-9]+/"]` to pull your own
 fields from every page (CSS selector, optional `@attribute`, or `/regex/`); results come

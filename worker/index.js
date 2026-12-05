@@ -24,6 +24,8 @@ import { withD1Retry } from "./lib/d1-retry.js";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
+import * as mcpOAuth from "./routes/mcp-oauth.js";
+import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
@@ -332,6 +334,29 @@ app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge
 
 app.all("/mcp", route(mcpEndpoint));
 app.get("/.well-known/mcp/server-card.json", route(mcpServerCard));
+for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
+  app.get(path, route(mcpOAuth.protectedResourceMetadata));
+}
+app.get("/.well-known/oauth-authorization-server", route(mcpOAuth.authorizationServerMetadata));
+for (const path of [
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-authorization-server",
+  "/oauth/register",
+  "/oauth/token"
+]) {
+  app.options(path, mcpOAuth.oauthPreflight);
+}
+app.post("/oauth/register", route(mcpOAuth.registerClient));
+app.post("/oauth/token", route(mcpOAuth.exchangeToken));
+app.get("/oauth/authorize", route(mcpOAuth.authorizePage));
+app.post("/oauth/authorize", route(mcpOAuth.approveAuthorize));
+app.get("/oauth/authorize/resume", route(mcpOAuth.resumeAuthorize));
+app.get("/v1/search-console/properties", route(searchConsoleApi.apiGscProperties));
+app.get("/v1/search-console/sitemaps", route(searchConsoleApi.apiGscSitemaps));
+app.get("/v1/search-console/opportunities", route(searchConsoleApi.apiGscOpportunities));
+app.get("/v1/search-console/intent", route(searchConsoleApi.apiGscIntent));
+app.post("/v1/search-console/query", route(searchConsoleApi.apiGscQuery));
+app.post("/v1/search-console/inspect", route(searchConsoleApi.apiGscInspect));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));

@@ -478,6 +478,8 @@ export function SearchOpportunitiesPanel({ opportunities: report }) {
         <Metric label="Clicks missed to low CTR" value={formatCount(missed)} tone={missed ? "bad" : undefined} />
         <Metric label="Split searches" value={formatCount(report.cannibalization?.length || 0)} />
         <Metric label="Breakout searches" value={formatCount(report.breakouts?.length || 0)} />
+        <Metric label="Comparison searches" value={formatCount(report.comparisons?.length || 0)} />
+        <Metric label="Unanswered questions" value={formatCount(report.questions?.length || 0)} />
         {index.inspected > 0 && (
           <Metric
             label="Pages with index problems"
@@ -559,6 +561,30 @@ export function SearchOpportunitiesPanel({ opportunities: report }) {
             title={item.query}
             detail={`${formatCount(item.impressions)} impressions`}
             proof={`Lands on ${safePath(item.url)}.`}
+            tone="is-live"
+          />
+        ))}
+        {(report.comparisons || []).slice(0, 3).map((item) => (
+          <KeywordRankRow
+            key={`compare-${item.query}`}
+            label={item.action === "create" ? "Needs a comparison page" : "Comparison"}
+            title={item.query}
+            detail={`${formatCount(item.impressions)} impressions at position ${formatPosition(item.position)}, ${formatPercent(item.ctr)} clicked`}
+            proof={
+              item.action === "create"
+                ? `A general page ranks (${safePath(item.url)}). Publish ${item.suggestedPath} with a side-by-side table, pricing and pros and cons.`
+                : `Lands on ${safePath(item.url)}. Add a side-by-side table, pricing and honest pros and cons.`
+            }
+            tone="is-live"
+          />
+        ))}
+        {(report.questions || []).slice(0, 3).map((item) => (
+          <KeywordRankRow
+            key={`question-${item.query}`}
+            label="Unanswered question"
+            title={item.heading}
+            detail={`${formatCount(item.impressions)} impressions, ${formatCount(item.clicks)} clicks`}
+            proof={`Add it as a heading on ${safePath(item.url)} with a direct answer underneath.`}
             tone="is-live"
           />
         ))}
