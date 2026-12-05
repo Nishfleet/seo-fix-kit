@@ -46,7 +46,7 @@ test("a returning user signs in, visits every section and signs out", async ({ p
     await expect(nav.getByRole("link", { name: section, exact: true })).toHaveAttribute("aria-current", "page");
   }
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
   await page.goto("/beta/reports");
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
@@ -480,7 +480,7 @@ test("the next person to sign in on a shared browser never sees the last person'
 
   const otherTab = await page.context().newPage();
   await otherTab.goto("/beta");
-  await otherTab.getByRole("button", { name: "Sign out" }).click();
+  await otherTab.getByRole("button", { name: "Sign out", exact: true }).click();
   await otherTab.getByLabel("Email").fill(next);
   await typeLikeAPerson(otherTab);
   await otherTab.getByRole("button", { name: "Email me a sign-in link" }).click();
