@@ -43,6 +43,8 @@ import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
+import { recordOpsReport } from "./lib/reliability.js";
+import { readUpstreamStatus } from "./lib/upstream-status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
@@ -240,6 +242,7 @@ app.get("/api/health", (c) =>
 );
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
+app.post("/api/ops/report", route(recordOpsReport));
 
 app.post("/api/waitlist", route(access.joinWaitlist));
 app.get("/api/support/answers", route(support.getSupportAnswers));
@@ -550,6 +553,8 @@ app.get("/roadmap", route(roadmap.showRoadmap));
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
+app.get("/api/fix-connections/:id/uninstall-check", paramRoute(cmsFixes.getUninstallCheck));
+app.post("/api/fix-connections/:id/revert-all", paramRoute(cmsFixes.revertAllFixes));
 app.post("/api/fix-connections/wordpress/start", route(cmsFixes.startWordPressConnection));
 app.get("/api/fix-connections/wordpress/callback", route(cmsFixes.finishWordPressConnection));
 app.post("/api/fix-connections/shopify/start", route(cmsFixes.startShopifyConnection));
@@ -676,8 +681,12 @@ app.get("/security", htmlPage(securityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
 app.get("/status", async (c) => {
-  const [current, history] = await Promise.all([status.serviceStatus(c.env), status.statusHistory(c.env)]);
-  return textResponse(status.statusHtml(originOf(c), current, history), "text/html; charset=utf-8", {
+  const [current, history, upstream] = await Promise.all([
+    status.serviceStatus(c.env),
+    status.statusHistory(c.env),
+    readUpstreamStatus(c.env)
+  ]);
+  return textResponse(status.statusHtml(originOf(c), current, history, upstream), "text/html; charset=utf-8", {
     "cache-control": "no-store"
   });
 });

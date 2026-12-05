@@ -46,6 +46,7 @@ import {
   safeHostname
 } from "../lib/text.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
+import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
@@ -1375,7 +1376,7 @@ async function runPrivateDemoAudit(request, env) {
 
 function workerAuditEngine(env) {
   return createAuditEngine({
-    launchBrowser: () => puppeteer.launch(env.BROWSER),
+    launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
     privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname)

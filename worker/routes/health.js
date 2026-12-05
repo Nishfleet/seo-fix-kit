@@ -1,7 +1,9 @@
 import {
   dodoCheckoutConfigStatus,
   dodoMonitoringCheckoutConfigStatus,
-  dodoRepairSprintCheckoutConfigStatus
+  dodoRepairSprintCheckoutConfigStatus,
+  dodoWebhookSecret,
+  dodoWebhookSelfTest
 } from "../../shared/dodo.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { VERSION } from "../../shared/audit-engine.js";
@@ -149,6 +151,7 @@ async function getDeepHealth(_request, env = {}) {
   const billing = {
     checkoutReady: dodo.checkoutReady,
     webhookReady: dodo.webhookSecret,
+    webhookSelfTest: await dodoWebhookSelfTest(dodoWebhookSecret(env)),
     apiConfigured: dodo.apiKey,
     productConfigured: dodo.productId,
     monitoringCheckoutReady: monitoringDodo.checkoutReady,
@@ -167,7 +170,8 @@ async function getDeepHealth(_request, env = {}) {
     bindings.emailNotifications,
     schema.criticalOk,
     billing.checkoutReady,
-    billing.webhookReady
+    billing.webhookReady,
+    billing.webhookSelfTest
   ];
   const ok = criticalChecks.every(Boolean);
 
