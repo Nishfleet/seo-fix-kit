@@ -30,12 +30,19 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+const at =
+  (host, path = "/", q = null) =>
+  (url) =>
+    url.host === host && url.pathname.startsWith(path) && (q === null || url.searchParams.get("q") === q);
+const hostOf = (url) => new URL(String(url)).host;
+const crtQuery = (url) => (hostOf(url) === "crt.sh" ? new URL(String(url)).searchParams.get("q") : null);
+
 function fakeFetcher(routes) {
   const calls = [];
   const fetcher = async (url) => {
     calls.push(String(url));
     for (const [match, handler] of routes) {
-      if (String(url).includes(match)) return handler(String(url));
+      if (match(new URL(String(url)))) return handler(String(url));
     }
     return new Response("not found", { status: 404 });
   };
@@ -68,10 +75,13 @@ test("domain lookup handles missing expiration, ccTLDs without RDAP and outages"
   const db = createTestD1();
   const env = { WAITLIST_DB: db };
   const { fetcher, calls } = fakeFetcher([
-    ["data.iana.org", () => json(BOOTSTRAP)],
-    ["domain/good.com", () => json({ events: [{ eventAction: "expiration", eventDate: "2027-03-02T00:00:00Z" }] })],
-    ["domain/noexp.com", () => json({ events: [] })],
-    ["domain/broken.com", () => new Response("busy", { status: 503 })]
+    [at("data.iana.org", "/rdap/dns.json"), () => json(BOOTSTRAP)],
+    [
+      at("rdap.verisign.com", "/com/v1/domain/good.com"),
+      () => json({ events: [{ eventAction: "expiration", eventDate: "2027-03-02T00:00:00Z" }] })
+    ],
+    [at("rdap.verisign.com", "/com/v1/domain/noexp.com"), () => json({ events: [] })],
+    [at("rdap.verisign.com", "/com/v1/domain/broken.com"), () => new Response("busy", { status: 503 })]
   ]);
   const now = dayIso(0);
   assert.deepEqual(await lookupDomainExpiry(env, "good.com", { fetcher, now }), {
@@ -88,10 +98,10 @@ test("domain lookup handles missing expiration, ccTLDs without RDAP and outages"
     expiresAt: null
   });
   assert.equal((await lookupDomainExpiry(env, "broken.com", { fetcher, now })).status, "failed");
-  assert.equal(calls.filter((url) => url.includes("data.iana.org")).length, 1);
+  assert.equal(calls.filter((url) => hostOf(url) === "data.iana.org").length, 1);
   resetExpiryCaches();
   await lookupDomainExpiry(env, "good.com", { fetcher, now });
-  assert.equal(calls.filter((url) => url.includes("data.iana.org")).length, 1, "bootstrap comes from D1 cache");
+  assert.equal(calls.filter((url) => hostOf(url) === "data.iana.org").length, 1, "bootstrap comes from D1 cache");
 });
 
 test("wildcard certificates cover exactly one label", () => {
@@ -113,16 +123,15 @@ test("a renewed certificate in CT wins over the one about to expire", async () =
   ];
   assert.equal(newestCertExpiry(entries, "www.example.com", now), dayIso(85));
   const { fetcher, calls } = fakeFetcher([
-    ["q=www.example.com", () => json([entries[0]])],
-    ["q=*.example.com", () => json([entries[1]])],
-    ["q=%2A.example.com", () => json([entries[1]])]
+    [at("crt.sh", "/", "www.example.com"), () => json([entries[0]])],
+    [at("crt.sh", "/", "*.example.com"), () => json([entries[1]])]
   ]);
   assert.deepEqual(await lookupCertExpiry("www.example.com", { fetcher, now }), {
     status: "ok",
     expiresAt: dayIso(85)
   });
   assert.equal(calls.length, 2);
-  const slow = fakeFetcher([["crt.sh", () => Promise.reject(new DOMException("timed out", "TimeoutError"))]]);
+  const slow = fakeFetcher([[at("crt.sh"), () => Promise.reject(new DOMException("timed out", "TimeoutError"))]]);
   assert.equal((await lookupCertExpiry("www.example.com", { fetcher: slow.fetcher, now })).status, "failed");
 });
 
@@ -194,26 +203,35 @@ test("a 60-day run alerts each threshold exactly once and stays quiet for renewe
   const renewedCert = dayIso(10);
   const webhookBodies = [];
   const { fetcher, calls } = fakeFetcher([
-    ["data.iana.org", () => json(BOOTSTRAP)],
-    ["domain/lapsing.com", () => json({ events: [{ eventAction: "expiration", eventDate: domainExpiry }] })],
-    ["domain/renewed.com", () => json({ events: [{ eventAction: "expiration", eventDate: dayIso(900) }] })],
+    [at("data.iana.org", "/rdap/dns.json"), () => json(BOOTSTRAP)],
     [
-      "crt.sh/?q=www.lapsing.com",
+      at("rdap.verisign.com", "/com/v1/domain/lapsing.com"),
+      () => json({ events: [{ eventAction: "expiration", eventDate: domainExpiry }] })
+    ],
+    [
+      at("rdap.verisign.com", "/com/v1/domain/renewed.com"),
+      () => json({ events: [{ eventAction: "expiration", eventDate: dayIso(900) }] })
+    ],
+    [
+      at("crt.sh", "/", "www.lapsing.com"),
       () =>
         json([{ common_name: "www.lapsing.com", name_value: "www.lapsing.com", not_after: lapsingCert.slice(0, 19) }])
     ],
     [
-      "crt.sh/?q=www.renewed.com",
+      at("crt.sh", "/", "www.renewed.com"),
       () =>
         json([{ common_name: "www.renewed.com", name_value: "www.renewed.com", not_after: renewedCert.slice(0, 19) }])
     ],
     [
-      "crt.sh/?q=*.renewed.com",
+      at("crt.sh", "/", "*.renewed.com"),
       () => json([{ common_name: "renewed.com", name_value: "*.renewed.com", not_after: dayIso(95).slice(0, 19) }])
     ],
-    ["crt.sh", () => json([])],
-    ["https://www.", () => new Response("ok", { status: 200 })],
-    ["https://shop.example.de/", () => new Response("ok", { status: 200 })]
+    [at("crt.sh"), () => json([])],
+    [
+      (url) => url.host === "www.lapsing.com" || url.host === "www.renewed.com",
+      () => new Response("ok", { status: 200 })
+    ],
+    [at("shop.example.de"), () => new Response("ok", { status: 200 })]
   ]);
   const sent = [];
   const env = {
@@ -225,9 +243,8 @@ test("a 60-day run alerts each threshold exactly once and stays quiet for renewe
   };
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    if (String(url).startsWith("https://cloudflare-dns.com/"))
-      return json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
-    if (String(url).startsWith("https://hooks.example.net/")) {
+    if (hostOf(url) === "cloudflare-dns.com") return json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+    if (hostOf(url) === "hooks.example.net") {
       webhookBodies.push(JSON.parse(String(init.body)));
       return new Response("ok", { status: 200 });
     }
@@ -272,7 +289,7 @@ test("a 60-day run alerts each threshold exactly once and stays quiet for renewe
     "domain:7"
   ]);
 
-  const crtCalls = calls.filter((url) => url.includes("crt.sh/?q=www.lapsing.com")).length;
+  const crtCalls = calls.filter((url) => crtQuery(url) === "www.lapsing.com").length;
   assert.ok(crtCalls <= 61, `crt.sh is asked at most once a day per host (${crtCalls})`);
 
   const [row] = db.rows("SELECT * FROM audit_schedules WHERE id = 'sch_cctld'");

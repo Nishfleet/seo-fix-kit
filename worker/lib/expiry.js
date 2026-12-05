@@ -63,7 +63,9 @@ function rdapBaseFor(services, domain) {
       const parts = String(suffix).toLowerCase().split(".");
       if (parts.length <= bestLength || parts.length >= labels.length) continue;
       if (labels.slice(-parts.length).join(".") !== parts.join(".")) continue;
-      const url = (Array.isArray(urls) ? urls : []).find((item) => String(item).startsWith("https://"));
+      const url = (Array.isArray(urls) ? urls : []).find(
+        (item) => URL.canParse(String(item)) && new URL(String(item)).protocol === "https:"
+      );
       if (!url) continue;
       best = String(url);
       bestLength = parts.length;
