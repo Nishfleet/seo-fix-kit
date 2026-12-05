@@ -2,7 +2,8 @@ import { clampPageLimit } from "../../shared/audit-engine.js";
 import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
 import { detectSitePlatform } from "../../shared/fix-apply/site-tools.js";
-import { comparableHost, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
+import { LINK_ISSUE_ID, opsFromLinkSuggestions } from "../../shared/fix-apply/content-links.js";
+import { comparableHost, mergeOps, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import {
   SHOPIFY_SCOPES,
   normalizeShopDomain,
@@ -145,7 +146,7 @@ const repairItems = async (env, context) =>
 const candidateOps = async (env, context) =>
   opsFromDrafts(
     await loadAiDrafts(env, context.access.ownerEmail, context.reportId),
-    opsFromRepairItems(await repairItems(env, context))
+    mergeOps([...opsFromRepairItems(await repairItems(env, context)), ...opsFromLinkSuggestions(context.report)])
   );
 
 export async function connectionForReport(env, context, connectionId) {
@@ -718,7 +719,7 @@ async function withRerun(env, context, application) {
     const rerunReport = row ? parseJson(row.report_json, null) : null;
     if (rerunReport) {
       const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))].filter(
-        (issueId) => !issueId.startsWith("ai-")
+        (issueId) => !issueId.startsWith("ai-") && issueId !== LINK_ISSUE_ID
       );
       rerun.issues = issueIds.map((issueId) => {
         const issue = repairProofIssueForAction(context.report, { issue_id: issueId });

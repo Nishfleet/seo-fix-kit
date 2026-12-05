@@ -1,4 +1,5 @@
-import { ALT_KEYS, FIELD_KEYS, altSource, isAltKey, stripTags } from "./ops.js";
+import { linkTextTo, setContentLinks } from "./content-links.js";
+import { ALT_KEYS, FIELD_KEYS, LINK_KEYS, altSource, isAltKey, isLinkKey, linkTarget, stripTags } from "./ops.js";
 
 export const WORDPRESS_APP_ID = "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42";
 export const WORDPRESS_PLUGIN_NAMESPACE = "seofixkit/v1";
@@ -51,10 +52,25 @@ async function wpJson(request, connection, method, route, query = {}, body = und
 }
 
 export function createWordPressAdapter({ request }) {
+  async function contentRoute(connection, target) {
+    const type = await wpJson(request, connection, "GET", `wp/v2/types/${encodeURIComponent(target.kind)}`, {
+      context: "edit"
+    });
+    const base = String(type?.rest_base || "");
+    if (!/^[\w-]+$/.test(base)) throw new Error("WordPress does not expose this kind of page to its REST API.");
+    return `${String(type?.rest_namespace || "wp/v2").replace(/[^\w/-]/g, "")}/${base}/${encodeURIComponent(target.id)}`;
+  }
+  async function rawContent(connection, target) {
+    const route = await contentRoute(connection, target);
+    const post = await wpJson(request, connection, "GET", route, { context: "edit", _fields: "content" });
+    if (typeof post?.content?.raw !== "string")
+      throw new Error("WordPress did not return this page's editable content.");
+    return { route, raw: post.content.raw };
+  }
   return {
     provider: "wordpress",
     label: "WordPress",
-    supportedKeys: () => [...FIELD_KEYS, ALT_KEYS],
+    supportedKeys: () => [...FIELD_KEYS, ALT_KEYS, LINK_KEYS],
     async resolve(connection, pageUrl) {
       try {
         const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/resolve`, {
@@ -68,7 +84,8 @@ export function createWordPressAdapter({ request }) {
             kind: String(data.type || "post"),
             label: String(data.title || pageUrl).slice(0, 200),
             adminUrl: String(data.editLink || ""),
-            seoPlugin: String(data.seoPlugin || "")
+            seoPlugin: String(data.seoPlugin || ""),
+            pageUrl
           }
         };
       } catch (error) {
@@ -83,6 +100,14 @@ export function createWordPressAdapter({ request }) {
       }
     },
     async read(connection, target, keys) {
+      const linkKeys = keys.filter(isLinkKey);
+      const links = {};
+      if (linkKeys.length) {
+        const { raw } = await rawContent(connection, target);
+        for (const key of linkKeys) links[key] = linkTextTo(raw, linkTarget(key), target.pageUrl);
+      }
+      keys = keys.filter((key) => !isLinkKey(key));
+      if (!keys.length) return links;
       const altKeys = keys.filter(isAltKey);
       const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/fields`, {
         id: target.id,
@@ -93,16 +118,29 @@ export function createWordPressAdapter({ request }) {
       if (altKeys.length && alts.length !== altKeys.length) {
         throw new Error("Update the SEO Fix Kit Connector plugin to its latest version to set image alt text.");
       }
-      return Object.fromEntries(
-        keys.map((key) => {
+      return Object.fromEntries([
+        ...Object.entries(links),
+        ...keys.map((key) => {
           if (!isAltKey(key)) return [key, emptyToNull(fields[key])];
           const alt = alts[altKeys.indexOf(key)];
           if (!alt?.found) throw new Error("WordPress can't find that image in the page or the media library.");
           return [key, typeof alt.alt === "string" ? alt.alt : null];
         })
-      );
+      ]);
     },
     async write(connection, target, values) {
+      const linkValues = Object.fromEntries(
+        Object.entries(values)
+          .filter(([key]) => isLinkKey(key))
+          .map(([key, value]) => [linkTarget(key), value])
+      );
+      if (Object.keys(linkValues).length) {
+        const { route, raw } = await rawContent(connection, target);
+        const next = setContentLinks(raw, target.pageUrl, linkValues);
+        if (next !== raw) await wpJson(request, connection, "POST", route, {}, { content: next });
+      }
+      values = Object.fromEntries(Object.entries(values).filter(([key]) => !isLinkKey(key)));
+      if (!Object.keys(values).length) return;
       await wpJson(
         request,
         connection,

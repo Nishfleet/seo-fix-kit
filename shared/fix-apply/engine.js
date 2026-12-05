@@ -3,6 +3,9 @@ import {
   altSource,
   fieldLabel,
   isAltKey,
+  isLinkKey,
+  LINK_KEYS,
+  linkTarget,
   liveFieldMatches,
   opKey,
   readHeadFields,
@@ -41,7 +44,12 @@ async function resolvePages(adapter, connection, ops) {
     const supported = new Set(adapter.supportedKeys(connection, result.target));
     const usable = [];
     for (const op of pageOps) {
-      if (supported.has(op.key) || (isAltKey(op.key) && supported.has(ALT_KEYS))) usable.push(op);
+      if (
+        supported.has(op.key) ||
+        (isAltKey(op.key) && supported.has(ALT_KEYS)) ||
+        (isLinkKey(op.key) && supported.has(LINK_KEYS))
+      )
+        usable.push(op);
       else
         unsupported.push({
           ...op,
@@ -291,6 +299,7 @@ export async function verifyLive(fetchHtml, changes = []) {
 
 function liveValue(key, live) {
   if (isAltKey(key)) return live.imageAlts?.[altSource(key)] ?? null;
+  if (isLinkKey(key)) return live.links?.[linkTarget(key)] ?? null;
   if (key === "jsonLd") return (live.jsonLdBlocks || []).length ? `${live.jsonLdBlocks.length} JSON-LD block(s)` : null;
   return live[key] ?? null;
 }

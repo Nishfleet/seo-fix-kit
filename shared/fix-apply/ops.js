@@ -15,6 +15,32 @@ export const ALT_KEYS = "alt:*";
 export const isAltKey = (key = "") => String(key).startsWith(ALT_PREFIX);
 export const altSource = (key = "") => (isAltKey(key) ? String(key).slice(ALT_PREFIX.length) : "");
 const ALT_LIMIT = 250;
+export const LINK_PREFIX = "link:";
+export const LINK_KEYS = "link:*";
+export const isLinkKey = (key = "") => String(key).startsWith(LINK_PREFIX);
+export const linkTarget = (key = "") => (isLinkKey(key) ? String(key).slice(LINK_PREFIX.length) : "");
+const LINK_TEXT_LIMIT = 120;
+
+export function linkHrefKey(href = "", base = "") {
+  try {
+    const url = new URL(decodeEntities(String(href).trim()), base || undefined);
+    if (!/^https?:$/.test(url.protocol)) return "";
+    url.hash = "";
+    return normalizePageUrl(url.href);
+  } catch {
+    return "";
+  }
+}
+
+export function readLinks(html = "", pageUrl = "") {
+  const links = {};
+  const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
+  for (const match of source.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+    const href = linkHrefKey(attributes(`<a ${match[1]}>`).href || "", pageUrl);
+    if (href && links[href] === undefined) links[href] = cleanValue(decodeEntities(stripTags(match[2])));
+  }
+  return links;
+}
 
 export function imageSrcKey(src = "", base = "") {
   try {
@@ -54,7 +80,7 @@ export function decodeEntities(value = "") {
   });
 }
 
-function attributes(tag = "") {
+export function attributes(tag = "") {
   const attrs = {};
   for (const match of tag.matchAll(/([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
     attrs[match[1].toLowerCase()] = decodeEntities(match[3] ?? match[4] ?? "");
@@ -113,7 +139,10 @@ export function readHeadFields(html = "", pageUrl = "") {
     if (parsed !== null) jsonLd.push(parsed);
   }
   if (jsonLd.length) fields.jsonLdBlocks = jsonLd;
-  if (pageUrl) fields.imageAlts = readImageAlts(source, pageUrl);
+  if (pageUrl) {
+    fields.imageAlts = readImageAlts(source, pageUrl);
+    fields.links = readLinks(source, pageUrl);
+  }
   return fields;
 }
 
@@ -196,7 +225,8 @@ export function comparableHost(value = "") {
 
 export function validateOp(op = {}, siteHost = "") {
   let key = String(op.key || "");
-  if (!FIELD_KEYS.includes(key) && !isAltKey(key)) return { ok: false, error: `Unknown field "${key}".` };
+  if (!FIELD_KEYS.includes(key) && !isAltKey(key) && !isLinkKey(key))
+    return { ok: false, error: `Unknown field "${key}".` };
   const pageUrl = normalizePageUrl(op.pageUrl);
   if (!pageUrl || !/^https?:$/.test(new URL(pageUrl).protocol)) return { ok: false, error: "Page URL is not valid." };
   if (siteHost && comparableHost(pageUrl) !== comparableHost(siteHost)) {
@@ -210,6 +240,19 @@ export function validateOp(op = {}, siteHost = "") {
     const alt = cleanValue(stripTags(op.value ?? ""));
     if (alt.length > ALT_LIMIT) return { ok: false, error: `The new alt text is longer than ${ALT_LIMIT} characters.` };
     return { ok: true, op: { ...op, key, pageUrl, value: alt } };
+  }
+  if (isLinkKey(key)) {
+    const target = linkHrefKey(linkTarget(key), pageUrl);
+    if (!target || comparableHost(target) !== comparableHost(pageUrl))
+      return { ok: false, error: "An internal link must point to a page on the same site." };
+    if (target === pageUrl) return { ok: false, error: "A page cannot link to itself." };
+    key = `${LINK_PREFIX}${target}`;
+    if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
+    const anchor = cleanValue(stripTags(op.value ?? ""));
+    if (!anchor) return { ok: false, error: "The link text is empty." };
+    if (anchor.length > LINK_TEXT_LIMIT)
+      return { ok: false, error: `The link text is longer than ${LINK_TEXT_LIMIT} characters.` };
+    return { ok: true, op: { ...op, key, pageUrl, value: anchor } };
   }
   if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
   let value = key === "jsonLd" ? String(op.value ?? "").trim() : cleanValue(stripTags(op.value ?? ""));
@@ -239,6 +282,13 @@ export function validateOp(op = {}, siteHost = "") {
 
 export function fieldLabel(key = "") {
   if (isAltKey(key)) return "image alt text";
+  if (isLinkKey(key)) {
+    try {
+      return `link to ${new URL(linkTarget(key)).pathname}`;
+    } catch {
+      return "internal link";
+    }
+  }
   return (
     {
       title: "title",
@@ -265,6 +315,10 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
     const live = liveFields.imageAlts?.[altSource(key)];
     if (live === undefined) return false;
     return expected === null ? live === null : cleanValue(live ?? "") === cleanValue(expected);
+  }
+  if (isLinkKey(key)) {
+    const live = liveFields.links?.[linkTarget(key)];
+    return expected === null ? live === undefined : live !== undefined;
   }
   if (key === "jsonLd") {
     const want = canonicalJsonLd(expected);

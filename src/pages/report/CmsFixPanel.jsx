@@ -221,10 +221,12 @@ function Preview({ reportId, connection, preview, onApplied }) {
           in your theme.
         </p>
       )}
-      {connection.provider === "webflow" && (
+      {["webflow", "duda"].includes(connection.provider) && (
         <label className="cms-row-check">
           <input checked={publish} onChange={(event) => setPublish(event.target.checked)} type="checkbox" />
-          <span>Publish the site after applying (otherwise publish it yourself in Webflow)</span>
+          <span>
+            Publish the site after applying (otherwise publish it yourself in {PROVIDERS[connection.provider]})
+          </span>
         </label>
       )}
       {error?.code === "WEBFLOW_UNPUBLISHED_CHANGES" && (
