@@ -12,7 +12,7 @@ Check these first, in this order:
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
 | Site down or 500 everywhere | Bad deploy | Cloudflare, Workers, `seo-fix-kit`, Deployments: roll back to the previous version. Then revert the PR on GitHub. |
-| Free check says browsers are busy for more than 10 minutes | Browser Rendering limit reached, or a stuck crawl | Check Browser Rendering usage in Cloudflare. Pause large crawls by unsetting `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED`. |
+| Free check says browsers are busy for more than 10 minutes | Browser Rendering limit reached, or a stuck crawl | Check Browser Rendering usage in Cloudflare. Pause large crawls by setting `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=false`. |
 | Audits queued for more than 30 minutes (urgent alert email) | Queue consumer failing | Check the `AUDIT_QUEUE` consumer logs. Stale jobs are retried and failed automatically within 2 hours. |
 | Checkout button errors | Dodo key, product id or Dodo outage | Check [Dodo status](https://status.dodopayments.com) and the `DODO_SEOFIXKIT_*` secrets. Test mode vs live mode is `DODO_SEOFIXKIT_ENVIRONMENT`. |
 | Paid but nothing unlocked | Webhook not delivered or rejected | Dodo dashboard, Webhooks: resend the event. Errors are counted in the daily digest. |
@@ -49,7 +49,7 @@ incidents" afterwards.
 1. Confirm: "browsers are busy" errors, the audit queue alert, the "Audits
    finish within 30 minutes" SLO burn, the Browser Rendering line in the
    digest, and Cloudflare dashboard, Browser Rendering, usage.
-2. Contain: unset `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED`; large crawls use
+2. Contain: set `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=false`; large crawls use
    most browser time. Queued audits keep retrying for 2 hours.
 3. Fix: raise the limit in Cloudflare or wait for the window to reset, then
    switch large crawls back on.

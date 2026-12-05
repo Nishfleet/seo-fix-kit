@@ -36,6 +36,7 @@
     "cookie": "^1.1.1",
     "hono": "^4.13.16",
     "playwright": "^1.64.1",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "robots-parser": "^3.0.1",
