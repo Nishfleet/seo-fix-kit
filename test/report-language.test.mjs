@@ -186,7 +186,7 @@ test("the scheduled UI translator fills only missing strings, per language, and 
     });
   };
   const { translated } = await translateMissingUiStrings(env, { fetcher, strings: ["Save", "Cancel"] });
-  assert.equal(translated, 28, "es and fr need only Cancel, the thirteen others need both");
+  assert.equal(translated, 34, "es and fr need only Cancel, the sixteen others need both");
   assert.deepEqual(JSON.parse(objects.get("ui-translations/es.json")), { Save: "Guardar", Cancel: "~Cancel" });
   assert.deepEqual(JSON.parse(objects.get("ui-translations/fr.json")), { Cancel: "~Cancel" });
   assert.ok(asked.every(([, strings]) => strings.length <= 2));
@@ -197,17 +197,18 @@ test("the scheduled UI translator fills only missing strings, per language, and 
   assert.equal((await app.fetch(new Request("https://seofixkit.com/api/ui-translations/xx"), env, ctx)).status, 400);
 });
 
-test("every report language is a two-letter route code with an English name, and only Arabic is right to left", async () => {
+test("every report language is a two-letter route code with an English name, and only Arabic, Hebrew, Persian and Urdu are right to left", async () => {
   const { REPORT_LANGUAGES, languageDirection } = await import("../shared/report-language.js");
   const { UI_LANGUAGE_NAMES_EN, isUiLanguage } = await import("../shared/ui-language.js");
   const codes = Object.keys(REPORT_LANGUAGES);
-  assert.equal(codes.length, 15);
-  for (const code of ["pl", "sv", "tr", "id", "ko", "zh", "ar"]) assert.ok(codes.includes(code), code);
+  assert.equal(codes.length, 18);
+  for (const code of ["pl", "sv", "tr", "id", "ko", "zh", "ar", "he", "fa", "ur"])
+    assert.ok(codes.includes(code), code);
   for (const code of codes) {
     assert.match(code, /^[a-z]{2}$/);
     assert.ok(UI_LANGUAGE_NAMES_EN[code], code);
     assert.ok(isUiLanguage(code), code);
-    assert.equal(languageDirection(code), code === "ar" ? "rtl" : "ltr");
+    assert.equal(languageDirection(code), ["ar", "he", "fa", "ur"].includes(code) ? "rtl" : "ltr");
   }
   assert.deepEqual(Object.keys(UI_LANGUAGE_NAMES_EN).sort(), [...codes].sort());
   assert.equal(languageDirection(undefined), "ltr");
