@@ -4,6 +4,10 @@
  *   error?: string,
  *   repair_action?: SlackRepairAction,
  *   large_crawl?: { url?: string, target_url?: string },
+ *   url?: string,
+ *   report_id?: string,
+ *   drops?: Array<{ keyword: string, from: number, to: number }>,
+ *   traffic_drop?: SlackTrafficDrop,
  *   site?: { url?: string, host?: string },
  *   kind?: string,
  *   domain?: string,
@@ -19,6 +23,9 @@
  *   summary?: { critical?: number, warnings?: number },
  *   report_delta?: { status?: string, summary?: { fixedIssuesCount?: number, newIssuesCount?: number, persistentIssuesCount?: number, scoreDelta?: number }, pageChanges?: { criticalCount?: number, critical?: { title?: string, before?: string, after?: string }[] } } | null
  * }} SlackReport
+ */
+
+/** @typedef {{ site?: string, start_day?: string, day?: string, clicks?: number, baseline_clicks?: number, click_drop_percent?: number, likely_causes?: string[], top_pages?: { page?: string, clicks_before?: number, clicks_after?: number }[], top_queries?: { query?: string, clicks_before?: number, clicks_after?: number }[], dashboard_url?: string }} SlackTrafficDrop
  */
 
 /** @typedef {{ page_url?: string, issue_title?: string, page_label?: string, report_path?: string, report_id?: string }} SlackRepairAction
@@ -185,6 +192,29 @@ function repairAction(eventType, data, origin) {
   };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function rankDropped(data, origin) {
+  const site = host(data.url);
+  /** @type {Array<{ keyword: string, from: number, to: number }>} */
+  const drops = Array.isArray(data.drops) ? data.drops : [];
+  const header = `${plural(drops.length, "keyword")} dropped on Google for ${site}`;
+  return {
+    text: header,
+    header,
+    body: drops
+      .slice(0, 5)
+      .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`)
+      .join("\n"),
+    action: {
+      url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
+      label: "Open the report"
+    }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} data
  * @param {string} origin
@@ -196,6 +226,38 @@ function largeCrawl(eventType, data, origin) {
   const header =
     eventType === "large_crawl.ready_to_merge" ? `Large crawl ready for ${site}` : `Large crawl started for ${site}`;
   return { text: header, header, body: "", action: { url: `${origin}/beta`, label: "Open SEO Fix Kit" } };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function trafficDropped(data, origin) {
+  /** @type {SlackTrafficDrop} */
+  const drop = data.traffic_drop || {};
+  const site = drop.site || "your site";
+  const header = `Search clicks fell ${drop.click_drop_percent ?? 0}% on ${site}`;
+  const range = drop.start_day && drop.start_day !== drop.day ? `${drop.start_day} to ${drop.day}` : drop.day || "";
+  const lines = [
+    `*${drop.clicks ?? 0} clicks* on ${esc(range)}, against about ${drop.baseline_clicks ?? 0} on the same weekdays in recent weeks.`
+  ];
+  const causes = drop.likely_causes || [];
+  if (causes.length) lines.push("", "*What we can see:*", ...causes.slice(0, 4).map((line) => `• ${esc(line)}`));
+  const losses = [
+    ...(drop.top_pages || [])
+      .slice(0, 3)
+      .map((row) => `• ${esc(row.page)}: ${row.clicks_before} to ${row.clicks_after} clicks`),
+    ...(drop.top_queries || [])
+      .slice(0, 3)
+      .map((row) => `• "${esc(row.query)}": ${row.clicks_before} to ${row.clicks_after} clicks`)
+  ];
+  if (losses.length) lines.push("", "*Biggest losses:*", ...losses);
+  return {
+    text: header,
+    header,
+    body: lines.join("\n"),
+    action: { url: `${origin}/beta/sites`, label: "See your sites" }
+  };
 }
 
 /** @param {SlackEventData} data
@@ -223,6 +285,8 @@ function siteExpiring(data, origin) {
  */
 function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
+  if (eventType === "rank.dropped") return rankDropped(data, base);
+  if (eventType === "traffic.dropped") return trafficDropped(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"
@@ -261,7 +325,7 @@ export function slackConnectedMessage(origin = "https://seofixkit.com") {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: "*SEO Fix Kit alerts are connected to this channel.*\nYou’ll hear when an audit finishes or fails, when a rerun confirms a fix, and when a fixed problem comes back."
+          text: "*SEO Fix Kit alerts are connected to this channel.*\nYou’ll hear when an audit finishes or fails, when a rerun confirms a fix, when a fixed problem comes back, and when search clicks drop."
         }
       },
       { type: "context", elements: [{ type: "mrkdwn", text: `${link(`${base}/beta`, "Open SEO Fix Kit")}` }] }
@@ -344,7 +408,7 @@ export function chatConnectedMessage(kind, origin = "https://seofixkit.com") {
   return chatPayload(kind, {
     text: "SEO Fix Kit alerts are connected.",
     header: "SEO Fix Kit alerts are connected",
-    body: "You’ll hear when an audit finishes or fails, when a rerun confirms a fix, and when a fixed problem comes back.",
+    body: "You’ll hear when an audit finishes or fails, when a rerun confirms a fix, when a fixed problem comes back, and when search clicks drop.",
     action: { url: `${base}/beta`, label: "Open SEO Fix Kit" }
   });
 }

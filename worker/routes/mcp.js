@@ -15,6 +15,7 @@ import {
   apiPageCheck
 } from "./developer-api.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
+import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
@@ -366,6 +367,40 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/outreach`, apiSaveOutreach, {
         method: "PUT",
         body: { domain, status, ...(note ? { note } : {}), ...(link_url ? { linkUrl: link_url } : {}) }
+      })
+  );
+
+  server.registerTool(
+    "serp_insights",
+    {
+      title: "Google results insights",
+      description:
+        "What the saved Google results pages for an audit's tracked keywords show, with no new data calls: result features per keyword (AI Overview and where it sits, featured snippet owner, People also ask, videos, local pack, shopping) and whether the site shows above the fold; People also ask questions the ranking page does not answer; keywords where the wrong page ranks or Google switches pages; click-weighted share of voice against named competitors and its weekly trend; competitors found in the results; keyword groups with totals; topic clusters (keywords sharing 3+ result URLs); rank drops past the alert threshold; and a daily turbulence index for the market across all tracked results. Needs an API key and a paid plan; without one it returns counts only.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-insights`, apiGetSerpInsights)
+  );
+
+  server.registerTool(
+    "serp_settings",
+    {
+      title: "Group keywords or set the rank drop alert",
+      description:
+        "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set how many positions a keyword may fall before a rank.dropped alert goes to the user's webhooks and Slack, Teams or Discord (drop_by, 1-50, default 3). Returns the updated serp_insights. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keyword: z.string().max(200).optional(),
+        tags: z.array(z.string().max(40)).max(5).optional(),
+        drop_by: z.number().int().min(1).max(50).optional()
+      })
+    },
+    ({ audit_id, keyword, tags, drop_by }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-insights`, apiSaveSerpSettings, {
+        method: "PUT",
+        body: {
+          ...(keyword !== undefined ? { keyword, tags: tags || [] } : {}),
+          ...(drop_by !== undefined ? { dropBy: drop_by } : {})
+        }
       })
   );
 
