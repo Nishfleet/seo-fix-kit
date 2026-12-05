@@ -378,7 +378,8 @@ async function betaLogin(request, env) {
   const session = await createBetaSession(request, env, {
     ownerEmail,
     inviteId: invite.inviteId,
-    accessMode: invite.accessMode
+    accessMode: invite.accessMode,
+    signInMethod: "invite-code"
   });
   await recordAccessEvent(env, {
     step: "session_created",

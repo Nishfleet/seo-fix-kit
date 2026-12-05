@@ -1,0 +1,117 @@
+import { escapeHtml } from "../../shared/audit-engine.js";
+import { ISSUE_AREAS, ISSUE_LIBRARY, issueEntry, issueMarkdown } from "../../shared/issue-library.js";
+import { publicProductPageHtml } from "./pages.js";
+
+const STYLE = `
+      .issue-cards { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+      .issue-cards li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: grid; gap: 4px; padding: 16px 18px; }
+      .issue-cards li:hover { border-color: var(--line-accent); }
+      .issue-cards span { color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
+      .issue-body { max-width: 760px; }
+      .issue-body ol { display: grid; gap: 10px; padding-left: 24px; }
+      .issue-example { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; overflow-wrap: anywhere; padding: 14px 16px; }
+      .issue-crumb { font-size: 14px; }
+      @media (max-width: 760px) { .issue-cards { grid-template-columns: 1fr; } }`;
+
+const card = (entry, origin) => `
+          <li>
+            <a href="${origin}/issues/${entry.slug}"><strong>${escapeHtml(entry.name)}</strong></a>
+            <span>${escapeHtml(entry.why.split(". ")[0].replace(/\.$/, ""))}.</span>
+          </li>`;
+
+export const issuesIndexHtml = (origin) =>
+  publicProductPageHtml({
+    origin,
+    path: "/issues",
+    title: "SEO issue library: what each check means and how to fix it",
+    description: `What each of SEO Fix Kit's checks looks for, why it matters and how to fix it: ${ISSUE_LIBRARY.length} explanations from titles and canonicals to AI crawlers and Core Web Vitals.`,
+    eyebrow: "Issue library",
+    heading: "Every problem we check, explained",
+    lead: "What each check looks for, why it matters for search and AI answers, and how to fix it. Your report links each problem here.",
+    extraStyle: STYLE,
+    body: ISSUE_AREAS.map((area) => {
+      const entries = ISSUE_LIBRARY.filter((entry) => entry.area === area.id);
+      return entries.length
+        ? `
+      <section class="band" id="${area.id}">
+        <h2>${escapeHtml(area.title)}</h2>
+        <ul class="issue-cards">${entries.map((entry) => card(entry, origin)).join("")}
+        </ul>
+      </section>`
+        : "";
+    }).join(""),
+    structuredData: [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: "SEO issue library",
+        url: `${origin}/issues`,
+        hasPart: ISSUE_LIBRARY.map((entry) => ({
+          "@type": "TechArticle",
+          headline: entry.name,
+          url: `${origin}/issues/${entry.slug}`
+        }))
+      }
+    ]
+  });
+
+export function issueHtml(origin, slug) {
+  const entry = issueEntry(slug);
+  if (!entry) return null;
+  const area = ISSUE_AREAS.find((item) => item.id === entry.area);
+  const url = `${origin}/issues/${entry.slug}`;
+  const related = ISSUE_LIBRARY.filter((item) => item.area === entry.area && item.slug !== entry.slug).slice(0, 4);
+  return publicProductPageHtml({
+    origin,
+    path: `/issues/${entry.slug}`,
+    title: `${entry.name}: why it matters and how to fix it`,
+    description: entry.why,
+    eyebrow: area?.title || "Issue library",
+    heading: entry.name,
+    lead: entry.why,
+    extraStyle: STYLE,
+    body: `
+      <section class="band issue-body">
+        <p class="issue-crumb"><a href="${origin}/issues">Issue library</a> · <a href="${origin}/issues#${entry.area}">${escapeHtml(area?.title || "")}</a></p>
+        <h2>How to fix it</h2>
+        <ol>${entry.fix.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
+        <h2>What it looks like in a report</h2>
+        <p class="issue-example">${escapeHtml(entry.example)}</p>
+        <h2>Check it worked</h2>
+        <p>Rerun the audit once the fix is live. The problem drops off the report, and the repair board marks it fixed.</p>
+        <p><a href="${escapeHtml(entry.source)}" rel="noopener">Read the reference guidance</a> · <a href="${url}.md">Markdown</a></p>
+      </section>${
+        related.length
+          ? `
+      <section class="band">
+        <h2>Related checks</h2>
+        <ul class="issue-cards">${related.map((item) => card(item, origin)).join("")}
+        </ul>
+      </section>`
+          : ""
+      }`,
+    structuredData: [
+      {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        name: `How to fix: ${entry.name}`,
+        description: entry.why,
+        url,
+        step: entry.fix.map((text) => ({ "@type": "HowToStep", text }))
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Issue library", item: `${origin}/issues` },
+          { "@type": "ListItem", position: 2, name: entry.name, item: url }
+        ]
+      }
+    ]
+  });
+}
+
+export function issueMarkdownText(origin, slug) {
+  const entry = issueEntry(slug);
+  return entry ? issueMarkdown(entry, origin) : null;
+}

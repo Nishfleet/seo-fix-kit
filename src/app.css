@@ -2067,6 +2067,10 @@
   margin-top: 14px;
 }
 
+.source-link + .source-link {
+  margin-left: 16px;
+}
+
 .page-table {
   border: 1px solid rgba(251, 248, 239, 0.12);
   border-radius: 8px;
@@ -5728,6 +5732,14 @@
   gap: 4px;
   margin: 8px 0 0;
   padding-left: 18px;
+}
+
+.bot-purpose-funnel {
+  margin: 20px 0 0;
+}
+
+.bot-purpose-funnel h3 {
+  margin: 0 0 8px;
 }
 
 /* Final pass: one style per role. Measured across every signed-in screen; each rule below replaces 2-4 drifted

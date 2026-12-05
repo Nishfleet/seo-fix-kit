@@ -1,4 +1,4 @@
-import { CRAWLERS, classifyCrawler } from "./log-file-analysis.js";
+import { CRAWLERS, classifyCrawler, purposeFunnel } from "./log-file-analysis.js";
 
 export const BEACON_MAX_HITS = 100;
 export const BEACON_WINDOW_DAYS = 30;
@@ -33,6 +33,40 @@ export function cleanBeaconHits(body = {}, now = Date.now()) {
     });
   }
   return rows;
+}
+
+export const SILENT_BASELINE_DAYS = 7;
+export const SILENT_QUIET_DAYS = 2;
+export const SILENT_MIN_HITS = 14;
+const WATCHED = new Set(CRAWLERS.filter((crawler) => crawler.search || crawler.answers).map((crawler) => crawler.name));
+
+const dayOf = (now, back) => new Date(now - back * DAY_MS).toISOString().slice(0, 10);
+
+export function silentCrawlers(rows = [], { now = Date.now() } = {}) {
+  const quietFrom = dayOf(now, SILENT_QUIET_DAYS - 1);
+  const baselineFrom = dayOf(now, SILENT_QUIET_DAYS + SILENT_BASELINE_DAYS);
+  const totals = new Map();
+  let recentAny = 0;
+  for (const row of rows) {
+    const hits = Number(row.hits) || 0;
+    if (!hits || row.day < baselineFrom) continue;
+    if (row.day >= quietFrom) recentAny += hits;
+    if (!WATCHED.has(row.crawler)) continue;
+    const entry = totals.get(row.crawler) || { crawler: row.crawler, baseline: 0, recent: 0, lastDay: "" };
+    if (row.day >= quietFrom) entry.recent += hits;
+    else entry.baseline += hits;
+    if (row.day > entry.lastDay) entry.lastDay = row.day;
+    totals.set(row.crawler, entry);
+  }
+  return [...totals.values()]
+    .filter((entry) => entry.baseline >= SILENT_MIN_HITS && entry.recent === 0)
+    .map((entry) => ({
+      crawler: entry.crawler,
+      dailyBefore: Math.round(entry.baseline / SILENT_BASELINE_DAYS),
+      lastDay: entry.lastDay,
+      beaconStillSending: recentAny > 0
+    }))
+    .sort((a, b) => b.dailyBefore - a.dailyBefore || a.crawler.localeCompare(b.crawler));
 }
 
 const AI = new Set(CRAWLERS.filter((crawler) => crawler.ai).map((crawler) => crawler.name));
@@ -101,6 +135,11 @@ export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now() }
       .filter((error) => AI.has(error.crawler))
       .sort((a, b) => b.hits - a.hits)
       .slice(0, 15),
+    purposes: purposeFunnel(
+      recent.filter((row) => !(row.status >= 400)),
+      15
+    ),
+    silent: silentCrawlers(rows, { now }),
     neverCrawledByAi: neverByAi.slice(0, 20),
     neverCrawledByAiCount: neverByAi.length
   };
