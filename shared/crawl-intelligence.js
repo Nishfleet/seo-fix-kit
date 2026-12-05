@@ -3,6 +3,12 @@ import { pathLabel } from "./url.js";
 
 const MAX_CONTENT_PAIR_CHECKS = 250;
 const DUPLICATE_CONTENT_THRESHOLD = 0.82;
+const SEMANTIC_DUPLICATE_THRESHOLD = 0.85;
+const OFF_TOPIC_THRESHOLD = 0.04;
+const OFF_TOPIC_MIN_PAGES = 8;
+const OFF_TOPIC_MIN_TOKENS = 120;
+const NON_TOPICAL_PATH =
+  /(?:privacy|terms|cookie|legal|imprint|impressum|contact|login|sign-?in|sign-?up|register|cart|checkout|account|search|sitemap|404)/i;
 const DEEP_PAGE_THRESHOLD = 3;
 const LOW_INBOUND_THRESHOLD = 1;
 const STOP_WORDS = new Set([
@@ -60,6 +66,7 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
   const duplicateDescriptions = duplicateGroups(pages, "description");
   const duplicateH1s = duplicateGroups(pages, "h1");
   const duplicateContentPairs = contentSimilarityPairs(pages);
+  const { semanticDuplicatePairs, offTopicPages } = semanticChecks(pages, duplicateContentPairs);
   const cannibalizationGroups = keywordCannibalizationGroups(pages);
   const parameterizedLinks = parameterLinks(pages);
   const orphanInventoryCandidates = inventoryOrphanCandidates(crawlInventory, graph);
@@ -95,6 +102,8 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
     duplicateDescriptions,
     duplicateH1s,
     duplicateContentPairs,
+    semanticDuplicatePairs,
+    offTopicPages,
     cannibalizationGroups,
     parameterizedLinks
   };
@@ -111,6 +120,8 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
     duplicateDescriptionGroups: duplicateDescriptions.length,
     duplicateH1Groups: duplicateH1s.length,
     duplicateContentPairs: duplicateContentPairs.length,
+    semanticDuplicatePairs: semanticDuplicatePairs.length,
+    offTopicPages: offTopicPages.length,
     cannibalizationGroups: cannibalizationGroups.length,
     parameterizedLinks: parameterizedLinks.length,
     repairOpportunityCount: repairOpportunities.length
@@ -262,6 +273,86 @@ function contentSimilarityPairs(pages = []) {
   return pairs.sort((a, b) => b.similarityPercent - a.similarityPercent).slice(0, 10);
 }
 
+export function tfidfVectors(tokenLists = []) {
+  const documentFrequency = new Map();
+  for (const tokens of tokenLists)
+    for (const token of new Set(tokens)) documentFrequency.set(token, (documentFrequency.get(token) || 0) + 1);
+  const total = tokenLists.length;
+  return tokenLists.map((tokens) => {
+    const counts = new Map();
+    for (const token of tokens) counts.set(token, (counts.get(token) || 0) + 1);
+    const vector = new Map();
+    let norm = 0;
+    for (const [token, count] of counts) {
+      const weight = (1 + Math.log(count)) * Math.log((1 + total) / (1 + documentFrequency.get(token)));
+      if (weight <= 0) continue;
+      vector.set(token, weight);
+      norm += weight * weight;
+    }
+    norm = Math.sqrt(norm);
+    if (norm > 0) for (const [token, weight] of vector) vector.set(token, weight / norm);
+    return vector;
+  });
+}
+
+export function cosine(left = new Map(), right = new Map()) {
+  const [small, large] = left.size <= right.size ? [left, right] : [right, left];
+  let sum = 0;
+  for (const [token, weight] of small) sum += weight * (large.get(token) || 0);
+  return sum;
+}
+
+function semanticChecks(pages = [], lexicalPairs = []) {
+  const candidates = pages.filter((page) => page.fingerprint.tokens.length >= 40).slice(0, MAX_CONTENT_PAIR_CHECKS);
+  if (candidates.length < 2) return { semanticDuplicatePairs: [], offTopicPages: [] };
+  const vectors = tfidfVectors(candidates.map((page) => page.fingerprint.tokens));
+  const lexical = new Set(lexicalPairs.map((pair) => [pair.left.url, pair.right.url].sort().join(" ")));
+  const semanticDuplicatePairs = [];
+  for (let leftIndex = 0; leftIndex < candidates.length; leftIndex += 1) {
+    for (let rightIndex = leftIndex + 1; rightIndex < candidates.length; rightIndex += 1) {
+      const left = candidates[leftIndex];
+      const right = candidates[rightIndex];
+      if (lexical.has([left.url, right.url].sort().join(" "))) continue;
+      const similarity = cosine(vectors[leftIndex], vectors[rightIndex]);
+      if (similarity < SEMANTIC_DUPLICATE_THRESHOLD) continue;
+      semanticDuplicatePairs.push({
+        similarityPercent: Math.round(similarity * 100),
+        left: pageSummary(left),
+        right: pageSummary(right)
+      });
+    }
+  }
+  const offTopicPages = [];
+  if (candidates.length >= OFF_TOPIC_MIN_PAGES) {
+    const centroid = new Map();
+    for (const vector of vectors)
+      for (const [token, weight] of vector) centroid.set(token, (centroid.get(token) || 0) + weight);
+    candidates.forEach((page, index) => {
+      if (index === 0 || page.fingerprint.tokens.length < OFF_TOPIC_MIN_TOKENS || NON_TOPICAL_PATH.test(page.label))
+        return;
+      const others = new Map();
+      let norm = 0;
+      for (const [token, weight] of centroid) {
+        const rest = weight - (vectors[index].get(token) || 0);
+        if (rest <= 1e-9) continue;
+        others.set(token, rest);
+        norm += rest * rest;
+      }
+      norm = Math.sqrt(norm);
+      if (!norm) return;
+      const similarity = cosine(vectors[index], others) / norm;
+      if (similarity < OFF_TOPIC_THRESHOLD)
+        offTopicPages.push({ ...pageSummary(page), relevancePercent: Math.round(similarity * 100) });
+    });
+  }
+  return {
+    semanticDuplicatePairs: semanticDuplicatePairs
+      .sort((a, b) => b.similarityPercent - a.similarityPercent)
+      .slice(0, 10),
+    offTopicPages: offTopicPages.sort((a, b) => a.relevancePercent - b.relevancePercent).slice(0, 10)
+  };
+}
+
 function keywordCannibalizationGroups(pages = []) {
   const groups = new Map();
   for (const page of pages) {
@@ -372,6 +463,31 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
     });
   }
 
+  if (checks.semanticDuplicatePairs?.length) {
+    const top = checks.semanticDuplicatePairs[0];
+    add({
+      severity: "warning",
+      title: "Pages cover the same topic in different words",
+      proof: `${checks.semanticDuplicatePairs.length} page pair${checks.semanticDuplicatePairs.length === 1 ? "" : "s"} use the same distinctive vocabulary though the wording differs, led by ${top.left.label} and ${top.right.label} at ${top.similarityPercent}% topical overlap.`,
+      fix: "Decide which page should rank for the topic. Merge the other into it with a 301 redirect, or rewrite it so it answers a clearly different question.",
+      workType: "content",
+      estimatedEffort: "1-3 hours",
+      acceptance: "Each crawled page covers a topic no other page covers."
+    });
+  }
+
+  if (checks.offTopicPages?.length) {
+    add({
+      severity: "notice",
+      title: "Pages are off-topic for the rest of the site",
+      proof: `${checks.offTopicPages.length} crawled page${checks.offTopicPages.length === 1 ? "" : "s"} share almost no distinctive vocabulary with the rest of the site, including ${listedLabels(checks.offTopicPages)}.`,
+      fix: "Check whether each page serves your visitors. Link it into a relevant section and tie it to your main topics, move it to a site where it fits, or noindex or remove it if it doesn't belong.",
+      workType: "content",
+      estimatedEffort: "30-90 min",
+      acceptance: "Every indexable page belongs to one of the site's main topics."
+    });
+  }
+
   if (checks.cannibalizationGroups?.length) {
     add({
       severity: "notice",
@@ -403,6 +519,11 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
   }
 
   return items;
+}
+
+function listedLabels(items = []) {
+  const shown = items.slice(0, 4).map((item) => item.label);
+  return items.length > 4 ? `${shown.join(", ")} and ${items.length - 4} more` : shown.join(", ");
 }
 
 function contentFingerprint(text = "") {

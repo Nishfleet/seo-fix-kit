@@ -1,3 +1,5 @@
+import { parseCrawlSettings } from "../../shared/crawl-settings.js";
+import { secretBoxConfigured } from "../lib/secret-box.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import {
   clampPageLimit,
@@ -32,15 +34,9 @@ import {
 import { json, jsonNoStore } from "../lib/http.js";
 import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForRow } from "../lib/report-data.js";
 import { sha256Hex } from "../lib/security.js";
+import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
-import {
-  claimHostFromInput,
-  isSafeReportId,
-  isSafeUuid,
-  isoSecondsFromNow,
-  parseJson,
-  randomHex
-} from "../lib/text.js";
+import { isSafeReportId, isSafeUuid, isoSecondsFromNow, parseJson, randomHex } from "../lib/text.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -104,6 +100,11 @@ const ApiAdDraftBody = body({
 });
 
 const ApiProjectBody = body({ host: text(500) }, { url: "host" });
+
+const ApiProjectsBulkBody = body({
+  hosts: z.array(z.unknown()).max(500).optional(),
+  text: z.string().max(20_000).optional()
+});
 
 const ApiAuditBody = body(
   {
@@ -174,6 +175,7 @@ async function getDeveloperApiSummary(request, env) {
       startLargeCrawl: "POST /v1/large-crawls",
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
+      addProjects: "POST /v1/projects/bulk",
       webhookEvents:
         "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped"
     },
@@ -361,49 +363,39 @@ async function apiCreateProject(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   const parsed = await parseJsonBody(request, ApiProjectBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const host = claimHostFromInput(parsed.data.host);
-  if (!host) return jsonNoStore({ error: "Enter the domain you want to verify, like example.com." }, 400);
+  const claim = await claimSiteForOwner(env, access.ownerEmail, parsed.data.host);
+  if ("error" in claim) return jsonNoStore({ error: claim.error }, 400);
+  return jsonNoStore({ ok: true, project: apiProjectResponse(claim.row) }, claim.created ? 201 : 200);
+}
 
-  const existing = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM site_claims WHERE owner_email = ? AND host = ? AND revoked_at IS NULL LIMIT 1`
-  )
-    .bind(access.ownerEmail, host)
-    .first();
-  if (existing?.id) return jsonNoStore({ ok: true, project: apiProjectResponse(existing) });
-
-  const now = new Date().toISOString();
-  const row = {
-    id: crypto.randomUUID(),
-    owner_email: access.ownerEmail,
-    host,
-    verification_token: `sfk-${randomHex(32)}`,
-    status: "pending",
-    verification_method: "",
-    created_at: now,
-    updated_at: now,
-    verified_at: "",
-    last_checked_at: "",
-    revoked_at: ""
-  };
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO site_claims (id, owner_email, host, verification_token, status, verification_method, created_at,
-      updated_at, verified_at, last_checked_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      row.id,
-      row.owner_email,
-      row.host,
-      row.verification_token,
-      row.status,
-      null,
-      row.created_at,
-      row.updated_at,
-      null,
-      null,
-      null
-    )
-    .run();
-  return jsonNoStore({ ok: true, project: apiProjectResponse(row) }, 201);
+async function apiCreateProjectsBulk(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const parsed = await parseJsonBody(request, ApiProjectsBulkBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const entries = parseSiteList(parsed.data.text, parsed.data.hosts);
+  if (!entries.length) return jsonNoStore({ error: "Send at least one domain in hosts." }, 400);
+  if (entries.length > BULK_SITE_MAX_ROWS)
+    return jsonNoStore({ error: `Send up to ${BULK_SITE_MAX_ROWS} domains at a time.` }, 400);
+  const outcome = await bulkClaimSites(env, access.ownerEmail, entries);
+  return jsonNoStore({
+    ok: true,
+    results: outcome.results.map(({ input, host, status, reason, row }) => ({
+      input,
+      host,
+      status,
+      reason,
+      project: row ? apiProjectResponse(row) : null
+    })),
+    summary: {
+      added: outcome.summary.added,
+      existing: outcome.summary.existing,
+      duplicate: outcome.summary.duplicate,
+      invalid: outcome.summary.invalid,
+      over_limit: outcome.summary.overLimit
+    },
+    limit: outcome.limit
+  });
 }
 
 async function apiCreateAudit(request, env, ctx) {
@@ -442,6 +434,11 @@ async function apiCreateAudit(request, env, ctx) {
   const extractionInput = parseExtractionRules(body.extraction_rules ?? body.extractionRules ?? []);
   if (!extractionInput.ok) return jsonNoStore({ error: extractionInput.error }, 400);
   const extractionRules = extractionInput.rules;
+  const crawlInput = parseCrawlSettings(body.crawl_settings ?? body.crawlSettings ?? null, targetUrl);
+  if (!crawlInput.ok) return jsonNoStore({ error: crawlInput.error }, 400);
+  if (crawlInput.auth && !secretBoxConfigured(env))
+    return jsonNoStore({ error: "Password-protected sites aren't available yet." }, 400);
+  const crawlSettings = crawlInput.settings;
   const renderedCrawlTarget = normalizeRenderedCrawlTarget(
     body.rendered_crawl_target || body.renderedCrawlTarget || body.crawlScaleTarget || 0
   );
@@ -457,7 +454,8 @@ async function apiCreateAudit(request, env, ctx) {
     keywordRows,
     renderedCrawlTarget,
     maxPages,
-    extractionRules
+    extractionRules,
+    crawlSettings
   );
   if (existingJob) {
     return jsonNoStore(
@@ -491,7 +489,9 @@ async function apiCreateAudit(request, env, ctx) {
     localSeo,
     keywordRows,
     renderedCrawlTarget,
-    extractionRules
+    extractionRules,
+    crawlSettings,
+    crawlAuth: crawlInput.auth
   });
   await enqueueAuditJob(env, ctx, job.id, new URL(request.url).origin);
   return jsonNoStore(
@@ -1075,6 +1075,7 @@ export {
   apiPageCheck,
   apiCreateAudit,
   apiCreateProject,
+  apiCreateProjectsBulk,
   apiCreateRepairAction,
   apiDeleteAudit,
   apiGetAudit,

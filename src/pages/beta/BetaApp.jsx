@@ -1,3 +1,4 @@
+import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
@@ -36,8 +37,12 @@ import { AdminDashboard } from "../admin/AdminDashboard.jsx";
 import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerDashboard.jsx";
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
-import { ReportView } from "../report/ReportView.jsx";
+const loadReportView = () => import("../report/ReportView.jsx");
+const ReportView = lazy(() => loadReportView().then((module) => ({ default: module.ReportView })));
 
+const CrawlSettingsFields = lazy(() =>
+  import("./CrawlSettingsFields.jsx").then((module) => ({ default: module.CrawlSettingsFields }))
+);
 const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
@@ -162,6 +167,7 @@ export function BetaApp() {
   const [backlinkRows, setBacklinkRows] = useState("");
   const [keywordRows, setKeywordRows] = useState("");
   const [extractionRules, setExtractionRules] = useState("");
+  const [crawlForm, setCrawlForm] = useState(EMPTY_CRAWL_FORM);
   const [localBusinessName, setLocalBusinessName] = useState("");
   const [localPhone, setLocalPhone] = useState("");
   const [localAddress, setLocalAddress] = useState("");
@@ -191,6 +197,7 @@ export function BetaApp() {
   const reportQuery = useQuery({
     queryKey: queryKeys.report(reportId),
     queryFn: async () => {
+      loadReportView().catch(() => {});
       try {
         return await fetchReport(reportId);
       } catch (error) {
@@ -374,6 +381,37 @@ export function BetaApp() {
     }
   }
 
+  async function createAllSchedules(urls) {
+    const room = Math.max(0, Number(accountData?.monitoring?.limit || 5) - (accountData?.schedules?.length || 0));
+    const batch = urls.slice(0, room);
+    if (!batch.length) {
+      setScheduleStatus("error");
+      setScheduleMessage("You’ve used all your weekly checks. Pause one to add another.");
+      return;
+    }
+    setScheduleStatus("loading");
+    setScheduleMessage(`Turning on weekly checks for ${batch.length} sites…`);
+    let failed = 0;
+    for (const url of batch) {
+      await postAuditSchedule(url).catch(() => {
+        failed += 1;
+      });
+    }
+    const skipped = urls.length - batch.length;
+    const done = batch.length - failed;
+    setScheduleStatus(failed || skipped ? "error" : "success");
+    setScheduleMessage(
+      [
+        `Weekly checks are on for ${done} ${done === 1 ? "site" : "sites"}.`,
+        failed ? `${failed} didn’t turn on. Try those again.` : "",
+        skipped ? `${skipped} skipped because you’ve used all your weekly checks.` : ""
+      ]
+        .filter(Boolean)
+        .join(" ")
+    );
+    await refreshAccount();
+  }
+
   async function deleteSchedule(scheduleId) {
     setScheduleStatus("loading");
     setScheduleMessage("Pausing weekly checks…");
@@ -468,6 +506,7 @@ export function BetaApp() {
         backlinkRows.trim() ||
         keywordRows.trim() ||
         extractionRules.trim() ||
+        crawlFormChanged(crawlForm) ||
         Object.values(localSeo).some((value) => value.trim())
         ? "Loading your pages in a browser and checking the extra data you added…"
         : "Loading your pages in a browser and following links on your site…"
@@ -487,7 +526,8 @@ export function BetaApp() {
           backlinkRows,
           keywordRows,
           extractionRules,
-          localSeo
+          localSeo,
+          ...(crawlFormChanged(crawlForm) ? { crawlSettings: crawlSettingsPayload(crawlForm) } : {})
         },
         requireOkFlag: false,
         fallbackError: "The audit didn’t finish. Try again."
@@ -524,7 +564,8 @@ export function BetaApp() {
         body: {
           url: source.url,
           maxPages: Number(source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
-          extractionRules: source.customExtraction?.rules || []
+          extractionRules: source.customExtraction?.rules || [],
+          ...(source.crawlSettings ? { crawlSettings: { ...source.crawlSettings, reuseAuth: true } } : {})
         },
         requireOkFlag: false,
         fallbackError: "The check didn’t start. Try again."
@@ -646,12 +687,14 @@ export function BetaApp() {
             </Suspense>
           )}
           {report && !report.teaser && (
-            <ReportView
-              onRerun={() => rerunReport(report)}
-              report={report}
-              rerunMessage={rerunMessage}
-              rerunStatus={rerunStatus}
-            />
+            <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
+              <ReportView
+                onRerun={() => rerunReport(report)}
+                report={report}
+                rerunMessage={rerunMessage}
+                rerunStatus={rerunStatus}
+              />
+            </Suspense>
           )}
         </section>
       </div>
@@ -670,6 +713,7 @@ export function BetaApp() {
         accountData={accountData}
         message={accountMessage}
         onRetry={retryAccount}
+        onScheduleAll={createAllSchedules}
         onScheduleCreate={createSchedule}
         onScheduleDelete={deleteSchedule}
         onSiteClaim={claimSite}
@@ -792,6 +836,9 @@ export function BetaApp() {
             Pull anything from every page: a CSS selector for the text, add @attribute for an attribute, or a /regex/ on
             the page HTML. Up to 10 rules. Results show in the report and download as extraction.csv.
           </p>
+          <Suspense fallback={null}>
+            <CrawlSettingsFields onChange={setCrawlForm} value={crawlForm} />
+          </Suspense>
           <label htmlFor="backlink-rows">Backlinks (CSV rows)</label>
           <textarea
             id="backlink-rows"

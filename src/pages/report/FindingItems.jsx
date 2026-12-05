@@ -9,7 +9,7 @@ const IgnoreIssueControl = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
 );
 
-const FindingDetails = ({ finding, plan, compact, report }) => (
+const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   <>
     {!compact && <p>{finding.why}</p>}
     <dl>
@@ -52,6 +52,13 @@ const FindingDetails = ({ finding, plan, compact, report }) => (
           value={findingFixPrompt(finding, report, plan)}
         />
         <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
+        {affected.length > 1 && (
+          <CopyButton
+            className="app-button-secondary"
+            label={`Copy all ${affected.length} affected URLs`}
+            value={affected.join("\n")}
+          />
+        )}
         {!report.teaser && (
           <Suspense fallback={null}>
             <IgnoreIssueControl finding={finding} reportId={report.id} />
@@ -66,12 +73,21 @@ const FindingDetails = ({ finding, plan, compact, report }) => (
  *   finding: any,
  *   plan?: any,
  *   report?: any,
+ *   affected?: string[],
  *   compact?: boolean,
  *   collapsible?: boolean,
  *   defaultOpen?: boolean
  * }} props
  */
-export function FindingItem({ finding, plan, report, compact = false, collapsible = false, defaultOpen = false }) {
+export function FindingItem({
+  finding,
+  plan,
+  report,
+  affected = [],
+  compact = false,
+  collapsible = false,
+  defaultOpen = false
+}) {
   if (collapsible) {
     return (
       <details
@@ -87,7 +103,7 @@ export function FindingItem({ finding, plan, report, compact = false, collapsibl
           {finding.snippet && <small className="finding-row-tag">Snippet ready</small>}
         </summary>
         <div className="finding-row-body">
-          <FindingDetails finding={finding} plan={plan} compact={compact} report={report} />
+          <FindingDetails affected={affected} finding={finding} plan={plan} compact={compact} report={report} />
         </div>
       </details>
     );
@@ -98,7 +114,7 @@ export function FindingItem({ finding, plan, report, compact = false, collapsibl
         <span>{finding.severity}</span>
         <h3>{finding.title}</h3>
       </div>
-      <FindingDetails finding={finding} plan={plan} compact={compact} report={report} />
+      <FindingDetails affected={affected} finding={finding} plan={plan} compact={compact} report={report} />
     </article>
   );
 }

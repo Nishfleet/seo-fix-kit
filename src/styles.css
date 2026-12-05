@@ -5085,22 +5085,6 @@ a {
   white-space: nowrap;
 }
 
-.traffic-alert-note {
-  border-left: 3px solid var(--error);
-  margin-top: 16px;
-  padding: 4px 0 4px 12px;
-}
-
-.traffic-alert-note p,
-.traffic-alert-note ul {
-  margin: 0;
-}
-
-.traffic-alert-note ul {
-  margin-top: 6px;
-  padding-left: 18px;
-}
-
 .search-performance-scroll {
   margin-top: 16px;
   overflow-x: auto;
@@ -5728,6 +5712,35 @@ a {
   gap: 1rem;
 }
 
+.issue-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.issue-toolbar label:first-child {
+  flex: 1 1 220px;
+}
+
+.issue-toolbar input,
+.issue-toolbar select {
+  background: rgba(251, 248, 239, 0.035);
+  border: 1px solid rgba(251, 248, 239, 0.14);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 0 12px;
+  width: 100%;
+}
+
+.issue-toolbar select {
+  width: auto;
+}
+
 .search-months {
   display: grid;
   gap: 4px;
@@ -5754,6 +5767,32 @@ a {
 .search-months small {
   color: var(--ink-muted);
   text-align: right;
+}
+
+.crawl-settings {
+  border: 1px solid rgba(251, 248, 239, 0.12);
+  border-radius: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 12px 14px;
+}
+
+.crawl-settings legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.crawl-auth-row {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.checkbox-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
 }
 
 /* Design system layer. One field, panel, heading and button look across the signed-in app and report, from
@@ -5930,4 +5969,49 @@ a {
   .severity-filter button {
     white-space: nowrap;
   }
+}
+
+.bulk-sites {
+  margin-top: 16px;
+}
+
+.bulk-sites summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.bulk-sites-form {
+  margin-top: 12px;
+}
+
+.bulk-sites-form textarea {
+  font-family: var(--font-mono, monospace);
+  width: 100%;
+}
+
+.bulk-sites-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.bulk-sites-results {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.bulk-sites-results li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bulk-sites-results small {
+  color: var(--ink-muted);
 }
