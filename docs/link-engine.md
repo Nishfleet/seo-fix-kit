@@ -59,3 +59,42 @@ robots.txt obeyed, private addresses refused.
   nofollow.
 - **Disavow**: spammy-looking links are a notice that says Google ignores them; disavow is advised only with a
   manual action for unnatural links in Search Console, or links the owner knows were bought.
+
+## Sending outreach from your own mailbox
+
+Paid accounts connect Gmail or Outlook once (OAuth, the refresh token sealed
+with `GOOGLE_TOKEN_KEY`, table `mail_connections`, migration 0147). Then
+"Write email" on any link opportunity opens a composer
+(`OutreachComposer.jsx`): the contact emails found on the prospect's site
+(the existing contacts lookup), a template (three built in, picked from why
+the site is on the list, plus saved ones in `outreach_templates`) or an AI
+draft, and up to two follow-ups 3 to 14 days apart.
+
+- Sending (`worker/lib/outreach-mail.js`): Gmail `users.messages.send` with a
+  plain-text MIME message; Outlook Graph `POST /me/messages` then `/send`.
+  Header values are stripped of line breaks, so nothing can add a Bcc.
+  At most 40 outreach emails per account per 24 hours, and one first email
+  per prospect.
+- Every 15 minutes (`runOutreachMail` in the scheduled tasks) it checks each
+  open thread for a message from anyone else. A reply marks the prospect
+  Replied and cancels its follow-ups. Due follow-ups then go out in the same
+  thread, only while the prospect is still Contacted, so pressing Replied,
+  Won or Not a fit also stops them.
+- Routes: `GET/DELETE /api/outreach/mailbox`, `POST /api/outreach/mailbox/connect`,
+  `GET /api/outreach/mailbox/callback`, `POST /api/outreach/templates`,
+  `DELETE /api/outreach/templates/:id`, `POST /api/reports/:id/outreach/send`,
+  `GET /api/reports/:id/outreach/messages`.
+
+Owner setup (off until done):
+
+1. Google Cloud: add `https://seofixkit.com/api/outreach/mailbox/callback` as
+   a redirect URI on the existing OAuth client, and add the `gmail.send`
+   scope to the consent screen (a sensitive scope: Google reviews it, no
+   security audit). Reply detection in Gmail needs `gmail.metadata`, a
+   restricted scope that requires Google's yearly CASA security assessment;
+   set `MAIL_GMAIL_READ=true` only once that passes. Until then Gmail users
+   press Replied themselves, and the composer says so.
+2. Microsoft Entra: on the app used for Microsoft Advertising (or a new one
+   in `MAIL_MICROSOFT_CLIENT_ID` and `MAIL_MICROSOFT_CLIENT_SECRET`), add the
+   same redirect URI and the delegated Graph permissions `Mail.Send`,
+   `Mail.ReadWrite` and `User.Read`. No admin consent is needed.
