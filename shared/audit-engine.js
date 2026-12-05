@@ -1,3 +1,4 @@
+import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
@@ -546,6 +547,9 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
+      ...scrollPaginationFindings({ pages }),
+      ...shopifyThinPageFindings({ pages }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
