@@ -18,6 +18,7 @@ import {
   auditJobDetail,
   auditScheduleDetail,
   expiryDetail,
+  keyPageDetail,
   uptimeDetail
 } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -620,6 +621,9 @@ export function SitesPage({
                         : "Add one of these to your site, then click Verify. Most people use the homepage tag."}
                     </p>
                     {verified && monitor && <p className="site-row-uptime">{uptimeDetail(monitor, uptimeIncluded)}</p>}
+                    {verified && monitor && (
+                      <p className="site-row-uptime">{keyPageDetail(monitor, accountData?.keyPageWatch)}</p>
+                    )}
                     {verified && monitor && agencyExtras && (
                       <Suspense fallback={null}>
                         <ClientReportRecipients schedule={monitor} />
@@ -717,6 +721,7 @@ export function SitesPage({
                       : `Checks ${schedule.targetUrl} every week. Add and verify the site above to check every page.`}
                   </p>
                   <p className="site-row-uptime">{uptimeDetail(schedule, uptimeIncluded)}</p>
+                  <p className="site-row-uptime">{keyPageDetail(schedule, accountData?.keyPageWatch)}</p>
                   {agencyExtras && (
                     <Suspense fallback={null}>
                       <ClientReportRecipients schedule={schedule} />

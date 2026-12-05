@@ -12,6 +12,7 @@ import {
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
 import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
+import { runKeyPageWatch } from "./key-page-watch.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runExpiryChecks } from "./expiry.js";
 import { runAiVisibility } from "./ai-visibility.js";
@@ -41,6 +42,7 @@ function scheduledTasks(env) {
     ["runDueAuditSchedules", runDueAuditSchedules],
     ["rerunFixPackAudits", rerunFixPackAudits],
     ["runUptimeChecks", runUptimeChecks],
+    ["runKeyPageWatch", (scheduledEnv) => runKeyPageWatch(scheduledEnv)],
     ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
     ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)],
     ["pollUpstreamStatus", (scheduledEnv) => pollUpstreamStatus(scheduledEnv)]

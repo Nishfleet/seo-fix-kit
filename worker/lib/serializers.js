@@ -1,3 +1,4 @@
+import { keyPageWatchSummary } from "../../shared/key-page-watch.js";
 import { scheduleClientResponse } from "./client-reports.js";
 import { crawlDepthSummary } from "../../shared/crawl-depth.js";
 import { fixRequestStatusLabel, repairDeliveryReadiness } from "../../shared/fulfillment.js";
@@ -63,6 +64,7 @@ function auditScheduleResponse(row = {}) {
       downSince: row.uptime_down_since || "",
       lastError: row.uptime_status === "down" ? row.uptime_last_error || "" : ""
     },
+    keyPages: keyPageWatchSummary(row),
     expiry: {
       domainExpiresAt: row.domain_expires_at || "",
       certExpiresAt: row.cert_expires_at || "",
