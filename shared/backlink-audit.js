@@ -242,6 +242,19 @@ async function inspectBacklinkRow(row, context) {
   const riskySignals = riskySourceSignals(row.sourceUrl);
   const live = source.ok && matchingLinks.length > 0;
   const lost = !live;
+  const lostReason = !lost
+    ? ""
+    : source.status === 404 || source.status === 410
+      ? "page-gone"
+      : !source.ok
+        ? "unreachable"
+        : source.finalUrl && samePagePath(source.finalUrl) !== samePagePath(row.sourceUrl)
+          ? "redirected"
+          : /<meta\b[^>]*name\s*=\s*["']?(?:robots|googlebot)["']?[^>]*content\s*=\s*["'][^"']*\b(?:noindex|none)\b/i.test(
+                source.html
+              )
+            ? "noindex"
+            : "link-removed";
   const rel = matchingLinks
     .map((link) => link.rel)
     .join(" ")
@@ -260,6 +273,7 @@ async function inspectBacklinkRow(row, context) {
     targetEvidence: targetStatus.evidence,
     live,
     lost,
+    lostReason,
     foundTargetUrl: matchingLinks[0]?.href || "",
     discoveredAnchorText: anchorText,
     rel,
@@ -274,7 +288,7 @@ async function fetchSource(url, fetcher, privateAddressResolver) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const { response } = await fetchPublicUrl(
+    const { response, finalUrl } = await fetchPublicUrl(
       fetcher,
       url,
       {
@@ -288,7 +302,7 @@ async function fetchSource(url, fetcher, privateAddressResolver) {
       contentType.includes("text/html") || contentType.includes("application/xhtml")
         ? (await response.text()).slice(0, MAX_SOURCE_HTML_BYTES)
         : "";
-    return { ok: response.ok, status: response.status, contentType, html: body };
+    return { ok: response.ok, status: response.status, contentType, html: body, finalUrl };
   } catch (error) {
     return { ok: false, status: 0, contentType: "", html: "", error: error?.message || "Could not fetch source page." };
   } finally {
@@ -409,11 +423,16 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = []) {
   const items = [];
   const lost = rows.filter((row) => row.lost);
   if (lost.length) {
+    const reasons = Object.entries(
+      lost.reduce((map, row) => ({ ...map, [row.lostReason]: (map[row.lostReason] || 0) + 1 }), {})
+    )
+      .map(([reason, count]) => `${count} ${LOST_REASON_TEXT[reason] || reason}`)
+      .join(", ");
     items.push({
       severity: lost.length >= 3 ? "warning" : "notice",
       title: "Lost backlinks need reclaim review",
-      proof: `${lost.length} imported backlink${lost.length === 1 ? "" : "s"} no longer linked to the target page. Example: ${lost[0].sourceUrl}`,
-      fix: "Check whether the linking page changed or your page moved. Bring back missing pages, or ask the other site to update the link.",
+      proof: `${lost.length} imported backlink${lost.length === 1 ? "" : "s"} no longer linked to the target page: ${reasons}. Example: ${lost[0].sourceUrl}`,
+      fix: "Linking page deleted: offer your page as the replacement. Redirected: ask for the link on the new page. Link taken out: ask the site to put it back. Noindexed: get a link from an indexed page instead.",
       acceptance: "Rerun the audit. The linking pages point to the right URL again.",
       estimatedEffort: "30-90 min",
       workType: "outreach"
@@ -436,12 +455,13 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = []) {
   const risky = rows.filter((row) => row.riskySignals?.length);
   if (risky.length) {
     items.push({
-      severity: "warning",
-      title: "Toxic backlink risk needs review",
-      proof: `${risky.length} source URL${risky.length === 1 ? "" : "s"} matched risky source patterns. Example: ${risky[0].sourceUrl} (${risky[0].riskySignals.join(", ")})`,
-      fix: "Look at these links in Google Search Console or your backlink tool. Get spammy links removed where you can. Use disavow only for clear, large-scale spam.",
-      acceptance: "Each risky backlink is marked reviewed, removed, or listed as a disavow candidate.",
-      estimatedEffort: "45-120 min",
+      severity: "notice",
+      title: "Spammy-looking backlinks: usually nothing to do",
+      proof: `${risky.length} source URL${risky.length === 1 ? "" : "s"} look low quality. Example: ${risky[0].sourceUrl} (${risky[0].riskySignals.join(", ")})`,
+      fix: "Google says it ignores most spammy links on its own, and no tool's toxic score is used by Google. Don't disavow unless Search Console's Manual actions report shows an action for unnatural links to your site, or you know you bought links. Then remove what you can and disavow only those domains.",
+      acceptance:
+        "Search Console's Manual actions report shows no issues, or the links it names are removed or disavowed.",
+      estimatedEffort: "10 min",
       workType: "review"
     });
   }
@@ -460,7 +480,7 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = []) {
 
   return items.map((item, index) => ({
     priority: index + 1,
-    confidence: item.title.includes("Toxic") || item.title.includes("Anchor") ? "needs-review" : "verified",
+    confidence: item.title.includes("Spammy") || item.title.includes("Anchor") ? "needs-review" : "verified",
     source: null,
     snippet: null,
     pageUrl: null,
@@ -491,5 +511,22 @@ function pageStatusMap(pages = []) {
   }
   return map;
 }
+
+const LOST_REASON_TEXT = {
+  "page-gone": "linking page deleted",
+  unreachable: "linking page not loading",
+  redirected: "linking page redirects elsewhere",
+  noindex: "linking page noindexed",
+  "link-removed": "link taken out"
+};
+
+const samePagePath = (value = "") => {
+  try {
+    const url = new URL(value);
+    return `${url.hostname.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}`;
+  } catch {
+    return "";
+  }
+};
 
 const stripTags = (value = "") => String(value).replace(/<[^>]*>/g, " ");

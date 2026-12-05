@@ -4,6 +4,14 @@ import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { linkOpportunitiesFor, saveOutreach } from "../lib/link-opportunities.js";
+import {
+  LinkOutreachError,
+  checkPromisedLinks,
+  contactsFor,
+  draftOutreachEmail,
+  journalistRequestsFor,
+  unlinkedMentionsFor
+} from "../lib/link-outreach.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
@@ -66,4 +74,55 @@ export async function apiSaveOutreach(request, env) {
     return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
   }
   return writeOutreach(request, env, access.ownerEmail, resolved.report);
+}
+
+const outreachError = (error) =>
+  error instanceof LinkOutreachError
+    ? jsonNoStore({ error: error.message, code: error.code }, error.status)
+    : jsonNoStore({ error: "That didn't work. Try again." }, 502);
+
+export async function reportLinkOutreach(request, env) {
+  const loaded = await ownedReport(request, env);
+  if (loaded.response) return loaded.response;
+  const url = new URL(request.url);
+  const action = url.pathname.split("/").pop();
+  const site = registrableDomain(loaded.report.url || "");
+  try {
+    if (request.method === "GET" && action === "mentions") {
+      return jsonNoStore({
+        ok: true,
+        mentions: await unlinkedMentionsFor(env, loaded.report, { brand: url.searchParams.get("brand") || "" })
+      });
+    }
+    if (request.method === "GET" && action === "journalist-requests") {
+      return jsonNoStore({ ok: true, requests: await journalistRequestsFor(env, loaded.report) });
+    }
+    if (request.method === "GET" && action === "contacts") {
+      return jsonNoStore({ ok: true, contacts: await contactsFor(env, url.searchParams.get("domain") || "") });
+    }
+    if (request.method === "POST" && action === "check-links") {
+      return jsonNoStore({ ok: true, checks: await checkPromisedLinks(env, loaded.ownerEmail, site) });
+    }
+    if (request.method === "POST" && action === "draft") {
+      const body = await request.json().catch(() => ({}));
+      const domain = registrableDomain(body?.domain || "");
+      if (!domain) return jsonNoStore({ error: "Pass the prospect's domain." }, 400);
+      const links = await linkOpportunitiesFor(env, loaded.ownerEmail, loaded.report);
+      const opportunity = [...(links.opportunities || []), ...(links.outreach || [])].find(
+        (row) => row.domain === domain
+      ) || { domain, reasons: [] };
+      const access = await betaAccessStatus(request, env);
+      const draft = await draftOutreachEmail(env, {
+        ownerEmail: loaded.ownerEmail,
+        accessMode: access.accessMode,
+        report: loaded.report,
+        opportunity,
+        contactName: typeof body?.contactName === "string" ? body.contactName : ""
+      });
+      return jsonNoStore({ ok: true, draft });
+    }
+  } catch (error) {
+    return outreachError(error);
+  }
+  return jsonNoStore({ error: "Not found." }, 404);
 }

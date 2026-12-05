@@ -3,6 +3,13 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { fetchLinkOpportunities, saveOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import {
+  CheckPromisedLinks,
+  LinkUrlField,
+  MentionsAndRequests,
+  PromisedLinkStatus,
+  ProspectActions
+} from "./LinkOutreachTools.jsx";
 
 const STEPS = [
   ["contacted", "Contacted"],
@@ -52,10 +59,15 @@ export function LinkOpportunitiesPanel({ reportId }) {
     };
   }, [reportId]);
 
-  async function onSave(domain, status) {
+  async function reload() {
+    const payload = await fetchLinkOpportunities(reportId).catch(() => null);
+    if (payload) setState((current) => ({ ...current, links: payload.links }));
+  }
+
+  async function onSave(domain, status, linkUrl = "") {
     setState((current) => ({ ...current, busy: domain, error: "" }));
     try {
-      await saveOutreach(reportId, { domain, status });
+      await saveOutreach(reportId, { domain, status, ...(linkUrl ? { linkUrl } : {}) });
       const payload = await fetchLinkOpportunities(reportId);
       setState({ status: "ready", links: payload.links, error: "", busy: "" });
     } catch (error) {
@@ -115,6 +127,7 @@ export function LinkOpportunitiesPanel({ reportId }) {
                     : "Pitch the page of yours that covers the same topic."}
               </p>
               <OutreachButtons domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />
+              <ProspectActions reportId={reportId} domain={row.domain} />
             </article>
           ))}
         </div>
@@ -131,7 +144,9 @@ export function LinkOpportunitiesPanel({ reportId }) {
                   </span>
                   <strong>{row.domain}</strong>
                   <small>{row.note || `${row.reasons.join(". ")}.`}</small>
+                  <PromisedLinkStatus row={row} />
                 </div>
+                {!row.linkUrl && <LinkUrlField domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />}
                 <OutreachButtons
                   domain={row.domain}
                   current={row.status}
@@ -143,6 +158,8 @@ export function LinkOpportunitiesPanel({ reportId }) {
           </div>
         </>
       )}
+      {links.outreach.some((row) => row.linkUrl) && <CheckPromisedLinks reportId={reportId} onDone={reload} />}
+      <MentionsAndRequests reportId={reportId} />
       {done.length > 0 && (
         <p className="quiet-note">
           Closed:{" "}

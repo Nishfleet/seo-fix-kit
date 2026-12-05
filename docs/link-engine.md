@@ -36,3 +36,26 @@ keyword's position over the last 180 days (first versus latest; not in the top
 
 Nothing here makes new paid calls: it reuses data the plan's existing caps
 already paid for.
+
+## Outreach tools (link depth)
+
+All in the report's "Who to ask for a link next" panel, paid plans only, under `/api/reports/:id/link-outreach/*`
+(`worker/lib/link-outreach.js`, rules in `shared/link-outreach.js`). Third-party pages are fetched as SEOFixKitBot,
+robots.txt obeyed, private addresses refused.
+
+- **Unlinked mentions** (`GET mentions`): stories naming the brand in the last three months from the GDELT news
+  index and Hacker News (both free, no key), fetched and checked for a link to the site. Cached a day per site.
+- **Journalist requests** (`GET journalist-requests`): #journorequest and #PRrequest posts on mastodon.social and
+  journa.host, matched to the site's keywords and headings. X and Bluesky search need paid or signed-in APIs, so
+  they are not read. Cached an hour, shared by all customers.
+- **Contact finder** (`GET contacts?domain=`): public emails, contact and write-for-us pages and social profiles
+  from the prospect's home page and up to three contact pages. Cached 30 days.
+- **Did the promised link go live** (`POST check-links`): each prospect with a "page where they'll add your link"
+  is fetched; the result (live, nofollow, noindexed page, not there yet, page gone) is saved on the outreach row
+  (migration 0141) and a live link moves "Replied" to "Won".
+- **Outreach drafts** (`POST draft`): a short email per prospect from Claude, $0.03 from the plan allowance.
+- **Why a link was lost**: the live link checker (`server/crawl-links.js`) and the imported-backlink audit now
+  say whether the linking page was deleted, redirects elsewhere, was noindexed, dropped the link, or made it
+  nofollow.
+- **Disavow**: spammy-looking links are a notice that says Google ignores them; disavow is advised only with a
+  manual action for unnatural links in Search Console, or links the owner knows were bought.
