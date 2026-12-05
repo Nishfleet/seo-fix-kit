@@ -168,6 +168,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM search_history WHERE owner_email = ?`, e),
     run(`DELETE FROM traffic_alerts WHERE owner_email = ?`, e),
     run(`DELETE FROM site_notes WHERE owner_email = ?`, e),
+    run(`DELETE FROM site_segments WHERE owner_email = ?`, e),
     run(`DELETE FROM fix_applications WHERE owner_email = ?`, e),
     run(`DELETE FROM fix_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM report_branding WHERE owner_email = ?`, e),

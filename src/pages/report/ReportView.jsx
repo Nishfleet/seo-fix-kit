@@ -62,6 +62,7 @@ const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
 const QualityAuditPanel = lazy(() => import("./QualityAuditPanel.jsx"));
+const SegmentsPanel = lazy(() => import("./SegmentsPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
 const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
@@ -609,6 +610,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               )}
               {renderedCrawlScale?.status === "ready" && <RenderedCrawlScalePanel plan={renderedCrawlScale} />}
               {crawlIntelligence?.status === "ready" && <CrawlIntelligencePanel audit={crawlIntelligence} />}
+              {report.url && pageSummaries.length > 1 && (
+                <Suspense fallback={null}>
+                  <SegmentsPanel pages={pageSummaries} report={report} />
+                </Suspense>
+              )}
               {report.performance && <PerformancePanel performance={report.performance} />}
               {["ready", "empty"].includes(resourceWaterfall?.status) && (
                 <ResourceWaterfallPanel waterfall={resourceWaterfall} />
