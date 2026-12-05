@@ -16,6 +16,7 @@ import {
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
+import { siteLocations } from "../../shared/multi-location.js";
 import { searchQualityPages } from "../../shared/quality-audit.js";
 import {
   buildSearchPulse,
@@ -485,6 +486,8 @@ async function businessLocations(accessToken) {
 const listingPathOk = (listing) =>
   /^accounts\/\d+$/.test(listing?.account || "") && /^locations\/\d+$/.test(listing?.name || "");
 
+const MAX_LOCATION_REVIEWS = 25;
+
 async function businessReviews(accessToken, listing, withText = false) {
   if (!listingPathOk(listing)) return null;
   const payload = await googleApi(
@@ -636,6 +639,16 @@ export async function googleListingsForAudit(env, job) {
         listingPathOk(listing) ? listingExtras(accessToken, listing).catch(() => null) : null
       ]);
       Object.assign(listing, { reviews }, extras || {});
+    }
+    const others = siteLocations(business?.locations || [], safeHostname(job.target_url))
+      .filter((location) => location !== listing)
+      .slice(0, MAX_LOCATION_REVIEWS);
+    if (listing && others.length) {
+      await Promise.all(
+        others.map(async (location) => {
+          location.reviews = await businessReviews(accessToken, location).catch(() => null);
+        })
+      );
     }
     return { business, merchant };
   } catch {

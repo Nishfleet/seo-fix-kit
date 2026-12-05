@@ -483,6 +483,13 @@
     "issue": ""
   },
   {
+    "title": "Your store locator hides your stores from search engines",
+    "severity": "warning",
+    "area": "content",
+    "source": "multi-location.js",
+    "issue": ""
+  },
+  {
     "title": "Apple touch icon missing",
     "severity": "notice",
     "area": "content",
@@ -1356,6 +1363,13 @@
     "area": "links",
     "source": "audit-engine.js",
     "issue": "internal-links"
+  },
+  {
+    "title": "All … of your Google listings link to your homepage",
+    "severity": "warning",
+    "area": "links",
+    "source": "multi-location.js",
+    "issue": ""
   },
   {
     "title": "Broken external links",
