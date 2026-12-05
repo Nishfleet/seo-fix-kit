@@ -1,0 +1,233 @@
+export const SDK_INFO =
+  "SEO Fix Kit API client 0.9.0. Generated from https://seofixkit.com/openapi.json by server/generate-sdk.js; do not edit by hand.";
+
+export class SeoFixKitError extends Error {
+  constructor(status, body) {
+    super(body?.error || body?.message || `SEO Fix Kit API request failed with status ${status}`);
+    this.name = "SeoFixKitError";
+    this.status = status;
+    this.code = body?.code;
+    this.body = body;
+  }
+}
+
+const need = (params, name) => {
+  if (params[name] === undefined || params[name] === null || params[name] === "")
+    throw new TypeError(`${name} is required`);
+  return params[name];
+};
+
+const pick = (params, names) =>
+  Object.fromEntries(names.filter((name) => params[name] !== undefined).map((name) => [name, params[name]]));
+
+export class SeoFixKit {
+  constructor({ apiKey, baseUrl = "https://seofixkit.com", fetch: fetchImpl = globalThis.fetch } = {}) {
+    if (!apiKey) throw new TypeError("apiKey is required: create one under Alerts & API in SEO Fix Kit");
+    this.apiKey = apiKey;
+    this.baseUrl = baseUrl.replace(/\/$/, "");
+    this.fetch = fetchImpl;
+  }
+
+  async request(method, path, { body, query, text } = {}) {
+    const url = new URL(this.baseUrl + path);
+    for (const [key, value] of Object.entries(query || {})) url.searchParams.set(key, String(value));
+    const response = await this.fetch(url, {
+      method,
+      headers: {
+        authorization: `Bearer ${this.apiKey}`,
+        accept: text ? "text/markdown" : "application/json",
+        ...(body === undefined ? {} : { "content-type": "application/json" })
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const raw = await response.text();
+    let parsed = raw;
+    if (!text) {
+      try {
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch {
+        parsed = { error: raw };
+      }
+    }
+    if (!response.ok)
+      throw new SeoFixKitError(response.status, typeof parsed === "string" ? { error: parsed } : parsed);
+    return parsed;
+  }
+
+  listAudits() {
+    return this.request("GET", `/v1/audits`);
+  }
+
+  createAudit(body) {
+    return this.request("POST", `/v1/audits`, { body });
+  }
+
+  getAudit(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}`);
+  }
+
+  deleteAudit(params = {}) {
+    return this.request("DELETE", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}`);
+  }
+
+  getAuditIssues(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/issues`);
+  }
+
+  getAuditReport(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/report`);
+  }
+
+  getPaidAds(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/paid-ads`);
+  }
+
+  writeAdCopy(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/ad-copy`, { body });
+  }
+
+  applyAdsChanges(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/ads-changes`, { body });
+  }
+
+  publishAdDraft(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/ad-drafts`, { body });
+  }
+
+  getRepairQueue(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/repair-queue`);
+  }
+
+  updateRepairQueue(params = {}, body) {
+    return this.request("PATCH", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/repair-queue`, { body });
+  }
+
+  createRepairAction(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/repair-actions`, { body });
+  }
+
+  updateRepairAction(params = {}, body) {
+    return this.request(
+      "PATCH",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/repair-actions/${encodeURIComponent(need(params, "action_id"))}`,
+      { body }
+    );
+  }
+
+  getRepairActionImplementationPack(params = {}) {
+    return this.request(
+      "GET",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/repair-actions/${encodeURIComponent(need(params, "action_id"))}/implementation.md`,
+      { text: true }
+    );
+  }
+
+  getRepairActionProofReceipt(params = {}) {
+    return this.request(
+      "GET",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/repair-actions/${encodeURIComponent(need(params, "action_id"))}/proof.md`,
+      { text: true }
+    );
+  }
+
+  getLinkOpportunities(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/link-opportunities`);
+  }
+
+  getSerpInsights(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`);
+  }
+
+  updateSerpSettings(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`, { body });
+  }
+
+  saveOutreach(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/outreach`, { body });
+  }
+
+  pageCheck(body) {
+    return this.request("POST", `/v1/page-check`, { body });
+  }
+
+  listProjects() {
+    return this.request("GET", `/v1/projects`);
+  }
+
+  createProject(body) {
+    return this.request("POST", `/v1/projects`, { body });
+  }
+
+  createProjectsBulk(body) {
+    return this.request("POST", `/v1/projects/bulk`, { body });
+  }
+
+  listSiteNotes(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes`, {
+      query: pick(params, ["from", "to"])
+    });
+  }
+
+  createSiteNote(params = {}, body) {
+    return this.request("POST", `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes`, { body });
+  }
+
+  deleteSiteNote(params = {}) {
+    return this.request(
+      "DELETE",
+      `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes/${encodeURIComponent(need(params, "note_id"))}`
+    );
+  }
+
+  getLinkProfile(params = {}) {
+    return this.request("GET", `/v1/links`, { query: pick(params, ["domain", "competitors"]) });
+  }
+
+  createWebhook(body) {
+    return this.request("POST", `/v1/webhooks`, { body });
+  }
+
+  deleteWebhook(params = {}) {
+    return this.request("DELETE", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}`);
+  }
+
+  listLargeCrawls() {
+    return this.request("GET", `/v1/large-crawls`);
+  }
+
+  createLargeCrawl(body) {
+    return this.request("POST", `/v1/large-crawls`, { body });
+  }
+
+  getLargeCrawl(params = {}) {
+    return this.request("GET", `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}`);
+  }
+
+  retryLargeCrawl(params = {}) {
+    return this.request("POST", `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}/retry`);
+  }
+
+  listSearchConsoleProperties() {
+    return this.request("GET", `/v1/search-console/properties`);
+  }
+
+  listSearchConsoleSitemaps(params = {}) {
+    return this.request("GET", `/v1/search-console/sitemaps`, { query: pick(params, ["site"]) });
+  }
+
+  getSearchConsoleOpportunities(params = {}) {
+    return this.request("GET", `/v1/search-console/opportunities`, { query: pick(params, ["site"]) });
+  }
+
+  getSearchConsoleIntent(params = {}) {
+    return this.request("GET", `/v1/search-console/intent`, { query: pick(params, ["kind", "period", "site"]) });
+  }
+
+  querySearchConsole(body) {
+    return this.request("POST", `/v1/search-console/query`, { body });
+  }
+
+  inspectUrls(body) {
+    return this.request("POST", `/v1/search-console/inspect`, { body });
+  }
+}

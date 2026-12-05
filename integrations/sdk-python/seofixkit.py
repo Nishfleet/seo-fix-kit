@@ -1,0 +1,249 @@
+"""SEO Fix Kit API client 0.9.0. Generated from https://seofixkit.com/openapi.json by server/generate-sdk.js; do not edit by hand."""
+
+import json
+import urllib.error
+import urllib.parse
+import urllib.request
+
+__all__ = ["SeoFixKit", "SeoFixKitError"]
+
+
+class SeoFixKitError(Exception):
+    def __init__(self, status, body):
+        message = (body or {}).get("error") or (body or {}).get("message") or f"SEO Fix Kit API request failed with status {status}"
+        super().__init__(message)
+        self.status = status
+        self.code = (body or {}).get("code")
+        self.body = body
+
+
+def _need(params, name):
+    value = params.get(name)
+    if value is None or value == "":
+        raise TypeError(f"{name} is required")
+    return urllib.parse.quote(str(value), safe="")
+
+
+def _pick(params, names):
+    return {name: params[name] for name in names if params.get(name) is not None}
+
+
+class SeoFixKit:
+    def __init__(self, api_key, base_url="https://seofixkit.com", timeout=60):
+        if not api_key:
+            raise TypeError("api_key is required: create one under Alerts & API in SEO Fix Kit")
+        self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+
+    def request(self, method, path, body=None, query=None, text=False):
+        url = self.base_url + path
+        if query:
+            url += "?" + urllib.parse.urlencode({key: str(value) for key, value in query.items()})
+        headers = {"Authorization": f"Bearer {self.api_key}", "Accept": "text/markdown" if text else "application/json"}
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                raw = response.read().decode()
+        except urllib.error.HTTPError as error:
+            raw = error.read().decode()
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                parsed = {"error": raw}
+            raise SeoFixKitError(error.code, parsed) from None
+        if text:
+            return raw
+        return json.loads(raw) if raw else None
+
+    def list_audits(self):
+        """List audits. GET /v1/audits"""
+        return self.request("GET", f"/v1/audits", body=None, query=None)
+
+    def create_audit(self, body=None):
+        """Start an audit. POST /v1/audits"""
+        return self.request("POST", f"/v1/audits", body=body, query=None)
+
+    def get_audit(self, params=None):
+        """Get an audit. GET /v1/audits/{audit_id}"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}", body=None, query=None)
+
+    def delete_audit(self, params=None):
+        """Delete an audit. DELETE /v1/audits/{audit_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}", body=None, query=None)
+
+    def get_audit_issues(self, params=None):
+        """List an audit's issues. GET /v1/audits/{audit_id}/issues"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/issues", body=None, query=None)
+
+    def get_audit_report(self, params=None):
+        """Get an audit's full report. GET /v1/audits/{audit_id}/report"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/report", body=None, query=None)
+
+    def get_paid_ads(self, params=None):
+        """Get an audit's paid ads checks. GET /v1/audits/{audit_id}/paid-ads"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/paid-ads", body=None, query=None)
+
+    def write_ad_copy(self, params=None, body=None):
+        """Write ad copy. POST /v1/audits/{audit_id}/ad-copy"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/ad-copy", body=body, query=None)
+
+    def apply_ads_changes(self, params=None, body=None):
+        """Apply proposed ad account changes. POST /v1/audits/{audit_id}/ads-changes"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/ads-changes", body=body, query=None)
+
+    def publish_ad_draft(self, params=None, body=None):
+        """Publish a paused ad. POST /v1/audits/{audit_id}/ad-drafts"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/ad-drafts", body=body, query=None)
+
+    def get_repair_queue(self, params=None):
+        """Get the repair queue. GET /v1/audits/{audit_id}/repair-queue"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/repair-queue", body=None, query=None)
+
+    def update_repair_queue(self, params=None, body=None):
+        """Update a repair item. PATCH /v1/audits/{audit_id}/repair-queue"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/audits/{_need(params, 'audit_id')}/repair-queue", body=body, query=None)
+
+    def create_repair_action(self, params=None, body=None):
+        """Draft a repair action. POST /v1/audits/{audit_id}/repair-actions"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/repair-actions", body=body, query=None)
+
+    def update_repair_action(self, params=None, body=None):
+        """Update a repair action. PATCH /v1/audits/{audit_id}/repair-actions/{action_id}"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/audits/{_need(params, 'audit_id')}/repair-actions/{_need(params, 'action_id')}", body=body, query=None)
+
+    def get_repair_action_implementation_pack(self, params=None):
+        """Download an action's implementation pack. GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/repair-actions/{_need(params, 'action_id')}/implementation.md", body=None, query=None, text=True)
+
+    def get_repair_action_proof_receipt(self, params=None):
+        """Download an action's proof receipt. GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/repair-actions/{_need(params, 'action_id')}/proof.md", body=None, query=None, text=True)
+
+    def get_link_opportunities(self, params=None):
+        """Get link opportunities. GET /v1/audits/{audit_id}/link-opportunities"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
+
+    def get_serp_insights(self, params=None):
+        """Get Google results insights. GET /v1/audits/{audit_id}/serp-insights"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=None, query=None)
+
+    def update_serp_settings(self, params=None, body=None):
+        """Group keywords or set the rank drop alert. PUT /v1/audits/{audit_id}/serp-insights"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=body, query=None)
+
+    def save_outreach(self, params=None, body=None):
+        """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
+
+    def page_check(self, body=None):
+        """Check one page. POST /v1/page-check"""
+        return self.request("POST", f"/v1/page-check", body=body, query=None)
+
+    def list_projects(self):
+        """List sites. GET /v1/projects"""
+        return self.request("GET", f"/v1/projects", body=None, query=None)
+
+    def create_project(self, body=None):
+        """Add a site. POST /v1/projects"""
+        return self.request("POST", f"/v1/projects", body=body, query=None)
+
+    def create_projects_bulk(self, body=None):
+        """Add many sites. POST /v1/projects/bulk"""
+        return self.request("POST", f"/v1/projects/bulk", body=body, query=None)
+
+    def list_site_notes(self, params=None):
+        """List a site's chart notes. GET /v1/sites/{host}/notes"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/notes", body=None, query=_pick(params, ['from','to']))
+
+    def create_site_note(self, params=None, body=None):
+        """Add a chart note. POST /v1/sites/{host}/notes"""
+        params = params or {}
+        return self.request("POST", f"/v1/sites/{_need(params, 'host')}/notes", body=body, query=None)
+
+    def delete_site_note(self, params=None):
+        """Delete a chart note. DELETE /v1/sites/{host}/notes/{note_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/sites/{_need(params, 'host')}/notes/{_need(params, 'note_id')}", body=None, query=None)
+
+    def get_link_profile(self, params=None):
+        """Get a domain's link profile. GET /v1/links"""
+        params = params or {}
+        return self.request("GET", f"/v1/links", body=None, query=_pick(params, ['domain','competitors']))
+
+    def create_webhook(self, body=None):
+        """Add a webhook. POST /v1/webhooks"""
+        return self.request("POST", f"/v1/webhooks", body=body, query=None)
+
+    def delete_webhook(self, params=None):
+        """Revoke a webhook. DELETE /v1/webhooks/{webhook_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/webhooks/{_need(params, 'webhook_id')}", body=None, query=None)
+
+    def list_large_crawls(self):
+        """List large crawls. GET /v1/large-crawls"""
+        return self.request("GET", f"/v1/large-crawls", body=None, query=None)
+
+    def create_large_crawl(self, body=None):
+        """Start a large crawl. POST /v1/large-crawls"""
+        return self.request("POST", f"/v1/large-crawls", body=body, query=None)
+
+    def get_large_crawl(self, params=None):
+        """Get a large crawl. GET /v1/large-crawls/{large_crawl_id}"""
+        params = params or {}
+        return self.request("GET", f"/v1/large-crawls/{_need(params, 'large_crawl_id')}", body=None, query=None)
+
+    def retry_large_crawl(self, params=None):
+        """Retry failed batches. POST /v1/large-crawls/{large_crawl_id}/retry"""
+        params = params or {}
+        return self.request("POST", f"/v1/large-crawls/{_need(params, 'large_crawl_id')}/retry", body=None, query=None)
+
+    def list_search_console_properties(self):
+        """List Search Console properties. GET /v1/search-console/properties"""
+        return self.request("GET", f"/v1/search-console/properties", body=None, query=None)
+
+    def list_search_console_sitemaps(self, params=None):
+        """List submitted sitemaps. GET /v1/search-console/sitemaps"""
+        params = params or {}
+        return self.request("GET", f"/v1/search-console/sitemaps", body=None, query=_pick(params, ['site']))
+
+    def get_search_console_opportunities(self, params=None):
+        """Find search opportunities. GET /v1/search-console/opportunities"""
+        params = params or {}
+        return self.request("GET", f"/v1/search-console/opportunities", body=None, query=_pick(params, ['site']))
+
+    def get_search_console_intent(self, params=None):
+        """Find comparison or question queries. GET /v1/search-console/intent"""
+        params = params or {}
+        return self.request("GET", f"/v1/search-console/intent", body=None, query=_pick(params, ['kind','period','site']))
+
+    def query_search_console(self, body=None):
+        """Query search performance. POST /v1/search-console/query"""
+        return self.request("POST", f"/v1/search-console/query", body=body, query=None)
+
+    def inspect_urls(self, body=None):
+        """Inspect URLs in Google's index. POST /v1/search-console/inspect"""
+        return self.request("POST", f"/v1/search-console/inspect", body=body, query=None)

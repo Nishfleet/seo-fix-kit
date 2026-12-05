@@ -1,0 +1,2557 @@
+import { VERSION } from "./audit-engine.js";
+
+export const OPENAPI = {
+  openapi: "3.1.0",
+  info: {
+    title: "SEO Fix Kit API",
+    version: VERSION,
+    description:
+      "REST API for SEO Fix Kit. Start audits, read issues and reports, work the repair queue, manage sites, webhooks, large crawls and Search Console data. Send your API key as a bearer token on every request. Without a paid plan, report endpoints return a teaser: the response has teaser: true, code PLAN_REQUIRED, message and upgrade_url, and the detailed fields are locked."
+  },
+  servers: [{ url: "https://seofixkit.com" }],
+  security: [{ bearerAuth: [] }],
+  tags: [
+    { name: "Audits", description: "Start, list, read and delete site audits." },
+    { name: "Page check", description: "Check one public page in a real browser." },
+    { name: "Sites", description: "Sites you own (projects) and dated notes on their charts." },
+    { name: "Links", description: "Link profiles, link opportunities and outreach tracking." },
+    { name: "Repair queue", description: "Track, draft, approve and prove fixes for audit issues." },
+    { name: "Paid ads", description: "Paid ads checks, AI ad copy and changes to connected ad accounts." },
+    { name: "Webhooks", description: "Get events posted to your own URL, Slack or another chat app." },
+    { name: "Large crawls", description: "Rendered crawls of up to 50,000 pages, run in batches." },
+    { name: "Search Console", description: "Read data from your connected Google Search Console account." }
+  ],
+  paths: {
+    "/v1/audits": {
+      get: {
+        operationId: "listAudits",
+        summary: "List audits",
+        description: "Returns your 50 most recently updated audits that have not expired.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "Your audits.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "audits"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    audits: { type: "array", items: { $ref: "#/components/schemas/Audit" } }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      post: {
+        operationId: "createAudit",
+        summary: "Start an audit",
+        description:
+          "Queues a rendered audit of a public site. Returns 202 with the audit and a status URL to poll. If the same audit is already running, returns it with deduped: true. The site must be verified as yours unless your plan allows unverified audits. Most fields also accept a camelCase name (maxPages, competitorUrls, extractionRules, crawlSettings and so on).",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateAuditRequest" },
+              example: {
+                url: "https://example.com",
+                max_pages: 100,
+                competitor_urls: ["https://competitor.com"],
+                extraction_rules: [{ name: "Price", type: "css", selector: ".price" }],
+                crawl_settings: { exclude: ["/tag/*"], stripParams: "all" }
+              }
+            }
+          }
+        },
+        responses: {
+          202: {
+            description: "Audit queued, or an identical running audit returned.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "audit", "audit_id", "status_url"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    deduped: { type: "boolean", description: "True when an identical audit was already running." },
+                    audit: { $ref: "#/components/schemas/Audit" },
+                    audit_id: { type: "string", format: "uuid" },
+                    status_url: { type: "string", example: "/v1/audits/2f1c0d1e-7a51-4c8e-9b0a-3c5d2e1f4a6b" },
+                    estimated_completion: { type: "string", format: "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          403: { $ref: "#/components/responses/SiteVerificationRequired" },
+          429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}": {
+      parameters: [{ $ref: "#/components/parameters/AuditIdStrict" }],
+      get: {
+        operationId: "getAudit",
+        summary: "Get an audit",
+        description: "Returns the audit's status and progress. Poll this until status is complete or failed.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "The audit.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "audit"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    audit: { $ref: "#/components/schemas/Audit" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      delete: {
+        operationId: "deleteAudit",
+        summary: "Delete an audit",
+        description:
+          "Deletes the audit and its report. A report linked to a paid Fix Pack cannot be deleted and returns 409 with code FIX_PACK_REPORT_LOCKED.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "Deleted.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "deleted", "auditId"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    deleted: { type: "boolean", const: true },
+                    auditId: { type: "string", format: "uuid" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/issues": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getAuditIssues",
+        summary: "List an audit's issues",
+        description:
+          "Returns every finding that is not marked good, with evidence, fix and repair queue status. Without a paid plan this returns a teaser: issues holds locked summaries and the response has teaser: true and upgrade_url.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "The audit's issues, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "auditId", "reportId", "issues", "total"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        auditId: { type: "string" },
+                        reportId: { type: "string" },
+                        issues: {
+                          type: "array",
+                          description: "Full issues, or locked summaries when teaser is true.",
+                          items: {
+                            oneOf: [
+                              { $ref: "#/components/schemas/Issue" },
+                              { type: "object", additionalProperties: true }
+                            ]
+                          }
+                        },
+                        total: { type: "integer" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/report": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getAuditReport",
+        summary: "Get an audit's full report",
+        description:
+          "Returns the full report: score, summary, findings, pages and every optional section the audit ran. Sections the audit did not run are null. Without a paid plan this returns a teaser report with teaser: true and upgrade_url.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "The report, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "report"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        report: { $ref: "#/components/schemas/Report" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/paid-ads": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getPaidAds",
+        summary: "Get an audit's paid ads checks",
+        description:
+          "Returns the paid ads section of the report, related issues and changes already applied to connected ad accounts. paidAds is null for audits that ran before paid ads checks existed. Without a paid plan this returns a teaser.",
+        tags: ["Paid ads"],
+        responses: {
+          200: {
+            description: "Paid ads checks, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "reportId", "paidAds"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        auditId: { type: "string" },
+                        reportId: { type: "string" },
+                        paidAds: {
+                          type: ["object", "null"],
+                          additionalProperties: true,
+                          description:
+                            "Landing page checks and, when connected, Google Ads or Microsoft Ads account audits."
+                        },
+                        issues: { type: "array", items: { $ref: "#/components/schemas/Issue" } },
+                        appliedChanges: { type: "array", items: { type: "object", additionalProperties: true } },
+                        note: { type: "string", description: "Set when the report has no paid ads checks." }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/ad-copy": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "writeAdCopy",
+        summary: "Write ad copy",
+        description:
+          "Writes search ad groups (headlines and descriptions) for a landing page on the audited site, plus a CSV you can import. Needs a paid plan.",
+        tags: ["Paid ads"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  landing_url: {
+                    type: "string",
+                    maxLength: 2000,
+                    description: "Page on the audited site. Defaults to the audited URL."
+                  },
+                  keywords: { type: "array", maxItems: 30, items: { type: "string", maxLength: 80 } }
+                }
+              },
+              example: { landing_url: "https://example.com/pricing", keywords: ["seo audit tool", "site audit"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Ad copy.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "reportId", "finalUrl", "adGroups", "csv"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    finalUrl: { type: "string", format: "uri" },
+                    adGroups: { type: "array", items: { type: "object", additionalProperties: true } },
+                    csv: { type: "string", description: "Ad groups as CSV for Google Ads Editor." }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/ads-changes": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "applyAdsChanges",
+        summary: "Apply proposed ad account changes",
+        description:
+          "Applies changes proposed in the report's ad account audit to the connected Google Ads or Microsoft Advertising account. Only send this after the owner approves the changes. Needs a paid plan.",
+        tags: ["Paid ads"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["change_ids", "confirm"],
+                properties: {
+                  change_ids: {
+                    type: "array",
+                    minItems: 1,
+                    maxItems: 50,
+                    items: { type: "string", maxLength: 200 },
+                    description: "Change ids from getPaidAds."
+                  },
+                  platform: { type: "string", enum: ["google", "microsoft"], default: "google" },
+                  confirm: { type: "boolean", const: true, description: "Must be true." }
+                }
+              },
+              example: { change_ids: ["negative:123:free"], platform: "google", confirm: true }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Changes applied.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "reportId", "applied", "failed", "results"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    applied: { type: "integer" },
+                    failed: { type: "integer" },
+                    skippedAlreadyApplied: { type: "integer" },
+                    results: { type: "array", items: { type: "object", additionalProperties: true } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/ad-drafts": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "publishAdDraft",
+        summary: "Publish a paused ad",
+        description:
+          "Creates a responsive search ad, paused, in an ad group from the report's ad account audit. Only send this after the owner approves the ad. Needs a paid plan.",
+        tags: ["Paid ads"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["ad_group_id", "headlines", "descriptions", "confirm"],
+                properties: {
+                  ad_group_id: {
+                    type: "string",
+                    maxLength: 40,
+                    description: "From paidAds.account.adGroups in getPaidAds."
+                  },
+                  headlines: { type: "array", minItems: 3, maxItems: 15, items: { type: "string", maxLength: 60 } },
+                  descriptions: {
+                    type: "array",
+                    minItems: 2,
+                    maxItems: 4,
+                    items: { type: "string", maxLength: 120 }
+                  },
+                  path1: { type: "string", maxLength: 30 },
+                  path2: { type: "string", maxLength: 30 },
+                  final_url: { type: "string", maxLength: 2000, description: "Must be a page on the audited site." },
+                  platform: { type: "string", enum: ["google", "microsoft"], default: "google" },
+                  confirm: { type: "boolean", const: true, description: "Must be true." }
+                }
+              },
+              example: {
+                ad_group_id: "1234567890",
+                headlines: ["Fix Your SEO Issues", "Audit Up To 1,000 Pages", "Clear Fixes For Each Issue"],
+                descriptions: ["Find broken links, missing titles and slow pages.", "Get a fix for every issue."],
+                final_url: "https://example.com/pricing",
+                confirm: true
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Ad published, paused.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "reportId", "status"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    status: { type: "string", example: "published_paused" },
+                    draft: { type: "object", additionalProperties: true },
+                    resourceName: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/repair-queue": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getRepairQueue",
+        summary: "Get the repair queue",
+        description:
+          "Returns one repair item per issue with its status, latest action and a summary. Needs a paid plan.",
+        tags: ["Repair queue"],
+        responses: {
+          200: {
+            description: "The repair queue.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/RepairQueueResponse" } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      },
+      patch: {
+        operationId: "updateRepairQueue",
+        summary: "Update a repair item",
+        description:
+          "Changes one repair item's status, action mode or rerun status. Send the fields at the top level or as a single entry in items. status can only be open, in_progress or ignored; use repair actions for the other states. Needs a paid plan.",
+        tags: ["Repair queue"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                allOf: [
+                  { $ref: "#/components/schemas/RepairQueueItemPatch" },
+                  {
+                    type: "object",
+                    properties: {
+                      items: {
+                        type: ["array", "null"],
+                        maxItems: 1,
+                        items: { $ref: "#/components/schemas/RepairQueueItemPatch" }
+                      }
+                    }
+                  }
+                ]
+              },
+              example: { issue_id: "missing-meta-description:https://example.com/about", status: "in_progress" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The updated repair queue.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/RepairQueueResponse" } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/repair-actions": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "createRepairAction",
+        summary: "Draft a repair action",
+        description:
+          "Records a proposed fix for one issue. The action starts as drafted and fires the repair_action.drafted webhook. Needs a paid plan.",
+        tags: ["Repair queue"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["issue_id"],
+                properties: {
+                  issue_id: { type: "string", maxLength: 160, description: "Issue id. issueId is also accepted." },
+                  proposed_change: {
+                    type: "string",
+                    maxLength: 4000,
+                    description: "The fix. Defaults to the issue's suggested fix. proposedChange is also accepted."
+                  },
+                  acceptance: { type: "string", maxLength: 1000, description: "How to tell the fix worked." },
+                  action_mode: { $ref: "#/components/schemas/ActionMode" },
+                  action_type: { $ref: "#/components/schemas/ActionType" }
+                }
+              },
+              example: {
+                issue_id: "missing-meta-description:https://example.com/about",
+                proposed_change: '<meta name="description" content="About Example: who we are and what we do.">',
+                action_mode: "self_serve",
+                action_type: "metadata_copy"
+              }
+            }
+          }
+        },
+        responses: {
+          201: {
+            description: "Action created.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/RepairActionResponse" } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/repair-actions/{action_id}": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ActionId" }],
+      patch: {
+        operationId: "updateRepairAction",
+        summary: "Update a repair action",
+        description:
+          "Moves an action through approval, execution and rerun states. To mark it fixed or regressed, attach rerun_report_id: a newer report of the same site that proves the result. Fires the matching repair_action webhook. Needs a paid plan.",
+        tags: ["Repair queue"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  approval_state: { type: "string", enum: ["drafted", "approved", "ignored"] },
+                  execution_state: { type: "string", enum: ["not_started", "recorded", "applied", "blocked"] },
+                  rerun_state: { type: "string", enum: ["not_run", "fixed", "still_open", "regressed", "new"] },
+                  rerun_report_id: {
+                    type: ["string", "null"],
+                    description: "Report id or audit id of the rerun that proves the result."
+                  }
+                },
+                description:
+                  "camelCase names (approvalState, executionState, rerunState, rerunReportId) and last_rerun_report_id are also accepted."
+              },
+              example: { approval_state: "approved", execution_state: "applied" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Action updated.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/RepairActionResponse" } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ActionId" }],
+      get: {
+        operationId: "getRepairActionImplementationPack",
+        summary: "Download an action's implementation pack",
+        description:
+          "Returns a Markdown file with the issue, evidence, proposed change and acceptance check, ready to hand to a developer or coding agent. Needs a paid plan.",
+        tags: ["Repair queue"],
+        responses: {
+          200: {
+            description: "Markdown implementation pack, sent as an attachment.",
+            content: { "text/markdown": { schema: { type: "string" } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/repair-actions/{action_id}/proof.md": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ActionId" }],
+      get: {
+        operationId: "getRepairActionProofReceipt",
+        summary: "Download an action's proof receipt",
+        description:
+          "Returns a Markdown receipt comparing the original report with the attached rerun report. Returns 409 until a rerun report is attached with updateRepairAction. Needs a paid plan.",
+        tags: ["Repair queue"],
+        responses: {
+          200: {
+            description: "Markdown proof receipt, sent as an attachment.",
+            content: { "text/markdown": { schema: { type: "string" } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/link-opportunities": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getLinkOpportunities",
+        summary: "Get link opportunities",
+        description:
+          "Returns sites worth asking for a link, built from competitor links, search results, AI answers and server logs, plus your outreach pipeline. Without a paid plan this returns counts only, with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "Link opportunities, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "links"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        links: {
+                          type: "object",
+                          additionalProperties: true,
+                          properties: {
+                            status: { type: "string", enum: ["ready", "empty", "locked"] },
+                            summary: { type: "object", additionalProperties: true },
+                            opportunities: { type: "array", items: { type: "object", additionalProperties: true } },
+                            outreach: { type: "object", additionalProperties: true },
+                            aiReadPages: { type: "array", items: {} },
+                            aiReferrals: { type: "array", items: {} },
+                            found: { type: "integer", description: "Teaser only." },
+                            multiSignal: { type: "integer", description: "Teaser only." }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/serp-insights": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getSerpInsights",
+        summary: "Get Google results insights",
+        description:
+          "What the saved Google results pages for the audit's tracked keywords show, with no new data calls: result features per keyword, People also ask questions the ranking page doesn't answer, wrong or switching ranking pages, disagreements with Search Console, share of voice against competitors, keyword groups and the rank drop alert threshold. Without a paid plan this returns a summary with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "Results insights, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "serp"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        serp: { type: "object", additionalProperties: true }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "updateSerpSettings",
+        summary: "Group keywords or set the rank drop alert",
+        description:
+          "Sets the groups (tags) of one tracked keyword, replacing its old ones, and/or how many positions a keyword may fall before a rank.dropped alert goes to your webhooks and chat apps. Returns the updated insights. Needs a paid plan.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  keyword: { type: "string", maxLength: 200, description: "Tracked keyword whose groups to set." },
+                  tags: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string", maxLength: 40 },
+                    description: "Groups for the keyword; an empty list clears them."
+                  },
+                  dropBy: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 50,
+                    description: "Positions a keyword may fall before a rank.dropped alert. Default 3."
+                  }
+                }
+              },
+              example: { keyword: "seo audit tool", tags: ["core"], dropBy: 3 }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Updated insights.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "serp"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    serp: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/outreach": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      put: {
+        operationId: "saveOutreach",
+        summary: "Record outreach to a site",
+        description:
+          "Saves or updates where you are with one prospect site for the audited site. Empty note or link_url keep the saved values. Needs a paid plan.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["domain", "status"],
+                properties: {
+                  domain: { type: "string", description: "The prospect's domain, like blog.com." },
+                  status: { type: "string", enum: ["contacted", "replied", "won", "lost", "skipped"] },
+                  note: { type: "string", maxLength: 500 },
+                  link_url: {
+                    type: "string",
+                    maxLength: 500,
+                    description: "The live link, starting with http:// or https://. linkUrl is also accepted."
+                  }
+                }
+              },
+              example: { domain: "blog.com", status: "won", link_url: "https://blog.com/best-seo-tools" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Outreach saved.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "outreach"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    outreach: {
+                      type: "object",
+                      properties: {
+                        domain: { type: "string" },
+                        status: { type: "string", enum: ["contacted", "replied", "won", "lost", "skipped"] },
+                        note: { type: "string" },
+                        linkUrl: { type: "string" },
+                        contactedAt: { type: ["string", "null"] },
+                        repliedAt: { type: ["string", "null"] },
+                        wonAt: { type: ["string", "null"] },
+                        updatedAt: { type: "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/page-check": {
+      post: {
+        operationId: "pageCheck",
+        summary: "Check one page",
+        description:
+          "Opens one public page in a real browser and returns its score, measured values and top issues. Nothing is stored. Without a paid plan, findings are locked summaries and teaser is true.",
+        tags: ["Page check"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["url"],
+                properties: { url: { type: "string", description: "Public http or https URL." } }
+              },
+              example: { url: "https://example.com/pricing" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Check result.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "mode", "checkedUrl", "score", "issues", "findings", "teaser"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    mode: { type: "string", const: "one-page-check" },
+                    checkedUrl: { type: "string" },
+                    finalUrl: { type: "string" },
+                    scannedAt: { type: "string", format: "date-time" },
+                    durationMs: { type: "integer" },
+                    engineVersion: { type: "string" },
+                    score: { type: ["integer", "null"] },
+                    projectedScore: { type: ["integer", "null"] },
+                    fixPrompt: { type: "string", description: "Prompt for a coding agent. Empty when teaser is true." },
+                    crawlers: { type: "object", additionalProperties: true },
+                    measured: {
+                      type: "object",
+                      properties: {
+                        staticWordCount: { type: ["integer", "null"] },
+                        rawUnavailable: { type: "string" },
+                        renderedWordCount: { type: ["integer", "null"] },
+                        renderedH1: { type: ["string", "null"] },
+                        renderedTitle: { type: ["string", "null"] },
+                        renderedInternalLinkCount: { type: ["integer", "null"] }
+                      }
+                    },
+                    issues: {
+                      type: "object",
+                      properties: {
+                        critical: { type: "integer" },
+                        warnings: { type: "integer" },
+                        notices: { type: "integer" },
+                        guardedFalsePositives: { type: "integer" }
+                      }
+                    },
+                    guards: { type: "array", items: { type: "object", additionalProperties: true } },
+                    findings: {
+                      type: "array",
+                      maxItems: 5,
+                      items: { type: "object", additionalProperties: true },
+                      description:
+                        "Up to 5 issues with severity, title, why, evidence, fix, proposedMarkup and scoreGain. When teaser is true, only severity, area, scoreGain and locked."
+                    },
+                    teaser: { type: "boolean" },
+                    nextStep: { type: "string" },
+                    boundary: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          422: {
+            description: "The page could not be checked.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          },
+          429: { $ref: "#/components/responses/RateLimited" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/projects": {
+      get: {
+        operationId: "listProjects",
+        summary: "List sites",
+        description: "Returns up to 100 sites you have added, with their verification status and instructions.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "Your sites.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "projects"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    projects: { type: "array", items: { $ref: "#/components/schemas/Project" } }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      post: {
+        operationId: "createProject",
+        summary: "Add a site",
+        description:
+          "Adds a site to your account and returns how to verify it. Returns 201 for a new site and 200 if you already had it.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["host"],
+                properties: {
+                  host: { type: "string", maxLength: 500, description: "Domain or URL. url is also accepted." }
+                }
+              },
+              example: { host: "example.com" }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/ProjectResponse" },
+          201: { $ref: "#/components/responses/ProjectResponse" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/projects/bulk": {
+      post: {
+        operationId: "createProjectsBulk",
+        summary: "Add many sites",
+        description:
+          "Adds up to 200 sites in one call. Send hosts as an array, or text with one domain per line. Each result says whether the site was added, already existed, was a duplicate, was invalid or went over your plan's limit.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  hosts: { type: "array", maxItems: 500, items: { type: "string" } },
+                  text: { type: "string", maxLength: 20000, description: "Domains separated by new lines or commas." }
+                }
+              },
+              example: { hosts: ["example.com", "example.org", "shop.example.net"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Per-site results and a summary.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "results", "summary"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    results: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          input: { type: "string" },
+                          host: { type: "string" },
+                          status: { type: "string" },
+                          reason: { type: "string" },
+                          project: { oneOf: [{ $ref: "#/components/schemas/Project" }, { type: "null" }] }
+                        }
+                      }
+                    },
+                    summary: {
+                      type: "object",
+                      properties: {
+                        added: { type: "integer" },
+                        existing: { type: "integer" },
+                        duplicate: { type: "integer" },
+                        invalid: { type: "integer" },
+                        over_limit: { type: "integer" }
+                      }
+                    },
+                    limit: { description: "Your plan's site limit." }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/sites/{host}/notes": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "listSiteNotes",
+        summary: "List a site's chart notes",
+        description:
+          "Returns dated notes for a site: your own notes plus audits, applied fixes, pull requests, Fix Packs and Google updates.",
+        tags: ["Sites"],
+        parameters: [
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            description: "First day to include, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            description: "Last day to include, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Notes, oldest first.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "notes"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    notes: { type: "array", items: { $ref: "#/components/schemas/SiteNote" } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      post: {
+        operationId: "createSiteNote",
+        summary: "Add a chart note",
+        description: "Adds a dated note to a site's charts, like a launch or a migration. Up to 200 notes per site.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["day", "text"],
+                properties: {
+                  day: {
+                    type: "string",
+                    format: "date",
+                    description: "YYYY-MM-DD, not in the future. date is also accepted."
+                  },
+                  text: { type: "string", maxLength: 200, description: "note is also accepted." }
+                }
+              },
+              example: { day: "2026-11-30", text: "Launched the new homepage" }
+            }
+          }
+        },
+        responses: {
+          201: {
+            description: "Note added.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "note"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    note: { $ref: "#/components/schemas/SiteNote" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/sites/{host}/notes/{note_id}": {
+      parameters: [
+        { $ref: "#/components/parameters/Host" },
+        { name: "note_id", in: "path", required: true, description: "The note's id.", schema: { type: "string" } }
+      ],
+      delete: {
+        operationId: "deleteSiteNote",
+        summary: "Delete a chart note",
+        description: "Deletes one of your own notes. Notes from audits, fixes and Google updates cannot be deleted.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "Deleted.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "id", "deleted"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    id: { type: "string" },
+                    deleted: { type: "boolean", const: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/links": {
+      get: {
+        operationId: "getLinkProfile",
+        summary: "Get a domain's link profile",
+        description:
+          "Returns authority, referring domains and backlinks for a domain from the Common Crawl web graph, and the link gap against up to 5 competitors. Without a paid plan this returns counts only, with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        parameters: [
+          {
+            name: "domain",
+            in: "query",
+            required: true,
+            description: "Domain to look up.",
+            schema: { type: "string", maxLength: 300 },
+            example: "example.com"
+          },
+          {
+            name: "competitors",
+            in: "query",
+            required: false,
+            description: "Comma-separated competitor domains. The first 5 are used.",
+            schema: { type: "string" },
+            example: "competitor.com,rival.io"
+          }
+        ],
+        responses: {
+          200: {
+            description: "Link profile, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "links"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        links: {
+                          type: "object",
+                          additionalProperties: true,
+                          properties: {
+                            status: { type: "string", enum: ["ready", "locked"] },
+                            release: { type: "string" },
+                            builtAt: { type: "string" },
+                            source: { type: "string" },
+                            target: { type: "object", additionalProperties: true },
+                            competitors: { type: "array", items: { type: "object", additionalProperties: true } },
+                            linkGap: { type: "array", items: { type: "object", additionalProperties: true } },
+                            backlinks: { type: "object", additionalProperties: true },
+                            domain: { type: "string", description: "Teaser only." },
+                            authority: { type: "number", description: "Teaser only." },
+                            referringDomains: { type: "integer", description: "Teaser only." },
+                            linkGapCount: { type: "integer", description: "Teaser only." },
+                            backlinkCount: { type: "integer", description: "Teaser only." }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/webhooks": {
+      post: {
+        operationId: "createWebhook",
+        summary: "Add a webhook",
+        description:
+          "Adds a public HTTPS URL that receives event posts, up to 5 per account. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, repair_action.fixed, repair_action.regressed and site.expiring.",
+        tags: ["Webhooks"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["url"],
+                properties: {
+                  url: { type: "string", format: "uri" },
+                  events: {
+                    type: "array",
+                    items: { $ref: "#/components/schemas/WebhookEvent" },
+                    description: "Unknown event names are dropped."
+                  }
+                }
+              },
+              example: {
+                url: "https://example.com/hooks/seofixkit",
+                events: ["audit.completed", "audit.failed", "repair_action.fixed"]
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Webhook added.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "webhook", "message"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    webhook: { $ref: "#/components/schemas/Webhook" },
+                    signingSecret: {
+                      type: "string",
+                      description: "Starts with whsec_. Shown once. Not returned for chat URLs."
+                    },
+                    message: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/webhooks/{webhook_id}": {
+      parameters: [
+        {
+          name: "webhook_id",
+          in: "path",
+          required: true,
+          description: "The webhook's id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      delete: {
+        operationId: "deleteWebhook",
+        summary: "Revoke a webhook",
+        description: "Stops deliveries to the webhook.",
+        tags: ["Webhooks"],
+        responses: {
+          200: {
+            description: "Revoked.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "id", "status"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    id: { type: "string", format: "uuid" },
+                    status: { type: "string", const: "revoked" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/large-crawls": {
+      get: {
+        operationId: "listLargeCrawls",
+        summary: "List large crawls",
+        description: "Returns your large rendered crawls.",
+        tags: ["Large crawls"],
+        responses: {
+          200: {
+            description: "Your large crawls.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "large_crawls"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    large_crawls: { type: "array", items: { $ref: "#/components/schemas/LargeCrawl" } }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      post: {
+        operationId: "createLargeCrawl",
+        summary: "Start a large crawl",
+        description:
+          "Queues a rendered crawl of up to 50,000 pages, split into batches of 1,000. One large crawl can run at a time, two can start per day, and one per site per day. Large crawls must be turned on for your account; otherwise this returns 402 with code LARGE_CRAWL_PLAN_REQUIRED.",
+        tags: ["Large crawls"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["url"],
+                properties: {
+                  url: { type: "string", description: "Public site URL. targetUrl and target_url are also accepted." },
+                  target_pages: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 50000,
+                    default: 50000,
+                    description: "targetPages, maxPages and max_pages are also accepted."
+                  },
+                  max_concurrency: { type: "integer", minimum: 1, maximum: 8, default: 4 },
+                  crawl_delay_ms: { type: "integer", minimum: 250, maximum: 10000, default: 250 },
+                  seed_urls: {
+                    oneOf: [{ type: "array", items: { type: "string" } }, { type: "string" }],
+                    description: "Extra start URLs on the same host, as an array or one per line."
+                  },
+                  incremental_mode: {
+                    type: "boolean",
+                    description: "Compare with your latest large crawl of the same site."
+                  }
+                }
+              },
+              example: { url: "https://example.com", target_pages: 20000, max_concurrency: 4 }
+            }
+          }
+        },
+        responses: {
+          202: {
+            description: "Large crawl queued, or an active one for the same site returned.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "large_crawl", "large_crawl_id", "status_url"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    deduped: { type: "boolean" },
+                    large_crawl: { $ref: "#/components/schemas/LargeCrawl" },
+                    large_crawl_id: { type: "string" },
+                    status_url: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          403: { $ref: "#/components/responses/SiteVerificationRequired" },
+          429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/large-crawls/{large_crawl_id}": {
+      parameters: [{ $ref: "#/components/parameters/LargeCrawlId" }],
+      get: {
+        operationId: "getLargeCrawl",
+        summary: "Get a large crawl",
+        description: "Returns the crawl's status, progress, batches and a sample of URLs and proof.",
+        tags: ["Large crawls"],
+        responses: {
+          200: {
+            description: "The large crawl.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "large_crawl"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    large_crawl: { $ref: "#/components/schemas/LargeCrawl" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/large-crawls/{large_crawl_id}/retry": {
+      parameters: [{ $ref: "#/components/parameters/LargeCrawlId" }],
+      post: {
+        operationId: "retryLargeCrawl",
+        summary: "Retry failed batches",
+        description: "Queues failed batches and URLs again, up to the retry limit, and sets the crawl back to queued.",
+        tags: ["Large crawls"],
+        responses: {
+          200: {
+            description: "Retry result.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "retryable_batch_count", "large_crawl"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    retryable_batch_count: { type: "integer" },
+                    large_crawl: { $ref: "#/components/schemas/LargeCrawl" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/search-console/properties": {
+      get: {
+        operationId: "listSearchConsoleProperties",
+        summary: "List Search Console properties",
+        description:
+          "Returns the properties in your connected Google account. Needs a paid plan and a Search Console connection.",
+        tags: ["Search Console"],
+        responses: {
+          200: {
+            description: "Properties.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "google_email", "properties"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    google_email: { type: "string" },
+                    properties: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { siteUrl: { type: "string" }, permissionLevel: { type: "string" } }
+                      }
+                    },
+                    connect_url: { type: "string", description: "Set when the account has no properties." }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/search-console/sitemaps": {
+      get: {
+        operationId: "listSearchConsoleSitemaps",
+        summary: "List submitted sitemaps",
+        description: "Returns the sitemaps submitted for a property, with submitted and indexed counts.",
+        tags: ["Search Console"],
+        parameters: [{ $ref: "#/components/parameters/GscSite" }],
+        responses: {
+          200: {
+            description: "Sitemaps.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "siteUrl", "sitemaps"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    siteUrl: { type: "string" },
+                    sitemaps: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          path: { type: "string" },
+                          lastSubmitted: { type: "string" },
+                          lastDownloaded: { type: "string" },
+                          isPending: { type: "boolean" },
+                          warnings: { type: "integer" },
+                          errors: { type: "integer" },
+                          contents: {
+                            type: "array",
+                            items: {
+                              type: "object",
+                              properties: {
+                                type: { type: "string" },
+                                submitted: { type: "integer" },
+                                indexed: { type: ["integer", "null"] }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/GscSiteNotFound" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/search-console/opportunities": {
+      get: {
+        operationId: "getSearchConsoleOpportunities",
+        summary: "Find search opportunities",
+        description:
+          "Analyses a property's search data: titles with low click rates, pages close to page one, rising queries, cannibalization and pages not indexed. Limited to 40 calls a day.",
+        tags: ["Search Console"],
+        parameters: [{ $ref: "#/components/parameters/GscSite" }],
+        responses: {
+          200: {
+            description: "Opportunities.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "siteUrl", "opportunities"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    siteUrl: { type: "string" },
+                    opportunities: { type: ["object", "null"], additionalProperties: true },
+                    performance: { type: ["object", "null"], additionalProperties: true },
+                    warnings: { type: "array", items: { type: "string" } },
+                    next_steps: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/GscSiteNotFound" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/search-console/intent": {
+      get: {
+        operationId: "getSearchConsoleIntent",
+        summary: "Find comparison or question queries",
+        description:
+          "Finds queries that compare products or ask questions, grouped by the page that ranks, with what to add or create. Counts against the hourly query limit.",
+        tags: ["Search Console"],
+        parameters: [
+          {
+            name: "kind",
+            in: "query",
+            required: true,
+            schema: { type: "string", enum: ["comparison", "question"] }
+          },
+          {
+            name: "period",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["7d", "28d", "90d", "12m", "16m"], default: "28d" }
+          },
+          { $ref: "#/components/parameters/GscSite" }
+        ],
+        responses: {
+          200: {
+            description: "Matching queries.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "siteUrl", "startDate", "endDate", "matched", "results"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    siteUrl: { type: "string" },
+                    startDate: { type: "string", format: "date" },
+                    endDate: { type: "string", format: "date" },
+                    matched: { type: "integer", description: "Query and page rows that matched." },
+                    results: { type: "array", items: { type: "object", additionalProperties: true } },
+                    next_steps: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/GscSiteNotFound" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/search-console/query": {
+      post: {
+        operationId: "querySearchConsole",
+        summary: "Query search performance",
+        description:
+          "Runs a Search Console search analytics query. Pass period, or both startDate and endDate. Limited to 300 queries an hour. When a full page of rows comes back, next_offset is set.",
+        tags: ["Search Console"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  site: {
+                    type: "string",
+                    maxLength: 300,
+                    description: "Property or domain. Optional when the account has one property."
+                  },
+                  period: { type: "string", enum: ["7d", "28d", "90d", "12m", "16m"], default: "28d" },
+                  startDate: { type: "string", format: "date", maxLength: 10 },
+                  endDate: { type: "string", format: "date", maxLength: 10 },
+                  dimensions: {
+                    type: "array",
+                    maxItems: 4,
+                    items: {
+                      type: "string",
+                      enum: ["query", "page", "date", "country", "device", "searchAppearance"]
+                    },
+                    default: ["query"]
+                  },
+                  filters: {
+                    type: "array",
+                    maxItems: 10,
+                    items: {
+                      type: "object",
+                      required: ["dimension", "expression"],
+                      properties: {
+                        dimension: {
+                          type: "string",
+                          enum: ["query", "page", "country", "device", "searchAppearance"]
+                        },
+                        operator: {
+                          type: "string",
+                          enum: ["contains", "equals", "notContains", "notEquals", "includingRegex", "excludingRegex"],
+                          default: "contains"
+                        },
+                        expression: { type: "string", minLength: 1, maxLength: 4096 }
+                      }
+                    }
+                  },
+                  searchType: {
+                    type: "string",
+                    enum: ["web", "image", "video", "news", "discover", "googleNews"],
+                    default: "web"
+                  },
+                  limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
+                  offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 }
+                }
+              },
+              example: {
+                site: "sc-domain:example.com",
+                period: "28d",
+                dimensions: ["query", "page"],
+                filters: [{ dimension: "page", operator: "contains", expression: "/blog/" }],
+                limit: 100
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "siteUrl", "startDate", "endDate", "dimensions", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    siteUrl: { type: "string" },
+                    startDate: { type: "string", format: "date" },
+                    endDate: { type: "string", format: "date" },
+                    dimensions: { type: "array", items: { type: "string" } },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          keys: {
+                            type: "object",
+                            additionalProperties: { type: "string" },
+                            description: "Dimension name to value."
+                          },
+                          clicks: { type: "number" },
+                          impressions: { type: "number" },
+                          ctr: { type: "number" },
+                          position: { type: "number" }
+                        }
+                      }
+                    },
+                    next_offset: { type: "integer" },
+                    note: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/GscSiteNotFound" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/search-console/inspect": {
+      post: {
+        operationId: "inspectUrls",
+        summary: "Inspect URLs in Google's index",
+        description:
+          "Runs the URL Inspection tool on up to 25 URLs and says which are indexed and why not. Each URL counts against a limit of 500 inspections a day.",
+        tags: ["Search Console"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["urls"],
+                properties: {
+                  site: {
+                    type: "string",
+                    maxLength: 300,
+                    description: "Property or domain. Defaults to the first URL's site."
+                  },
+                  urls: {
+                    type: "array",
+                    minItems: 1,
+                    maxItems: 25,
+                    items: { type: "string", maxLength: 2048 },
+                    description: "Full http or https URLs."
+                  }
+                }
+              },
+              example: { urls: ["https://example.com/", "https://example.com/pricing"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Inspection results.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "siteUrl", "inspected", "notIndexed", "results"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    siteUrl: { type: "string" },
+                    inspected: { type: "integer" },
+                    notIndexed: { type: "array", items: { type: "string" } },
+                    results: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        additionalProperties: true,
+                        properties: {
+                          url: { type: "string" },
+                          indexed: { type: "boolean" },
+                          problems: { type: "array", items: {} },
+                          verdict: { type: "string" },
+                          coverageState: { type: "string" },
+                          robotsTxtState: { type: "string" },
+                          indexingState: { type: "string" },
+                          pageFetchState: { type: "string" },
+                          userCanonical: { type: "string" },
+                          googleCanonical: { type: "string" },
+                          lastCrawlTime: { type: "string" },
+                          sitemaps: { type: "array", items: { type: "string" } },
+                          referringUrls: { type: "array", items: { type: "string" } },
+                          richResults: { type: "array", items: { type: "object", additionalProperties: true } },
+                          mobileUsability: { type: "string" },
+                          error: { type: "string", description: "Set when this URL could not be inspected." }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/GscSiteNotFound" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" },
+          503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    }
+  },
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        description:
+          "An API key from Alerts & API in the app (starts with sfk_live_), or an MCP OAuth token. Send it as Authorization: Bearer YOUR_API_KEY."
+      }
+    },
+    parameters: {
+      AuditId: {
+        name: "audit_id",
+        in: "path",
+        required: true,
+        description: "The audit id from createAudit. A report id also works.",
+        schema: { type: "string" }
+      },
+      AuditIdStrict: {
+        name: "audit_id",
+        in: "path",
+        required: true,
+        description: "The audit id from createAudit.",
+        schema: { type: "string", format: "uuid" }
+      },
+      ActionId: {
+        name: "action_id",
+        in: "path",
+        required: true,
+        description: "The repair action id from createRepairAction.",
+        schema: { type: "string", format: "uuid" }
+      },
+      LargeCrawlId: {
+        name: "large_crawl_id",
+        in: "path",
+        required: true,
+        description: "The large crawl id from createLargeCrawl.",
+        schema: { type: "string" }
+      },
+      Host: {
+        name: "host",
+        in: "path",
+        required: true,
+        description: "The site's domain, like example.com.",
+        schema: { type: "string" }
+      },
+      GscSite: {
+        name: "site",
+        in: "query",
+        required: false,
+        description:
+          "Search Console property (https://example.com/ or sc-domain:example.com) or a domain. Optional when the account has one property.",
+        schema: { type: "string", maxLength: 300 }
+      }
+    },
+    responses: {
+      BadRequest: {
+        description: "The request is not valid. field names the bad field when there is one.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Enter a valid public website URL." }
+          }
+        }
+      },
+      Unauthorized: {
+        description: "The API key is missing, invalid or revoked.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "API key required. Send it as Authorization: Bearer YOUR_API_KEY." }
+          }
+        }
+      },
+      PlanRequired: {
+        description:
+          "This needs a paid plan. Report endpoints that allow a teaser return 200 with teaser: true instead of this error.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: {
+              teaser: true,
+              code: "PLAN_REQUIRED",
+              message:
+                "This report's details and fixes come with a paid plan, or unlock just this report with a Fix Pack.",
+              upgrade_url: "https://seofixkit.com/pricing",
+              error:
+                "This report's details and fixes come with a paid plan, or unlock just this report with a Fix Pack."
+            }
+          }
+        }
+      },
+      SiteVerificationRequired: {
+        description: "Verify you own the site before auditing it.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Verify example.com before running this audit.", code: "SITE_VERIFICATION_REQUIRED" }
+          }
+        }
+      },
+      NotFound: {
+        description: "Not found, or not yours.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Audit not found." }
+          }
+        }
+      },
+      AuditNotReady: {
+        description: "The audit is still running or failed, so it has no report yet.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "This audit is still running. Poll the audit status and try again when it finishes." }
+          }
+        }
+      },
+      Conflict: {
+        description: "The request conflicts with the current state, such as an audit that is still running.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+      },
+      RateLimited: {
+        description:
+          "A limit was reached: too many running jobs, or a quota for the hour or day. resetAt or reset_at says when to try again.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: {
+              error: "You already have 3 audits running. Wait for one to finish before starting another.",
+              code: "AUDIT_JOBS_ACTIVE_LIMIT"
+            }
+          }
+        }
+      },
+      GoogleNotConnected: {
+        description: "Search Console is not connected, or needs reconnecting. Open connect_url.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: {
+              error:
+                "Connect Search Console first: open https://seofixkit.com/beta/sites, choose Connect Google, then try again. It takes about 30 seconds and is read-only.",
+              code: "GOOGLE_NOT_CONNECTED",
+              connect_url: "https://seofixkit.com/beta/sites"
+            }
+          }
+        }
+      },
+      GscSiteNotFound: {
+        description: "No connected Search Console property covers the site. properties lists the ones you have.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: {
+              error: "No Search Console property in your connected Google account covers example.com.",
+              code: "SITE_NOT_FOUND",
+              properties: ["sc-domain:example.org"],
+              connect_url: "https://seofixkit.com/beta/sites"
+            }
+          }
+        }
+      },
+      UpstreamError: {
+        description: "A service we depend on (Google, an ad platform, the AI writer or link data) failed.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+      },
+      Unavailable: {
+        description: "The feature is switched off or busy. Try again later.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+      },
+      ProjectResponse: {
+        description: "The site.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok", "project"],
+              properties: {
+                ok: { type: "boolean", const: true },
+                project: { $ref: "#/components/schemas/Project" }
+              }
+            }
+          }
+        }
+      }
+    },
+    schemas: {
+      Error: {
+        type: "object",
+        required: ["error"],
+        additionalProperties: true,
+        properties: {
+          error: { type: "string", description: "What went wrong, in plain English." },
+          code: {
+            type: "string",
+            description:
+              "Machine-readable code when there is one, such as PLAN_REQUIRED, RATE_LIMITED, SITE_VERIFICATION_REQUIRED, AUDIT_JOBS_ACTIVE_LIMIT, LARGE_CRAWL_ACTIVE_LIMIT, LARGE_CRAWL_PLAN_REQUIRED, GOOGLE_NOT_CONNECTED, GOOGLE_RECONNECT, SITE_NOT_FOUND, BROWSER_BUSY or FIX_PACK_REPORT_LOCKED."
+          },
+          field: { type: "string", description: "The request field that failed validation." },
+          hint: { type: "string" },
+          teaser: { type: "boolean", description: "Set with code PLAN_REQUIRED on report endpoints." },
+          message: { type: "string" },
+          upgrade_url: { type: "string", format: "uri", description: "Where to buy a plan." },
+          connect_url: { type: "string", format: "uri" },
+          properties: { type: "array", items: { type: "string" } },
+          site: { description: "The site that needs verifying." },
+          resetAt: { type: "string", format: "date-time" },
+          reset_at: { type: "string", format: "date-time" },
+          retryAfterSeconds: { type: "integer" },
+          fixRequestId: { type: "string" }
+        }
+      },
+      TeaserFields: {
+        type: "object",
+        description:
+          "Present only when the account has no paid plan. Detailed fields are then replaced by locked summaries.",
+        properties: {
+          teaser: { type: "boolean", const: true },
+          code: { type: "string", const: "PLAN_REQUIRED" },
+          message: { type: "string" },
+          upgrade_url: { type: "string", format: "uri", example: "https://seofixkit.com/pricing" }
+        }
+      },
+      CreateAuditRequest: {
+        type: "object",
+        required: ["url"],
+        properties: {
+          url: { type: "string", description: "Public site URL. targetUrl is also accepted." },
+          max_pages: { type: "integer", minimum: 1, maximum: 1000, default: 10 },
+          rendered_crawl_target: {
+            type: "integer",
+            minimum: 0,
+            maximum: 100000,
+            description: "Pages to render for large sites. 0 means the default."
+          },
+          competitor_urls: {
+            oneOf: [{ type: "array", items: { type: "string" } }, { type: "string" }],
+            description: "Up to 5 competitor URLs, as an array or one per line. competitors is also accepted."
+          },
+          extraction_rules: {
+            oneOf: [
+              {
+                type: "array",
+                maxItems: 10,
+                items: {
+                  oneOf: [
+                    { type: "string" },
+                    {
+                      type: "object",
+                      properties: {
+                        name: { type: "string", maxLength: 60 },
+                        type: { type: "string", enum: ["css", "regex"] },
+                        selector: { type: "string" },
+                        attribute: { type: "string" },
+                        pattern: { type: "string" },
+                        flags: { type: "string" }
+                      }
+                    }
+                  ]
+                }
+              },
+              { type: "string" }
+            ],
+            description:
+              "Up to 10 rules that pull values from each page: a CSS selector (optionally with @attribute) or a /regex/. Lines can be prefixed with a name and |."
+          },
+          crawl_settings: {
+            type: "object",
+            properties: {
+              include: { type: "array", maxItems: 20, items: { type: "string", maxLength: 200 } },
+              exclude: { type: "array", maxItems: 20, items: { type: "string", maxLength: 200 } },
+              stripParams: { type: "string", enum: ["none", "all", "listed"], default: "none" },
+              paramNames: { type: "array", maxItems: 20, items: { type: "string" } },
+              userAgent: {
+                type: "string",
+                enum: ["seofixkit", "googlebot-smartphone", "googlebot-desktop", "bingbot", "chrome"],
+                default: "seofixkit"
+              },
+              urlList: {
+                type: "array",
+                maxItems: 500,
+                items: { type: "string" },
+                description: "Crawl only these URLs on the same origin."
+              },
+              followLinks: { type: "boolean" },
+              auth: {
+                type: "object",
+                description: "Basic auth for a staging site.",
+                properties: {
+                  username: { type: "string", maxLength: 200 },
+                  password: { type: "string", maxLength: 200 }
+                }
+              }
+            }
+          },
+          backlinks: {
+            oneOf: [{ type: "array", items: {} }, { type: "string" }],
+            description: "Backlink rows or CSV to audit. backlink_csv is also accepted."
+          },
+          local_seo: { type: "object", additionalProperties: true, description: "Local business details." },
+          business_name: { type: "string" },
+          phone: { type: "string" },
+          address: { type: "string" },
+          gbp_url: { type: "string", description: "Google Business Profile URL." },
+          local_keywords: { oneOf: [{ type: "array", items: {} }, { type: "string" }] },
+          citations: { oneOf: [{ type: "array", items: {} }, { type: "string" }] },
+          keyword_rows: {
+            oneOf: [{ type: "array", items: {} }, { type: "string" }],
+            description: "Keyword rank rows or CSV. gsc_rows and keyword_csv are also accepted."
+          }
+        }
+      },
+      Audit: {
+        type: "object",
+        properties: {
+          audit_id: { type: "string", format: "uuid" },
+          status: { type: "string", enum: ["queued", "running", "complete", "failed"] },
+          url: { type: "string" },
+          target_host: { type: "string" },
+          competitor_urls: { type: "array", items: { type: "string" } },
+          backlink_rows_count: { type: "integer" },
+          local_seo_input: { type: "object", additionalProperties: true },
+          keyword_rows_input: { type: "object", additionalProperties: true },
+          rendered_crawl_target: { type: "object", additionalProperties: true },
+          extraction_rules: { type: "array", items: { type: "object", additionalProperties: true } },
+          max_pages: { type: "integer" },
+          crawl_depth: { type: "object", additionalProperties: true },
+          report_id: { type: "string" },
+          report_url: { type: "string", description: "Empty until the report is ready." },
+          issues_url: { type: "string", description: "Empty until the report is ready." },
+          error: { type: "string" },
+          created_at: { type: "string" },
+          updated_at: { type: "string" },
+          started_at: { type: "string" },
+          completed_at: { type: "string" }
+        }
+      },
+      Issue: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          severity: { type: "string", enum: ["critical", "warning", "notice"] },
+          title: { type: "string" },
+          page_url: { type: "string" },
+          page_label: { type: "string" },
+          evidence: { type: "string" },
+          why: { type: "string" },
+          fix: { type: "string" },
+          acceptance: { type: "string" },
+          confidence: { type: "string" },
+          source: { type: "string" },
+          repair_queue: { type: ["object", "null"], additionalProperties: true }
+        }
+      },
+      Report: {
+        type: "object",
+        additionalProperties: true,
+        description: "Optional sections are null when the audit did not run them. The teaser report has fewer fields.",
+        properties: {
+          id: { type: "string" },
+          url: { type: "string" },
+          score: { type: "number" },
+          summary: { type: "object", additionalProperties: true },
+          crawl_depth: { type: "object", additionalProperties: true },
+          crawl_inventory: { type: ["object", "null"], additionalProperties: true },
+          rendered_crawl_scale: { type: ["object", "null"], additionalProperties: true },
+          crawl_intelligence: { type: ["object", "null"], additionalProperties: true },
+          report_delta: { type: ["object", "null"], additionalProperties: true },
+          performance: { type: ["object", "null"], additionalProperties: true },
+          resource_waterfall: { type: ["object", "null"], additionalProperties: true },
+          competitor_benchmark: { type: ["object", "null"], additionalProperties: true },
+          backlink_audit: { type: ["object", "null"], additionalProperties: true },
+          local_seo_audit: { type: ["object", "null"], additionalProperties: true },
+          keyword_rank_audit: { type: ["object", "null"], additionalProperties: true },
+          keyword_ideas: { type: ["object", "null"], additionalProperties: true },
+          link_profile: { type: ["object", "null"], additionalProperties: true },
+          rank_tracking: { type: ["object", "null"], additionalProperties: true },
+          local_rank_grid: { type: ["object", "null"], additionalProperties: true },
+          crux_history: { type: ["object", "null"], additionalProperties: true },
+          paid_ads: { type: ["object", "null"], additionalProperties: true },
+          local_seo_pack: { type: ["object", "null"], additionalProperties: true },
+          search_performance: { type: ["object", "null"], additionalProperties: true },
+          search_opportunities: { type: ["object", "null"], additionalProperties: true },
+          platform_seo_audit: { type: ["object", "null"], additionalProperties: true },
+          store_markup: { type: ["object", "null"], additionalProperties: true },
+          ai_answer_readiness: { type: ["object", "null"], additionalProperties: true },
+          growth_opportunities: { type: ["object", "null"], additionalProperties: true },
+          geo_readiness: { type: ["object", "null"], additionalProperties: true },
+          custom_extraction: { type: ["object", "null"], additionalProperties: true },
+          findings: { type: "array", items: { $ref: "#/components/schemas/Issue" } },
+          repair_queue: { type: ["object", "null"], additionalProperties: true },
+          repair_plan: { type: "array", items: { type: "object", additionalProperties: true } },
+          repair_brief: { type: "string" },
+          pages: { type: "array", items: { type: "object", additionalProperties: true } },
+          page_summaries: { type: ["array", "null"], items: { type: "object", additionalProperties: true } },
+          report_path: { type: "string" },
+          report_url: { type: "string" },
+          created_at: { type: "string" },
+          expires_at: { type: "string" }
+        }
+      },
+      Project: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          host: { type: "string" },
+          status: { type: "string", description: "pending until verified." },
+          verification_method: { type: "string" },
+          verified_at: { type: "string" },
+          created_at: { type: "string" },
+          updated_at: { type: "string" },
+          verification: {
+            type: "object",
+            description: "Three ways to verify: a DNS TXT record, a file or a meta tag.",
+            properties: {
+              dnsName: { type: "string" },
+              dnsType: { type: "string", const: "TXT" },
+              dnsValue: { type: "string" },
+              filePath: { type: "string" },
+              fileUrl: { type: "string" },
+              fileContents: { type: "string" },
+              metaTag: { type: "string" }
+            }
+          }
+        }
+      },
+      SiteNote: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          id: { type: "string" },
+          kind: { type: "string", enum: ["note", "google", "audit", "fix", "pr", "fixpack"] },
+          day: { type: "string", format: "date" },
+          end: { type: "string" },
+          text: { type: "string" },
+          url: { type: "string" },
+          editable: { type: "boolean", description: "True for your own notes, which you can delete." }
+        }
+      },
+      WebhookEvent: {
+        type: "string",
+        enum: [
+          "audit.completed",
+          "audit.failed",
+          "large_crawl.created",
+          "large_crawl.ready_to_merge",
+          "page.critical_change",
+          "repair_action.drafted",
+          "repair_action.approved",
+          "repair_action.applied",
+          "repair_action.fixed",
+          "repair_action.regressed",
+          "site.expiring"
+        ]
+      },
+      Webhook: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          url: { type: "string" },
+          kind: { type: "string", description: "webhook, or the chat app the URL belongs to." },
+          events: { type: "array", items: { $ref: "#/components/schemas/WebhookEvent" } },
+          status: { type: "string" },
+          createdAt: { type: "string" },
+          updatedAt: { type: "string" },
+          lastDeliveryAt: { type: "string" },
+          lastDeliveryStatus: { type: "string" },
+          lastError: { type: "string" }
+        }
+      },
+      ActionMode: {
+        type: "string",
+        enum: ["self_serve", "teammate", "fix_pack", "cms_draft", "github_pr"],
+        default: "self_serve"
+      },
+      ActionType: {
+        type: "string",
+        enum: ["draft_fix", "metadata_copy", "schema_snippet", "fix_pack_handoff", "cms_draft", "github_pr_draft"],
+        default: "draft_fix"
+      },
+      RepairQueueItemPatch: {
+        type: "object",
+        properties: {
+          issue_id: { type: "string", maxLength: 160, description: "Issue id. issueId is also accepted." },
+          status: { type: "string", enum: ["open", "in_progress", "ignored"] },
+          action_mode: { $ref: "#/components/schemas/ActionMode" },
+          rerun_status: {
+            type: "string",
+            enum: ["not_run", "still_open", "new"],
+            description: "fixed and regressed need proof, so set them with updateRepairAction."
+          }
+        }
+      },
+      RepairQueueItem: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          issue_id: { type: "string" },
+          title: { type: "string" },
+          severity: { type: "string" },
+          page_url: { type: "string" },
+          page_label: { type: "string" },
+          status: {
+            type: "string",
+            enum: ["open", "in_progress", "drafted", "approved", "applied", "fixed", "ignored", "regressed"]
+          },
+          action_mode: { $ref: "#/components/schemas/ActionMode" },
+          rerun_status: { type: "string" },
+          last_rerun_report_id: { type: "string" },
+          proof: { type: "string" },
+          fix: { type: "string" },
+          acceptance: { type: "string" },
+          priority: { type: "number" },
+          latest_action: { type: ["object", "null"], additionalProperties: true },
+          updated_at: { type: "string" }
+        }
+      },
+      RepairQueueSummary: {
+        type: "object",
+        properties: {
+          total: { type: "integer" },
+          open: { type: "integer" },
+          in_progress: { type: "integer" },
+          drafted: { type: "integer" },
+          approved: { type: "integer" },
+          applied: { type: "integer" },
+          fixed: { type: "integer" },
+          ignored: { type: "integer" },
+          regressed: { type: "integer" },
+          with_actions: { type: "integer" },
+          awaiting_approval: { type: "integer" },
+          needs_rerun: { type: "integer" }
+        }
+      },
+      RepairQueueResponse: {
+        type: "object",
+        required: ["ok", "audit_id", "report_id", "items", "summary"],
+        properties: {
+          ok: { type: "boolean", const: true },
+          audit_id: { type: "string" },
+          report_id: { type: "string" },
+          items: { type: "array", items: { $ref: "#/components/schemas/RepairQueueItem" } },
+          summary: { $ref: "#/components/schemas/RepairQueueSummary" },
+          unavailable: { type: "boolean" }
+        }
+      },
+      RepairAction: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          queue_item_id: { type: "string" },
+          issue_id: { type: "string" },
+          action_mode: { $ref: "#/components/schemas/ActionMode" },
+          action_type: { $ref: "#/components/schemas/ActionType" },
+          approval_state: { type: "string", enum: ["drafted", "approved", "ignored"] },
+          execution_state: { type: "string", enum: ["not_started", "recorded", "applied", "blocked"] },
+          rerun_state: { type: "string", enum: ["not_run", "fixed", "still_open", "regressed", "new"] },
+          source_proof: { type: "string" },
+          proposed_change: { type: "string" },
+          acceptance: { type: "string" },
+          rerun_report_id: { type: "string" },
+          created_at: { type: "string" },
+          updated_at: { type: "string" },
+          approved_at: { type: "string" },
+          applied_at: { type: "string" }
+        }
+      },
+      RepairActionResponse: {
+        type: "object",
+        required: ["ok", "action", "queue"],
+        properties: {
+          ok: { type: "boolean", const: true },
+          action: { $ref: "#/components/schemas/RepairAction" },
+          queue: {
+            type: "object",
+            properties: {
+              items: { type: "array", items: { $ref: "#/components/schemas/RepairQueueItem" } },
+              summary: { $ref: "#/components/schemas/RepairQueueSummary" }
+            }
+          }
+        }
+      },
+      LargeCrawlBatch: {
+        type: "object",
+        properties: {
+          batch_id: { type: "string" },
+          batch_index: { type: "integer" },
+          start_index: { type: "integer" },
+          end_index: { type: "integer" },
+          planned_url_count: { type: "integer" },
+          rendered_url_count: { type: "integer" },
+          failed_url_count: { type: "integer" },
+          status: { type: "string" },
+          retry_count: { type: "integer" },
+          error: { type: "string" },
+          updated_at: { type: "string" }
+        }
+      },
+      LargeCrawl: {
+        type: "object",
+        properties: {
+          large_crawl_id: { type: "string" },
+          status: { type: "string" },
+          url: { type: "string" },
+          target_host: { type: "string" },
+          target_pages: { type: "integer" },
+          batch_size: { type: "integer" },
+          max_concurrency: { type: "integer" },
+          crawl_delay_ms: { type: "integer" },
+          max_retries: { type: "integer" },
+          progress: { type: "object", additionalProperties: true },
+          batches: { type: "array", items: { $ref: "#/components/schemas/LargeCrawlBatch" } },
+          sample_frontier: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                frontier_id: { type: "string" },
+                batch_id: { type: "string" },
+                url: { type: "string" },
+                status: { type: "string" },
+                retry_count: { type: "integer" },
+                last_error: { type: "string" }
+              }
+            }
+          },
+          sample_proof: { type: "array", items: { type: "object", additionalProperties: true } },
+          inventory: { type: "object", additionalProperties: true },
+          incremental_mode: { type: "boolean" },
+          previous_crawl_job_id: { type: "string" },
+          crawl_fingerprint: { type: "string" },
+          frontier_ingestion_status: { type: "string" },
+          frontier_stored_count: { type: "integer" },
+          merge_status: { type: "string" },
+          merge_readiness: { type: "object", additionalProperties: true },
+          dead_letter_count: { type: "integer" },
+          report_id: { type: "string" },
+          error: { type: "string" },
+          created_at: { type: "string" },
+          updated_at: { type: "string" },
+          started_at: { type: "string" },
+          completed_at: { type: "string" },
+          expires_at: { type: "string" }
+        }
+      }
+    }
+  }
+};
