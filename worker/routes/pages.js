@@ -6,6 +6,7 @@ import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js
 import { publicPlans } from "../lib/plan-pricing.js";
 import { CHANGELOG, COMPARISONS, DOC_SECTIONS } from "../../shared/acquisition-pages.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
+import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -622,6 +623,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
+      <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
       <section class="band">
         <h2>Compare plans</h2>
         <table class="compare">
@@ -1457,7 +1459,7 @@ const supportHtml = (origin) =>
     description:
       "Email support@seofixkit.com for help with audits, the Fix Pack, billing, refunds or security reports.",
     body: `
-      <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with any question or problem, including an email you expected that never arrived. You can also reply to any SEO Fix Kit email; we use that thread to confirm the account is yours.</p>
+      <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with any question or problem, including an email you expected that never arrived. You can also reply to any SEO Fix Kit email; we use that thread to confirm the account is yours. ${SUPPORT_REPLY_PROMISE.general}</p>
 
       <h2>What to include</h2>
       <p>Include your account email, the site, the report link or ID, your checkout email if it is different, and the repair-queue item you are asking about. For a rerun question, say what changed on the site and when it shipped. For billing, include the receipt email, the payment date, and the plan.</p>

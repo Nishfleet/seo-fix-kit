@@ -10,6 +10,7 @@ import {
   emailText
 } from "./email-layout.js";
 import { OFFER_KEYS } from "./offers.js";
+import { supportStatsLine } from "./support-metrics.js";
 import { hostname } from "./url.js";
 
 export const FIX_REQUEST_STATUSES = new Set([
@@ -352,6 +353,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     `Email errors: ${snapshot.emailErrors}`,
     `Audits: ${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`,
     `Monitors overdue: ${snapshot.overdueSchedules ?? 0}`,
+    snapshot.support ? `Support: ${supportStatsLine(snapshot.support)}` : "",
     snapshot.oldestOpenCreatedAt ? `Oldest open request: ${snapshot.oldestOpenCreatedAt}` : "",
     ...(sales.length ? ["", "Sales, last 7 days:", ...sales] : []),
     ...(sources.length ? ["", "Where they came from, last 7 days:", ...sources] : []),
@@ -378,6 +380,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
         `${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`
       ],
       ["Monitors overdue", String(snapshot.overdueSchedules ?? 0)],
+      ...(snapshot.support ? [["Support", supportStatsLine(snapshot.support)]] : []),
       ["Oldest open request", snapshot.oldestOpenCreatedAt || ""]
     ]),
     section("Sales, last 7 days", sales),

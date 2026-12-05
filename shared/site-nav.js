@@ -87,6 +87,7 @@ export const SITE_FOOTER = [
       { href: "/methodology", label: "How it works" },
       { href: "/docs", label: "Help and API docs" },
       { href: "/changelog", label: "Changelog" },
+      { href: "/roadmap", label: "Roadmap" },
       { href: "/blog", label: "Blog" },
       { href: "/support", label: "Support" },
       { href: "/status", label: "Status" },

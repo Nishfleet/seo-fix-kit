@@ -1,3 +1,5 @@
+import { siteSignalFacts } from "./site-signal-rules.js";
+
 const LIST = 4;
 const MAX_FRAGMENT_LINKS = 300;
 const MAX_IDS = 3000;
@@ -263,7 +265,8 @@ export function technicalFacts(html = "", markup = "", base = "") {
     unmarkedComments: [...new Set(unmarkedComments)].slice(0, 10),
     unmarkedCommentCount: unmarkedComments.length,
     unmarkedPaid: [...new Set(unmarkedPaid)].slice(0, 10),
-    unmarkedPaidCount: unmarkedPaid.length
+    unmarkedPaidCount: unmarkedPaid.length,
+    signals: siteSignalFacts(html, markup, base)
   };
 }
 
