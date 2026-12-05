@@ -15,6 +15,7 @@ import {
   createReportShare,
   revokeReportShare
 } from "../../lib/requests.js";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const NO_ITEMS = [];
 const DEFAULT_BRANDING = {
@@ -196,7 +197,9 @@ export function ClientReportPanel({ report }) {
     <section className="client-report-panel">
       <div className="section-heading">
         <p className="beta-eyebrow">Client reports</p>
-        <h2>Share this report with a client</h2>
+        <h2>
+          Share this report with a client <HelpLink article="share-report" label="Share a report" />
+        </h2>
         <p>
           {brandingUnlocked
             ? "Send a link or PDF with your own name, logo and colours."
