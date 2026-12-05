@@ -1,0 +1,270 @@
+var API_BASE = "https://seofixkit.com";
+var KEY_PROPERTY = "seofixkit.key";
+var MAX_SITES = 10;
+var cc = DataStudioApp.createCommunityConnector();
+
+function getAuthType() {
+  return cc
+    .newAuthTypeResponse()
+    .setAuthType(cc.AuthType.KEY)
+    .setHelpUrl(API_BASE + "/docs")
+    .build();
+}
+
+function setCredentials(request) {
+  var key = String((request && request.key) || "").trim();
+  if (!key || apiFetch_("/v1/projects", null, key).status !== 200) {
+    return { errorCode: "INVALID_CREDENTIALS" };
+  }
+  PropertiesService.getUserProperties().setProperty(KEY_PROPERTY, key);
+  return { errorCode: "NONE" };
+}
+
+function isAuthValid() {
+  var key = PropertiesService.getUserProperties().getProperty(KEY_PROPERTY);
+  return Boolean(key) && apiFetch_("/v1/projects", null, key).status === 200;
+}
+
+function resetAuth() {
+  PropertiesService.getUserProperties().deleteProperty(KEY_PROPERTY);
+}
+
+function isAdminUser() {
+  return false;
+}
+
+function getConfig() {
+  var config = cc.getConfig();
+  config
+    .newInfo()
+    .setId("intro")
+    .setText(
+      "Pick what to chart. Audit history and issues work on every plan; full issue titles and Search Console need a paid SEO Fix Kit plan."
+    );
+  config
+    .newSelectSingle()
+    .setId("dataset")
+    .setName("Data")
+    .addOption(config.newOptionBuilder().setLabel("Audit score history").setValue("audits"))
+    .addOption(config.newOptionBuilder().setLabel("Issues from the latest audit in the date range").setValue("issues"))
+    .addOption(config.newOptionBuilder().setLabel("Search Console clicks and impressions by day").setValue("search"))
+    .setAllowOverride(true);
+  var sites = config
+    .newSelectSingle()
+    .setId("site")
+    .setName("Site")
+    .setHelpText("Leave on All sites to chart every site in the account.")
+    .addOption(config.newOptionBuilder().setLabel("All sites").setValue("all"))
+    .setAllowOverride(true);
+  projectHosts_().forEach(function (host) {
+    sites.addOption(config.newOptionBuilder().setLabel(host).setValue(host));
+  });
+  config.setDateRangeRequired(true);
+  return config.build();
+}
+
+function getSchema(request) {
+  return { schema: fieldsFor_(dataset_(request)).build() };
+}
+
+function getData(request) {
+  var dataset = dataset_(request);
+  var names = request.fields.map(function (field) {
+    return field.name;
+  });
+  var site = siteParam_(request);
+  var range = request.dateRange || {};
+  var records;
+  if (dataset === "issues") records = issueRecords_(site, range);
+  else if (dataset === "search") records = searchRecords_(site, range);
+  else records = auditRows_(site, range).map(auditRecord_);
+  return {
+    schema: fieldsFor_(dataset).forIds(names).build(),
+    rows: records.map(function (record) {
+      return {
+        values: names.map(function (name) {
+          return record[name] === undefined ? null : record[name];
+        })
+      };
+    })
+  };
+}
+
+function fieldsFor_(dataset) {
+  var fields = cc.getFields();
+  var types = cc.FieldType;
+  var agg = cc.AggregationType;
+  dimension_(fields, "date", "Audit date", types.YEAR_MONTH_DAY);
+  dimension_(fields, "site", "Site", types.TEXT);
+  if (dataset === "search") {
+    fields.getFieldById("date").setName("Date");
+    metric_(fields, "clicks", "Clicks", types.NUMBER, agg.SUM);
+    metric_(fields, "impressions", "Impressions", types.NUMBER, agg.SUM);
+    metric_(fields, "ctr", "CTR", types.PERCENT, agg.AVG);
+    metric_(fields, "position", "Average position", types.NUMBER, agg.AVG);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("clicks");
+    return fields;
+  }
+  dimension_(fields, "reportId", "Report ID", types.TEXT);
+  if (dataset === "issues") {
+    dimension_(fields, "issueTitle", "Issue", types.TEXT);
+    dimension_(fields, "issueArea", "Issue area", types.TEXT);
+    dimension_(fields, "severity", "Severity", types.TEXT);
+    dimension_(fields, "pageUrl", "Page", types.URL);
+    metric_(fields, "issueCount", "Issues", types.NUMBER, agg.SUM);
+    fields.setDefaultDimension("issueArea");
+    fields.setDefaultMetric("issueCount");
+    return fields;
+  }
+  dimension_(fields, "auditedAt", "Audited at", types.YEAR_MONTH_DAY_SECOND);
+  dimension_(fields, "pageUrl", "Audited URL", types.URL);
+  metric_(fields, "score", "Score", types.NUMBER, agg.AVG);
+  metric_(fields, "critical", "Critical", types.NUMBER, agg.AVG);
+  metric_(fields, "warnings", "Warnings", types.NUMBER, agg.AVG);
+  metric_(fields, "notices", "Notices", types.NUMBER, agg.AVG);
+  metric_(fields, "totalIssues", "Total issues", types.NUMBER, agg.AVG);
+  metric_(fields, "pagesCrawled", "Pages crawled", types.NUMBER, agg.AVG);
+  metric_(fields, "audits", "Audits", types.NUMBER, agg.SUM);
+  fields.setDefaultDimension("date");
+  fields.setDefaultMetric("score");
+  return fields;
+}
+
+function dimension_(fields, id, name, type) {
+  fields.newDimension().setId(id).setName(name).setType(type);
+}
+
+function metric_(fields, id, name, type, aggregation) {
+  fields.newMetric().setId(id).setName(name).setType(type).setAggregation(aggregation);
+}
+
+function auditRows_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  return apiJson_("/v1/looker/audits" + query).rows || [];
+}
+
+function auditRecord_(row) {
+  return {
+    date: compactDate_(row.date),
+    auditedAt: compactDate_(row.audited_at).slice(0, 14),
+    site: row.site,
+    reportId: row.report_id,
+    pageUrl: row.url,
+    score: row.score,
+    critical: row.critical,
+    warnings: row.warnings,
+    notices: row.notices,
+    totalIssues: row.total_issues,
+    pagesCrawled: row.pages_crawled,
+    audits: 1
+  };
+}
+
+function issueRecords_(site, range) {
+  var latest = {};
+  auditRows_(site, range).forEach(function (row) {
+    if (row.report_available) latest[row.site] = row;
+  });
+  var records = [];
+  Object.keys(latest).forEach(function (host) {
+    var audit = latest[host];
+    var body = apiJson_("/v1/audits/" + encodeURIComponent(audit.report_id) + "/issues");
+    (body.issues || []).forEach(function (issue) {
+      records.push({
+        date: compactDate_(audit.date),
+        site: host,
+        reportId: audit.report_id,
+        issueTitle: issue.title || (body.teaser ? "Locked: upgrade to see this issue" : ""),
+        issueArea: issue.area || "Other",
+        severity: issue.severity || "",
+        pageUrl: issue.page_url || "",
+        issueCount: 1
+      });
+    });
+  });
+  return records;
+}
+
+function searchRecords_(site, range) {
+  var hosts = site ? [site] : projectHosts_().slice(0, MAX_SITES);
+  var records = [];
+  hosts.forEach(function (host) {
+    var response = apiFetch_("/v1/search-console/query", {
+      site: host,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      dimensions: ["date"],
+      limit: 5000
+    });
+    var body = parseBody_(response);
+    if (response.status === 404 && body.code === "SITE_NOT_FOUND" && !site) return;
+    if (response.status !== 200) throwUserError_(body.error || "SEO Fix Kit returned " + response.status + ".");
+    (body.rows || []).forEach(function (row) {
+      records.push({
+        date: compactDate_(row.keys.date),
+        site: host,
+        clicks: row.clicks,
+        impressions: row.impressions,
+        ctr: row.ctr,
+        position: row.position
+      });
+    });
+  });
+  return records;
+}
+
+function projectHosts_() {
+  return (apiJson_("/v1/projects").projects || []).map(function (project) {
+    return project.host;
+  });
+}
+
+function dataset_(request) {
+  var value = request && request.configParams && request.configParams.dataset;
+  return value === "issues" || value === "search" ? value : "audits";
+}
+
+function siteParam_(request) {
+  var value = request && request.configParams && request.configParams.site;
+  return value && value !== "all" ? value : "";
+}
+
+function compactDate_(value) {
+  return String(value || "").replace(/[^0-9]/g, "");
+}
+
+function apiFetch_(path, payload, key) {
+  var token = key || PropertiesService.getUserProperties().getProperty(KEY_PROPERTY) || "";
+  var options = {
+    method: payload ? "post" : "get",
+    headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+    muteHttpExceptions: true
+  };
+  if (payload) {
+    options.contentType = "application/json";
+    options.payload = JSON.stringify(payload);
+  }
+  var response = UrlFetchApp.fetch(API_BASE + path, options);
+  return { status: response.getResponseCode(), text: response.getContentText() };
+}
+
+function parseBody_(response) {
+  try {
+    return JSON.parse(response.text);
+  } catch (error) {
+    return {};
+  }
+}
+
+function apiJson_(path) {
+  var response = apiFetch_(path);
+  var body = parseBody_(response);
+  if (response.status !== 200) throwUserError_(body.error || "SEO Fix Kit returned " + response.status + ".");
+  return body;
+}
+
+function throwUserError_(message) {
+  cc.newUserError().setDebugText(message).setText(message).throwException();
+}
