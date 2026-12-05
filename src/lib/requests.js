@@ -344,6 +344,13 @@ export const fetchEmailPreferences = async () =>
   apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
 export const saveEmailPreferences = async (auditEmails) =>
   send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
+export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>
+  send(
+    "PUT",
+    `/api/audit/schedules/${enc(scheduleId)}/clients`,
+    { clientEmails, clientName },
+    "The client addresses didn’t save. Try again."
+  );
 export const loadScoreBadge = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/badge`, { fallbackError: "Your score badge didn’t load. Try again." });
 export const createScoreBadge = async (reportId) =>

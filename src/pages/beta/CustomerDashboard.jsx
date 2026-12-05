@@ -19,6 +19,9 @@ const GoogleDataCard = lazy(() =>
 const BingWebmasterCard = lazy(() =>
   import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
 );
+const ClientReportRecipients = lazy(() =>
+  import("./ClientReportRecipients.jsx").then((module) => ({ default: module.ClientReportRecipients }))
+);
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
@@ -464,6 +467,7 @@ export function SitesPage({
   const schedules = accountData?.schedules || [];
   const monitoring = accountData?.monitoring || {};
   const uptimeIncluded = Boolean(accountData?.uptimeAlerts?.included);
+  const agencyExtras = Boolean(accountData?.agencyExtras);
   const isFounder = accountData?.owner?.accessMode === "founder-override";
   const loaded = Boolean(accountData);
   const otherChecks = schedules.filter(
@@ -551,6 +555,11 @@ export function SitesPage({
                         : "Add one of these to your site, then click Verify. Most people use the homepage tag."}
                     </p>
                     {verified && monitor && <p className="site-row-uptime">{uptimeDetail(monitor, uptimeIncluded)}</p>}
+                    {verified && monitor && agencyExtras && (
+                      <Suspense fallback={null}>
+                        <ClientReportRecipients schedule={monitor} />
+                      </Suspense>
+                    )}
                   </div>
                   <div className="site-row-actions">
                     {verified ? (
@@ -640,6 +649,11 @@ export function SitesPage({
                       : `Checks ${schedule.targetUrl} every week. Add and verify the site above to check every page.`}
                   </p>
                   <p className="site-row-uptime">{uptimeDetail(schedule, uptimeIncluded)}</p>
+                  {agencyExtras && (
+                    <Suspense fallback={null}>
+                      <ClientReportRecipients schedule={schedule} />
+                    </Suspense>
+                  )}
                 </div>
                 <div className="site-row-actions">
                   {schedule.lastReportPath && (

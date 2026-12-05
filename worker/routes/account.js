@@ -1,3 +1,4 @@
+import { hasAgencyExtras } from "../lib/paid-features.js";
 import { jsonNoStore } from "../lib/http.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
@@ -100,6 +101,7 @@ async function getAccountSummary(request, env) {
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, schedules.length);
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail);
   const uptimeAlerts = { included: await uptimeAlertsIncluded(env, access.ownerEmail, access) };
+  const agencyExtras = await hasAgencyExtras(env, access.ownerEmail, access);
 
   return jsonNoStore({
     ok: true,
@@ -139,6 +141,7 @@ async function getAccountSummary(request, env) {
     monitoring,
     agencyWorkspace,
     uptimeAlerts,
+    agencyExtras,
     nextActions: accountNextActions(recentReports, requests, sites, recentAuditJobs, repairAgent)
   });
 }

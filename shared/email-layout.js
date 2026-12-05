@@ -25,10 +25,18 @@ export function emailButton(href, label) {
   ].join("");
 }
 
-/** @param {{ preheader?: string, body?: string }} [parts]
+/** @param {{ preheader?: string, body?: string, brand?: { name: string, logoUrl?: string, color?: string, footer?: string } | null }} [parts]
  * @returns {string}
  */
-export function emailLayout({ preheader = "", body = "" } = {}) {
+export function emailLayout({ preheader = "", body = "", brand = null } = {}) {
+  const brandColor = brand?.color && /^#[0-9a-f]{6}$/i.test(brand.color) ? brand.color : LINK;
+  const logo = brand?.logoUrl && /^https:\/\//.test(brand.logoUrl) ? brand.logoUrl : "";
+  const header = brand
+    ? `${logo ? `<img src="${escapeHtml(logo)}" height="24" alt="" style="border:0;display:inline-block;margin-right:10px;max-width:120px;vertical-align:-6px">` : ""}${escapeHtml(brand.name)}`
+    : `<img src="https://seofixkit.com/brand/app-icon-48.png" width="24" height="24" alt="" style="background:${LINK};border:0;border-radius:6px;display:inline-block;margin-right:10px;vertical-align:-6px">SEO Fix Kit`;
+  const footer = brand
+    ? `<span style="border-top:3px solid ${brandColor};display:inline-block;padding-top:8px">${escapeHtml(brand.footer || brand.name)}</span>`
+    : `SEO Fix Kit &middot; <a href="https://seofixkit.com" style="color:${LINK};text-decoration:none">seofixkit.com</a><br />For help, email <a href="mailto:${SUPPORT_EMAIL}" style="color:${LINK};text-decoration:none">${SUPPORT_EMAIL}</a>.`;
   const preview = String(preheader || "").trim();
   return [
     "<!doctype html>",
@@ -37,7 +45,7 @@ export function emailLayout({ preheader = "", body = "" } = {}) {
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
     '<meta name="color-scheme" content="light" />',
-    "<title>SEO Fix Kit</title>",
+    `<title>${brand ? escapeHtml(brand.name) : "SEO Fix Kit"}</title>`,
     "</head>",
     `<body style="background:#f5f4ef;margin:0;padding:0;-webkit-text-size-adjust:100%">`,
     preview
@@ -49,7 +57,7 @@ export function emailLayout({ preheader = "", body = "" } = {}) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">',
     "<tr>",
     `<td style="padding:0 4px 20px;font-family:${FONT_STACK};font-size:16px;font-weight:650;color:${INK};letter-spacing:-0.015em">`,
-    `<img src="https://seofixkit.com/brand/app-icon-48.png" width="24" height="24" alt="" style="background:${LINK};border:0;border-radius:6px;display:inline-block;margin-right:10px;vertical-align:-6px">SEO Fix Kit`,
+    header,
     "</td>",
     "</tr>",
     "<tr>",
@@ -59,8 +67,7 @@ export function emailLayout({ preheader = "", body = "" } = {}) {
     "</tr>",
     "<tr>",
     `<td style="padding:20px 4px 0;font-family:${FONT_STACK};font-size:12px;line-height:18px;color:${MUTED}">`,
-    `SEO Fix Kit &middot; <a href="https://seofixkit.com" style="color:${LINK};text-decoration:none">seofixkit.com</a><br />`,
-    `For help, email <a href="mailto:${SUPPORT_EMAIL}" style="color:${LINK};text-decoration:none">${SUPPORT_EMAIL}</a>.`,
+    footer,
     "</td>",
     "</tr>",
     "</table>",
