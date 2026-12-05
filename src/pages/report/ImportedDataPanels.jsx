@@ -104,9 +104,6 @@ export function BacklinkAuditPanel({ audit }) {
         <Metric label="Risky" value={summary.toxicRisk || 0} />
         <Metric label="Broken" value={summary.brokenTargets || 0} />
       </div>
-      {summary.assetLinksFiltered > 0 && (
-        <p className="quiet-note">{summary.assetLinksFiltered} image, script or CDN links left out: not backlinks.</p>
-      )}
 
       <PriorityRepair className="backlink-priority" repair={repairs[0]} workType="review" />
 

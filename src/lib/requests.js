@@ -443,3 +443,7 @@ export const runReportTranslation = async (reportId, language) =>
   );
 export const runFanOut = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/fan-out`, undefined, "The AI follow-up searches didn’t run. Try again.");
+export const fetchLinkOpportunities = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
+export const saveOutreach = async (reportId, body) =>
+  send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");

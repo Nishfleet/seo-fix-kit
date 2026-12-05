@@ -162,8 +162,8 @@ export function TeaserReport({ report }) {
         )}
         {report.competitorPlaybook && (
           <p className="teaser-gain">
-            Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you have no page
-            for. Unlock to see which, with a {report.competitorPlaybook.calendarItems}-page content calendar.
+            Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you lack. Unlock
+            your content calendar.
           </p>
         )}
         {report.linkProfile && (
