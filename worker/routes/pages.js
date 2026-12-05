@@ -51,6 +51,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/docs/api](https://seofixkit.com/docs/api): API reference: every REST endpoint with parameters, curl examples and responses.
 - [${origin}/openapi.json](https://seofixkit.com/openapi.json): OpenAPI 3.1 spec for the REST API. Official JavaScript (@seofixkit/sdk) and Python (seofixkit) clients are generated from it.
 - [${origin}/issues](https://seofixkit.com/issues): Issue library: what each audit check means, why it matters and how to fix it. Each page also has a .md version.
+- [${origin}/checks](https://seofixkit.com/checks): Check catalogue: the full counted list of every check an audit runs, by area and severity (also /checks.json and /checks.md).
 - [${origin}/status](https://seofixkit.com/status): Live service status, including each integration.
 - [${origin}/docs](https://seofixkit.com/docs): Searchable help center and API docs.
 - [${origin}/changelog](https://seofixkit.com/changelog): What shipped, newest first.

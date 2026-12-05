@@ -98,6 +98,7 @@ import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pa
 import * as feedback from "./routes/feedback.js";
 import * as retention from "./routes/retention.js";
 import { apiReferenceHtml, openApiDocument } from "./routes/api-reference.js";
+import { checksIndexHtml, checksJson, checksMarkdown } from "./routes/checks.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
 import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
 import {
@@ -803,6 +804,9 @@ app.get("/docs/:slug", (c) => {
 });
 app.get("/changelog", htmlPage(pages.changelogHtml));
 app.get("/issues", htmlPage(issuesIndexHtml));
+app.get("/checks", htmlPage(checksIndexHtml));
+app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
+app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
 app.get("/issues/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {

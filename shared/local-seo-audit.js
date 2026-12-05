@@ -1,4 +1,5 @@
 import { stripRawTextBlocks } from "./html.js";
+import { gridSetting } from "./local-rank-grid.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, splitDelimitedLine } from "./text.js";
 
@@ -53,7 +54,9 @@ export function parseLocalSeoInput(input = {}, targetUrl, options = {}) {
       input.citation_rows ??
       input.citationUrls ??
       input.citation_urls,
-    citationCsv: source.citationCsv ?? source.citation_csv ?? input.citationCsv ?? input.citation_csv
+    citationCsv: source.citationCsv ?? source.citation_csv ?? input.citationCsv ?? input.citation_csv,
+    gridSize: source.gridSize ?? source.grid_size ?? input.gridSize ?? input.grid_size,
+    gridSpacingKm: source.gridSpacingKm ?? source.grid_spacing_km ?? input.gridSpacingKm ?? input.grid_spacing_km
   };
 
   const normalized = {
@@ -64,6 +67,9 @@ export function parseLocalSeoInput(input = {}, targetUrl, options = {}) {
     localKeywords: parseKeywordInput(merged.localKeywords).slice(0, MAX_LOCAL_KEYWORDS),
     citationRows: []
   };
+  const grid = gridSetting(merged.gridSize, merged.gridSpacingKm);
+  normalized.gridSize = grid.size;
+  normalized.gridSpacingKm = grid.spacingKm;
 
   if (
     normalized.googleBusinessProfileUrl &&
@@ -119,6 +125,7 @@ export function localSeoInputKey(input = {}) {
     input.address || "",
     input.googleBusinessProfileUrl || "",
     ...(input.localKeywords || []).slice().sort(),
+    Object.values(gridSetting(input.gridSize, input.gridSpacingKm)).join("x"),
     ...(input.citationRows || [])
       .map(
         (row) =>
