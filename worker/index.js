@@ -38,6 +38,7 @@ import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/compet
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
+import { runReportAdCopy } from "./routes/ad-copy.js";
 import { getUiTranslation } from "./routes/ui-translation.js";
 import * as aiVisibility from "./routes/ai-visibility.js";
 import * as repairAgent from "./routes/repair-agent.js";
@@ -294,6 +295,7 @@ for (const path of [
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
   "/api/reports/:id/fan-out",
+  "/api/reports/:id/ad-copy",
   "/api/reports/:id/translations/:language",
   "/api/reports/:id/repair-queue",
   "/api/reports/:id/repair-actions",
@@ -330,6 +332,7 @@ app.post(
   "/api/reports/:id/translations/:language",
   route((request, env) => runReportTranslation(request, env))
 );
+app.post("/api/reports/:id/ad-copy", route(runReportAdCopy));
 app.post(
   "/api/reports/:id/fan-out",
   route((request, env) => runReportFanOut(request, env))
@@ -390,6 +393,7 @@ app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
 app.get("/v1/audits/:id/issues", route(developerApi.apiGetAuditIssues));
 app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
 app.get("/v1/audits/:id/paid-ads", route(developerApi.apiGetPaidAds));
+app.post("/v1/audits/:id/ad-copy", route(developerApi.apiWriteAdCopy));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));

@@ -1,0 +1,381 @@
+import { brandToken, isBrandQuery } from "./search-opportunities.js";
+
+const STOP_WORDS = new Set(
+  "a an and are as at be by for from how i in is it my near of on or the to what with you your me us vs".split(" ")
+);
+const MANUAL_BIDDING = new Set(["MANUAL_CPC", "MANUAL_CPM", "MANUAL_CPV", "ENHANCED_CPC"]);
+const WEAK_STRENGTH = new Set(["POOR", "AVERAGE"]);
+const LIMITED_APPROVAL = new Set(["DISAPPROVED", "APPROVED_LIMITED", "AREA_OF_INTEREST_ONLY"]);
+const COMPONENT_LABELS = {
+  expectedCtr: "expected click-through rate",
+  creative: "ad relevance",
+  landingPage: "landing page experience"
+};
+const TOP = 50;
+
+export const ADS_ACCOUNT_TITLES = Object.freeze({
+  noConversions: "Google Ads has no conversion tracking",
+  silentConversions: "A Google Ads conversion action recorded nothing in 30 days",
+  wasted: "Ad spend on searches that never convert",
+  overlap: "You pay for searches you already rank top 3 for",
+  lowQuality: "Keywords with a low Quality Score",
+  budgetLimited: "Converting campaigns are limited by budget",
+  rankLimited: "Campaigns lose most impressions to ad rank",
+  broadManual: "Broad match keywords on manual bidding",
+  weakAds: "Responsive search ads with poor or average ad strength",
+  disapproved: "Ads disapproved or limited by policy"
+});
+
+const money = (value) => Math.round((Number(value) || 0) * 100) / 100;
+const num = (value) => Number(value) || 0;
+const words = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu) || [];
+const listed = (items, count = 3) =>
+  items.slice(0, count).join(", ") + (items.length > count ? ` and ${items.length - count} more` : "");
+
+export function microsToMoney(micros) {
+  return money(num(micros) / 1e6);
+}
+
+export function accountTotals(campaigns = []) {
+  const cost = money(campaigns.reduce((sum, row) => sum + num(row.cost), 0));
+  const conversions = Math.round(campaigns.reduce((sum, row) => sum + num(row.conversions), 0) * 100) / 100;
+  const value = money(campaigns.reduce((sum, row) => sum + num(row.value), 0));
+  return { cost, conversions, value, cpa: conversions > 0 ? money(cost / conversions) : null };
+}
+
+export function wastedSearchTerms(searchTerms = [], { cpa = null } = {}) {
+  const floor = cpa ? cpa : 0;
+  const byTerm = new Map();
+  for (const row of searchTerms) {
+    const key = String(row.term || "")
+      .trim()
+      .toLowerCase();
+    if (!key) continue;
+    const entry = byTerm.get(key) || {
+      term: key,
+      cost: 0,
+      clicks: 0,
+      conversions: 0,
+      excluded: false,
+      campaigns: new Set()
+    };
+    entry.cost += num(row.cost);
+    entry.clicks += num(row.clicks);
+    entry.conversions += num(row.conversions);
+    if (/EXCLUDED/.test(String(row.status || ""))) entry.excluded = true;
+    if (row.campaign) entry.campaigns.add(row.campaign);
+    byTerm.set(key, entry);
+  }
+  return [...byTerm.values()]
+    .filter((row) => money(row.cost) > 0 && row.conversions === 0 && !row.excluded)
+    .filter((row) => row.clicks >= 3 || (floor > 0 && row.cost >= floor))
+    .map(({ campaigns, ...row }) => ({
+      ...row,
+      cost: money(row.cost),
+      campaign: [...campaigns].sort()[0] || "",
+      campaigns: [...campaigns].sort()
+    }))
+    .sort((a, b) => b.cost - a.cost || a.term.localeCompare(b.term));
+}
+
+export function negativeSuggestions({ searchTerms = [], keywords = [], wasted = [], brand = "" } = {}) {
+  const protectedWords = new Set();
+  for (const row of searchTerms)
+    if (num(row.conversions) > 0) for (const word of words(row.term)) protectedWords.add(word);
+  for (const row of keywords) for (const word of words(row.text)) protectedWords.add(word);
+  const byWord = new Map();
+  for (const row of wasted) {
+    for (const word of new Set(words(row.term))) {
+      if (STOP_WORDS.has(word) || protectedWords.has(word) || word.length < 3 || (brand && word.includes(brand)))
+        continue;
+      const entry = byWord.get(word) || { keyword: word, cost: 0, terms: 0, campaigns: new Set() };
+      entry.cost += num(row.cost);
+      entry.terms += 1;
+      for (const campaign of row.campaigns || [row.campaign].filter(Boolean)) entry.campaigns.add(campaign);
+      byWord.set(word, entry);
+    }
+  }
+  const phrase = [...byWord.values()]
+    .filter((entry) => entry.terms >= 2)
+    .sort((a, b) => b.cost - a.cost || a.keyword.localeCompare(b.keyword))
+    .slice(0, TOP)
+    .map((entry) => ({
+      keyword: entry.keyword,
+      matchType: "PHRASE",
+      cost: money(entry.cost),
+      terms: entry.terms,
+      campaigns: [...entry.campaigns].sort()
+    }));
+  const covered = (term) => words(term).some((word) => phrase.some((item) => item.keyword === word));
+  const exact = wasted
+    .filter((row) => !covered(row.term) && !isBrandQuery(row.term, brand))
+    .slice(0, TOP)
+    .map((row) => ({
+      keyword: String(row.term).toLowerCase(),
+      matchType: "EXACT",
+      cost: money(row.cost),
+      terms: 1,
+      campaigns: row.campaigns || (row.campaign ? [row.campaign] : [])
+    }));
+  return [...phrase, ...exact];
+}
+
+const csvCell = (value) => {
+  const text = String(value ?? "");
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
+export function negativesCsv(negatives = []) {
+  const rows = [["Campaign", "Keyword", "Criterion Type"]];
+  for (const item of negatives) {
+    const type = item.matchType === "EXACT" ? "Negative Exact" : "Negative Phrase";
+    for (const campaign of item.campaigns.length ? item.campaigns : [""]) rows.push([campaign, item.keyword, type]);
+  }
+  return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
+}
+
+export function seoOverlap({ searchTerms = [], keywordRows = [], brand = "" } = {}) {
+  const organic = new Map();
+  for (const row of keywordRows || []) {
+    const query = String(row?.query || "")
+      .trim()
+      .toLowerCase();
+    const position = num(row.position);
+    if (!query || !position) continue;
+    const best = organic.get(query);
+    if (!best || position < best.position) organic.set(query, { position, clicks: num(row.clicks) });
+  }
+  const paid = new Map();
+  for (const row of searchTerms) {
+    const term = String(row.term || "")
+      .trim()
+      .toLowerCase();
+    if (!term || isBrandQuery(term, brand)) continue;
+    const entry = paid.get(term) || { term, cost: 0, clicks: 0, conversions: 0 };
+    entry.cost += num(row.cost);
+    entry.clicks += num(row.clicks);
+    entry.conversions += num(row.conversions);
+    paid.set(term, entry);
+  }
+  return [...paid.values()]
+    .filter((entry) => entry.cost > 0 && organic.get(entry.term)?.position <= 3)
+    .map((entry) => ({
+      ...entry,
+      cost: money(entry.cost),
+      organicPosition: organic.get(entry.term).position,
+      organicClicks: organic.get(entry.term).clicks
+    }))
+    .sort((a, b) => b.cost - a.cost || a.term.localeCompare(b.term));
+}
+
+function problem(key, severity, evidence, fix, extra = {}) {
+  return { key, title: ADS_ACCOUNT_TITLES[key], severity, evidence, fix, ...extra };
+}
+
+export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [] } = {}) {
+  const campaigns = data.campaigns || [];
+  const searchTerms = data.searchTerms || [];
+  const keywords = data.keywords || [];
+  const ads = data.ads || [];
+  const actions = data.conversionActions || [];
+  const currency = data.account?.currency || "USD";
+  const brand = brandToken(host);
+  const totals = accountTotals(campaigns);
+  const wasted = wastedSearchTerms(searchTerms, { cpa: totals.cpa });
+  const wastedCost = money(wasted.reduce((sum, row) => sum + num(row.cost), 0));
+  const negatives = negativeSuggestions({ searchTerms, keywords, wasted, brand });
+  const overlap = seoOverlap({ searchTerms, keywordRows, brand });
+  const fmt = (value) => `${money(value).toFixed(2)} ${currency}`;
+  const problems = [];
+
+  const enabledActions = actions.filter((action) => action.status === "ENABLED");
+  if (totals.cost > 0 && !enabledActions.length) {
+    problems.push(
+      problem(
+        "noConversions",
+        "critical",
+        `The account spent ${fmt(totals.cost)} in 30 days and has no enabled conversion action.`,
+        "Create a conversion action for each sale, lead or sign-up and install it on the thank-you page (or import GA4 key events), so bidding can learn what works."
+      )
+    );
+  } else if (totals.cost > 0) {
+    const silent = enabledActions.filter((action) => action.primary && action.conversions === 0);
+    if (silent.length)
+      problems.push(
+        problem(
+          "silentConversions",
+          "warning",
+          `${listed(silent.map((action) => `"${action.name}"`))} ${silent.length === 1 ? "is" : "are"} primary and recorded no conversions in 30 days while the account spent ${fmt(totals.cost)}.`,
+          "Test each conversion with Google Tag Assistant; fix or demote actions that no longer fire, so bidding doesn't optimize toward nothing.",
+          { items: silent.map((action) => action.name) }
+        )
+      );
+  }
+
+  if (wasted.length)
+    problems.push(
+      problem(
+        "wasted",
+        wastedCost >= totals.cost * 0.1 ? "critical" : "warning",
+        `${wasted.length} search terms cost ${fmt(wastedCost)} with no conversions (${totals.cost ? Math.round((wastedCost / totals.cost) * 100) : 0}% of spend). Biggest: "${wasted[0].term}" at ${fmt(wasted[0].cost)}.`,
+        `Add the ${negatives.length} negative keywords below (phrase match for words that keep wasting money, exact match for single searches).`,
+        { cost: wastedCost, items: wasted.slice(0, TOP).map((row) => row.term) }
+      )
+    );
+
+  if (overlap.length) {
+    const cost = money(overlap.reduce((sum, row) => sum + row.cost, 0));
+    problems.push(
+      problem(
+        "overlap",
+        "notice",
+        `${overlap.length} non-brand searches you rank top 3 for organically cost ${fmt(cost)} in ads, led by "${overlap[0].term}" (organic position ${overlap[0].organicPosition}, ${fmt(overlap[0].cost)}).`,
+        "Pause or lower bids on these for two weeks and compare total clicks and conversions; keep the ad only where it adds sales.",
+        { cost, items: overlap.slice(0, TOP).map((row) => row.term) }
+      )
+    );
+  }
+
+  const lowQuality = keywords
+    .filter((row) => num(row.qualityScore) > 0 && num(row.qualityScore) <= 4 && num(row.cost) > 0)
+    .sort((a, b) => num(b.cost) - num(a.cost));
+  if (lowQuality.length) {
+    const weakest = Object.entries(COMPONENT_LABELS)
+      .map(([key, label]) => [label, lowQuality.filter((row) => row[key] === "BELOW_AVERAGE").length])
+      .sort((a, b) => b[1] - a[1]);
+    const cost = money(lowQuality.reduce((sum, row) => sum + num(row.cost), 0));
+    problems.push(
+      problem(
+        "lowQuality",
+        "warning",
+        `${lowQuality.length} keywords with a Quality Score of 4 or less cost ${fmt(cost)}. Most often below average: ${weakest[0][0]} (${weakest[0][1]} keywords). Lowest: "${lowQuality[0].text}" scores ${lowQuality[0].qualityScore}.`,
+        weakest[0][0] === "landing page experience"
+          ? "Send these keywords to a page that answers the search, loads fast on mobile and has one clear call to action; the site checks above list what to fix."
+          : "Split these keywords into tighter ad groups and write ads that repeat the search in the headline.",
+        { cost, items: lowQuality.slice(0, TOP).map((row) => `${row.text} (${row.qualityScore})`) }
+      )
+    );
+  }
+
+  const budgetLimited = campaigns.filter((row) => num(row.budgetLost) >= 0.1 && num(row.conversions) > 0);
+  if (budgetLimited.length)
+    problems.push(
+      problem(
+        "budgetLimited",
+        "warning",
+        `${listed(budgetLimited.map((row) => `"${row.name}" (${Math.round(num(row.budgetLost) * 100)}% of impressions lost to budget)`))}.`,
+        "Move budget from the wasted searches above into these campaigns, or raise their daily budget while cost per conversion holds.",
+        { items: budgetLimited.map((row) => row.name) }
+      )
+    );
+
+  const rankLimited = campaigns.filter((row) => num(row.rankLost) >= 0.4 && num(row.cost) > 0);
+  if (rankLimited.length)
+    problems.push(
+      problem(
+        "rankLimited",
+        "notice",
+        `${listed(rankLimited.map((row) => `"${row.name}" (${Math.round(num(row.rankLost) * 100)}% lost to rank)`))}.`,
+        "Raise Quality Score first (tighter ad groups, matching landing pages), then bids, before adding budget.",
+        { items: rankLimited.map((row) => row.name) }
+      )
+    );
+
+  const broadManual = keywords.filter((row) => row.matchType === "BROAD" && MANUAL_BIDDING.has(row.bidding));
+  if (broadManual.length) {
+    const cost = money(broadManual.reduce((sum, row) => sum + num(row.cost), 0));
+    problems.push(
+      problem(
+        "broadManual",
+        "warning",
+        `${broadManual.length} broad match keywords run on manual bidding and cost ${fmt(cost)}, led by "${broadManual[0].text}".`,
+        "Use phrase or exact match with manual bids, or move broad match to Maximize conversions or Target CPA once conversion tracking works.",
+        { cost, items: broadManual.slice(0, TOP).map((row) => row.text) }
+      )
+    );
+  }
+
+  const responsive = ads.filter((ad) => ad.type === "RESPONSIVE_SEARCH_AD");
+  const weakAds = responsive.filter((ad) => WEAK_STRENGTH.has(ad.strength));
+  if (weakAds.length)
+    problems.push(
+      problem(
+        "weakAds",
+        "notice",
+        `${weakAds.length} of ${responsive.length} responsive search ads are rated poor or average, in ${listed([...new Set(weakAds.map((ad) => `"${ad.adGroup}"`))])}.`,
+        "Fill all 15 headlines and 4 descriptions with distinct messages that include your keywords; the ad draft below is a start.",
+        { items: weakAds.map((ad) => ad.adGroup) }
+      )
+    );
+  const disapproved = ads.filter((ad) => LIMITED_APPROVAL.has(ad.approval));
+  if (disapproved.length)
+    problems.push(
+      problem(
+        "disapproved",
+        disapproved.some((ad) => ad.approval === "DISAPPROVED") ? "critical" : "warning",
+        `${disapproved.length} ads are disapproved or limited, in ${listed([...new Set(disapproved.map((ad) => `"${ad.adGroup}"`))])}.`,
+        "Open Policy manager in Google Ads, fix each policy reason (often the landing page: broken, blocked to AdsBot or missing a privacy policy), and appeal.",
+        { items: disapproved.map((ad) => ad.adGroup) }
+      )
+    );
+
+  const finalHosts = [
+    ...new Set(
+      ads.flatMap((ad) =>
+        (ad.finalUrls || []).map((url) => {
+          try {
+            return new URL(url).hostname.replace(/^www\./, "");
+          } catch {
+            return "";
+          }
+        })
+      )
+    )
+  ]
+    .filter(Boolean)
+    .sort();
+
+  return {
+    status: "ready",
+    account: data.account || null,
+    currency,
+    totals,
+    wasted: { cost: wastedCost, terms: wasted.slice(0, TOP) },
+    negatives: {
+      keywords: negatives,
+      csv: negativesCsv(negatives),
+      text: negatives.map((item) => (item.matchType === "EXACT" ? `[${item.keyword}]` : `"${item.keyword}"`)).join("\n")
+    },
+    overlap: overlap.slice(0, TOP),
+    converting: searchTerms
+      .filter((row) => num(row.conversions) > 0)
+      .sort((a, b) => num(b.conversions) - num(a.conversions) || num(a.cost) - num(b.cost))
+      .slice(0, TOP)
+      .map((row) => ({ term: row.term, conversions: num(row.conversions), cost: money(row.cost) })),
+    lowQuality: lowQuality.slice(0, TOP),
+    campaigns: campaigns.map(({ name, cost, conversions, budgetLost, rankLost, bidding }) => ({
+      name,
+      cost: money(cost),
+      conversions: num(conversions),
+      budgetLost: num(budgetLost),
+      rankLost: num(rankLost),
+      bidding
+    })),
+    finalHosts,
+    problems
+  };
+}
+
+export function adsAccountTeaser(account) {
+  if (account?.status !== "ready") return null;
+  return {
+    status: "locked",
+    problems: account.problems.length,
+    wastedCost: account.wasted.cost,
+    currency: account.currency,
+    negatives: account.negatives.keywords.length
+  };
+}

@@ -201,7 +201,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     paidAds?.status === "ready" && (
       <Suspense key="paid-ads" fallback={null}>
-        <PaidAdsPanel ads={paidAds} />
+        <PaidAdsPanel ads={paidAds} reportId={report.id} />
       </Suspense>
     ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />

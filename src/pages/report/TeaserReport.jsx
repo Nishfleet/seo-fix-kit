@@ -154,10 +154,13 @@ export function TeaserReport({ report }) {
             instead.
           </p>
         )}
-        {report.paidAds?.problems + report.paidAds?.bidGaps > 0 && (
+        {report.paidAds?.problems + report.paidAds?.bidGaps + (report.paidAds?.account?.problems || 0) > 0 && (
           <p className="teaser-gain">
             Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
-            {plural(report.paidAds.bidGaps, "keyword")} to bid on. Unlock the fixes and a ready ad draft.
+            {plural(report.paidAds.bidGaps, "keyword")} to bid on
+            {report.paidAds.account?.wastedCost > 0 &&
+              `. ${report.paidAds.account.wastedCost} ${report.paidAds.account.currency} of ad spend went to searches that never convert`}
+            . Unlock the fixes.
           </p>
         )}
         {report.keywordIdeas && (
