@@ -2,8 +2,15 @@ export const TRACKERS = {
   github: { label: "GitHub Issues", fields: ["token", "repo"] },
   linear: { label: "Linear", fields: ["apiKey", "teamId"] },
   jira: { label: "Jira", fields: ["site", "email", "token", "projectKey"] },
-  asana: { label: "Asana", fields: ["token", "projectGid"] }
+  asana: { label: "Asana", fields: ["token", "projectGid"] },
+  clickup: { label: "ClickUp", fields: ["token", "listId"] },
+  trello: { label: "Trello", fields: ["key", "token", "listId"] },
+  monday: { label: "monday.com", fields: ["token", "boardId", "groupId"], optional: ["groupId"] },
+  notion: { label: "Notion", fields: ["token", "databaseId", "titleProperty"], optional: ["titleProperty"] }
 };
+export const TRACKER_NAMES = "GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com or Notion";
+export const MONDAY_API_VERSION = "2025-10";
+export const NOTION_API_VERSION = "2022-06-28";
 export const TRACKER_PUSH_LIMIT = 25;
 
 const clean = (value, max = 300) =>
@@ -14,9 +21,9 @@ const clean = (value, max = 300) =>
 
 export function cleanTrackerConfig(provider, input = {}) {
   const spec = TRACKERS[provider];
-  if (!spec) return { error: "Pick GitHub Issues, Linear, Jira or Asana." };
+  if (!spec) return { error: `Pick ${TRACKER_NAMES}.` };
   const config = Object.fromEntries(spec.fields.map((field) => [field, clean(input?.[field], 500)]));
-  const missing = spec.fields.filter((field) => !config[field]);
+  const missing = spec.fields.filter((field) => !config[field] && !spec.optional?.includes(field));
   if (missing.length) return { error: `Fill in ${missing.join(", ")}.` };
   if (provider === "github" && !/^[\w.-]+\/[\w.-]+$/.test(config.repo))
     return { error: "Enter the repository as owner/name." };
@@ -31,6 +38,28 @@ export function cleanTrackerConfig(provider, input = {}) {
   }
   if (provider === "asana" && !/^\d+$/.test(config.projectGid))
     return { error: "Enter the Asana project ID, the number in the project's URL." };
+  if (provider === "clickup" && !/^\d+$/.test(config.listId))
+    return { error: "Enter the ClickUp list ID, the number after /li/ in the list's URL." };
+  if (provider === "trello") {
+    if (!/^[a-f0-9]{32}$/i.test(config.key)) return { error: "Enter your Trello API key, 32 letters and numbers." };
+    if (!/^[\w-]{32,}$/.test(config.token)) return { error: "Enter the Trello token you generated for that key." };
+    if (!/^[a-f0-9]{24}$/i.test(config.listId))
+      return { error: "Enter the Trello list ID, 24 letters and numbers. Add .json to a card's URL to find idList." };
+  }
+  if (provider === "monday") {
+    if (!/^\d+$/.test(config.boardId))
+      return { error: "Enter the monday.com board ID, the number in the board's URL." };
+    if (config.groupId && !/^[\w-]{1,100}$/.test(config.groupId))
+      return { error: "Enter the group ID as it appears in monday.com, like topics, or leave it blank." };
+  }
+  if (provider === "notion") {
+    const id = (config.databaseId.match(/[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/i)?.[0] || "")
+      .replace(/-/g, "")
+      .toLowerCase();
+    if (!id) return { error: "Enter the Notion database link or its 32-character ID." };
+    config.databaseId = id;
+    config.titleProperty = config.titleProperty.slice(0, 100) || "Name";
+  }
   return { config };
 }
 
@@ -38,6 +67,9 @@ export function trackerLabel(provider, config = {}) {
   if (provider === "github") return config.repo;
   if (provider === "jira") return `${config.site} ${config.projectKey}`;
   if (provider === "asana") return `project ${config.projectGid}`;
+  if (provider === "clickup" || provider === "trello") return `list ${config.listId}`;
+  if (provider === "monday") return `board ${config.boardId}${config.groupId ? ` ${config.groupId}` : ""}`;
+  if (provider === "notion") return `database ${config.databaseId.slice(0, 8)}`;
   return `team ${config.teamId}`;
 }
 
@@ -64,6 +96,42 @@ function jiraDoc(markdown) {
     .map((block) => ({ type: "paragraph", content: [{ type: "text", text: block.trim() }] }));
   return { type: "doc", version: 1, content };
 }
+
+const NOTION_TEXT = 2000;
+const NOTION_BLOCKS = 100;
+
+function notionText(text, link) {
+  const parts = [];
+  for (let at = 0; at < text.length && parts.length < 100; at += NOTION_TEXT)
+    parts.push({
+      type: "text",
+      text: { content: text.slice(at, at + NOTION_TEXT), ...(link ? { link: { url: link } } : {}) }
+    });
+  return parts;
+}
+
+export function notionBlocks(markdown) {
+  const blocks = [];
+  const add = (type, body) => blocks.push({ object: "block", type, [type]: body });
+  const chunks = markdown.split(/```/);
+  chunks.forEach((chunk, index) => {
+    if (index % 2) {
+      add("code", { language: "html", rich_text: notionText(chunk.replace(/^\n|\n$/g, "")) });
+      return;
+    }
+    for (const line of chunk.split("\n").map((value) => value.trim())) {
+      if (!line) continue;
+      const heading = line.match(/^\*\*([^*]+)\*\*$/);
+      const link = line.match(/^\[([^\]]+)\]\((https:[^)]+)\)$/);
+      if (heading) add("heading_3", { rich_text: notionText(heading[1]) });
+      else if (link) add("paragraph", { rich_text: notionText(link[1], link[2]) });
+      else add("paragraph", { rich_text: notionText(plain(line)) });
+    }
+  });
+  return blocks.slice(0, NOTION_BLOCKS);
+}
+
+const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function trackerRequest(provider, config, item, reportUrl = "") {
   const { title, markdown } = issueText(item, reportUrl);
@@ -113,11 +181,67 @@ export function trackerRequest(provider, config, item, reportUrl = "") {
         }
       }
     );
+  if (provider === "clickup")
+    return json(
+      `https://api.clickup.com/api/v2/list/${encodeURIComponent(config.listId)}/task`,
+      { authorization: config.token, accept: "application/json" },
+      {
+        name: title,
+        markdown_content: markdown,
+        tags: ["seo"],
+        priority: item.severity === "critical" ? 2 : item.severity === "warning" ? 3 : 4
+      }
+    );
+  if (provider === "trello")
+    return json(
+      "https://api.trello.com/1/cards",
+      {
+        authorization: `OAuth oauth_consumer_key="${config.key}", oauth_token="${config.token}"`,
+        accept: "application/json"
+      },
+      { idList: config.listId, name: title, desc: markdown.slice(0, 16000), pos: "top" }
+    );
+  if (provider === "monday")
+    return json(
+      "https://api.monday.com/v2",
+      { authorization: config.token, "api-version": MONDAY_API_VERSION },
+      {
+        query:
+          "mutation CreateItem($board: ID!, $group: String, $name: String!) { create_item(board_id: $board, group_id: $group, item_name: $name) { id url } }",
+        variables: { board: config.boardId, group: config.groupId || null, name: title }
+      }
+    );
+  if (provider === "notion")
+    return json(
+      "https://api.notion.com/v1/pages",
+      { authorization: `Bearer ${config.token}`, "notion-version": NOTION_API_VERSION },
+      {
+        parent: { database_id: config.databaseId },
+        properties: { [config.titleProperty || "Name"]: { title: [{ type: "text", text: { content: title } }] } },
+        children: notionBlocks(markdown)
+      }
+    );
   return json(
     "https://app.asana.com/api/1.0/tasks?opt_fields=permalink_url,gid",
     { authorization: `Bearer ${config.token}`, accept: "application/json" },
     { data: { name: title, notes: plain(markdown), projects: [config.projectGid] } }
   );
+}
+
+export function trackerFollowUp(provider, config, result, item, reportUrl = "") {
+  if (provider !== "monday" || !result?.id) return null;
+  const body = escapeHtml(plain(issueText(item, reportUrl).markdown)).replace(/\n/g, "<br>");
+  return {
+    url: "https://api.monday.com/v2",
+    init: {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: config.token, "api-version": MONDAY_API_VERSION },
+      body: JSON.stringify({
+        query: "mutation AddUpdate($item: ID!, $body: String!) { create_update(item_id: $item, body: $body) { id } }",
+        variables: { item: String(result.id), body }
+      })
+    }
+  };
 }
 
 export function trackerResult(provider, status, payload, config = {}) {
@@ -126,9 +250,17 @@ export function trackerResult(provider, status, payload, config = {}) {
     if (status < 300 && issue?.url) return { ok: true, url: issue.url, key: issue.identifier || "" };
     return { ok: false, error: clean(payload?.errors?.[0]?.message || `Linear answered ${status}`) };
   }
+  if (provider === "monday") {
+    const created = payload?.data?.create_item;
+    if (status < 300 && created?.id)
+      return { ok: true, id: String(created.id), url: created.url || "", key: String(created.id) };
+    const message = payload?.errors?.[0]?.message || payload?.error_message || `answered ${status}`;
+    return { ok: false, error: clean(`monday.com: ${message}`) };
+  }
   if (status >= 300) {
     const message =
       payload?.message ||
+      payload?.err ||
       payload?.errorMessages?.[0] ||
       Object.values(payload?.errors || {})[0] ||
       payload?.errors?.[0]?.message ||
@@ -142,5 +274,14 @@ export function trackerResult(provider, status, payload, config = {}) {
       url: payload?.key ? `https://${config.site}/browse/${payload.key}` : "",
       key: payload?.key || ""
     };
+  if (provider === "clickup")
+    return { ok: true, url: payload?.url || "", key: payload?.custom_id || payload?.id || "" };
+  if (provider === "trello")
+    return {
+      ok: true,
+      url: payload?.shortUrl || payload?.url || "",
+      key: payload?.idShort ? `#${payload.idShort}` : ""
+    };
+  if (provider === "notion") return { ok: true, url: payload?.url || "", key: payload?.id || "" };
   return { ok: true, url: payload?.data?.permalink_url || "", key: payload?.data?.gid || "" };
 }

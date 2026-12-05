@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.3.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.4.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -26,6 +26,9 @@ final class SEOFixKit_Connector {
 	const SERVICE = 'https://seofixkit.com';
 	const PAGE = 'seo-fix-kit';
 	const RESULT = 'seofixkit_last_check';
+	const NOT_FOUND = 'seofixkit_404_log';
+	const REDIRECTS = 'seofixkit_redirects';
+	const SITE_SCHEMA = 'seofixkit_site_schema';
 
 	public static function boot() {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
@@ -35,6 +38,8 @@ final class SEOFixKit_Connector {
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
 		add_action('send_headers', array(__CLASS__, 'agent_headers'));
 		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
+		add_action('wp_head', array(__CLASS__, 'site_schema'), 2);
+		add_action('template_redirect', array(__CLASS__, 'redirects'), 1);
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
 	}
 
@@ -95,6 +100,7 @@ final class SEOFixKit_Connector {
 	}
 
 	public static function routes() {
+		self::site_routes();
 		register_rest_route(self::NS, '/resolve', array(
 			'methods' => 'GET',
 			'callback' => array(__CLASS__, 'resolve'),
@@ -123,6 +129,160 @@ final class SEOFixKit_Connector {
 				),
 			),
 		));
+	}
+
+	public static function can_manage() {
+		return current_user_can('manage_options');
+	}
+
+	private static function site_routes() {
+		register_rest_route(self::NS, '/404s', array(
+			array('methods' => 'GET', 'callback' => array(__CLASS__, 'not_found_list'), 'permission_callback' => array(__CLASS__, 'can_manage')),
+			array('methods' => 'DELETE', 'callback' => array(__CLASS__, 'not_found_clear'), 'permission_callback' => array(__CLASS__, 'can_manage')),
+		));
+		register_rest_route(self::NS, '/redirects', array(
+			array('methods' => 'GET', 'callback' => array(__CLASS__, 'redirect_list'), 'permission_callback' => array(__CLASS__, 'can_manage')),
+			array(
+				'methods' => 'POST',
+				'callback' => array(__CLASS__, 'redirect_save'),
+				'permission_callback' => array(__CLASS__, 'can_manage'),
+				'args' => array('redirects' => array('required' => true, 'type' => 'array')),
+			),
+		));
+		register_rest_route(self::NS, '/site-schema', array(
+			array('methods' => 'GET', 'callback' => array(__CLASS__, 'site_schema_get'), 'permission_callback' => array(__CLASS__, 'can_manage')),
+			array(
+				'methods' => 'POST',
+				'callback' => array(__CLASS__, 'site_schema_save'),
+				'permission_callback' => array(__CLASS__, 'can_manage'),
+				'args' => array('jsonLd' => array('required' => true, 'type' => 'string')),
+			),
+		));
+	}
+
+	private static function request_path() {
+		$uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
+		$path = (string) wp_parse_url($uri, PHP_URL_PATH);
+		$path = '/' . trim($path, '/');
+		return '/' === $path ? '/' : $path;
+	}
+
+	private static function clean_path($value) {
+		$path = (string) wp_parse_url(trim((string) $value), PHP_URL_PATH);
+		$path = '/' . trim($path, '/');
+		return strlen($path) > 300 ? '' : $path;
+	}
+
+	// Sends approved redirects, and keeps a short log of addresses that 404 so they can be redirected.
+	public static function redirects() {
+		if (is_admin() || wp_doing_ajax() || wp_doing_cron()) {
+			return;
+		}
+		$path = self::request_path();
+		$map = get_option(self::REDIRECTS, array());
+		if (is_array($map) && isset($map[$path]['to'])) {
+			$code = 302 === (int) $map[$path]['code'] ? 302 : 301;
+			wp_safe_redirect($map[$path]['to'], $code, 'SEO Fix Kit');
+			exit;
+		}
+		if (!is_404() || strlen($path) > 300 || preg_match('#(\.(php|env|git|bak|sql|ini|log)$)|wp-login|xmlrpc|/\.well-known/#i', $path)) {
+			return;
+		}
+		$log = get_option(self::NOT_FOUND, array());
+		$log = is_array($log) ? $log : array();
+		$entry = isset($log[$path]) && is_array($log[$path]) ? $log[$path] : array('hits' => 0, 'first' => gmdate('c'), 'referrer' => '');
+		$entry['hits'] = (int) $entry['hits'] + 1;
+		$entry['last'] = gmdate('c');
+		$referrer = wp_get_raw_referer();
+		if ($referrer) {
+			$entry['referrer'] = substr(esc_url_raw($referrer), 0, 300);
+		}
+		$log[$path] = $entry;
+		if (count($log) > 500) {
+			uasort($log, function ($a, $b) {
+				return strcmp((string) $a['last'], (string) $b['last']);
+			});
+			$log = array_slice($log, -500, null, true);
+		}
+		update_option(self::NOT_FOUND, $log, false);
+	}
+
+	public static function not_found_list() {
+		$log = get_option(self::NOT_FOUND, array());
+		$out = array();
+		foreach (is_array($log) ? $log : array() as $path => $entry) {
+			$out[] = array('path' => (string) $path, 'hits' => (int) $entry['hits'], 'last' => (string) $entry['last'], 'referrer' => (string) $entry['referrer']);
+		}
+		usort($out, function ($a, $b) {
+			return $b['hits'] - $a['hits'];
+		});
+		return array('items' => array_slice($out, 0, 200));
+	}
+
+	public static function not_found_clear() {
+		delete_option(self::NOT_FOUND);
+		return array('items' => array());
+	}
+
+	public static function redirect_list() {
+		$map = get_option(self::REDIRECTS, array());
+		$out = array();
+		foreach (is_array($map) ? $map : array() as $from => $rule) {
+			$out[] = array('from' => (string) $from, 'to' => (string) $rule['to'], 'code' => (int) $rule['code']);
+		}
+		return array('redirects' => $out);
+	}
+
+	public static function redirect_save($request) {
+		$map = get_option(self::REDIRECTS, array());
+		$map = is_array($map) ? $map : array();
+		$home = wp_parse_url(home_url('/'), PHP_URL_HOST);
+		$log = get_option(self::NOT_FOUND, array());
+		$log = is_array($log) ? $log : array();
+		foreach (array_slice((array) $request['redirects'], 0, 200) as $rule) {
+			$from = self::clean_path(isset($rule['from']) ? $rule['from'] : '');
+			if ('' === $from || '/' === $from) {
+				return new WP_Error('seofixkit_bad_redirect', 'A redirect needs a path to send from.', array('status' => 400));
+			}
+			$to = isset($rule['to']) ? esc_url_raw((string) $rule['to'], array('http', 'https')) : '';
+			if ('' === $to) {
+				unset($map[$from]);
+				continue;
+			}
+			if (wp_parse_url($to, PHP_URL_HOST) !== $home || self::clean_path($to) === $from) {
+				return new WP_Error('seofixkit_bad_redirect', 'Redirects must point to another page on this site.', array('status' => 400));
+			}
+			$map[$from] = array('to' => $to, 'code' => isset($rule['code']) && 302 === (int) $rule['code'] ? 302 : 301);
+			unset($log[$from]);
+		}
+		update_option(self::REDIRECTS, $map, true);
+		update_option(self::NOT_FOUND, $log, false);
+		return self::redirect_list();
+	}
+
+	public static function site_schema_get() {
+		return array('jsonLd' => (string) get_option(self::SITE_SCHEMA, ''));
+	}
+
+	public static function site_schema_save($request) {
+		$value = trim((string) $request['jsonLd']);
+		if ('' === $value) {
+			delete_option(self::SITE_SCHEMA);
+			return self::site_schema_get();
+		}
+		$decoded = json_decode($value, true);
+		if (!is_array($decoded)) {
+			return new WP_Error('seofixkit_bad_json', 'The structured data is not valid JSON.', array('status' => 400));
+		}
+		update_option(self::SITE_SCHEMA, wp_json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP), true);
+		return self::site_schema_get();
+	}
+
+	public static function site_schema() {
+		$json = (string) get_option(self::SITE_SCHEMA, '');
+		if ('' !== $json && is_array(json_decode($json, true))) {
+			echo '<script type="application/ld+json">' . $json . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stored with JSON_HEX_TAG, so it cannot close the script tag.
+		}
 	}
 
 	public static function can_edit($request) {
@@ -611,6 +771,8 @@ With this plugin you can:
 * Check your home page from Tools > SEO Fix Kit and see its score and problems by severity.
 * Approve a fix in SEO Fix Kit and have it written into WordPress: titles and meta descriptions, canonical URLs, social share title, description and image, structured data (JSON-LD) and image alt text.
 * Undo any applied fix.
+* See which addresses return 404 and redirect them to the right page.
+* Add site-wide Organization and WebSite structured data.
 
 If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
 
@@ -621,7 +783,8 @@ The plugin has no paid features. Everything in it works for free.
 This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit service.
 
 * Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
-* Applying fixes: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
+* Applying fixes, redirects and site structured data: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
+* 404 log: the plugin keeps the path, hit count and referring page of up to 500 addresses that returned 404, in your WordPress options. It stores no visitor IP address or identity. SEO Fix Kit reads the log only through the REST routes above.
 
 SEO Fix Kit terms: https://seofixkit.com/terms
 SEO Fix Kit privacy policy: https://seofixkit.com/privacy
@@ -647,6 +810,10 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.4.0 =
+* New: a log of addresses that return 404, and redirects you approve in SEO Fix Kit (301 or 302).
+* New: site-wide Organization and WebSite structured data, approved in SEO Fix Kit and printed on every page.
 
 = 1.3.0 =
 * New: approved image alt text is written into the page content, or the media library for images outside it.
