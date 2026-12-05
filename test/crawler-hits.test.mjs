@@ -117,3 +117,39 @@ test("visits from AI answers are told apart by referrer or utm_source, and look-
     { engine: "Claude", views: 1 }
   ]);
 });
+
+test("the Search Console pulse compares the last 24 hours with the same hours a week earlier", async () => {
+  const { buildSearchPulse, pacificDate } = await import("../shared/search-pulse.js");
+  const start = Date.parse("2026-11-26T00:00:00-08:00");
+  const hours = Array.from({ length: 9 * 24 }, (_, index) => {
+    const at = new Date(start + index * 3_600_000).toISOString().replace(".000Z", "+00:00");
+    const recent = index >= 8 * 24;
+    return { keys: [at], clicks: recent ? 2 : 1, impressions: 10 };
+  });
+  const pulse = buildSearchPulse({
+    hours,
+    day: [
+      { keys: ["https://x.example/a"], clicks: 10 },
+      { keys: ["https://x.example/b"], clicks: 1 }
+    ],
+    weekBefore: [
+      { keys: ["https://x.example/a"], clicks: 2 },
+      { keys: ["https://x.example/b"], clicks: 9 },
+      { keys: ["https://x.example/c"], clicks: 2 }
+    ],
+    ranges: { day: { startDate: "2026-12-04" }, weekBefore: { startDate: "2026-11-27" } }
+  });
+  assert.deepEqual(pulse.last24, { clicks: 48, impressions: 240 });
+  assert.deepEqual(pulse.weekAgo24, { clicks: 24, impressions: 240 });
+  assert.equal(pulse.hours.length, 48);
+  assert.deepEqual(
+    pulse.pages.rising.map((row) => [row.page, row.change]),
+    [["https://x.example/a", 8]]
+  );
+  assert.deepEqual(
+    pulse.pages.falling.map((row) => [row.page, row.change]),
+    [["https://x.example/b", -8]]
+  );
+  assert.equal(buildSearchPulse({ hours: [{ keys: ["not a time"] }] }), null);
+  assert.equal(pacificDate(Date.parse("2026-12-05T07:00:00Z")), "2026-12-04");
+});
