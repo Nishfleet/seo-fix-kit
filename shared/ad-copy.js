@@ -106,6 +106,8 @@ export function validAdGroups(payload) {
     .filter((group) => group.headlines.length >= 3 && group.descriptions.length >= 2);
 }
 
+export const AI_GENERATED_LABEL = "AI-generated - review before publishing";
+
 const csvCell = (value) => {
   const text = String(value ?? "");
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -120,7 +122,8 @@ export function adGroupsCsv(groups = [], finalUrl = "") {
     ...Array.from({ length: AD_LIMITS.headlines }, (_, index) => `Headline ${index + 1}`),
     ...Array.from({ length: AD_LIMITS.descriptions }, (_, index) => `Description ${index + 1}`),
     "Path 1",
-    "Path 2"
+    "Path 2",
+    "Labels"
   ];
   const rows = groups.map((group) => [
     "",
@@ -130,7 +133,8 @@ export function adGroupsCsv(groups = [], finalUrl = "") {
     ...Array.from({ length: AD_LIMITS.headlines }, (_, index) => group.headlines[index] || ""),
     ...Array.from({ length: AD_LIMITS.descriptions }, (_, index) => group.descriptions[index] || ""),
     group.path1,
-    group.path2
+    group.path2,
+    AI_GENERATED_LABEL
   ]);
   return `${[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }

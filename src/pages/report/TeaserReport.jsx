@@ -87,6 +87,12 @@ export function TeaserReport({ report }) {
             <strong>{projected.to}</strong>.
           </p>
         )}
+        {locked.clicksAtStake > 0 && (
+          <p className="teaser-gain">
+            The pages with these problems get <strong>{formatCount(locked.clicksAtStake)}</strong> Google clicks a
+            month. Unlock to see which fixes protect them.
+          </p>
+        )}
         {locked.areas.length > 0 && (
           <ul className="teaser-areas">
             {locked.areas.map((row) => (
@@ -115,12 +121,22 @@ export function TeaserReport({ report }) {
                 </span>
                 <span className="teaser-area">{item.area}</span>
                 {item.scoreGain > 0 && <span className="teaser-points">+{item.scoreGain} pts</span>}
+                {item.clicksAtStake > 0 && (
+                  <span className="teaser-points">{formatCount(item.clicksAtStake)} clicks/mo at stake</span>
+                )}
               </li>
             ))}
           </ol>
         )}
         {locked.locked.length > 8 && (
           <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
+        )}
+        {report.storeMarkup && (
+          <p className="teaser-gain">
+            Your store scores <strong>{report.storeMarkup.score}/100</strong> for AI shopping readiness across{" "}
+            {plural(report.storeMarkup.products, "product")}. Unlock to see what holds it back and get ChatGPT and
+            Perplexity product feeds.
+          </p>
         )}
         {report.rankTracking && (
           <p className="teaser-gain">
@@ -141,6 +157,21 @@ export function TeaserReport({ report }) {
             {report.localRankGrid.points} nearby search points. Unlock the grid to see where you drop out, and who takes
             your spot.
           </p>
+        )}
+        {report.localDepth?.share !== null && report.localDepth?.share !== undefined && (
+          <p className="teaser-gain">
+            Your share of the Google Maps top 3 around you is <strong>{report.localDepth.share}%</strong>
+            {report.localDepth.askMapsScore !== null && (
+              <>
+                {" "}
+                and your profile is <strong>{report.localDepth.askMapsScore}%</strong> ready for Ask Maps
+              </>
+            )}
+            . Unlock to see who takes the rest, point by point.
+          </p>
+        )}
+        {report.localDepth?.changes > 0 && (
+          <p className="teaser-gain">Your Google profile changed since the last check. Unlock to see what changed.</p>
         )}
         {report.localSeoPack?.missing > 0 && (
           <p className="teaser-gain">

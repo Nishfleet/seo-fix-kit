@@ -4,8 +4,10 @@ import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportu
 import { localRankGridTeaser } from "./local-rank-grid.js";
 import { cruxHistoryTeaser } from "./crux-history.js";
 import { paidAdsTeaser } from "./paid-ads.js";
+import { localDepthTeaser } from "./local-depth.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
+import { clicksAtStake } from "./proof-forecast.js";
 
 const AREAS = [
   [
@@ -15,6 +17,10 @@ const AREAS = [
   [
     "Security",
     /\b(https|hsts|security|ssl|tls|certificate|spf|dmarc|cookies|vulnerabilit(y|ies)|private files|plain http|localhost|protocol-relative|noopener)\b/i
+  ],
+  [
+    "Content quality",
+    /\b(helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve|noindexed pages still show)\b/i
   ],
   ["Google listings", /\b(Business Profile|Google Shopping|Google reviews?|Google rating)\b/],
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
@@ -51,6 +57,7 @@ function teaserSummary(report = {}) {
   const areas = new Map();
   const counts = { critical: 0, warning: 0, notice: 0 };
   const pages = new Set();
+  const stake = clicksAtStake(findings, report.searchPerformance);
   const locked = findings.map((finding, index) => {
     const severity = String(finding.severity);
     const area = teaserArea(finding.title);
@@ -63,7 +70,8 @@ function teaserSummary(report = {}) {
       id: String(finding.id || `issue-${index + 1}`),
       severity,
       area,
-      scoreGain: Number(plan.find((item) => item.title === finding.title)?.scoreGain || 0)
+      scoreGain: Number(plan.find((item) => item.title === finding.title)?.scoreGain || 0),
+      clicksAtStake: stake.byFinding.get(String(finding.id)) || 0
     };
   });
   const rank = (severity) => SEVERITIES.indexOf(severity);
@@ -72,6 +80,7 @@ function teaserSummary(report = {}) {
     total: findings.length,
     ...counts,
     pages: pages.size,
+    clicksAtStake: stake.total,
     areas: [...areas.values()].sort(
       (a, b) => b.critical - a.critical || b.warning - a.warning || b.notice - a.notice || a.area.localeCompare(b.area)
     ),
@@ -125,7 +134,20 @@ function teaseReport(report = {}, extra = {}) {
             products: report.storeMarkup.products
           }
         : null,
+    verticalAudit:
+      report.verticalAudit?.status === "ready"
+        ? {
+            status: "locked",
+            verticals: (report.verticalAudit.verticals || []).map((item) => ({
+              id: item.id,
+              label: item.label,
+              pages: item.pages,
+              open: item.open
+            }))
+          }
+        : null,
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
+    localDepth: localDepthTeaser(report.localDepth),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"
         ? {

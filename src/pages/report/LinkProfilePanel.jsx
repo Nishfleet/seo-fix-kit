@@ -22,7 +22,31 @@ const SiteRow = ({ row, label }) => (
 const day = (value) =>
   value ? new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(new Date(value)) : "";
 
-const LOST_LABEL = { removed: "Link removed", "page-gone": "Linking page deleted" };
+const LOST_LABEL = {
+  removed: "Link removed",
+  "page-gone": "Linking page deleted",
+  "link-removed": "Link removed",
+  redirected: "Linking page redirects",
+  noindex: "Linking page noindexed",
+  "now-nofollow": "Link made nofollow"
+};
+
+const LOST_REASONS = {
+  "page-gone": "The page answers 404 or 410.",
+  redirected: "The page now redirects somewhere without your link.",
+  noindex: "The page is up but noindexed, so Google drops it.",
+  "link-removed": "The page is up, but your link was taken out.",
+  "now-nofollow": "The link is still there but passes no ranking credit."
+};
+
+const LOST_FIX = {
+  "page-gone":
+    "Find where the content moved, or offer the site your page as a replacement for the dead one it linked to.",
+  redirected: "Ask the site to add your link to the page it now redirects to.",
+  noindex: "Nothing to fix on your side; ask for a link from an indexed page on the same site instead.",
+  "link-removed": "Ask the site to put the link back, or point it at the page that replaced the old one.",
+  "now-nofollow": "If the link was earned, not paid, ask them to remove nofollow; sponsored links must keep it."
+};
 
 export default function LinkProfilePanel({ profile }) {
   const month = profile.builtAt
@@ -103,16 +127,18 @@ export default function LinkProfilePanel({ profile }) {
             tone="is-lost"
           />
         ))}
-        {profile.backlinks?.lostLinks?.slice(0, 10).map((link) => (
-          <KeywordRankRow
-            key={`lost-${link.source} ${link.target}`}
-            label={`${LOST_LABEL[link.status]} · checked ${day(link.checkedAt)}`}
-            title={link.source}
-            detail={`→ ${link.target}`}
-            proof="Ask the site to put the link back, or point it at the page that replaced the old one."
-            tone="is-lost"
-          />
-        ))}
+        {[...(profile.backlinks?.lostLinks || []), ...(profile.backlinks?.nofollowedLinks || [])]
+          .slice(0, 12)
+          .map((link) => (
+            <KeywordRankRow
+              key={`lost-${link.source} ${link.target}`}
+              label={`${LOST_LABEL[link.reason] || LOST_LABEL[link.status]} · checked ${day(link.checkedAt)}`}
+              title={link.source}
+              detail={`${LOST_REASONS[link.reason] || ""} → ${link.target}`}
+              proof={LOST_FIX[link.reason] || LOST_FIX["link-removed"]}
+              tone="is-lost"
+            />
+          ))}
       </div>
       {profile.backlinks && (
         <p>

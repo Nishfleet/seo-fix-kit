@@ -1,4 +1,6 @@
 import { cancelReasonCounts } from "./feedback.js";
+import { supportStats } from "./support.js";
+import { revenueDigest } from "./admin-metrics.js";
 import { accountHealth, aiEngineHealth, salesBySource, subscriptionSummary } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
@@ -26,12 +28,16 @@ import {
 } from "../lib/text.js";
 import { body, email, isoDateSchema, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
+import { eraseSubjectData, exportSubjectData } from "../lib/subject-data.js";
 import { adminAccessStatus, adminDeniedJson, createBetaSession, logAdminAction } from "../lib/auth.js";
 import { countRows } from "../lib/db.js";
+import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
 import { summarizeAccessEvents } from "../lib/access-events.js";
 import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestReports } from "../lib/report-data.js";
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
 import { fixRequestResponse } from "../lib/serializers.js";
+import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
+import { reliabilityAlerts, reliabilityDigest } from "../lib/reliability.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import {
@@ -141,7 +147,12 @@ async function createAdminBetaSession(request, env) {
   const { ownerEmail } = parsed.data;
   if (!ownerEmail) return jsonNoStore({ error: "Enter a valid owner email." }, 400);
 
-  const session = await createBetaSession(request, env, { ownerEmail, inviteId: null, accessMode: "founder-override" });
+  const session = await createBetaSession(request, env, {
+    ownerEmail,
+    inviteId: null,
+    accessMode: "founder-override",
+    signInMethod: "founder"
+  });
   await logAdminAction(request, env, "create-beta-proof-session", true, admin.actorEmail, ownerEmail);
 
   const response = jsonNoStore({ ok: true, ownerEmail, accessMode: "founder-override", expiresAt: session.expiresAt });
@@ -697,7 +708,8 @@ async function buildOpsSnapshot(env, options = {}) {
     subscriptions: await subscriptionSummary(env, weekAgo),
     health: await accountHealth(env),
     cancelReasons: await cancelReasonCounts(env, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
-    aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
+    support: await supportStats(env)
   };
 }
 
@@ -705,7 +717,8 @@ const SERVER_ERROR_ALERT_PER_HOUR = 5;
 
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
-  if (!adminEmail || !isEmailConfigured(env)) return;
+  const emailReady = Boolean(adminEmail && isEmailConfigured(env));
+  if (!emailReady && !pushAlertTargets(env).length) return;
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
   const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid, stuckQueued, serverErrorsHour] =
@@ -762,6 +775,21 @@ async function sendUrgentOpsAlerts(env) {
   if (overduePaid > 0) {
     conditions.push({ key: "overdue-paid", line: `${overduePaid} paid Fix Pack request(s) are past their due date.` });
   }
+  const supportWaiting = (await supportStats(env)).waitingOverDay;
+  if (supportWaiting > 0) {
+    conditions.push({
+      key: "support-waiting",
+      line: `${supportWaiting} support message(s) have waited more than 24 hours for a first reply. Open the support inbox in admin.`
+    });
+  }
+  const slowApi = await latencyOverBudget(env);
+  if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
+  conditions.push(
+    ...(await reliabilityAlerts(env).catch((error) => {
+      console.error("Reliability alerts failed", error);
+      return [];
+    }))
+  );
 
   for (const condition of conditions) {
     const alertKey = `alert:${condition.key}:${today}`;
@@ -773,11 +801,17 @@ async function sendUrgentOpsAlerts(env) {
       .run();
     if (inserted?.meta?.changes === 0) continue;
     try {
-      if (shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-alert" })) {
+      const pushed = await sendPushAlert(env, condition.line);
+      if (!emailReady || shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-alert" })) {
         await env.WAITLIST_DB.prepare(
-          `UPDATE ops_digest_runs SET status = 'skipped', error = ?, updated_at = ? WHERE digest_key = ?`
+          `UPDATE ops_digest_runs SET status = ?, error = ?, updated_at = ? WHERE digest_key = ?`
         )
-          .bind("owned_internal_email", new Date().toISOString(), alertKey)
+          .bind(
+            pushed ? "sent" : "skipped",
+            emailReady ? "owned_internal_email" : "push_only",
+            new Date().toISOString(),
+            alertKey
+          )
           .run();
         continue;
       }
@@ -814,7 +848,12 @@ async function sendDailyOpsDigest(env) {
 
   let snapshot = null;
   try {
-    snapshot = await buildOpsSnapshot(env);
+    snapshot = { ...(await buildOpsSnapshot(env)), revenue: await revenueDigest(env) };
+    snapshot.speed = await speedDigestLines(env).catch(() => []);
+    snapshot.reliability = await reliabilityDigest(env).catch((error) => {
+      console.error("Reliability digest failed", error);
+      return null;
+    });
     const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
     const adminEmail = adminNotificationEmail(env);
     if (!adminEmail || !isEmailConfigured(env)) {
@@ -878,7 +917,48 @@ async function deleteAccountAdmin(request, env) {
   return jsonNoStore(result);
 }
 
+async function exportSubjectAdmin(request, env) {
+  const admin = await adminAccessStatus(request, env, "dsar-export");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const email = normalizeEmail(new URL(request.url).searchParams.get("email") || "");
+  if (!email) return jsonNoStore({ error: "Add ?email= with the address the request came from." }, 400);
+  const payload = await exportSubjectData(env, email);
+  await logAdminAction(
+    request,
+    env,
+    "dsar-export",
+    true,
+    admin.actorEmail,
+    `${Object.keys(payload.tables).length} tables`
+  );
+  return new Response(JSON.stringify(payload, null, 2), {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "content-disposition": `attachment; filename="data-request-${payload.exportedAt.slice(0, 10)}.json"`
+    }
+  });
+}
+
+async function eraseSubjectAdmin(request, env) {
+  const admin = await adminAccessStatus(request, env, "dsar-erase");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const parsed = await parseJsonBody(request, AccountDeletionBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const email = normalizeEmail(parsed.data.email);
+  if (!email || normalizeEmail(parsed.data.confirmEmail) !== email) {
+    return jsonNoStore({ error: "Type the email exactly to confirm." }, 400);
+  }
+  const result = await eraseSubjectData(env, email, { actor: admin.actorEmail });
+  if (!result.ok)
+    return jsonNoStore({ error: deletionBlockedMessage(result.blockers), blockers: result.blockers }, 409);
+  await logAdminAction(request, env, "dsar-erase", true, admin.actorEmail, result.deletionId || "no account");
+  return jsonNoStore(result);
+}
+
 export {
+  eraseSubjectAdmin,
+  exportSubjectAdmin,
   createAdminBetaSession,
   deleteAccountAdmin,
   createInvite,

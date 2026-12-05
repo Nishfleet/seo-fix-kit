@@ -1,4 +1,5 @@
 import { validateOp } from "./ops.js";
+import { htmlToMarkdown } from "../agent-readiness.js";
 
 const pathKey = (pageUrl) => {
   const url = new URL(pageUrl);
@@ -36,12 +37,22 @@ const PATH_OF = `function pathOf(url) {
   return FIXES[path + url.search] ? path + url.search : path;
 }`;
 
-export function edgeWorkerScript(ops = [], { siteHost = "", generatedAt = "" } = {}) {
+export function agentLinks({ sitemaps = [], llmsTxt = false, origin = "" } = {}) {
+  const links = sitemaps.slice(0, 3).map((url) => `<${url}>; rel="sitemap"`);
+  if (llmsTxt && origin) links.push(`<${origin}/llms.txt>; rel="describedby"; type="text/plain"`);
+  return links.join(", ");
+}
+
+export function edgeWorkerScript(ops = [], { siteHost = "", generatedAt = "", markdown = true, links = "" } = {}) {
   const { pages, count } = edgeFixMap(ops, siteHost);
   return `// SEO Fix Kit edge fixes for ${siteHost || "your site"}${generatedAt ? `, generated ${generatedAt}` : ""}.
 // ${count} fix${count === 1 ? "" : "es"}. Deploy as a Cloudflare Worker with the route ${siteHost || "example.com"}/*.
 // Crawlers and visitors get the fixed HTML. Remove a page from FIXES once your CMS has the fix.
+// AI agents that send "Accept: text/markdown" get the same page as Markdown (set MARKDOWN to false to stop).
 const FIXES = ${scriptJson(pages)};
+const MARKDOWN = ${markdown ? "true" : "false"};
+const LINKS = ${JSON.stringify(links || "")};
+const htmlToMarkdown = ${htmlToMarkdown.toString()};
 
 const META = {
   description: ["name", "description"],
@@ -57,11 +68,36 @@ ${PATH_OF}
 
 export default {
   async fetch(request) {
+    const wantsMarkdown = MARKDOWN && request.method === "GET" && /text\\/markdown/i.test(request.headers.get("accept") || "");
+    if (wantsMarkdown) {
+      const headers = new Headers(request.headers);
+      headers.set("accept", "text/html");
+      request = new Request(request, { headers });
+    }
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (request.method !== "GET" || !type.includes("text/html")) return response;
     const fields = FIXES[pathOf(new URL(request.url))];
-    if (!fields) return response;
+    const fixed = fields ? await rewrite(response, fields) : response;
+    if (wantsMarkdown) {
+      const markdown = htmlToMarkdown(await fixed.text(), request.url);
+      const headers = new Headers(fixed.headers);
+      headers.set("content-type", "text/markdown; charset=utf-8");
+      headers.set("x-markdown-tokens", String(Math.ceil(markdown.length / 4)));
+      headers.delete("content-length");
+      headers.delete("content-encoding");
+      headers.append("vary", "Accept");
+      return new Response(markdown, { status: fixed.status, headers });
+    }
+    if (!MARKDOWN && !LINKS) return fixed;
+    const out = new Response(fixed.body, fixed);
+    if (MARKDOWN) out.headers.append("vary", "Accept");
+    if (LINKS && new URL(request.url).pathname === "/") out.headers.append("link", LINKS);
+    return out;
+  }
+};
+
+function rewrite(response, fields) {
     const seen = new Set();
     let rewriter = new HTMLRewriter();
     if (fields.title !== undefined)
@@ -89,6 +125,24 @@ export default {
           element.setAttribute("href", fields.canonical);
         }
       });
+    const alts = new Map(
+      Object.entries(fields)
+        .filter(([key]) => key.startsWith("alt:"))
+        .map(([key, value]) => [key.slice(4), value])
+    );
+    if (alts.size)
+      rewriter = rewriter.on("img[src]", {
+        element(element) {
+          let src;
+          try {
+            src = new URL(element.getAttribute("src"), response.url || "https://invalid/");
+          } catch {
+            return;
+          }
+          src.hash = "";
+          if (alts.has(src.href)) element.setAttribute("alt", alts.get(src.href));
+        }
+      });
     rewriter = rewriter.on("head", {
       element(element) {
         element.onEndTag((end) => {
@@ -108,8 +162,7 @@ export default {
       }
     });
     return rewriter.transform(response);
-  }
-};
+}
 `;
 }
 
@@ -139,6 +192,16 @@ export function edgeSnippetScript(ops = [], { siteHost = "" } = {}) {
     tag('meta[' + pair[1] + '="' + pair[0] + '"]', ["meta", pair[1], pair[0]]).setAttribute("content", fields[pair[0]]);
   });
   if (fields.canonical !== undefined) tag('link[rel="canonical"]', ["link", "rel", "canonical"]).setAttribute("href", fields.canonical);
+  function setAlts() {
+    Object.keys(fields).forEach(function (key) {
+      if (key.indexOf("alt:") !== 0) return;
+      Array.prototype.forEach.call(document.images, function (image) {
+        if (image.src.split("#")[0] === key.slice(4)) image.setAttribute("alt", fields[key]);
+      });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setAlts);
+  else setAlts();
   if (fields.jsonLd !== undefined) {
     var script = document.createElement("script");
     script.type = "application/ld+json";

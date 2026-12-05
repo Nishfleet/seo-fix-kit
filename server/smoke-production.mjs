@@ -1,0 +1,222 @@
+import { pathToFileURL } from "node:url";
+
+export const CHECK_PAGE_MARKER = "Check any page the way a browser sees it.";
+const MCP_ACCEPT = "application/json, text/event-stream";
+
+function fail(message) {
+  throw new Error(message);
+}
+
+async function readJson(response, label) {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    if (data) return JSON.parse(data);
+    return fail(`${label}: answer is not JSON (HTTP ${response.status})`);
+  }
+}
+
+export function falseFields(object, keys) {
+  return keys.filter((key) => object?.[key] !== true);
+}
+
+export async function checkHealth({ base, fetcher }) {
+  const health = await readJson(await fetcher(`${base}/api/health`), "health");
+  const off = falseFields(health, ["ok", "browserRun", "waitlistDb", "emailNotifications"]);
+  if (off.length) fail(`/api/health has ${off.join(", ")} not true`);
+  const deep = await readJson(await fetcher(`${base}/api/deep-health`), "deep-health");
+  const bindings = falseFields(deep.bindings, Object.keys(deep.bindings || {}));
+  const billing = falseFields(deep.billing, ["checkoutReady", "webhookReady", "webhookSelfTest"]);
+  if (deep.ok !== true || bindings.length || billing.length || deep.schema?.criticalOk !== true) {
+    fail(
+      `/api/deep-health not ready: ${[...bindings, ...billing, deep.schema?.criticalOk === true ? "" : "schema"].filter(Boolean).join(", ") || deep.status}`
+    );
+  }
+  return `version ${health.version}`;
+}
+
+export async function checkPage({ base, fetcher }) {
+  const response = await fetcher(`${base}/check`);
+  const html = await response.text();
+  if (response.status !== 200) fail(`/check answered HTTP ${response.status}`);
+  if (!html.includes(CHECK_PAGE_MARKER)) fail("/check HTML is missing its heading");
+  return "heading present";
+}
+
+async function mcpCall(base, fetcher, token, method, id) {
+  const response = await fetcher(`${base}/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: MCP_ACCEPT, authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      method,
+      params:
+        method === "initialize"
+          ? { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "seofixkit-smoke", version: "1" } }
+          : {}
+    })
+  });
+  if (!response.ok) fail(`/mcp ${method} answered HTTP ${response.status}`);
+  const payload = await readJson(response, `mcp ${method}`);
+  if (payload.error || !payload.result) fail(`/mcp ${method} returned an error`);
+  return payload.result;
+}
+
+export async function checkMcp({ base, fetcher, env = {} }) {
+  const token = String(env.MCP_TOKEN || "").trim();
+  if (token) {
+    const init = await mcpCall(base, fetcher, token, "initialize", 1);
+    if (!init.serverInfo?.name) fail("/mcp initialize has no serverInfo");
+    const listed = await mcpCall(base, fetcher, token, "tools/list", 2);
+    if (!listed.tools?.length) fail("/mcp tools/list is empty");
+    return `initialize + ${listed.tools.length} tools`;
+  }
+  const anonymous = await fetcher(`${base}/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: MCP_ACCEPT },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })
+  });
+  if (anonymous.status !== 401 || !/^Bearer /i.test(anonymous.headers.get("www-authenticate") || "")) {
+    fail(`/mcp without a token answered HTTP ${anonymous.status} instead of a Bearer challenge`);
+  }
+  const card = await readJson(await fetcher(`${base}/.well-known/mcp/server-card.json`), "mcp server card");
+  if (!card.tools?.length) fail("MCP server card lists no tools");
+  return `auth challenge + ${card.tools.length} tools`;
+}
+
+export async function checkPublicCheck({ base, fetcher, env = {} }) {
+  const response = await fetcher(`${base}/api/public-check`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-ops-token": String(env.OPS_TOKEN || "") },
+    body: JSON.stringify({ url: `${base}/fixture/rendered-page` })
+  });
+  const payload = await readJson(response, "public-check");
+  if (!response.ok || payload.ok !== true || typeof payload.score !== "number") {
+    fail(`public check answered HTTP ${response.status}: ${String(payload.error || "no score").slice(0, 120)}`);
+  }
+  return `score ${payload.score}`;
+}
+
+export async function checkSignIn({ base, fetcher, env = {} }) {
+  const response = await fetcher(`${base}/api/access/request`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: env.CANARY_EMAIL, returnTo: "/beta" })
+  });
+  const payload = await readJson(response, "sign-in");
+  if (!response.ok || payload.status !== "sent") {
+    fail(`sign-in link answered HTTP ${response.status}: ${String(payload.error || payload.status).slice(0, 120)}`);
+  }
+  return "link sent";
+}
+
+export async function checkDodoTestCheckout({ base, fetcher, env = {} }) {
+  const response = await fetcher("https://test.dodopayments.com/checkouts", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env.DODO_TEST_API_KEY}` },
+    body: JSON.stringify({
+      product_cart: [{ product_id: env.DODO_TEST_PRODUCT_ID, quantity: 1 }],
+      return_url: `${base}/beta/billing`,
+      metadata: { synthetic: "true" }
+    })
+  });
+  const payload = await readJson(response, "dodo checkout");
+  if (!response.ok || !payload.checkout_url) fail(`Dodo test checkout answered HTTP ${response.status}`);
+  return "session created";
+}
+
+export function plannedChecks(mode, env = {}, now = new Date()) {
+  const checks = [];
+  if (mode === "deploy") {
+    checks.push(["health", checkHealth], ["check-page", checkPage], ["mcp", checkMcp]);
+    return checks;
+  }
+  if (env.OPS_TOKEN) checks.push(["public-check", checkPublicCheck]);
+  checks.push(["mcp", checkMcp]);
+  if (env.CANARY_EMAIL && (env.FORCE_ALL === "true" || now.getUTCMinutes() < 15)) {
+    checks.push(["sign-in", checkSignIn]);
+  }
+  if (env.DODO_TEST_API_KEY && env.DODO_TEST_PRODUCT_ID) checks.push(["dodo-checkout", checkDodoTestCheckout]);
+  return checks;
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function runChecks({
+  base,
+  mode,
+  env = {},
+  fetcher = fetch,
+  attempts = 1,
+  delayMs = 0,
+  now = new Date()
+}) {
+  const results = [];
+  for (const [name, check] of plannedChecks(mode, env, now)) {
+    const started = Date.now();
+    let outcome = { name, ok: false, detail: "" };
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        outcome = { name, ok: true, detail: String(await check({ base, fetcher, env })).slice(0, 300) };
+        break;
+      } catch (error) {
+        outcome = { name, ok: false, detail: String(error?.message || error).slice(0, 300) };
+        if (attempt < attempts) await pause(delayMs);
+      }
+    }
+    results.push({ ...outcome, durationMs: Date.now() - started });
+  }
+  return results;
+}
+
+export async function reportResults({ base, env, results, fetcher = fetch }) {
+  if (!env.OPS_TOKEN) return false;
+  const response = await fetcher(`${base}/api/ops/report`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-ops-token": env.OPS_TOKEN },
+    body: JSON.stringify({ checks: results })
+  });
+  return response.ok;
+}
+
+async function main() {
+  const mode = process.argv[2] === "synthetic" ? "synthetic" : "deploy";
+  const base = String(process.env.SMOKE_BASE_URL || "https://seofixkit.com").replace(/\/+$/, "");
+  const env = {
+    OPS_TOKEN: process.env.SYNTHETIC_CHECK_TOKEN || "",
+    MCP_TOKEN: process.env.SMOKE_MCP_TOKEN || "",
+    CANARY_EMAIL: process.env.SYNTHETIC_CANARY_EMAIL || "",
+    DODO_TEST_API_KEY: process.env.DODO_SYNTHETIC_TEST_API_KEY || "",
+    DODO_TEST_PRODUCT_ID: process.env.DODO_SYNTHETIC_TEST_PRODUCT_ID || "",
+    FORCE_ALL: process.env.SYNTHETIC_FORCE_ALL || ""
+  };
+  const results = await runChecks({
+    base,
+    mode,
+    env,
+    attempts: mode === "deploy" ? 10 : 1,
+    delayMs: 6000
+  });
+  for (const result of results) {
+    console.log(`${result.ok ? "ok  " : "FAIL"} ${result.name} (${result.durationMs} ms) ${result.detail}`);
+  }
+  if (mode === "synthetic") {
+    const reported = await reportResults({ base, env, results }).catch(() => false);
+    console.log(
+      reported
+        ? "Results recorded. The Worker alerts after two failures in a row."
+        : "Results not recorded (SYNTHETIC_CHECK_TOKEN unset or refused)."
+    );
+    if (reported) return;
+  }
+  if (results.some((result) => !result.ok)) process.exit(1);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) await main();

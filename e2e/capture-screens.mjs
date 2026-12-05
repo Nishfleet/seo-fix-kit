@@ -130,7 +130,12 @@ function serpFixture() {
         url: position ? `https://${site}/pricing` : "",
         competitors: { "widgetworld.example": 1 },
         difficulty: 40,
-        top: []
+        top: [],
+        gsc: {
+          position: keyword === "best widgets 2026" ? 6.4 : position + 0.3,
+          impressions: 900,
+          url: `https://${site}/pricing`
+        }
       })),
       summary: { tracked: 4, top3: 2, top10: 3, notInTop10: 1, averageDifficulty: 40 },
       drops: { threshold: 3, rows: [{ keyword: "widget pricing", from: 2, to: 5, url: `https://${site}/pricing` }] }
@@ -204,6 +209,38 @@ async function shot(page, name) {
   });
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: FULL });
+  if (process.env.AUDIT) {
+    // Type inventory: every distinct heading, eyebrow, label, metric and button style on the screen.
+    const styles = await page.evaluate(() => {
+      const roles = {
+        h1: "main h1",
+        h2: "main h2",
+        h3: "main h3",
+        h4: "main h4",
+        eyebrow: "main [class*='eyebrow']",
+        label: "main label",
+        metricValue: "main :is([class$='-metrics'], .performance-grid) > * > strong",
+        metricLabel: "main :is([class$='-metrics'], .performance-grid) > * > span",
+        pill: "main [class*='pill'], main [class*='badge']",
+        button: "main button, main .app-button, main .app-button-secondary"
+      };
+      const out = {};
+      for (const [role, selector] of Object.entries(roles)) {
+        const seen = {};
+        for (const el of document.querySelectorAll(selector)) {
+          if (!el.getClientRects().length) continue;
+          const cs = getComputedStyle(el);
+          const key = [cs.fontSize, cs.fontWeight, cs.textTransform, cs.letterSpacing, cs.color].join(" ");
+          (seen[key] ||= []).push(
+            `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${el.textContent.trim().slice(0, 40)}"`
+          );
+        }
+        out[role] = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [v.length, ...v.slice(0, 4)]]));
+      }
+      return out;
+    });
+    fs.writeFileSync(path.join(OUT, `${name}.styles.json`), JSON.stringify(styles, null, 1));
+  }
   console.log(name);
 }
 

@@ -1,0 +1,305 @@
+import { Fragment, useEffect, useState } from "react";
+import { CopyButton } from "../../components/CopyButton.jsx";
+import { Metric } from "../../components/Metric.jsx";
+import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+
+const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+
+function delta(now, before, unit = "") {
+  if (now === null || before === null || now === before) return "no change";
+  const diff = Math.round((now - before) * 10) / 10;
+  return `${diff > 0 ? "+" : ""}${diff}${unit}`;
+}
+
+function VoiceSection({ voice, compare }) {
+  const previous = new Map((compare?.keywords || []).map((row) => [row.keyword, row]));
+  return (
+    <>
+      <h3>Share of local voice</h3>
+      <p className="quiet-note">
+        How often you make the Google Maps top 3 across the grid around your business, and who leads where you
+        don&apos;t.
+        {compare && ` Compared with the run on ${compare.since.slice(0, 10)}.`}
+      </p>
+      <div className="keyword-rank-grid">
+        {voice.keywords.map((row) => {
+          const before = previous.get(row.keyword);
+          return (
+            <KeywordRankRow
+              key={row.keyword}
+              tone={row.topCompetitor && row.topCompetitor.share > row.share ? "is-lost" : "is-live"}
+              label={`You ${row.share}% of ${row.points} points`}
+              title={row.keyword}
+              detail={
+                row.topCompetitor
+                  ? `Top competitor: ${row.topCompetitor.name}, ${row.topCompetitor.share}%`
+                  : "No competitor in the top 3"
+              }
+              proof={
+                before
+                  ? `Share ${delta(before.shareNow, before.shareBefore, " pts")}. Better at ${before.better} points, worse at ${before.worse}.`
+                  : `Leads where you're not top 3: ${[...new Set(row.cells.map((cell) => cell.leader).filter(Boolean))].slice(0, 3).join(", ") || "none"}.`
+              }
+            />
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function AskMapsSection({ askMaps }) {
+  return (
+    <>
+      <h3>Ask Maps readiness: {askMaps.score}%</h3>
+      <p className="quiet-note">
+        Google Maps answers questions about your business with Gemini, using what your profile says.
+      </p>
+      <div className="keyword-rank-grid">
+        {askMaps.checks.map((check) => (
+          <KeywordRankRow
+            key={check.key}
+            tone={check.ok ? "is-live" : check.ok === false ? "is-lost" : ""}
+            label={check.ok ? "Done" : check.ok === false ? "To do" : "Couldn't check"}
+            title={check.label}
+            detail={check.detail}
+            proof=""
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ReviewReplies({ reportId, standalone = false }) {
+  const [state, setState] = useState({ status: "loading", reviews: [], connected: false, error: "" });
+  const [drafts, setDrafts] = useState({});
+  const [posted, setPosted] = useState({});
+  const [busy, setBusy] = useState("");
+  const [pasted, setPasted] = useState({ comment: "", stars: "5" });
+
+  useEffect(() => {
+    let live = true;
+    fetchReviews(reportId).then(
+      (payload) =>
+        live &&
+        setState({
+          status: payload.locked ? "hidden" : "ready",
+          reviews: payload.reviews || [],
+          connected: Boolean(payload.connected),
+          error: ""
+        }),
+      () => live && setState({ status: "hidden", reviews: [], connected: false, error: "" })
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  async function draft(reviews) {
+    setBusy("draft");
+    setState((current) => ({ ...current, error: "" }));
+    try {
+      const payload = await draftReviewReplies(reportId, reviews);
+      setDrafts((current) => ({
+        ...current,
+        ...Object.fromEntries(payload.replies.map((row) => [row.id, row.reply]))
+      }));
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }));
+    }
+    setBusy("");
+  }
+
+  async function post(id) {
+    setBusy(id);
+    setState((current) => ({ ...current, error: "" }));
+    try {
+      await postReviewReply(reportId, id, drafts[id]);
+      setPosted((current) => ({ ...current, [id]: true }));
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }));
+    }
+    setBusy("");
+  }
+
+  if (state.status !== "ready") return null;
+  const pastedId = "pasted-1";
+  const Wrap = standalone ? StandaloneSection : Fragment;
+  return (
+    <Wrap>
+      <h3>Reply to reviews</h3>
+      <p className="quiet-note">
+        We draft a reply for each review. Nothing is posted until you read it, edit it if you like, and press Post.
+      </p>
+      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {state.connected && !state.reviews.length && <StatusMessage>Every recent review has a reply.</StatusMessage>}
+      {state.connected && state.reviews.length > 0 && (
+        <>
+          <button
+            className="app-button-secondary"
+            disabled={busy === "draft"}
+            onClick={() => draft(state.reviews)}
+            type="button"
+          >
+            {busy === "draft" ? "Drafting…" : `Draft ${state.reviews.length} replies`}
+          </button>
+          <div className="keyword-rank-grid">
+            {state.reviews.map((review) => (
+              <article key={review.id} className="keyword-rank-row">
+                <div>
+                  <span>
+                    {STARS[review.starRating] || "?"} stars · {review.reviewer || "A customer"}
+                  </span>
+                  <small>{review.comment || "No text, rating only."}</small>
+                </div>
+                {drafts[review.id] !== undefined && (
+                  <div className="content-score-form">
+                    <label>
+                      Your reply
+                      <textarea
+                        rows={4}
+                        value={drafts[review.id]}
+                        onChange={(event) => setDrafts((current) => ({ ...current, [review.id]: event.target.value }))}
+                      />
+                    </label>
+                    {posted[review.id] ? (
+                      <StatusMessage tone="success">Posted on Google.</StatusMessage>
+                    ) : (
+                      <button
+                        className="app-button"
+                        disabled={busy === review.id || !drafts[review.id].trim()}
+                        onClick={() => post(review.id)}
+                        type="button"
+                      >
+                        {busy === review.id ? "Posting…" : "Post reply"}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+      {!state.connected && (
+        <form
+          className="content-score-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            draft([{ id: pastedId, comment: pasted.comment, stars: Number(pasted.stars) }]);
+          }}
+        >
+          <label>
+            Paste a review
+            <textarea
+              maxLength={2000}
+              rows={3}
+              required
+              value={pasted.comment}
+              onChange={(event) => setPasted((current) => ({ ...current, comment: event.target.value }))}
+            />
+          </label>
+          <label>
+            Stars
+            <select
+              value={pasted.stars}
+              onChange={(event) => setPasted((current) => ({ ...current, stars: event.target.value }))}
+            >
+              {["5", "4", "3", "2", "1"].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="app-button-secondary" disabled={busy === "draft"} type="submit">
+            {busy === "draft" ? "Drafting…" : "Draft a reply"}
+          </button>
+          {drafts[pastedId] && (
+            <div className="content-score-form">
+              <p>{drafts[pastedId]}</p>
+              <CopyButton label="Copy reply" value={drafts[pastedId]} />
+            </div>
+          )}
+          <p className="quiet-note">Connect Google Business Profile on the Sites page to post replies from here.</p>
+        </form>
+      )}
+    </Wrap>
+  );
+}
+
+function StandaloneSection({ children }) {
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="local-depth-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Local depth</p>
+        <h2 id="local-depth-title">Answer your Google reviews</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export default function LocalDepthPanel({ depth, reportId }) {
+  const ready = depth?.status === "ready";
+  if (!ready) return reportId ? <ReviewReplies reportId={reportId} standalone /> : null;
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="local-depth-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Local depth</p>
+        <h2 id="local-depth-title">Your Google profile, map share and reviews</h2>
+      </div>
+      {
+        <div className="performance-grid">
+          {depth.voice && <Metric label="Share of local voice" value={`${depth.voice.share}%`} />}
+          {depth.askMaps && <Metric label="Ask Maps readiness" value={`${depth.askMaps.score}%`} />}
+          {depth.aiAnswers && (
+            <Metric
+              label="AI answers that name you"
+              value={`${depth.aiAnswers.prompts.filter((row) => row.named).length} of ${depth.aiAnswers.prompts.length}`}
+            />
+          )}
+          <Metric label="Profile changes" value={depth.changes.length + depth.googleUpdated.length} />
+        </div>
+      }
+      {depth.changes.length > 0 && (
+        <StatusMessage tone="error">
+          Changed since {depth.previousAt.slice(0, 10)}:{" "}
+          {depth.changes
+            .map((change) => (change.before ? `${change.label} "${change.before}" → "${change.after}"` : change.label))
+            .join("; ")}
+          .
+        </StatusMessage>
+      )}
+      {depth.voice && <VoiceSection voice={depth.voice} compare={depth.compare} />}
+      {depth.askMaps && <AskMapsSection askMaps={depth.askMaps} />}
+      {depth.aiAnswers && (
+        <>
+          <h3>Local AI answers</h3>
+          <div className="keyword-rank-grid">
+            {depth.aiAnswers.prompts.map((row) => (
+              <KeywordRankRow
+                key={row.prompt}
+                tone={row.named ? "is-live" : "is-lost"}
+                label={`${row.engine} · ${row.named ? "names you" : "doesn't name you"}`}
+                title={row.prompt}
+                detail={row.rivalsNamed.length ? `Names: ${row.rivalsNamed.join(", ")}` : row.excerpt.slice(0, 160)}
+                proof={row.citesSite ? "Cites your site." : ""}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {depth.sameAddress.length > 0 && (
+        <p className="quiet-note">
+          Also listed at your address:{" "}
+          {depth.sameAddress.map((row) => `${row.name}${row.category ? ` (${row.category})` : ""}`).join(", ")}.
+        </p>
+      )}
+      {reportId && <ReviewReplies reportId={reportId} />}
+    </section>
+  );
+}

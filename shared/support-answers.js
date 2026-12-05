@@ -1,12 +1,14 @@
 export const SUPPORT_ANSWERS = [
   {
+    id: "pricing",
     question: "How much does it cost?",
     keywords: ["price", "pricing", "cost", "pay", "plan", "plans", "fix pack", "pro", "agency", "cheap", "expensive"],
     answer:
-      "The Fix Pack is a one-time payment for one repair pass on one report, plus reruns that prove what got fixed. Pro and Agency Workspace are monthly plans with scheduled audits and monitoring.",
+      "The Fix Pack is a one-time payment for one repair pass on one report, plus reruns that prove what got fixed. Pro and Agency Workspace are plans, billed monthly or yearly, with scheduled audits and monitoring.",
     link: "/pricing"
   },
   {
+    id: "refunds",
     question: "Can I get a refund?",
     keywords: ["refund", "money back", "cancel", "cancellation", "charge", "charged"],
     answer:
@@ -14,6 +16,7 @@ export const SUPPORT_ANSWERS = [
     link: "/terms"
   },
   {
+    id: "site-changes",
     question: "Will it change my site?",
     keywords: ["change", "edit", "break", "wordpress", "shopify", "webflow", "github", "safe", "undo", "access"],
     answer:
@@ -21,6 +24,7 @@ export const SUPPORT_ANSWERS = [
     link: "/methodology"
   },
   {
+    id: "audit-time",
     question: "How long does an audit take?",
     keywords: ["long", "time", "fast", "slow", "minutes", "wait", "stuck", "running"],
     answer:
@@ -28,6 +32,7 @@ export const SUPPORT_ANSWERS = [
     link: "/check"
   },
   {
+    id: "audit-scope",
     question: "What does the audit check?",
     keywords: ["check", "checks", "audit", "seo", "ai", "chatgpt", "crawler", "speed", "security", "schema", "what"],
     answer:
@@ -35,13 +40,15 @@ export const SUPPORT_ANSWERS = [
     link: "/docs"
   },
   {
+    id: "search-console",
     question: "Do you connect to Search Console?",
     keywords: ["google", "search console", "gsc", "analytics", "ga4", "business profile", "merchant", "bing"],
     answer:
       "Paid plans can connect Google read-only. Audits then use your real queries, clicks and conversions, and can check your Business Profile and Merchant Center.",
-    link: "/docs"
+    link: "/docs/google-search-console"
   },
   {
+    id: "data",
     question: "What happens to my data?",
     keywords: ["data", "privacy", "gdpr", "delete", "account", "dpa", "security", "cookies"],
     answer:
@@ -49,9 +56,11 @@ export const SUPPORT_ANSWERS = [
     link: "/privacy"
   },
   {
+    id: "affiliates",
     question: "Do you offer affiliate commissions?",
     keywords: ["affiliate", "referral", "refer", "commission", "partner", "earn"],
-    answer: "Yes. Share your link and earn 30% of every Fix Pack bought by people you refer.",
-    link: "/affiliates"
+    answer:
+      "Yes: give 20%, get 20%. Friends who use your link get 20% off their first Fix Pack, and you get 20% off your next Fix Pack or first month of Pro. Your link is on the Billing page.",
+    link: "/docs/referrals"
   }
 ];

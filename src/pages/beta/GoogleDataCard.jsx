@@ -11,6 +11,7 @@ import {
   saveGoogleSiteLink,
   startGoogleConnect
 } from "../../lib/requests.js";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const OUTCOMES = {
   connected: ["success", "Google is connected. Your next audit uses your Search Console and GA4 data."],
@@ -40,7 +41,9 @@ export function GoogleDataCard({ sites = [] }) {
     <section className="app-card" aria-labelledby="google-data-title">
       <div className="app-card-head">
         <div>
-          <h2 id="google-data-title">Google data</h2>
+          <h2 id="google-data-title">
+            Google data <HelpLink article="google-search-console" label="Connect Google Search Console" />
+          </h2>
           <p className="app-card-subtle">
             Connect Google once. Every audit then pulls your real queries, clicks and organic conversions, and puts the
             fixes behind your best pages first. Read-only: SEO Fix Kit cannot change anything in your Google account.

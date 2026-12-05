@@ -92,7 +92,8 @@ function candidate(map, domain) {
       linksTo: new Set(),
       engines: new Set(),
       prompts: new Set(),
-      keywords: new Map()
+      keywords: new Map(),
+      lists: new Map()
     });
   }
   return map.get(domain);
@@ -140,6 +141,7 @@ export function buildLinkOpportunities(input) {
     const entry = candidate(found, domain);
     entry.engines.add(citation.provider);
     if (citation.prompt) entry.prompts.add(citation.prompt);
+    if (citation.listUrl) entry.lists.set(citation.listUrl, citation.listTitle || "");
   }
   const authority = input.authority || new Map();
   const outreach = new Map(
@@ -175,6 +177,8 @@ export function buildLinkOpportunities(input) {
         `Cited by ${listText(engines.map((key) => ENGINE_LABELS[key] || key))}${prompts ? ` for ${prompts} question${prompts === 1 ? "" : "s"} your buyers ask` : ""}`
       );
     }
+    const [listUrl, listTitle] = [...entry.lists.entries()][0] || [];
+    if (listUrl) reasons.unshift(`AI answers cite its list “${listTitle || listUrl}”, which leaves you out`);
     if (keywords.length) {
       const [first] = keywords;
       reasons.push(
@@ -198,6 +202,7 @@ export function buildLinkOpportunities(input) {
       keywords: keywords.slice(0, 5),
       reasons,
       pitchUrl: pitchKeyword ? pitchFor.get(pitchKeyword.keyword) : "",
+      ...(listUrl ? { listUrl } : {}),
       outreach: record?.status || ""
     });
   }
@@ -213,6 +218,8 @@ export function buildLinkOpportunities(input) {
       status: record.status,
       note: record.note || "",
       linkUrl: record.link_url || "",
+      linkStatus: record.link_status || "",
+      linkCheckedAt: record.link_checked_at || null,
       contactedAt: record.contacted_at || null,
       repliedAt: record.replied_at || null,
       wonAt: record.won_at || null,

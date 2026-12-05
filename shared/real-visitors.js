@@ -32,6 +32,19 @@ export const AI_REFERRERS = Object.freeze([
   ["You.com", ["you.com"]]
 ]);
 
+export const AI_BROWSERS = Object.freeze({
+  Comet: /comet/i,
+  "ChatGPT Atlas": /atlas/i,
+  Genspark: /genspark/i,
+  Fellou: /fellou/i
+});
+
+export function aiBrowserOf(hint = "") {
+  const text = String(hint || "").slice(0, 40);
+  const found = Object.entries(AI_BROWSERS).find(([, pattern]) => pattern.test(text));
+  return found ? `${found[0]} browser` : "";
+}
+
 export function aiEngineOf(referrerHost, utmSource) {
   for (const value of [referrerHost, utmSource]) {
     const host = String(value || "")
@@ -139,7 +152,7 @@ export function cleanRumView(body) {
     device: DEVICES.has(body.d) ? body.d : "desktop",
     metrics,
     element: cleanElement(body.el),
-    aiEngine: aiEngineOf(String(body.r || "").slice(0, 100), String(body.u || "").slice(0, 60)),
+    aiEngine: aiEngineOf(String(body.r || "").slice(0, 100), String(body.u || "").slice(0, 60)) || aiBrowserOf(body.b),
     missing: [404, 410].includes(Number(body.s)) ? missingSource(body) : ""
   };
 }
@@ -270,6 +283,14 @@ export function summarizeAiVisits(rows = []) {
   };
 }
 
+export const OWN_SITE_RUM = Object.freeze({
+  key: "sfk_rum_seofixkit_com",
+  host: "seofixkit.com",
+  owner: "rum@seofixkit.com"
+});
+
+export const ownRumTag = () => `<script src="/rum.js" data-key="${OWN_SITE_RUM.key}" defer></script>`;
+
 export const rumSnippet = ({ scriptUrl, key }) => `<script async src="${scriptUrl}" data-key="${key}"></script>`;
 
 export const RUM_SCRIPT = `(function () {
@@ -290,6 +311,9 @@ export const RUM_SCRIPT = `(function () {
     else if (from && v.s >= 400) v.rp = from.pathname;
     var utm = new URLSearchParams(location.search).get("utm_source");
     if (utm) v.u = utm.slice(0, 60);
+    var brands = ((navigator.userAgentData && navigator.userAgentData.brands) || []).map(function (x) { return x.brand; });
+    var hint = (brands.join(" ") + " " + navigator.userAgent).match(/Comet|ChatGPT ?Atlas|Genspark|Fellou/i);
+    if (hint) v.b = hint[0];
   } catch (e) {}
   function watch(type, fn, extra) {
     try {

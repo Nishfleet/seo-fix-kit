@@ -206,3 +206,93 @@ test("Search Console ranges compare each period with the one before and keep his
   assert.equal(young.ranges.find((row) => row.key === "year").previous, null);
   assert.equal(buildSearchRanges({ history: [], endDay: "2026-12-04" }), null);
 });
+
+test("crawler visits split by purpose, and pages read only for training are named", async () => {
+  const summary = summarizeCrawlerHits(
+    [
+      { day: "2026-12-04", crawler: "GPTBot", path: "/guide", status: 200, hits: 6 },
+      { day: "2026-12-04", crawler: "OAI-SearchBot", path: "/", status: 200, hits: 2 },
+      { day: "2026-12-05", crawler: "ChatGPT-User", path: "/", status: 200, hits: 1 },
+      { day: "2026-12-05", crawler: "ClaudeBot", path: "/gone", status: 404, hits: 4 },
+      { day: "2026-12-05", crawler: "Googlebot", path: "/", status: 200, hits: 9 }
+    ],
+    { now: NOW }
+  );
+  assert.deepEqual(summary.purposes.totals, { search: 9, training: 6, "ai-search": 2, user: 1 });
+  assert.deepEqual(summary.purposes.trainingOnly, ["/guide"]);
+  assert.equal(summary.purposes.indexedForAnswers, 1);
+  assert.equal(summary.purposes.fetchedForPeople, 1);
+});
+
+test("a crawler that stops after a normal week is flagged once, and a quiet snippet is told apart", async () => {
+  const { silentCrawlers } = await import("../shared/crawler-beacon.js");
+  const { newlySilent, silentCrawlerMessage } = await import("../worker/lib/silent-crawlers.js");
+  const day = (back) => new Date(NOW - back * 86_400_000).toISOString().slice(0, 10);
+  const rows = [];
+  for (let back = 2; back <= 8; back += 1) {
+    rows.push({ day: day(back), crawler: "Googlebot", hits: 4 });
+    rows.push({ day: day(back), crawler: "OAI-SearchBot", hits: 1 });
+    rows.push({ day: day(back), crawler: "GPTBot", hits: 9 });
+  }
+  rows.push({ day: day(0), crawler: "Bingbot", hits: 2 });
+  const silent = silentCrawlers(rows, { now: NOW });
+  assert.deepEqual(
+    silent.map((row) => [row.crawler, row.dailyBefore, row.lastDay, row.beaconStillSending]),
+    [["Googlebot", 4, day(2), true]]
+  );
+  assert.deepEqual(newlySilent(silent, [{ crawler: "Googlebot" }]), []);
+  assert.equal(newlySilent(silent, []).length, 1);
+  const quiet = silentCrawlers(
+    rows.filter((row) => row.day !== day(0)),
+    { now: NOW }
+  );
+  assert.equal(quiet[0].beaconStillSending, false);
+  const message = silentCrawlerMessage("example.com", silent, { appOrigin: "https://seofixkit.com" });
+  assert.equal(message.subject, "Googlebot stopped visiting example.com");
+  assert.match(message.text, /firewall or bot-protection rule/);
+});
+
+test("logs from Vercel, Fastly and CloudFront are read like any other access log", async () => {
+  const { analyzeLogs, parseLogLine } = await import("../shared/log-file-analysis.js");
+  const vercel = parseLogLine(
+    JSON.stringify({
+      timestamp: 1764936000000,
+      proxy: {
+        path: "/pricing?x=1",
+        statusCode: 200,
+        userAgent: ["Mozilla/5.0 (compatible; GPTBot/1.2)"],
+        clientIp: "1.2.3.4",
+        method: "GET"
+      }
+    })
+  );
+  assert.equal(vercel.path, "/pricing?x=1");
+  assert.equal(vercel.status, 200);
+  assert.match(vercel.userAgent, /GPTBot/);
+  const fastly = parseLogLine(
+    JSON.stringify({ client_ip: "5.6.7.8", url: "/a", status: 404, request_user_agent: "ClaudeBot/1.0" })
+  );
+  assert.deepEqual([fastly.path, fastly.status, fastly.userAgent], ["/a", 404, "ClaudeBot/1.0"]);
+  const cloudfront = [
+    "#Version: 1.0",
+    "#Fields: date time x-edge-location sc-bytes c-ip cs-method cs(Host) cs-uri-stem sc-status cs(Referer) cs(User-Agent) cs-uri-query",
+    "2026-12-04\t10:00:00\tLHR\t500\t66.249.66.1\tGET\td1.cloudfront.net\t/docs\t200\t-\tMozilla/5.0%20(compatible;%20Googlebot/2.1)\t-",
+    "2026-12-04\t10:01:00\tLHR\t500\t20.1.1.1\tGET\td1.cloudfront.net\t/guide\t200\t-\tMozilla/5.0%20(compatible;%20OAI-SearchBot/1.0)\tq=1"
+  ].join("\n");
+  const analysis = analyzeLogs(cloudfront);
+  assert.equal(analysis.summary.linesParsed, 2);
+  assert.equal(analysis.summary.googlebotHits, 1);
+  assert.equal(analysis.summary.from, "2026-12-04T10:00:00.000Z");
+  assert.deepEqual(analysis.purposes.totals, { search: 1, training: 0, "ai-search": 1, user: 0 });
+  assert.equal(analysis.purposes.pages[0].path, "/guide?q=1");
+});
+
+test("visits from AI browsers count with AI answer visits", async () => {
+  const { aiBrowserOf, cleanRumView } = await import("../shared/real-visitors.js");
+  assert.equal(aiBrowserOf("Comet"), "Comet browser");
+  assert.equal(aiBrowserOf("Chrome"), "");
+  const view = cleanRumView({ k: "sfk_rum_abc", p: "/", lcp: 1200, b: "Comet" });
+  assert.equal(view.aiEngine, "Comet browser");
+  const referred = cleanRumView({ k: "sfk_rum_abc", p: "/", lcp: 1200, r: "perplexity.ai", b: "Comet" });
+  assert.equal(referred.aiEngine, "Perplexity");
+});

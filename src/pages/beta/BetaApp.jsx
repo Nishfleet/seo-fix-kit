@@ -598,6 +598,14 @@ export function BetaApp() {
     navigate("/beta", { replace: true });
   }
 
+  function signedOutEverywhere() {
+    queryClient.clear();
+    markSignedOut();
+    setLoginStatus("success");
+    setLoginMessage("You’re signed out. Sign in again with a passkey or an email link.");
+    replaceUrl("/beta");
+  }
+
   function accountDeleted() {
     queryClient.clear();
     markSignedOut();
@@ -653,13 +661,17 @@ export function BetaApp() {
         onEmailChange={setLoginEmail}
         onInviteCodeChange={setInviteCode}
         onLinkRequest={requestGateAccess}
+        onPasskeySignIn={setSignedIn}
         returningToReport={Boolean(reportId)}
         status={signInStatus}
       />
     );
   }
 
-  if (isBillingRoute) return shell(<BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} />);
+  if (isBillingRoute)
+    return shell(
+      <BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} onSignedOut={signedOutEverywhere} />
+    );
 
   if (section === "report") {
     return shell(

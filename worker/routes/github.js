@@ -1,4 +1,5 @@
 import { opsFromRepairItems } from "../../shared/fix-apply/ops.js";
+import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { MAX_TEMPLATE_BYTES, templatePathsToRead } from "../../shared/fix-apply/repo-templates.js";
 import { fixBranchName, MAX_PLAN_BYTES, planBytes, planFixPullRequest } from "../../shared/github-fix-pr.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -138,6 +139,13 @@ export async function finishGitHubConnect(request, env) {
       ).bind(row.owner_email, repo.repoId, repo.fullName, repo.installationId, repo.accountLogin, grantedAt)
     )
   ]);
+  if (repos.length) {
+    await recordWorkspaceEvent(env, request, {
+      ownerEmail: row.owner_email,
+      action: "github.connected",
+      target: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"}`
+    });
+  }
   return redirect(request, back, repos.length ? "connected" : "no-repos");
 }
 

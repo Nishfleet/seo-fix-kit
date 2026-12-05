@@ -287,6 +287,28 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
+export const fetchAuditLog = async (before = "") =>
+  apiFetch(`/api/account/audit-log${before ? `?before=${encodeURIComponent(before)}` : ""}`, {
+    fallbackError: "Account activity didn’t load. Try again."
+  });
+
+export const fetchAccountSecurity = async () =>
+  apiFetch("/api/account/security", { fallbackError: "Your sign-in settings didn’t load. Try again." });
+
+export const removePasskey = async (id) =>
+  send("DELETE", `/api/passkeys/${encodeURIComponent(id)}`, undefined, "That passkey wasn’t removed. Try again.");
+
+export const revokeSession = async (id) =>
+  send("POST", "/api/account/sessions/revoke", { id }, "That device wasn’t signed out. Try again.");
+
+export const revokeAllSessions = async (includeThisDevice) =>
+  send(
+    "POST",
+    "/api/account/sessions/revoke-all",
+    { includeThisDevice },
+    "We couldn’t sign out your devices. Try again."
+  );
+
 export const fetchBillingSummary = async () =>
   apiFetch("/api/billing/summary", { fallbackError: "Billing details didn’t load. Try again." });
 
@@ -323,6 +345,9 @@ export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMes
     setAdminMessage(error.message || "Could not load ops.");
   }
 }
+
+export const fetchAdminRevenueMetrics = async () =>
+  apiFetch("/admin/metrics/revenue", { fallbackError: "Revenue metrics didn’t load. Try again." });
 
 const adminAuthHeaders = (token) => (token ? { authorization: `Bearer ${token}` } : {});
 
@@ -427,6 +452,12 @@ export const startCmsConnection = async (provider, body) =>
   send("POST", `/api/fix-connections/${provider}/start`, body, "The connection didn’t start. Try again.");
 export const disconnectCms = async (connectionId) =>
   send("DELETE", `/api/fix-connections/${enc(connectionId)}`, {}, "The connection wasn’t removed. Try again.");
+export const loadUninstallCheck = async (connectionId) =>
+  apiFetch(`/api/fix-connections/${enc(connectionId)}/uninstall-check`, {
+    fallbackError: "The list of changes didn’t load. Try again."
+  });
+export const revertAllCmsFixes = async (connectionId) =>
+  send("POST", `/api/fix-connections/${enc(connectionId)}/revert-all`, {}, "Your CMS didn’t answer. Try again.");
 export const cmsFixAction = async (reportId, action, body = {}) =>
   send(
     "POST",
@@ -434,10 +465,26 @@ export const cmsFixAction = async (reportId, action, body = {}) =>
     body,
     "Your CMS didn’t answer. Nothing was changed. Try again."
   );
+export const loadAiFixes = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/ai-fixes`, { fallbackError: "AI-written fixes didn’t load. Try again." });
+export const aiFixAction = async (reportId, action, body = {}) =>
+  send("POST", `/api/reports/${enc(reportId)}/ai-fixes/${action}`, body, "The AI writer didn’t answer. Try again.");
+export const loadProof = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/proof`, { fallbackError: "Your results didn’t load. Try again." });
+export const saveGoal = async (reportId, goal) =>
+  send("PUT", `/api/reports/${enc(reportId)}/goals`, goal, "Your goal wasn’t saved. Try again.");
+export const startSplitTest = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/split-tests`, body, "The split test didn’t start. Try again.");
+export const endSplitTest = async (reportId, testId) =>
+  send("POST", `/api/reports/${enc(reportId)}/split-tests/${enc(testId)}/end`, {}, "The test didn’t stop. Try again.");
 export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}`, { fallbackError: "This site’s AI answers didn’t load. Try again." });
+export const fetchAiVisibilityIdeas = (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
+    fallbackError: "Suggested questions didn’t load. Try again."
+  });
 export const addAiVisibilitySite = async (body) =>
   send("POST", "/api/ai-visibility/sites", body, "The site wasn’t added. Try again.");
 export const updateAiVisibilitySite = async (id, body) =>
@@ -465,6 +512,23 @@ export const writeAdCopy = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/ad-copy`, {}, "The ads weren’t written. Try again.");
 export const fetchLinkOpportunities = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
+export const fetchReviews = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
+export const draftReviewReplies = async (reportId, reviews) =>
+  send("POST", `/api/reports/${enc(reportId)}/review-drafts`, { reviews }, "The replies weren’t drafted. Try again.");
+export const postReviewReply = async (reportId, reviewId, comment) =>
+  send(
+    "PUT",
+    `/api/reports/${enc(reportId)}/reviews/${enc(reviewId)}/reply`,
+    { comment },
+    "Google didn’t take that reply. Try again."
+  );
+export const fetchLinkOutreach = async (reportId, action, query = "") =>
+  apiFetch(`/api/reports/${enc(reportId)}/link-outreach/${action}${query ? `?${query}` : ""}`, {
+    fallbackError: "That didn’t load. Try again."
+  });
+export const runLinkOutreach = async (reportId, action, body = {}) =>
+  send("POST", `/api/reports/${enc(reportId)}/link-outreach/${action}`, body, "That didn’t work. Try again.");
 export const saveOutreach = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
 export const fetchSerpInsights = async (reportId) =>

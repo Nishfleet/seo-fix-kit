@@ -476,3 +476,172 @@ test("backlinked pages that now 404 are found and matched to their last archived
   });
   assert.deepEqual(offline, []);
 });
+
+test("link depth: why a link was lost, promised links, contacts, unlinked mentions and journalist requests", async () => {
+  const { verifyPage, liveFile: live } = await import("../shared/link-check.js");
+  const {
+    contactsFromHtml,
+    matchJournalistRequests,
+    mentionCheck,
+    parseGdeltArticles,
+    parseHnHits,
+    parseMastodonStatuses,
+    promisedLinkVerdict,
+    topicTerms
+  } = await import("../shared/link-outreach.js");
+  assert.deepEqual(verifyPage({ status: "gone" }, "site.com"), { status: "page-gone", reason: "page-gone" });
+  assert.equal(
+    verifyPage({ status: "ok", url: "https://b.org/new", links: [] }, "site.com", "https://b.org/old").reason,
+    "redirected"
+  );
+  assert.equal(
+    verifyPage({ status: "ok", url: "https://b.org/old/", noindex: true, links: [] }, "site.com", "https://b.org/old")
+      .reason,
+    "noindex"
+  );
+  assert.equal(
+    verifyPage({ status: "ok", url: "https://b.org/old", links: [] }, "site.com", "https://b.org/old").reason,
+    "link-removed"
+  );
+  const link = (nofollow) => ({
+    source: "https://b.org/p",
+    target: "https://site.com/",
+    domain: "site.com",
+    anchor: "x",
+    nofollow
+  });
+  const before = live({
+    domain: "site.com",
+    crawl: "c",
+    checkedAt: "2026-12-01T00:00:00Z",
+    known: [link(false)],
+    previous: null,
+    results: new Map([["https://b.org/p", { status: "ok", url: "https://b.org/p", links: [link(false)] }]])
+  });
+  const after = live({
+    domain: "site.com",
+    crawl: "c",
+    checkedAt: "2026-12-08T00:00:00Z",
+    known: [link(false)],
+    previous: before,
+    results: new Map([["https://b.org/p", { status: "ok", url: "https://b.org/p", links: [link(true)] }]])
+  });
+  assert.equal(after.pages["https://b.org/p"].reason, "now-nofollow");
+
+  const page = (html, status = 200) => ({ ok: status < 400, status, url: "https://blog.org/post", html });
+  assert.equal(promisedLinkVerdict(page('<a href="https://www.site.com/x">us</a>'), "site.com").status, "live");
+  assert.equal(
+    promisedLinkVerdict(page('<a rel="sponsored" href="https://site.com/">us</a>'), "site.com").status,
+    "nofollow"
+  );
+  assert.equal(promisedLinkVerdict(page('<a href="/about">about</a>'), "site.com").status, "missing");
+  assert.equal(
+    promisedLinkVerdict(page('<meta name="robots" content="noindex"><a href="https://site.com/">us</a>'), "site.com")
+      .status,
+    "noindex"
+  );
+  assert.equal(promisedLinkVerdict(page("", 404), "site.com").status, "page-gone");
+  assert.equal(promisedLinkVerdict(null, "site.com").status, "unreachable");
+
+  const contacts = contactsFromHtml(
+    `<a href="mailto:Editor@Blog.org?subject=hi">mail</a> <a href="/contact">Contact</a> <a href="/write-for-us">Write for us</a>
+     <a href="https://x.com/blog">x</a> <img src="logo@2x.png"> write to tips@blog.org or noreply@blog.org`,
+    "https://blog.org/"
+  );
+  assert.deepEqual(contacts.emails, ["editor@blog.org", "tips@blog.org"]);
+  assert.deepEqual(contacts.pages, ["https://blog.org/contact", "https://blog.org/write-for-us"]);
+  assert.deepEqual(contacts.socials, ["https://x.com/blog"]);
+  assert.equal(contacts.writeForUs, true);
+
+  assert.deepEqual(mentionCheck("<p>We tried Bean There last week.</p>", "Bean There", "beanthere.com"), {
+    mentioned: true,
+    linked: false,
+    snippet: "We tried Bean There last week."
+  });
+  assert.equal(
+    mentionCheck('<a href="https://beanthere.com">Bean There</a>', "Bean There", "beanthere.com").linked,
+    true
+  );
+  assert.equal(mentionCheck("<p>Bean Therapy</p>", "Bean There", "beanthere.com").mentioned, false);
+  assert.deepEqual(
+    parseGdeltArticles({
+      articles: [{ url: "https://news.org/a", title: "A", seendate: "20261201T101500Z" }, { url: "x" }]
+    }),
+    [{ url: "https://news.org/a", title: "A", seenAt: "2026-12-01", source: "news" }]
+  );
+  assert.equal(
+    parseHnHits({ hits: [{ url: "https://h.org/", title: "H", created_at: "2026-12-02T00:00:00Z" }] })[0].seenAt,
+    "2026-12-02"
+  );
+
+  const requests = parseMastodonStatuses(
+    [
+      {
+        id: "1",
+        url: "https://m.s/1",
+        created_at: "2026-12-04T00:00:00Z",
+        content: "<p>#journorequest Looking for <b>coffee</b> roasters</p>",
+        account: { display_name: "Jo" }
+      },
+      {
+        id: "2",
+        url: "https://m.s/2",
+        created_at: "2026-10-01T00:00:00Z",
+        content: "<p>coffee experts wanted</p>",
+        account: { acct: "old" }
+      },
+      {
+        id: "3",
+        url: "https://m.s/3",
+        created_at: "2026-12-04T00:00:00Z",
+        content: "<p>tax advisers</p>",
+        account: { acct: "tax" }
+      }
+    ],
+    "m.s"
+  );
+  const terms = topicTerms({ pages: [{ title: "Coffee roasters in Leeds", rendered: { h1s: ["Fresh coffee"] } }] });
+  assert.deepEqual(terms.slice(0, 1), ["coffee"]);
+  const matched = matchJournalistRequests(requests, terms, Date.parse("2026-12-05T00:00:00Z"));
+  assert.deepEqual(
+    matched.map((row) => [row.author, row.matched]),
+    [["Jo", ["coffee", "roasters"]]]
+  );
+});
+
+test("backlink audit explains why each lost link went and never pushes disavow without a manual action", async () => {
+  const { buildBacklinkAudit } = await import("../shared/backlink-audit.js");
+  const pages = {
+    "https://gone.org/p": new Response("gone", { status: 404, headers: { "content-type": "text/html" } }),
+    "https://moved.org/p": new Response(null, { status: 301, headers: { location: "https://moved.org/q" } }),
+    "https://moved.org/q": new Response("<p>no link</p>", { headers: { "content-type": "text/html" } }),
+    "https://noidx.org/p": new Response('<meta name="robots" content="noindex"><p>x</p>', {
+      headers: { "content-type": "text/html" }
+    }),
+    "https://spam-casino.xyz/p": new Response('<a href="https://site.com/">x</a>', {
+      headers: { "content-type": "text/html" }
+    })
+  };
+  const fetcher = async (url, init) =>
+    init?.method === "HEAD"
+      ? new Response(null, { status: 200 })
+      : pages[url]?.clone() || new Response("", { status: 500 });
+  const audit = await buildBacklinkAudit(
+    { url: "https://site.com/", pages: [] },
+    Object.keys(pages)
+      .filter((url) => !url.endsWith("/q"))
+      .map((sourceUrl) => ({ sourceUrl, targetUrl: "https://site.com/" })),
+    { fetcher, privateAddressResolver: () => false }
+  );
+  assert.deepEqual(
+    audit.rows.map((row) => row.lostReason),
+    ["page-gone", "redirected", "noindex", ""]
+  );
+  const titles = audit.repairOpportunities.map((item) => item.title);
+  assert.ok(titles.includes("Spammy-looking backlinks: usually nothing to do"));
+  assert.match(audit.repairOpportunities.find((item) => item.title.startsWith("Spammy")).fix, /Manual actions/);
+  assert.match(
+    audit.repairOpportunities[0].proof,
+    /1 linking page deleted, 1 linking page redirects elsewhere, 1 linking page noindexed/
+  );
+});

@@ -2,8 +2,16 @@ import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import { VERSION } from "../../shared/audit-engine.js";
 import { esc } from "../../shared/free-tools/render.js";
 import { jsonNoStore } from "../lib/http.js";
+import { readUpstreamStatus, upstreamTrouble } from "../lib/upstream-status.js";
 import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
+import { configuredEngines } from "../lib/ai-answer-engines.js";
+import { aiEngineHealth } from "../lib/attribution.js";
+import { bingConfigured } from "../lib/bing-webmaster.js";
+import { githubAppConfigured } from "../lib/github-app.js";
+import { adsAccountReady } from "../lib/google-ads.js";
+import { googleConfigured, sealingConfigured } from "../lib/google.js";
+import { microsoftAdsConfigured } from "../lib/microsoft-ads.js";
 
 const CHECK_BUCKET_MS = 15 * 60_000;
 const HISTORY_DAYS = 90;
@@ -27,6 +35,106 @@ async function databaseCheck(env, now = Date.now()) {
   } catch {
     return { ok: false, lastAuditAt: null, auditsFailing: false };
   }
+}
+
+const ENGINE_NAMES = { openai: "ChatGPT", anthropic: "Claude", perplexity: "Perplexity", gemini: "Gemini" };
+
+async function webhookDeliveries(env, sinceIso) {
+  try {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS sent, SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered
+         FROM api_webhook_events WHERE created_at >= ?`
+    )
+      .bind(sinceIso)
+      .first();
+    return { ok: true, sent: Number(row?.sent || 0), delivered: Number(row?.delivered || 0) };
+  } catch {
+    return { ok: false, sent: 0, delivered: 0 };
+  }
+}
+
+export async function integrationStatus(env = {}, now = Date.now()) {
+  const since = new Date(now - DAY_MS).toISOString();
+  const engines = configuredEngines(env);
+  const engineHealth = engines.length ? await aiEngineHealth(env, since).catch(() => []) : [];
+  const failingEngines = [
+    ...new Set(engineHealth.filter((row) => row.failing).map((row) => ENGINE_NAMES[row.provider] || row.provider))
+  ];
+  const webhooks = await webhookDeliveries(env, since);
+  const webhooksFailing = !webhooks.ok || (webhooks.sent >= 10 && webhooks.delivered === 0);
+  const sealed = sealingConfigured(env);
+  return [
+    googleConfigured(env) && {
+      key: "google",
+      name: "Google Search Console and Analytics",
+      ok: true,
+      detail: "Read-only connections to Search Console, GA4, Business Profile and Merchant Center."
+    },
+    adsAccountReady(env) && {
+      key: "google-ads",
+      name: "Google Ads",
+      ok: true,
+      detail: "Account audits and approved changes."
+    },
+    microsoftAdsConfigured(env) && {
+      key: "microsoft-ads",
+      name: "Microsoft Advertising",
+      ok: true,
+      detail: "Account audits and approved changes."
+    },
+    bingConfigured(env) && {
+      key: "bing",
+      name: "Bing Webmaster Tools",
+      ok: true,
+      detail: "Backlinks, keywords and URL submission with your own Bing key."
+    },
+    githubAppConfigured(env) && {
+      key: "github",
+      name: "GitHub pull requests",
+      ok: true,
+      detail: "The SEO Fix Kit GitHub App that opens fix pull requests."
+    },
+    sealed && {
+      key: "wordpress",
+      name: "WordPress",
+      ok: true,
+      detail: "Previewed fixes through the SEO Fix Kit Connector plugin."
+    },
+    sealed &&
+      env.SHOPIFY_API_KEY &&
+      env.SHOPIFY_API_SECRET && {
+        key: "shopify",
+        name: "Shopify",
+        ok: true,
+        detail: "Previewed fixes through the Shopify app."
+      },
+    sealed &&
+      env.WEBFLOW_CLIENT_ID &&
+      env.WEBFLOW_CLIENT_SECRET && {
+        key: "webflow",
+        name: "Webflow",
+        ok: true,
+        detail: "Previewed fixes through the Webflow app."
+      },
+    engines.length > 0 && {
+      key: "ai-engines",
+      name: "AI answer tracking",
+      ok: failingEngines.length === 0,
+      detail: failingEngines.length
+        ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
+        : `Weekly checks of ${engines.map((engine) => ENGINE_NAMES[engine.key] || engine.key).join(", ")}.`
+    },
+    {
+      key: "webhooks",
+      name: "Webhooks and chat alerts",
+      ok: !webhooksFailing,
+      detail: webhooksFailing
+        ? "No webhook or chat alert was delivered in the last 24 hours. We're looking into it."
+        : "Signed webhooks and Slack, Teams, Discord and Google Chat alerts."
+    }
+  ]
+    .filter(Boolean)
+    .map(({ key, name, ok, detail }) => ({ key, name, status: ok ? "operational" : "down", detail }));
 }
 
 export async function serviceStatus(env = {}) {
@@ -63,6 +171,7 @@ export async function serviceStatus(env = {}) {
     }
   ];
   const down = components.filter((component) => !component.ok);
+  const integrations = await integrationStatus(env);
   return {
     ok: down.length === 0,
     status: down.length === 0 ? "operational" : "degraded",
@@ -76,7 +185,8 @@ export async function serviceStatus(env = {}) {
       name,
       status: ok ? "operational" : "down",
       detail
-    }))
+    })),
+    integrations
   };
 }
 
@@ -172,8 +282,49 @@ ${entries}
 }
 
 export async function getStatusJson(_request, env) {
-  const [status, history] = await Promise.all([serviceStatus(env), statusHistory(env)]);
-  return jsonNoStore({ ...status, history });
+  const [status, history, upstream] = await Promise.all([
+    serviceStatus(env),
+    statusHistory(env),
+    readUpstreamStatus(env)
+  ]);
+  return jsonNoStore({
+    ...status,
+    history,
+    upstream: upstreamTrouble(upstream).map(({ key, name, affects, indicator, description, incidents, since }) => ({
+      key,
+      name,
+      affects,
+      indicator,
+      description,
+      incidents,
+      since
+    }))
+  });
+}
+
+function upstreamHtml(upstream = []) {
+  const trouble = upstreamTrouble(upstream);
+  if (!trouble.length) return "";
+  const rows = trouble
+    .map((row) => {
+      const first = row.incidents[0];
+      const title = first?.name || row.description || "Reported problem";
+      const link = first?.url ? ` <a href="${esc(first.url)}" rel="noopener">Details</a>` : "";
+      return `<li class="status-row">
+            <span class="status-dot ${row.indicator === "maintenance" ? "warn" : "down"}" aria-hidden="true"></span>
+            <span><strong>${esc(row.name)}: ${esc(title)}</strong><small>Can affect ${esc(row.affects)}. Reported since ${esc(String(row.since).slice(0, 16).replace("T", " "))} UTC.${link}</small></span>
+            <span class="status-word ${row.indicator === "maintenance" ? "warn" : "down"}">${row.indicator === "maintenance" ? "Maintenance" : "Incident"}</span>
+          </li>`;
+    })
+    .join("\n          ");
+  return `
+      <section class="band" aria-label="Providers we depend on">
+        <h2>Providers we depend on</h2>
+        <p>These providers report a problem on their own status pages right now. It may slow or block the parts named.</p>
+        <ul class="status-list status-upstream">
+          ${rows}
+        </ul>
+      </section>`;
 }
 
 function relativeTime(iso, now = Date.now()) {
@@ -218,7 +369,7 @@ function historyHtml(origin, history) {
       </section>`;
 }
 
-export function statusHtml(origin, status, history = null) {
+export function statusHtml(origin, status, history = null, upstream = []) {
   const rows = status.components
     .map(
       (component) => `<li class="status-row">
@@ -228,13 +379,24 @@ export function statusHtml(origin, status, history = null) {
           </li>`
     )
     .join("\n          ");
+  const integrations = status.integrations || [];
+  const integrationsDown = integrations.filter((item) => item.status !== "operational").length;
+  const integrationRows = integrations
+    .map(
+      (component) => `<li class="status-row">
+            <span class="status-dot ${component.status === "operational" ? "up" : "down"}" aria-hidden="true"></span>
+            <span><strong>${esc(component.name)}</strong><small>${esc(component.detail)}</small></span>
+            <span class="status-word ${component.status === "operational" ? "up" : "down"}">${component.status === "operational" ? "Working" : "Delayed"}</span>
+          </li>`
+    )
+    .join("\n          ");
   const lastAudit = status.lastAuditCompletedAt ? relativeTime(status.lastAuditCompletedAt) : null;
   return publicProductPageHtml({
     origin,
     path: "/status",
     title: "Service status and uptime",
     description:
-      "Live status of SEO Fix Kit: page checks, site audits, saved reports, sign-in emails and Fix Pack checkout, checked when you load the page.",
+      "Live status of SEO Fix Kit: page checks, site audits, saved reports, sign-in emails, Fix Pack checkout and each integration (Google, Bing, GitHub, CMSs, AI engines, webhooks), checked when you load the page.",
     eyebrow: "Status",
     heading: status.ok ? "Service status: all systems working." : "Service status: some things aren’t working.",
     lead: status.ok
@@ -250,7 +412,20 @@ export function statusHtml(origin, status, history = null) {
         <ul class="status-list">
           ${rows}
         </ul>
-      </section>${historyHtml(origin, history)}
+      </section>${
+        integrations.length
+          ? `
+      <section class="status-board" aria-label="Integrations">
+        <div class="status-head ${integrationsDown ? "down" : "up"}">
+          <span class="status-dot ${integrationsDown ? "down" : "up"}" aria-hidden="true"></span>
+          <strong>${integrationsDown ? `${integrationsDown} integration${integrationsDown === 1 ? "" : "s"} delayed` : "All integrations working"}</strong>
+        </div>
+        <ul class="status-list">
+          ${integrationRows}
+        </ul>
+      </section>`
+          : ""
+      }${upstreamHtml(upstream)}${historyHtml(origin, history)}
       <section class="band">
         <h2>About this page</h2>
         <p>Each part is checked live when you load this page: the services it depends on are connected and the database answers.${
@@ -273,6 +448,9 @@ export function statusHtml(origin, status, history = null) {
       .status-dot { border-radius: 50%; display: inline-block; flex: none; height: 10px; width: 10px; }
       .status-dot.up { background: var(--success); box-shadow: 0 0 0 4px var(--success-surface); }
       .status-dot.down { background: var(--error); box-shadow: 0 0 0 4px var(--error-surface); }
+      .status-dot.warn { background: var(--warning); box-shadow: 0 0 0 4px var(--line); }
+      .status-upstream { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); overflow: hidden; }
+      .status-word.warn { color: var(--ink-muted); }
       .status-word { font-size: 13px; font-weight: 600; }
       .status-days { display: grid; gap: 2px; grid-template-columns: repeat(90, minmax(0, 1fr)); height: 34px; }
       .status-day { border-radius: 2px; }

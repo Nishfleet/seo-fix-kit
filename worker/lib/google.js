@@ -16,6 +16,7 @@ import {
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
+import { searchQualityPages } from "../../shared/quality-audit.js";
 import {
   buildSearchPulse,
   buildSearchRanges,
@@ -33,9 +34,10 @@ export const GOOGLE_SCOPES = {
   analytics: "https://www.googleapis.com/auth/analytics.readonly",
   business: "https://www.googleapis.com/auth/business.manage",
   merchant: "https://www.googleapis.com/auth/content",
-  ads: "https://www.googleapis.com/auth/adwords"
+  ads: "https://www.googleapis.com/auth/adwords",
+  indexing: "https://www.googleapis.com/auth/indexing"
 };
-export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads"];
+export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing"];
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
@@ -51,7 +53,7 @@ const MAX_ANALYTICS_PROPERTIES = 25;
 const BUSINESS_ACCOUNTS_API = "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
 const BUSINESS_INFO_API = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const BUSINESS_READ_MASK =
-  "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata";
+  "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata,serviceItems,serviceArea";
 const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const MAX_LISTING_ACCOUNTS = 5;
@@ -308,6 +310,45 @@ function freshSearchAnalytics(accessToken, siteUrl, range, dimensions, dataState
   }).catch(() => null);
 }
 
+const DISCOVER_NEWS_ROWS = 250;
+
+function surfaceRows(accessToken, siteUrl, range, type) {
+  return querySearchAnalytics(accessToken, siteUrl, {
+    ...range,
+    dimensions: ["page"],
+    type,
+    rowLimit: DISCOVER_NEWS_ROWS,
+    dataState: "all"
+  })
+    .then((rows) =>
+      rows.map((row) => ({
+        keys: [String(row?.keys?.[0] || "")],
+        clicks: Number(row?.clicks || 0),
+        impressions: Number(row?.impressions || 0)
+      }))
+    )
+    .catch(() => []);
+}
+
+export async function discoverNewsRows(accessToken, siteUrl, ranges) {
+  const [discover, discoverBefore, googleNews, googleNewsBefore] = await Promise.all([
+    surfaceRows(accessToken, siteUrl, ranges.current, "discover"),
+    surfaceRows(accessToken, siteUrl, ranges.previous, "discover"),
+    surfaceRows(accessToken, siteUrl, ranges.current, "googleNews"),
+    surfaceRows(accessToken, siteUrl, ranges.previous, "googleNews")
+  ]);
+  if (!discover.length && !googleNews.length) return null;
+  return {
+    range: ranges.current,
+    discover: { current: discover, previous: discoverBefore },
+    googleNews: { current: googleNews, previous: googleNewsBefore }
+  };
+}
+
+export async function publishUrlNotification(accessToken, url, type = "URL_UPDATED") {
+  return googleApi(accessToken, "https://indexing.googleapis.com/v3/urlNotifications:publish", { url, type });
+}
+
 export async function querySearchAnalytics(accessToken, siteUrl, request) {
   const payload = await googleApi(
     accessToken,
@@ -441,8 +482,11 @@ async function businessLocations(accessToken) {
   return { checked: true, locations: pages.flat() };
 }
 
-async function businessReviews(accessToken, listing) {
-  if (!/^accounts\/\d+$/.test(listing?.account || "") || !/^locations\/\d+$/.test(listing?.name || "")) return null;
+const listingPathOk = (listing) =>
+  /^accounts\/\d+$/.test(listing?.account || "") && /^locations\/\d+$/.test(listing?.name || "");
+
+async function businessReviews(accessToken, listing, withText = false) {
+  if (!listingPathOk(listing)) return null;
   const payload = await googleApi(
     accessToken,
     `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}/reviews?pageSize=50&orderBy=updateTime%20desc`
@@ -451,11 +495,94 @@ async function businessReviews(accessToken, listing) {
     averageRating: Number(payload?.averageRating || 0),
     totalReviewCount: Number(payload?.totalReviewCount || 0),
     reviews: (payload?.reviews || []).map((review) => ({
+      id: String(review?.reviewId || ""),
       starRating: String(review?.starRating || ""),
       createTime: String(review?.createTime || ""),
-      replied: Boolean(review?.reviewReply?.comment)
+      replied: Boolean(review?.reviewReply?.comment),
+      ...(withText
+        ? {
+            reviewer: cleanText(review?.reviewer?.displayName || "", 80),
+            comment: cleanText(review?.comment || "", 2000)
+          }
+        : {})
     }))
   };
+}
+
+const newest = (items, field) =>
+  items
+    .map((item) => String(item?.[field] || ""))
+    .filter(Boolean)
+    .sort()
+    .at(-1) || "";
+
+async function listingExtras(accessToken, listing) {
+  const base = `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}`;
+  const [attributes, media, posts, updated] = await Promise.all([
+    googleApi(accessToken, `${BUSINESS_INFO_API}/${listing.name}/attributes`).catch(() => null),
+    googleApi(accessToken, `${base}/media?pageSize=100`).catch(() => null),
+    googleApi(accessToken, `${base}/localPosts?pageSize=10`).catch(() => null),
+    listing.metadata?.hasGoogleUpdated
+      ? googleApi(
+          accessToken,
+          `${BUSINESS_INFO_API}/${listing.name}:getGoogleUpdated?readMask=${encodeURIComponent("title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories")}`
+        ).catch(() => null)
+      : null
+  ]);
+  return {
+    attributeCount: attributes ? (attributes.attributes || []).length : null,
+    media: media
+      ? {
+          count: Number(media.totalMediaItemCount || (media.mediaItems || []).length),
+          latest: newest(media.mediaItems || [], "createTime")
+        }
+      : null,
+    posts: posts ? { latest: newest(posts.localPosts || [], "createTime") } : null,
+    googleUpdated: String(updated?.diffMask || "")
+      .split(",")
+      .map((field) => field.trim())
+      .filter(Boolean)
+  };
+}
+
+async function businessListingFor(env, ownerEmail, host) {
+  if (!googleConfigured(env) || !ownerEmail) return { error: "Connect Google Business Profile first." };
+  const connection = await loadGoogleConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active" || !grantedScopes(connection.scopes).business) {
+    return { error: "Connect Google Business Profile first." };
+  }
+  const accessToken = await accessTokenFor(env, connection);
+  const business = await businessLocations(accessToken);
+  const { listing } = pickListing(business.locations || [], host);
+  if (!listing || !listingPathOk(listing)) return { error: "No Business Profile for this site was found." };
+  return { accessToken, listing };
+}
+
+export async function unansweredBusinessReviews(env, ownerEmail, host) {
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { connected: false, error: found.error, reviews: [] };
+  const reviews = await businessReviews(found.accessToken, found.listing, true);
+  return {
+    connected: true,
+    business: String(found.listing.title || ""),
+    reviews: (reviews?.reviews || []).filter((review) => !review.replied && review.id)
+  };
+}
+
+export async function replyToBusinessReview(env, ownerEmail, host, reviewId, comment) {
+  if (!/^[A-Za-z0-9_-]{4,200}$/.test(reviewId)) return { ok: false, error: "Unknown review." };
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { ok: false, error: found.error };
+  const response = await googleFetch(
+    `${BUSINESS_REVIEWS_API}/${found.listing.account}/${found.listing.name}/reviews/${reviewId}/reply`,
+    {
+      method: "PUT",
+      headers: { authorization: `Bearer ${found.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ comment })
+    }
+  );
+  if (!response.ok) return { ok: false, error: (await googleError(response)).message };
+  return { ok: true };
 }
 
 async function merchantProducts(accessToken) {
@@ -503,7 +630,13 @@ export async function googleListingsForAudit(env, job) {
       scopes.merchant ? merchantProducts(accessToken).catch(() => null) : null
     ]);
     const { listing } = pickListing(business?.locations || [], safeHostname(job.target_url));
-    if (listing) listing.reviews = await businessReviews(accessToken, listing).catch(() => null);
+    if (listing) {
+      const [reviews, extras] = await Promise.all([
+        businessReviews(accessToken, listing).catch(() => null),
+        listingPathOk(listing) ? listingExtras(accessToken, listing).catch(() => null) : null
+      ]);
+      Object.assign(listing, { reviews }, extras || {});
+    }
     return { business, merchant };
   } catch {
     return null;
@@ -682,6 +815,13 @@ export function brandSplitFromQueries(current, previous, host) {
   };
 }
 
+const YEAR_MS = 364 * 24 * 60 * 60 * 1000;
+const shiftDay = (day) => new Date(Date.parse(`${day}T00:00:00Z`) - YEAR_MS).toISOString().slice(0, 10);
+
+export function yearAgoRange(range) {
+  return { startDate: shiftDay(range.startDate), endDate: shiftDay(range.endDate) };
+}
+
 export async function searchDataForAudit(env, job) {
   const now = Date.now();
   const none = {
@@ -689,6 +829,7 @@ export async function searchDataForAudit(env, job) {
     searchPerformance: null,
     searchOpportunities: null,
     searchConsolePageKeys: null,
+    searchQualityPages: null,
     warnings: []
   };
   const ownerEmail = String(job.owner_email || "");
@@ -726,6 +867,9 @@ export async function searchDataForAudit(env, job) {
     const longRange = searchDataDateRanges(now, LONG_WINDOW_DAYS).current;
     const pulseRanges = searchPulseRanges(now);
     const historyRanges = searchHistoryRanges(now);
+    const discoverNewsPending = gsc
+      ? discoverNewsRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
+      : Promise.resolve(null);
     const pageRange = (range) =>
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, range, ["page"], "all") : null;
     const [
@@ -748,7 +892,9 @@ export async function searchDataForAudit(env, job) {
       weekPages,
       weekPagesBefore,
       monthPages,
-      monthPagesBefore
+      monthPagesBefore,
+      longPages,
+      yearAgoPages
     ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
@@ -775,7 +921,11 @@ export async function searchDataForAudit(env, job) {
       pageRange(historyRanges.week.current),
       pageRange(historyRanges.week.previous),
       pageRange(historyRanges.month.current),
-      pageRange(historyRanges.month.previous)
+      pageRange(historyRanges.month.previous),
+      gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["page"]).catch(() => null) : null,
+      gsc
+        ? searchAnalytics(accessToken, link.gscSiteUrl, yearAgoRange(ranges.current), ["page"]).catch(() => null)
+        : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -840,7 +990,19 @@ export async function searchDataForAudit(env, job) {
         now
       });
     }
+    const searchQuality = gscPages
+      ? searchQualityPages({
+          current: gscPages,
+          previous: gscPagesPrevious || [],
+          long: longPages || [],
+          yearAgo: yearAgoPages || [],
+          host,
+          rowLimit: SEARCH_CONSOLE_ROW_LIMIT
+        })
+      : null;
     return {
+      discoverNews: await discoverNewsPending,
+      searchQualityPages: longPages ? searchQuality : null,
       keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
       searchOpportunities: searchOpportunities?.status === "ready" ? searchOpportunities : null,
@@ -850,4 +1012,120 @@ export async function searchDataForAudit(env, job) {
   } catch (error) {
     return { ...none, warnings: [cleanText(error?.message || "Google data could not be read.", 240)] };
   }
+}
+
+const PROOF_PAGE_LIMIT = 100;
+const PROOF_ROW_LIMIT = 25000;
+const regexText = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const gaDay = (value) => `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+
+export async function proofSearchData(env, ownerEmail, host, { pages = [], startDate, endDate } = {}) {
+  const none = { connected: false, daily: [], analytics: [], history: [] };
+  if (!googleConfigured(env) || !ownerEmail) return none;
+  const connection = await loadGoogleConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return none;
+  if (!(await hasAnyPaidPlan(env, ownerEmail))) return none;
+  const accessToken = await accessTokenFor(env, connection);
+  const scopes = grantedScopes(connection.scopes);
+  const link = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
+  const gsc = link.gscSiteUrl && scopes.searchConsole;
+  const ga4 = link.ga4PropertyId && scopes.analytics;
+  const paths = [
+    ...new Set(
+      pages
+        .map((url) => {
+          try {
+            return new URL(url).pathname.replace(/\/+$/, "") || "/";
+          } catch {
+            return "";
+          }
+        })
+        .filter(Boolean)
+    )
+  ].slice(0, PROOF_PAGE_LIMIT);
+  const range = { startDate, endDate };
+  const [daily, analyticsPages, analyticsDays, history] = await Promise.all([
+    gsc && paths.length
+      ? querySearchAnalytics(accessToken, link.gscSiteUrl, {
+          ...range,
+          dimensions: ["date", "page"],
+          type: "web",
+          rowLimit: PROOF_ROW_LIMIT,
+          dimensionFilterGroups: [
+            {
+              filters: [
+                {
+                  dimension: "page",
+                  operator: "includingRegex",
+                  expression: `^https?://[^/]+(${paths.map((path) => (path === "/" ? "" : regexText(path))).join("|")})/?(\\?.*)?$`
+                }
+              ]
+            }
+          ]
+        }).catch(() => [])
+      : [],
+    ga4 && paths.length
+      ? googleApi(accessToken, `${ANALYTICS_DATA_API}/${link.ga4PropertyId}:runReport`, {
+          dateRanges: [range],
+          dimensions: [{ name: "date" }, { name: "landingPage" }],
+          metrics: [{ name: "keyEvents" }, { name: "totalRevenue" }],
+          dimensionFilter: {
+            filter: {
+              fieldName: "sessionDefaultChannelGroup",
+              stringFilter: { matchType: "EXACT", value: "Organic Search" }
+            }
+          },
+          limit: PROOF_ROW_LIMIT
+        }).catch(() => null)
+      : null,
+    ga4
+      ? googleApi(accessToken, `${ANALYTICS_DATA_API}/${link.ga4PropertyId}:runReport`, {
+          dateRanges: [range],
+          dimensions: [{ name: "date" }],
+          metrics: [{ name: "keyEvents" }, { name: "totalRevenue" }],
+          dimensionFilter: {
+            filter: {
+              fieldName: "sessionDefaultChannelGroup",
+              stringFilter: { matchType: "EXACT", value: "Organic Search" }
+            }
+          },
+          limit: 1000
+        }).catch(() => null)
+      : null,
+    gsc ? loadSearchHistory(env, ownerEmail, link.gscSiteUrl).catch(() => []) : []
+  ]);
+  const rows = new Map();
+  for (const row of daily || []) {
+    const [date, page] = row.keys || [];
+    rows.set(`${date} ${page}`, {
+      day: date,
+      page,
+      clicks: Number(row.clicks || 0),
+      impressions: Number(row.impressions || 0),
+      keyEvents: 0
+    });
+  }
+  const wanted = paths.length ? new Set(paths) : null;
+  for (const row of analyticsPages?.rows || []) {
+    const [date, landing] = (row.dimensionValues || []).map((value) => String(value?.value || ""));
+    const path = landing.split("?")[0].replace(/\/+$/, "") || "/";
+    if (!wanted?.has(path)) continue;
+    const page = `https://${hostKey(host)}${path}`;
+    const key = `${gaDay(date)} ${page}`;
+    const entry = rows.get(key) || { day: gaDay(date), page, clicks: 0, impressions: 0, keyEvents: 0 };
+    entry.keyEvents += Number(row.metricValues?.[0]?.value || 0);
+    rows.set(key, entry);
+  }
+  return {
+    connected: Boolean(gsc || ga4),
+    searchConsole: Boolean(gsc),
+    analytics: (analyticsDays?.rows || []).map((row) => ({
+      day: gaDay(String(row.dimensionValues?.[0]?.value || "")),
+      keyEvents: Number(row.metricValues?.[0]?.value || 0),
+      revenue: Number(row.metricValues?.[1]?.value || 0)
+    })),
+    hasAnalytics: Boolean(ga4),
+    daily: [...rows.values()],
+    history: history || []
+  };
 }

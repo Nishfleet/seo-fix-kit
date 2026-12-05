@@ -64,23 +64,22 @@ floor, not a citation predictor.
 
 ## Product gaps competitors expose
 
-In priority order. None of these is built as of 2026-12-01.
+Status as of 2026-12-05: every gap on the 2026-12-01 list is now on main.
 
-1. **Fix delivered as a GitHub pull request the owner approves**, then a rerun
-   receipt after merge (Zaatar, Okara). This is the biggest gap in what we sell.
+1. **Fix delivered as a GitHub pull request the owner approves**, with a rerun
+   receipt after merge (Zaatar, Okara). Built; needs the GitHub App secrets.
 2. **Search Console and GA4 connection by OAuth** instead of CSV import (CrawlRaven).
-   Short of that, make CSV import painless: paste, drag and drop, column mapping.
-3. **CMS writes** (WordPress, Webflow, Shopify) behind explicit approval.
-4. **Recurring subscription checkout** for monitoring, the repair agent, agency
-   workspaces and the growth add-on (plans have existed since June 2026).
-5. Explain which AI crawlers matter on readiness pages: the search and citation set
+   Built (Google sign-in pulls queries, clicks and organic conversions).
+3. **CMS writes** (WordPress, Webflow, Shopify) behind explicit approval. Built.
+4. **Recurring subscription checkout** for Pro and agency workspaces, with in-app
+   cancel, pause and dunning. Built.
+5. Readiness pages split AI crawlers into answer and citation bots
    (`OAI-SearchBot`, `ChatGPT-User`, `Claude-SearchBot`, `Claude-User`,
-   `PerplexityBot`) versus training-only crawlers (`GPTBot`, `ClaudeBot`,
-   `Google-Extended`).
-6. An MCP server exposing the audit (Juma, Ahrefs). Shipped December 2026 at `/mcp`.
-7. Signed-in app polish on the v2 design tokens (dashboard, report, billing,
-   emails, empty and error states) and a performance budget in CI. This was batch 2
-   of the October 2026 design benchmark; batch 1 shipped.
+   `PerplexityBot`) and training-only crawlers (`GPTBot`, `ClaudeBot`,
+   `Google-Extended`). Built.
+6. An MCP server exposing the audit (Juma, Ahrefs). Shipped at `/mcp`, with tool
+   annotations for the Claude and ChatGPT directories.
+7. Signed-in app polish on the v2 design tokens and a performance budget in CI. Built.
 
 Package ladder from the original model: Free proof check, then a Repair Report,
 Repair Agent (weekly reruns, queue, assisted fixes), Growth Add-On, Agency/API

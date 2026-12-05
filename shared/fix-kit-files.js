@@ -5,7 +5,8 @@ import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
 import { csv, slug } from "./text.js";
 import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
-import { STORE_FEED_DESCRIPTIONS, storeFeedFiles } from "./store-markup.js";
+import { STORE_FEED_DESCRIPTIONS, expiredItemsCsvRows, storeFeedFiles } from "./store-markup.js";
+import { VERTICAL_FILE_DESCRIPTIONS, verticalFixFiles } from "./vertical-rules.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
@@ -253,7 +254,8 @@ function readme(report, files, groups) {
     "pages.csv":
       "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems.",
     "extraction.csv": "What your custom extraction rules found on each page, with the number of matches per rule.",
-    ...STORE_FEED_DESCRIPTIONS
+    ...STORE_FEED_DESCRIPTIONS,
+    ...VERTICAL_FILE_DESCRIPTIONS
   };
   const lines = [
     `# SEO Fix Kit files for ${report.url || report.origin}`,
@@ -346,6 +348,9 @@ export function buildFixKitFiles(report = {}) {
   });
   if (citationRows.length > 1) files.push({ path: "citations.csv", content: csv(citationRows) });
   files.push(...storeFeedFiles(report));
+  files.push(...verticalFixFiles(report));
+  const expiredRows = expiredItemsCsvRows(report);
+  if (expiredRows.length) files.push({ path: "expired-items.csv", content: csv(expiredRows) });
   files.push(...headSnippetFiles(report));
   const playbook = buildGrowthPlaybook(report);
   if (playbook) files.push(playbook);
