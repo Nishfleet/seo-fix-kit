@@ -399,6 +399,13 @@
     "issue": "accessibility"
   },
   {
+    "title": "Embedded YouTube videos no longer play",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Heading hierarchy needs cleanup",
     "severity": "warning",
     "area": "content",
@@ -462,10 +469,31 @@
     "issue": "multiple-h1"
   },
   {
+    "title": "The BIMI logo record has no effect without an enforcing DMARC policy",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The platform's default address still serves a copy of the site",
+    "severity": "warning",
+    "area": "content",
+    "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The same URL changes language by browser setting",
     "severity": "warning",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The site points to an App Store app that doesn't exist",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -505,13 +533,6 @@
   },
   {
     "title": "Docs site is cut off from the main site",
-    "severity": "notice",
-    "area": "content",
-    "source": "site-signal-rules.js",
-    "issue": ""
-  },
-  {
-    "title": "Each page view has a high carbon footprint",
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
@@ -574,10 +595,24 @@
     "issue": "page-weight"
   },
   {
+    "title": "Pages rate … for carbon, about … g CO2e per view",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Plain requests can't read this page",
     "severity": "notice",
     "area": "content",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Podcast episodes have no transcripts or chapters in the feed",
+    "severity": "notice",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -599,6 +634,20 @@
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The newsletter archive lives on another domain",
+    "severity": "notice",
+    "area": "content",
+    "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your brand logo could show next to your emails",
+    "severity": "notice",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -676,6 +725,13 @@
     "severity": "warning",
     "area": "indexing",
     "source": "log-file-analysis.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
+    "title": "AI crawlers get the title and meta tags outside the head",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "platform-rules.js",
     "issue": "ai-crawlers-blocked"
   },
   {
@@ -915,6 +971,13 @@
     "area": "indexing",
     "source": "log-file-analysis.js",
     "issue": ""
+  },
+  {
+    "title": "Googlebot spends crawls on Next.js _rsc and dpl variants",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "search-console-signals"
   },
   {
     "title": "Googlebot spends crawls on parameter URLs",
@@ -1398,6 +1461,13 @@
     "area": "links",
     "source": "hygiene-rules.js",
     "issue": "broken-links"
+  },
+  {
+    "title": "Links use Firebase Dynamic Links, which no longer work",
+    "severity": "warning",
+    "area": "links",
+    "source": "platform-rules.js",
+    "issue": ""
   },
   {
     "title": "Malformed link URLs",
@@ -1915,6 +1985,13 @@
     "severity": "warning",
     "area": "security",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "The BIMI record's logo isn't an HTTPS SVG",
+    "severity": "warning",
+    "area": "security",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
