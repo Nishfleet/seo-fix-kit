@@ -1,3 +1,4 @@
+import { keywordHistories, previousPosition } from "../../shared/rank-history.js";
 import { KEYWORD_MARKETS, marketFor, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import {
@@ -245,8 +246,13 @@ export async function rankTrackingForAudit(
         "This month's Google data allowance for your plan is used up, so some keywords were not checked. It resets on the 1st."
       );
     }
-    const ranked = results.filter(Boolean);
-    if (!ranked.length) return { status: "skipped", warnings };
+    const found = results.filter(Boolean);
+    if (!found.length) return { status: "skipped", warnings };
+    const histories = await rankHistoriesFor(env, ownerEmail, domain, market, found, now);
+    const ranked = found.map((row) => {
+      const history = histories.get(row.keyword.toLowerCase()) || [];
+      return { ...row, history, previousPosition: previousPosition(history) };
+    });
     return {
       status: "ready",
       market,
@@ -268,6 +274,27 @@ export async function rankTrackingForAudit(
       status: "skipped",
       warnings: [`Google positions could not be read: ${cleanText(error?.message || "error", 200)}.`]
     };
+  }
+}
+
+async function rankHistoriesFor(env, ownerEmail, domain, market, rows, now) {
+  if (!env?.WAITLIST_DB || !ownerEmail) return new Map();
+  try {
+    const since = new Date(now - 366 * 86_400_000).toISOString();
+    const result = await env.WAITLIST_DB.prepare(
+      `SELECT keyword, checked_at, position FROM serp_snapshots
+        WHERE owner_email = ? AND site_domain = ? AND market = ? AND checked_at >= ?
+        ORDER BY checked_at ASC LIMIT 5000`
+    )
+      .bind(ownerEmail, domain, market, since)
+      .all();
+    return keywordHistories(
+      result.results || [],
+      rows.map((row) => row.keyword)
+    );
+  } catch (error) {
+    console.error("Rank history could not be read", error);
+    return new Map();
   }
 }
 
