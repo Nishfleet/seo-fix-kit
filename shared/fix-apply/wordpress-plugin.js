@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.1.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.2.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -581,6 +581,9 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: approved image alt text is written into the page content, or the media library for images outside it.
 
 = 1.1.0 =
 * New: check your home page's score from Tools > SEO Fix Kit.

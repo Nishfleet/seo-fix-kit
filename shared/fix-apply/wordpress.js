@@ -91,7 +91,7 @@ export function createWordPressAdapter({ request }) {
       const fields = data?.fields || {};
       const alts = Array.isArray(data?.alts) ? data.alts : [];
       if (altKeys.length && alts.length !== altKeys.length) {
-        throw new Error("Update the SEO Fix Kit Connector plugin to 1.3.0 or later to set image alt text.");
+        throw new Error("Update the SEO Fix Kit Connector plugin to its latest version to set image alt text.");
       }
       return Object.fromEntries(
         keys.map((key) => {

@@ -23,5 +23,5 @@ checks the live page afterwards, re-audits, and can be undone.
   8 images; one run covers at most 40 of each.
 - Needs `AI_VISIBILITY_ANTHROPIC_API_KEY` (shared with ad copy and AI visibility). Without it the panel says the feature
   is switching on soon.
-- Alt text on WordPress needs the Connector plugin 1.3.0 or later. Shopify alt text needs the `read_files` and
+- Alt text on WordPress needs the Connector plugin version that ships with this change (it answers `alts` on `GET /fields`). Shopify alt text needs the `read_files` and
   `write_files` scopes, so stores connected before this change reconnect once. Webflow alt text goes through the edge.
