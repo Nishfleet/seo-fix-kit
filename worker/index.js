@@ -37,6 +37,7 @@ import {
   shouldSample,
   trackDbTime
 } from "./lib/performance.js";
+import { AUDITED_ROUTES, auditRouteResponse } from "./lib/audit-log.js";
 import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
@@ -227,6 +228,22 @@ app.use("*", async (c, next) => {
 
 const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+app.use("/api/*", async (c, next) => {
+  await next();
+  const pattern = routePath(c, -1);
+  const key = `${c.req.method} ${pattern}`;
+  if (!AUDITED_ROUTES.has(key) || !c.env?.WAITLIST_DB) return;
+  const segments = new URL(c.req.url).pathname.split("/");
+  const params = Object.fromEntries(
+    pattern
+      .split("/")
+      .map((part, index) => [part, segments[index]])
+      .filter(([part]) => part.startsWith(":"))
+      .map(([part, value]) => [part.slice(1), decodeURIComponent(value || "")])
+  );
+  await auditRouteResponse(c.env, c.req.raw, key, params, c.res);
+});
+
 app.use("*", async (c, next) => {
   const { pathname } = new URL(c.req.url);
   if (
@@ -320,6 +337,7 @@ app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.get("/api/account/export", route(account.exportOwnAccount));
+app.get("/api/account/audit-log", route(account.getAuditLog));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
@@ -561,6 +579,8 @@ app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
 app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
+app.get("/admin/data-requests", route(admin.exportSubjectAdmin));
+app.post("/admin/data-requests/erase", route(admin.eraseSubjectAdmin));
 app.get("/admin/feedback", route(feedback.listFeedback));
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
