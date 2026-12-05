@@ -270,7 +270,7 @@ test("the link engine joins competitor links, Google results, AI citations, logs
   const session = signIn(db, OWNER);
 
   const log = `1.1.1.1 - - [01/Dec/2026:10:00:00 +0000] "GET /crm HTTP/1.1" 200 10 "https://linker.org/tools" "Mozilla/5.0"
-2.2.2.2 - - [01/Dec/2026:10:00:03 +0000] "GET /crm HTTP/1.1" 200 10 "-" "Mozilla/5.0 (compatible; ClaudeBot/1.0)"`;
+2.2.2.2 - - [01/Dec/2026:10:00:03 +0000] "GET /crm HTTP/1.1" 200 10 "-" "Mozilla/5.0 (compatible; meta-externalagent/1.1)"`;
   assert.equal(
     (await call(env, `/api/reports/${report.id}/log-analysis`, { method: "POST", body: log, session })).status,
     200
@@ -301,7 +301,7 @@ test("the link engine joins competitor links, Google results, AI citations, logs
   assert.equal(top.pitchUrl, "https://www.site.com/crm");
   assert.deepEqual(links.opportunities[1].engines, ["openai", "perplexity"]);
   assert.equal(links.summary.alreadyLinking, 2);
-  assert.deepEqual(links.aiReadPages, [{ path: "/crm", hits: 1, bots: ["ClaudeBot"] }]);
+  assert.deepEqual(links.aiReadPages, [{ path: "/crm", hits: 1, bots: ["Meta-ExternalAgent"] }]);
   assert.equal(links.serpHistory.length, 2);
 
   const saved = await call(env, `/api/reports/${report.id}/outreach`, {

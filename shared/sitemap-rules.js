@@ -9,7 +9,8 @@ const KNOWN_ROBOTS_FIELDS = new Set([
   "crawl-delay",
   "host",
   "clean-param",
-  "content-signal"
+  "content-signal",
+  "content-usage"
 ]);
 const PAGINATED = /(?:[?&](?:page|paged|p|pg)=(\d+)|\/page\/(\d+)\/?)(?:[&#]|$)/i;
 
