@@ -1,10 +1,12 @@
-# App in fifteen languages
+# App in eighteen languages
 
 The whole app (landing page, sign-in, dashboard, reports, billing) shows in
 English, Español, Deutsch, Français, Português, Italiano, Nederlands, 日本語,
-हिन्दी, Polski, Svenska, Türkçe, Bahasa Indonesia, 한국어, 简体中文 or العربية,
-the same languages as translated reports. Arabic turns the page right to left
-(`dir="rtl"` on `<html>`, and on the report when only the report is in Arabic).
+हिन्दी, Polski, Svenska, Türkçe, Bahasa Indonesia, 한국어, 简体中文, العربية, עברית, فارسی or اردو,
+the same languages as translated reports. Arabic, Hebrew, Persian and Urdu turn
+the page right to left (`dir="rtl"` on `<html>`, and on the report when only the
+report is in one of them). `e2e/right-to-left.spec.mjs` checks the mirrored
+layout and saves a screenshot of each.
 
 ## How it works
 
@@ -20,7 +22,7 @@ the same languages as translated reports. Arabic turns the page right to left
   Anthropic key as report translations (`AI_VISIBILITY_ANTHROPIC_API_KEY`),
   at most 360 strings per language per run, and stores them in R2
   (`ui-translations/<lang>.json`, served at `/api/ui-translations/<lang>`).
-  The first full set (about 1,550 strings per language, 14 languages) takes about an hour
+  The first full set (about 1,550 strings per language, 17 languages) takes about an hour
   and costs a few dollars once; after that only new strings are sent, and
   nothing is called when nothing is missing. A native speaker can override
   any line by committing `public/i18n/<lang>.json` (`{"English": "Translation"}`),

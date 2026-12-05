@@ -5,6 +5,7 @@ import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex
 import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
+import { teamAccessDecision } from "../../shared/team-access.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
 
@@ -174,8 +175,8 @@ async function betaAccessStatus(request, env) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at FROM beta_sessions WHERE token_hash
-      = ? LIMIT 1`
+    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner FROM beta_sessions
+      WHERE token_hash = ? LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -184,18 +185,63 @@ async function betaAccessStatus(request, env) {
     return { ok: false, status: 401, error: "Your session expired. Sign in again to continue." };
   }
 
-  await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET last_seen_at = ? WHERE token_hash = ?`)
-    .bind(now, tokenHash)
+  const member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
+  await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET last_seen_at = ?, workspace_owner = ? WHERE token_hash = ?`)
+    .bind(now, member ? row.workspace_owner : null, tokenHash)
     .run();
 
-  return {
+  const own = {
     ok: true,
     ownerEmail: row.owner_email,
+    userEmail: row.owner_email,
     inviteId: row.invite_id || null,
     accessMode: cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override")),
     sessionHash: row.token_hash,
     expiresAt: row.expires_at
   };
+  if (!member) return own;
+  const url = new URL(request.url);
+  const decision = teamAccessDecision({ path: url.pathname, method: request.method, role: member.role });
+  if (!decision.ok) return { ok: false, status: 403, code: "TEAM_ROLE", error: decision.error };
+  return {
+    ...own,
+    ownerEmail: String(row.workspace_owner),
+    memberEmail: row.owner_email,
+    teamRole: member.role,
+    inviteId: null
+  };
+}
+
+async function activeMembership(env, ownerEmail, memberEmail) {
+  if (!ownerEmail || !memberEmail || ownerEmail === memberEmail) return null;
+  return env.WAITLIST_DB.prepare(
+    `SELECT id, role FROM team_members WHERE owner_email = ? AND member_email = ? AND status = 'active' AND
+      (revoked_at IS NULL OR revoked_at = '') LIMIT 1`
+  )
+    .bind(ownerEmail, memberEmail)
+    .first();
+}
+
+async function workspacesFor(env, memberEmail) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, role, updated_at FROM team_members WHERE member_email = ? AND status = 'active' AND
+      (revoked_at IS NULL OR revoked_at = '') ORDER BY updated_at DESC LIMIT 20`
+  )
+    .bind(memberEmail)
+    .all();
+  return (rows.results || []).map((item) => ({ owner: String(item.owner_email), role: String(item.role || "editor") }));
+}
+
+async function setSessionWorkspace(env, tokenHash, userEmail, workspaceOwner) {
+  const target = String(workspaceOwner || "")
+    .trim()
+    .toLowerCase();
+  if (target && target !== userEmail && !(await activeMembership(env, target, userEmail)))
+    return { ok: false, status: 403, error: "You aren't a teammate in that workspace any more." };
+  await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET workspace_owner = ? WHERE token_hash = ?`)
+    .bind(target && target !== userEmail ? target : null, tokenHash)
+    .run();
+  return { ok: true, workspace: target && target !== userEmail ? target : "" };
 }
 
 function betaAccessResponse(access) {
@@ -308,14 +354,28 @@ const requestCountry = (request) => {
   return /^[A-Z]{2}$/.test(country) && country !== "XX" && country !== "T1" ? country : "";
 };
 
+async function defaultWorkspaceFor(env, userEmail) {
+  try {
+    const own = await env.WAITLIST_DB.prepare(`SELECT 1 AS found FROM audit_reports WHERE owner_email = ? LIMIT 1`)
+      .bind(userEmail)
+      .first();
+    if (own?.found) return null;
+    const [latest] = await workspacesFor(env, userEmail);
+    return latest?.owner || null;
+  } catch {
+    return null;
+  }
+}
+
 async function createBetaSession(request, env, access) {
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const expiresAt = isoSecondsFromNow(BETA_SESSION_TTL_SECONDS);
+  const workspaceOwner = await defaultWorkspaceFor(env, access.ownerEmail);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO beta_sessions (token_hash, owner_email, created_at, expires_at, last_seen_at, ip_hash, user_agent,
-      invite_id, access_mode, country, sign_in_method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      invite_id, access_mode, country, sign_in_method, workspace_owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       tokenHash,
@@ -328,7 +388,8 @@ async function createBetaSession(request, env, access) {
       access.inviteId || null,
       cleanAccessMode(access.accessMode),
       requestCountry(request),
-      SIGN_IN_METHODS.has(access.signInMethod) ? access.signInMethod : "email-link"
+      SIGN_IN_METHODS.has(access.signInMethod) ? access.signInMethod : "email-link",
+      workspaceOwner
     )
     .run();
 
@@ -403,5 +464,7 @@ export {
   createBetaSession,
   logAdminAction,
   revokeAdminSession,
-  revokeOwnedRoute
+  revokeOwnedRoute,
+  setSessionWorkspace,
+  workspacesFor
 };

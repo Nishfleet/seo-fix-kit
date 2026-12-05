@@ -6,9 +6,11 @@ export const TRACKERS = {
   clickup: { label: "ClickUp", fields: ["token", "listId"] },
   trello: { label: "Trello", fields: ["key", "token", "listId"] },
   monday: { label: "monday.com", fields: ["token", "boardId", "groupId"], optional: ["groupId"] },
-  notion: { label: "Notion", fields: ["token", "databaseId", "titleProperty"], optional: ["titleProperty"] }
+  notion: { label: "Notion", fields: ["token", "databaseId", "titleProperty"], optional: ["titleProperty"] },
+  hubspot: { label: "HubSpot", fields: ["token", "portalId", "ownerId"], optional: ["ownerId"] }
 };
-export const TRACKER_NAMES = "GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com or Notion";
+export const TRACKER_NAMES = "GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion or HubSpot";
+export const HUBSPOT_TASK_DUE_DAYS = 7;
 export const MONDAY_API_VERSION = "2025-10";
 export const NOTION_API_VERSION = "2022-06-28";
 export const TRACKER_PUSH_LIMIT = 25;
@@ -60,6 +62,14 @@ export function cleanTrackerConfig(provider, input = {}) {
     config.databaseId = id;
     config.titleProperty = config.titleProperty.slice(0, 100) || "Name";
   }
+  if (provider === "hubspot") {
+    if (!/^pat-[a-z0-9]+-[\w-]{8,}$/i.test(config.token))
+      return { error: "Enter the HubSpot private app token. It starts with pat-." };
+    if (!/^\d{1,12}$/.test(config.portalId))
+      return { error: "Enter your HubSpot account ID, the number in the top right of HubSpot or in its URLs." };
+    if (config.ownerId && !/^\d{1,12}$/.test(config.ownerId))
+      return { error: "Enter the owner ID as a number, or leave it blank." };
+  }
   return { config };
 }
 
@@ -70,6 +80,7 @@ export function trackerLabel(provider, config = {}) {
   if (provider === "clickup" || provider === "trello") return `list ${config.listId}`;
   if (provider === "monday") return `board ${config.boardId}${config.groupId ? ` ${config.groupId}` : ""}`;
   if (provider === "notion") return `database ${config.databaseId.slice(0, 8)}`;
+  if (provider === "hubspot") return `account ${config.portalId}${config.ownerId ? ` owner ${config.ownerId}` : ""}`;
   return `team ${config.teamId}`;
 }
 
@@ -133,7 +144,30 @@ export function notionBlocks(markdown) {
 
 const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function trackerRequest(provider, config, item, reportUrl = "") {
+export function hubspotTaskHtml(markdown) {
+  const chunks = markdown.split(/```/);
+  return chunks
+    .map((chunk, index) =>
+      index % 2
+        ? `<pre>${escapeHtml(chunk.replace(/^\n|\n$/g, ""))}</pre>`
+        : chunk
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line) => {
+              const heading = line.match(/^\*\*([^*]+)\*\*$/);
+              const link = line.match(/^\[([^\]]+)\]\((https:[^)\s"<>]+)\)$/);
+              if (heading) return `<p><strong>${escapeHtml(heading[1])}</strong></p>`;
+              if (link) return `<p><a href="${escapeHtml(link[2])}">${escapeHtml(link[1])}</a></p>`;
+              return `<p>${escapeHtml(plain(line))}</p>`;
+            })
+            .join("")
+    )
+    .join("")
+    .slice(0, 65000);
+}
+
+export function trackerRequest(provider, config, item, reportUrl = "", now = Date.now()) {
   const { title, markdown } = issueText(item, reportUrl);
   const json = (url, headers, body) => ({
     url,
@@ -221,6 +255,22 @@ export function trackerRequest(provider, config, item, reportUrl = "") {
         children: notionBlocks(markdown)
       }
     );
+  if (provider === "hubspot")
+    return json(
+      "https://api.hubapi.com/crm/v3/objects/tasks",
+      { authorization: `Bearer ${config.token}`, accept: "application/json" },
+      {
+        properties: {
+          hs_timestamp: new Date(now + HUBSPOT_TASK_DUE_DAYS * 86400000).toISOString(),
+          hs_task_subject: title,
+          hs_task_body: hubspotTaskHtml(markdown),
+          hs_task_status: "NOT_STARTED",
+          hs_task_type: "TODO",
+          hs_task_priority: item.severity === "critical" ? "HIGH" : item.severity === "warning" ? "MEDIUM" : "LOW",
+          ...(config.ownerId ? { hubspot_owner_id: config.ownerId } : {})
+        }
+      }
+    );
   return json(
     "https://app.asana.com/api/1.0/tasks?opt_fields=permalink_url,gid",
     { authorization: `Bearer ${config.token}`, accept: "application/json" },
@@ -283,5 +333,11 @@ export function trackerResult(provider, status, payload, config = {}) {
       key: payload?.idShort ? `#${payload.idShort}` : ""
     };
   if (provider === "notion") return { ok: true, url: payload?.url || "", key: payload?.id || "" };
+  if (provider === "hubspot")
+    return {
+      ok: true,
+      url: payload?.id ? `https://app.hubspot.com/tasks/${config.portalId}/view/all/task/${payload.id}` : "",
+      key: payload?.id ? `Task ${payload.id}` : ""
+    };
   return { ok: true, url: payload?.data?.permalink_url || "", key: payload?.data?.gid || "" };
 }
