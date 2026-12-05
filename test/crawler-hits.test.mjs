@@ -81,7 +81,8 @@ test("real-visitor beacons keep sane numbers only, and p75 comes from the bucket
     device: "desktop",
     metrics: { lcp: 2400 },
     element: "img>#x",
-    aiEngine: ""
+    aiEngine: "",
+    missing: ""
   });
   assert.equal(cleanRumView({ k: "other", lcp: 1 }), null);
   assert.equal(cleanRumView({ k: "sfk_rum_x" }), null);

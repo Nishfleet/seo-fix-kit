@@ -86,6 +86,41 @@ function cleanElement(value) {
   return out.slice(0, 80);
 }
 
+function missingSource(body) {
+  const host = String(body.r || "")
+    .toLowerCase()
+    .replace(/^www\./, "")
+    .slice(0, 100);
+  if (/^[a-z0-9.-]+$/.test(host)) return `site:${host}`;
+  if (typeof body.rp === "string" && body.rp.startsWith("/")) return `page:${cleanPath(body.rp)}`;
+  return "direct";
+}
+
+export function summarizeMissingPages(rows = []) {
+  const pages = new Map();
+  for (const row of rows) {
+    const views = Number(row.views || 0);
+    const page = pages.get(row.path) || { path: row.path, views: 0, sources: new Map() };
+    page.views += views;
+    page.sources.set(row.source, (page.sources.get(row.source) || 0) + views);
+    pages.set(row.path, page);
+  }
+  return [...pages.values()]
+    .sort((a, b) => b.views - a.views || a.path.localeCompare(b.path))
+    .slice(0, 20)
+    .map((page) => ({
+      path: page.path,
+      views: page.views,
+      sources: [...page.sources]
+        .map(([source, views]) => {
+          const [kind, ...rest] = source.split(":");
+          return { kind, from: rest.join(":"), views };
+        })
+        .sort((a, b) => b.views - a.views)
+        .slice(0, 5)
+    }));
+}
+
 export function cleanRumView(body) {
   if (!body || typeof body !== "object") return null;
   const key = String(body.k || "");
@@ -104,7 +139,8 @@ export function cleanRumView(body) {
     device: DEVICES.has(body.d) ? body.d : "desktop",
     metrics,
     element: cleanElement(body.el),
-    aiEngine: aiEngineOf(String(body.r || "").slice(0, 100), String(body.u || "").slice(0, 60))
+    aiEngine: aiEngineOf(String(body.r || "").slice(0, 100), String(body.u || "").slice(0, 60)),
+    missing: [404, 410].includes(Number(body.s)) ? missingSource(body) : ""
   };
 }
 
@@ -245,14 +281,16 @@ export const RUM_SCRIPT = `(function () {
   if (document.prerendering || (performance.getEntriesByType("navigation")[0] || {}).type === "back_forward") return;
   var endpoint = new URL("/api/rum", s.src).href;
   var v = { k: key, p: location.pathname, d: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "phone" : "desktop", cls: 0 };
+  var nav = performance.getEntriesByType("navigation")[0];
+  if (nav) v.ttfb = Math.round(Math.max(0, nav.responseStart - (nav.activationStart || 0)));
+  if (nav && nav.responseStatus) v.s = nav.responseStatus;
   try {
-    var ref = document.referrer ? new URL(document.referrer).hostname : "";
-    if (ref && ref !== location.hostname) v.r = ref;
+    var from = document.referrer ? new URL(document.referrer) : null;
+    if (from && from.hostname !== location.hostname) v.r = from.hostname;
+    else if (from && v.s >= 400) v.rp = from.pathname;
     var utm = new URLSearchParams(location.search).get("utm_source");
     if (utm) v.u = utm.slice(0, 60);
   } catch (e) {}
-  var nav = performance.getEntriesByType("navigation")[0];
-  if (nav) v.ttfb = Math.round(Math.max(0, nav.responseStart - (nav.activationStart || 0)));
   function watch(type, fn, extra) {
     try {
       var o = new PerformanceObserver(function (list) { list.getEntries().forEach(fn); });
