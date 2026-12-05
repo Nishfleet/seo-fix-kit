@@ -81,7 +81,7 @@ async function loadDictionary(language) {
         .catch(() => ({}))
     )
   );
-  return { ...(base && typeof base === "object" ? base : {}), ...(overlay?.dictionary || {}) };
+  return { ...(overlay?.dictionary || {}), ...(base && typeof base === "object" ? base : {}) };
 }
 
 export async function startUiTranslation() {

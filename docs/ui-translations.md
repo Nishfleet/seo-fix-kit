@@ -13,13 +13,16 @@ or हिन्दी, the same languages as translated reports.
   `src/` plus plan and nav text, extracted by `npm run ui:strings`
   (`server/extract-ui-strings.js`). A test fails if the list is out of date,
   so run that after changing UI text and commit the file.
-- **Where translations come from**: `public/i18n/<lang>.json` (committed,
-  served as static files), then `/api/ui-translations/<lang>` (R2
-  `ui-translations/<lang>.json`) for strings added since. A scheduled task
-  (every 15 minutes) translates any string missing from both with the same
+- **Where translations come from**: a scheduled task (every 15 minutes)
+  translates every listed string that has no translation yet, with the same
   Anthropic key as report translations (`AI_VISIBILITY_ANTHROPIC_API_KEY`),
-  at most 360 strings per language per run. Nothing is called when nothing is
-  missing.
+  at most 360 strings per language per run, and stores them in R2
+  (`ui-translations/<lang>.json`, served at `/api/ui-translations/<lang>`).
+  The first full set (about 1,550 strings, 8 languages) takes about an hour
+  and costs a few dollars once; after that only new strings are sent, and
+  nothing is called when nothing is missing. A native speaker can override
+  any line by committing `public/i18n/<lang>.json` (`{"English": "Translation"}`),
+  which wins and is never re-translated.
 - **In the page** (`src/lib/ui-language.js`): after React renders, a
   MutationObserver swaps each text node and `placeholder`, `aria-label`,
   `title` and `alt` that exactly matches a listed string. Customer data
