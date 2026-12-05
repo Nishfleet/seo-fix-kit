@@ -22,8 +22,19 @@ const stripTags = (html) =>
     .replace(/\s+/g, " ")
     .trim();
 
+function withoutComments(html) {
+  const [first, ...rest] = String(html || "").split("<!--");
+  return [
+    first,
+    ...rest.map((chunk) => {
+      const end = chunk.indexOf("-->");
+      return end < 0 ? "" : chunk.slice(end + 3);
+    })
+  ].join(" ");
+}
+
 export function anchorsIn(html) {
-  const text = String(html || "").replace(/<!--[\s\S]*?-->/g, "");
+  const text = withoutComments(html);
   const anchors = [];
   for (const match of text.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
     const href = attr(match[1], "href");

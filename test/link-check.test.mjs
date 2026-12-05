@@ -170,7 +170,8 @@ test("the crawler obeys robots.txt and spaces requests to a host", async () => {
     ["https://site.com/new"],
     "links pages one hop away are read too"
   );
-  assert.ok(!calls.includes("https://blog.net/private") && !calls.includes("https://down.org/a"));
+  const fetched = new Set(calls);
+  assert.ok(!fetched.has("https://blog.net/private") && !fetched.has("https://down.org/a"));
   assert.equal(calls.filter((url) => url.endsWith("/robots.txt")).length, 2, "robots.txt once per site");
   assert.ok(waits.length >= 2 && waits.every((ms) => ms >= 5000), "Crawl-delay is respected");
 });
