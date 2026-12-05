@@ -21,11 +21,13 @@ import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runConnectionAlerts } from "./connection-alerts.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
 import { syncDueCallRail } from "./callrail.js";
+import { runBigQueryExports } from "./bigquery.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
 import { refreshGoogleUpdates } from "./site-notes.js";
 import { recordHeartbeats } from "./reliability.js";
 import { pollUpstreamStatus } from "./upstream-status.js";
+import { runOutreachMail } from "./outreach-mail.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -61,7 +63,9 @@ function scheduledTasks(env) {
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
   tasks.push(["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)]);
   tasks.push(["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]);
+  tasks.push(["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)]);
   tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
+  tasks.push(["runBigQueryExports", runBigQueryExports]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
   tasks.push(["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)]);
   return tasks;
