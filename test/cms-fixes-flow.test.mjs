@@ -276,6 +276,21 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
   assert.equal(wp.posts[12].fields.description, "Hand edit after apply", "a later hand edit is kept");
   assert.match(rolled.application.error, /edited in your CMS/);
 
+  const check = await (await call(`/api/fix-connections/${connectionId}/uninstall-check`)).json();
+  assert.equal(check.applications, 1);
+  assert.ok(check.changes.some((change) => change.pageUrl === `${SITE}/about` && change.key === "description"));
+  assert.match(check.note, /Connector plugin/);
+  assert.equal(
+    (await call(`/api/fix-connections/${connectionId}/uninstall-check`, { sessionToken: stranger })).status,
+    404
+  );
+  const reverted = await (
+    await call(`/api/fix-connections/${connectionId}/revert-all`, { method: "POST", body: {} })
+  ).json();
+  assert.equal(reverted.applications, 1);
+  assert.equal(reverted.changedSince, 1);
+  assert.equal(wp.posts[12].fields.description, "Hand edit after apply", "revert-all keeps a later hand edit too");
+
   wp.appPasswords.push({ uuid: "u1", app_id: "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42", name: "SEO Fix Kit" });
   const removed = await call(`/api/fix-connections/${connectionId}`, { method: "DELETE" });
   assert.deepEqual(await removed.json(), { ok: true, revoked: true });
@@ -311,4 +326,7 @@ test("the WordPress plugin zip meets the WordPress.org readme and header rules",
   assert.ok(Buffer.byteLength(WORDPRESS_PLUGIN_README) < 10_000);
   assert.match(WORDPRESS_PLUGIN_PHP, /check_admin_referer\('seofixkit_check'\)/);
   assert.match(WORDPRESS_PLUGIN_PHP, /current_user_can\('manage_options'\)/);
+  const zip = Buffer.from(await response.arrayBuffer()).toString("latin1");
+  assert.ok(zip.includes("seo-fix-kit-connector/uninstall.php"));
+  assert.ok(zip.includes("WP_UNINSTALL_PLUGIN"));
 });

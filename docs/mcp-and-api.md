@@ -166,6 +166,13 @@ from it with `npm run sdk`; a test fails if they fall behind the spec. Publishin
 other directories. Keep `server.json`'s `version` equal to `VERSION` in
 `shared/audit-engine.js`; a test checks this.
 
+Every tool carries `annotations` with a `title` and all four hints (`readOnlyHint`,
+`destructiveHint`, `idempotentHint`, `openWorldHint`), which the Claude and ChatGPT
+directories require. Reads are read-only; `start_audit`, `write_ad_copy` and
+`record_outreach` write only to the user's own SEO Fix Kit account; `apply_ads_changes`
+(destructive) and `publish_ad_draft` change the connected ad account and need the
+owner's `confirm: true`. A test fails if a new tool ships without them.
+
 Official MCP Registry (once, then after each version bump):
 
 ```sh

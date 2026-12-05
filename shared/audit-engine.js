@@ -10,6 +10,7 @@ import {
 } from "./fix-patterns.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
+import { GROWTH_PATHS } from "./growth-paths.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { articleMeta, schemaNodes } from "./aeo-signals.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
@@ -48,6 +49,7 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
+import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
 import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import {
   AI_PROBE_AGENTS,
@@ -71,10 +73,19 @@ import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
-import { buildStoreMarkupAudit, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
+import { searchForecast } from "./proof-forecast.js";
+import { buildStoreMarkupAudit, leftoverAppCode, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import {
+  AGENT_DISCOVERY_FILES,
+  MARKDOWN_ACCEPT,
+  agentToolFacts,
+  estimateTokens,
+  htmlToMarkdown,
+  summariseAgentProbes
+} from "./agent-readiness.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
 import {
   ampProbeTargets,
@@ -239,6 +250,7 @@ export function createAuditEngine({
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
+    const policyRules = parseContentPolicy(options.contentPolicy || "").rules;
     const crawlSettings = { ...EMPTY_CRAWL_SETTINGS, ...(options.crawlSettings || {}) };
     const scope = crawlScope(crawlSettings, startUrl);
     const crawlPolicy = createCrawlPolicy(robotsPending);
@@ -283,6 +295,7 @@ export function createAuditEngine({
       stopAt,
       checkUrl,
       crawlPolicy,
+      policyRules,
       robotsSkipped,
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
@@ -462,6 +475,9 @@ export function createAuditEngine({
       host: new URL(startUrl).hostname
     });
     if (localSeoPack) report.localSeoPack = localSeoPack;
+    const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
+    for (const page of pages) delete page.policyHits;
+    if (contentPolicy) report.contentPolicy = contentPolicy.summary;
     const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
@@ -501,6 +517,7 @@ export function createAuditEngine({
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(qualityAudit.findings || []),
+      ...(contentPolicy?.findings || []),
       ...(localSeoPack?.findings || [])
     ];
     compactTechnicalFacts(pages);
@@ -602,6 +619,8 @@ export function createAuditEngine({
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
+      const forecast = searchForecast(report);
+      if (forecast.status === "ready") report.searchForecast = forecast;
     }
 
     const contentRefresh = buildContentRefresh({
@@ -676,7 +695,8 @@ export function createAuditEngine({
       robotsSkipped = new Set(),
       scope = crawlScope(),
       renderAll = false,
-      onPage = null
+      onPage = null,
+      policyRules = []
     } = {}
   ) {
     let crawlOrigin = resume?.crawlOrigin || origin;
@@ -719,6 +739,7 @@ export function createAuditEngine({
       const pending = inspectPage(url, tabs, extractionRules, {
         wanted: () => !finished,
         renderPlan,
+        policyRules,
         polite: key === startKey ? null : polite,
         onLinks: (links, finalUrl) => {
           if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
@@ -845,7 +866,7 @@ export function createAuditEngine({
     url,
     tabs,
     extractionRules = [],
-    { wanted = () => true, onLinks = null, renderPlan = null, polite = null } = {}
+    { wanted = () => true, onLinks = null, renderPlan = null, polite = null, policyRules = [] } = {}
   ) {
     const renderAt = (target) =>
       tabs.run(async (browser) => {
@@ -889,6 +910,17 @@ export function createAuditEngine({
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
+    const policyHits =
+      isHtml && policyRules.length
+        ? matchContentPolicy(
+            policyRules,
+            `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`.replace(
+              /\s+/g,
+              " "
+            ),
+            finalUrl
+          )
+        : null;
     const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
     const schemaArticle = articleMeta(pageSchemaNodes);
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
@@ -898,6 +930,7 @@ export function createAuditEngine({
     const extraction = rendered.extraction || null;
     delete rendered.extraction;
     const assets = assetSummary(rendered, finalUrl);
+    const leftoverCode = leftoverAppCode(rendered);
     delete rendered.assetHeaders;
 
     return {
@@ -908,6 +941,7 @@ export function createAuditEngine({
       ...(merchantGaps.length ? { merchantGaps } : {}),
       ...(orgSameAs ? { orgSameAs } : {}),
       ...(storeFacts ? { storeFacts } : {}),
+      ...(leftoverCode ? { leftoverCode } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -936,7 +970,8 @@ export function createAuditEngine({
       resourceWaterfall,
       schemaProblems,
       schemaArticle,
-      qualitySchema
+      qualitySchema,
+      ...(policyHits ? { policyHits } : {})
     };
   }
 
@@ -1169,10 +1204,25 @@ export function createAuditEngine({
       ...sitemapUrls
     ]);
     const hrefs = [...(home?.rendered?.links || []), ...(home?.static?.links || [])].map((link) => link.href);
-    const [subdomainRobots, probes] = await Promise.all([
+    const origin = new URL(homeUrl).origin;
+    const discoveryFile = async (file) => {
+      const result = await fetchText(`${origin}${file.path}`, { headers: { accept: "application/json" } });
+      if (result.status === 200 || !file.alt) return [file.key, result];
+      return [file.key, await fetchText(`${origin}${file.alt}`, { headers: { accept: "application/json" } })];
+    };
+    const [subdomainRobots, probes, markdown, agentFiles] = await Promise.all([
       Promise.all(contentSubdomains(startUrl, hrefs).map((origin) => fetchText(`${origin}/robots.txt`))),
-      Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent })))
+      Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent }))),
+      fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
+      Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile))
     ]);
+    const agents = summariseAgentProbes({
+      homeUrl,
+      homeHeaders: home?.headers || {},
+      markdown,
+      files: Object.fromEntries(agentFiles)
+    });
+    agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots
       .map((result) => {
         const origin = new URL(result.url).origin;
@@ -1195,7 +1245,7 @@ export function createAuditEngine({
           : null
       )
       .filter(Boolean);
-    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status };
+    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents };
   }
 
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
@@ -1516,7 +1566,11 @@ export function createAuditEngine({
 
       const contentType = response.headers.get("content-type") || "";
       const read =
-        anyType || contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
+        anyType ||
+        contentType.includes("text") ||
+        contentType.includes("html") ||
+        contentType.includes("xml") ||
+        contentType.includes("json")
           ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
           : { text: "", bytes: 0 };
       const body = read.text;
@@ -2570,6 +2624,11 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
     hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
+    agent: {
+      htmlTokens: estimateTokens(html),
+      markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
+      tools: agentToolFacts(html)
+    },
     qualityFacts: {
       sentences: qualityTextFacts(
         decodeEntities(
@@ -4608,60 +4667,189 @@ export const ROOT_PUBLIC_PATHS = [
   "/vs/ahrefs-webmaster-tools",
   "/vs/semrush-site-audit",
   "/vs/screaming-frog",
+  "/vs/sitebulb",
+  "/vs/se-ranking",
+  "/vs/moz-pro",
+  "/vs/ubersuggest",
+  "/vs/seoptimer",
+  "/vs/agencyanalytics",
+  "/vs/seobility",
+  "/vs/ahrefs-site-audit",
   "/blog",
   "/blog/can-ai-crawlers-read-your-site",
   "/blog/soft-404-errors",
   "/blog/robots-txt-mistakes",
-  ...TOOL_PATHS
+  ...TOOL_PATHS,
+  ...GROWTH_PATHS
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-05T16:09:50Z",
+  "/": "2026-12-05T16:19:22Z",
   "/demo": "2026-12-04T19:47:40Z",
-  "/check": "2026-12-05T16:09:50Z",
+  "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-04T20:10:32Z",
-  "/pricing": "2026-12-05T16:09:50Z",
-  "/small-business-seo-audit": "2026-12-05T16:09:50Z",
-  "/rendered-vs-static-seo-audit": "2026-12-05T16:09:50Z",
-  "/ai-answer-readiness": "2026-12-05T16:09:50Z",
-  "/shopify-seo-audit": "2026-12-05T16:09:50Z",
-  "/wordpress-seo-audit": "2026-12-05T16:09:50Z",
-  "/webflow-seo-audit": "2026-12-05T16:09:50Z",
-  "/privacy": "2026-12-05T16:09:50Z",
-  "/proof": "2026-12-04T19:47:40Z",
-  "/support": "2026-12-05T16:09:50Z",
+  "/pricing": "2026-12-05T16:19:22Z",
+  "/small-business-seo-audit": "2026-12-05T11:23:17Z",
+  "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
+  "/ai-answer-readiness": "2026-12-05T11:23:17Z",
+  "/shopify-seo-audit": "2026-12-05T11:23:17Z",
+  "/wordpress-seo-audit": "2026-12-05T11:23:17Z",
+  "/webflow-seo-audit": "2026-12-05T11:23:17Z",
+  "/privacy": "2026-12-05T16:19:22Z",
+  "/proof": "2026-12-05T16:19:22Z",
+  "/support": "2026-12-05T16:19:22Z",
   "/terms": "2026-12-04T20:37:46Z",
   "/dpa": "2026-12-04T19:47:40Z",
   "/about": "2026-12-04T19:47:40Z",
-  "/agencies": "2026-12-05T16:09:50Z",
-  "/security": "2026-12-05T16:09:50Z",
+  "/agencies": "2026-12-05T11:23:17Z",
+  "/security": "2026-12-05T16:19:22Z",
   "/press": "2026-12-04T20:20:42Z",
-  "/docs": "2026-12-05T16:09:50Z",
-  "/docs/api": "2026-12-05T16:09:50Z",
-  "/changelog": "2026-12-05T16:09:50Z",
-  "/vs/ahrefs-webmaster-tools": "2026-12-04T20:23:57Z",
-  "/vs/semrush-site-audit": "2026-12-04T20:23:57Z",
-  "/vs/screaming-frog": "2026-12-04T20:23:57Z",
+  "/docs": "2026-12-05T11:23:17Z",
+  "/docs/api": "2026-12-05T16:19:22Z",
+  "/changelog": "2026-12-05T11:23:17Z",
+  "/vs/ahrefs-webmaster-tools": "2026-12-05T11:23:17Z",
+  "/vs/semrush-site-audit": "2026-12-05T11:23:17Z",
+  "/vs/screaming-frog": "2026-12-05T11:23:17Z",
+  "/vs/sitebulb": "2026-12-05T11:23:17Z",
+  "/vs/se-ranking": "2026-12-05T11:23:17Z",
+  "/vs/moz-pro": "2026-12-05T11:23:17Z",
+  "/vs/ubersuggest": "2026-12-05T11:23:17Z",
+  "/vs/seoptimer": "2026-12-05T11:23:17Z",
+  "/vs/agencyanalytics": "2026-12-05T11:23:17Z",
+  "/vs/seobility": "2026-12-05T11:23:17Z",
+  "/vs/ahrefs-site-audit": "2026-12-05T11:23:17Z",
   "/blog": "2026-12-04T20:50:51Z",
   "/blog/can-ai-crawlers-read-your-site": "2026-12-04T20:33:26Z",
   "/blog/soft-404-errors": "2026-12-04T20:50:51Z",
   "/blog/robots-txt-mistakes": "2026-12-04T20:33:26Z",
-  "/tools": "2026-12-05T16:09:50Z",
-  "/tools/meta-tags": "2026-12-05T16:09:50Z",
-  "/tools/serp-preview": "2026-12-05T16:09:50Z",
-  "/tools/open-graph": "2026-12-05T16:09:50Z",
-  "/tools/schema": "2026-12-05T16:09:50Z",
-  "/tools/robots-txt": "2026-12-05T16:09:50Z",
-  "/tools/robots-txt-tester": "2026-12-05T16:09:50Z",
-  "/tools/llms-txt": "2026-12-05T16:09:50Z",
-  "/tools/hreflang": "2026-12-05T16:09:50Z",
-  "/tools/redirects": "2026-12-05T16:09:50Z",
-  "/tools/sitemap-generator": "2026-12-05T16:09:50Z",
-  "/tools/utm-builder": "2026-12-05T16:09:50Z",
-  "/tools/word-counter": "2026-12-05T16:09:50Z",
-  "/tools/keyword-density": "2026-12-05T16:09:50Z",
-  "/tools/disavow": "2026-12-05T16:09:50Z",
-  "/tools/seo-checklist": "2026-12-05T16:09:50Z"
+  "/tools": "2026-12-05T11:23:17Z",
+  "/tools/meta-tags": "2026-12-05T11:23:17Z",
+  "/tools/serp-preview": "2026-12-05T11:23:17Z",
+  "/tools/open-graph": "2026-12-05T11:23:17Z",
+  "/tools/schema": "2026-12-05T11:23:17Z",
+  "/tools/robots-txt": "2026-12-05T11:23:17Z",
+  "/tools/robots-txt-tester": "2026-12-05T11:23:17Z",
+  "/tools/llms-txt": "2026-12-05T11:23:17Z",
+  "/tools/hreflang": "2026-12-05T11:23:17Z",
+  "/tools/redirects": "2026-12-05T11:23:17Z",
+  "/tools/sitemap-generator": "2026-12-05T11:23:17Z",
+  "/tools/utm-builder": "2026-12-05T11:23:17Z",
+  "/tools/word-counter": "2026-12-05T11:23:17Z",
+  "/tools/keyword-density": "2026-12-05T11:23:17Z",
+  "/tools/disavow": "2026-12-05T11:23:17Z",
+  "/tools/seo-checklist": "2026-12-05T11:23:17Z",
+  "/integrations": "2026-12-05T11:26:04Z",
+  "/integrations/google-search-console": "2026-12-05T16:05:30Z",
+  "/integrations/google-analytics-4": "2026-12-05T16:05:30Z",
+  "/integrations/bing-webmaster-tools": "2026-12-05T16:05:30Z",
+  "/integrations/google-sheets-looker-studio": "2026-12-05T16:05:30Z",
+  "/integrations/github": "2026-12-05T16:05:30Z",
+  "/integrations/wordpress": "2026-12-05T16:05:30Z",
+  "/integrations/shopify": "2026-12-05T16:05:30Z",
+  "/integrations/webflow": "2026-12-05T16:05:30Z",
+  "/integrations/slack": "2026-12-05T16:05:30Z",
+  "/integrations/microsoft-teams": "2026-12-05T16:05:30Z",
+  "/integrations/discord": "2026-12-05T16:05:30Z",
+  "/integrations/google-chat": "2026-12-05T16:05:30Z",
+  "/integrations/jira": "2026-12-05T16:05:30Z",
+  "/integrations/linear": "2026-12-05T16:05:30Z",
+  "/integrations/asana": "2026-12-05T16:05:30Z",
+  "/integrations/google-ads": "2026-12-05T16:05:30Z",
+  "/integrations/microsoft-advertising": "2026-12-05T16:05:30Z",
+  "/integrations/mcp": "2026-12-05T16:05:30Z",
+  "/integrations/api-webhooks": "2026-12-05T16:05:30Z",
+  "/integrations/zapier": "2026-12-05T16:05:30Z",
+  "/glossary": "2026-12-05T11:23:17Z",
+  "/glossary/canonical-tag": "2026-12-05T16:05:30Z",
+  "/glossary/noindex": "2026-12-05T16:05:30Z",
+  "/glossary/robots-txt": "2026-12-05T16:05:30Z",
+  "/glossary/x-robots-tag": "2026-12-05T16:05:30Z",
+  "/glossary/xml-sitemap": "2026-12-05T16:05:30Z",
+  "/glossary/lastmod": "2026-12-05T16:05:30Z",
+  "/glossary/crawl-budget": "2026-12-05T16:05:30Z",
+  "/glossary/indexability": "2026-12-05T16:05:30Z",
+  "/glossary/http-status-codes": "2026-12-05T16:05:30Z",
+  "/glossary/soft-404": "2026-12-05T16:05:30Z",
+  "/glossary/redirect-chain": "2026-12-05T16:05:30Z",
+  "/glossary/url-parameters": "2026-12-05T16:05:30Z",
+  "/glossary/faceted-navigation": "2026-12-05T16:05:30Z",
+  "/glossary/orphan-page": "2026-12-05T16:05:30Z",
+  "/glossary/click-depth": "2026-12-05T16:05:30Z",
+  "/glossary/javascript-rendering": "2026-12-05T16:05:30Z",
+  "/glossary/server-side-rendering": "2026-12-05T16:05:30Z",
+  "/glossary/hydration": "2026-12-05T16:05:30Z",
+  "/glossary/title-tag": "2026-12-05T16:05:30Z",
+  "/glossary/meta-description": "2026-12-05T16:05:30Z",
+  "/glossary/h1": "2026-12-05T16:05:30Z",
+  "/glossary/heading-hierarchy": "2026-12-05T16:05:30Z",
+  "/glossary/alt-text": "2026-12-05T16:05:30Z",
+  "/glossary/duplicate-content": "2026-12-05T16:05:30Z",
+  "/glossary/thin-content": "2026-12-05T16:05:30Z",
+  "/glossary/keyword-cannibalization": "2026-12-05T16:05:30Z",
+  "/glossary/search-intent": "2026-12-05T16:05:30Z",
+  "/glossary/helpful-content": "2026-12-05T16:05:30Z",
+  "/glossary/e-e-a-t": "2026-12-05T16:05:30Z",
+  "/glossary/core-web-vitals": "2026-12-05T16:05:30Z",
+  "/glossary/lcp": "2026-12-05T16:05:30Z",
+  "/glossary/inp": "2026-12-05T16:05:30Z",
+  "/glossary/cls": "2026-12-05T16:05:30Z",
+  "/glossary/ttfb": "2026-12-05T16:05:30Z",
+  "/glossary/render-blocking": "2026-12-05T16:05:30Z",
+  "/glossary/crux": "2026-12-05T16:05:30Z",
+  "/glossary/image-optimization": "2026-12-05T16:05:30Z",
+  "/glossary/structured-data": "2026-12-05T16:05:30Z",
+  "/glossary/json-ld": "2026-12-05T16:05:30Z",
+  "/glossary/rich-results": "2026-12-05T16:05:30Z",
+  "/glossary/breadcrumbs": "2026-12-05T16:05:30Z",
+  "/glossary/author-schema": "2026-12-05T16:05:30Z",
+  "/glossary/open-graph": "2026-12-05T16:05:30Z",
+  "/glossary/entity": "2026-12-05T16:05:30Z",
+  "/glossary/internal-links": "2026-12-05T16:05:30Z",
+  "/glossary/anchor-text": "2026-12-05T16:05:30Z",
+  "/glossary/backlinks": "2026-12-05T16:05:30Z",
+  "/glossary/referring-domains": "2026-12-05T16:05:30Z",
+  "/glossary/link-gap": "2026-12-05T16:05:30Z",
+  "/glossary/nofollow": "2026-12-05T16:05:30Z",
+  "/glossary/disavow": "2026-12-05T16:05:30Z",
+  "/glossary/broken-links": "2026-12-05T16:05:30Z",
+  "/glossary/hreflang": "2026-12-05T16:05:30Z",
+  "/glossary/x-default": "2026-12-05T16:05:30Z",
+  "/glossary/ai-overviews": "2026-12-05T16:05:30Z",
+  "/glossary/generative-engine-optimization": "2026-12-05T16:05:30Z",
+  "/glossary/ai-crawlers": "2026-12-05T16:05:30Z",
+  "/glossary/llms-txt": "2026-12-05T16:05:30Z",
+  "/glossary/share-of-voice": "2026-12-05T16:05:30Z",
+  "/glossary/passage-ranking": "2026-12-05T16:05:30Z",
+  "/glossary/ctr": "2026-12-05T16:05:30Z",
+  "/glossary/impressions": "2026-12-05T16:05:30Z",
+  "/glossary/striking-distance": "2026-12-05T16:05:30Z",
+  "/glossary/search-console": "2026-12-05T16:05:30Z",
+  "/glossary/nap": "2026-12-05T16:05:30Z",
+  "/glossary/local-business-schema": "2026-12-05T16:05:30Z",
+  "/glossary/mobile-first-indexing": "2026-12-05T16:05:30Z",
+  "/glossary/https": "2026-12-05T16:05:30Z",
+  "/glossary/indexnow": "2026-12-05T16:05:30Z",
+  "/templates": "2026-12-05T16:05:30Z",
+  "/templates/seo-audit-report": "2026-12-05T11:23:17Z",
+  "/templates/client-seo-report": "2026-12-05T11:23:17Z",
+  "/templates/technical-seo-checklist": "2026-12-05T11:23:17Z",
+  "/templates/robots-txt-ai-crawlers": "2026-12-05T11:23:17Z",
+  "/templates/llms-txt-starter": "2026-12-05T11:23:17Z",
+  "/templates/site-migration-redirect-map": "2026-12-05T16:05:30Z",
+  "/templates/seo-fix-tracker": "2026-12-05T11:23:17Z",
+  "/templates/content-brief": "2026-12-05T11:23:17Z",
+  "/vs": "2026-12-05T16:05:30Z",
+  "/alternatives/ahrefs-webmaster-tools": "2026-12-05T11:23:17Z",
+  "/alternatives/semrush-site-audit": "2026-12-05T11:23:17Z",
+  "/alternatives/screaming-frog": "2026-12-05T11:23:17Z",
+  "/alternatives/sitebulb": "2026-12-05T11:23:17Z",
+  "/alternatives/se-ranking": "2026-12-05T11:23:17Z",
+  "/alternatives/moz-pro": "2026-12-05T11:23:17Z",
+  "/alternatives/ubersuggest": "2026-12-05T11:23:17Z",
+  "/alternatives/seoptimer": "2026-12-05T11:23:17Z",
+  "/alternatives/agencyanalytics": "2026-12-05T11:23:17Z",
+  "/alternatives/seobility": "2026-12-05T11:23:17Z",
+  "/alternatives/ahrefs-site-audit": "2026-12-05T11:23:17Z"
 };
 
 export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];

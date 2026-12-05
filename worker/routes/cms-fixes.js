@@ -21,6 +21,7 @@ import {
   WORDPRESS_PLUGIN_README,
   WORDPRESS_PLUGIN_SLUG
 } from "../../shared/fix-apply/wordpress-plugin.js";
+import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "../../shared/fix-apply/wordpress-uninstall.js";
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { zipFiles } from "../../shared/zip.js";
@@ -206,6 +207,101 @@ export async function listFixConnections(request, env) {
     providers: providerAvailability(env),
     connections: await listConnections(env, base.access.ownerEmail)
   });
+}
+
+const UNINSTALL_NOTES = {
+  wordpress:
+    "Deleting the SEO Fix Kit Connector plugin removes its saved check, the fields it kept itself and the app passwords it was given. Fields written into your SEO plugin stay unless you undo them here first.",
+  shopify:
+    "Uninstalling the Shopify app ends its billing and removes our access. Shopify keeps the titles and descriptions we wrote unless you undo them here first.",
+  webflow: "Removing access in Webflow keeps the fields we wrote unless you undo them here first."
+};
+
+async function appliedForConnection(env, ownerEmail, connectionId) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM fix_applications WHERE owner_email = ? AND connection_id = ? AND status IN ('applied', 'partially_rolled_back')
+      ORDER BY created_at DESC LIMIT 200`
+  )
+    .bind(ownerEmail, connectionId)
+    .all();
+  return rows.results || [];
+}
+
+async function ownedConnection(request, env, params) {
+  const base = await session(request, env);
+  if (base.response) return base;
+  let connection;
+  try {
+    connection = await loadConnection(env, base.access.ownerEmail, params.id);
+  } catch (error) {
+    return { response: jsonNoStore({ error: String(error?.message || error).slice(0, 300) }, 409) };
+  }
+  if (!connection) return { response: jsonNoStore({ error: "Connection not found." }, 404) };
+  return { access: base.access, connection };
+}
+
+export async function getUninstallCheck(request, env, params) {
+  const owned = await ownedConnection(request, env, params);
+  if (owned.response) return owned.response;
+  const rows = await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id);
+  const changes = rows.flatMap((row) =>
+    parseJson(row.changes_json, []).map((change) => ({
+      pageUrl: change.pageUrl,
+      key: change.key,
+      before: change.before ?? "",
+      after: change.after ?? "",
+      appliedAt: row.applied_at
+    }))
+  );
+  return jsonNoStore({
+    ok: true,
+    provider: owned.connection.provider,
+    siteHost: owned.connection.siteHost,
+    applications: rows.length,
+    changes: changes.slice(0, 500),
+    note: UNINSTALL_NOTES[owned.connection.provider] || ""
+  });
+}
+
+export async function revertAllFixes(request, env, params) {
+  const owned = await ownedConnection(request, env, params);
+  if (owned.response) return owned.response;
+  const adapter = adapterFor(owned.connection.provider);
+  if (!adapter) return jsonNoStore({ error: "Unknown CMS." }, 400);
+  const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0 };
+  for (const row of await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id)) {
+    let result;
+    try {
+      result = await rollbackFixes(adapter, owned.connection, parseJson(row.changes_json, []), {
+        publish: Boolean(row.published)
+      });
+    } catch (error) {
+      return jsonNoStore(
+        { ...totals, error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` },
+        502
+      );
+    }
+    totals.applications += 1;
+    totals.restored += result.restored.length + result.alreadyRestored.length;
+    totals.changedSince += result.changedSince.length;
+    totals.failed += result.failed.length;
+    await finishApplication(env, row.id, result.ok ? "rolled_back" : "partially_rolled_back", {
+      error: result.failed[0]?.error || "",
+      result: {
+        restored: result.restored.length,
+        changedSince: result.changedSince.length,
+        failed: result.failed.length
+      },
+      rolledBackAt: new Date().toISOString()
+    });
+    await setQueueStatus(
+      env,
+      { access: owned.access, reportId: row.report_id },
+      [...result.restored, ...result.alreadyRestored].flatMap((change) => change.issueIds || []),
+      "open"
+    );
+  }
+  return jsonNoStore({ ok: totals.failed === 0, ...totals });
 }
 
 export async function deleteFixConnection(request, env, params) {
@@ -538,7 +634,8 @@ export function downloadWordPressPlugin() {
   const folder = WORDPRESS_PLUGIN_SLUG;
   const archive = zipFiles([
     { path: `${folder}/${folder}.php`, content: WORDPRESS_PLUGIN_PHP },
-    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README }
+    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README },
+    { path: `${folder}/uninstall.php`, content: WORDPRESS_PLUGIN_UNINSTALL_PHP }
   ]);
   return new Response(archive, {
     headers: secureHeaders({
