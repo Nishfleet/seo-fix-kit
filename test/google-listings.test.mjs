@@ -106,8 +106,11 @@ test("Business Profile and Merchant Center scopes are asked for only when the ow
     analytics: false,
     business: false,
     merchant: true,
-    ads: false
+    ads: false,
+    indexing: false
   });
+  assert.ok(scope(["indexing"]).includes(GOOGLE_SCOPES.indexing));
+  assert.ok(!scope([]).includes(GOOGLE_SCOPES.indexing));
 });
 
 test("Business Profile reviews flag missing replies and a low rating", () => {

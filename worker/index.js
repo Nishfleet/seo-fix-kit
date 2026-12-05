@@ -56,6 +56,7 @@ import * as realVisitors from "./routes/real-visitors.js";
 import * as siteNotes from "./routes/site-notes.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
+import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
@@ -358,6 +359,7 @@ for (const path of [
   "/api/reports/:id/real-visitors",
   "/api/reports/:id/bing-ai-performance",
   "/api/reports/:id/competitor-playbook",
+  "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
   "/api/reports/:id/tracker-push",
   "/api/reports/:id/tracker-pushes",
@@ -406,6 +408,7 @@ app.options("/api/rum", realVisitors.rumPreflight);
 app.get("/rum.js", realVisitors.rumScript);
 app.get("/api/reports/:id/competitor-playbook", route(getCompetitorPlaybook));
 app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook));
+app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));

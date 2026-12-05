@@ -1,6 +1,7 @@
 import { CRAWLRAVEN_ENTERPRISE_CRAWL_PAGES, CRAWLRAVEN_PUBLIC_CRAWL_PAGES } from "./crawl-depth.js";
 import { fetchPublicUrl } from "./url-safety.js";
 import { cleanText } from "./text.js";
+import { parseNewsSitemapBlock } from "./vertical-rules.js";
 import { absoluteUrl, parseUrl, stripHash } from "./url.js";
 import { normalizeHttpUrl } from "./url-safety.js";
 
@@ -61,6 +62,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       urlCount: parsed.urls.length,
       oversized: parsed.urls.length > 50_000 || (fetched.body || "").length >= MAX_SITEMAP_BYTES,
       childSitemapCount: parsed.sitemaps.length,
+      ...(parsed.urls.some((item) => item.news) ? { newsCount: parsed.urls.filter((item) => item.news).length } : {}),
       error: fetched.error || parsed.error || ""
     });
     if (!fetched.ok) {
@@ -102,6 +104,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       urls.push({
         url: normalizedUrl,
         lastmod: cleanText(item.lastmod || "", 80),
+        ...(item.news ? { news: item.news } : {}),
         ...(item.alternates.length ? { alternates: item.alternates.slice(0, 50) } : {})
       });
     }
@@ -218,6 +221,7 @@ export function parseSitemap(xml = "", baseUrl = "") {
       lastmod: tagValue(block[0], "lastmod"),
       images: (block[0].match(/<image:image\b/gi) || []).length,
       videos: (block[0].match(/<video:video\b/gi) || []).length,
+      news: parseNewsSitemapBlock(block[0]),
       alternates: [...block[0].matchAll(/<xhtml:link\b[^>]*>/gi)]
         .map((link) => ({
           hreflang: link[0].match(/hreflang=["']([^"']+)["']/i)?.[1] || "",

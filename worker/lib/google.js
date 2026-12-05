@@ -34,9 +34,10 @@ export const GOOGLE_SCOPES = {
   analytics: "https://www.googleapis.com/auth/analytics.readonly",
   business: "https://www.googleapis.com/auth/business.manage",
   merchant: "https://www.googleapis.com/auth/content",
-  ads: "https://www.googleapis.com/auth/adwords"
+  ads: "https://www.googleapis.com/auth/adwords",
+  indexing: "https://www.googleapis.com/auth/indexing"
 };
-export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads"];
+export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing"];
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
@@ -307,6 +308,45 @@ function freshSearchAnalytics(accessToken, siteUrl, range, dimensions, dataState
     rowLimit: SEARCH_CONSOLE_ROW_LIMIT,
     dataState
   }).catch(() => null);
+}
+
+const DISCOVER_NEWS_ROWS = 250;
+
+function surfaceRows(accessToken, siteUrl, range, type) {
+  return querySearchAnalytics(accessToken, siteUrl, {
+    ...range,
+    dimensions: ["page"],
+    type,
+    rowLimit: DISCOVER_NEWS_ROWS,
+    dataState: "all"
+  })
+    .then((rows) =>
+      rows.map((row) => ({
+        keys: [String(row?.keys?.[0] || "")],
+        clicks: Number(row?.clicks || 0),
+        impressions: Number(row?.impressions || 0)
+      }))
+    )
+    .catch(() => []);
+}
+
+export async function discoverNewsRows(accessToken, siteUrl, ranges) {
+  const [discover, discoverBefore, googleNews, googleNewsBefore] = await Promise.all([
+    surfaceRows(accessToken, siteUrl, ranges.current, "discover"),
+    surfaceRows(accessToken, siteUrl, ranges.previous, "discover"),
+    surfaceRows(accessToken, siteUrl, ranges.current, "googleNews"),
+    surfaceRows(accessToken, siteUrl, ranges.previous, "googleNews")
+  ]);
+  if (!discover.length && !googleNews.length) return null;
+  return {
+    range: ranges.current,
+    discover: { current: discover, previous: discoverBefore },
+    googleNews: { current: googleNews, previous: googleNewsBefore }
+  };
+}
+
+export async function publishUrlNotification(accessToken, url, type = "URL_UPDATED") {
+  return googleApi(accessToken, "https://indexing.googleapis.com/v3/urlNotifications:publish", { url, type });
 }
 
 export async function querySearchAnalytics(accessToken, siteUrl, request) {
@@ -827,6 +867,9 @@ export async function searchDataForAudit(env, job) {
     const longRange = searchDataDateRanges(now, LONG_WINDOW_DAYS).current;
     const pulseRanges = searchPulseRanges(now);
     const historyRanges = searchHistoryRanges(now);
+    const discoverNewsPending = gsc
+      ? discoverNewsRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
+      : Promise.resolve(null);
     const pageRange = (range) =>
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, range, ["page"], "all") : null;
     const [
@@ -958,6 +1001,7 @@ export async function searchDataForAudit(env, job) {
         })
       : null;
     return {
+      discoverNews: await discoverNewsPending,
       searchQualityPages: longPages ? searchQuality : null,
       keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
