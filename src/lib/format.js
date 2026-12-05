@@ -128,3 +128,13 @@ export function formatShortDate(value) {
   if (!value) return "";
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(value));
 }
+
+export function dataAge(value, now = Date.now()) {
+  const at = Date.parse(value || "");
+  if (!Number.isFinite(at)) return "";
+  const days = Math.max(0, Math.floor((now - at) / 86_400_000));
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  if (days < 14) return format.format(-days, "day");
+  if (days < 60) return format.format(-Math.round(days / 7), "week");
+  return format.format(-Math.round(days / 30), "month");
+}

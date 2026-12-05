@@ -123,11 +123,18 @@ export function liveFile({ domain, crawl, checkedAt, known, previous, results })
   const sources = new Set(known.map((link) => link.source));
   for (const source of sources) {
     const result = results.get(source);
-    if (!result) continue;
+    const before = previous?.pages?.[source];
+    if (!result) {
+      if (before) pages[source] = before;
+      continue;
+    }
     const verdict = verifyPage(result, domain);
     counts[verdict.status] += 1;
-    if (verdict.status === "unchecked" && previous?.pages?.[source]) pages[source] = previous.pages[source];
-    else pages[source] = { ...verdict, checkedAt };
+    if (verdict.status === "unchecked" && before) pages[source] = before;
+    else {
+      const same = before && before.status === verdict.status && before.target === verdict.target;
+      pages[source] = { ...verdict, checkedAt, stable: same ? (before.stable || 0) + 1 : 0 };
+    }
   }
   const discovered = new Map();
   const keep = (link, firstSeen) => {
@@ -158,6 +165,12 @@ export function liveFile({ domain, crawl, checkedAt, known, previous, results })
       firstSeen
     }))
   };
+}
+
+export function dueForCheck(page, now) {
+  if (!page?.checkedAt) return true;
+  const days = 7 * 2 ** Math.min(Number(page.stable || 0), 3);
+  return now - Date.parse(page.checkedAt) >= days * 86_400_000 - 12 * 3_600_000;
 }
 
 export function pagesToCheck(links, cap) {

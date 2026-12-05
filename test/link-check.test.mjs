@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { Readable } from "node:stream";
 import { gunzipSync, gzipSync } from "node:zlib";
 import fc from "fast-check";
 import {
@@ -14,9 +15,10 @@ import {
   readProgress,
   shareOf
 } from "../server/build-backlinks.js";
+import { mergeNewsLinks, newsFilesToScan, scanNewsFiles } from "../server/build-news-links.js";
 import { crawlPages, politeFetcher } from "../server/crawl-links.js";
-import { BACKLINKS_POINTER_KEY, backlinksKey, backlinksLiveKey } from "../shared/backlinks.js";
-import { htmlBacklinks, liveFile } from "../shared/link-check.js";
+import { BACKLINKS_POINTER_KEY, backlinksKey, backlinksLiveKey, newsLinksKey } from "../shared/backlinks.js";
+import { dueForCheck, htmlBacklinks, liveFile } from "../shared/link-check.js";
 import { backlinksFor, comparableSamples, resetBacklinksCache } from "../worker/lib/backlinks.js";
 
 test("weekly runs resume a crawl without rescanning a file and end up reading all of it", () => {
@@ -232,7 +234,31 @@ test("re-checked links feed the report: live, removed and newly found", async ()
     const objects = new Map([
       [BACKLINKS_POINTER_KEY, Buffer.from(JSON.stringify(pointer))],
       [backlinksKey("test-1", "site.com"), readFileSync(join(dir, "site.com.json.gz"))],
-      [backlinksLiveKey("site.com"), gzipSync(JSON.stringify(live))]
+      [backlinksLiveKey("site.com"), gzipSync(JSON.stringify(live))],
+      [
+        newsLinksKey("site.com"),
+        gzipSync(
+          JSON.stringify({
+            updatedAt: "2026-12-11",
+            links: [
+              {
+                source: "https://news.com/s",
+                target: "https://site.com/",
+                anchor: "n",
+                nofollow: false,
+                seenAt: "2026-12-11"
+              },
+              {
+                source: "https://a.org/1",
+                target: "https://site.com/",
+                anchor: "a",
+                nofollow: false,
+                seenAt: "2026-12-11"
+              }
+            ]
+          })
+        )
+      ]
     ]);
     const env = {
       REPORTS: {
@@ -249,8 +275,14 @@ test("re-checked links feed the report: live, removed and newly found", async ()
     assert.deepEqual(bySource, {
       "https://a.org/1": "live",
       "https://d.org/1": "unchecked",
-      "https://e.org/links": "live"
+      "https://e.org/links": "live",
+      "https://news.com/s": null
     });
+    assert.deepEqual(
+      backlinks.freshLinks.map((link) => link.source),
+      ["https://news.com/s"],
+      "news links already known are not added twice"
+    );
     assert.deepEqual(
       backlinks.lostLinks.map((link) => [link.source, link.status]),
       [
@@ -258,9 +290,125 @@ test("re-checked links feed the report: live, removed and newly found", async ()
         ["https://c.org/1", "page-gone"]
       ]
     );
-    assert.equal(backlinks.total, 5);
+    assert.equal(backlinks.total, 6);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     resetBacklinksCache();
   }
+});
+
+function warc(type, uri, date, http) {
+  const body = Buffer.from(http, "utf8");
+  return Buffer.concat([
+    Buffer.from(
+      `WARC/1.0\r\nWARC-Type: ${type}\r\nWARC-Target-URI: ${uri}\r\nWARC-Date: ${date}\r\nContent-Length: ${body.length}\r\n\r\n`
+    ),
+    body,
+    Buffer.from("\r\n\r\n")
+  ]);
+}
+
+test("news WARC files give dated links, in whatever chunks they arrive", async () => {
+  const page = (links) => `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${html(links)}`;
+  const file = Buffer.concat([
+    warc("warcinfo", "", "2026-12-04T01:00:00Z", "software: test"),
+    warc("request", "https://news.com/a", "2026-12-04T01:00:00Z", "GET /a HTTP/1.1\r\n\r\n"),
+    warc(
+      "response",
+      "https://news.com/a",
+      "2026-12-04T01:00:00Z",
+      page(`<a href="https://site.com/x">Site — café</a>`)
+    ),
+    warc(
+      "response",
+      "https://news.com/b",
+      "2026-12-04T02:00:00Z",
+      'HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\n\r\n<a href="https://site.com/">x</a>'
+    ),
+    warc("response", "https://news.com/c", "2026-12-05T02:00:00Z", page(`<a href="https://other.org/">o</a>`))
+  ]);
+  await fc.assert(
+    fc.asyncProperty(fc.integer({ min: 1, max: 400 }), async (size) => {
+      const chunks = [];
+      for (let at = 0; at < file.length; at += size) chunks.push(file.subarray(at, at + size));
+      const part = await scanNewsFiles({
+        files: ["f1"],
+        targets: ["site.com"],
+        log: () => {},
+        open: async () => Readable.from(chunks)
+      });
+      assert.deepEqual(part.links, {
+        "site.com": [["https://news.com/a", "https://site.com/x", "Site — café", 0, "2026-12-04"]]
+      });
+      assert.equal(part.pages, 2);
+    }),
+    { numRuns: 40 }
+  );
+  assert.deepEqual(
+    newsFilesToScan(
+      ["crawl-data/CC-NEWS/2026/11/b", "crawl-data/CC-NEWS/2026/12/a", "crawl-data/CC-NEWS/2026/12/c"],
+      ["crawl-data/CC-NEWS/2026/12/a"]
+    ),
+    ["crawl-data/CC-NEWS/2026/12/c", "crawl-data/CC-NEWS/2026/11/b"],
+    "newest files first, read ones skipped"
+  );
+  const merged = mergeNewsLinks(
+    {
+      links: [
+        { source: "https://old.com/", target: "https://site.com/", anchor: "", nofollow: false, seenAt: "2026-01-01" }
+      ]
+    },
+    [
+      ["https://n.com/1", "https://site.com/", "a", 0, "2026-12-04"],
+      ["https://n.com/1", "https://site.com/", "a", 0, "2026-12-01"],
+      ["https://n.com/2", "https://site.com/", "b", 1, "2026-12-05"]
+    ],
+    "2026-12-05"
+  );
+  assert.deepEqual(
+    merged.file.links.map((link) => [link.source, link.seenAt]),
+    [
+      ["https://n.com/2", "2026-12-05"],
+      ["https://n.com/1", "2026-12-01"]
+    ],
+    "first sighting kept, links older than 120 days dropped"
+  );
+});
+
+test("pages that keep the same answer are re-checked less often", () => {
+  const known = [{ source: "https://a.org/1", target: "https://site.com/", anchor: "a", nofollow: false }];
+  const result = new Map([
+    [
+      "https://a.org/1",
+      { status: "ok", links: [{ target: "https://site.com/", domain: "site.com", anchor: "a", nofollow: false }] }
+    ]
+  ]);
+  let previous = null;
+  const day = 86_400_000;
+  let at = Date.parse("2026-12-01T00:00:00Z");
+  const gaps = [];
+  let last = at;
+  for (let week = 0; week < 20; week += 1, at += 7 * day) {
+    if (!dueForCheck(previous?.pages?.["https://a.org/1"], at)) continue;
+    gaps.push((at - last) / day);
+    last = at;
+    previous = liveFile({
+      domain: "site.com",
+      crawl: "c",
+      checkedAt: new Date(at).toISOString(),
+      known,
+      previous,
+      results: result
+    });
+  }
+  assert.deepEqual(gaps.slice(1, 5), [7, 14, 28, 56]);
+  const unchanged = liveFile({
+    domain: "site.com",
+    crawl: "c",
+    checkedAt: "2027-06-01T00:00:00Z",
+    known,
+    previous,
+    results: new Map()
+  });
+  assert.deepEqual(unchanged.pages, previous.pages, "a page not fetched this run keeps its last answer");
 });

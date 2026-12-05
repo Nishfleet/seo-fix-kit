@@ -1,3 +1,4 @@
+import DataAge from "../../components/DataAge.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 
 export default function AiOverviewsPanel({ tracking }) {
@@ -24,6 +25,18 @@ export default function AiOverviewsPanel({ tracking }) {
           </p>
         )}
       </div>
+      <DataAge
+        sources={[
+          {
+            label: "Oldest Google result",
+            at:
+              tracking.keywords
+                .map((row) => row.checkedAt)
+                .filter(Boolean)
+                .sort()[0] || tracking.checkedAt
+          }
+        ]}
+      />
       <div className="keyword-rank-grid">
         {rows.slice(0, 20).map((row) => (
           <KeywordRankRow
