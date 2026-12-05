@@ -19,7 +19,8 @@ export const OPENAPI = {
     { name: "Paid ads", description: "Paid ads checks, AI ad copy and changes to connected ad accounts." },
     { name: "Webhooks", description: "Get events posted to your own URL, Slack or another chat app." },
     { name: "Large crawls", description: "Rendered crawls of up to 50,000 pages, run in batches." },
-    { name: "Search Console", description: "Read data from your connected Google Search Console account." }
+    { name: "Search Console", description: "Read data from your connected Google Search Console account." },
+    { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." }
   ],
   paths: {
     "/v1/audits": {
@@ -861,6 +862,149 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/content-briefs": {
+      get: {
+        operationId: "listContentBriefs",
+        summary: "List content briefs",
+        description:
+          "Your 30 most recent content briefs: id, search term, market, site and when the competing pages were read.",
+        tags: ["Content"],
+        responses: {
+          200: {
+            description: "Your briefs.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      post: {
+        operationId: "createContentBrief",
+        summary: "Build a content brief",
+        description:
+          "Reads the pages ranking in Google for a search term (or up to 5 URLs you pass) and returns the terms they share with typical counts, their sections and typical length. The same term, market and URLs within 7 days returns the saved brief at no cost; otherwise Google's top results use one paid call from your plan's monthly data allowance. Pass a draft as html (HTML or Markdown) with title to get its score in the same call.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["keyword"],
+                properties: {
+                  keyword: { type: "string", maxLength: 120 },
+                  site: { type: "string", description: "Your site, so its own pages are left out of the comparison." },
+                  country: { type: "string", minLength: 2, maxLength: 2, description: "Market, like US or GB." },
+                  competitorUrls: { type: "array", maxItems: 5, items: { type: "string" } },
+                  refresh: { type: "boolean", description: "Read the pages again even if a saved brief is fresh." },
+                  title: { type: "string", maxLength: 300 },
+                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." }
+                }
+              },
+              example: { keyword: "trail running shoes", site: "example.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The brief, and the draft's score when one was sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          422: { $ref: "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+      ],
+      get: {
+        operationId: "getContentBrief",
+        summary: "Get a content brief",
+        description: "One saved brief: competing pages, shared terms with typical counts and common sections.",
+        tags: ["Content"],
+        responses: {
+          200: {
+            description: "The brief.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}/score": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+      ],
+      post: {
+        operationId: "scoreContentDraft",
+        summary: "Score a draft against a brief",
+        description:
+          "Scores a draft out of 100 against a saved brief with no data calls: missing and thin terms, length, where the search term appears, sections and structured data to add, and next actions. Call it as often as you like while writing.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  title: { type: "string", maxLength: 300 },
+                  html: { type: "string", description: "HTML or Markdown." }
+                }
+              },
+              example: { title: "Trail running shoes", html: "# Trail running shoes\n## Heel drop\n..." }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The score.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
         }
       }
     },
