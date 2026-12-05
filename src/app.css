@@ -5467,6 +5467,18 @@
   margin: 0.75rem 0;
 }
 
+.rank-depth-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.rank-depth-daily {
+  color: var(--ink-muted);
+  font-weight: normal;
+}
+
 .cms-edge {
   margin-top: 1.25rem;
 }

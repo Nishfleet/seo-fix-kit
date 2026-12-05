@@ -2,6 +2,7 @@ import { CRAWL_DEPTH_TIERS } from "./crawl-depth.js";
 import { KEYWORD_VOLUME_CAPS } from "./keyword-volume.js";
 import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
 import { RANK_TRACKING_CAPS } from "./rank-tracking.js";
+import { DAILY_DEPTH, DEEP_DEPTH, rankPlan } from "./rank-plan.js";
 
 const TIER = Object.fromEntries(CRAWL_DEPTH_TIERS.map((tier) => [tier.id, tier]));
 const pages = (count) => count.toLocaleString("en-US");
@@ -340,6 +341,7 @@ export const HELP_ARTICLES = [
     body: [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
+      `Keywords outside the top 10 are checked again down to position ${DEEP_DEPTH} after each audit (up to ${rankPlan("proof_monitoring").deep} on Pro, ${rankPlan("agency_workspace").deep} on Agency Workspace). Turn on **daily checks** in the "Google rankings to 100" panel to follow your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords to position ${DAILY_DEPTH} every day, with drop alerts.`,
       `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
     ],
     related: ["google-search-console", "ai-visibility"]

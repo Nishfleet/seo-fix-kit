@@ -1,0 +1,310 @@
+import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
+import { registrableDomain } from "../../shared/link-graph.js";
+import { DAILY_DEPTH, queuedCost, rankPlan } from "../../shared/rank-plan.js";
+import { languageCode, positionOf } from "../../shared/rank-tracking.js";
+import { rankDrops } from "../../shared/serp-insights.js";
+import { cleanText } from "../../shared/text.js";
+import { runBounded } from "./bounded.js";
+import { dataForSeoOn } from "./rank-tracking.js";
+import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { deliverApiWebhooks } from "./webhooks.js";
+import { parseJson } from "./text.js";
+
+const API = "https://api.dataforseo.com/v3/serp/google/organic";
+const POST_BATCH = 100;
+const COLLECT_LIMIT = 300;
+const COLLECT_CONCURRENCY = 6;
+const MIN_WAIT_MS = 60_000;
+const GIVE_UP_MS = 26 * 3_600_000;
+const REPEAT_MS = 20 * 3_600_000;
+const DAILY_SITES_PER_RUN = 40;
+const TIMEOUT_MS = 30_000;
+const PENDING_CODES = new Set([40601, 40602]);
+
+export const rankQueueOn = (env) => dataForSeoOn(env) && String(env?.RANK_QUEUE ?? "").trim() !== "false";
+
+const day = (now) => new Date(now).toISOString().slice(0, 10);
+
+function authHeader(env) {
+  return `Basic ${btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`)}`;
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
+  return fetch(input, init);
+}
+
+export function parseQueuedOrganic(payload, depth = 100) {
+  const items = payload?.tasks?.[0]?.result?.[0]?.items;
+  return (Array.isArray(items) ? items : [])
+    .filter((row) => row?.type === "organic")
+    .map((row, index) => ({
+      position: Number(row.rank_group) || index + 1,
+      url: String(row.url || ""),
+      domain: registrableDomain(row.url)
+    }))
+    .filter((row) => row.domain && row.position <= depth)
+    .sort((a, b) => a.position - b.position);
+}
+
+async function recentlyQueued(env, ownerEmail, domain, kind, now) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT keyword FROM rank_tasks WHERE owner_email = ? AND site_domain = ? AND kind = ? AND posted_at >= ? LIMIT 5000`
+  )
+    .bind(ownerEmail, domain, kind, new Date(now - REPEAT_MS).toISOString())
+    .all()
+    .catch(() => ({ results: [] }));
+  return new Set((rows.results || []).map((row) => String(row.keyword).toLowerCase()));
+}
+
+export async function queueRankChecks(
+  env,
+  { ownerEmail, domain, market, keywords, depth, kind, allowance },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  if (!rankQueueOn(env) || !env.WAITLIST_DB || !ownerEmail || !domain || !allowance) return { queued: 0 };
+  const skip = await recentlyQueued(env, ownerEmail, domain, kind, now);
+  const wanted = [];
+  for (const keyword of keywords || []) {
+    const clean = cleanText(keyword, 200);
+    const key = clean.toLowerCase();
+    if (!clean || skip.has(key)) continue;
+    skip.add(key);
+    wanted.push(clean);
+  }
+  const cost = queuedCost(depth);
+  const affordable = [];
+  let budgetSpent = false;
+  for (const keyword of wanted) {
+    if (!allowance.take(cost)) {
+      budgetSpent = true;
+      break;
+    }
+    affordable.push(keyword);
+  }
+  const location = KEYWORD_MARKETS[market]?.googleGeo || 2840;
+  const language = languageCode(KEYWORD_MARKETS[market]?.language);
+  const postedAt = new Date(now).toISOString();
+  let queued = 0;
+  for (let start = 0; start < affordable.length; start += POST_BATCH) {
+    const batch = affordable.slice(start, start + POST_BATCH);
+    const response = await fetcher(`${API}/task_post`, {
+      method: "POST",
+      headers: { authorization: authHeader(env), "content-type": "application/json" },
+      body: JSON.stringify(
+        batch.map((keyword) => ({
+          keyword,
+          location_code: location,
+          language_code: language,
+          device: "desktop",
+          depth,
+          tag: kind
+        }))
+      ),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    }).catch(() => null);
+    const payload = response?.ok ? await response.json().catch(() => null) : null;
+    const tasks = Array.isArray(payload?.tasks) ? payload.tasks : [];
+    const inserts = [];
+    tasks.forEach((task, index) => {
+      if (Number(task?.status_code) !== 20100 || !task.id || !batch[index]) return;
+      inserts.push(
+        env.WAITLIST_DB.prepare(
+          `INSERT OR IGNORE INTO rank_tasks (task_id, owner_email, site_domain, market, keyword, depth, kind, posted_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(String(task.id), ownerEmail, domain, market, batch[index], depth, kind, postedAt)
+      );
+    });
+    if (inserts.length) await env.WAITLIST_DB.batch(inserts);
+    queued += inserts.length;
+  }
+  return { queued, budgetSpent };
+}
+
+async function collectOne(env, row, fetcher, now) {
+  const response = await fetcher(`${API}/task_get/advanced/${encodeURIComponent(row.task_id)}`, {
+    headers: { authorization: authHeader(env) },
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  }).catch(() => null);
+  const payload = response?.ok ? await response.json().catch(() => null) : null;
+  const code = Number(payload?.tasks?.[0]?.status_code);
+  if (code === 20000) {
+    const organic = parseQueuedOrganic(payload, Number(row.depth) || 100);
+    const own = positionOf(organic, row.site_domain);
+    return {
+      status: "done",
+      snapshot: {
+        keyword: row.keyword,
+        checkedAt: new Date(now).toISOString(),
+        position: own.position,
+        url: own.url,
+        organic,
+        depth: Number(row.depth) || 100
+      }
+    };
+  }
+  const old = now - Date.parse(row.posted_at) > GIVE_UP_MS;
+  if (!payload || PENDING_CODES.has(code)) return { status: old ? "failed" : "posted" };
+  return { status: "failed" };
+}
+
+async function alertDailyDrops(env, group, fresh, now) {
+  try {
+    const [history, threshold] = await Promise.all([
+      readSerpSnapshots(env, group.ownerEmail, group.domain, { days: 90, now, market: group.market }),
+      dropThreshold(env, group.ownerEmail, group.domain)
+    ]);
+    const seen = new Set(fresh.map((row) => `${row.keyword}\n${row.checkedAt}`));
+    const older = history.filter((row) => !seen.has(`${row.keyword}\n${row.checkedAt}`));
+    const drops = rankDrops(previousFor(older, fresh), fresh, threshold);
+    if (drops.length)
+      await deliverApiWebhooks(env, group.ownerEmail, "rank.dropped", {
+        url: `https://${group.domain}/`,
+        site: group.domain,
+        source: "daily",
+        threshold,
+        drops: drops.slice(0, 50)
+      });
+  } catch (error) {
+    console.error("Daily rank drops could not be checked", error);
+  }
+}
+
+export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  if (!rankQueueOn(env) || !env.WAITLIST_DB) return { collected: 0 };
+  const rows =
+    (
+      await env.WAITLIST_DB.prepare(
+        `SELECT task_id, owner_email, site_domain, market, keyword, depth, kind, posted_at FROM rank_tasks
+          WHERE status = 'posted' AND posted_at <= ? ORDER BY posted_at LIMIT ${COLLECT_LIMIT}`
+      )
+        .bind(new Date(now - MIN_WAIT_MS).toISOString())
+        .all()
+    ).results || [];
+  if (!rows.length) return { collected: 0 };
+  const outcomes = await runBounded(rows, COLLECT_CONCURRENCY, (row) =>
+    collectOne(env, row, fetcher, now).catch(() => ({ status: "posted" }))
+  );
+  const groups = new Map();
+  const updates = [];
+  rows.forEach((row, index) => {
+    const outcome = outcomes[index];
+    if (outcome.status === "posted") return;
+    updates.push(
+      env.WAITLIST_DB.prepare(`UPDATE rank_tasks SET status = ?, done_at = ? WHERE task_id = ?`).bind(
+        outcome.status,
+        new Date(now).toISOString(),
+        row.task_id
+      )
+    );
+    if (!outcome.snapshot) return;
+    const key = `${row.owner_email}\n${row.site_domain}\n${row.market}`;
+    const group = groups.get(key) || {
+      ownerEmail: row.owner_email,
+      domain: row.site_domain,
+      market: row.market,
+      daily: false,
+      snapshots: []
+    };
+    group.daily ||= row.kind === "daily";
+    group.snapshots.push(outcome.snapshot);
+    groups.set(key, group);
+  });
+  for (const group of groups.values()) {
+    await recordSerpSnapshots(env, group.ownerEmail, group.domain, group.market, group.snapshots);
+    if (group.daily) await alertDailyDrops(env, group, group.snapshots, now);
+  }
+  if (updates.length) await env.WAITLIST_DB.batch(updates);
+  return { collected: updates.length };
+}
+
+export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  if (!rankQueueOn(env) || !env.WAITLIST_DB) return { sites: 0 };
+  const today = day(now);
+  const sites =
+    (
+      await env.WAITLIST_DB.prepare(
+        `SELECT owner_email, site_domain, market, access_mode, keywords_json FROM rank_daily_sites
+          WHERE enabled = 1 AND (last_queued_day IS NULL OR last_queued_day < ?) LIMIT ${DAILY_SITES_PER_RUN}`
+      )
+        .bind(today)
+        .all()
+    ).results || [];
+  let queued = 0;
+  for (const site of sites) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE rank_daily_sites SET last_queued_day = ? WHERE owner_email = ? AND site_domain = ?`
+    )
+      .bind(today, site.owner_email, site.site_domain)
+      .run();
+    const plan = await paidPlanKey(env, site.owner_email, String(site.access_mode || ""));
+    const limit = rankPlan(plan).daily;
+    if (!limit) continue;
+    const allowance = await monthlyAllowance(env, site.owner_email, plan, now);
+    const result = await queueRankChecks(
+      env,
+      {
+        ownerEmail: site.owner_email,
+        domain: site.site_domain,
+        market: site.market,
+        keywords: parseJson(site.keywords_json, []).slice(0, limit),
+        depth: DAILY_DEPTH,
+        kind: "daily",
+        allowance
+      },
+      { fetcher, now }
+    );
+    queued += result.queued;
+    await recordSpend(env, site.owner_email, "dataforseo-rank-queue", allowance, now);
+  }
+  return { sites: sites.length, queued };
+}
+
+export async function dailyRankSettings(env, ownerEmail, domain) {
+  const row = await env.WAITLIST_DB?.prepare(
+    `SELECT enabled, keywords_json, last_queued_day FROM rank_daily_sites WHERE owner_email = ? AND site_domain = ?`
+  )
+    .bind(ownerEmail, domain)
+    .first()
+    .catch(() => null);
+  return {
+    enabled: Boolean(row?.enabled),
+    keywords: parseJson(row?.keywords_json, []),
+    lastQueuedDay: row?.last_queued_day || null
+  };
+}
+
+export async function saveDailyRankSettings(
+  env,
+  { ownerEmail, accessMode, domain, market, enabled, keywords },
+  now = Date.now()
+) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO rank_daily_sites (owner_email, site_domain, market, access_mode, keywords_json, enabled, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (owner_email, site_domain) DO UPDATE SET market = excluded.market,
+        access_mode = excluded.access_mode, keywords_json = excluded.keywords_json, enabled = excluded.enabled,
+        updated_at = excluded.updated_at`
+  )
+    .bind(
+      ownerEmail,
+      domain,
+      market,
+      accessMode === "founder-override" ? accessMode : "",
+      JSON.stringify((keywords || []).slice(0, 500)),
+      enabled ? 1 : 0,
+      new Date(now).toISOString()
+    )
+    .run();
+}
+
+export async function refreshDailyKeywords(env, ownerEmail, domain, keywords) {
+  if (!env?.WAITLIST_DB || !keywords?.length) return;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE rank_daily_sites SET keywords_json = ? WHERE owner_email = ? AND site_domain = ? AND enabled = 1`
+  )
+    .bind(JSON.stringify(keywords.slice(0, 500)), ownerEmail, domain)
+    .run()
+    .catch(() => null);
+}

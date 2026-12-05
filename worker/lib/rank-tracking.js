@@ -23,6 +23,8 @@ import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { DEEP_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
@@ -248,9 +250,34 @@ export async function rankTrackingForAudit(
       }
     });
     const drops = await rankDropsFor(env, ownerEmail, domain, market, snapshots, now);
+    const depthPlan = rankPlan(plan, { provider: serpProvider(env) });
+    const deep =
+      rankQueueOn(env) && depthPlan.deep && !budgetSpent
+        ? await queueRankChecks(
+            env,
+            {
+              ownerEmail,
+              domain,
+              market,
+              keywords: snapshots
+                .filter((row) => !(row.position > 0))
+                .map((row) => row.keyword)
+                .slice(0, depthPlan.deep),
+              depth: DEEP_DEPTH,
+              kind: "deep",
+              allowance
+            },
+            { fetcher, now }
+          ).catch((error) => {
+            console.error("Top-100 checks could not be queued", error);
+            return { queued: 0 };
+          })
+        : { queued: 0 };
+    if (deep.budgetSpent) budgetSpent = true;
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
-      recordSerpSnapshots(env, ownerEmail, domain, market, snapshots)
+      recordSerpSnapshots(env, ownerEmail, domain, market, snapshots),
+      refreshDailyKeywords(env, ownerEmail, domain, keywords)
     ]);
     if (budgetSpent) {
       warnings.push(
@@ -273,6 +300,7 @@ export async function rankTrackingForAudit(
       checkedAt: new Date(now).toISOString(),
       provider: serpProvider(env) === "dataforseo" ? "Google results via DataForSEO" : "Google results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
+      depth: { checked: 10, deepQueued: deep.queued, plan: depthPlan },
       keywords: ranked,
       summary: rankSummary(ranked),
       drops,

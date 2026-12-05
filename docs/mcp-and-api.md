@@ -62,6 +62,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
+| `get_rank_positions` | Latest position to 100 per tracked keyword, depth checked, change and 14 checks of history |
+| `set_daily_rank_checks` | Turn daily top-30 rank checks with drop alerts on or off (Pro, Agency) |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
 | `gsc_comparison_queries` | vs, alternatives and switch-from searches, with update-or-create advice |

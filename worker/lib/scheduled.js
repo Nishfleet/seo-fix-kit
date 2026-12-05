@@ -17,6 +17,7 @@ import { runExpiryChecks } from "./expiry.js";
 import { runAiVisibility } from "./ai-visibility.js";
 import { ensureOwnBrandTracking } from "./own-brand-visibility.js";
 import { recordSerpTurbulence } from "./serp-snapshots.js";
+import { collectRankTasks, queueDailyRankChecks } from "./rank-queue.js";
 import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runConnectionAlerts } from "./connection-alerts.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
@@ -57,6 +58,8 @@ function scheduledTasks(env) {
   tasks.push(["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)]);
   tasks.push(["runAiVisibility", runAiVisibility]);
   tasks.push(["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)]);
+  tasks.push(["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)]);
+  tasks.push(["collectRankTasks", (scheduledEnv) => collectRankTasks(scheduledEnv)]);
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
   tasks.push(["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)]);
   tasks.push(["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]);

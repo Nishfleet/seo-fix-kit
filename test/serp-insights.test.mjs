@@ -337,7 +337,16 @@ test("rank checks keep result features, alert on drops and serve every insight f
   });
   assert.deepEqual(later.drops, {
     threshold: 3,
-    rows: [{ keyword: "best crm", from: 1, to: 4, url: "https://site.com/crm", since: new Date(start).toISOString() }]
+    rows: [
+      {
+        keyword: "best crm",
+        from: 1,
+        to: 4,
+        depth: 10,
+        url: "https://site.com/crm",
+        since: new Date(start).toISOString()
+      }
+    ]
   });
   assert.equal(db.rows(`SELECT * FROM serp_snapshots WHERE features_json IS NOT NULL`).length, 4);
 

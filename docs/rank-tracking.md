@@ -21,11 +21,45 @@ only, capped per plan. No subscription.
 
 ## Caps and cost
 
-| Plan | Keywords per audit | Worst case per audit |
-| --- | --- | --- |
-| Fix Pack | 20 | $0.02 |
-| Pro | 50 | $0.05 |
-| Agency Workspace | 100 | $0.10 |
+Caps are not fixed numbers: `rankPlan` in `shared/rank-plan.js` derives them
+from the plan's monthly data allowance (`shared/spend-budget.js`), keeping
+70% of it for rank checks (45% audit-time checks, 20% top-100 checks, 35%
+daily checks) and leaving the rest for AI Mode, backlinks and briefs. Raise an
+allowance and every cap grows with it. A property test checks the projected
+monthly cost never passes that share and that more budget never tracks less.
+
+With today's allowances and DataForSEO set:
+
+| Plan | Keywords per audit | Top-100 checks per audit | Daily keywords |
+| --- | --- | --- | --- |
+| Fix Pack ($1) | 100 | 23 | none |
+| Pro ($5) | 120 | 26 | 21 |
+| Agency Workspace ($40) | 965 | 214 | 175 |
+
+With only serper.dev, all of the share goes to audit-time top-10 checks
+(Pro 804, Agency 2,000), with no top-100 or daily checks.
+
+## Top 100 and daily checks
+
+Both use DataForSEO's standard queue (`task_post`, then `task_get/advanced`),
+about a fifth of the live price: $0.0006 per 10 results, so a top-100 check
+counts as $0.006 and a daily top-30 check as $0.0018 (`worker/lib/rank-queue.js`).
+
+- **Top 100**: after each audit, keywords not in the top 10 are posted at
+  depth 100, up to the plan's limit. The 15-minute cron collects them and
+  saves a snapshot with its depth (`serp_snapshots.depth`, migration 0144).
+- **Daily**: the owner ticks "Check my busiest keywords every day" in the
+  report's "Google rankings to 100" panel (or `PUT /v1/audits/{id}/rank-depth`
+  `{"daily": true}`, MCP `set_daily_rank_checks`). Once a day the cron posts
+  the busiest tracked keywords at depth 30; each audit refreshes the list.
+  Drops past the site's alert threshold send `rank.dropped` (with
+  `source: "daily"`) to webhooks and Slack, Teams or Discord.
+- A miss means "not in the top N" for that check's depth, so a keyword at 37
+  that a later top-10 check misses is not reported as a drop.
+- Every posted task is paid from the monthly allowance up front and counted
+  against the daily ceiling. Set `RANK_QUEUE=false` to stop queued checks.
+- Read the positions with `GET /v1/audits/{id}/rank-depth` or MCP
+  `get_rank_positions` (no data calls).
 
 At about $0.001 per call (serper.dev credits, pay as you go). Unpaid owners
 get no calls; their teaser shows only how many tracked keywords are in the

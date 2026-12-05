@@ -56,6 +56,7 @@ const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
+const RankDepthPanel = lazy(() => import("./RankDepthPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
@@ -231,6 +232,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     rankTracking?.status === "ready" && (
       <Suspense key="ranks" fallback={null}>
         <RankTrackingPanel tracking={rankTracking} />
+      </Suspense>
+    ),
+    report.id && rankTracking?.status === "ready" && !report.teaser && (
+      <Suspense key="rank-depth" fallback={null}>
+        <RankDepthPanel reportId={report.id} />
       </Suspense>
     ),
     report.id && rankTracking?.status === "ready" && (

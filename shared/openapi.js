@@ -710,6 +710,73 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-depth": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getRankDepth",
+        summary: "Get rank positions to 100",
+        description:
+          "Latest Google position per tracked keyword, to 100 for keywords outside the top 10 (checked after each audit) and to 30 every day for keywords on daily checks, with the depth each check looked to, the ranking URL, change and up to 14 checks of history. Also returns the plan's limits and whether daily checks are on. No new data calls. Needs a paid plan.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "Positions and limits.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDepth"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDepth: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "setDailyRankChecks",
+        summary: "Turn daily rank checks on or off",
+        description:
+          "When on, the site's busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", required: ["daily"], properties: { daily: { type: "boolean" } } },
+              example: { daily: true }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Updated positions and settings.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDepth"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDepth: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/serp-insights": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -861,6 +928,45 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listLookerAuditRows",
+        summary: "Audit history rows for Looker Studio",
+        description:
+          "One flat row per audit (score, problem counts, date) for dashboards such as Looker Studio or Sheets, oldest first, up to 1,000 rows. Filter by site and a from/to date range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date" } }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: { type: "array", items: { type: "object", additionalProperties: true } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
         }
       }
     },
