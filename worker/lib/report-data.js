@@ -1,4 +1,5 @@
 import { appendReportDeltaBrief, buildReportDelta } from "../../shared/report-delta.js";
+import { segmentBaseline } from "../../shared/page-segments.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
@@ -141,6 +142,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     reportPath: `/beta/reports/${id}`,
     reportUrl: `${origin}/beta/reports/${id}`,
     reportDelta,
+    segmentBaseline: segmentBaseline(previousReport),
     repairBrief: appendReportDeltaBrief(current.repairBrief || "", reportDelta),
     owner: { email: access.ownerEmail, inviteId: access.inviteId || null, accessMode: access.accessMode || "invite" },
     retention: { expiresAt, days: REPORT_RETENTION_DAYS }

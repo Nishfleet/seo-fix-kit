@@ -146,7 +146,12 @@ async function createAdminBetaSession(request, env) {
   const { ownerEmail } = parsed.data;
   if (!ownerEmail) return jsonNoStore({ error: "Enter a valid owner email." }, 400);
 
-  const session = await createBetaSession(request, env, { ownerEmail, inviteId: null, accessMode: "founder-override" });
+  const session = await createBetaSession(request, env, {
+    ownerEmail,
+    inviteId: null,
+    accessMode: "founder-override",
+    signInMethod: "founder"
+  });
   await logAdminAction(request, env, "create-beta-proof-session", true, admin.actorEmail, ownerEmail);
 
   const response = jsonNoStore({ ok: true, ownerEmail, accessMode: "founder-override", expiresAt: session.expiresAt });

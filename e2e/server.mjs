@@ -298,7 +298,10 @@ async function readBody(request) {
 
 const server = http.createServer(async (request, response) => {
   try {
-    const url = new URL(request.url, ORIGIN);
+    const url = new URL(
+      request.url,
+      request.headers.host === `localhost:${PORT}` ? `http://localhost:${PORT}` : ORIGIN
+    );
     if (url.pathname === "/__e2e/emails") {
       const to = url.searchParams.get("to");
       response.writeHead(200, { "content-type": "application/json" });
@@ -419,7 +422,9 @@ const server = http.createServer(async (request, response) => {
         linkProfile,
         rankTracking,
         serpInsights,
-        serpSnapshots
+        serpSnapshots,
+        pageSummaries,
+        segmentBaseline
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -436,7 +441,9 @@ const server = http.createServer(async (request, response) => {
         ...(score === undefined ? {} : { score }),
         ...(reportDelta ? { reportDelta } : {}),
         ...(aiAnswerReadiness ? { aiAnswerReadiness } : {}),
-        ...(pages ? { pages } : {})
+        ...(pages ? { pages } : {}),
+        ...(pageSummaries ? { pageSummaries } : {}),
+        ...(segmentBaseline ? { segmentBaseline } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       env.WAITLIST_DB.insert("audit_reports", {

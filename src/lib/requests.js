@@ -287,6 +287,23 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
+export const fetchAccountSecurity = async () =>
+  apiFetch("/api/account/security", { fallbackError: "Your sign-in settings didn’t load. Try again." });
+
+export const removePasskey = async (id) =>
+  send("DELETE", `/api/passkeys/${encodeURIComponent(id)}`, undefined, "That passkey wasn’t removed. Try again.");
+
+export const revokeSession = async (id) =>
+  send("POST", "/api/account/sessions/revoke", { id }, "That device wasn’t signed out. Try again.");
+
+export const revokeAllSessions = async (includeThisDevice) =>
+  send(
+    "POST",
+    "/api/account/sessions/revoke-all",
+    { includeThisDevice },
+    "We couldn’t sign out your devices. Try again."
+  );
+
 export const fetchBillingSummary = async () =>
   apiFetch("/api/billing/summary", { fallbackError: "Billing details didn’t load. Try again." });
 

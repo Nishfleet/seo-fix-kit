@@ -68,7 +68,7 @@ export function protectedResourceMetadata(request) {
     scopes_supported: [OAUTH_SCOPE],
     bearer_methods_supported: ["header"],
     resource_name: "SEO Fix Kit",
-    resource_documentation: `${origin}/docs#api`
+    resource_documentation: `${origin}/docs/mcp`
   });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;
@@ -88,7 +88,7 @@ export function authorizationServerMetadata(request) {
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     authorization_response_iss_parameter_supported: true,
-    service_documentation: `${origin}/docs#api`
+    service_documentation: `${origin}/docs/mcp`
   });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;

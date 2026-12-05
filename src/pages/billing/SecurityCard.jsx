@@ -1,0 +1,177 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import StatusMessage from "../../StatusMessage.jsx";
+import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { formatDate } from "../../lib/format.js";
+import { passkeysSupported } from "../../lib/passkeys-support.js";
+import { queryKeys } from "../../lib/queries.js";
+import { fetchAccountSecurity, removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
+
+const METHODS = {
+  passkey: "Passkey",
+  "email-link": "Email link",
+  "invite-code": "Invite code",
+  shopify: "Shopify",
+  founder: "Support"
+};
+
+const regionNames =
+  typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(undefined, { type: "region" }) : null;
+const countryName = (code) => (code ? regionNames?.of(code) || code : "");
+
+export default function SecurityCard({ onSignedOut = () => {} }) {
+  const queryClient = useQueryClient();
+  const security = useQuery({ queryKey: queryKeys.accountSecurity, queryFn: fetchAccountSecurity });
+  const [notice, setNotice] = useState({ tone: "", text: "" });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.accountSecurity });
+  const supported = passkeysSupported();
+
+  const add = useMutation({
+    mutationFn: async () => (await import("../../lib/passkeys.js")).addPasskey(),
+    onSuccess: () => {
+      setNotice({
+        tone: "success",
+        text: "Passkey added. Next time, sign in with it instead of waiting for an email."
+      });
+      refresh();
+    },
+    onError: (error) => setNotice({ tone: "error", text: error.message })
+  });
+  const remove = useMutation({ mutationFn: removePasskey, onSuccess: refresh });
+  const endSession = useMutation({
+    mutationFn: revokeSession,
+    onSuccess: (payload) => (payload.signedOut ? onSignedOut() : refresh())
+  });
+  const endAll = useMutation({
+    mutationFn: revokeAllSessions,
+    onSuccess: (payload) => {
+      if (payload.signedOut) return onSignedOut();
+      setNotice({ tone: "success", text: "Signed out on every other device." });
+      return refresh();
+    }
+  });
+  const busy = add.isPending || remove.isPending || endSession.isPending || endAll.isPending;
+  const failure = [remove, endSession, endAll].find((mutation) => mutation.isError)?.error;
+  const passkeys = security.data?.passkeys || [];
+  const sessions = security.data?.sessions || [];
+
+  return (
+    <section className="app-card" aria-labelledby="security-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="security-title">Sign-in and security</h2>
+          <p className="app-card-subtle">
+            Passkeys sign you in with Face ID, Touch ID, Windows Hello or your phone, with nothing to type or phish. The
+            email link always works as a backup.
+          </p>
+        </div>
+        {supported && (
+          <button className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
+            {add.isPending ? "Waiting for your device…" : "Add a passkey"}
+          </button>
+        )}
+      </div>
+      {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
+      {failure && <StatusMessage tone="error">{failure.message}</StatusMessage>}
+      {security.isPending ? (
+        <SkeletonRows rows={2} label="Loading sign-in settings" />
+      ) : security.isError ? (
+        <LoadError message={security.error?.message} onRetry={() => security.refetch()} />
+      ) : (
+        <>
+          <h3>Passkeys</h3>
+          {passkeys.length ? (
+            <div className="app-table" role="table" aria-label="Passkeys">
+              <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+                <span role="columnheader">Name</span>
+                <span role="columnheader">Added</span>
+                <span role="columnheader">Last used</span>
+                <span role="columnheader">
+                  <span className="visually-hidden">Actions</span>
+                </span>
+              </div>
+              {passkeys.map((passkey) => (
+                <div className="app-table-row app-table-row-keys" role="row" key={passkey.id}>
+                  <span role="cell" className="app-table-primary">
+                    {passkey.name}
+                  </span>
+                  <span role="cell" className="app-table-muted">
+                    {formatDate(passkey.createdAt)}
+                  </span>
+                  <span role="cell" className="app-table-muted">
+                    {passkey.lastUsedAt ? formatDate(passkey.lastUsedAt) : "Never"}
+                  </span>
+                  <span role="cell" className="app-table-action">
+                    <ConfirmButton
+                      confirmLabel="Remove passkey"
+                      disabled={busy}
+                      label="Remove"
+                      onConfirm={() => remove.mutate(passkey.id)}
+                    />
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon="lock">
+              {supported
+                ? "No passkeys yet. Add one to sign in with a glance or a touch."
+                : "This browser can't use passkeys. You can add one from a newer browser or your phone."}
+            </EmptyState>
+          )}
+          <h3>Where you're signed in</h3>
+          <div className="app-table" role="table" aria-label="Active sessions">
+            <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+              <span role="columnheader">Device</span>
+              <span role="columnheader">Signed in with</span>
+              <span role="columnheader">Last active</span>
+              <span role="columnheader">
+                <span className="visually-hidden">Actions</span>
+              </span>
+            </div>
+            {sessions.map((session) => (
+              <div className="app-table-row app-table-row-keys" role="row" key={session.id}>
+                <span role="cell" className="app-table-primary">
+                  {session.device}
+                  {session.country ? `, ${countryName(session.country)}` : ""}
+                  {session.current ? " (this device)" : ""}
+                </span>
+                <span role="cell" className="app-table-muted">
+                  {METHODS[session.method] || "Email link"}
+                </span>
+                <span role="cell" className="app-table-muted">
+                  {formatDate(session.lastSeenAt)}
+                </span>
+                <span role="cell" className="app-table-action">
+                  <ConfirmButton
+                    confirmLabel="Confirm sign out"
+                    disabled={busy}
+                    label={session.current ? "Sign out here" : "Sign out device"}
+                    onConfirm={() => endSession.mutate(session.id)}
+                  />
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="app-card-actions">
+            {sessions.length > 1 && (
+              <ConfirmButton
+                confirmLabel="Sign out other devices"
+                disabled={busy}
+                label="Sign out other devices"
+                onConfirm={() => endAll.mutate(false)}
+              />
+            )}
+            <ConfirmButton
+              confirmLabel="Yes, sign out everywhere"
+              disabled={busy}
+              label="Sign out everywhere"
+              onConfirm={() => endAll.mutate(true)}
+            />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
