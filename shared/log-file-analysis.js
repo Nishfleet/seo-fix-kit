@@ -1,3 +1,6 @@
+import { registrableDomain } from "./link-graph.js";
+import { aiReferrerName } from "./link-opportunities.js";
+
 export const MAX_LOG_BYTES = 25_000_000;
 export const MAX_LOG_LINES = 500_000;
 const TOP_LIMIT = 20;
@@ -6,14 +9,14 @@ const DAY_MS = 86_400_000;
 export const CRAWLERS = [
   { name: "Googlebot", pattern: /Googlebot(?!-Image|-Video|-News)\//i, ranges: "googlebot", search: true },
   { name: "Bingbot", pattern: /bingbot\//i, ranges: "bingbot", search: true },
-  { name: "OAI-SearchBot", pattern: /OAI-SearchBot/i, ranges: "oai-searchbot", answers: true },
-  { name: "ChatGPT-User", pattern: /ChatGPT-User/i, ranges: "chatgpt-user", answers: true },
-  { name: "GPTBot", pattern: /GPTBot/i, ranges: "gptbot" },
-  { name: "PerplexityBot", pattern: /PerplexityBot/i, ranges: "perplexitybot", answers: true },
-  { name: "Perplexity-User", pattern: /Perplexity-User/i, answers: true },
-  { name: "Claude-SearchBot", pattern: /Claude-SearchBot/i, answers: true },
-  { name: "Claude-User", pattern: /Claude-User/i, answers: true },
-  { name: "ClaudeBot", pattern: /ClaudeBot/i },
+  { name: "OAI-SearchBot", pattern: /OAI-SearchBot/i, ranges: "oai-searchbot", answers: true, ai: true },
+  { name: "ChatGPT-User", pattern: /ChatGPT-User/i, ranges: "chatgpt-user", answers: true, ai: true },
+  { name: "GPTBot", pattern: /GPTBot/i, ranges: "gptbot", ai: true },
+  { name: "PerplexityBot", pattern: /PerplexityBot/i, ranges: "perplexitybot", answers: true, ai: true },
+  { name: "Perplexity-User", pattern: /Perplexity-User/i, answers: true, ai: true },
+  { name: "Claude-SearchBot", pattern: /Claude-SearchBot/i, answers: true, ai: true },
+  { name: "Claude-User", pattern: /Claude-User/i, answers: true, ai: true },
+  { name: "ClaudeBot", pattern: /ClaudeBot/i, ai: true },
   { name: "Applebot", pattern: /Applebot\//i },
   { name: "DuckDuckBot", pattern: /DuckDuckBot/i },
   { name: "YandexBot", pattern: /YandexBot/i },
@@ -70,7 +73,8 @@ function requestPath(value = "") {
   }
 }
 
-const CLF = /^(\S+) \S+ \S+ \[([^\]]+)\] "(?:([A-Z]+) )?(\S+)(?: [^"]*)?" (\d{3}) \S+(?: "[^"]*" "((?:[^"\\]|\\.)*)")?/;
+const CLF =
+  /^(\S+) \S+ \S+ \[([^\]]+)\] "(?:([A-Z]+) )?(\S+)(?: [^"]*)?" (\d{3}) \S+(?: "((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)")?/;
 
 function pick(object, keys) {
   for (const key of keys)
@@ -100,7 +104,8 @@ export function parseLogLine(line = "") {
       method: String(pick(entry, ["ClientRequestMethod", "method", "request_method"]) || "GET").toUpperCase(),
       path,
       status,
-      userAgent: String(pick(entry, ["ClientRequestUserAgent", "user_agent", "http_user_agent", "userAgent"]) || "")
+      userAgent: String(pick(entry, ["ClientRequestUserAgent", "user_agent", "http_user_agent", "userAgent"]) || ""),
+      referer: String(pick(entry, ["ClientRequestReferer", "referer", "http_referer", "referrer"]) || "")
     };
   }
   const match = text.match(CLF);
@@ -113,7 +118,8 @@ export function parseLogLine(line = "") {
     method: (match[3] || "GET").toUpperCase(),
     path,
     status: Number(match[5]),
-    userAgent: (match[6] || "").replace(/\\(.)/g, "$1")
+    referer: (match[6] || "").replace(/\\(.)/g, "$1"),
+    userAgent: (match[7] || "").replace(/\\(.)/g, "$1")
   };
 }
 
@@ -217,6 +223,10 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
   const lines = String(text).split(/\r?\n/);
   const bots = new Map();
   const googlePaths = new Map();
+  const aiPaths = new Map();
+  const referrers = new Map();
+  const aiReferrals = new Map();
+  const site = registrableDomain(report.url || report.origin || "");
   let linesRead = 0;
   let linesParsed = 0;
   let truncated = false;
@@ -238,7 +248,10 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
       if (!to || entry.time > to) to = entry.time;
     }
     const crawler = classifyCrawler(entry.userAgent);
-    if (!crawler) continue;
+    if (!crawler) {
+      countReferer(entry, site, referrers, aiReferrals);
+      continue;
+    }
     const published = crawler.ranges ? ranges[crawler.ranges] : null;
     const verification = published?.length ? (ipInRanges(entry.ip, published) ? "verified" : "spoofed") : "unchecked";
     if (!bots.has(crawler.name)) {
@@ -260,6 +273,12 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
     bot.hits += 1;
     bot.statuses[`${Math.floor(entry.status / 100)}xx`] += 1;
     bot.paths.add(entry.path);
+    if (crawler.ai && entry.status < 400) {
+      const page = aiPaths.get(entry.path) || { path: entry.path, hits: 0, bots: new Set() };
+      page.hits += 1;
+      page.bots.add(crawler.name);
+      aiPaths.set(entry.path, page);
+    }
     if (crawler.name === "Googlebot") {
       const current = googlePaths.get(entry.path) || { hits: 0, lastSeen: "", status: entry.status };
       current.hits += 1;
@@ -309,8 +328,45 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
         .map(([path, value]) => ({ path, ...value })),
       notCrawled: notCrawled.slice(0, TOP_LIMIT)
     },
-    findings: logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots })
+    findings: logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots }),
+    links: {
+      referrers: [...referrers.values()]
+        .sort((a, b) => b.hits - a.hits || (a.domain < b.domain ? -1 : 1))
+        .slice(0, 50)
+        .map((row) => ({ domain: row.domain, hits: row.hits, topPath: row.topPath })),
+      aiReferrals: [...aiReferrals.entries()]
+        .map(([engine, visits]) => ({ engine, visits }))
+        .sort((a, b) => b.visits - a.visits),
+      aiPaths: [...aiPaths.values()]
+        .sort((a, b) => b.hits - a.hits || (a.path < b.path ? -1 : 1))
+        .slice(0, TOP_LIMIT)
+        .map((row) => ({ path: row.path, hits: row.hits, bots: [...row.bots].sort() }))
+    }
   };
+}
+
+function refererHost(value) {
+  if (!value || value === "-") return "";
+  try {
+    return new URL(value).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function countReferer(entry, site, referrers, aiReferrals) {
+  if (entry.status >= 400 || entry.method !== "GET") return;
+  const host = refererHost(entry.referer);
+  const domain = registrableDomain(host);
+  if (!domain || domain === site) return;
+  const engine = aiReferrerName(host);
+  if (engine) {
+    aiReferrals.set(engine, (aiReferrals.get(engine) || 0) + 1);
+    return;
+  }
+  const row = referrers.get(domain) || { domain, hits: 0, topPath: entry.path };
+  row.hits += 1;
+  referrers.set(domain, row);
 }
 
 function list(items, limit = 5) {
