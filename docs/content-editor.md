@@ -51,3 +51,13 @@ draft covers and lists the missing ones (`shared/fact-coverage.js`).
 - Fact coverage is reported next to the content score (`factCoverage` in the
   score API) and doesn't change the score itself. When it is under 60%, the
   next actions list starts with the first missing fact.
+
+## Inclusive language
+
+The editor, both sidebars, the score API (`inclusiveLanguage`) and the
+one-shot score also list wording to review (`shared/inclusive-language.js`):
+about 40 phrases across age, disability, gender, sexual orientation, origin,
+income and tech terms such as "whitelist". Each comes with a suggestion and a
+level: "avoid" for terms widely seen as offensive, "consider" for ones that
+depend on context. Phrases only match as whole words. The check runs on the
+draft text alone and never changes the content score.

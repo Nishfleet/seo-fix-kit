@@ -4,6 +4,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { scoreDraft } from "../../../shared/content-score.js";
+import { INCLUSIVE_CATEGORIES } from "../../../shared/inclusive-language.js";
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
@@ -37,6 +38,26 @@ function FactCoverage({ coverage, overview }) {
             <li key={fact.text}>
               <span>{fact.text}</span>
               <small>{factSource(fact)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function InclusiveLanguage({ findings }) {
+  return (
+    <>
+      <h4>Inclusive language</h4>
+      {findings.length === 0 ? (
+        <p className="field-note">No wording to review.</p>
+      ) : (
+        <ul className="content-editor-facts content-editor-wording">
+          {findings.map((item) => (
+            <li data-level={item.level} key={item.phrase}>
+              <span>{`“${item.phrase}”${item.count > 1 ? ` ×${item.count}` : ""}: try ${item.instead}`}</span>
+              <small>{`${INCLUSIVE_CATEGORIES[item.category]} · ${item.level === "avoid" ? "Avoid" : "Consider"}`}</small>
             </li>
           ))}
         </ul>
@@ -112,6 +133,7 @@ function LiveScore({ score, benchmark }) {
           </ul>
         </>
       )}
+      <InclusiveLanguage findings={score.inclusiveLanguage || []} />
     </aside>
   );
 }

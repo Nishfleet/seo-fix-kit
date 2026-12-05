@@ -1783,7 +1783,7 @@ export const OPENAPI = {
         operationId: "scoreContentDraft",
         summary: "Score a draft against a brief",
         description:
-          "Scores a draft out of 100 against a saved brief with no data calls: missing and thin terms, length, where the search term appears, sections and structured data to add, fact coverage (factCoverage: key facts covered and missing), and next actions. Call it as often as you like while writing.",
+          "Scores a draft out of 100 against a saved brief with no data calls: missing and thin terms, length, where the search term appears, sections and structured data to add, fact coverage (factCoverage: key facts covered and missing), wording to review (inclusiveLanguage), and next actions. Call it as often as you like while writing.",
         tags: ["Content"],
         requestBody: {
           required: true,

@@ -39,6 +39,7 @@ test("an owner writes a draft and the content score rises as they type", async (
     );
   await expect.poll(value).toBeGreaterThan(empty + 20);
   await expect.poll(facts).toBe(100);
+  await expect(score.getByText("No wording to review.")).toBeVisible();
   await expect(score.getByText("✓ H1")).toBeVisible();
   await editor.screenshot({ path: testInfo.outputPath("content-editor.png") });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

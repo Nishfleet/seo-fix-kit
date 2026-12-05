@@ -6294,6 +6294,10 @@
   color: var(--ink-muted);
 }
 
+.content-editor-wording li[data-level="avoid"] {
+  border-left-color: var(--error);
+}
+
 @media (max-width: 52rem) {
   .content-editor-grid {
     grid-template-columns: 1fr;

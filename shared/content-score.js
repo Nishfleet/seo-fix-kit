@@ -1,5 +1,6 @@
 import { buildFactBenchmark, factSentences, scoreFacts } from "./fact-coverage.js";
 import { stripRawTextBlocks } from "./html.js";
+import { inclusiveLanguage } from "./inclusive-language.js";
 import { STOPWORDS } from "./stopwords.js";
 
 export const CONTENT_SCORE_MAX_COMPETITORS = 5;
@@ -74,7 +75,8 @@ export function extractContentFacts(html = "", url = "") {
     schemaTypes,
     intro: tokens.slice(0, 100).join(" "),
     terms: phrases(tokens),
-    sentences: factSentences(blockTexts(main))
+    sentences: factSentences(blockTexts(main)),
+    inclusive: inclusiveLanguage(text)
   };
 }
 
@@ -242,6 +244,7 @@ export function scoreAgainstBenchmark(benchmark, page) {
     headingGaps,
     schemaGaps,
     factCoverage,
+    inclusiveLanguage: page.inclusive || [],
     actions
   };
 }
