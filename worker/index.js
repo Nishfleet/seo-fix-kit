@@ -31,6 +31,7 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
+import * as linkOpportunities from "./routes/link-opportunities.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
 import * as aiVisibility from "./routes/ai-visibility.js";
@@ -280,6 +281,8 @@ for (const path of [
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
   "/api/reports/:id/log-analysis",
+  "/api/reports/:id/link-opportunities",
+  "/api/reports/:id/outreach",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/translations/:language",
   "/api/reports/:id/repair-queue",
@@ -300,6 +303,8 @@ app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
+app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
+app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.post(
@@ -343,6 +348,8 @@ app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
 app.get("/v1/audits/:id/issues", route(developerApi.apiGetAuditIssues));
 app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
+app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
+app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
 app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
 app.get(

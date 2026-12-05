@@ -17,6 +17,7 @@ import {
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
+import { recordSerpSnapshots } from "./link-opportunities.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
@@ -142,10 +143,19 @@ export async function rankTrackingForAudit(
     const market = marketFor(domain, env.KEYWORD_VOLUME_COUNTRY);
     const memo = new Map();
     const warnings = [];
+    const snapshots = [];
     const results = await runBounded(keywords, CONCURRENCY, async (keyword) => {
       try {
         const serp = await googleSerp(env, keyword, market, fetcher, now, allowance);
         const own = positionOf(serp.organic, domain);
+        snapshots.push({
+          keyword,
+          checkedAt: serp.checkedAt,
+          position: own.position,
+          url: own.url,
+          organic: serp.organic,
+          aiSources: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null
+        });
         const authorities = await Promise.all(serp.organic.map((row) => authorityOf(env, row.domain, memo)));
         return {
           keyword,
@@ -173,7 +183,10 @@ export async function rankTrackingForAudit(
         return null;
       }
     });
-    await recordSpend(env, ownerEmail, serpProvider(env), allowance, now);
+    await Promise.all([
+      recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
+      recordSerpSnapshots(env, ownerEmail, domain, market, snapshots)
+    ]);
     if (budgetSpent) {
       warnings.push(
         "This month's Google data allowance for your plan is used up, so some keywords were not checked. It resets on the 1st."
