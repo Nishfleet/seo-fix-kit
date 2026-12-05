@@ -1,5 +1,14 @@
-import { emailButton } from "./email-layout.js";
-import { escapeHtml } from "./html.js";
+import {
+  emailButton,
+  emailDetails,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailLink,
+  emailList,
+  emailSubheading,
+  emailText
+} from "./email-layout.js";
 import { OFFER_KEYS } from "./offers.js";
 import { hostname } from "./url.js";
 
@@ -141,21 +150,18 @@ export function buildPaymentNotificationEmail({ appOrigin, fixRequest, report, p
     .join("\n");
 
   const html = [
-    `<p style="font-size:18px;font-weight:600;margin:0 0 12px">${escapeHtml(intro)}</p>`,
-    '<ul style="margin:0 0 4px;padding-left:20px">',
-    `<li style="margin:0 0 6px"><strong>Site:</strong> ${escapeHtml(fixRequest.target_url)}</li>`,
-    amount ? `<li style="margin:0 0 6px"><strong>Amount:</strong> ${escapeHtml(amount)}</li>` : "",
-    payment?.paymentId
-      ? `<li style="margin:0 0 6px"><strong>Payment ID:</strong> ${escapeHtml(payment.paymentId)}</li>`
-      : "",
-    "</ul>",
+    emailEyebrow(recipientType === "admin" ? "New payment" : "Payment received"),
+    emailHeading(intro),
+    emailDetails([
+      ["Site", fixRequest.target_url],
+      ["Amount", amount],
+      ["Payment ID", payment?.paymentId || ""]
+    ]),
+    emailText(offer.next, { size: 14 }),
+    emailText("Your report stays in your workspace. It does not expire.", { size: 14 }),
     emailButton(reportUrl, "Open report"),
-    `<p style="margin:0 0 8px">${escapeHtml(offer.next)}</p>`,
-    '<p style="margin:0 0 8px">Your report stays in your workspace. It does not expire.</p>',
-    `<p style="color:#6b6f6c;font-size:13px;margin:0">${offer.scope}</p>`
-  ]
-    .filter(Boolean)
-    .join("");
+    emailFootnote(offer.scope)
+  ].join("");
 
   return {
     subject,
@@ -248,34 +254,24 @@ export function buildStatusNotificationEmail({
     : finalReportUrl
       ? { href: finalReportUrl, label: "Open final rerun" }
       : { href: reportUrl, label: "Open report" };
-  const labeledLink = (href, label) =>
-    `<a href="${escapeHtml(href)}" style="color:#0f7a56;font-weight:600;text-decoration:none">${label}</a>`;
+  const delivered = normalizedStatus === "delivered";
   const html = [
-    `<p style="font-size:18px;font-weight:600;margin:0 0 12px">${escapeHtml(intro)}</p>`,
-    '<ul style="margin:0 0 4px;padding-left:20px">',
-    `<li style="margin:0 0 6px"><strong>Site:</strong> ${escapeHtml(fixRequest.target_url)}</li>`,
-    `<li style="margin:0 0 6px"><strong>Original report:</strong> ${labeledLink(reportUrl, "Open report")}</li>`,
-    deliveryUrl
-      ? `<li style="margin:0 0 6px"><strong>Delivery:</strong> ${labeledLink(deliveryUrl, "Open delivery notes")}</li>`
-      : "",
-    finalReportUrl
-      ? `<li style="margin:0 0 6px"><strong>Final rerun:</strong> ${labeledLink(finalReportUrl, "Open final rerun")}</li>`
-      : "",
-    customerNote ? `<li style="margin:0 0 6px"><strong>Note:</strong> ${escapeHtml(customerNote)}</li>` : "",
-    fixRequest.due_at
-      ? `<li style="margin:0 0 6px"><strong>Expected by:</strong> ${escapeHtml(formatEmailDate(fixRequest.due_at))}</li>`
-      : "",
-    fixRequest.next_update_at
-      ? `<li style="margin:0 0 6px"><strong>Next update by:</strong> ${escapeHtml(formatEmailDate(fixRequest.next_update_at))}</li>`
-      : "",
-    ...proof.map((line) => `<li style="margin:0 0 6px">${escapeHtml(line)}</li>`),
-    "</ul>",
+    emailEyebrow(delivered ? "Delivered" : "In progress"),
+    emailHeading(intro),
+    emailDetails([
+      ["Site", fixRequest.target_url],
+      ["Original report", emailLink(reportUrl, "Open report"), { html: true }],
+      deliveryUrl ? ["Delivery", emailLink(deliveryUrl, "Open delivery notes"), { html: true }] : null,
+      finalReportUrl ? ["Final rerun", emailLink(finalReportUrl, "Open final rerun"), { html: true }] : null,
+      ["Note", customerNote],
+      ["Expected by", fixRequest.due_at ? formatEmailDate(fixRequest.due_at) : ""],
+      ["Next update by", fixRequest.next_update_at ? formatEmailDate(fixRequest.next_update_at) : ""],
+      ...beforeAfterRows(beforeAfter)
+    ]),
+    emailText("Your reports stay in your workspace. They do not expire.", { size: 14 }),
     emailButton(primary.href, primary.label),
-    '<p style="margin:0 0 8px">Your reports stay in your workspace. They do not expire.</p>',
-    `<p style="color:#6b6f6c;font-size:13px;margin:0">${FIX_PACK_SCOPE}</p>`
-  ]
-    .filter(Boolean)
-    .join("");
+    emailFootnote(FIX_PACK_SCOPE)
+  ].join("");
 
   return {
     subject,
@@ -366,45 +362,30 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   ]
     .filter(Boolean)
     .join("\n");
+  const section = (title, lines) => (lines.length ? emailSubheading(title) + emailList(lines, { tone: "muted" }) : "");
   const html = [
-    '<p style="font-size:18px;font-weight:600;margin:0 0 12px">SEO Fix Kit daily ops digest.</p>',
-    '<ul style="margin:0 0 4px;padding-left:20px">',
-    `<li><strong>Paid open:</strong> ${snapshot.openPaid}</li>`,
-    `<li><strong>In progress:</strong> ${snapshot.inProgress}</li>`,
-    `<li><strong>Delivered today:</strong> ${snapshot.deliveredToday}</li>`,
-    `<li><strong>Overdue:</strong> ${snapshot.overdue}</li>`,
-    `<li><strong>Webhook errors:</strong> ${snapshot.webhookErrors}</li>`,
-    `<li><strong>Email errors:</strong> ${snapshot.emailErrors}</li>`,
-    `<li><strong>Audits:</strong> ${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h</li>`,
-    `<li><strong>Monitors overdue:</strong> ${snapshot.overdueSchedules ?? 0}</li>`,
-    snapshot.oldestOpenCreatedAt
-      ? `<li><strong>Oldest open request:</strong> ${escapeHtml(snapshot.oldestOpenCreatedAt)}</li>`
-      : "",
-    "</ul>",
-    sales.length
-      ? `<p style="font-weight:600;margin:12px 0 4px">Sales, last 7 days</p><ul style="margin:0 0 4px;padding-left:20px">${sales
-          .map((line) => `<li>${escapeHtml(line)}</li>`)
-          .join("")}</ul>`
-      : "",
-    sources.length
-      ? `<p style="font-weight:600;margin:12px 0 4px">Where they came from, last 7 days</p><ul style="margin:0 0 4px;padding-left:20px">${sources
-          .map((line) => `<li>${escapeHtml(line)}</li>`)
-          .join("")}</ul>`
-      : "",
-    engines.length
-      ? `<p style="font-weight:600;margin:12px 0 4px">AI answer engines, last 24 hours</p><ul style="margin:0 0 4px;padding-left:20px">${engines
-          .map((line) => `<li>${escapeHtml(line)}</li>`)
-          .join("")}</ul>`
-      : "",
-    health.length
-      ? `<p style="font-weight:600;margin:12px 0 4px">Account health</p><ul style="margin:0 0 4px;padding-left:20px">${health
-          .map((line) => `<li>${escapeHtml(line)}</li>`)
-          .join("")}</ul>`
-      : "",
+    emailEyebrow("Daily ops digest"),
+    emailHeading(`${snapshot.openPaid} paid open, ${snapshot.overdue} overdue`),
+    emailDetails([
+      ["Paid open", String(snapshot.openPaid)],
+      ["In progress", String(snapshot.inProgress)],
+      ["Delivered today", String(snapshot.deliveredToday)],
+      ["Overdue", String(snapshot.overdue)],
+      ["Webhook errors", String(snapshot.webhookErrors)],
+      ["Email errors", String(snapshot.emailErrors)],
+      [
+        "Audits",
+        `${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`
+      ],
+      ["Monitors overdue", String(snapshot.overdueSchedules ?? 0)],
+      ["Oldest open request", snapshot.oldestOpenCreatedAt || ""]
+    ]),
+    section("Sales, last 7 days", sales),
+    section("Where they came from, last 7 days", sources),
+    section("AI answer engines, last 24 hours", engines),
+    section("Account health", health),
     emailButton(`${appOrigin}/beta/admin`, "Open admin queue")
-  ]
-    .filter(Boolean)
-    .join("");
+  ].join("");
   return { subject, text, html, preheader: `${snapshot.openPaid} paid open, ${snapshot.overdue} overdue.` };
 }
 
@@ -427,6 +408,48 @@ export function formatEmailDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value || "");
   return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} (UTC)`;
+}
+
+function beforeAfterRows(summary) {
+  return beforeAfterSummaryLines(summary).map((line) => {
+    const [label, ...rest] = line.split(": ");
+    return [label, rest.join(": ").replace(" -> ", " → ")];
+  });
+}
+
+export function buildBillingAlertEmail({ text }) {
+  const [first = "", ...rest] = String(text || "").split("\n");
+  const rows = [];
+  const notes = [];
+  for (const line of rest) {
+    const match = line.match(/^([^:]{1,40}): (.*)$/);
+    if (match) rows.push([match[1], match[2]]);
+    else if (line.trim()) notes.push(line);
+  }
+  const headline = first.replace(/^Billing alert:\s*/, "");
+  return {
+    text,
+    html: [
+      emailEyebrow("Billing alert", "bad"),
+      emailHeading(headline),
+      emailDetails(rows),
+      ...notes.map((line) => emailText(line, { size: 14 }))
+    ].join(""),
+    preheader: headline
+  };
+}
+
+export function buildOpsAlertEmail({ appOrigin, line }) {
+  return {
+    subject: `SEO Fix Kit alert: ${line}`,
+    text: `${line}\n\nAdmin queue: ${appOrigin}/beta/admin`,
+    html: [
+      emailEyebrow("Ops alert", "bad"),
+      emailHeading(line),
+      emailButton(`${appOrigin}/beta/admin`, "Open admin queue")
+    ].join(""),
+    preheader: line
+  };
 }
 
 function beforeAfterSummaryLines(summary) {

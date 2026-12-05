@@ -1,4 +1,14 @@
-import { emailButton } from "../../shared/email-layout.js";
+import {
+  EMAIL_COLORS,
+  emailButton,
+  emailCallout,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailLink,
+  emailList,
+  emailSubheading
+} from "../../shared/email-layout.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { hasFullReportAccess } from "./plan-access.js";
 import { issuePatternKey } from "../../shared/fix-patterns.js";
@@ -8,11 +18,8 @@ import { normalizeEmail, randomHex } from "./text.js";
 import { plural, signed } from "../../shared/text.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
-const INK = "#0b0f0d";
-const MUTED = "#6b6f6c";
-const GOOD = "#0f7a56";
-const BAD = "#b42318";
-const LINE = "#e7e5df";
+const { ink: INK, muted: MUTED, accent: GOOD, bad: BAD, line: LINE, tint: TINT } = EMAIL_COLORS;
+const toneClass = (color) => (color === GOOD ? "sfk-accent" : color === BAD ? "sfk-bad" : "sfk-ink");
 
 async function emailPreferencesFor(env, ownerEmail) {
   const email = normalizeEmail(ownerEmail);
@@ -203,37 +210,33 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
 
   const statCells = stats
     .map(
-      ([label, value, color, note]) =>
-        `<td style="border:1px solid ${LINE};border-radius:10px;padding:12px 14px;vertical-align:top;width:${Math.floor(100 / stats.length)}%">` +
-        `<div style="color:${MUTED};font-size:12px;line-height:16px">${escapeHtml(label)}</div>` +
-        `<div style="color:${color};font-size:24px;font-weight:650;letter-spacing:-0.02em;line-height:32px">${escapeHtml(value)}</div>` +
-        (note ? `<div style="color:${MUTED};font-size:12px;line-height:16px">${escapeHtml(note)}</div>` : "") +
-        "</td>"
+      ([label, value, color, note], index) =>
+        `<td class="sfk-stat" style="${index ? `border-left:1px solid ${LINE};` : ""}padding:0 14px;vertical-align:top;width:${Math.floor(100 / stats.length)}%">` +
+        `<div class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:16px;white-space:nowrap">${escapeHtml(label)}</div>` +
+        `<div class="sfk-stat-value ${toneClass(color)}" style="color:${color};font-size:26px;font-weight:650;letter-spacing:-0.02em;line-height:34px">${escapeHtml(value)}` +
+        (note
+          ? ` <span class="sfk-muted sfk-stat-note" style="color:${MUTED};font-size:12px;font-weight:500;letter-spacing:0;line-height:16px">${escapeHtml(note)}</span>`
+          : "") +
+        "</div></td>"
     )
-    .join('<td style="width:8px"></td>');
+    .join("");
 
-  const listBlock = (title, items, color, mark) =>
-    items.length
-      ? `<p style="font-size:14px;font-weight:650;margin:24px 0 8px">${escapeHtml(title)}</p>` +
-        items
-          .map(
-            (item) =>
-              `<p style="margin:0 0 6px;font-size:14px;line-height:20px"><span style="color:${color};font-weight:700">${mark}</span>&nbsp; ${escapeHtml(item)}</p>`
-          )
-          .join("")
-      : "";
+  const listBlock = (title, items, tone, mark) =>
+    items.length ? emailSubheading(title) + emailList(items, { mark, tone }) : "";
 
   const fixBlock = fixes.length
-    ? `<p style="font-size:14px;font-weight:650;margin:24px 0 8px">${fixHeading}</p>` +
+    ? emailSubheading(fixHeading) +
       fixes
         .map(
           (fix, index) =>
-            `<div style="border-top:1px solid ${LINE};padding:10px 0">` +
-            `<p style="margin:0;font-size:14px;line-height:20px;font-weight:600">${index + 1}. ${escapeHtml(fix.title)}` +
-            (fix.pageCount > 1 ? ` <span style="color:${MUTED};font-weight:400">· ${fix.pageCount} pages</span>` : "") +
+            `<div class="sfk-rule" style="border-top:1px solid ${LINE};padding:12px 0">` +
+            `<p style="color:${INK};margin:0;font-size:15px;line-height:22px;font-weight:600">${index + 1}. ${escapeHtml(fix.title)}` +
+            (fix.pageCount > 1
+              ? ` <span class="sfk-muted" style="color:${MUTED};font-weight:400">· ${fix.pageCount} pages</span>`
+              : "") +
             "</p>" +
             (fix.fix
-              ? `<p style="margin:2px 0 0;color:${MUTED};font-size:13px;line-height:19px">${escapeHtml(fix.fix.slice(0, 180))}</p>`
+              ? `<p class="sfk-muted" style="margin:4px 0 0;color:${MUTED};font-size:14px;line-height:21px">${escapeHtml(fix.fix.slice(0, 180))}</p>`
               : "") +
             "</div>"
         )
@@ -255,21 +258,20 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
   const why = scheduled
     ? `You get this because weekly checks are on for ${host}.`
     : "You get this when an audit you started finishes.";
-  const unsubscribeHtml = ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.`;
 
   const html = [
-    `<p style="color:${GOOD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${kicker}</p>`,
-    `<p style="font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 20px">${escapeHtml(headline)}</p>`,
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr>${statCells}</tr></table>`,
-    listBlock("Critical changes since last check", criticalLines, BAD, "!"),
-    listBlock("Fixed since last check", fixedTitles, GOOD, "✓"),
-    listBlock("New since last check", newTitles, BAD, "!"),
+    emailEyebrow(kicker),
+    emailHeading(headline),
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr><td class="sfk-stats" bgcolor="${TINT}" style="background:${TINT};border-radius:12px;padding:16px 4px">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${statCells}</tr></table>`,
+    "</td></tr></table>",
+    listBlock("Critical changes since last check", criticalLines, "bad", "!"),
+    listBlock("Fixed since last check", fixedTitles, "accent", "✓"),
+    listBlock("New since last check", newTitles, "bad", "!"),
     fixBlock,
     emailButton(reportUrl, "Open report"),
-    autoNote
-      ? `<p style="background:#eef7f2;border-radius:10px;color:${INK};font-size:14px;line-height:20px;margin:16px 0 0;padding:12px 14px">${escapeHtml(autoNote)} <a href="${escapeHtml(`${appOrigin}/beta/sites`)}" style="color:${GOOD}">Change this</a>.</p>`
-      : "",
-    `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}${unsubscribeHtml}</p>`
+    autoNote ? emailCallout(`${escapeHtml(autoNote)} ${emailLink(`${appOrigin}/beta/sites`, "Change this")}.`) : "",
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: "Stop audit emails" })
   ].join("");
 
   const text = [

@@ -6,7 +6,7 @@ import {
   clearSessionCookies,
   createBetaSession
 } from "../lib/auth.js";
-import { emailButton } from "../../shared/email-layout.js";
+import { emailButton, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { sendWorkerEmail } from "../lib/email.js";
@@ -283,10 +283,13 @@ async function sendAccessLinkEmail(env, { ownerEmail, accessUrl }) {
     "If you didn't ask for this, ignore this email. No one can sign in without the link."
   ].join("\n");
   const html = [
-    '<p style="font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 8px">Sign in to SEO Fix Kit</p>',
-    `<p style="margin:0">You asked to sign in as ${escapeHtml(ownerEmail)}. The link works once and expires in ${expiresMinutes} minutes.</p>`,
+    emailHeading("Sign in to SEO Fix Kit"),
+    emailText(
+      `You asked to sign in as <strong style="font-weight:600">${escapeHtml(ownerEmail)}</strong>. The link works once and expires in ${expiresMinutes} minutes.`,
+      { html: true }
+    ),
     emailButton(accessUrl, "Sign in"),
-    '<p style="color:#6b6f6c;font-size:13px;line-height:20px;margin:0">If you didn&rsquo;t ask for this, ignore this email. No one can sign in without the link.</p>'
+    emailFootnote("If you didn’t ask for this, ignore this email. No one can sign in without the link.")
   ].join("");
 
   return sendWorkerEmail(env, {

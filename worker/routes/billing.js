@@ -40,6 +40,7 @@ import {
 import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
   adminNotificationEmail,
+  buildBillingAlertEmail,
   buildPaymentNotificationEmail,
   buildStatusNotificationEmail,
   fixRequestStatusLabel,
@@ -3871,8 +3872,7 @@ async function notifyAdminBillingAlert(
     const payload = await sendWorkerEmail(env, {
       to: recipientEmail,
       subject: `Billing alert: ${reason}${target ? ` for ${target}` : ""}`,
-      text,
-      html: `<pre style="white-space:pre-wrap">${text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char])}</pre>`,
+      ...buildBillingAlertEmail({ text }),
       tag: "billing-alert"
     });
     await log("sent", "", payload.messageId);

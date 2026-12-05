@@ -1,14 +1,17 @@
-import { emailButton } from "../../shared/email-layout.js";
-import { escapeHtml } from "../../shared/html.js";
+import {
+  emailButton,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailList,
+  emailText
+} from "../../shared/email-layout.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 
 const NUDGE_KIND = "first-audit-nudge";
 const NUDGE_AFTER_HOURS = 20;
 const NUDGE_WITHIN_DAYS = 6;
-const INK = "#0b0f0d";
-const MUTED = "#6b6f6c";
-const GOOD = "#0f7a56";
 
 function isNudgeableEmail(value = "") {
   const email = String(value).toLowerCase();
@@ -30,19 +33,12 @@ function buildFirstAuditNudge({ appOrigin = "https://seofixkit.com", unsubscribe
   const why = "You get this once because you signed in to SEO Fix Kit but haven’t run an audit yet.";
 
   const html = [
-    `<p style="color:${GOOD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">Get started</p>`,
-    `<p style="font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(headline)}</p>`,
-    `<p style="color:${INK};font-size:15px;line-height:22px;margin:0 0 16px">You signed in but haven’t checked a site yet. Here’s what you get back:</p>`,
-    ...gets.map(
-      ([title, detail]) =>
-        `<p style="margin:0 0 8px;font-size:14px;line-height:20px"><span style="color:${GOOD};font-weight:700">✓</span>&nbsp; <strong>${escapeHtml(title)}</strong> ${escapeHtml(detail)}</p>`
-    ),
+    emailEyebrow("Get started"),
+    emailHeading(headline),
+    emailText("You signed in but haven’t checked a site yet. Here’s what you get back:"),
+    emailList(gets, { mark: "✓" }),
     emailButton(auditUrl, "Run my first audit"),
-    `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
-      (unsubscribeUrl
-        ? ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop these emails</a>.`
-        : "") +
-      "</p>"
+    emailFootnote(why, { unsubscribeUrl })
   ].join("");
 
   const text = [
