@@ -844,7 +844,7 @@ test("approved pauses, budget moves and paused ads go to the right Google Ads an
     if (new URL(url).hostname === "login.microsoftonline.com") return Response.json({ access_token: "token" });
     const body = JSON.parse(init.body);
     sent.push({ url, method: init.method, body });
-    if (url.includes("googleads.googleapis.com"))
+    if (new URL(url).hostname === "googleads.googleapis.com")
       return Response.json({ results: body.operations.map((_, index) => ({ resourceName: `r/${index}` })) });
     if (url.endsWith("/Ads")) return Response.json({ AdIds: ["5"], PartialErrors: [] });
     return Response.json({ PartialErrors: [] });
