@@ -88,6 +88,20 @@ export default function LinkProfilePanel({ profile }) {
             tone={link.isNew ? "is-live" : ""}
           />
         ))}
+        {profile.backlinks?.brokenTargets?.map((target) => (
+          <KeywordRankRow
+            key={`broken-${target.url}`}
+            label={`Backlinked page answers ${target.status} · ${formatCount(target.sourceDomains.length)} linking site${target.sourceDomains.length === 1 ? "" : "s"}`}
+            title={target.url}
+            detail={
+              target.archivedAt
+                ? `Last archived ${target.archivedAt}${target.archivedTitle ? `: "${target.archivedTitle}"` : ""}`
+                : `Linked from ${target.sourceDomains.slice(0, 3).join(", ")}`
+            }
+            proof={`Add a 301 redirect from this URL to the live page that covers the same topic${target.archiveUrl ? ` (old copy: ${target.archiveUrl})` : ""}, so the links count again.`}
+            tone="is-lost"
+          />
+        ))}
         {profile.backlinks?.lostLinks?.slice(0, 10).map((link) => (
           <KeywordRankRow
             key={`lost-${link.source} ${link.target}`}

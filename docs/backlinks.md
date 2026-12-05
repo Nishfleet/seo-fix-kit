@@ -162,3 +162,15 @@ added this week and in 30 days, with the newest three, in the links panel.
 - "New" and "no longer seen" compare two samples, so treat them as hints.
 - Check Common Crawl's terms of use (commoncrawl.org/terms-of-use) before
   marketing the data as a standalone product.
+
+## Backlinks to missing pages (Wayback Machine)
+
+On paid audits, the 30 pages of the site with the most linking domains in our
+index (`linkTargets` in `shared/wayback.js`) are fetched once through
+`fetchPublicUrl`. Any that answer 404 or 410 are listed in the link panel as
+"Backlinked page answers 404", with the linking sites. For up to 10 of them the
+Wayback Machine CDX API (`limit=-1&fastLatest=true&filter=statuscode:200`)
+gives the last good capture; its title is read from the raw `id_` copy, so the
+owner can see what the page was and redirect it to the closest live page.
+Code: `worker/lib/broken-link-targets.js`. Lookups that fail or time out (10 s)
+are skipped.

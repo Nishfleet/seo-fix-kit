@@ -412,3 +412,67 @@ test("pages that keep the same answer are re-checked less often", () => {
   });
   assert.deepEqual(unchanged.pages, previous.pages, "a page not fetched this run keeps its last answer");
 });
+
+test("backlinked pages that now 404 are found and matched to their last archived copy", async () => {
+  const { brokenBacklinkTargets } = await import("../worker/lib/broken-link-targets.js");
+  const { linkTargets, parseLastCapture, htmlTitle } = await import("../shared/wayback.js");
+  const targets = linkTargets(
+    [
+      { source: "https://a.org/x", target: "https://site.com/old" },
+      { source: "https://www.b.org/y", target: "https://site.com/old" },
+      { source: "https://a.org/z", target: "https://site.com/" },
+      { source: "https://c.org/", target: "mailto:x" }
+    ],
+    10
+  );
+  assert.deepEqual(
+    targets.map((row) => [row.url, row.links, row.sourceDomains]),
+    [
+      ["https://site.com/old", 2, ["a.org", "b.org"]],
+      ["https://site.com/", 1, ["a.org"]]
+    ]
+  );
+  const asked = [];
+  const fetcher = async (url, init = {}) => {
+    asked.push(String(url));
+    if (String(url).startsWith("https://web.archive.org/cdx/")) {
+      assert.match(String(url), /filter=statuscode%3A200/);
+      return Response.json([
+        ["timestamp", "original"],
+        ["20250102030405", "https://site.com/old"]
+      ]);
+    }
+    if (String(url).startsWith("https://web.archive.org/web/20250102030405id_/"))
+      return new Response("<title>Old &amp; gold guide</title>");
+    assert.equal(init.redirect, "manual");
+    return new Response("", { status: String(url).endsWith("/old") ? 404 : 200 });
+  };
+  const broken = await brokenBacklinkTargets(targets, { fetcher, resolver: async () => false });
+  assert.deepEqual(broken, [
+    {
+      url: "https://site.com/old",
+      links: 2,
+      sourceDomains: ["a.org", "b.org"],
+      status: 404,
+      archivedAt: "2025-01-02",
+      archiveUrl: "https://web.archive.org/web/20250102030405/https://site.com/old",
+      archivedTitle: "Old & gold guide"
+    }
+  ]);
+  assert.equal(parseLastCapture([["timestamp", "original"]]), null);
+  assert.equal(
+    parseLastCapture([
+      ["timestamp", "original"],
+      ["bad", "x"]
+    ]),
+    null
+  );
+  assert.equal(htmlTitle("<p>none</p>"), "");
+  const offline = await brokenBacklinkTargets(targets, {
+    fetcher: async () => {
+      throw new Error("offline");
+    },
+    resolver: async () => false
+  });
+  assert.deepEqual(offline, []);
+});
