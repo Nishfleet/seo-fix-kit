@@ -1,3 +1,5 @@
+import { parseCrawlSettings } from "../../shared/crawl-settings.js";
+import { secretBoxConfigured } from "../lib/secret-box.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import {
   clampPageLimit,
@@ -442,6 +444,11 @@ async function apiCreateAudit(request, env, ctx) {
   const extractionInput = parseExtractionRules(body.extraction_rules ?? body.extractionRules ?? []);
   if (!extractionInput.ok) return jsonNoStore({ error: extractionInput.error }, 400);
   const extractionRules = extractionInput.rules;
+  const crawlInput = parseCrawlSettings(body.crawl_settings ?? body.crawlSettings ?? null, targetUrl);
+  if (!crawlInput.ok) return jsonNoStore({ error: crawlInput.error }, 400);
+  if (crawlInput.auth && !secretBoxConfigured(env))
+    return jsonNoStore({ error: "Password-protected sites aren't available yet." }, 400);
+  const crawlSettings = crawlInput.settings;
   const renderedCrawlTarget = normalizeRenderedCrawlTarget(
     body.rendered_crawl_target || body.renderedCrawlTarget || body.crawlScaleTarget || 0
   );
@@ -457,7 +464,8 @@ async function apiCreateAudit(request, env, ctx) {
     keywordRows,
     renderedCrawlTarget,
     maxPages,
-    extractionRules
+    extractionRules,
+    crawlSettings
   );
   if (existingJob) {
     return jsonNoStore(
@@ -491,7 +499,9 @@ async function apiCreateAudit(request, env, ctx) {
     localSeo,
     keywordRows,
     renderedCrawlTarget,
-    extractionRules
+    extractionRules,
+    crawlSettings,
+    crawlAuth: crawlInput.auth
   });
   await enqueueAuditJob(env, ctx, job.id, new URL(request.url).origin);
   return jsonNoStore(

@@ -14,6 +14,14 @@ import { articleMeta, schemaNodes } from "./aeo-signals.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
+import {
+  EMPTY_CRAWL_SETTINGS,
+  crawlScope,
+  crawlSettingsSummary,
+  profiledBrowser,
+  profiledFetch,
+  requestProfile
+} from "./crawl-settings.js";
 import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
@@ -127,6 +135,17 @@ export function createAuditEngine({
   renderEveryPageUpTo = 0,
   clock = SYSTEM_CLOCK
 } = {}) {
+  const engineArgs = {
+    launchBrowser,
+    fetchImpl,
+    pagespeedApiKey,
+    pagespeedDisabled,
+    appOrigin,
+    allowLocalAudits,
+    privateAddressResolver,
+    renderEveryPageUpTo,
+    clock
+  };
   if (typeof launchBrowser !== "function") {
     throw new Error("createAuditEngine requires a launchBrowser() adapter.");
   }
@@ -136,6 +155,22 @@ export function createAuditEngine({
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, 10_000) : null;
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
+    const profile = shared.profiled ? null : requestProfile(options.crawlSettings, options.crawlAuth || null);
+    if (profile) {
+      const profiled = createAuditEngine({
+        ...engineArgs,
+        launchBrowser: profiledBrowser(launchBrowser, profile),
+        fetchImpl: profiledFetch(fetchImpl, profile)
+      });
+      return profiled.auditUrl(
+        inputUrl,
+        { ...options, crawlAuth: null, crawlAuthUsed: Boolean(profile.auth) },
+        {
+          ...shared,
+          profiled: true
+        }
+      );
+    }
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
     const origin = new URL(startUrl).origin;
@@ -192,6 +227,8 @@ export function createAuditEngine({
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
+    const crawlSettings = { ...EMPTY_CRAWL_SETTINGS, ...(options.crawlSettings || {}) };
+    const scope = crawlScope(crawlSettings, startUrl);
     const crawlPolicy = createCrawlPolicy(robotsPending);
     const robotsSkipped = new Set(resume?.robotsSkipped || []);
     const checkUrl = memoized(async (url) => {
@@ -235,6 +272,7 @@ export function createAuditEngine({
       checkUrl,
       crawlPolicy,
       robotsSkipped,
+      scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
     const startInventory = () =>
@@ -376,6 +414,8 @@ export function createAuditEngine({
     }
     const customExtraction = buildCustomExtraction(extractionRules, pages);
     if (customExtraction) report.customExtraction = customExtraction;
+    const crawlSettingsUsed = crawlSettingsSummary(crawlSettings, Boolean(options.crawlAuthUsed));
+    if (crawlSettingsUsed.length) report.crawlSettings = { ...crawlSettings, summary: crawlSettingsUsed };
     for (const page of pages) delete page.extraction;
 
     const [backlinkAudit, localSeoAudit] = await Promise.all([
@@ -604,6 +644,7 @@ export function createAuditEngine({
       checkUrl,
       crawlPolicy,
       robotsSkipped = new Set(),
+      scope = crawlScope(),
       renderAll = false,
       onPage = null
     } = {}
@@ -611,7 +652,7 @@ export function createAuditEngine({
     let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
     const pages = resume?.pages || [];
-    const queue = resume?.queue || [startUrl];
+    const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
     const queued = new Set(queue.map(crawlKey));
     const visited = new Set(resume?.visited || []);
     const loading = new Map();
@@ -675,11 +716,13 @@ export function createAuditEngine({
         const key = crawlKey(url);
         if (!visited.has(key) && !loading.has(key)) load(url);
       }
+      if (!scope.followLinks) return;
       for (const links of linkLists) {
         for (const link of links) {
           if (inFlight >= lookahead || visited.size + queue.length - head + speculative.size >= maxPages) return;
-          const href = withoutHash(link.href);
+          const href = scope.clean(withoutHash(link.href));
           if (!href.startsWith(pages.length ? crawlOrigin : startOrigin) || !isLikelyHtmlUrl(href)) continue;
+          if (!scope.allows(href)) continue;
           if (!robotsKnown() || !allowedByRobots(href)) continue;
           const key = crawlKey(href);
           if (visited.has(key) || loading.has(key)) continue;
@@ -739,10 +782,10 @@ export function createAuditEngine({
         }
 
         if (!robotsKnown()) await robotsReady;
-        for (const link of page.rendered.internalLinks) {
-          const href = withoutHash(link.href);
+        for (const link of scope.followLinks ? page.rendered.internalLinks : []) {
+          const href = scope.clean(withoutHash(link.href));
           const hrefKey = crawlKey(href);
-          if (!href.startsWith(crawlOrigin)) continue;
+          if (!href.startsWith(crawlOrigin) || !scope.allows(href)) continue;
           if (!allowedByRobots(href)) {
             robotsSkipped.add(hrefKey);
             continue;
