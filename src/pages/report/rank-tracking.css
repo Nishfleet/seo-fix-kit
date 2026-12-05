@@ -55,3 +55,28 @@
 .rank-period-stat strong {
   font-size: 22px;
 }
+
+.rank-import {
+  border-top: 1px solid var(--line);
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+
+.rank-import-button {
+  cursor: pointer;
+  display: inline-flex;
+  margin: 0.5rem 0;
+}
+
+.rank-import-button input {
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.rank-import-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
