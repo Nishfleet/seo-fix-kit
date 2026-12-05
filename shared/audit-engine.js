@@ -50,6 +50,7 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
+import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
 import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import {
   AI_PROBE_AGENTS,
@@ -73,6 +74,7 @@ import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
+import { searchForecast } from "./proof-forecast.js";
 import { buildStoreMarkupAudit, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
@@ -249,6 +251,7 @@ export function createAuditEngine({
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
     const extractionRules = parseExtractionRules(options.extractionRules || []).rules;
+    const policyRules = parseContentPolicy(options.contentPolicy || "").rules;
     const crawlSettings = { ...EMPTY_CRAWL_SETTINGS, ...(options.crawlSettings || {}) };
     const scope = crawlScope(crawlSettings, startUrl);
     const crawlPolicy = createCrawlPolicy(robotsPending);
@@ -293,6 +296,7 @@ export function createAuditEngine({
       stopAt,
       checkUrl,
       crawlPolicy,
+      policyRules,
       robotsSkipped,
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
@@ -482,6 +486,9 @@ export function createAuditEngine({
       now: clock.now()
     });
     if (localDepth) report.localDepth = localDepth;
+    const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
+    for (const page of pages) delete page.policyHits;
+    if (contentPolicy) report.contentPolicy = contentPolicy.summary;
     const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
@@ -521,6 +528,7 @@ export function createAuditEngine({
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(qualityAudit.findings || []),
+      ...(contentPolicy?.findings || []),
       ...(localSeoPack?.findings || []),
       ...(localDepth?.findings || []),
       ...reviewGatingFindings(pages)
@@ -624,6 +632,8 @@ export function createAuditEngine({
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
+      const forecast = searchForecast(report);
+      if (forecast.status === "ready") report.searchForecast = forecast;
     }
 
     const contentRefresh = buildContentRefresh({
@@ -698,7 +708,8 @@ export function createAuditEngine({
       robotsSkipped = new Set(),
       scope = crawlScope(),
       renderAll = false,
-      onPage = null
+      onPage = null,
+      policyRules = []
     } = {}
   ) {
     let crawlOrigin = resume?.crawlOrigin || origin;
@@ -741,6 +752,7 @@ export function createAuditEngine({
       const pending = inspectPage(url, tabs, extractionRules, {
         wanted: () => !finished,
         renderPlan,
+        policyRules,
         polite: key === startKey ? null : polite,
         onLinks: (links, finalUrl) => {
           if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
@@ -867,7 +879,7 @@ export function createAuditEngine({
     url,
     tabs,
     extractionRules = [],
-    { wanted = () => true, onLinks = null, renderPlan = null, polite = null } = {}
+    { wanted = () => true, onLinks = null, renderPlan = null, polite = null, policyRules = [] } = {}
   ) {
     const renderAt = (target) =>
       tabs.run(async (browser) => {
@@ -911,6 +923,17 @@ export function createAuditEngine({
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
+    const policyHits =
+      isHtml && policyRules.length
+        ? matchContentPolicy(
+            policyRules,
+            `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`.replace(
+              /\s+/g,
+              " "
+            ),
+            finalUrl
+          )
+        : null;
     const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
     const schemaArticle = articleMeta(pageSchemaNodes);
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
@@ -958,7 +981,8 @@ export function createAuditEngine({
       resourceWaterfall,
       schemaProblems,
       schemaArticle,
-      qualitySchema
+      qualitySchema,
+      ...(policyHits ? { policyHits } : {})
     };
   }
 

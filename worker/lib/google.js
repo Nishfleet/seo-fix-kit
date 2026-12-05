@@ -969,3 +969,119 @@ export async function searchDataForAudit(env, job) {
     return { ...none, warnings: [cleanText(error?.message || "Google data could not be read.", 240)] };
   }
 }
+
+const PROOF_PAGE_LIMIT = 100;
+const PROOF_ROW_LIMIT = 25000;
+const regexText = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const gaDay = (value) => `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+
+export async function proofSearchData(env, ownerEmail, host, { pages = [], startDate, endDate } = {}) {
+  const none = { connected: false, daily: [], analytics: [], history: [] };
+  if (!googleConfigured(env) || !ownerEmail) return none;
+  const connection = await loadGoogleConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return none;
+  if (!(await hasAnyPaidPlan(env, ownerEmail))) return none;
+  const accessToken = await accessTokenFor(env, connection);
+  const scopes = grantedScopes(connection.scopes);
+  const link = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
+  const gsc = link.gscSiteUrl && scopes.searchConsole;
+  const ga4 = link.ga4PropertyId && scopes.analytics;
+  const paths = [
+    ...new Set(
+      pages
+        .map((url) => {
+          try {
+            return new URL(url).pathname.replace(/\/+$/, "") || "/";
+          } catch {
+            return "";
+          }
+        })
+        .filter(Boolean)
+    )
+  ].slice(0, PROOF_PAGE_LIMIT);
+  const range = { startDate, endDate };
+  const [daily, analyticsPages, analyticsDays, history] = await Promise.all([
+    gsc && paths.length
+      ? querySearchAnalytics(accessToken, link.gscSiteUrl, {
+          ...range,
+          dimensions: ["date", "page"],
+          type: "web",
+          rowLimit: PROOF_ROW_LIMIT,
+          dimensionFilterGroups: [
+            {
+              filters: [
+                {
+                  dimension: "page",
+                  operator: "includingRegex",
+                  expression: `^https?://[^/]+(${paths.map((path) => (path === "/" ? "" : regexText(path))).join("|")})/?(\\?.*)?$`
+                }
+              ]
+            }
+          ]
+        }).catch(() => [])
+      : [],
+    ga4 && paths.length
+      ? googleApi(accessToken, `${ANALYTICS_DATA_API}/${link.ga4PropertyId}:runReport`, {
+          dateRanges: [range],
+          dimensions: [{ name: "date" }, { name: "landingPage" }],
+          metrics: [{ name: "keyEvents" }, { name: "totalRevenue" }],
+          dimensionFilter: {
+            filter: {
+              fieldName: "sessionDefaultChannelGroup",
+              stringFilter: { matchType: "EXACT", value: "Organic Search" }
+            }
+          },
+          limit: PROOF_ROW_LIMIT
+        }).catch(() => null)
+      : null,
+    ga4
+      ? googleApi(accessToken, `${ANALYTICS_DATA_API}/${link.ga4PropertyId}:runReport`, {
+          dateRanges: [range],
+          dimensions: [{ name: "date" }],
+          metrics: [{ name: "keyEvents" }, { name: "totalRevenue" }],
+          dimensionFilter: {
+            filter: {
+              fieldName: "sessionDefaultChannelGroup",
+              stringFilter: { matchType: "EXACT", value: "Organic Search" }
+            }
+          },
+          limit: 1000
+        }).catch(() => null)
+      : null,
+    gsc ? loadSearchHistory(env, ownerEmail, link.gscSiteUrl).catch(() => []) : []
+  ]);
+  const rows = new Map();
+  for (const row of daily || []) {
+    const [date, page] = row.keys || [];
+    rows.set(`${date} ${page}`, {
+      day: date,
+      page,
+      clicks: Number(row.clicks || 0),
+      impressions: Number(row.impressions || 0),
+      keyEvents: 0
+    });
+  }
+  const wanted = paths.length ? new Set(paths) : null;
+  for (const row of analyticsPages?.rows || []) {
+    const [date, landing] = (row.dimensionValues || []).map((value) => String(value?.value || ""));
+    const path = landing.split("?")[0].replace(/\/+$/, "") || "/";
+    if (!wanted?.has(path)) continue;
+    const page = `https://${hostKey(host)}${path}`;
+    const key = `${gaDay(date)} ${page}`;
+    const entry = rows.get(key) || { day: gaDay(date), page, clicks: 0, impressions: 0, keyEvents: 0 };
+    entry.keyEvents += Number(row.metricValues?.[0]?.value || 0);
+    rows.set(key, entry);
+  }
+  return {
+    connected: Boolean(gsc || ga4),
+    searchConsole: Boolean(gsc),
+    analytics: (analyticsDays?.rows || []).map((row) => ({
+      day: gaDay(String(row.dimensionValues?.[0]?.value || "")),
+      keyEvents: Number(row.metricValues?.[0]?.value || 0),
+      revenue: Number(row.metricValues?.[1]?.value || 0)
+    })),
+    hasAnalytics: Boolean(ga4),
+    daily: [...rows.values()],
+    history: history || []
+  };
+}
