@@ -1,0 +1,185 @@
+import { brandVoice } from "../ai-page-fixes.js";
+
+const SOCIAL =
+  /^(?:www\.)?(facebook\.com|instagram\.com|linkedin\.com|x\.com|twitter\.com|youtube\.com|tiktok\.com|pinterest\.com|github\.com|threads\.net|bsky\.app|mastodon\.social|wikipedia\.org|wikidata\.org|crunchbase\.com|g2\.com|trustpilot\.com)$/i;
+
+const view = (page = {}) => ({ ...(page.static || {}), ...(page.rendered || {}) });
+
+export function buildSiteSchema(report = {}) {
+  const pages = report.pages || [];
+  const voice = brandVoice(report);
+  let origin;
+  try {
+    origin = new URL(report.url || pages[0]?.url || "").origin;
+  } catch {
+    return "";
+  }
+  const home = pages.find((page) => {
+    try {
+      return new URL(page.finalUrl || page.url).pathname === "/";
+    } catch {
+      return false;
+    }
+  });
+  const facts = view(home || pages[0]);
+  const sameAs = [
+    ...new Set(
+      (facts.externalLinks || [])
+        .map((link) => {
+          try {
+            const url = new URL(link.href);
+            return SOCIAL.test(url.hostname) && url.pathname.length > 1
+              ? `${url.origin}${url.pathname.replace(/\/+$/, "")}`
+              : "";
+          } catch {
+            return "";
+          }
+        })
+        .filter(Boolean)
+    )
+  ].slice(0, 10);
+  const logo = facts.appleTouchIcon || facts.openGraph?.image || facts.favicon || "";
+  const organization = {
+    "@type": "Organization",
+    "@id": `${origin}/#organization`,
+    name: voice.brand || voice.host,
+    url: `${origin}/`,
+    ...(logo ? { logo } : {}),
+    ...(sameAs.length ? { sameAs } : {})
+  };
+  const website = {
+    "@type": "WebSite",
+    "@id": `${origin}/#website`,
+    name: voice.brand || voice.host,
+    url: `${origin}/`,
+    publisher: { "@id": `${origin}/#organization` },
+    ...(voice.lang ? { inLanguage: voice.lang } : {})
+  };
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": [organization, website] });
+}
+
+const tokens = (path = "") =>
+  decodeURIComponent(String(path))
+    .toLowerCase()
+    .replace(/\.[a-z0-9]{2,5}$/, "")
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 1 && !/^\d+$/.test(token));
+
+export function suggestRedirect(path, urls = []) {
+  const want = new Set(tokens(path));
+  if (!want.size) return "";
+  let best = "";
+  let score = 0;
+  for (const url of urls) {
+    let candidate;
+    try {
+      candidate = new URL(url);
+    } catch {
+      continue;
+    }
+    if (candidate.pathname.replace(/\/+$/, "") === String(path).replace(/\/+$/, "")) continue;
+    const have = tokens(candidate.pathname);
+    const shared = have.filter((token) => want.has(token)).length;
+    const value = shared / (want.size + have.length - shared || 1);
+    if (value > score) {
+      score = value;
+      best = candidate.href;
+    }
+  }
+  return score >= 0.34 ? best : "";
+}
+
+/** @type {Array<[string, RegExp]>} */
+const GENERATORS = [
+  ["squarespace", /squarespace/i],
+  ["wix", /wix\.com/i],
+  ["ghost", /^ghost\b/i],
+  ["hubspot", /hubspot/i],
+  ["webflow", /webflow/i],
+  ["framer", /framer/i],
+  ["duda", /duda/i],
+  ["wordpress", /wordpress/i],
+  ["shopify", /shopify/i]
+];
+/** @type {Array<[string, RegExp]>} */
+const ASSETS = [
+  ["squarespace", /static1\.squarespace\.com|squarespace-cdn\.com/i],
+  ["wix", /static\.wixstatic\.com|parastorage\.com/i],
+  ["hubspot", /js\.hs-scripts\.com|hubspotusercontent/i],
+  ["webflow", /website-files\.com|webflow\.com/i],
+  ["shopify", /cdn\.shopify\.com/i],
+  ["wordpress", /\/wp-content\//i],
+  ["ghost", /\/ghost\/|ghost\.io/i],
+  ["framer", /framerusercontent\.com/i]
+];
+
+export function detectSitePlatform(report = {}) {
+  const facts = view((report.pages || [])[0]);
+  const generator = String(facts.generator || "");
+  const byGenerator = GENERATORS.find(([, pattern]) => pattern.test(generator));
+  if (byGenerator) return byGenerator[0];
+  const assets = [
+    ...(facts.scripts || []).map((item) => item.src),
+    ...(facts.stylesheets || []).map((item) => item.href),
+    ...(facts.images || []).map((item) => item.src)
+  ].join(" ");
+  return ASSETS.find(([, pattern]) => pattern.test(assets))?.[0] || "";
+}
+
+const STEPS = {
+  squarespace: {
+    page: (path) => [
+      `In Squarespace, open Pages and hover over the page at ${path}.`,
+      "Click the gear icon, then open the SEO tab."
+    ],
+    title: (value) => `Set "SEO title" to: ${value}`,
+    description: (value) => `Set "SEO description" to: ${value}`,
+    jsonLd: () =>
+      "Open the Advanced tab of the same page settings and paste the structured data below into Page Header Code Injection (needs a Business plan or higher).",
+    alt: (value, src) => `Click the image ${src} on the page, open its edit panel and set the alt text to: ${value}`,
+    save: "Click Save. Squarespace publishes the change straight away."
+  },
+  wix: {
+    page: (path) => [
+      `In the Wix editor, open Pages & Menu and find the page at ${path}.`,
+      "Click the three dots next to it, then SEO basics."
+    ],
+    title: (value) => `Set "Title tag" to: ${value}`,
+    description: (value) => `Set "Meta description" to: ${value}`,
+    jsonLd: () => 'Open "Advanced SEO", then "Structured data markup", and paste the structured data below.',
+    alt: (value, src) => `Click the image ${src}, open Settings and set "What's in the image?" to: ${value}`,
+    save: "Click Publish in the top bar."
+  }
+};
+
+export function guidedSteps(platform, ops = []) {
+  const recipe = STEPS[platform];
+  if (!recipe) return [];
+  const byPage = new Map();
+  for (const op of ops) {
+    if (op.value === null) continue;
+    const list = byPage.get(op.pageUrl) || [];
+    list.push(op);
+    byPage.set(op.pageUrl, list);
+  }
+  return [...byPage].map(([pageUrl, pageOps]) => {
+    let path;
+    try {
+      path = new URL(pageUrl).pathname;
+    } catch {
+      path = pageUrl;
+    }
+    const steps = [...recipe.page(path)];
+    let code = "";
+    for (const op of pageOps) {
+      if (op.key === "title") steps.push(recipe.title(op.value));
+      else if (op.key === "description") steps.push(recipe.description(op.value));
+      else if (op.key === "jsonLd") {
+        steps.push(recipe.jsonLd());
+        code = `<script type="application/ld+json">${String(op.value).replace(/</g, "\\u003c")}</script>`;
+      } else if (op.key.startsWith("alt:")) steps.push(recipe.alt(op.value, op.key.slice(4)));
+    }
+    steps.push(recipe.save);
+    return { pageUrl, path, steps, code };
+  });
+}
