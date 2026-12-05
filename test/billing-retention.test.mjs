@@ -382,3 +382,108 @@ test("regional plan products keep their interval and switch to the yearly produc
   assert.equal(matchingProductId(env, "proof_monitoring", "year", "pdt_pro"), "pdt_pro_year");
   assert.equal(matchingProductId({}, "proof_monitoring", "year", "pdt_pro"), "");
 });
+
+test("an Agency subscription switched to Pro in Dodo ends Agency access and starts Pro on the same subscription", async () => {
+  const { createHmac, randomBytes: bytes } = await import("node:crypto");
+  const secret = `whsec_${bytes(24).toString("base64")}`;
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    ...DODO,
+    DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency",
+    DODO_SEOFIXKIT_WEBHOOK_SECRET: secret
+  };
+  const webhook = (id, type, productId) => {
+    const body = JSON.stringify({
+      type,
+      data: {
+        subscription_id: "sub_a1",
+        status: "active",
+        customer: { email: "agency@acme.dev" },
+        product_cart: [{ product_id: productId, quantity: 1 }],
+        current_period_end: iso(-30),
+        metadata: {
+          product_key: "seofixkit_agency_workspace",
+          offer_key: "agency_workspace",
+          owner_email: "agency@acme.dev"
+        }
+      }
+    });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+    const signature = `v1,${createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64")}`;
+    return app.fetch(
+      new Request(`${ORIGIN}/api/webhooks/dodo`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "webhook-id": id,
+          "webhook-timestamp": timestamp,
+          "webhook-signature": signature
+        },
+        body
+      }),
+      env,
+      ctx
+    );
+  };
+  assert.equal((await webhook("wh_a1", "subscription.active", "pdt_agency")).status, 200);
+  assert.equal((await webhook("wh_a2", "subscription.plan_changed", "pdt_pro")).status, 200);
+  const rows = db.rows(
+    "SELECT offer_key, status, revoked_at IS NOT NULL AS revoked FROM offer_entitlements ORDER BY created_at, offer_key"
+  );
+  assert.deepEqual(rows, [
+    { offer_key: "agency_workspace", status: "plan_changed", revoked: 1 },
+    { offer_key: "proof_monitoring", status: "active", revoked: 0 }
+  ]);
+  assert.equal((await webhook("wh_a3", "subscription.renewed", "pdt_pro")).status, 200);
+  assert.equal(
+    db.rows("SELECT COUNT(*) AS n FROM offer_entitlements WHERE revoked_at IS NULL")[0].n,
+    1,
+    "one live plan per subscription"
+  );
+});
+
+test("an Agency customer who says it costs too much is offered Pro, switched at the next renewal", async () => {
+  const db = createTestD1();
+  db.insert("offer_entitlements", {
+    id: "ag1",
+    owner_email: "agency@acme.dev",
+    offer_key: "agency_workspace",
+    status: "active",
+    source: "dodo_subscription",
+    provider: "dodo",
+    product_id: "pdt_agency",
+    subscription_id: "sub_ag1",
+    current_period_end: iso(-12),
+    created_at: iso(40),
+    updated_at: iso(40)
+  });
+  const session = signIn(db, "agency@acme.dev");
+  const env = { ...DODO, DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency" };
+  const dodo = stubFetch(({ method }) =>
+    method === "GET"
+      ? {
+          status: "active",
+          next_billing_date: iso(-12),
+          scheduled_change: { product_id: "pdt_pro", effective_at: iso(-12) }
+        }
+      : {}
+  );
+  try {
+    const state = await (await call(db, "/api/billing/lifecycle?live=1", session, env)).json();
+    assert.deepEqual(state.saveOffers.price, { kind: "downgrade" });
+    const saved = await call(db, "/api/billing/save", session, env, {
+      method: "POST",
+      body: JSON.stringify({ offer: "downgrade", reason: "price" })
+    });
+    assert.equal(saved.status, 200);
+    const change = dodo.calls.find((c) => c.url.endsWith("/change-plan"));
+    assert.equal(change.body.product_id, "pdt_pro");
+    assert.equal(change.body.effective_at, "next_billing_date");
+    const after = await (await call(db, "/api/billing/lifecycle?live=1", session, env)).json();
+    assert.equal(after.plan.scheduledChange.name, "Pro");
+  } finally {
+    dodo.restore();
+  }
+});

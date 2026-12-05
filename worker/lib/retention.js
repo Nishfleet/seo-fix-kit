@@ -88,13 +88,16 @@ export function lifecycleStateFromEvents(events = []) {
 
 export function pickSaveOffer({
   reason = "",
+  offerKey = "",
   interval = "month",
   yearlyAvailable = false,
+  downgradeAvailable = false,
   pauseOn = false,
   discountPercent = 0
 } = {}) {
   const pause = pauseOn ? { kind: /** @type {const} */ ("pause") } : null;
   if (reason === "price") {
+    if (offerKey === OFFER_KEYS.AGENCY_WORKSPACE && downgradeAvailable) return { kind: "downgrade" };
     if (interval !== "year" && yearlyAvailable) return { kind: "yearly" };
     if (discountPercent > 0) return { kind: "discount", percent: discountPercent };
     return pause;
@@ -143,20 +146,24 @@ export function allPlanProductIds(env = {}) {
   return PLAN_KEYS.flatMap((key) => Object.values(planProductIds(env, key)).flat());
 }
 
+export function planForProduct(env, productId) {
+  return PLAN_KEYS.find((key) => Object.values(planProductIds(env, key)).flat().includes(productId)) || "";
+}
+
 export function intervalForProduct(env, offerKey, productId) {
   return productId && planProductIds(env, offerKey).year.includes(productId) ? "year" : "month";
 }
 
-function productTier(env, names, productId) {
+function productTier(env, productId) {
+  const names = Object.values(PLAN_ENV).flatMap((plan) => [plan.month, plan.year]);
   return Object.keys(PRICE_TIERS).find(
-    (tier) =>
-      productId && [names.month, names.year].some((name) => envText(env, regionalEnvName(name, tier)) === productId)
+    (tier) => productId && names.some((name) => envText(env, regionalEnvName(name, tier)) === productId)
   );
 }
 
 export function matchingProductId(env, offerKey, interval, currentProductId = "") {
   const names = PLAN_ENV[offerKey] || PLAN_ENV[OFFER_KEYS.MONITORING];
-  const tier = productTier(env, names, currentProductId);
+  const tier = productTier(env, currentProductId);
   const base = envText(env, names[interval]);
   if (!base) return "";
   return (tier && envText(env, regionalEnvName(names[interval], tier))) || base;
@@ -232,6 +239,12 @@ export async function fetchDodoSubscription(env, subscriptionId, options = {}) {
     currency: String(payload.currency || ""),
     taxInclusive: Boolean(payload.tax_inclusive),
     productId: String(payload.product_id || ""),
+    scheduledChange: payload.scheduled_change?.product_id
+      ? {
+          productId: String(payload.scheduled_change.product_id),
+          effectiveAt: String(payload.scheduled_change.effective_at || "")
+        }
+      : null,
     interval: String(payload.payment_frequency_interval || "").toLowerCase()
   };
 }
