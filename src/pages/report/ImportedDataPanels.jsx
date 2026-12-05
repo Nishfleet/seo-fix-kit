@@ -573,7 +573,10 @@ export function SearchPerformancePanel({ performance, site = "" }) {
           Last {performance.windowDays} days
           {performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}, from{" "}
           {[performance.sources?.searchConsole, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a
-          fix on a page that converts comes before a fix on a page nobody visits.
+          fix on a page that converts comes before a fix on a page nobody visits.{" "}
+          <a href="/docs/search-console-numbers" target="_blank" rel="noopener">
+            Why these can differ from Search Console or GA4
+          </a>
         </p>
       </div>
       <div className="keyword-rank-metrics" aria-label="Search performance summary">
