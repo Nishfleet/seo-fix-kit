@@ -1,0 +1,247 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiErrorMessage, apiRequest } from "../../api.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import "./plan-lifecycle.css";
+
+const formatDate = (value) =>
+  value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value)) : "";
+
+const LIFECYCLE_KEY = ["billing-lifecycle"];
+
+async function post(path, body = {}) {
+  const { response, payload } = await apiRequest(path, {
+    method: "POST",
+    credentials: "include",
+    headers: { accept: "application/json" },
+    body
+  });
+  if (!response.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again.", ["error"]));
+  return payload;
+}
+
+async function fetchLifecycle() {
+  const { response, payload } = await apiRequest("/api/billing/lifecycle?live=1", { credentials: "include" });
+  if (!response.ok) throw new Error(apiErrorMessage(payload, "Plan details didn’t load.", ["error"]));
+  return payload;
+}
+
+const monthsLabel = (months) => `${months} month${months === 1 ? "" : "s"}`;
+
+function SaveOffer({ offer, plan, pauseMonths, reason, onSaved }) {
+  const [months, setMonths] = useState(1);
+  const save = useMutation({
+    mutationFn: () => post("/api/billing/save", { offer: offer.kind, reason, months }),
+    onSuccess: onSaved
+  });
+  const copy = {
+    pause: {
+      title: "Pause instead",
+      text: `Take a break from ${plan.name}. You won’t be charged, reports you made stay readable, and it resumes on its own.`,
+      action: `Pause for ${monthsLabel(months)}`
+    },
+    yearly: {
+      title: "Pay yearly instead",
+      text: "Pay once a year for less than twelve monthly payments. The switch happens at your next renewal, and you see the yearly price under Manage billing.",
+      action: "Switch to yearly"
+    },
+    discount: {
+      title: `Stay for ${offer.percent}% off`,
+      text: `Your next payment is ${offer.percent}% off. Nothing else changes.`,
+      action: `Take ${offer.percent}% off`
+    }
+  }[offer.kind];
+  return (
+    <div className="plan-offer" aria-live="polite">
+      <p>
+        <strong>{copy.title}.</strong> {copy.text}
+      </p>
+      {offer.kind === "pause" && (
+        <div className="plan-offer-months" role="group" aria-label="Pause length">
+          {pauseMonths.map((value) => (
+            <button
+              aria-pressed={months === value}
+              className="app-button-secondary"
+              key={value}
+              onClick={() => setMonths(value)}
+              type="button"
+            >
+              {monthsLabel(value)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div>
+        <button className="app-button" disabled={save.isPending} onClick={() => save.mutate()} type="button">
+          {save.isPending ? "Saving…" : copy.action}
+        </button>
+      </div>
+      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+    </div>
+  );
+}
+
+function CancelPanel({ data, onClose, onDone }) {
+  const { plan, reasons = [], saveOffers = {}, pauseMonths = [], graceDays } = data;
+  const [reason, setReason] = useState("");
+  const [comment, setComment] = useState("");
+  const offer = reason ? saveOffers[reason] || null : null;
+  const cancel = useMutation({
+    mutationFn: () => post("/api/billing/cancel", { reason: reason || null, comment, offerShown: offer?.kind || "" }),
+    onSuccess: (result) =>
+      onDone(
+        plan.status === "paused"
+          ? `Cancelled. ${plan.name} has ended and won’t restart. We’ve emailed you a confirmation.`
+          : `Cancelled. ${plan.name} stays on${result.endsAt ? ` until ${formatDate(result.endsAt)}` : " until the end of the period you paid for"} and won’t renew. We’ve emailed you a confirmation.`
+      )
+  });
+  const until = plan.renewsAt ? ` until ${formatDate(plan.renewsAt)}` : " until the end of the period you paid for";
+  return (
+    <form
+      aria-labelledby="plan-cancel-title"
+      className="plan-cancel"
+      onSubmit={(event) => {
+        event.preventDefault();
+        cancel.mutate();
+      }}
+    >
+      <h3 id="plan-cancel-title">Cancel {plan.name}?</h3>
+      <p>
+        {plan.status === "paused"
+          ? `Your paused plan ends now and won’t restart.`
+          : `You keep everything${until}, and you won’t be charged again.`}{" "}
+        After that, reports you made on the plan stay readable for {graceDays} days.
+      </p>
+      <fieldset>
+        <legend>What’s the main reason? (optional)</legend>
+        {reasons.map((item) => (
+          <label className="plan-cancel-reason" key={item.value}>
+            <input
+              checked={reason === item.value}
+              name="cancel-reason"
+              onChange={() => setReason(item.value)}
+              type="radio"
+              value={item.value}
+            />
+            {item.label}
+          </label>
+        ))}
+      </fieldset>
+      {offer && (
+        <SaveOffer
+          key={`${reason}-${offer.kind}`}
+          offer={offer}
+          onSaved={(result) =>
+            onDone(
+              result.offer === "pause"
+                ? `Paused until ${formatDate(result.resumeAt)}. You won’t be charged until then.`
+                : result.offer === "yearly"
+                  ? "Done. You move to yearly billing at your next renewal."
+                  : "Done. Your next payment is discounted."
+            )
+          }
+          pauseMonths={pauseMonths}
+          plan={plan}
+          reason={reason}
+        />
+      )}
+      <label htmlFor="plan-cancel-comment">Anything we should know? (optional)</label>
+      <textarea
+        id="plan-cancel-comment"
+        maxLength={1000}
+        onChange={(event) => setComment(event.target.value)}
+        rows={3}
+        value={comment}
+      />
+      <div className="plan-cancel-actions">
+        <button className="danger-button" disabled={cancel.isPending} type="submit">
+          {cancel.isPending ? "Cancelling…" : `Cancel ${plan.name}`}
+        </button>
+        <button className="app-button-secondary" onClick={onClose} type="button">
+          Keep my plan
+        </button>
+      </div>
+      {cancel.isError && <StatusMessage tone="error">{cancel.error.message}</StatusMessage>}
+    </form>
+  );
+}
+
+export function PlanLifecycle() {
+  const queryClient = useQueryClient();
+  const lifecycle = useQuery({ queryKey: LIFECYCLE_KEY, queryFn: fetchLifecycle });
+  const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: LIFECYCLE_KEY });
+    queryClient.invalidateQueries({ queryKey: ["billing-summary"] });
+  };
+  const done = (message) => {
+    setOpen(false);
+    setNotice(message);
+    refresh();
+  };
+  const keep = useMutation({
+    mutationFn: () => post("/api/billing/keep"),
+    onSuccess: () => done("Your plan will renew as usual.")
+  });
+  const resume = useMutation({
+    mutationFn: () => post("/api/billing/resume"),
+    onSuccess: () => done("Resumed. Your plan is back on.")
+  });
+  const data = lifecycle.data;
+  const plan = data?.plan;
+  if (!plan) return null;
+  const cadence = plan.interval === "year" ? "yearly" : "monthly";
+  const renewText = plan.renewsAt
+    ? `Renews ${cadence} on ${formatDate(plan.renewsAt)}${plan.amount ? ` for ${plan.amount}` : ""}.`
+    : `Renews ${cadence}.`;
+  const failed = keep.error || resume.error;
+  return (
+    <div className="plan-lifecycle">
+      {plan.status === "paused" && (
+        <p className="plan-lifecycle-line">
+          <span>
+            {plan.name} is paused{data.paused?.resumeAt ? ` until ${formatDate(data.paused.resumeAt)}` : ""}. You’re not
+            being charged, and reports you made on the plan stay readable.
+          </span>
+          {plan.resumable && (
+            <button className="app-button" disabled={resume.isPending} onClick={() => resume.mutate()} type="button">
+              {resume.isPending ? "Resuming…" : "Resume now"}
+            </button>
+          )}
+        </p>
+      )}
+      {plan.status === "active" && plan.cancelAtPeriodEnd && (
+        <p className="plan-lifecycle-line">
+          <span>
+            Cancelled. {plan.name} stays on{plan.renewsAt ? ` until ${formatDate(plan.renewsAt)}` : ""} and won’t renew.
+          </span>
+          <button className="app-button" disabled={keep.isPending} onClick={() => keep.mutate()} type="button">
+            {keep.isPending ? "Saving…" : "Keep my plan"}
+          </button>
+        </p>
+      )}
+      {plan.status === "active" && !plan.cancelAtPeriodEnd && !open && (
+        <p className="plan-lifecycle-line">
+          <span>{renewText}</span>
+          {plan.cancellable && (
+            <button className="text-button" onClick={() => setOpen(true)} type="button">
+              Cancel plan
+            </button>
+          )}
+        </p>
+      )}
+      {plan.status === "paused" && plan.cancellable && !open && (
+        <p className="plan-lifecycle-line">
+          <span />
+          <button className="text-button" onClick={() => setOpen(true)} type="button">
+            Cancel plan
+          </button>
+        </p>
+      )}
+      {open && <CancelPanel data={data} onClose={() => setOpen(false)} onDone={done} />}
+      <StatusMessage tone="success">{notice}</StatusMessage>
+      {failed && <StatusMessage tone="error">{failed.message}</StatusMessage>}
+    </div>
+  );
+}
