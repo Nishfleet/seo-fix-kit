@@ -1299,6 +1299,7 @@
   "robots.txt blocks Google Ads from your landing pages.",
   "Robots.txt generator",
   "Role",
+  "Router hooks need a BrowserRouter or StaticRouter above them",
   "Rows",
   "Run an audit",
   "Run an audit with your API key. The response includes an audit ID you can check for status.",
