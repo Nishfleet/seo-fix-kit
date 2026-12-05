@@ -1,9 +1,4 @@
-// Agent readiness: can AI agents (not only crawlers) read, find and use the site?
-// Mirrors the 2026 checks in Cloudflare's Agent Readiness scanner, Lighthouse's
-// Agentic Browsing category and Ahrefs' AI Discoverability issues, using only
-// public GET requests the audit already makes or a few small ones it adds.
 
-// Well-known files an agent looks for. `alt` is tried only when `path` is missing.
 export const AGENT_DISCOVERY_FILES = [
   { key: "apiCatalog", path: "/.well-known/api-catalog", label: "API catalog (RFC 9727)", tier: "saas" },
   {
@@ -33,10 +28,9 @@ export const AGENT_DISCOVERY_FILES = [
 ];
 
 export const MARKDOWN_ACCEPT = "text/markdown, text/html;q=0.5";
-// Pages whose raw HTML costs more tokens than this are cut off or skipped by
-// many AI fetchers (ChatGPT and Claude fetch tools truncate long pages).
+
 export const HEAVY_PAGE_TOKENS = 100_000;
-// Markdown only matters once a page carries real weight: below this, agents read the HTML whole anyway.
+
 export const MARKDOWN_WORTH_TOKENS = 5_000;
 const markdownMissing = (check) =>
   Boolean(check?.markdown?.checked && !check.markdown.served && (check.sampleTokens?.htmlTokens || 0) >= MARKDOWN_WORTH_TOKENS);
@@ -50,9 +44,6 @@ const DOCS = {
 
 export const estimateTokens = (text = "") => Math.ceil(String(text).length / 4);
 
-// HTML to Markdown for agents. Self-contained on purpose: the generated edge
-// Worker embeds this function's source, so it must not reference anything
-// outside its own body.
 export function htmlToMarkdown(html = "", baseUrl = "") {
   const decode = (text) =>
     text
@@ -119,7 +110,6 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
   return `${text}\n`;
 }
 
-// Facts read from one page's raw HTML: WebMCP tools and forms agents would want to call.
 export function agentToolFacts(html = "") {
   const forms = [...String(html).matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((match) => match[0]);
   const declared = forms.filter((form) => /\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0])).length;
@@ -168,8 +158,6 @@ const looksLikeJson = (result) => {
   }
 };
 
-// Summarise probe results into stored facts. `files` maps key to the fetch
-// result; `markdown` is the homepage fetched with an Accept: text/markdown header.
 export function summariseAgentProbes({ homeUrl = "", homeHeaders = {}, markdown = null, files = {} } = {}) {
   const found = AGENT_DISCOVERY_FILES.map((file) => {
     const result = files[file.key];
@@ -217,8 +205,6 @@ export function siteKind(pages = []) {
   return "content";
 }
 
-// Level 0-5 and the facts behind it. Presets follow Cloudflare: a content site
-// is fully agent-ready at level 4; stores and SaaS need an action layer too.
 export function agentReadinessCheck(report = {}, checks = {}) {
   const probes = report.crawlerAccess?.agents;
   const pages = (report.pages || []).filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300);
@@ -346,7 +332,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
     });
   }
   const discoverable = check.steps.find((step) => step.level === 3)?.passed;
-  // A plain content site with a findable sitemap needs nothing more; SaaS sites also want their API catalog found.
+  
   if (!check.linkHeader?.length && !check.present?.length && (!discoverable || check.kind === "saas")) {
     add({
       issueId: "agent-readiness-discovery",

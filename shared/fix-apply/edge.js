@@ -37,7 +37,6 @@ const PATH_OF = `function pathOf(url) {
   return FIXES[path + url.search] ? path + url.search : path;
 }`;
 
-// Link header values an agent can follow: sitemap and llms.txt from the audit.
 export function agentLinks({ sitemaps = [], llmsTxt = false, origin = "" } = {}) {
   const links = sitemaps.slice(0, 3).map((url) => `<${url}>; rel="sitemap"`);
   if (llmsTxt && origin) links.push(`<${origin}/llms.txt>; rel="describedby"; type="text/plain"`);
