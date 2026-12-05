@@ -58,6 +58,7 @@ import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audits.js";
 import { endShopifyPlansForShop, shopifySubscriptionUpdated } from "./billing.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 export const PROVIDER_LABELS = {
   wordpress: "WordPress",
@@ -259,7 +260,7 @@ export async function listFixConnections(request, env) {
   return jsonNoStore({
     ok: true,
     providers: providerAvailability(env),
-    connections: await listConnections(env, base.access.ownerEmail)
+    connections: filterVisible(base.access, await listConnections(env, base.access.ownerEmail), (row) => row.siteHost)
   });
 }
 

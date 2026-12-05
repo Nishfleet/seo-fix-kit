@@ -192,6 +192,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
 }
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
+const MyFixes = lazy(() => import("./MyFixes.jsx"));
 const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
 const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
 
@@ -402,6 +403,9 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         }
       />
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      <Suspense fallback={null}>
+        <MyFixes />
+      </Suspense>
       {Boolean(auditJobs.length) && (
         <section className="app-card" aria-labelledby="running-title">
           <div className="app-card-head">

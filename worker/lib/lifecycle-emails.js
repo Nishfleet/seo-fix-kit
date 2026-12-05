@@ -36,6 +36,8 @@ import {
 } from "./retention.js";
 import { dataAllowanceForOwner } from "./spend-budget.js";
 import { spendMonth } from "../../shared/spend-budget.js";
+import { teamDueMessage } from "./team-emails.js";
+import { canSeeHost, dueState, utcDay } from "../../shared/team-access.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -923,6 +925,34 @@ async function dueRoadmapShipped(env, now) {
   return results;
 }
 
+async function dueTeamFixes(env, now) {
+  const today = utcDay(now);
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT c.owner_email, c.assignee_email, c.report_id, c.issue_title, c.due_on, r.target_host, r.url,
+      (SELECT group_concat(h.host, ' ') FROM team_member_hosts h WHERE h.owner_email = c.owner_email AND h.member_email
+      = c.assignee_email) AS allowed_hosts FROM issue_collaboration c JOIN team_members m ON m.owner_email =
+      c.owner_email AND m.member_email = c.assignee_email AND m.status = 'active' AND (m.revoked_at IS NULL OR
+      m.revoked_at = '') LEFT JOIN audit_reports r ON r.id = c.report_id WHERE c.due_on IS NOT NULL AND c.due_on <> ''
+      AND c.due_on <= ? AND c.status NOT IN ('fixed', 'ignored') ORDER BY c.assignee_email, c.due_on LIMIT 1000`
+  )
+    .bind(utcDay(now, 1))
+    .all();
+  const byMember = new Map();
+  for (const row of results) {
+    const allowed = String(row.allowed_hosts || "")
+      .split(" ")
+      .filter(Boolean);
+    const host = String(row.target_host || "").replace(/^www\./, "");
+    if (!canSeeHost(allowed, row.target_host || row.url)) continue;
+    const state = dueState(row.due_on, today);
+    const bucket = state === "overdue" ? "overdue" : state === "today" ? "today" : "tomorrow";
+    const entry = byMember.get(row.assignee_email) || { overdue: [], today: [], tomorrow: [] };
+    entry[bucket].push({ title: row.issue_title || "Assigned fix", host, dueOn: row.due_on, reportId: row.report_id });
+    byMember.set(row.assignee_email, entry);
+  }
+  return [...byMember].map(([memberEmail, groups]) => ({ memberEmail, ...groups })).slice(0, 200);
+}
+
 async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
   const sent = [];
   if (!env.EMAIL || !emailSender(env)) return sent;
@@ -1074,6 +1104,13 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
           })
       })),
     async () =>
+      (await dueTeamFixes(env, now)).map((row) => ({
+        ownerEmail: row.memberEmail,
+        kind: `team-due:${utcDay(now)}`,
+        marketing: false,
+        build: () => teamDueMessage({ ...row, appOrigin })
+      })),
+    async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "launch-announcement",
@@ -1113,6 +1150,7 @@ export {
   buildSupportCsat,
   buildWeeklyTasks,
   buildWelcome,
+  dueTeamFixes,
   isoWeekKey,
   sendLifecycleEmails,
   weeklyTasks

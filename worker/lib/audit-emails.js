@@ -137,7 +137,24 @@ function uniqueTitles(issues = []) {
   return titles;
 }
 
-function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked }) {
+async function overdueFixCount(env, ownerEmail, host, now = new Date()) {
+  const bare = String(host || "").replace(/^www\./, "");
+  if (!ownerEmail || !bare) return 0;
+  try {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS count FROM issue_collaboration c JOIN audit_reports r ON r.id = c.report_id WHERE
+        c.owner_email = ? AND r.target_host IN (?, ?) AND c.assignee_email IS NOT NULL AND c.assignee_email <> '' AND
+        c.due_on IS NOT NULL AND c.due_on <> '' AND c.due_on < ? AND c.status NOT IN ('fixed', 'ignored')`
+    )
+      .bind(ownerEmail, bare, `www.${bare}`, now.toISOString().slice(0, 10))
+      .first();
+    return Number(row?.count || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked, overdueCount = 0 }) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const delta = report.reportDelta?.status === "ready" ? report.reportDelta : null;
@@ -255,6 +272,10 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     ? `Weekly checks are now on. We’ll check ${host} again on ${nextCheck} and email you what you fixed and what’s new.`
     : "";
 
+  const overdueNote = overdueCount
+    ? `${overdueCount === 1 ? "1 assigned fix is" : `${overdueCount} assigned fixes are`} overdue on ${host}.`
+    : "";
+
   const why = scheduled
     ? `You get this because weekly checks are on for ${host}.`
     : "You get this when an audit you started finishes.";
@@ -265,6 +286,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr><td class="sfk-stats" bgcolor="${TINT}" style="background:${TINT};border-radius:12px;padding:16px 4px">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${statCells}</tr></table>`,
     "</td></tr></table>",
+    overdueNote ? emailCallout(escapeHtml(overdueNote)) : "",
     listBlock("Critical changes since last check", criticalLines, "bad", "!"),
     listBlock("Fixed since last check", fixedTitles, "accent", "✓"),
     listBlock("New since last check", newTitles, "bad", "!"),
@@ -283,6 +305,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     delta
       ? `Fixed: ${fixedCount} · New: ${newCount} · Still open: ${Number(summary.persistentIssuesCount || 0)}`
       : `Problems: ${openCount} · Pages checked: ${pagesScanned}`,
+    ...(overdueNote ? ["", overdueNote] : []),
     ...(criticalLines.length
       ? ["", "Critical changes since last check:", ...criticalLines.map((line) => `- ${line}`)]
       : []),
@@ -315,7 +338,8 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
     if (!preferences.auditEmails) return { sent: false, reason: "unsubscribed" };
     const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
     const locked = !(await hasFullReportAccess(env, { ownerEmail: preferences.ownerEmail }, report.id || ""));
-    const message = buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked });
+    const overdueCount = job.schedule_id ? await overdueFixCount(env, job.owner_email, reportHost(report, job)) : 0;
+    const message = buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked, overdueCount });
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return { sent: true, tag: message.tag };
   } catch (error) {
@@ -324,4 +348,11 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
   }
 }
 
-export { buildAuditEmail, emailPreferencesFor, preferencesForToken, sendAuditCompletedEmail, setAuditEmails };
+export {
+  buildAuditEmail,
+  emailPreferencesFor,
+  overdueFixCount,
+  preferencesForToken,
+  sendAuditCompletedEmail,
+  setAuditEmails
+};
