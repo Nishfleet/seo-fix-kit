@@ -1,0 +1,80 @@
+import "./client-reports.css";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import StatusMessage from "../../StatusMessage.jsx";
+import { queryKeys } from "../../lib/queries.js";
+import { saveScheduleClients } from "../../lib/requests.js";
+
+export function ClientReportRecipients({ schedule }) {
+  const queryClient = useQueryClient();
+  const saved = schedule.clientEmails || [];
+  const [open, setOpen] = useState(false);
+  const [emails, setEmails] = useState(saved.join(", "));
+  const [clientName, setClientName] = useState(schedule.clientName || "");
+  const [status, setStatus] = useState("idle");
+  const [message, setMessage] = useState("");
+
+  async function save(event) {
+    event.preventDefault();
+    setStatus("loading");
+    setMessage("");
+    try {
+      const list = emails
+        .split(/[\s,;]+/)
+        .map((value) => value.trim())
+        .filter(Boolean);
+      await saveScheduleClients(schedule.id, list, clientName);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.account });
+      setStatus("success");
+      setMessage(list.length ? `Each new report goes to ${list.join(", ")}.` : "Client reports are off.");
+      setOpen(false);
+    } catch (error) {
+      setStatus("error");
+      setMessage(error.message || "The client addresses didn’t save. Try again.");
+    }
+  }
+
+  return (
+    <div className="client-recipients">
+      {!open && (
+        <p className="site-row-uptime">
+          {saved.length ? `Reports also go to ${saved.join(", ")}. ` : ""}
+          <button className="text-button accent-text" onClick={() => setOpen(true)} type="button">
+            {saved.length ? "Change client emails" : "Email each report to a client"}
+          </button>
+        </p>
+      )}
+      {open && (
+        <form className="client-recipients-form" onSubmit={save}>
+          <label htmlFor={`client-emails-${schedule.id}`}>Client emails (up to 5)</label>
+          <input
+            id={`client-emails-${schedule.id}`}
+            onChange={(event) => setEmails(event.target.value)}
+            placeholder="owner@client.com, marketing@client.com"
+            value={emails}
+          />
+          <label htmlFor={`client-name-${schedule.id}`}>Client name (optional)</label>
+          <input
+            id={`client-name-${schedule.id}`}
+            onChange={(event) => setClientName(event.target.value)}
+            placeholder="Acme Widgets"
+            value={clientName}
+          />
+          <p className="field-note">
+            After each check they get a branded email with a link to the report and the PDF. Replies come to you, and
+            they can unsubscribe themselves.
+          </p>
+          <div className="client-recipients-actions">
+            <button className="app-button" disabled={status === "loading"} type="submit">
+              {status === "loading" ? "Saving…" : "Save"}
+            </button>
+            <button className="app-button-secondary" onClick={() => setOpen(false)} type="button">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      <StatusMessage tone={status}>{message}</StatusMessage>
+    </div>
+  );
+}

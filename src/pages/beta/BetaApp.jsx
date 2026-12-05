@@ -37,6 +37,7 @@ import { AdminDashboard } from "../admin/AdminDashboard.jsx";
 import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerDashboard.jsx";
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
+import "../../app.css";
 const loadReportView = () => import("../report/ReportView.jsx");
 const ReportView = lazy(() => loadReportView().then((module) => ({ default: module.ReportView })));
 

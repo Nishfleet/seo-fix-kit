@@ -7,6 +7,7 @@ export const DEVELOPER_WEBHOOK_EVENTS = [
   "repair_action.applied",
   "repair_action.fixed",
   "repair_action.regressed",
+  "traffic.dropped",
   "site.expiring",
   "ai_visibility.citation_lost"
 ];
