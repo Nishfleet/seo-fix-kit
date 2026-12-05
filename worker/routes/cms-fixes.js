@@ -1,6 +1,7 @@
 import { clampPageLimit } from "../../shared/audit-engine.js";
 import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
+import { detectSitePlatform } from "../../shared/fix-apply/site-tools.js";
 import { comparableHost, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import {
   SHOPIFY_SCOPES,
@@ -51,7 +52,16 @@ import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audi
 import { endShopifyPlansForShop, shopifySubscriptionUpdated } from "./billing.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
 
-const PROVIDER_LABELS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
+export const PROVIDER_LABELS = {
+  wordpress: "WordPress",
+  shopify: "Shopify",
+  webflow: "Webflow",
+  ghost: "Ghost",
+  contentful: "Contentful",
+  sanity: "Sanity",
+  hubspot: "HubSpot",
+  wix: "Wix"
+};
 const LOCKED = {
   error: "Applying fixes in your CMS comes with the Fix Pack for this report.",
   code: "CMS_FIXES_LOCKED"
@@ -73,11 +83,11 @@ const ApplyBody = body({
 });
 const StartBody = body({ reportId: text(120), siteUrl: text(500), shop: text(200) });
 
-const appOrigin = (request) => new URL(request.url).origin;
+export const appOrigin = (request) => new URL(request.url).origin;
 
 const STATE_COOKIE = "sfk_cms_connect";
 
-function redirectTo(location) {
+export function redirectTo(location) {
   const headers = secureHeaders({
     location,
     "cache-control": "no-store",
@@ -87,7 +97,7 @@ function redirectTo(location) {
   return new Response(null, { status: 302, headers });
 }
 
-async function connectStart(env, payload, authorizeUrl, extra = {}) {
+export async function connectStart(env, payload, authorizeUrl, extra = {}) {
   const nonce = crypto.randomUUID();
   const state = await signState(env, { ...payload, n: nonce });
   const response = jsonNoStore({ ok: true, authorizeUrl: authorizeUrl(state), ...extra });
@@ -98,7 +108,7 @@ async function connectStart(env, payload, authorizeUrl, extra = {}) {
   return response;
 }
 
-const reportPath = (reportId, query) =>
+export const reportPath = (reportId, query) =>
   `/beta/reports/${encodeURIComponent(reportId || "")}?${new URLSearchParams(query)}`;
 
 async function session(request, env) {
@@ -133,7 +143,7 @@ const candidateOps = async (env, context) =>
     opsFromRepairItems(await repairItems(env, context))
   );
 
-async function connectionForReport(env, context, connectionId) {
+export async function connectionForReport(env, context, connectionId) {
   let connection;
   try {
     connection = await loadConnection(env, context.access.ownerEmail, connectionId);
@@ -350,6 +360,13 @@ async function revokeAccess(env, connection) {
       });
       return response.ok;
     }
+    if (connection.provider === "hubspot" && connection.credentials.refreshToken) {
+      const response = await vendorRequest(
+        `https://api.hubapi.com/oauth/v1/refresh-tokens/${encodeURIComponent(connection.credentials.refreshToken)}`,
+        { method: "DELETE" }
+      );
+      return response.ok;
+    }
   } catch (error) {
     console.error("CMS access revoke failed", {
       provider: connection.provider,
@@ -428,7 +445,7 @@ export async function startWordPressConnection(request, env) {
   );
 }
 
-async function callbackState(request, env, provider) {
+export async function callbackState(request, env, provider) {
   const url = new URL(request.url);
   const state = await verifyState(env, url.searchParams.get("state") || "");
   if (!state || state.p !== provider)
@@ -673,6 +690,7 @@ export async function getCmsFixes(request, env, params) {
     ok: true,
     unlocked,
     siteHost: context.siteHost,
+    platform: detectSitePlatform(context.report),
     providers: providerAvailability(env),
     connections,
     candidateCount: candidates.length,
