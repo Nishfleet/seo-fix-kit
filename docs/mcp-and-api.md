@@ -116,6 +116,9 @@ back in the report's `custom_extraction`. `start_audit` takes the same list.
 (`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
 link tools. See [link-engine.md](link-engine.md).
 
+To check every pull request's preview deploy for new SEO problems, use the GitHub Action in
+[github-action.md](github-action.md).
+
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of
 endpoints is returned by `GET /api/developer`.
