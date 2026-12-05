@@ -1,0 +1,66 @@
+function cellTone(rank) {
+  if (rank === null) return "is-unknown";
+  if (rank > 0 && rank <= 3) return "is-top";
+  if (rank > 0 && rank <= 10) return "is-mid";
+  return "is-low";
+}
+
+function GridMap({ row, size }) {
+  return (
+    <table className="rank-grid" aria-label={`Google Maps rank for "${row.keyword}" at ${row.cells.length} points`}>
+      <tbody>
+        {Array.from({ length: size }, (_, r) => (
+          <tr key={r}>
+            {row.cells
+              .filter((cell) => cell.row === r)
+              .sort((a, b) => a.col - b.col)
+              .map((cell) => (
+                <td
+                  key={cell.col}
+                  className={cellTone(cell.rank)}
+                  title={cell.top3.length ? `Top 3 here: ${cell.top3.join(", ")}` : undefined}
+                >
+                  {cell.rank === null ? "?" : cell.rank > 0 ? cell.rank : "20+"}
+                </td>
+              ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default function LocalRankGridPanel({ grid }) {
+  const span = (grid.size - 1) * grid.spacingKm;
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="rank-grid-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Google Maps rank grid · {grid.market}</p>
+        <h2 id="rank-grid-title">Where {grid.business.name} shows on Google Maps nearby</h2>
+        <p>
+          We searched Google Maps from {grid.size * grid.size} points in a {span} km by {span} km square around your
+          listing, {grid.spacingKm} km apart. The centre square is your business. Green is the top 3 (the local pack),
+          amber is 4 to 10, red is lower or not listed. Checked {new Date(grid.checkedAt).toLocaleDateString()}.
+        </p>
+      </div>
+      <div className="rank-grid-list">
+        {grid.keywords.map((row) => (
+          <article key={row.keyword} className="rank-grid-card">
+            <h3>{row.keyword}</h3>
+            <GridMap row={row} size={grid.size} />
+            <p>
+              Top 3 at {row.summary.top3} of {row.summary.points} points, listed at {row.summary.found}.
+              {row.summary.averageRank !== null && ` Average rank ${row.summary.averageRank}.`}
+            </p>
+            {row.rivals.length > 0 && (
+              <p className="quiet-note">
+                Who takes the top 3 instead:{" "}
+                {row.rivals.map((rival) => `${rival.name} (${rival.points} points)`).join(", ")}.
+              </p>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -41,6 +41,7 @@ const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
+const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -87,6 +88,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const keywordIdeas = report.keywordIdeas || report.keyword_ideas || null;
   const linkProfile = report.linkProfile || report.link_profile || null;
   const rankTracking = report.rankTracking || report.rank_tracking || null;
+  const localRankGrid = report.localRankGrid || report.local_rank_grid || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
@@ -142,6 +144,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
+    localRankGrid?.status === "ready" && (
+      <Suspense key="rank-grid" fallback={null}>
+        <LocalRankGridPanel grid={localRankGrid} />
+      </Suspense>
+    ),
     keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>

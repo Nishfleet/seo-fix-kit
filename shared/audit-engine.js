@@ -415,6 +415,7 @@ export function createAuditEngine({
     if (options.keywordIdeas?.status === "ready") report.keywordIdeas = options.keywordIdeas;
     if (options.linkProfile?.status === "ready") report.linkProfile = options.linkProfile;
     if (options.rankTracking?.status === "ready") report.rankTracking = options.rankTracking;
+    if (options.localRankGrid?.status === "ready") report.localRankGrid = options.localRankGrid;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
