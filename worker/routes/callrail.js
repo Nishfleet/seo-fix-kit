@@ -7,7 +7,7 @@ import {
   namedList
 } from "../../shared/callrail.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { callRailFetch, callRailGet, callRailSealContext, syncCallRail } from "../lib/callrail.js";
+import { callRailFetch, callRailGet, callRailRows, callRailSealContext, syncCallRail } from "../lib/callrail.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -159,20 +159,7 @@ export async function reportCallRail(request, env, params, _ctx, options = {}) {
     .replace(/^www\./, "");
   const now = options.now ?? Date.now();
   const since = new Date(now - 120 * DAY_MS).toISOString().slice(0, 10);
-  const stored = await env.WAITLIST_DB.prepare(
-    `SELECT day, landing_path, source, calls, first_time_calls, qualified_calls FROM callrail_daily_calls WHERE
-      owner_email = ? AND target_host = ? AND day >= ?`
-  )
-    .bind(ownerEmail, host, since)
-    .all();
-  const rows = (stored.results || []).map((entry) => ({
-    day: entry.day,
-    path: entry.landing_path,
-    source: entry.source,
-    calls: entry.calls,
-    firstTime: entry.first_time_calls,
-    qualified: entry.qualified_calls
-  }));
+  const rows = await callRailRows(env, ownerEmail, host, since);
   const report = parseJson(row.report_json, {}) || {};
   const delta = report.reportDelta || report.report_delta || {};
   const fixedPaths = (Array.isArray(delta.fixedIssues) ? delta.fixedIssues : [])

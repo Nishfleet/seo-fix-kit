@@ -8,7 +8,9 @@ import {
   splitTestGroups,
   splitTestResult
 } from "../../shared/proof-forecast.js";
+import { impactCalls } from "../../shared/callrail.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { callRailRows } from "../lib/callrail.js";
 import { proofSearchData } from "../lib/google.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -125,11 +127,13 @@ export async function getProof(request, env, params) {
     startDate: isoDay(Math.min(earliest, now - 31 * DAY_MS)),
     endDate: isoDay(now)
   }).catch(() => ({ connected: false, daily: [], analytics: [], history: [] }));
+  const calls = await callRailRows(env, ownerEmail, loaded.host, isoDay(earliest)).catch(() => []);
   return jsonNoStore({
     ok: true,
     connected: data.connected,
     hasAnalytics: Boolean(data.hasAnalytics),
-    impact: fixImpact(applied, data.daily, { now }),
+    hasCalls: calls.length > 0,
+    impact: impactCalls(fixImpact(applied, data.daily, { now }), applied, calls, loaded.host),
     splitTests: tests.map((test) => ({
       id: test.id,
       name: test.name,

@@ -6,6 +6,7 @@ import {
   callSource,
   callsProof,
   callsRequest,
+  impactCalls,
   cleanCallRailConfig,
   matchLandingPage,
   syncWindow
@@ -260,4 +261,25 @@ test("unpaid owners can't connect, and the daily sync is bounded and incremental
   assert.equal(later.length, 1);
   const resumed = new URL(big.sent.at(-1).url).searchParams.get("start_date");
   assert.equal(resumed, dayBefore);
+});
+
+test("proof reports add organic calls before and after each applied fix", () => {
+  const impact = [
+    { id: "a1", status: "measured", appliedAt: "2026-11-15T08:00:00Z", daysAfter: 10 },
+    { id: "a2", status: "waiting", appliedAt: "2026-12-04T08:00:00Z", daysAfter: 1 }
+  ];
+  const applications = [
+    { id: "a1", pages: ["https://shop.example.com/services/"] },
+    { id: "a2", pages: ["https://shop.example.com/services/"] }
+  ];
+  const rows = [
+    { day: "2026-11-08", path: "/services", source: "organic", calls: 2 },
+    { day: "2026-11-15", path: "/services", source: "organic", calls: 50 },
+    { day: "2026-11-20", path: "/services", source: "organic", calls: 6 },
+    { day: "2026-11-20", path: "/services", source: "other", calls: 9 },
+    { day: "2026-11-20", path: "/about", source: "organic", calls: 9 }
+  ];
+  const [measured, waiting] = impactCalls(impact, applications, rows, "shop.example.com");
+  assert.deepEqual(measured.calls, { before: 2, after: 6 });
+  assert.equal(waiting.calls, undefined);
 });
