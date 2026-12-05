@@ -194,6 +194,8 @@ export function buildWhiteLabelReportHtml({
 
         ${keywordRankAuditSection(keywordRankAudit)}
 
+        ${bingOrganicSection(report.bingOrganic || report.bing_organic)}
+
         ${platformSeoAuditSection(platformSeoAudit)}
 
         ${aiAnswerReadinessSection(aiAnswerReadiness)}
@@ -795,6 +797,50 @@ function keywordRankAuditSection(audit = {}) {
         `<p>${escapeHtml(item.proof || item.fix || "Fix this page, then import fresh Search Console data and rerun.")}</p>`,
         `<small>${escapeHtml(item.acceptance || "Fresh Search Console data shows the problem improved.")}</small>`
       ])}
+    </section>
+  `;
+}
+
+const percent = (value) => `${Math.round(Number(value || 0) * 1000) / 10}%`;
+const position = (value) => (Number(value) > 0 ? String(Math.round(Number(value) * 10) / 10) : "n/a");
+const count = (value) => Number(value || 0).toLocaleString("en-US");
+
+function bingOrganicSection(bing = {}) {
+  if (bing?.status !== "ready") return "";
+  const totals = bing.totals || {};
+  const queries = (bing.queries || []).slice(0, 5);
+  const issues = bing.issues;
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">Bing Webmaster Tools</p>
+        <h2>${escapeHtml(`${count(totals.clicks)} clicks from Bing in the last ${bing.windowDays || 28} days`)}</h2>
+      </div>
+      <p>${escapeHtml(bing.range ? `${bing.range.startDate} to ${bing.range.endDate}, from ${bing.siteUrl}.` : `From ${bing.siteUrl}.`)}</p>
+      <div class="mini-grid">
+        <div><strong>${escapeHtml(count(totals.clicks))}</strong><span>Clicks</span></div>
+        <div><strong>${escapeHtml(count(totals.impressions))}</strong><span>Impressions</span></div>
+        <div><strong>${escapeHtml(percent(totals.ctr))}</strong><span>CTR</span></div>
+        <div><strong>${escapeHtml(position(totals.position))}</strong><span>Average position</span></div>
+      </div>
+      ${
+        queries.length
+          ? `<table>
+        <thead><tr><th>Top Bing searches</th><th>Clicks</th><th>Impressions</th><th>Position</th></tr></thead>
+        <tbody>${queries
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.query)}</td><td>${escapeHtml(count(row.clicks))}</td><td>${escapeHtml(count(row.impressions))}</td><td>${escapeHtml(position(row.position))}</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+          : ""
+      }
+      ${
+        issues?.total
+          ? `<p>${escapeHtml(`Bing found crawl problems on ${count(issues.total)} ${issues.total === 1 ? "page" : "pages"}: ${issues.byType.map((item) => `${item.label} ${count(item.count)}`).join(", ")}.`)}</p>`
+          : ""
+      }
     </section>
   `;
 }
