@@ -49,6 +49,7 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
+import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import {
   AI_PROBE_AGENTS,
   contentSubdomains,
@@ -76,6 +77,14 @@ import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
+import {
+  ampProbeTargets,
+  docsProbeHosts,
+  experienceFindings,
+  pdfFacts,
+  pdfProbeTargets,
+  siteSignalFindings
+} from "./site-signal-rules.js";
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
@@ -464,6 +473,12 @@ export function createAuditEngine({
       now: clock.now()
     });
     if (localDepth) report.localDepth = localDepth;
+    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin });
+    for (const page of pages) delete page.static?.qualityFacts;
+    if (qualityAudit.status === "ready") {
+      report.qualityAudit = { ...qualityAudit };
+      delete report.qualityAudit.findings;
+    }
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
@@ -479,6 +494,8 @@ export function createAuditEngine({
       ...storeMarkupFindings({ pages, googleListings: options.googleListings, now: clock.now() }),
       ...hygieneFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
+      ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -494,6 +511,7 @@ export function createAuditEngine({
       ...webRiskFindings(options.webRisk),
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
+      ...(qualityAudit.findings || []),
       ...(localSeoPack?.findings || []),
       ...(localDepth?.findings || []),
       ...reviewGatingFindings(pages)
@@ -884,7 +902,9 @@ export function createAuditEngine({
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
-    const schemaArticle = articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []));
+    const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
+    const schemaArticle = articleMeta(pageSchemaNodes);
+    const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
@@ -928,7 +948,8 @@ export function createAuditEngine({
       canonicalCheck: null,
       resourceWaterfall,
       schemaProblems,
-      schemaArticle
+      schemaArticle,
+      qualitySchema
     };
   }
 
@@ -955,6 +976,15 @@ export function createAuditEngine({
     const homeOk = home && home.isHtml !== false && home.status === 200 && !home.rawUnavailable;
     const validators = homeOk ? conditionalRequestHeaders(home.headers) : null;
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
+    const ampTargets = ampProbeTargets(pages);
+    const pdfTargets = pdfProbeTargets(pages);
+    const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
+    const docsHosts = docsProbeHosts(pages);
+    const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
+    const appPaths = [
+      appSignals.some((signal) => signal.android) ? "/.well-known/assetlinks.json" : "",
+      appSignals.some((signal) => signal.ios) ? "/.well-known/apple-app-site-association" : ""
+    ].filter(Boolean);
     const [
       sitemapResults,
       variantResults,
@@ -966,7 +996,13 @@ export function createAuditEngine({
       parityResults,
       wikidata,
       clickIdResults,
-      conditionalResult
+      conditionalResult,
+      ampResults,
+      docsResults,
+      appLinkResults,
+      localeResult,
+      pdfResults,
+      greenResult
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -987,7 +1023,19 @@ export function createAuditEngine({
       ),
       allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname),
       Promise.all(clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url) => fetchText(url))),
-      validators?.request ? fetchText(conditionalUrl, { headers: validators.request }) : null
+      validators?.request ? fetchText(conditionalUrl, { headers: validators.request }) : null,
+      Promise.all(ampTargets.map((target) => fetchText(target.amp))),
+      Promise.all(
+        docsHosts.map((host) => Promise.all([fetchText(`https://${host}/`), fetchText(`https://${host}/sitemap.xml`)]))
+      ),
+      Promise.all(appPaths.map((path) => fetchText(`${origin}${path}`))),
+      homeOk ? fetchText(conditionalUrl, { headers: { "accept-language": "de-DE,de;q=0.9" } }) : null,
+      Promise.all(pdfTargets.map((url) => fetchText(url, { anyType: true }))),
+      checkGreenHost
+        ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
+            anyType: true
+          })
+        : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1041,6 +1089,61 @@ export function createAuditEngine({
         vary: { desktop: desktop.headers?.vary || "", mobile: mobile.headers?.vary || "" },
         bytes: { desktop: desktop.body.length, mobile: mobile.body.length }
       }));
+    const ownSite = hostname.replace(/^www\./, "");
+    const signalProbes = {
+      amp: ampTargets.map((target, position) => ({
+        ...target,
+        status: ampResults[position].status,
+        canonical: factsFor(ampResults[position], target.amp).canonical || ""
+      })),
+      docs: docsHosts.map((host, position) => {
+        const [docsHome, docsSitemap] = docsResults[position];
+        const links = factsFor(docsHome, `https://${host}/`).links || [];
+        return {
+          host,
+          status: docsHome.status,
+          linksBack: links.some((link) => {
+            try {
+              return new URL(link.href).hostname.replace(/^www\./, "") === ownSite;
+            } catch {
+              return false;
+            }
+          }),
+          sitemap: docsSitemap.status === 200 && /<(?:urlset|sitemapindex)\b/i.test(docsSitemap.body)
+        };
+      }),
+      appLinks: appPaths.map((path, position) => ({
+        path,
+        status: appLinkResults[position].status,
+        redirected: appLinkResults[position].url !== `${origin}${path}`,
+        body: appLinkResults[position].body.slice(0, 20_000)
+      })),
+      pdfs: pdfTargets.map((url, position) => {
+        const result = pdfResults[position];
+        return {
+          url,
+          status: result.status,
+          bytes: Number(result.headers?.["content-length"]) || result.htmlBytes || 0,
+          ...(result.status === 200 && /pdf/i.test(result.contentType) ? pdfFacts(result.body, result.htmlBytes) : {})
+        };
+      }),
+      greenHost: (() => {
+        try {
+          const data = greenResult?.status === 200 ? JSON.parse(greenResult.body) : null;
+          return data && typeof data.green === "boolean" ? { green: data.green, hostedBy: data.hosted_by || "" } : null;
+        } catch {
+          return null;
+        }
+      })(),
+      locale: localeResult
+        ? {
+            status: localeResult.status,
+            finalUrl: localeResult.url,
+            lang: factsFor(localeResult, conditionalUrl).lang || "",
+            title: factsFor(localeResult, conditionalUrl).title || ""
+          }
+        : null
+    };
     const conditionalProbe = validators
       ? {
           url: conditionalUrl,
@@ -1065,7 +1168,8 @@ export function createAuditEngine({
       wikidata,
       slashProbe,
       parity,
-      conditionalProbe
+      conditionalProbe,
+      signalProbes
     };
   }
 
@@ -1393,7 +1497,7 @@ export function createAuditEngine({
     }
   }
 
-  async function fetchText(url, { userAgent = "", headers = null } = {}) {
+  async function fetchText(url, { userAgent = "", headers = null, anyType = false } = {}) {
     const failed = (error, responseTimeMs = null) => ({
       ok: false,
       status: null,
@@ -1425,7 +1529,7 @@ export function createAuditEngine({
 
       const contentType = response.headers.get("content-type") || "";
       const read =
-        contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
+        anyType || contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
           ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
           : { text: "", bytes: 0 };
       const body = read.text;
@@ -1973,7 +2077,45 @@ async function extractRenderedFacts(browser, url, options = {}) {
             duplicateIds: [...referenced].filter((id) => (counts.get(id) || 0) > 1).slice(0, 5),
             autoplaySound: [...document.querySelectorAll("video[autoplay], audio[autoplay]")].filter(
               (node) => !node.muted && !node.hasAttribute("muted")
-            ).length
+            ).length,
+            overlays: (() => {
+              const width = window.innerWidth || 0;
+              const height = window.innerHeight || 0;
+              if (!width || !height) return [];
+              const seen = new Set();
+              const found = [];
+              for (const [x, y] of [
+                [0.5, 0.5],
+                [0.25, 0.3],
+                [0.75, 0.3],
+                [0.25, 0.75],
+                [0.75, 0.75],
+                [0.5, 0.92]
+              ]) {
+                let node = document.elementFromPoint(width * x, height * y);
+                while (node && node !== document.body && node !== document.documentElement) {
+                  const style = getComputedStyle(node);
+                  if (style.position === "fixed" || style.position === "sticky") {
+                    if (!seen.has(node)) {
+                      seen.add(node);
+                      const box = node.getBoundingClientRect();
+                      const area =
+                        Math.max(0, Math.min(box.right, width) - Math.max(box.left, 0)) *
+                        Math.max(0, Math.min(box.bottom, height) - Math.max(box.top, 0));
+                      if (style.visibility !== "hidden" && Number(style.opacity) > 0.1)
+                        found.push({
+                          cover: Math.round((100 * area) / (width * height)),
+                          text: (node.innerText || "").replace(/\s+/g, " ").trim().slice(0, 160),
+                          label: `${node.id || ""} ${String(node.className || "")}`.trim().slice(0, 80)
+                        });
+                    }
+                    break;
+                  }
+                  node = node.parentElement;
+                }
+              }
+              return found.filter((item) => item.cover >= 15).slice(0, 4);
+            })()
           };
         })(),
         ads: (() => {
@@ -2441,6 +2583,14 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
     hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
+    qualityFacts: {
+      sentences: qualityTextFacts(
+        decodeEntities(
+          stripTags(contentMarkup.replace(/<\/(p|li|h[1-6]|div|td|th|tr|dd|dt|blockquote)>|<br\s*\/?>/gi, "\n"))
+        )
+      ),
+      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0
+    },
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
@@ -4531,7 +4681,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/seo-checklist": "2026-12-04T19:47:40Z"
 };
 
-export const ROOT_UNDATED_PATHS = ["/status"];
+export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];
 
 export function rootSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(

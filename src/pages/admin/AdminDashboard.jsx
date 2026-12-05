@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { copyText } from "../../lib/browser.js";
 import { postAdminInvite } from "../../lib/requests.js";
 import { FixPackQueue } from "./FixPackQueue.jsx";
+
+const SupportOps = lazy(() => import("./SupportOps.jsx").then((module) => ({ default: module.SupportOps })));
 
 export function AdminDashboard({
   adminData,
@@ -85,6 +87,12 @@ export function AdminDashboard({
         statusCounts={metrics.fixRequestStatuses || {}}
         onUpdated={onLoad}
       />
+
+      {opsLoaded && (
+        <Suspense fallback={null}>
+          <SupportOps />
+        </Suspense>
+      )}
 
       <section className="admin-grid">
         <div className="admin-panel">
