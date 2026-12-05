@@ -1,0 +1,226 @@
+import { escapeHtml } from "../../shared/audit-engine.js";
+import { HELP_ARTICLES, HELP_CATEGORIES, helpArticle, helpArticleMarkdown } from "../../shared/help-articles.js";
+import { llmsText, publicProductPageHtml } from "./pages.js";
+
+const inline = (text, origin) =>
+  escapeHtml(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
+      const url = href.startsWith("/") ? `${origin}${href}` : href;
+      const external = /^https?:/.test(href) && !href.startsWith(origin);
+      return `<a href="${url}"${external ? ' rel="noopener"' : ""}>${label}</a>`;
+    });
+
+function blockHtml(block, origin) {
+  if (typeof block === "string") return `<p>${inline(block, origin)}</p>`;
+  if (block.heading) return `<h2>${escapeHtml(block.heading)}</h2>`;
+  if (block.steps)
+    return `<ol class="help-steps">${block.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>`;
+  if (block.list) return `<ul>${block.list.map((item) => `<li>${inline(item, origin)}</li>`).join("")}</ul>`;
+  if (block.code) return `<pre class="help-code"><code>${escapeHtml(block.code)}</code></pre>`;
+  if (block.note) return `<p class="help-note">${inline(block.note, origin)}</p>`;
+  return "";
+}
+
+const searchText = (article) =>
+  [article.title, article.summary, ...(article.keywords || [])].join(" ").toLowerCase().replace(/\s+/g, " ");
+
+const matches = (article, query) =>
+  query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => `${searchText(article)} ${helpArticleMarkdown(article, "").toLowerCase()}`.includes(word));
+
+const articleCard = (article, origin) => `
+          <li data-help-card data-search="${escapeHtml(searchText(article))}">
+            <a href="${origin}/docs/${article.slug}"><strong>${escapeHtml(article.title)}</strong></a>
+            <span>${escapeHtml(article.summary)}</span>
+          </li>`;
+
+const HELP_STYLE = `
+      .help-search { margin: 0 0 8px; max-width: 640px; }
+      .help-search label { display: block; font-weight: 600; margin: 0 0 8px; }
+      .help-search input { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--ink); font: inherit; min-height: 48px; padding: 0 16px; width: 100%; }
+      .help-search input:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent-surface); }
+      .help-count { color: var(--ink-muted); font-size: 14px; margin: 8px 0 0; min-height: 20px; }
+      .help-cards { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+      .help-cards li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: grid; gap: 4px; padding: 16px 18px; }
+      .help-cards li:hover { border-color: var(--line-accent); }
+      .help-cards span { color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
+      .help-cards [hidden], .band[hidden] { display: none; }
+      .help-category > p { margin-top: -8px; }
+      @media (max-width: 760px) { .help-cards { grid-template-columns: 1fr; } }`;
+
+const ARTICLE_STYLE = `
+      article.help-article { max-width: 760px; }
+      article.help-article h2 { margin-top: 32px; }
+      article.help-article p code, article.help-article li code { overflow-wrap: anywhere; }
+      .help-steps { display: grid; gap: 10px; margin: 0 0 16px; padding-left: 24px; }
+      .help-code { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 14px; line-height: 1.55; margin: 0 0 16px; overflow-x: auto; padding: 14px 16px; white-space: pre; }
+      .help-note { border-left: 3px solid var(--accent); padding-left: 14px; }
+      .help-video { aspect-ratio: 16 / 9; border: 0; border-radius: var(--radius-lg); margin: 0 0 24px; width: 100%; }
+      .help-meta { color: var(--ink-muted); font-size: 14px; }
+      .help-crumb { font-size: 14px; margin: 0 0 12px; }`;
+
+const SEARCH_SCRIPT = `
+    <script>
+      (() => {
+        const input = document.getElementById("help-q");
+        const count = document.getElementById("help-count");
+        const cards = [...document.querySelectorAll("[data-help-card]")];
+        const run = () => {
+          const words = input.value.toLowerCase().split(/\\s+/).filter(Boolean);
+          let shown = 0;
+          for (const card of cards) {
+            const hit = words.every((word) => card.dataset.search.includes(word));
+            card.hidden = !hit;
+            if (hit) shown += 1;
+          }
+          for (const band of document.querySelectorAll(".help-category")) {
+            band.hidden = !band.querySelector("[data-help-card]:not([hidden])");
+          }
+          count.textContent = words.length ? (shown ? shown + (shown === 1 ? " article" : " articles") : "No articles match. Try fewer words, or email support@seofixkit.com.") : "";
+        };
+        input.addEventListener("input", run);
+        if (input.value) run();
+      })();
+    </script>`;
+
+export function helpIndexHtml(origin, query = "") {
+  const q = String(query || "")
+    .trim()
+    .slice(0, 80);
+  const shown = q ? HELP_ARTICLES.filter((article) => matches(article, q)) : HELP_ARTICLES;
+  const categories = HELP_CATEGORIES.map((category) => {
+    const articles = shown.filter((article) => article.category === category.id);
+    return `
+      <section class="band help-category" id="${category.id}"${articles.length ? "" : " hidden"}>
+        <h2>${escapeHtml(category.title)}</h2>
+        <p>${escapeHtml(category.description)}</p>
+        <ul class="help-cards">${articles.map((article) => articleCard(article, origin)).join("")}
+        </ul>
+      </section>`;
+  }).join("");
+  return publicProductPageHtml({
+    origin,
+    path: "/docs",
+    title: "Help center and API docs",
+    description:
+      "Search the SEO Fix Kit help center: run an audit, verify a site, ship fixes by pull request or CMS, connect Google, Bing and GitHub, agency white label, billing, the API, webhooks and MCP.",
+    eyebrow: "Help center",
+    heading: "How can we help?",
+    lead: `${HELP_ARTICLES.length} short articles, from your first audit to proven fixes. Every article is also plain Markdown for AI assistants.`,
+    extraStyle: HELP_STYLE,
+    body: `
+      <form class="help-search" role="search" action="${origin}/docs" method="get">
+        <label for="help-q">Search the help center</label>
+        <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Try “verify”, “refund” or “webhook”" autocomplete="off" />
+        <p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
+      </form>
+      ${categories}
+      <section class="band">
+        <h2>Still stuck?</h2>
+        <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> or use the chat on <a href="${origin}/support">Support</a>. Developers: the <a href="${origin}/docs/api-keys">API</a>, <a href="${origin}/docs/webhooks">webhooks</a> and <a href="${origin}/docs/mcp">MCP server</a> each have their own article.</p>
+      </section>`,
+    structuredData: [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: "SEO Fix Kit help center",
+        url: `${origin}/docs`,
+        hasPart: HELP_ARTICLES.map((article) => ({
+          "@type": "TechArticle",
+          headline: article.title,
+          url: `${origin}/docs/${article.slug}`
+        }))
+      }
+    ],
+    scripts: SEARCH_SCRIPT
+  });
+}
+
+const videoBlock = (video) =>
+  video?.youtubeId
+    ? `<iframe class="help-video" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.youtubeId)}" title="${escapeHtml(video.title)}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+    : "";
+
+export function helpArticleHtml(origin, slug) {
+  const article = helpArticle(slug);
+  if (!article) return null;
+  const category = HELP_CATEGORIES.find((item) => item.id === article.category);
+  const url = `${origin}/docs/${article.slug}`;
+  const related = (article.related || []).map(helpArticle).filter(Boolean);
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": article.steps ? "HowTo" : "TechArticle",
+      ...(article.steps
+        ? { name: article.title, step: article.steps.map((text) => ({ "@type": "HowToStep", text })) }
+        : { headline: article.title }),
+      description: article.summary,
+      url,
+      dateModified: article.updated,
+      publisher: { "@type": "Organization", name: "SEO Fix Kit", url: origin }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Help center", item: `${origin}/docs` },
+        { "@type": "ListItem", position: 2, name: article.title, item: url }
+      ]
+    }
+  ];
+  if (article.video?.youtubeId) {
+    structuredData.push({
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: article.video.title,
+      description: article.summary,
+      thumbnailUrl: `https://i.ytimg.com/vi/${article.video.youtubeId}/hqdefault.jpg`,
+      uploadDate: article.video.uploaded,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${article.video.youtubeId}`
+    });
+  }
+  return publicProductPageHtml({
+    origin,
+    path: `/docs/${article.slug}`,
+    title: article.title,
+    description: article.summary,
+    eyebrow: category ? category.title : "Help center",
+    heading: article.title,
+    lead: article.summary,
+    extraStyle: ARTICLE_STYLE,
+    structuredData,
+    body: `
+      <article class="band help-article">
+        <p class="help-crumb"><a href="${origin}/docs">Help center</a> · <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a></p>
+        ${videoBlock(article.video)}
+        ${article.steps ? `<ol class="help-steps">${article.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>` : ""}
+        ${article.body.map((block) => blockHtml(block, origin)).join("\n        ")}
+        <p class="help-meta">Updated ${escapeHtml(article.updated)} · <a href="${url}.md">Markdown</a></p>
+      </article>${
+        related.length
+          ? `
+      <section class="band">
+        <h2>Related</h2>
+        <ul class="help-cards">${related.map((item) => articleCard(item, origin)).join("")}
+        </ul>
+      </section>`
+          : ""
+      }`
+  });
+}
+
+export function helpMarkdown(origin, slug) {
+  const article = helpArticle(slug);
+  return article ? helpArticleMarkdown(article, origin) : null;
+}
+
+export const llmsFullText = (origin) =>
+  `${llmsText(origin)}
+# Help center (full text)
+
+${HELP_ARTICLES.map((article) => helpArticleMarkdown(article, origin)).join("\n---\n\n")}`;

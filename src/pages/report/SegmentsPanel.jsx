@@ -1,0 +1,220 @@
+import "./segments.css";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { SEGMENT_LIMIT, autoSegments, summarizeSegments } from "../../../shared/page-segments.js";
+import { apiRequest } from "../../api.js";
+import { formatCount } from "../../lib/format.js";
+
+const segmentsPath = (host) => `/api/sites/${encodeURIComponent(host)}/segments`;
+
+async function loadSegments(host) {
+  const { ok, payload } = await apiRequest(segmentsPath(host));
+  return ok ? payload : null;
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+function signed(value, unit = "") {
+  if (!value) return "no change";
+  return `${value > 0 ? "+" : "−"}${formatCount(Math.abs(value))}${unit}`;
+}
+
+function SegmentRow({ row }) {
+  const scoreTone = row.change ? (row.change.score > 0 ? "is-live" : row.change.score < 0 ? "is-lost" : "") : "";
+  const issueTone = row.change ? (row.change.issues < 0 ? "is-live" : row.change.issues > 0 ? "is-lost" : "") : "";
+  return (
+    <tr>
+      <th scope="row">
+        <span className="segment-name">{row.name}</span>
+        {row.pattern && row.pattern !== row.name && (
+          <small className="segment-pattern" translate="no">
+            {row.pattern}
+          </small>
+        )}
+      </th>
+      <td>{formatCount(row.pages)}</td>
+      <td className={scoreTone}>
+        {row.score ?? "–"}
+        {row.change && <span className="quiet-note"> ({signed(row.change.score)})</span>}
+      </td>
+      <td>{formatCount(row.critical)}</td>
+      <td>{formatCount(row.warnings)}</td>
+      <td>{formatCount(row.notices)}</td>
+      <td className={issueTone}>{row.change ? signed(row.change.issues) : "–"}</td>
+      <td className="segment-worst" translate="no">
+        {row.worst.join(", ") || "–"}
+      </td>
+    </tr>
+  );
+}
+
+function SegmentEditor({ initial, onSave, onCancel, busy, error }) {
+  const [rows, setRows] = useState(initial.length ? initial : [{ name: "", pattern: "" }]);
+  const update = (index, field, value) =>
+    setRows(rows.map((row, position) => (position === index ? { ...row, [field]: value } : row)));
+  return (
+    <form
+      className="segment-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(rows.filter((row) => row.name.trim() || row.pattern.trim()));
+      }}
+    >
+      <p className="quiet-note">
+        A page goes in the first segment whose pattern its path starts with. Use * for any text, like /shop/*/sale.
+      </p>
+      {rows.map((row, index) => (
+        <div className="segment-editor-row" key={index}>
+          <label>
+            Name
+            <input
+              maxLength={40}
+              onChange={(event) => update(index, "name", event.target.value)}
+              placeholder="Blog"
+              value={row.name}
+            />
+          </label>
+          <label>
+            Pattern
+            <input
+              maxLength={200}
+              onChange={(event) => update(index, "pattern", event.target.value)}
+              placeholder="/blog/"
+              translate="no"
+              value={row.pattern}
+            />
+          </label>
+          <button
+            aria-label={`Remove ${row.name || "this segment"}`}
+            className="app-button-secondary"
+            onClick={() => setRows(rows.filter((_, position) => position !== index))}
+            type="button"
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <div className="segment-editor-actions">
+        {rows.length < SEGMENT_LIMIT && (
+          <button
+            className="app-button-secondary"
+            onClick={() => setRows([...rows, { name: "", pattern: "" }])}
+            type="button"
+          >
+            Add segment
+          </button>
+        )}
+        <button className="app-button" disabled={busy} type="submit">
+          {busy ? "Saving…" : "Save segments"}
+        </button>
+        <button className="app-button-secondary" onClick={onCancel} type="button">
+          Cancel
+        </button>
+      </div>
+      {error && (
+        <p className="segment-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+export default function SegmentsPanel({ report, pages }) {
+  const host = hostOf(report.url);
+  const client = useQueryClient();
+  const key = ["site-segments", host];
+  const query = useQuery({ queryKey: key, queryFn: () => loadSegments(host), enabled: Boolean(host), retry: false });
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const saved = query.data?.custom ? query.data.segments : null;
+  const segments = saved || autoSegments(pages);
+  const rows = summarizeSegments(pages, segments, report.segmentBaseline || report.segment_baseline || null);
+  const canEdit = Boolean(query.data);
+  if (!rows.length || (rows.length === 1 && !saved && !canEdit)) return null;
+
+  async function save(next) {
+    setBusy(true);
+    setError("");
+    const { ok, payload } = await apiRequest(segmentsPath(host), { method: "PUT", body: { segments: next } });
+    setBusy(false);
+    if (!ok) {
+      setError(payload?.error || "Couldn’t save the segments. Try again.");
+      return;
+    }
+    client.setQueryData(key, payload);
+    setEditing(false);
+  }
+
+  const compared = rows.some((row) => row.change);
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="segments-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Page segments</p>
+        <h2 id="segments-title">How each part of the site is doing</h2>
+        <p>
+          {saved ? "Your segments" : "Grouped by top folder"}. Score and issue counts come from the pages crawled in
+          this report{compared ? ", compared with the previous report of this site" : ""}.
+        </p>
+      </div>
+      {editing ? (
+        <SegmentEditor
+          busy={busy}
+          error={error}
+          initial={saved || segments}
+          onCancel={() => setEditing(false)}
+          onSave={save}
+        />
+      ) : (
+        <>
+          <div className="search-performance-scroll">
+            <table className="search-performance-table">
+              <caption className="visually-hidden">Score and issues by page segment</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Segment</th>
+                  <th scope="col">Pages</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Critical</th>
+                  <th scope="col">Warnings</th>
+                  <th scope="col">Notices</th>
+                  <th scope="col">Issue change</th>
+                  <th scope="col">Lowest-scoring pages</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <SegmentRow key={row.name} row={row} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {canEdit && (
+            <div className="segment-editor-actions">
+              <button className="app-button-secondary" onClick={() => setEditing(true)} type="button">
+                {saved ? "Edit segments" : "Define your own segments"}
+              </button>
+              {saved && (
+                <button className="app-button-secondary" disabled={busy} onClick={() => save([])} type="button">
+                  Use top folders instead
+                </button>
+              )}
+            </div>
+          )}
+          {error && (
+            <p className="segment-error" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

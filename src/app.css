@@ -5733,3 +5733,167 @@
   margin: 8px 0 0;
   padding-left: 18px;
 }
+
+/* Final pass: one style per role. Measured across every signed-in screen; each rule below replaces 2-4 drifted
+   variants (h1 26/28px at 600/700, h3 left at the browser's 18.7px, 12-16px labels, caps vs sentence-case pills,
+   three metric tile looks). */
+.app-page-header h1,
+.signin-card h1,
+.report-header h1 {
+  font-size: var(--text-28);
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+}
+
+.app-main h3 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.35;
+}
+
+.report-layout .section-heading .beta-eyebrow,
+.app-main .beta-eyebrow {
+  font-size: 11px;
+  margin: 0 0 6px;
+}
+
+:is(.app-shell main, .signin-card)
+  label:not(:has(input[type="checkbox"], input[type="radio"])):not(.app-button, .app-button-secondary, .log-upload) {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.status-pill,
+.app-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 6px 10px;
+  text-transform: none;
+}
+
+.status-pill::first-letter {
+  text-transform: uppercase;
+}
+
+.app-main :is(.app-button, .danger-button, button[type="submit"]) {
+  font-size: 14px;
+}
+
+.report-layout :is([class$="-metrics"], .performance-grid),
+.app-main .aiv-metrics {
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  gap: 1px;
+  overflow: hidden;
+}
+
+.report-layout :is([class$="-metrics"], .performance-grid) > div,
+.app-main .aiv-metrics > div {
+  background: var(--surface-sunken);
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+}
+
+.report-layout :is([class$="-metrics"], .performance-grid) > div > strong,
+.app-main .aiv-metrics strong {
+  color: var(--tone, var(--ink));
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.report-layout :is([class$="-metrics"], .performance-grid) > div > span,
+.app-main .aiv-metrics span {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0;
+  text-transform: none;
+}
+
+.app-page .repair-agent-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+.repair-agent-heading p {
+  color: var(--ink-muted);
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+
+.app-page .repair-agent-panel h2 {
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.log-bots thead th {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.log-bots th,
+.log-bots td {
+  border-bottom: 1px solid var(--line);
+  border-top: 0;
+  padding: 8px 12px 8px 0;
+}
+
+.log-bots :is(th, td):last-child,
+.search-performance-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.log-bots caption {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.app-main .scroll-x {
+  margin-top: 8px;
+}
+
+.report-layout [class*="-row"] p,
+.report-layout [class*="-priority"] p {
+  font-size: 14px;
+}
+
+.finding-item summary > span:first-child,
+.finding-item > div:first-child > span:first-child {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 6px 10px;
+  text-transform: none;
+}
+
+.finding-item summary > span:first-child::first-letter,
+.finding-item > div:first-child > span:first-child::first-letter {
+  text-transform: uppercase;
+}
+
+.verdict-list li > span {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.report-layout .paid-panel p {
+  font-size: 15px;
+}
