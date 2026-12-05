@@ -326,6 +326,12 @@ test("the WordPress plugin zip meets the WordPress.org readme and header rules",
   assert.ok(Buffer.byteLength(WORDPRESS_PLUGIN_README) < 10_000);
   assert.match(WORDPRESS_PLUGIN_PHP, /check_admin_referer\('seofixkit_check'\)/);
   assert.match(WORDPRESS_PLUGIN_PHP, /current_user_can\('manage_options'\)/);
+  assert.match(WORDPRESS_PLUGIN_PHP, /update_user_meta\(get_current_user_id\(\), self::KEY_OPTION/);
+  assert.doesNotMatch(
+    WORDPRESS_PLUGIN_PHP,
+    /(update|get)_option\(self::KEY_OPTION/,
+    "API keys are per user, not site-wide"
+  );
   const zip = Buffer.from(await response.arrayBuffer()).toString("latin1");
   assert.ok(zip.includes("seo-fix-kit-connector/uninstall.php"));
   assert.ok(zip.includes("WP_UNINSTALL_PLUGIN"));

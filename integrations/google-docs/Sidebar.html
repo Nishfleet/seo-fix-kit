@@ -39,7 +39,7 @@
         <button class="action" id="start" onclick="start()">Score this document</button>
         <button id="rescore" onclick="rescore()" disabled>Rescore</button>
       </p>
-      <p class="muted">Rescores every 10 seconds while this sidebar is open.</p>
+      <p class="muted">Press Rescore after you edit the document.</p>
       <div id="result"></div>
     </div>
     <p id="error" class="error"></p>
@@ -114,7 +114,6 @@
         if (!briefId) return;
         google.script.run.withSuccessHandler(render).withFailureHandler(fail).scoreDocument(briefId);
       }
-      setInterval(rescore, 10000);
       google.script.run
         .withSuccessHandler(function (has) {
           show(has ? "main" : "key");

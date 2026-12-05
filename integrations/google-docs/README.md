@@ -3,8 +3,8 @@
 A Google Docs add-on that scores the open document against the pages ranking
 for a search term, using the same score as the live editor in the report
 (`shared/content-score.js`). It calls `POST /v1/content-briefs` once per search
-term and `POST /v1/content-briefs/:id/score` every 10 seconds while the
-sidebar is open. Scoring a draft makes no paid data calls.
+term and `POST /v1/content-briefs/:id/score` each time the writer presses
+Rescore. It reads headings, paragraphs and list items. Scoring a draft makes no paid data calls.
 
 Files: `appsscript.json` (manifest, minimal scopes: the current document, the
 sidebar and requests to seofixkit.com only), `Code.gs`, `Sidebar.html`.

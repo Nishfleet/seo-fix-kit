@@ -33,7 +33,6 @@ final class SEOFixKit_Connector {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
 		add_action('admin_menu', array(__CLASS__, 'menu'));
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
-		add_action('admin_post_seofixkit_key', array(__CLASS__, 'save_key'));
 		add_action('enqueue_block_editor_assets', array(__CLASS__, 'editor_assets'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
@@ -133,6 +132,12 @@ final class SEOFixKit_Connector {
 			'permission_callback' => array(__CLASS__, 'can_write'),
 			'args' => array('keyword' => array('required' => true, 'type' => 'string')),
 		));
+		register_rest_route(self::NS, '/editor/key', array(
+			'methods' => 'POST',
+			'callback' => array(__CLASS__, 'editor_key'),
+			'permission_callback' => array(__CLASS__, 'can_write'),
+			'args' => array('key' => array('required' => true, 'type' => 'string')),
+		));
 		register_rest_route(self::NS, '/editor/score', array(
 			'methods' => 'POST',
 			'callback' => array(__CLASS__, 'editor_score'),
@@ -141,14 +146,34 @@ final class SEOFixKit_Connector {
 		));
 	}
 
+	public static function api_key() {
+		if (defined('SEOFIXKIT_API_KEY') && '' !== (string) SEOFIXKIT_API_KEY) {
+			return (string) SEOFIXKIT_API_KEY;
+		}
+		return (string) get_user_meta(get_current_user_id(), self::KEY_OPTION, true);
+	}
+
+	public static function editor_key($request) {
+		$key = sanitize_text_field((string) $request['key']);
+		if ('' !== $key && !preg_match('/^sfk_[A-Za-z0-9_]+$/', $key)) {
+			return new WP_Error('seofixkit_bad_key', __('That does not look like an SEO Fix Kit API key.', 'seo-fix-kit-connector'), array('status' => 400));
+		}
+		if ('' === $key) {
+			delete_user_meta(get_current_user_id(), self::KEY_OPTION);
+		} else {
+			update_user_meta(get_current_user_id(), self::KEY_OPTION, $key);
+		}
+		return array('ok' => true, 'hasKey' => '' !== self::api_key());
+	}
+
 	public static function can_write() {
 		return current_user_can('edit_posts') || current_user_can('edit_pages');
 	}
 
 	private static function service($path, $body) {
-		$key = (string) get_option(self::KEY_OPTION, '');
+		$key = self::api_key();
 		if ('' === $key) {
-			return new WP_Error('seofixkit_no_key', __('Add your SEO Fix Kit API key under Tools > SEO Fix Kit first.', 'seo-fix-kit-connector'), array('status' => 400));
+			return new WP_Error('seofixkit_no_key', __('Add your SEO Fix Kit API key in this sidebar first.', 'seo-fix-kit-connector'), array('status' => 400));
 		}
 		$response = wp_remote_post(self::SERVICE . $path, array(
 			'timeout' => 90,
@@ -188,6 +213,7 @@ final class SEOFixKit_Connector {
 		}
 		wp_register_script('seofixkit-editor', false, array('wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch'), self::VERSION_TAG, true);
 		wp_enqueue_script('seofixkit-editor');
+		wp_add_inline_script('seofixkit-editor', 'window.seofixkitHasKey = ' . ('' !== self::api_key() ? 'true' : 'false') . ';', 'before');
 		wp_add_inline_script('seofixkit-editor', self::editor_script());
 	}
 
@@ -205,6 +231,8 @@ final class SEOFixKit_Connector {
 		var r = useState(null), score = r[0], setScore = r[1];
 		var e = useState(''), error = e[0], setError = e[1];
 		var l = useState(false), busy = l[0], setBusy = l[1];
+		var h = useState(!!window.seofixkitHasKey), hasKey = h[0], setHasKey = h[1];
+		var k = useState(''), apiKey = k[0], setApiKey = k[1];
 		var post = wp.data.useSelect(function (select) {
 			var ed = select('core/editor');
 			return { title: ed.getEditedPostAttribute('title') || '', html: ed.getEditedPostContent() || '' };
@@ -225,6 +253,19 @@ final class SEOFixKit_Connector {
 				.catch(function (err) { setError(err.message || 'That did not work.'); })
 				.then(function () { setBusy(false); });
 		}
+		function saveKey() {
+			wp.apiFetch({ path: '/seofixkit/v1/editor/key', method: 'POST', data: { key: apiKey } })
+				.then(function (res) { setHasKey(res.hasKey); setApiKey(''); setError(''); })
+				.catch(function (err) { setError(err.message || 'That key was not saved.'); });
+		}
+		if (!hasKey) {
+			return el(Sidebar, { name: 'seofixkit-content-score', title: 'SEO Fix Kit content score', icon: 'chart-bar' }, el(C.PanelBody, null, [
+				el('p', { key: 'p' }, 'Paste your API key from Developers in your SEO Fix Kit account. It is saved for your WordPress user only and never sent to the browser again.'),
+				el(C.TextControl, { key: 'i', label: 'API key', type: 'password', value: apiKey, onChange: setApiKey }),
+				el(C.Button, { key: 's', variant: 'primary', disabled: !apiKey, onClick: saveKey }, 'Save key'),
+				error ? el(C.Notice, { key: 'e', status: 'error', isDismissible: false }, error) : null
+			]));
+		}
 		var children = [
 			el(C.TextControl, { key: 'k', label: 'Search term', value: keyword, onChange: setKeyword }),
 			el(C.Button, { key: 'b', variant: 'secondary', isBusy: busy, disabled: busy || !keyword, onClick: start }, brief ? 'Switch search term' : 'Score this post')
@@ -243,17 +284,6 @@ final class SEOFixKit_Connector {
 	wp.plugins.registerPlugin('seofixkit-content-score', { render: Panel });
 })(window.wp);
 JS;
-	}
-
-	public static function save_key() {
-		if (!current_user_can('manage_options')) {
-			wp_die(esc_html__('You are not allowed to change this.', 'seo-fix-kit-connector'));
-		}
-		check_admin_referer('seofixkit_key');
-		$key = isset($_POST['seofixkit_api_key']) ? sanitize_text_field(wp_unslash($_POST['seofixkit_api_key'])) : '';
-		update_option(self::KEY_OPTION, $key, false);
-		wp_safe_redirect(admin_url('tools.php?page=' . self::PAGE));
-		exit;
 	}
 
 	public static function can_edit($request) {
@@ -565,14 +595,7 @@ JS;
 		echo ' <span class="description">' . esc_html__('Takes up to a minute.', 'seo-fix-kit-connector') . '</span>';
 		echo '</form>';
 		echo '<h2>' . esc_html__('Live content score in the block editor', 'seo-fix-kit-connector') . '</h2>';
-		echo '<p>' . esc_html__('Paste an API key from your SEO Fix Kit account (Developers) to score posts as you write, against the pages that rank for your search term. The key stays on this server.', 'seo-fix-kit-connector') . '</p>';
-		echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
-		echo '<input type="hidden" name="action" value="seofixkit_key" />';
-		wp_nonce_field('seofixkit_key');
-		$has_key = '' !== (string) get_option(self::KEY_OPTION, '');
-		echo '<input type="password" class="regular-text" name="seofixkit_api_key" autocomplete="off" placeholder="' . esc_attr($has_key ? __('Key saved. Paste a new one to replace it.', 'seo-fix-kit-connector') : 'sfk_live_...') . '" /> ';
-		submit_button(__('Save key', 'seo-fix-kit-connector'), 'secondary', 'submit', false);
-		echo '</form>';
+		echo '<p>' . esc_html__('Open any post in the block editor and choose "SEO Fix Kit content score" in the top bar. Each editor pastes their own API key there; it is stored for that WordPress user only. Site owners can instead define SEOFIXKIT_API_KEY in wp-config.php.', 'seo-fix-kit-connector') . '</p>';
 		if (is_array($result)) {
 			echo '<hr />';
 			if (!empty($result['error'])) {
@@ -751,18 +774,18 @@ With this plugin you can:
 * Check your home page from Tools > SEO Fix Kit and see its score and problems by severity.
 * Approve a fix in SEO Fix Kit and have it written into WordPress: titles and meta descriptions, canonical URLs, social share title, description and image, structured data (JSON-LD) and image alt text.
 * Undo any applied fix.
-* Score a post as you write it: the "SEO Fix Kit content score" sidebar in the block editor compares your draft with the pages that rank for your search term and lists missing terms, sections and length, updating as you type. Needs an SEO Fix Kit API key.
+* Score a post as you write it: the "SEO Fix Kit content score" sidebar in the block editor compares your draft with the pages that rank for your search term and lists missing terms, sections and length, updating as you type. Needs an SEO Fix Kit API key, saved per editor.
 
 If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
 
-The page check and fix apply work for free. The live content score needs an SEO Fix Kit API key from a paid account.
+The page check and fix apply need no account. The live content score needs an SEO Fix Kit API key.
 
 == External services ==
 
 This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit service.
 
 * Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
-* Live content score: only after an administrator saves an API key under Tools > SEO Fix Kit and an editor presses "Score this post" in the block editor, the plugin sends the search term, your site's host name, and then the post title and content to https://seofixkit.com/v1/content-briefs about once a second while you type. SEO Fix Kit reads the pages ranking for that term and returns a score. The key stays in your WordPress options and is never sent to the browser.
+* Live content score: only after an editor saves their own API key in the block editor sidebar (or the site owner defines SEOFIXKIT_API_KEY in wp-config.php) and presses "Score this post", the plugin sends the search term, your site's host name, and then the post title and content to https://seofixkit.com/v1/content-briefs about once a second while you type. SEO Fix Kit reads the pages ranking for that term and returns a score. Each key is stored in that editor's own user settings, not shared with other users, and never sent back to the browser.
 * Applying fixes: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
 
 SEO Fix Kit terms: https://seofixkit.com/terms

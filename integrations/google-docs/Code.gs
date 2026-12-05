@@ -63,10 +63,6 @@ function documentHtml() {
       parts.push("<" + tag + ">" + escapeHtml(text) + "</" + tag + ">");
     } else if (type === DocumentApp.ElementType.LIST_ITEM) {
       parts.push("<ul><li>" + escapeHtml(child.asListItem().getText()) + "</li></ul>");
-    } else if (type === DocumentApp.ElementType.TABLE) {
-      parts.push("<table><tr><td>" + escapeHtml(child.asTable().getText()) + "</td></tr></table>");
-    } else if (type === DocumentApp.ElementType.INLINE_IMAGE) {
-      parts.push("<img>");
     }
   }
   return { title: doc.getName(), html: parts.join("\n") };

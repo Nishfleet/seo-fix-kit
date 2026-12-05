@@ -10,7 +10,7 @@ the pages that rank for your search term. It is the same score as the one-shot
   is plain JSON.
 - `scoreAgainstBenchmark` scores any page or draft against it. It needs no
   network, so the report's editor runs it in the browser on every keystroke
-  and the sidebars call it about once a second for free.
+  and the sidebars call it after edits for free.
 
 `buildContentScore` is the two composed; a property test checks the split
 scores every page exactly like the one-shot score after a JSON round trip.
@@ -20,8 +20,8 @@ scores every page exactly like the one-shot score after a JSON round trip.
 | Surface | How |
 | --- | --- |
 | Report, "Content score" panel | "Write with a live score": search term, title, Markdown or HTML draft; scores in the browser; drafts stay in localStorage per brief |
-| WordPress block editor | Connector plugin 1.4.0 adds a "SEO Fix Kit content score" sidebar. An admin saves an API key under Tools > SEO Fix Kit; the plugin proxies to the API so the key never reaches the browser |
-| Google Docs | Apps Script add-on in `integrations/google-docs` (owner publishes it to the Workspace Marketplace) |
+| WordPress block editor | Connector plugin 1.4.0 adds a "SEO Fix Kit content score" sidebar that rescores about a second after each edit. Each editor saves their own API key there (WordPress user meta, or `SEOFIXKIT_API_KEY` in wp-config.php); the plugin proxies to the API so the key never reaches the browser |
+| Google Docs | Apps Script add-on in `integrations/google-docs`, rescored with a button (owner publishes it to the Workspace Marketplace) |
 | API and MCP | `POST /v1/content-briefs`, `POST /v1/content-briefs/{id}/score`; MCP `content_brief` and `get_content_score` |
 
 ## Cost and caps

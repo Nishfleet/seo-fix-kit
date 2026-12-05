@@ -24,7 +24,7 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 }
 
 delete_option('seofixkit_last_check');
-delete_option('seofixkit_api_key');
+delete_metadata('user', 0, 'seofixkit_api_key', '', true);
 
 foreach (${JSON.stringify(WORDPRESS_UNINSTALLED_META).replace(/^\[/, "array(").replace(/\]$/, ")")} as $seofixkit_key) {
 	delete_post_meta_by_key($seofixkit_key);
