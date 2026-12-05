@@ -7,7 +7,11 @@ function cellTone(rank) {
 
 function GridMap({ row, size }) {
   return (
-    <table className="rank-grid" aria-label={`Google Maps rank for "${row.keyword}" at ${row.cells.length} points`}>
+    <table
+      className={size >= 9 ? "rank-grid is-dense" : "rank-grid"}
+      style={{ "--grid-size": size }}
+      aria-label={`Google Maps rank for "${row.keyword}" at ${row.cells.length} points`}
+    >
       <tbody>
         {Array.from({ length: size }, (_, r) => (
           <tr key={r}>
@@ -17,7 +21,11 @@ function GridMap({ row, size }) {
               .map((cell) => (
                 <td
                   key={cell.col}
-                  className={cellTone(cell.rank)}
+                  className={
+                    cell.row === (size - 1) / 2 && cell.col === (size - 1) / 2
+                      ? `${cellTone(cell.rank)} is-centre`
+                      : cellTone(cell.rank)
+                  }
                   title={cell.top3.length ? `Top 3 here: ${cell.top3.join(", ")}` : undefined}
                 >
                   {cell.rank === null ? "?" : cell.rank > 0 ? cell.rank : "20+"}
