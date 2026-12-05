@@ -26,6 +26,13 @@ import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./li
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
+import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
+import {
+  localizedPageResponse,
+  localizedSitemapEntries,
+  refreshLocalizedPages,
+  withPageHreflang
+} from "./routes/localized-pages.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
 import {
@@ -225,6 +232,47 @@ app.use("*", async (c, next) => {
   }
   return next();
 });
+
+const INTERNAL_HEADERS = ["cf-ipcountry", "accept-language", "user-agent"];
+
+function renderEnglishPage(env, origin, sourceHeaders = new Headers()) {
+  return (path) => {
+    const headers = new Headers({ accept: "text/html" });
+    for (const name of INTERNAL_HEADERS) if (sourceHeaders.get(name)) headers.set(name, sourceHeaders.get(name));
+    return app.fetch(new Request(`${origin}${path}`, { headers }), env, {
+      waitUntil() {},
+      passThroughOnException() {}
+    });
+  };
+}
+
+for (const path of LOCALIZED_PATHS) {
+  app.use(path, async (c, next) => {
+    await next();
+    if (c.req.method !== "GET") return;
+    const updated = await withPageHreflang(c.res, c.env, originOf(c), path);
+    if (updated === c.res) return;
+    c.res = undefined;
+    c.res = updated;
+  });
+}
+
+for (const lang of LOCALES) {
+  app.get(`/${lang}`, (c) => c.redirect(`/${lang}/`, 301));
+  for (const path of LOCALIZED_PATHS) {
+    app.get(localizedPath(lang, path), async (c) => {
+      const origin = originOf(c);
+      const response = await localizedPageResponse({
+        env: c.env,
+        origin,
+        lang,
+        path,
+        renderEnglish: renderEnglishPage(c.env, origin, c.req.raw.headers)
+      });
+      return response || c.notFound();
+    });
+  }
+}
 
 const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -675,7 +723,19 @@ for (const keyPath of indexNowKeyFilePaths()) {
     textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
   );
 }
-app.get("/sitemap.xml", (c) => textResponse(rootSitemap(originOf(c)), "application/xml; charset=utf-8"));
+app.get("/sitemap.xml", async (c) => {
+  const origin = originOf(c);
+  const localized = await localizedSitemapEntries(c.env, origin);
+  const xml = rootSitemap(origin);
+  return textResponse(
+    localized
+      ? xml
+          .replace("<urlset ", '<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" ')
+          .replace("</urlset>", `${localized}</urlset>`)
+      : xml,
+    "application/xml; charset=utf-8"
+  );
+});
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c)), "text/plain; charset=utf-8"));
 app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c)), "text/plain; charset=utf-8"));
 
@@ -905,7 +965,16 @@ export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 
 export default {
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(runScheduledTasks(env, scheduledTasks(env)));
+    ctx.waitUntil(
+      runScheduledTasks(env, [
+        ...scheduledTasks(env),
+        [
+          "refreshLocalizedPages",
+          (scheduledEnv) =>
+            refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
+        ]
+      ])
+    );
   },
 
   async queue(batch, rawEnv) {
