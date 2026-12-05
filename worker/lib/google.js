@@ -24,7 +24,7 @@ import {
   searchHistoryRanges,
   searchPulseRanges
 } from "../../shared/search-pulse.js";
-import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
+import { latestTrafficAlert, loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { runBounded } from "./bounded.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 import { cleanText, safeHostname } from "./text.js";
@@ -575,6 +575,7 @@ export async function disconnectGoogle(env, ownerEmail) {
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM search_history WHERE owner_email = ?`).bind(ownerEmail),
+    env.WAITLIST_DB.prepare(`DELETE FROM traffic_alerts WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM google_connections WHERE owner_email = ?`).bind(ownerEmail)
   ]);
   return { revokedAtGoogle };
@@ -826,6 +827,8 @@ export async function searchDataForAudit(env, job) {
       })
     });
     if (searchRanges) searchPerformance.ranges = searchRanges;
+    const trafficAlert = gsc ? await latestTrafficAlert(env, ownerEmail, link.gscSiteUrl).catch(() => null) : null;
+    if (trafficAlert) searchPerformance.trafficAlert = trafficAlert;
     let searchOpportunities = null;
     const searchConsolePageKeys = new Set();
     if (queries && gscPages) {

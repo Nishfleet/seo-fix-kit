@@ -191,9 +191,7 @@ export const RICH_RESULT_RULES = {
     required: ["ratingValue"],
     oneOf: [["ratingCount", "reviewCount"]],
     topLevel: ["itemReviewed"]
-  },
-  Course: { doc: "course", required: ["name", "description"] },
-  Dataset: { doc: "dataset", required: ["name", "description"] }
+  }
 };
 
 function extraProblems(type, node) {

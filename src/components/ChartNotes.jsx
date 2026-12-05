@@ -1,0 +1,152 @@
+import { useId, useState } from "react";
+import { groupNotes, NOTE_GLYPH, NOTE_KIND_LABEL } from "../../shared/chart-notes.js";
+import { Link } from "../lib/router.jsx";
+import "./chart-notes.css";
+
+const SHOWN = 6;
+
+function noteDate(day) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(`${day}T12:00:00Z`));
+}
+
+function NoteSource({ note }) {
+  if (note.url)
+    return (
+      <a href={note.url} rel="noreferrer" target="_blank">
+        {note.kind === "google" ? "Google source" : note.kind === "pr" ? "View pull request" : "Open"}
+      </a>
+    );
+  if (note.path) return <Link to={note.path}>Open report</Link>;
+  return null;
+}
+
+function Marker({ group, onToggle, open }) {
+  const tipId = useId();
+  const [first] = group.notes;
+  const label = group.notes.map((note) => `${noteDate(note.day)}: ${note.text}`).join("; ");
+  return (
+    <span
+      className={`chart-note${open ? " is-open" : ""}${group.position > 0.6 ? " is-end" : ""}`}
+      data-kind={group.notes.length > 1 ? "many" : first.kind}
+      style={{ left: `${(group.position * 100).toFixed(2)}%` }}
+    >
+      <button aria-describedby={tipId} aria-expanded={open} aria-label={label} onClick={onToggle} type="button">
+        <span aria-hidden="true">{group.notes.length > 1 ? group.notes.length : NOTE_GLYPH[first.kind] || "N"}</span>
+      </button>
+      <span className="chart-note-tip" id={tipId} role="tooltip">
+        {group.notes.map((note) => (
+          <span key={note.id}>
+            <small>
+              {noteDate(note.day)} · {NOTE_KIND_LABEL[note.kind]}
+            </small>
+            <strong>{note.text}</strong>
+            <NoteSource note={note} />
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+export function NoteMarkers({ notes, positionOf, step = 0.015 }) {
+  const [openAt, setOpenAt] = useState(-1);
+  if (!notes?.length) return null;
+  const groups = groupNotes(notes, positionOf, step);
+  return (
+    <div className="chart-notes-layer">
+      {groups.map((group, index) => (
+        <Marker
+          group={group}
+          key={group.notes[0].id}
+          onToggle={() => setOpenAt(openAt === index ? -1 : index)}
+          open={openAt === index}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function NotesList({ notes, onDelete = null, deleting = "", title = "Notes on this chart" }) {
+  const [all, setAll] = useState(false);
+  if (!notes?.length) return null;
+  const newest = [...notes].reverse();
+  const shown = all ? newest : newest.slice(0, SHOWN);
+  return (
+    <div className="chart-notes-list">
+      <p className="chart-notes-title">{title}</p>
+      <ul>
+        {shown.map((note) => (
+          <li data-kind={note.kind} key={note.id}>
+            <span aria-hidden="true" className="chart-notes-glyph">
+              {NOTE_GLYPH[note.kind] || "N"}
+            </span>
+            <span>
+              <small>
+                {noteDate(note.day)} · {NOTE_KIND_LABEL[note.kind]}
+              </small>{" "}
+              {note.text} <NoteSource note={note} />
+              {note.editable && onDelete && (
+                <button
+                  className="chart-notes-delete"
+                  disabled={deleting === note.id}
+                  onClick={() => onDelete(note.id)}
+                  type="button"
+                >
+                  Delete
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {newest.length > SHOWN && (
+        <button className="chart-notes-more" onClick={() => setAll(!all)} type="button">
+          {all ? "Show fewer" : `Show all ${newest.length} notes`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function AddNoteForm({ onAdd, busy, error }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [day, setDay] = useState(today);
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="chart-notes-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onAdd({ day, text }).then((ok) => ok && setText(""));
+      }}
+    >
+      <label>
+        Date
+        <input max={today} onChange={(event) => setDay(event.target.value)} required type="date" value={day} />
+      </label>
+      <label>
+        Note
+        <input
+          maxLength={200}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Launched the new homepage"
+          required
+          value={text}
+        />
+      </label>
+      <button className="app-button-secondary" disabled={busy} type="submit">
+        {busy ? "Adding…" : "Add note"}
+      </button>
+      {error && (
+        <p className="chart-notes-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

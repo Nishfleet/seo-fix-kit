@@ -1,0 +1,66 @@
+name: SEO Fix Kit regression check
+description: Check your preview deploy for new SEO problems and comment on the pull request.
+author: SEO Fix Kit
+branding:
+  icon: search
+  color: green
+inputs:
+  api-key:
+    description: Your SEO Fix Kit API key. Store it as the SEOFIXKIT_API_KEY secret.
+    required: true
+  preview-url:
+    description: Preview deploy URL. Leave empty on deployment_status events to use the deployment URL.
+    required: false
+  production-url:
+    description: Live site URL to compare against. Set this or baseline-file.
+    required: false
+  baseline-file:
+    description: Path to a saved report-file to compare against instead of production.
+    required: false
+  paths:
+    description: Pages to check, one per line or comma separated.
+    required: false
+    default: /
+  max-pages:
+    description: Most pages to check per run (capped at 25). Each page uses one check on preview and one on production.
+    required: false
+    default: "5"
+  fail-on:
+    description: "Fail the check on new problems at this level: critical, warning or none."
+    required: false
+    default: critical
+  ignore:
+    description: Problems to leave out when their title or evidence contains one of these words. Previews are often noindex on purpose.
+    required: false
+    default: noindex, x-robots-tag
+  comment:
+    description: Post one pull request comment and update it on each run.
+    required: false
+    default: "true"
+  github-token:
+    description: Token used to post the comment. Needs pull-requests write.
+    required: false
+    default: ${{ github.token }}
+  api-url:
+    description: SEO Fix Kit address.
+    required: false
+    default: https://seofixkit.com
+  report-file:
+    description: Where to write this run's results as JSON. Commit it to use as a baseline-file.
+    required: false
+outputs:
+  result:
+    description: pass or fail
+  new-critical:
+    description: Number of new critical problems
+  new-warnings:
+    description: Number of new warning problems
+  fixed:
+    description: Number of problems this change fixed
+  comment-url:
+    description: Link to the pull request comment
+  report-file:
+    description: Path of the JSON results
+runs:
+  using: node24
+  main: dist/index.js
