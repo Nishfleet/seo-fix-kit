@@ -5,21 +5,111 @@ import { publicProductPageHtml } from "./pages.js";
 const priceOf = (key) => OFFER_CATALOG.find((offer) => offer.key === key)?.priceRange || "";
 const agencyLimits = () => OFFER_CATALOG.find((offer) => offer.key === OFFER_KEYS.AGENCY_WORKSPACE)?.limits || {};
 
+const REPO = "https://github.com/Nishfleet/seo-fix-kit";
+
+const SECURITY_QUESTIONNAIRE = [
+  {
+    area: "Company",
+    q: "Who runs SEO Fix Kit, and where?",
+    a: "SEO Fix Kit is a small, founder-run company operated from India. One person holds production access, and every change to the service goes through a reviewed pull request with automated checks."
+  },
+  {
+    area: "Certifications",
+    q: "Do you have SOC 2 or ISO 27001?",
+    a: "Not yet. We will start a SOC 2 Type 1 when business customers need it. Until then this page, the data processing agreement and written answers to your questionnaire describe our controls."
+  },
+  {
+    area: "Hosting",
+    q: "Where is customer data hosted?",
+    a: "On Cloudflare: Workers for the app, D1 for the database, R2 for report files, plus Cloudflare email and browser rendering. Cloudflare runs ISO 27001 and SOC 2 Type II audited data centres."
+  },
+  {
+    area: "Encryption",
+    q: "Is data encrypted in transit and at rest?",
+    a: "Yes. Every connection uses HTTPS with HSTS. Cloudflare encrypts the database and file storage at rest, and we also encrypt every connected-account token with AES-GCM before storing it."
+  },
+  {
+    area: "Authentication",
+    q: "How do users sign in?",
+    a: "With a passkey (Face ID, Touch ID, Windows Hello or a phone) or a one-time email link, so there are no passwords to steal or reuse. Session cookies are HttpOnly, Secure and SameSite=Strict, use the __Host- prefix and expire after 7 days. Users can see every signed-in device and sign out everywhere."
+  },
+  {
+    area: "Access control",
+    q: "Who can see customer data?",
+    a: "Each account sees only its own reports and sites, and only on sites it has verified. Admin tools sit behind a separate login, and every admin action is written to an audit log."
+  },
+  {
+    area: "Secure development",
+    q: "How do you build and test changes?",
+    a: "Every change runs unit and browser tests, CodeQL code scanning, secret scanning with push protection, a gitleaks scan, dependency review, npm audit and a workflow security check before it can merge. Each build produces a CycloneDX software bill of materials."
+  },
+  {
+    area: "Vulnerabilities",
+    q: "How do you handle vulnerabilities in dependencies?",
+    a: "Dependabot opens updates automatically, and any change that adds a dependency with a known high or critical vulnerability fails its checks and cannot merge."
+  },
+  {
+    area: "Backups",
+    q: "Do you back up data, and can you restore it?",
+    a: "The database is backed up every day, and Cloudflare D1 Time Travel can restore any minute of the last 30 days. Our restore steps are written down and tested."
+  },
+  {
+    area: "Incidents",
+    q: "How do you respond to a security incident?",
+    a: "We contain it first, then tell affected customers without undue delay and within 72 hours of becoming aware, with what we know and what we are doing. Live service health is on the status page, and we publish what we changed afterwards."
+  },
+  {
+    area: "Subprocessors",
+    q: "Which subprocessors do you use?",
+    a: "Cloudflare (hosting), Dodo Payments (checkout, as merchant of record) and, for the AI features you turn on, OpenAI, Anthropic, Google and Perplexity, which receive questions and page text but no personal data. The data processing agreement keeps the full list."
+  },
+  {
+    area: "Data retention",
+    q: "How long do you keep data, and can it be deleted?",
+    a: "Reports expire after 30 days unless they belong to a paid Fix Pack. You can delete your account yourself at any time, which removes your data right away, apart from the payment records tax law requires."
+  },
+  {
+    area: "Privacy",
+    q: "Which privacy laws do you follow?",
+    a: "The EU and UK GDPR and India's Digital Personal Data Protection Act. Anyone, with or without an account, can ask for a copy of their data or its deletion, and we answer within 30 days."
+  },
+  {
+    area: "AI",
+    q: "Do you use customer data to train AI?",
+    a: "No. We never train models on your data, and Google data you connect is never sent to an AI provider. Content we write with AI is labelled as AI-generated so you review it before publishing."
+  }
+];
+
+const csvCell = (value) => `"${String(value).replace(/"/g, '""')}"`;
+
+function securityQuestionnaireCsv() {
+  const rows = [["Area", "Question", "Answer"], ...SECURITY_QUESTIONNAIRE.map((item) => [item.area, item.q, item.a])];
+  return `${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
+
 function securityHtml(origin) {
   return publicProductPageHtml({
     origin,
     path: "/security",
-    title: "Security",
+    title: "Security and trust",
     description:
-      "How SEO Fix Kit protects accounts, connected sites and report data: email-link sign-in, encrypted tokens, site verification, deletion and disclosure.",
-    eyebrow: "Security",
+      "How SEO Fix Kit protects accounts, connected sites and report data, how we build and test it, which laws we follow, and answers to common security questionnaires.",
+    eyebrow: "Security and trust",
     heading: "Security: how we look after your sites and data.",
-    lead: "SEO Fix Kit reads public pages, and only touches your site or your Google data when you connect it. Here is what we do to keep that safe, stated plainly.",
+    lead: "SEO Fix Kit reads public pages, and only touches your site or your Google data when you connect it. Here is what we do to keep that safe, stated plainly, with answers your security review will ask for.",
+    faq: SECURITY_QUESTIONNAIRE.map(({ q, a }) => ({ q, a })),
     body: `
+      <section class="grid three" aria-label="At a glance">
+        <article class="panel proof"><strong>No passwords</strong><p>Sign in with a passkey or a one-time email link. Nothing to leak, guess or reuse.</p></article>
+        <article class="panel"><strong>Encrypted tokens</strong><p>Every connected-account token is encrypted with AES-GCM before it is stored.</p></article>
+        <article class="panel"><strong>Checked on every change</strong><p>Code scanning, secret scanning and dependency checks run before anything ships.</p></article>
+      </section>
       <section class="band">
         <h2>Accounts and sign-in</h2>
         <ul class="check-list">
-          <li><strong>No passwords to steal.</strong> You sign in with a one-time link sent to your email. The session cookie is HttpOnly and SameSite=Strict, so page scripts and other sites can't read or send it.</li>
+          <li><strong>No passwords to steal.</strong> You sign in with a passkey or a one-time link sent to your email. The session cookie is HttpOnly and SameSite=Strict, so page scripts and other sites can't read or send it.</li>
+          <li><strong>Passkeys.</strong> Add a passkey and sign in with Face ID, Touch ID, Windows Hello or your phone. Passkeys can't be phished, because they only work on seofixkit.com.</li>
+          <li><strong>See every device.</strong> Billing lists every browser signed in to your account, with its country and how it signed in. Sign one out, or sign out everywhere at once.</li>
           <li><strong>Only verified sites get full audits.</strong> Site audits, monitoring and fixes run only on sites you prove you own, with a meta tag, a DNS record or a file.</li>
           <li><strong>API keys are stored hashed.</strong> We keep a SHA-256 hash of each key, never the key itself, and you can revoke one at any time.</li>
         </ul>
@@ -37,14 +127,82 @@ function securityHtml(origin) {
         <ul class="check-list">
           <li><strong>Runs on Cloudflare.</strong> The app, database, file storage, email and browser rendering run on Cloudflare, with HTTPS everywhere and strict security headers.</li>
           <li><strong>Payments never touch us.</strong> Dodo Payments handles checkout as merchant of record. We never see or store card details.</li>
+          <li><strong>Backed up daily.</strong> The database is backed up every day and can be restored to any minute of the last 30 days.</li>
           <li><strong>Short retention.</strong> Reports expire after 30 days unless they belong to a paid Fix Pack. Error logs are kept for 7 days. Details are in the <a href="${origin}/privacy">privacy policy</a>.</li>
           <li><strong>Delete everything yourself.</strong> Deleting your account under Billing removes your reports, sites, connections and keys right away, apart from the payment records tax rules require.</li>
-          <li><strong>Agencies and businesses</strong> can rely on our <a href="${origin}/dpa">data processing agreement</a>, which lists every subprocessor.</li>
         </ul>
       </section>
       <section class="band">
+        <h2>How we build it</h2>
+        <ul class="check-list">
+          <li><strong>Open code.</strong> The <a href="${REPO}" rel="noopener">source code is public</a>, so anyone can read how your data is handled.</li>
+          <li><strong>Scanned on every change.</strong> CodeQL code scanning, GitHub secret scanning with push protection, a gitleaks scan and a workflow security check run on every pull request.</li>
+          <li><strong>Dependencies gated.</strong> A change that adds a package with a known high or critical vulnerability fails its checks. Dependabot keeps packages current.</li>
+          <li><strong>Software bill of materials.</strong> Every build produces a CycloneDX SBOM, and the full <a href="${REPO}/network/dependencies" rel="noopener">dependency graph</a> is public.</li>
+          <li><strong>Tested before it ships.</strong> Unit, property and browser tests, including automated accessibility checks, must pass before a change merges, and a failed production check rolls the deploy back.</li>
+        </ul>
+      </section>
+      <section class="band">
+        <h2>Privacy and compliance</h2>
+        <ul class="check-list">
+          <li><strong>GDPR and UK GDPR.</strong> Agencies and businesses can rely on our <a href="${origin}/dpa">data processing agreement</a>, which lists every subprocessor.</li>
+          <li><strong>India's DPDP Act.</strong> The <a href="${origin}/privacy">privacy policy</a> explains your rights and how to use them.</li>
+          <li><strong>Requests from anyone.</strong> With or without an account, you can ask for a copy of your data or its deletion; we answer within 30 days. <a href="${origin}/privacy#no-account">How to ask</a>.</li>
+          <li><strong>EU AI Act transparency.</strong> AI-written ads and translations are labelled, and <a href="${origin}/methodology#ai">where we use AI</a> is written down.</li>
+          <li><strong>Accessibility.</strong> We aim for WCAG 2.2 AA; our <a href="${origin}/accessibility">accessibility statement</a> lists what we test and what we know is still missing.</li>
+          <li><strong>SOC 2.</strong> Not yet. We start a SOC 2 Type 1 when business customers need one. Until then, the answers below cover the common questionnaire.</li>
+        </ul>
+      </section>
+      <section class="band">
+        <h2>If something goes wrong</h2>
+        <ul class="check-list">
+          <li><strong>Contain first.</strong> We stop the problem, revoke anything exposed and keep evidence.</li>
+          <li><strong>Tell you fast.</strong> If your data is affected, we email you without undue delay and within 72 hours of becoming aware.</li>
+          <li><strong>Show our work.</strong> Live health is on the <a href="${origin}/status">status page</a>, and we publish what we changed afterwards.</li>
+        </ul>
+      </section>
+      <section class="band">
+        <h2>Security questionnaire</h2>
+        <p>The answers below cover the usual vendor security review. <a href="${origin}/security/questionnaire.csv" download>Download them as a spreadsheet</a> to paste into your own questionnaire, or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> and we will fill in yours.</p>
+      </section>
+      <section class="band">
         <h2>Report a vulnerability</h2>
-        <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with the details, or see <a href="${origin}/.well-known/security.txt">security.txt</a>. ${SUPPORT_REPLY_PROMISE.security}, keep you updated while we fix it, and won't take action against good-faith research that avoids other people's data and doesn't disrupt the service. Live service health is on the <a href="${origin}/status">status page</a>.</p>
+        <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with the details, or see <a href="${origin}/.well-known/security.txt">security.txt</a>. ${SUPPORT_REPLY_PROMISE.security}, keep you updated while we fix it, and won't take action against good-faith research that avoids other people's data and doesn't disrupt the service.</p>
+      </section>`
+  });
+}
+
+function accessibilityHtml(origin) {
+  return publicProductPageHtml({
+    origin,
+    path: "/accessibility",
+    title: "Accessibility statement",
+    description:
+      "SEO Fix Kit aims to meet WCAG 2.2 AA. What we test on every change, the gaps we know about, and how to tell us about a barrier.",
+    eyebrow: "Accessibility",
+    heading: "Everyone should be able to fix their site.",
+    lead: "We build SEO Fix Kit to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA, on the public site, in the app and in the reports you share.",
+    body: `
+      <section class="band">
+        <h2>What we do</h2>
+        <ul class="check-list">
+          <li><strong>Automated checks on every change.</strong> axe-core scans the public pages and the app in a real browser on every pull request, and a change that adds a serious or critical issue cannot merge.</li>
+          <li><strong>Accessible code by default.</strong> Our code is linted with accessibility rules, and we design every screen for keyboard and screen-reader use.</li>
+          <li><strong>Readable everywhere.</strong> We check text against AA contrast, layouts reflow on small phones, and animation stops when your system asks for reduced motion.</li>
+        </ul>
+      </section>
+      <section class="band">
+        <h2>Known gaps</h2>
+        <ul class="check-list">
+          <li><strong>Charts.</strong> Score and traffic charts give their numbers as text beside them, but some are not yet described in full for screen readers.</li>
+          <li><strong>Machine translation.</strong> Translated screens and reports are machine-made and may read awkwardly. English is always available.</li>
+          <li><strong>PDFs.</strong> Report PDFs are not yet tagged for screen readers. The same report is always available as a web page.</li>
+        </ul>
+      </section>
+      <section class="band">
+        <h2>Tell us about a barrier</h2>
+        <p>If anything stops you from using SEO Fix Kit, email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with the page and what happened. ${SUPPORT_REPLY_PROMISE.general} We can send any report in another format while we fix it.</p>
+        <p>This statement was prepared on 5 December 2026 from our own testing, and is reviewed every time we change how the app is tested.</p>
       </section>`
   });
 }
@@ -129,4 +287,4 @@ function pressHtml(origin) {
   });
 }
 
-export { agenciesHtml, pressHtml, securityHtml };
+export { accessibilityHtml, agenciesHtml, pressHtml, securityHtml, securityQuestionnaireCsv, SECURITY_QUESTIONNAIRE };

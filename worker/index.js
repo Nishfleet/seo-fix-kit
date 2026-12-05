@@ -88,7 +88,13 @@ import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pa
 import * as feedback from "./routes/feedback.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
 import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
-import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
+import {
+  accessibilityHtml,
+  agenciesHtml,
+  pressHtml,
+  securityHtml,
+  securityQuestionnaireCsv
+} from "./routes/company-pages.js";
 import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
@@ -738,6 +744,13 @@ app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
 app.get("/tools", htmlPage(toolsIndexHtml));
 app.get("/about", htmlPage(pages.aboutHtml));
 app.get("/security", htmlPage(securityHtml));
+app.get("/security/questionnaire.csv", () =>
+  textResponse(securityQuestionnaireCsv(), "text/csv; charset=utf-8", {
+    "content-disposition": 'attachment; filename="seo-fix-kit-security-questionnaire.csv"'
+  })
+);
+for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect("/security", 301));
+app.get("/accessibility", htmlPage(accessibilityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
 app.get("/status", async (c) => {

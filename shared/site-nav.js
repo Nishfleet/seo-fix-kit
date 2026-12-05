@@ -93,6 +93,7 @@ export const SITE_FOOTER = [
       { href: "/support", label: "Support" },
       { href: "/status", label: "Status" },
       { href: "/security", label: "Security" },
+      { href: "/accessibility", label: "Accessibility" },
       { href: "/press", label: "Press kit" },
       { href: "/terms", label: "Terms" },
       { href: "/privacy", label: "Privacy" },
