@@ -29,10 +29,13 @@ import { body, email, isoDateSchema, number, optionalEmail, parseJsonBody, text,
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { adminAccessStatus, adminDeniedJson, createBetaSession, logAdminAction } from "../lib/auth.js";
 import { countRows } from "../lib/db.js";
+import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
 import { summarizeAccessEvents } from "../lib/access-events.js";
 import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestReports } from "../lib/report-data.js";
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
 import { fixRequestResponse } from "../lib/serializers.js";
+import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
+import { reliabilityAlerts, reliabilityDigest } from "../lib/reliability.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import {
@@ -707,7 +710,8 @@ const SERVER_ERROR_ALERT_PER_HOUR = 5;
 
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
-  if (!adminEmail || !isEmailConfigured(env)) return;
+  const emailReady = Boolean(adminEmail && isEmailConfigured(env));
+  if (!emailReady && !pushAlertTargets(env).length) return;
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
   const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid, stuckQueued, serverErrorsHour] =
@@ -771,6 +775,14 @@ async function sendUrgentOpsAlerts(env) {
       line: `${supportWaiting} support message(s) have waited more than 24 hours for a first reply. Open the support inbox in admin.`
     });
   }
+  const slowApi = await latencyOverBudget(env);
+  if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
+  conditions.push(
+    ...(await reliabilityAlerts(env).catch((error) => {
+      console.error("Reliability alerts failed", error);
+      return [];
+    }))
+  );
 
   for (const condition of conditions) {
     const alertKey = `alert:${condition.key}:${today}`;
@@ -782,11 +794,17 @@ async function sendUrgentOpsAlerts(env) {
       .run();
     if (inserted?.meta?.changes === 0) continue;
     try {
-      if (shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-alert" })) {
+      const pushed = await sendPushAlert(env, condition.line);
+      if (!emailReady || shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-alert" })) {
         await env.WAITLIST_DB.prepare(
-          `UPDATE ops_digest_runs SET status = 'skipped', error = ?, updated_at = ? WHERE digest_key = ?`
+          `UPDATE ops_digest_runs SET status = ?, error = ?, updated_at = ? WHERE digest_key = ?`
         )
-          .bind("owned_internal_email", new Date().toISOString(), alertKey)
+          .bind(
+            pushed ? "sent" : "skipped",
+            emailReady ? "owned_internal_email" : "push_only",
+            new Date().toISOString(),
+            alertKey
+          )
           .run();
         continue;
       }
@@ -824,6 +842,11 @@ async function sendDailyOpsDigest(env) {
   let snapshot = null;
   try {
     snapshot = await buildOpsSnapshot(env);
+    snapshot.speed = await speedDigestLines(env).catch(() => []);
+    snapshot.reliability = await reliabilityDigest(env).catch((error) => {
+      console.error("Reliability digest failed", error);
+      return null;
+    });
     const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
     const adminEmail = adminNotificationEmail(env);
     if (!adminEmail || !isEmailConfigured(env)) {

@@ -1,0 +1,42 @@
+name: Synthetic checks
+
+# Runs the key user journeys against production every 15 minutes
+# (server/smoke-production.mjs synthetic): the free page check on the site's own
+# fixture page, an hourly sign-in link to a canary inbox, MCP, and a Dodo
+# test-mode checkout when its secrets exist. Results go to the Worker
+# (POST /api/ops/report), which alerts after two failures in a row
+# (docs/operations.md, Synthetic checks). Each optional step is skipped while
+# its secret is unset.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: synthetic
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Run the synthetic checks
+        env:
+          SYNTHETIC_CHECK_TOKEN: ${{ secrets.SYNTHETIC_CHECK_TOKEN }}
+          SYNTHETIC_CANARY_EMAIL: ${{ secrets.SYNTHETIC_CANARY_EMAIL }}
+          SMOKE_MCP_TOKEN: ${{ secrets.SMOKE_MCP_TOKEN }}
+          DODO_SYNTHETIC_TEST_API_KEY: ${{ secrets.DODO_SYNTHETIC_TEST_API_KEY }}
+          DODO_SYNTHETIC_TEST_PRODUCT_ID: ${{ vars.DODO_SYNTHETIC_TEST_PRODUCT_ID }}
+          SYNTHETIC_FORCE_ALL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: node server/smoke-production.mjs synthetic

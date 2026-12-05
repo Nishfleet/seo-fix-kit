@@ -120,7 +120,7 @@ const page = (origin, { title, body, status = 200 }) =>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)} - SEO Fix Kit</title>
-    <meta name="robots" content="noindex, nofollow" />${publicAssetHead(origin)}
+    <meta name="robots" content="noindex, nofollow" />${publicAssetHead(origin, { rum: false })}
     <style>
       main { margin: 0 auto; max-width: 620px; min-width: 0; padding: clamp(40px, 7vw, 88px) 22px 72px; }
       h1 { font-size: clamp(28px, 5vw, 38px); line-height: var(--leading-heading); margin: 0 0 12px; overflow-wrap: break-word; }

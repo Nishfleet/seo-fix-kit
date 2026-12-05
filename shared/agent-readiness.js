@@ -1,0 +1,433 @@
+export const AGENT_DISCOVERY_FILES = [
+  { key: "apiCatalog", path: "/.well-known/api-catalog", label: "API catalog (RFC 9727)", tier: "saas" },
+  {
+    key: "mcpServerCard",
+    path: "/.well-known/mcp/server-card.json",
+    alt: "/.well-known/mcp.json",
+    label: "MCP server card",
+    tier: "saas"
+  },
+  {
+    key: "agentCard",
+    path: "/.well-known/agent-card.json",
+    alt: "/.well-known/agent.json",
+    label: "A2A agent card",
+    tier: "saas"
+  },
+  { key: "agentSkills", path: "/.well-known/agent-skills/index.json", label: "Agent Skills index", tier: "saas" },
+  { key: "aiCatalog", path: "/.well-known/ai-catalog.json", label: "AI catalog (draft)", tier: "any" },
+  {
+    key: "oauth",
+    path: "/.well-known/oauth-authorization-server",
+    alt: "/.well-known/openid-configuration",
+    label: "OAuth discovery",
+    tier: "saas"
+  },
+  { key: "ucp", path: "/.well-known/ucp", label: "Universal Commerce Protocol profile", tier: "store" }
+];
+
+export const MARKDOWN_ACCEPT = "text/markdown, text/html;q=0.5";
+
+export const HEAVY_PAGE_TOKENS = 100_000;
+
+export const MARKDOWN_WORTH_TOKENS = 5_000;
+const markdownMissing = (check) =>
+  Boolean(
+    check?.markdown?.checked && !check.markdown.served && (check.sampleTokens?.htmlTokens || 0) >= MARKDOWN_WORTH_TOKENS
+  );
+const DOCS = {
+  markdown: "https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/",
+  readiness: "https://blog.cloudflare.com/agent-readiness/",
+  webmcp: "https://developer.chrome.com/docs/ai/webmcp/declarative-api",
+  ucp: "https://developers.google.com/merchant/ucp/guides/ucp-profile",
+  apiCatalog: "https://www.rfc-editor.org/rfc/rfc9727"
+};
+
+export const estimateTokens = (text = "") => Math.ceil(String(text).length / 4);
+
+export function htmlToMarkdown(html = "", baseUrl = "") {
+  const removeAll = (value, pattern, by = "") => {
+    let out = String(value);
+    let before;
+    do {
+      before = out;
+      out = out.replace(pattern, by);
+    } while (out !== before);
+    return out;
+  };
+  const rewriteAll = (value, pattern, rewrite) => {
+    let out = String(value);
+    let before;
+    do {
+      before = out;
+      out = out.replace(pattern, rewrite);
+    } while (out !== before);
+    return out;
+  };
+  const tagless = (value, by = "") => removeAll(value, /<[^<>]*>/g, by).replace(/[<>]/g, by);
+  const decode = (text) =>
+    text
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0?39;|&apos;/gi, "'")
+      .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+      .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+      .replace(/&amp;/gi, "&");
+  const attr = (tag, name) => {
+    const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+    return match ? decode(match[1] ?? match[2] ?? match[3] ?? "") : "";
+  };
+  const absolute = (href) => {
+    if (!href || /^(javascript|data):/i.test(href)) return "";
+    try {
+      return baseUrl ? new URL(href, baseUrl).href : href;
+    } catch {
+      return href;
+    }
+  };
+  const source = String(html);
+  const title = decode(tagless(source.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "")).trim();
+  let body = source.match(/<body\b[\s\S]*?(?:<\/body>|$)/i)?.[0] || source.replace(/<head\b[\s\S]*?<\/head>/i, "");
+  body = removeAll(
+    removeAll(body, /<!--[\s\S]*?-->/g),
+    /<(script|style|noscript|template|svg|canvas|iframe|form|button|select)\b[\s\S]*?<\/\1>/gi
+  );
+  const main = body.match(/<main\b[\s\S]*?<\/main>/i)?.[0];
+  if (main) body = main;
+  else body = removeAll(body, /<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi);
+  let text = body
+    .replace(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, tag, inner) => {
+      const label = tagless(inner, " ").replace(/\s+/g, " ").trim();
+      return label ? `\n\n${"#".repeat(Number(tag[1]))} ${label}\n\n` : "";
+    })
+    .replace(/<img\b[^>]*>/gi, (tag) => {
+      const alt = attr(tag, "alt").replace(/[[\]]/g, "");
+      const src = absolute(attr(tag, "src"));
+      return alt && src ? `![${alt}](${src})` : "";
+    })
+    .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (tag, attrs, inner) => {
+      const label = tagless(inner, " ").replace(/\s+/g, " ").trim();
+      const href = absolute(attr(`<a ${attrs}>`, "href"));
+      if (!label) return "";
+      return href && !href.startsWith("#") ? `[${label.replace(/[[\]]/g, "")}](${href})` : label;
+    })
+    .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `**${inner.trim()}**` : ""));
+  text = rewriteAll(text, /<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) =>
+    inner.trim() ? `_${inner.trim()}_` : ""
+  )
+    .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner) => `\n\n\`\`\`\n${tagless(inner)}\n\`\`\`\n\n`)
+    .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_, inner) => `\`${tagless(inner)}\``)
+    .replace(/<li\b[^>]*>/gi, "\n- ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(td|th)>/gi, " | ")
+    .replace(/<\/?(p|div|section|article|ul|ol|table|tr|blockquote|dl|dt|dd|figure|figcaption|hr)\b[^>]*>/gi, "\n");
+  text = decode(tagless(text))
+    .replace(/[ \t\f\v]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (title && !/^# /m.test(text)) text = `# ${title}\n\n${text}`;
+  return `${text}\n`;
+}
+
+export function agentToolFacts(html = "") {
+  const forms = [...String(html).matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((match) => match[0]);
+  const declared = forms.filter((form) => /\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0])).length;
+  const kinds = forms
+    .filter((form) => !/\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0]))
+    .map((form) => {
+      const open = form.match(/<form\b[^>]*>/i)[0];
+      if (
+        /type=["']?search|role=["']search|name=["'](q|s|query|search)["']/i.test(form) ||
+        /role=["']search/i.test(open)
+      )
+        return "search";
+      if (/action=["'][^"']*\/cart|add[-_ ]?to[-_ ]?cart|name=["'](id|variant_id|product_id|quantity)["']/i.test(form))
+        return "cart";
+      if (/book|reserv|appointment|schedule/i.test(open)) return "booking";
+      if (/type=["']email/i.test(form) && /contact|quote|enquir|inquir|message/i.test(form)) return "contact";
+      return "";
+    })
+    .filter(Boolean);
+  return {
+    webmcpTools: declared,
+    webmcpScript: /navigator\.modelContext|modelContext\.(registerTool|provideContext)/.test(html),
+    callableForms: [...new Set(kinds)]
+  };
+}
+
+const LINK_RELS = /rel="?([^";,]+)"?/i;
+export function agentLinkHeader(value = "") {
+  return String(value || "")
+    .split(/,(?=\s*<)/)
+    .map((part) => ({
+      href: part.match(/<([^>]+)>/)?.[1] || "",
+      rel: (part.match(LINK_RELS)?.[1] || "").toLowerCase()
+    }))
+    .filter(
+      (link) =>
+        link.href &&
+        (/api-catalog|service-desc|service-doc|describedby|llms|sitemap|alternate/.test(link.rel) ||
+          /llms\.txt|\.well-known|sitemap|\.md$/.test(link.href))
+    );
+}
+
+const looksLikeJson = (result) => {
+  if (!result?.ok || result.status !== 200) return false;
+  const type = String(result.contentType || "").toLowerCase();
+  if (type.includes("html")) return false;
+  try {
+    const parsed = JSON.parse(String(result.body || "").trim());
+    return Boolean(parsed) && typeof parsed === "object";
+  } catch {
+    return false;
+  }
+};
+
+export function summariseAgentProbes({
+  homeUrl = "",
+  homeHeaders = { vary: "", link: "" },
+  markdown = null,
+  files = {}
+} = {}) {
+  const found = AGENT_DISCOVERY_FILES.map((file) => {
+    const result = files[file.key];
+    return {
+      key: file.key,
+      label: file.label,
+      tier: file.tier,
+      url: result?.url || "",
+      status: result?.status ?? null,
+      present: looksLikeJson(result)
+    };
+  });
+  const markdownType = String(markdown?.contentType || "").toLowerCase();
+  return {
+    homeUrl,
+    markdown: {
+      checked: Boolean(markdown),
+      served: Boolean(markdown?.ok) && markdownType.includes("text/markdown"),
+      status: markdown?.status ?? null,
+      contentType: markdownType.split(";")[0] || "",
+      tokens: markdown?.ok && markdownType.includes("text/markdown") ? estimateTokens(markdown.body) : null,
+      vary: String(homeHeaders.vary || markdown?.headers?.vary || "")
+    },
+    linkHeader: agentLinkHeader(homeHeaders.link),
+    files: found,
+    paymentRequired: Object.values(files).some((result) => result?.status === 402)
+  };
+}
+
+const isStore = (pages) =>
+  pages.some((page) =>
+    (page.static?.schemaTypes || page.rendered?.schemaTypes || []).some((type) =>
+      /^(product|productgroup|offer)$/i.test(type)
+    )
+  );
+const isSaas = (pages) =>
+  pages.some((page) => {
+    const href = (page.rendered?.links || page.static?.links || []).map((link) => link.href || "").join(" ");
+    return /\/(docs|api|developers?|login|signin|sign-in|app)\b/i.test(href) && /\/pricing\b/i.test(href);
+  });
+
+export function siteKind(pages = []) {
+  if (isStore(pages)) return "store";
+  if (isSaas(pages)) return "saas";
+  return "content";
+}
+
+export function agentReadinessCheck(report = {}, checks = {}) {
+  const probes = report.crawlerAccess?.agents;
+  const pages = (report.pages || []).filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300);
+  if (!probes || !pages.length) return { status: "unknown" };
+  const kind = siteKind(pages);
+  const tokens = pages
+    .map((page) => ({
+      url: page.finalUrl || page.url,
+      label: page.label || pathLabel(page.finalUrl || page.url),
+      htmlTokens: page.static?.agent?.htmlTokens || 0,
+      markdownTokens: page.static?.agent?.markdownTokens || 0
+    }))
+    .filter((row) => row.htmlTokens);
+  const heavy = tokens.filter((row) => row.htmlTokens > HEAVY_PAGE_TOKENS).sort((a, b) => b.htmlTokens - a.htmlTokens);
+  const tools = pages.map((page) => ({
+    url: page.finalUrl || page.url,
+    label: page.label || pathLabel(page.finalUrl || page.url),
+    ...(page.static?.agent?.tools || {})
+  }));
+  const webmcp = tools.some((row) => row.webmcpTools > 0 || row.webmcpScript);
+  const callable = tools.filter((row) => row.callableForms?.length && !row.webmcpTools);
+  const present = (probes.files || []).filter((file) => file.present);
+  const access = checks.crawlerAccess || {};
+  const reachable =
+    !access.searchBlocked &&
+    !access.answersBlocked &&
+    !(access.firewall || []).length &&
+    !(access.sections || []).length;
+  const readable = !(checks.jsDependence?.count > 0) && !heavy.length;
+  const discoverable = Boolean(checks.discoveryFiles?.sitemapReady) || probes.linkHeader?.length > 0;
+  const markdown = Boolean(probes.markdown?.served);
+  const actionable =
+    kind === "store"
+      ? present.some((file) => file.key === "ucp") || webmcp
+      : kind === "saas"
+        ? present.some((file) => file.tier === "saas") || webmcp
+        : true;
+  const steps = [
+    { level: 1, label: "AI crawlers may read the site", passed: reachable },
+    { level: 2, label: "Pages read without JavaScript and fit in an AI fetch", passed: readable },
+    { level: 3, label: "A sitemap or Link header points agents at your pages", passed: discoverable },
+    { level: 4, label: "Agents can ask for Markdown", passed: markdown },
+    {
+      level: 5,
+      label:
+        kind === "store"
+          ? "Agents can search and check out (UCP or WebMCP)"
+          : kind === "saas"
+            ? "Agents can find your API or tools (API catalog, MCP card, OAuth, WebMCP)"
+            : "Content site: no action layer needed",
+      passed: actionable
+    }
+  ];
+  let level = 0;
+  for (const step of steps) {
+    if (!step.passed) break;
+    level = step.level;
+  }
+  const savings = tokens.length
+    ? Math.round(
+        (1 -
+          tokens.reduce((sum, row) => sum + (row.markdownTokens || row.htmlTokens), 0) /
+            tokens.reduce((sum, row) => sum + row.htmlTokens, 0)) *
+          100
+      )
+    : 0;
+  return {
+    status: level === 5 ? "passed" : "needs_review",
+    kind,
+    level,
+    steps,
+    markdown: probes.markdown,
+    linkHeader: probes.linkHeader || [],
+    files: probes.files || [],
+    present: present.map((file) => file.label),
+    heavyPages: heavy.slice(0, 10),
+    tokenSavingsPercent: Math.max(0, savings),
+    sampleTokens: tokens[0] || null,
+    webmcp,
+    callableForms: callable.slice(0, 10),
+    paymentRequired: Boolean(probes.paymentRequired)
+  };
+}
+
+function pathLabel(url = "") {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return url;
+  }
+}
+
+const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+export function addAgentReadinessRepairs(check = {}, add) {
+  if (!check || check.status === "unknown" || !check.steps) return;
+  if (check.heavyPages?.length) {
+    const lead = check.heavyPages[0];
+    add({
+      issueId: "agent-readiness-heavy-pages",
+      severity: "warning",
+      title: "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+      affectedPages: check.heavyPages.map((row) => ({ url: row.url, label: row.label })),
+      proof: `${plural(check.heavyPages.length, "page")} send more than ${HEAVY_PAGE_TOKENS.toLocaleString("en-US")} tokens of HTML, led by ${lead.label} at about ${lead.htmlTokens.toLocaleString("en-US")} tokens; its text alone is about ${lead.markdownTokens.toLocaleString("en-US")}.`,
+      why: "ChatGPT, Claude and Perplexity fetch tools cut long pages off or skip them. Inline scripts, huge JSON blobs and repeated menus push the real text past the cut.",
+      fix: "Move large inline JSON and scripts into files, trim repeated menus and hidden markup, and serve Markdown to agents that ask for it.",
+      acceptance: `Rerun the audit. Every page sends under ${HEAVY_PAGE_TOKENS.toLocaleString("en-US")} tokens of HTML, or serves Markdown on request.`,
+      estimatedEffort: "1-3 h",
+      workType: "code",
+      docsUrl: DOCS.markdown
+    });
+  }
+  if (markdownMissing(check)) {
+    const sample = check.sampleTokens;
+    add({
+      issueId: "agent-readiness-markdown",
+      severity: "notice",
+      title: "AI Answer Readiness: AI agents can't ask for Markdown",
+      affectedPages: [{ url: check.markdown.url || "", label: "home" }],
+      proof: `A request for the homepage with "Accept: text/markdown" got ${check.markdown.contentType || "no content type"} (status ${check.markdown.status ?? "none"}).${sample ? ` As Markdown the page would be about ${sample.markdownTokens.toLocaleString("en-US")} tokens instead of ${sample.htmlTokens.toLocaleString("en-US")}.` : ""} Across checked pages that is ${check.tokenSavingsPercent}% fewer tokens.`,
+      why: "AI agents increasingly ask for Markdown, which carries the same text in a fraction of the tokens, so more of your page fits in their answer. Cloudflare found about 4% of sites serve it.",
+      fix: "Turn on Markdown for Agents in Cloudflare (AI Crawl Control), or use the edge Worker in this report, which answers Accept: text/markdown with your page as Markdown and adds Vary: Accept. Keep the Markdown the same content as the page.",
+      snippet: `curl -sI -H 'Accept: text/markdown' ${check.markdown.url || check.homeUrl || "/"} | grep -i -E 'content-type|vary'`,
+      acceptance:
+        'GET / with "Accept: text/markdown" returns content-type text/markdown, and the response carries Vary: Accept.',
+      estimatedEffort: "15-30 min",
+      workType: "config",
+      docsUrl: DOCS.markdown
+    });
+  }
+  const discoverable = check.steps.find((step) => step.level === 3)?.passed;
+
+  if (!check.linkHeader?.length && !check.present?.length && (!discoverable || check.kind === "saas")) {
+    add({
+      issueId: "agent-readiness-discovery",
+      severity: "notice",
+      title: "AI Answer Readiness: nothing tells agents where your key files are",
+      affectedPages: [],
+      proof: `The homepage sends no Link header for agents, and none of ${AGENT_DISCOVERY_FILES.map((file) => file.label).join(", ")} answered.`,
+      why: "Agents check the homepage's Link header and /.well-known/ before crawling. A Link header pointing at your sitemap and llms.txt lets them start from your best pages.",
+      fix:
+        check.kind === "saas"
+          ? "Add a Link header to the homepage for your sitemap and llms.txt, and publish /.well-known/api-catalog (RFC 9727) listing your API docs and OpenAPI file. If you run an MCP server, publish its server card."
+          : "Add a Link header to the homepage that points at your sitemap and llms.txt.",
+      snippet: 'Link: </sitemap.xml>; rel="sitemap", </llms.txt>; rel="describedby"; type="text/plain"',
+      acceptance: "GET / returns a Link header naming your sitemap (and llms.txt if you have one).",
+      estimatedEffort: "15-30 min",
+      workType: "config",
+      docsUrl: DOCS.apiCatalog
+    });
+  }
+  if (
+    check.callableForms?.length &&
+    (check.kind !== "content" || check.callableForms.some((row) => row.callableForms.includes("search")))
+  ) {
+    const kinds = [...new Set(check.callableForms.flatMap((row) => row.callableForms))];
+    const lead = kinds[0];
+    add({
+      issueId: "agent-readiness-webmcp",
+      severity: "notice",
+      title: "AI Answer Readiness: agents can't call your search or booking forms",
+      affectedPages: check.callableForms.map((row) => ({ url: row.url, label: row.label })),
+      proof: `${plural(check.callableForms.length, "page")} ${check.callableForms.length === 1 ? "has" : "have"} ${kinds.join(", ")} forms with no WebMCP toolname, so a browser agent has to guess how to use them.`,
+      why: "Chrome's WebMCP turns a form into a tool an AI agent can call directly. Browsers without it ignore the attributes, so adding them changes nothing for visitors.",
+      fix: "Add toolname and tooldescription attributes to each form an agent should use.",
+      snippet: `<form toolname="${lead}" tooldescription="${lead === "search" ? "Search this site's products and articles" : lead === "cart" ? "Add a product to the cart" : lead === "booking" ? "Book an appointment" : "Send us a message"}" action="...">`,
+      acceptance: "Lighthouse's Agentic Browsing category lists the form as a registered tool.",
+      estimatedEffort: "15-30 min",
+      workType: "code",
+      docsUrl: DOCS.webmcp
+    });
+  }
+  if (check.kind === "store" && !check.present?.includes("Universal Commerce Protocol profile")) {
+    add({
+      issueId: "agent-readiness-ucp",
+      severity: "notice",
+      title: "AI Answer Readiness: no checkout profile for AI shopping agents",
+      affectedPages: [],
+      proof: "GET /.well-known/ucp returned no Universal Commerce Protocol profile.",
+      why: "Google AI Mode, Gemini and other shopping agents read a store's UCP profile before they can check out for a buyer. Shopify, Salesforce and others publish it for you once it is switched on.",
+      fix: "Turn on agentic checkout in your store platform (Shopify Agentic Storefronts, Salesforce Commerce UCP), or publish a UCP profile at /.well-known/ucp.",
+      acceptance: "GET /.well-known/ucp returns a JSON profile listing your checkout capabilities.",
+      estimatedEffort: "30-90 min",
+      workType: "config",
+      docsUrl: DOCS.ucp
+    });
+  }
+}
+
+export function agentReadinessPenalty(check = {}) {
+  if (!check?.steps) return 0;
+  return (check.heavyPages?.length ? 6 : 0) + (markdownMissing(check) ? 3 : 0);
+}

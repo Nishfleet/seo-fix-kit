@@ -3,6 +3,7 @@ import { useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
+import UninstallCheck from "./UninstallCheck.jsx";
 
 const PROVIDERS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
 const STATUS_LABELS = {
@@ -305,7 +306,7 @@ function Application({ reportId, application, onChange }) {
   );
 }
 
-export default function CmsFixPanel({ reportId }) {
+export default function CmsFixPanel({ reportId, agentFiles }) {
   const queryClient = useQueryClient();
   const [notice] = useState(returnMessage);
   const [preview, setPreview] = useState(null);
@@ -357,6 +358,7 @@ export default function CmsFixPanel({ reportId }) {
               Disconnect
             </button>
           </p>
+          <UninstallCheck connectionId={connection.id} onReverted={refresh} />
           {!preview && (
             <button
               className="app-button"
@@ -387,7 +389,7 @@ export default function CmsFixPanel({ reportId }) {
           )}
         </div>
       )}
-      <EdgeFixes candidates={data.candidates} siteHost={data.siteHost} />
+      <EdgeFixes agentFiles={agentFiles} candidates={data.candidates} siteHost={data.siteHost} />
       {data.applications?.length > 0 && (
         <ul className="cms-applications">
           {data.applications.map((application) => (
