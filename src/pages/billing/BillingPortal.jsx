@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -15,6 +15,8 @@ import { formatDate } from "../../lib/format.js";
 import { statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
+
+const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
 
 const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
 
@@ -48,7 +50,7 @@ function ManageBillingButton() {
         {open.isPending || open.isSuccess ? "Opening billing…" : "Manage billing"}
       </button>
       <p className="app-footnote">
-        Cancel or change your plan, update your card and download invoices on the secure Dodo Payments page.
+        Update your card, change billing details and download invoices on the secure Dodo Payments page.
       </p>
       {open.isError && <StatusMessage tone="error">{open.error.message}</StatusMessage>}
     </div>
@@ -258,6 +260,11 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
               Signed in as <strong>{billing.owner?.email || ownerEmail}</strong>. {planText}
             </p>
             {billing.manageBilling && <ManageBillingButton />}
+            {billing.manageBilling && (
+              <Suspense fallback={null}>
+                <PlanLifecycle />
+              </Suspense>
+            )}
             {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
               <div>
                 {annualReady.proof_monitoring && <YearlyToggle checked={yearly} onChange={setYearly} />}

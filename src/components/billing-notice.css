@@ -1,0 +1,22 @@
+.billing-notice {
+  align-items: center;
+  background: var(--warning-surface);
+  border: 1px solid var(--gold-line);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  justify-content: space-between;
+  margin: 0 0 var(--space-24);
+  padding: var(--space-12) var(--space-16);
+}
+
+.billing-notice p {
+  color: var(--ink);
+  font-size: var(--text-14);
+  margin: 0;
+}
+
+.billing-notice strong {
+  color: var(--warning);
+}
