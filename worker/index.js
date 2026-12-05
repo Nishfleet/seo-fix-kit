@@ -342,6 +342,7 @@ for (const path of [
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
   "/api/reports/:id/ignored-issues",
+  "/api/reports/:id/content-policy",
   "/api/reports/:id/log-analysis",
   "/api/reports/:id/crawler-beacon",
   "/api/reports/:id/crawler-hits",
@@ -377,6 +378,8 @@ app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration))
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
 app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 app.delete("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
+app.get("/api/reports/:id/content-policy", route(reports.contentPolicy));
+app.put("/api/reports/:id/content-policy", route(reports.contentPolicy));
 app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));

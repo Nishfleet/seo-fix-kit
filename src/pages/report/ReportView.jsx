@@ -63,6 +63,7 @@ const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
 const QualityAuditPanel = lazy(() => import("./QualityAuditPanel.jsx"));
+const ContentPolicyPanel = lazy(() => import("./ContentPolicyPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
 const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
@@ -193,6 +194,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.qualityAudit?.status === "ready" && (
       <Suspense key="quality-audit" fallback={null}>
         <QualityAuditPanel audit={report.qualityAudit} />
+      </Suspense>
+    ),
+    report.id && !report.teaser && (
+      <Suspense key="content-policy" fallback={null}>
+        <ContentPolicyPanel reportId={report.id} lastRun={report.contentPolicy || null} />
       </Suspense>
     ),
     competitorBenchmark?.status === "ready" && (

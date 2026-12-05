@@ -16,6 +16,8 @@ import { cleanText, isSafeReportId, isSafeUuid, normalizeEmail, parseJson } from
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
 import { applyIgnoredIssues, ignoreRuleFor } from "../../shared/ignored-issues.js";
 import { deleteIgnoreRule, ignoreRulesFor, saveIgnoreRule } from "../lib/ignored-issues.js";
+import { contentPolicyFor, saveContentPolicy } from "../lib/content-policy.js";
+import { contentPolicyText, parseContentPolicy } from "../../shared/content-policy.js";
 
 const TeamMemberBody = body({
   email: z.string().nullish(),
@@ -47,6 +49,14 @@ const IgnoreIssueBody = body({
   note: text(300),
   pattern: text(300),
   pageUrl: text(2000)
+});
+
+const ContentPolicyBody = body({
+  rules: z
+    .string()
+    .max(12000)
+    .nullish()
+    .transform((value) => value || "")
 });
 
 const RepairProposalApprovalBody = body({ action: text(40), ownerNote: text(1000), owner_note: text(1000) });
@@ -179,6 +189,31 @@ async function changeIgnoredIssue(request, env) {
   const rule = ignoreRuleFor(finding, { everyPage: input.everyPage, note: input.note });
   await saveIgnoreRule(env, { ownerEmail, targetHost: row.target_host, rule, byEmail: access.ownerEmail });
   return jsonNoStore({ ok: true, rule });
+}
+
+async function contentPolicy(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const reportId = reportIdFromSuffixPath(new URL(request.url).pathname, "/content-policy");
+  const row = await ownerReportRow(env, reportId, access);
+  if (!row?.target_host) return json({ error: "Report not found." }, 404);
+  const ownerEmail = row.owner_email || access.ownerEmail;
+  if (request.method === "GET") {
+    const rules = await contentPolicyFor(env, ownerEmail, row.target_host);
+    return jsonNoStore({ ok: true, host: row.target_host, rules });
+  }
+  const parsed = await parseJsonBody(request, ContentPolicyBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const policy = parseContentPolicy(parsed.data.rules || "");
+  if (!policy.ok) return jsonNoStore({ error: policy.error }, 400);
+  const rules = contentPolicyText(policy.rules);
+  await saveContentPolicy(env, {
+    ownerEmail,
+    targetHost: row.target_host,
+    rulesText: rules,
+    byEmail: access.ownerEmail
+  });
+  return jsonNoStore({ ok: true, host: row.target_host, rules, count: policy.rules.length });
 }
 
 async function updateRepairProposalApproval(request, env) {
@@ -621,6 +656,7 @@ function summarizeIssuePatterns(rows) {
 
 export {
   changeIgnoredIssue,
+  contentPolicy,
   cleanIssueStatus,
   cleanTeamRole,
   createTeamMember,

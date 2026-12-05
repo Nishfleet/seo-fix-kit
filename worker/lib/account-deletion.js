@@ -153,6 +153,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM report_fan_outs WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e),
     run(`DELETE FROM issue_collaboration WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e),
     run(`DELETE FROM ignored_issues WHERE owner_email = ?`, e),
+    run(`DELETE FROM content_policies WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_pushes WHERE owner_email = ?`, e),
     run(`DELETE FROM report_feeds WHERE owner_email = ?`, e),

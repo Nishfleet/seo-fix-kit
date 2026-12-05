@@ -14,6 +14,7 @@ import {
 } from "../../shared/audit-engine.js";
 import { backlinkRowsKey, parseBacklinkRows } from "../../shared/backlink-audit.js";
 import { extractionRulesKey, parseExtractionRules } from "../../shared/custom-extraction.js";
+import { contentPolicyFor } from "../lib/content-policy.js";
 import { crawlSettingsActive, crawlSettingsKey, parseCrawlSettings } from "../../shared/crawl-settings.js";
 import { openJson, sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { keywordRowsKey, parseKeywordRows } from "../../shared/keyword-rank-audit.js";
@@ -1107,6 +1108,7 @@ async function processAuditJob(env, jobId, context = {}) {
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls,
       extractionRules: parseJson(row.extraction_rules_json, []),
+      contentPolicy: await contentPolicyFor(env, row.owner_email, row.target_host),
       crawlSettings: parseJson(row.crawl_settings_json, null),
       crawlAuth: await crawlAuthFor(env, row),
       renderedCrawlTarget: row.rendered_crawl_target || 0,
