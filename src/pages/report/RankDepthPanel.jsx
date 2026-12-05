@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
@@ -24,12 +24,18 @@ export default function RankDepthPanel({ reportId }) {
     }
   });
   const [state, setState] = useState({ status: "idle", error: "" });
+  const saving = useRef(false);
   const data = loaded.data;
   if (!data || !data.available || !data.rows.length) return null;
 
   async function toggle(event) {
+    if (saving.current) return;
+    saving.current = true;
+    const daily = event.target.checked;
     setState({ status: "saving", error: "" });
-    const { ok, payload } = await apiRequest(path, { method: "PUT", body: { daily: event.target.checked } });
+    const { ok, payload } = await apiRequest(path, { method: "PUT", body: { daily } }).finally(() => {
+      saving.current = false;
+    });
     if (!ok || !payload.ok) {
       setState({ status: "error", error: apiErrorMessage(payload, "That didn’t save. Try again.") });
       return;

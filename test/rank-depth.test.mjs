@@ -1,16 +1,44 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { DAILY_DEPTH, DEEP_DEPTH, RANK_SHARE, rankPlan } from "../shared/rank-plan.js";
+import {
+  DAILY_DEPTH,
+  DEEP_DEPTH,
+  LIVE_COST_USD,
+  QUEUED_DAILY_COST_USD,
+  QUEUED_DEEP_COST_USD,
+  RANK_SHARE,
+  queuedCost,
+  rankPlan
+} from "../shared/rank-plan.js";
 import { rankDrops } from "../shared/serp-insights.js";
-import { collectRankTasks, queueDailyRankChecks, saveDailyRankSettings } from "../worker/lib/rank-queue.js";
+import {
+  collectRankTasks,
+  queueDailyRankChecks,
+  queueRankChecks,
+  saveDailyRankSettings
+} from "../worker/lib/rank-queue.js";
+import { createAllowance } from "../shared/spend-budget.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
 import { rankDepthFor } from "../worker/routes/rank-depth.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const PLANS = ["fix_pack", "proof_monitoring", "agency_workspace"];
 
-test("a rank plan never projects more than its share of the monthly allowance, and more budget never tracks less", () => {
+const CEILING_PROBE = 1e6;
+
+function priced(plan, provider, counts) {
+  const weeks = plan === "fix_pack" ? 1 : 4.35;
+  const units = { keywords: LIVE_COST_USD[provider] * weeks };
+  if (provider === "dataforseo") {
+    units.deep = QUEUED_DEEP_COST_USD * weeks;
+    if (plan !== "fix_pack") units.daily = QUEUED_DAILY_COST_USD * 31;
+  }
+  const usd = Object.entries(units).reduce((sum, [field, unit]) => sum + counts[field] * unit, 0);
+  return { units, usd };
+}
+
+test("a rank plan stays inside its share, leaves less than one check unspent, and never tracks less with more budget", () => {
   fc.assert(
     fc.property(
       fc.constantFrom(...PLANS),
@@ -21,7 +49,15 @@ test("a rank plan never projects more than its share of the monthly allowance, a
         const [low, high] = a <= b ? [a, b] : [b, a];
         const small = rankPlan(plan, { budgetUsd: low, provider });
         const big = rankPlan(plan, { budgetUsd: high, provider });
-        assert.ok(small.monthlyUsd <= low * RANK_SHARE + 1e-6, `${plan} ${low} ${small.monthlyUsd}`);
+        const share = low * RANK_SHARE;
+        const { units, usd } = priced(plan, provider, small);
+        assert.ok(usd <= share + 1e-6, `${plan} ${provider} ${low}: ${usd} > ${share}`);
+        const ceilings = rankPlan(plan, { budgetUsd: CEILING_PROBE, provider });
+        for (const [field, unit] of Object.entries(units)) {
+          const room = field === "keywords" ? ceilings.keywords : Math.min(ceilings[field], small.keywords);
+          if (small[field] < room)
+            assert.ok(share - usd < unit + 1e-6, `${plan} ${provider} ${low} wastes on ${field}`);
+        }
         assert.ok(small.deep <= small.keywords && small.daily <= small.keywords);
         for (const field of ["keywords", "deep", "daily"]) assert.ok(big[field] >= small[field], field);
         if (provider === "serper") assert.equal(small.deep + small.daily, 0);
@@ -31,6 +67,54 @@ test("a rank plan never projects more than its share of the monthly allowance, a
   );
   assert.deepEqual(rankPlan(""), { keywords: 0, deep: 0, daily: 0, depth: 10, monthlyUsd: 0 });
   assert.ok(rankPlan("proof_monitoring").keywords > 50, "Pro tracks more than the old cap of 50");
+});
+
+test("a keyword the provider refuses is never charged, and only queued checks reach the spend row", async () => {
+  const db = createTestD1();
+  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", WAITLIST_DB: db };
+  const allowance = createAllowance(1, 0);
+  const fetcher = async (url, init) => {
+    const tasks = JSON.parse(String(init.body));
+    return Response.json({
+      tasks: tasks.map((task, index) =>
+        task.keyword === "refused" ? { status_code: 40501 } : { id: `ok-${index}`, status_code: 20100 }
+      )
+    });
+  };
+  const result = await queueRankChecks(
+    env,
+    {
+      ownerEmail: "pro@x.co",
+      domain: "site.com",
+      market: "US",
+      keywords: ["fine", "refused", "also fine"],
+      depth: DAILY_DEPTH,
+      kind: "daily",
+      allowance
+    },
+    { fetcher, now: Date.parse("2026-12-05T10:00:00Z") }
+  );
+  const rows = (await db.prepare("SELECT keyword FROM rank_tasks").all()).results;
+  assert.equal(result.queued, rows.length);
+  assert.deepEqual(rows.map((row) => row.keyword).sort(), ["also fine", "fine"]);
+  assert.equal(allowance.calls, rows.length);
+  assert.ok(Math.abs(allowance.used - rows.length * queuedCost(DAILY_DEPTH)) < 1e-9);
+
+  const down = createAllowance(1, 0);
+  const offline = await queueRankChecks(
+    env,
+    {
+      ownerEmail: "pro@x.co",
+      domain: "other.com",
+      market: "US",
+      keywords: ["a"],
+      depth: 100,
+      kind: "deep",
+      allowance: down
+    },
+    { fetcher: async () => new Response("down", { status: 503 }), now: Date.parse("2026-12-05T10:00:00Z") }
+  );
+  assert.deepEqual([offline.queued, down.calls, down.used], [0, 0, 0]);
 });
 
 test("a keyword that was past the top 10 is not a drop when a top-10 check misses it", () => {
@@ -73,13 +157,16 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
   const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", REPORTS: memoryBucket(), WAITLIST_DB: db };
   const posted = [];
   const deepPosition = 37;
+  let liveBest = 1;
   const dailyPosition = 9;
   const fetcher = async (url, init) => {
     const href = String(url);
     if (href.endsWith("/organic/live/advanced")) {
       const [task] = JSON.parse(String(init.body));
       const urls =
-        task.keyword === "best crm" ? ["https://site.com/crm", "https://rival.com/x"] : ["https://big.com/p"];
+        task.keyword === "best crm"
+          ? Array.from({ length: 10 }, (_, i) => (i + 1 === liveBest ? "https://site.com/crm" : `https://r${i}.com/`))
+          : ["https://big.com/p"];
       return Response.json(payload(organic(urls)));
     }
     if (href.endsWith("/organic/task_post")) {
@@ -118,7 +205,7 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
   let depth = await rankDepthFor(env, who, report, now + 180_000);
   const pricing = depth.rows.find((row) => row.keyword === "crm pricing");
   assert.deepEqual([pricing.position, pricing.depth, pricing.url], [37, DEEP_DEPTH, "https://site.com/landing"]);
-  assert.equal(depth.plan.daily, rankPlan("proof_monitoring").daily);
+  assert.ok(depth.plan.daily > 0);
 
   await saveDailyRankSettings(env, {
     ownerEmail: "pro@x.co",
@@ -141,6 +228,31 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
     .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ?")
     .bind("pro@x.co")
     .first();
-  const liveAndAiMode = 2 * 0.003 + 2 * 0.004;
-  assert.ok(Math.abs(spent.usd - (liveAndAiMode + 0.006 + 2 * 0.0018)) < 1e-9, String(spent.usd));
+  const queuedRows = (await db.prepare("SELECT depth, kind FROM rank_tasks").all()).results;
+  const dailySpend = await db
+    .prepare("SELECT usd, calls FROM vendor_spend WHERE owner_email = ? AND vendor = 'dataforseo-rank-queue'")
+    .bind("pro@x.co")
+    .first();
+  const dailyRows = queuedRows.filter((row) => row.kind === "daily");
+  assert.equal(dailySpend.calls, dailyRows.length);
+  assert.ok(Math.abs(dailySpend.usd - dailyRows.reduce((sum, row) => sum + queuedCost(row.depth), 0)) < 1e-9);
+  assert.ok(spent.usd >= result.cost.usd + dailySpend.usd - 1e-9);
+  assert.ok(spent.usd <= 5, "inside the Pro allowance");
+
+  liveBest = 9;
+  env.REPORTS = memoryBucket();
+  const later = await rankTrackingForAudit(env, job, {
+    keywordRows: [{ keyword: "best crm" }],
+    searchConsoleRows: [],
+    competitorUrls: [],
+    fetcher,
+    now: tomorrow + 7_200_000
+  });
+  assert.equal(later.status, "ready");
+  assert.ok(Array.isArray(later.drops?.rows));
+  assert.equal(later.keywords.find((row) => row.keyword === "best crm").position, 9);
+  assert.ok(
+    !(later.drops?.rows || []).some((row) => row.keyword === "best crm"),
+    "a drop the daily check already reported is not reported again by the next audit"
+  );
 });

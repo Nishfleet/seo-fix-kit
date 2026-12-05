@@ -1,0 +1,484 @@
+import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { registrableDomain } from "../../shared/link-graph.js";
+import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
+import { cleanText } from "../../shared/text.js";
+import { ignoreRulesFor } from "./ignored-issues.js";
+import { hydrateReportRow } from "./report-data.js";
+import { openJson, secretBoxConfigured } from "./secret-box.js";
+import { sha256Hex } from "./security.js";
+import { parseJson } from "./text.js";
+
+export const BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery";
+export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const API = "https://bigquery.googleapis.com/bigquery/v2";
+const OFFERS = ["proof_monitoring", "agency_workspace"];
+const OFFER_LIST = OFFERS.map((key) => `'${key}'`).join(", ");
+const PLAN_SQL = `(b.access_mode = 'founder-override' OR EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email =
+  b.owner_email AND e.offer_key IN (${OFFER_LIST}) AND e.status = 'active' AND e.revoked_at IS NULL))`;
+const DAY_MS = 86_400_000;
+const RETRY_MS = 3 * 3_600_000;
+const EXPORTS_PER_TICK = 3;
+export const REPORTS_PER_RUN = 10;
+export const ROWS_PER_RUN = 1000;
+const INSERT_CHUNK = 500;
+const ROLE_HINT = " Give the service account the BigQuery Data Editor and BigQuery Job User roles on this project.";
+
+export class BigQueryError extends Error {}
+
+const field = (name, type, mode = "NULLABLE") => ({ name, type, mode });
+export const BIGQUERY_TABLES = {
+  audits: {
+    partitionBy: "audited_at",
+    fields: [
+      field("report_id", "STRING", "REQUIRED"),
+      field("host", "STRING", "REQUIRED"),
+      field("audited_at", "TIMESTAMP", "REQUIRED"),
+      field("score", "INTEGER"),
+      field("critical", "INTEGER"),
+      field("warnings", "INTEGER"),
+      field("notices", "INTEGER"),
+      field("pages_scanned", "INTEGER")
+    ]
+  },
+  issues: {
+    partitionBy: "audited_at",
+    fields: [
+      field("report_id", "STRING", "REQUIRED"),
+      field("host", "STRING", "REQUIRED"),
+      field("audited_at", "TIMESTAMP", "REQUIRED"),
+      field("issue", "STRING"),
+      field("severity", "STRING"),
+      field("page", "STRING"),
+      field("fix", "STRING"),
+      field("status", "STRING")
+    ]
+  },
+  ranks: {
+    partitionBy: "checked_at",
+    fields: [
+      field("host", "STRING", "REQUIRED"),
+      field("keyword", "STRING", "REQUIRED"),
+      field("checked_at", "TIMESTAMP", "REQUIRED"),
+      field("position", "INTEGER"),
+      field("url", "STRING"),
+      field("engine", "STRING"),
+      field("location", "STRING")
+    ]
+  },
+  ai_visibility: {
+    partitionBy: "checked_at",
+    fields: [
+      field("host", "STRING", "REQUIRED"),
+      field("checked_at", "TIMESTAMP", "REQUIRED"),
+      field("engine", "STRING"),
+      field("model", "STRING"),
+      field("prompt", "STRING"),
+      field("mentioned", "BOOLEAN"),
+      field("cited", "BOOLEAN"),
+      field("position", "INTEGER")
+    ]
+  }
+};
+
+export const sealContext = (ownerEmail) => `bigquery:${ownerEmail}`;
+
+export function parseServiceAccountKey(input) {
+  let key = input;
+  if (typeof input === "string") {
+    try {
+      key = JSON.parse(input);
+    } catch {
+      return { error: "Paste the whole JSON key file, from the first { to the last }." };
+    }
+  }
+  if (!key || typeof key !== "object" || key.type !== "service_account")
+    return { error: "That isn't a service account key. Create a JSON key for a service account in Google Cloud." };
+  const clientEmail = String(key.client_email || "").trim();
+  const privateKey = String(key.private_key || "");
+  if (!/^[^@\s]+@[a-z0-9.-]+\.gserviceaccount\.com$/i.test(clientEmail) || !/BEGIN PRIVATE KEY/.test(privateKey))
+    return { error: "That key is missing its client_email or private_key. Download a fresh JSON key." };
+  return {
+    key: {
+      clientEmail,
+      privateKey,
+      privateKeyId: cleanText(key.private_key_id, 100),
+      projectId: cleanText(key.project_id, 100)
+    }
+  };
+}
+
+export function cleanDestination(input = {}, fallbackProject = "") {
+  const projectId = cleanText(input.projectId || fallbackProject, 100).toLowerCase();
+  const datasetId = cleanText(input.datasetId, 1024);
+  const location = cleanText(input.location || "US", 40);
+  if (!/^([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId))
+    return { error: "Enter the Google Cloud project ID, like my-project-123." };
+  if (!/^[A-Za-z0-9_]{1,1024}$/.test(datasetId))
+    return { error: "Enter a dataset ID using letters, numbers and underscores, like seo_fix_kit." };
+  if (!/^[A-Za-z0-9-]{2,40}$/.test(location))
+    return { error: "Enter a BigQuery location, like US, EU or us-central1." };
+  return { destination: { projectId, datasetId, location } };
+}
+
+const encoder = new TextEncoder();
+
+function base64Url(bytes) {
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const jsonPart = (value) => base64Url(encoder.encode(JSON.stringify(value)));
+
+function pemToDer(pem) {
+  const body = String(pem)
+    .replace(/-----[A-Z ]+-----/g, "")
+    .replace(/\\n/g, "")
+    .replace(/\s+/g, "");
+  return Uint8Array.from(atob(body), (character) => character.charCodeAt(0));
+}
+
+export async function signServiceAccountJwt(key, now = Date.now()) {
+  const iat = Math.floor(now / 1000);
+  const header = { alg: "RS256", typ: "JWT", ...(key.privateKeyId ? { kid: key.privateKeyId } : {}) };
+  const claims = { iss: key.clientEmail, scope: BIGQUERY_SCOPE, aud: GOOGLE_TOKEN_URL, iat, exp: iat + 3600 };
+  const input = `${jsonPart(header)}.${jsonPart(claims)}`;
+  const signingKey = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToDer(key.privateKey),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", signingKey, encoder.encode(input));
+  return `${input}.${base64Url(signature)}`;
+}
+
+export function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed Google hosts: oauth2.googleapis.com and bigquery.googleapis.com
+  return fetch(input, init);
+}
+
+export async function mintAccessToken(key, fetcher = vendorFetch, now = Date.now()) {
+  let assertion;
+  try {
+    assertion = await signServiceAccountJwt(key, now);
+  } catch {
+    throw new BigQueryError("The private key in that file can't be read. Download a fresh JSON key.");
+  }
+  const response = await fetcher(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }).toString(),
+    signal: AbortSignal.timeout(15_000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.access_token)
+    throw new BigQueryError(
+      cleanText(
+        `Google refused the key: ${payload.error_description || payload.error || `answered ${response.status}`}`
+      )
+    );
+  return payload.access_token;
+}
+
+export function bigQueryClient(token, fetcher = vendorFetch) {
+  return async (method, path, body) => {
+    const response = await fetcher(`${API}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(25_000)
+    });
+    return { status: response.status, payload: await response.json().catch(() => ({})) };
+  };
+}
+
+function googleError(action, { status, payload }) {
+  const message = payload?.error?.message || `BigQuery answered ${status}`;
+  return new BigQueryError(cleanText(`${action}: ${message}${status === 403 ? ROLE_HINT : ""}`, 400));
+}
+
+const datasetPath = ({ projectId, datasetId }) =>
+  `/projects/${encodeURIComponent(projectId)}/datasets/${encodeURIComponent(datasetId)}`;
+
+export function tableResource(destination, tableId) {
+  const spec = BIGQUERY_TABLES[tableId];
+  return {
+    tableReference: { projectId: destination.projectId, datasetId: destination.datasetId, tableId },
+    description: `SEO Fix Kit ${tableId.replace("_", " ")}`,
+    schema: { fields: spec.fields },
+    timePartitioning: { type: "DAY", field: spec.partitionBy }
+  };
+}
+
+export async function ensureSchema(call, destination) {
+  const dataset = await call("GET", datasetPath(destination));
+  if (dataset.status === 404) {
+    const made = await call("POST", `/projects/${encodeURIComponent(destination.projectId)}/datasets`, {
+      datasetReference: { projectId: destination.projectId, datasetId: destination.datasetId },
+      location: destination.location
+    });
+    if (made.status >= 300 && made.status !== 409) throw googleError("Creating the dataset", made);
+  } else if (dataset.status >= 300) throw googleError("Opening the dataset", dataset);
+  for (const tableId of Object.keys(BIGQUERY_TABLES)) {
+    const made = await call("POST", `${datasetPath(destination)}/tables`, tableResource(destination, tableId));
+    if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} table`, made);
+  }
+}
+
+export function nextBatch(rows, key, limit) {
+  if (rows.length < limit) return { rows, cursor: rows.at(-1)?.[key] ?? null, more: false };
+  const last = rows.at(-1)[key];
+  const kept = rows.filter((row) => row[key] !== last);
+  if (!kept.length) return { rows, cursor: last, more: true };
+  return { rows: kept, cursor: kept.at(-1)[key], more: true };
+}
+
+export function hostVariants(host) {
+  const bare = String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+  if (!bare) return [];
+  return [...new Set([bare, `www.${bare}`, registrableDomain(bare) || bare])];
+}
+
+const toInt = (value) => (value === null || value === undefined || value === "" ? null : Math.round(Number(value)));
+
+export function auditRow(row) {
+  const summary = parseJson(row.summary_json, {});
+  return {
+    report_id: row.id,
+    host: row.target_host,
+    audited_at: row.created_at,
+    score: toInt(row.score),
+    critical: toInt(summary.critical),
+    warnings: toInt(summary.warnings),
+    notices: toInt(summary.notices),
+    pages_scanned: toInt(summary.pagesScanned)
+  };
+}
+
+export function issueRows(row, report) {
+  return deriveRepairQueueItems(report).map((item) => ({
+    report_id: row.id,
+    host: row.target_host,
+    audited_at: row.created_at,
+    issue: cleanText(item.title, 1000),
+    severity: item.severity || "",
+    page: item.pageUrl || "",
+    fix: cleanText(item.fix, 4000),
+    status: item.status || ""
+  }));
+}
+
+export function rankRow(row) {
+  return {
+    host: row.site_domain,
+    keyword: row.keyword,
+    checked_at: row.checked_at,
+    position: toInt(row.position) || null,
+    url: row.url || null,
+    engine: "google",
+    location: row.market || null
+  };
+}
+
+export function aiVisibilityRow(row) {
+  return {
+    host: row.target_host,
+    checked_at: row.created_at,
+    engine: row.provider,
+    model: row.model || null,
+    prompt: row.prompt,
+    mentioned: Boolean(row.mentioned),
+    cited: Boolean(row.cited),
+    position: toInt(row.position)
+  };
+}
+
+const inClause = (values) => values.map(() => "?").join(", ");
+
+export async function collectRows(env, connection, cursors = {}) {
+  const db = env.WAITLIST_DB;
+  const owner = connection.owner_email;
+  const hosts = hostVariants(connection.target_host);
+  const hostSql = (column) => (hosts.length ? ` AND ${column} IN (${inClause(hosts)})` : "");
+  const audits = await db
+    .prepare(
+      `SELECT id, target_host, score, summary_json, report_json, created_at FROM audit_reports WHERE owner_email = ? AND
+        created_at > ?${hostSql("target_host")} ORDER BY created_at ASC LIMIT ?`
+    )
+    .bind(owner, cursors.audits || "", ...hosts, REPORTS_PER_RUN)
+    .all();
+  const ranks = await db
+    .prepare(
+      `SELECT site_domain, keyword, market, checked_at, position, url FROM serp_snapshots WHERE owner_email = ? AND
+        checked_at > ?${hostSql("site_domain")} ORDER BY checked_at ASC LIMIT ?`
+    )
+    .bind(owner, cursors.ranks || "", ...hosts, ROWS_PER_RUN)
+    .all();
+  const answers = await db
+    .prepare(
+      `SELECT s.target_host, x.provider, x.model, x.prompt, x.mentioned, x.cited, x.position, x.created_at FROM
+        ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ? AND x.created_at
+        > ? AND x.error IS NULL${hostSql("s.target_host")} ORDER BY x.created_at ASC LIMIT ?`
+    )
+    .bind(owner, cursors.ai_visibility || "", ...hosts, ROWS_PER_RUN)
+    .all();
+  const auditBatch = nextBatch(audits.results || [], "created_at", REPORTS_PER_RUN);
+  const rankBatch = nextBatch(ranks.results || [], "checked_at", ROWS_PER_RUN);
+  const aiBatch = nextBatch(answers.results || [], "created_at", ROWS_PER_RUN);
+  const rulesByHost = new Map();
+  const issues = [];
+  for (const row of auditBatch.rows) {
+    if (!rulesByHost.has(row.target_host))
+      rulesByHost.set(row.target_host, await ignoreRulesFor(env, owner, row.target_host));
+    const hydrated = await hydrateReportRow(env, { ...row }).catch(() => null);
+    const report = parseJson(hydrated?.report_json, null);
+    if (report) issues.push(...issueRows(row, applyIgnoredIssues(report, rulesByHost.get(row.target_host))));
+  }
+  return {
+    tables: {
+      audits: auditBatch.rows.map(auditRow),
+      issues,
+      ranks: rankBatch.rows.map(rankRow),
+      ai_visibility: aiBatch.rows.map(aiVisibilityRow)
+    },
+    cursors: {
+      audits: auditBatch.cursor || cursors.audits || "",
+      ranks: rankBatch.cursor || cursors.ranks || "",
+      ai_visibility: aiBatch.cursor || cursors.ai_visibility || ""
+    },
+    more: auditBatch.more || rankBatch.more || aiBatch.more
+  };
+}
+
+const INSERT_KEYS = {
+  audits: ["report_id"],
+  issues: ["report_id", "issue", "page"],
+  ranks: ["host", "keyword", "location", "checked_at"],
+  ai_visibility: ["host", "engine", "prompt", "checked_at"]
+};
+
+export async function insertRequests(destination, tableId, rows) {
+  const requests = [];
+  for (let start = 0; start < rows.length; start += INSERT_CHUNK) {
+    const chunk = rows.slice(start, start + INSERT_CHUNK);
+    requests.push({
+      path: `${datasetPath(destination)}/tables/${tableId}/insertAll`,
+      body: {
+        ignoreUnknownValues: true,
+        rows: await Promise.all(
+          chunk.map(async (json) => ({
+            insertId: (await sha256Hex(`${tableId}|${INSERT_KEYS[tableId].map((key) => json[key]).join("|")}`)).slice(
+              0,
+              40
+            ),
+            json
+          }))
+        )
+      }
+    });
+  }
+  return requests;
+}
+
+async function sendRows(call, destination, tableId, rows) {
+  for (const request of await insertRequests(destination, tableId, rows)) {
+    const answer = await call("POST", request.path, request.body);
+    if (answer.status >= 300) throw googleError(`Sending ${tableId.replace("_", " ")}`, answer);
+    const failed = answer.payload?.insertErrors || [];
+    if (failed.length)
+      throw new BigQueryError(
+        cleanText(
+          `BigQuery turned down ${failed.length} ${tableId.replace("_", " ")} rows: ${failed[0]?.errors?.[0]?.message || "unknown reason"}`,
+          400
+        )
+      );
+  }
+}
+
+export function destinationOf(row) {
+  return { projectId: row.project_id, datasetId: row.dataset_id, location: row.location };
+}
+
+export async function exportConnection(env, row, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  let key;
+  try {
+    key = await openJson(env, row.key_sealed, sealContext(row.owner_email));
+  } catch {
+    throw new BigQueryError("Reconnect BigQuery. The saved key can't be read.");
+  }
+  const call = bigQueryClient(await mintAccessToken(key, fetcher, now), fetcher);
+  const destination = destinationOf(row);
+  await ensureSchema(call, destination);
+  const collected = await collectRows(env, row, parseJson(row.cursors_json, {}));
+  let sent = 0;
+  for (const [tableId, rows] of Object.entries(collected.tables)) {
+    if (!rows.length) continue;
+    await sendRows(call, destination, tableId, rows);
+    sent += rows.length;
+  }
+  return { rows: sent, cursors: collected.cursors, more: collected.more };
+}
+
+export async function runExport(env, row, options = {}) {
+  const now = options.now || Date.now();
+  const at = new Date(now).toISOString();
+  try {
+    const result = await exportConnection(env, row, { ...options, now });
+    await env.WAITLIST_DB.prepare(
+      `UPDATE bigquery_exports SET cursors_json = ?, last_export_at = ?, last_rows = ?, last_error = NULL,
+        next_export_at = ?, updated_at = ? WHERE owner_email = ?`
+    )
+      .bind(
+        JSON.stringify(result.cursors),
+        at,
+        result.rows,
+        new Date(result.more ? now : now + DAY_MS).toISOString(),
+        at,
+        row.owner_email
+      )
+      .run();
+    return { ok: true, rows: result.rows, more: result.more };
+  } catch (error) {
+    const message =
+      error instanceof BigQueryError ? error.message : "BigQuery didn't answer. We'll try again in a few hours.";
+    if (!(error instanceof BigQueryError)) console.error("BigQuery export failed", error?.name || "error");
+    await env.WAITLIST_DB.prepare(
+      `UPDATE bigquery_exports SET last_error = ?, next_export_at = ?, updated_at = ? WHERE owner_email = ?`
+    )
+      .bind(message, new Date(now + RETRY_MS).toISOString(), at, row.owner_email)
+      .run();
+    return { ok: false, error: message };
+  }
+}
+
+export async function bigQueryIncluded(env, access) {
+  if (access.accessMode === "founder-override") return true;
+  if (!access.ownerEmail) return false;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS included FROM offer_entitlements WHERE owner_email = ? AND offer_key IN (${OFFER_LIST}) AND status =
+      'active' AND revoked_at IS NULL LIMIT 1`
+  )
+    .bind(access.ownerEmail)
+    .first();
+  return Boolean(row);
+}
+
+export async function runBigQueryExports(env, options = {}) {
+  if (!secretBoxConfigured(env)) return { exported: 0 };
+  const now = options.now || Date.now();
+  const due = await env.WAITLIST_DB.prepare(
+    `SELECT b.* FROM bigquery_exports b WHERE b.next_export_at <= ? AND ${PLAN_SQL} ORDER BY b.next_export_at ASC
+      LIMIT ?`
+  )
+    .bind(new Date(now).toISOString(), EXPORTS_PER_TICK)
+    .all();
+  let exported = 0;
+  for (const row of due.results || []) {
+    if ((await runExport(env, row, { ...options, now })).ok) exported += 1;
+  }
+  return { exported };
+}

@@ -412,10 +412,19 @@ export const HELP_ARTICLES = [
     slug: "teammates",
     category: "agency",
     title: "Invite teammates",
-    summary: "Add teammates to a report's repair board and assign them fixes.",
-    keywords: ["team", "teammate", "seats", "invite", "collaborate", "assign"],
+    summary: "Share your workspace with teammates, pick their role and assign them fixes.",
+    keywords: ["team", "teammate", "seats", "invite", "collaborate", "assign", "role", "viewer", "workspace"],
     body: [
-      "Open a report's **Repair board** and add a teammate by email. They can then pick up and update the fixes assigned to them.",
+      "Open a report's **Repair board** and add a teammate by email. They get an email, and when they sign in with that address they land in your workspace with your reports, sites and connections.",
+      {
+        list: [
+          "**Admin**: everything an editor can do, plus adding teammates and changing connections and report domains.",
+          "**Editor**: runs audits, assigns problems and marks fixes.",
+          "**Viewer**: reads every report and its proof but can't change anything."
+        ]
+      },
+      "Billing, your account, passkeys and API keys stay with you, the owner, whatever the role.",
+      "When you assign a problem, the teammate gets an email with a link to it. Teammates switch between your workspace and their own from **Workspace** at the bottom of the sidebar. Removing a teammate ends their access straight away.",
       `Workspaces hold up to ${PAID_AGENCY_LIMITS.teamSeats} active teammates.`
     ],
     related: ["repair-queue", "agency-white-label"]

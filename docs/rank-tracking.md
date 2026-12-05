@@ -23,18 +23,22 @@ only, capped per plan. No subscription.
 
 Caps are not fixed numbers: `rankPlan` in `shared/rank-plan.js` derives them
 from the plan's monthly data allowance (`shared/spend-budget.js`), keeping
-70% of it for rank checks (45% audit-time checks, 20% top-100 checks, 35%
-daily checks) and leaving the rest for AI Mode, backlinks and briefs. Raise an
-allowance and every cap grows with it. A property test checks the projected
-monthly cost never passes that share and that more budget never tracks less.
+70% of it for rank checks and leaving the rest for AI Mode, backlinks and
+briefs. That share is split 45% audit-time checks, 20% top-100 checks and 35%
+daily checks, renormalised over the kinds a plan has (a Fix Pack has no daily
+checks; serper.dev alone has only audit-time checks), and whatever a capped
+kind leaves over goes to the others. Raise an allowance and every cap grows
+with it. A property test prices each plan from the unit costs and checks it
+never passes that share, wastes less than one check's cost unless every kind
+is at its ceiling, and never tracks less with more budget.
 
 With today's allowances and DataForSEO set:
 
 | Plan | Keywords per audit | Top-100 checks per audit | Daily keywords |
 | --- | --- | --- | --- |
-| Fix Pack ($1) | 100 | 23 | none |
-| Pro ($5) | 120 | 26 | 21 |
-| Agency Workspace ($40) | 965 | 214 | 175 |
+| Fix Pack ($1) | 100 | 50 | none |
+| Pro ($5) | 126 | 26 | 21 |
+| Agency Workspace ($40) | 969 | 214 | 175 |
 
 With only serper.dev, all of the share goes to audit-time top-10 checks
 (Pro 804, Agency 2,000), with no top-100 or daily checks.

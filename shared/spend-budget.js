@@ -22,6 +22,13 @@ export function createAllowance(budgetUsd, spentUsd) {
       calls += 1;
       return true;
     },
+    refund(costUsd) {
+      if (calls < 1) return;
+      const cost = Math.min(used, Math.max(0, Number(costUsd) || 0));
+      left += cost;
+      used -= cost;
+      calls -= 1;
+    },
     get left() {
       return left;
     },

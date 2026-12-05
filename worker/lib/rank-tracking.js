@@ -208,6 +208,7 @@ export async function rankTrackingForAudit(
           position: own.position,
           url: own.url,
           organic: serp.organic,
+          depth: 10,
           aiSources: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null,
           features: serp.features || null
         });

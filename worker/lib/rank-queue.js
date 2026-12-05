@@ -118,6 +118,7 @@ export async function queueRankChecks(
     });
     if (inserts.length) await env.WAITLIST_DB.batch(inserts);
     queued += inserts.length;
+    for (let left = batch.length - inserts.length; left > 0; left -= 1) allowance.refund(cost);
   }
   return { queued, budgetSpent };
 }
@@ -280,6 +281,14 @@ export async function saveDailyRankSettings(
   { ownerEmail, accessMode, domain, market, enabled, keywords },
   now = Date.now()
 ) {
+  if (!enabled) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE rank_daily_sites SET enabled = 0, updated_at = ? WHERE owner_email = ? AND site_domain = ?`
+    )
+      .bind(new Date(now).toISOString(), ownerEmail, domain)
+      .run();
+    return;
+  }
   await env.WAITLIST_DB.prepare(
     `INSERT INTO rank_daily_sites (owner_email, site_domain, market, access_mode, keywords_json, enabled, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -293,7 +302,7 @@ export async function saveDailyRankSettings(
       market,
       accessMode === "founder-override" ? accessMode : "",
       JSON.stringify((keywords || []).slice(0, 500)),
-      enabled ? 1 : 0,
+      1,
       new Date(now).toISOString()
     )
     .run();

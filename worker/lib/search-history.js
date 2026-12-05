@@ -4,18 +4,28 @@ import { parseJson } from "./text.js";
 
 const ROWS_PER_INSERT = 16;
 const SHOW_ALERT_DAYS = 30;
+const HISTORY_TABLES = new Set(["search_history", "bing_search_history"]);
+const historyTable = (table) => (HISTORY_TABLES.has(table) ? table : "search_history");
 
-export async function loadSearchHistory(env, ownerEmail, site) {
+export async function loadSearchHistory(env, ownerEmail, site, { table = "search_history" } = {}) {
   if (!env?.WAITLIST_DB || !ownerEmail || !site) return [];
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT day, clicks, impressions FROM search_history WHERE owner_email = ? AND site = ? ORDER BY day LIMIT 20000`
+    `SELECT day, clicks, impressions FROM ${historyTable(table)} WHERE owner_email = ? AND site = ? ORDER BY day LIMIT 20000`
   )
     .bind(ownerEmail, site)
     .all();
   return rows.results || [];
 }
 
-export async function saveSearchHistory(env, ownerEmail, site, stored, fresh, ranges) {
+export async function saveSearchHistory(
+  env,
+  ownerEmail,
+  site,
+  stored,
+  fresh,
+  ranges,
+  { table = "search_history" } = {}
+) {
   const merged = mergeSearchHistory(stored, fresh, ranges.daily.startDate);
   const changed = changedHistoryDays(stored, fresh, ranges.daily.endDate);
   if (!env?.WAITLIST_DB || !ownerEmail || !site || !changed.length) return merged;
@@ -25,7 +35,7 @@ export async function saveSearchHistory(env, ownerEmail, site, stored, fresh, ra
     const chunk = changed.slice(index, index + ROWS_PER_INSERT);
     statements.push(
       env.WAITLIST_DB.prepare(
-        `INSERT INTO search_history (owner_email, site, day, clicks, impressions, updated_at) VALUES ${chunk
+        `INSERT INTO ${historyTable(table)} (owner_email, site, day, clicks, impressions, updated_at) VALUES ${chunk
           .map(() => "(?, ?, ?, ?, ?, ?)")
           .join(", ")} ON CONFLICT(owner_email, site, day) DO UPDATE SET clicks = excluded.clicks, impressions =
           excluded.impressions, updated_at = excluded.updated_at`
