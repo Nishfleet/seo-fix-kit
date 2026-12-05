@@ -535,3 +535,33 @@ test("a paid owner's Search Console answers the MCP tools from their own Google 
     globalThis.fetch = realFetch;
   }
 });
+
+test("an owner ignores a problem, the report drops it from the score, and stop ignoring brings it back", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-ignore", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-ignore";
+  const ignore = await call(world, `${path}/ignored-issues`, {
+    method: "POST",
+    session,
+    body: { findingId: "missing-title-home", note: "staging page" }
+  });
+  assert.equal(ignore.status, 200);
+  const { rule } = await ignore.json();
+  const hidden = await (await call(world, path, { session })).json();
+  assert.equal(hidden.findings.length, 0);
+  assert.equal(hidden.ignoredFindings[0].ignoreNote, "staging page");
+  assert.equal(hidden.score, 100);
+
+  const stranger = await call(world, `${path}/ignored-issues`, {
+    method: "POST",
+    session: signIn(world, OTHER),
+    body: { findingId: "missing-title-home" }
+  });
+  assert.equal(stranger.status, 404);
+
+  const undo = await call(world, `${path}/ignored-issues`, { method: "DELETE", session, body: rule });
+  assert.equal((await undo.json()).removed, 1);
+  const back = await (await call(world, path, { session })).json();
+  assert.equal(back.findings.length, 1);
+});

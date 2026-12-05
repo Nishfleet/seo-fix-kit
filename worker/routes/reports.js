@@ -13,7 +13,9 @@ import { earlyBirdOffer } from "../../shared/early-bird.js";
 import { deleteReportRowsWithBlobs, ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
 import { fixRequestResponse, repairProposalResponse } from "../lib/serializers.js";
 import { cleanText, isSafeReportId, isSafeUuid, normalizeEmail, parseJson } from "../lib/text.js";
-import { body, parseJsonBody, text, z } from "../lib/validation.js";
+import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
+import { applyIgnoredIssues, ignoreRuleFor } from "../../shared/ignored-issues.js";
+import { deleteIgnoreRule, ignoreRulesFor, saveIgnoreRule } from "../lib/ignored-issues.js";
 
 const TeamMemberBody = body({
   email: z.string().nullish(),
@@ -37,6 +39,14 @@ const CollaborationBody = body({
     .array(CollaborationItemBody, { error: "Send collaboration items as a JSON array." })
     .nullish()
     .transform((items) => items || [])
+});
+
+const IgnoreIssueBody = body({
+  findingId: text(160),
+  everyPage: flag(),
+  note: text(300),
+  pattern: text(300),
+  pageUrl: text(2000)
 });
 
 const RepairProposalApprovalBody = body({ action: text(40), ownerNote: text(1000), owner_note: text(1000) });
@@ -142,6 +152,33 @@ async function saveReportCollaboration(request, env) {
   const result = await saveIssueCollaborations(env, access, reportId, report, body.items);
   if (!result.ok) return jsonNoStore({ error: result.error }, 400);
   return jsonNoStore(await reportCollaborationResponse(env, access, reportId, report));
+}
+
+async function changeIgnoredIssue(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, IgnoreIssueBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const input = parsed.data;
+  const reportId = reportIdFromSuffixPath(new URL(request.url).pathname, "/ignored-issues");
+  const row = await ownerReportRow(env, reportId, access);
+  if (!row?.target_host) return json({ error: "Report not found." }, 404);
+  const ownerEmail = row.owner_email || access.ownerEmail;
+  if (request.method === "DELETE") {
+    const removed = await deleteIgnoreRule(env, {
+      ownerEmail,
+      targetHost: row.target_host,
+      pattern: input.pattern,
+      pageUrl: input.pageUrl
+    });
+    return jsonNoStore({ ok: true, removed });
+  }
+  const report = parseJson(await reportJsonForRow(env, row), {});
+  const finding = (report.findings || []).find((item) => item?.id === input.findingId && item.severity !== "good");
+  if (!finding) return jsonNoStore({ error: "That problem is no longer in this report. Refresh the report." }, 400);
+  const rule = ignoreRuleFor(finding, { everyPage: input.everyPage, note: input.note });
+  await saveIgnoreRule(env, { ownerEmail, targetHost: row.target_host, rule, byEmail: access.ownerEmail });
+  return jsonNoStore({ ok: true, rule });
 }
 
 async function updateRepairProposalApproval(request, env) {
@@ -411,7 +448,10 @@ async function getSavedReport(request, env) {
 
   const reportJson = await reportJsonForRow(env, row);
   if (!reportJson) return json({ error: "Report not found." }, 404);
-  const report = JSON.parse(reportJson);
+  const report = applyIgnoredIssues(
+    JSON.parse(reportJson),
+    await ignoreRulesFor(env, row.owner_email || access.ownerEmail, row.target_host)
+  );
   if (report.projectedScore && Array.isArray(report.repairPlan)) {
     report.projectedScore = projectedScore(report.repairPlan, report.findings || [], report.projectedScore.from);
   }
@@ -580,6 +620,7 @@ function summarizeIssuePatterns(rows) {
 }
 
 export {
+  changeIgnoredIssue,
   cleanIssueStatus,
   cleanTeamRole,
   createTeamMember,
