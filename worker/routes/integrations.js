@@ -25,7 +25,7 @@ const FEED_PREFIX = "sfk_feed_";
 const sealContext = (ownerEmail, provider) => `tracker:${ownerEmail}:${provider}`;
 
 function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed tracker API hosts (GitHub, Linear, Asana, ClickUp, Trello, monday.com, Notion), or a *.atlassian.net site checked in cleanTrackerConfig
+  // eslint-disable-next-line no-restricted-globals -- fixed tracker API hosts (GitHub, Linear, Asana, ClickUp, Trello, monday.com, Notion, HubSpot), or a *.atlassian.net site checked in cleanTrackerConfig
   return fetch(input, init);
 }
 
