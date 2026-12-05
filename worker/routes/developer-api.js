@@ -36,7 +36,14 @@ import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForR
 import { sha256Hex } from "../lib/security.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
-import { claimHostFromInput, isSafeReportId, isSafeUuid, isoSecondsFromNow, parseJson, randomHex } from "../lib/text.js";
+import {
+  claimHostFromInput,
+  isSafeReportId,
+  isSafeUuid,
+  isoSecondsFromNow,
+  parseJson,
+  randomHex
+} from "../lib/text.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
