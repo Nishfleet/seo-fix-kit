@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
-import { translateReport } from "../../../shared/report-language.js";
+import { languageDirection, translateReport } from "../../../shared/report-language.js";
 import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
 import {
   ISSUE_CATEGORIES,
@@ -318,7 +318,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const scoreTone = score >= 90 ? "good" : score >= 70 ? "ok" : "bad";
 
   return (
-    <div className="report-layout" lang={translation.dictionary ? translation.language : undefined}>
+    <div
+      className="report-layout"
+      dir={translation.dictionary ? languageDirection(translation.language) : undefined}
+      lang={translation.dictionary ? translation.language : undefined}
+    >
       <header className="report-header">
         <div className="report-header-main">
           <h1>{new URL(report.url).hostname}</h1>

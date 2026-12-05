@@ -1,3 +1,4 @@
+import { languageDirection } from "../../shared/report-language.js";
 import { isUiLanguage, pickUiLanguage, translateText } from "../../shared/ui-language.js";
 
 const STORAGE_KEY = "seofixkit-language";
@@ -90,6 +91,7 @@ export async function startUiTranslation() {
   if (language === "en" || observer) return;
   dictionary = await loadDictionary(language);
   if (!Object.keys(dictionary).length) return;
+  document.documentElement.dir = languageDirection(language);
   translateTree(document.body);
   document.title = translateText(document.title, dictionary);
   observer = new MutationObserver((records) => {
