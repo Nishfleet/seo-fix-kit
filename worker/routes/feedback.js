@@ -1,4 +1,4 @@
-import { emailButton } from "../../shared/email-layout.js";
+import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { isNudgeableEmail } from "../lib/activation-emails.js";
 import { emailPreferencesFor } from "../lib/audit-emails.js";
@@ -42,17 +42,21 @@ function buildFeedbackAsk({ appOrigin, host, firstScore, latestScore, token, uns
   const subject = `${host} went from ${firstScore} to ${latestScore}. How did it go?`;
   const href = `${appOrigin}/feedback/${token}`;
   const html = [
-    `<p style="font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
-    `<p style="font-size:15px;line-height:22px;margin:0 0 12px">Your fixes are showing up in the score. Nice work.</p>`,
-    `<p style="font-size:15px;line-height:22px;margin:0 0 12px">I'm the founder, and I read every answer. Two questions, about a minute: would you recommend SEO Fix Kit, and what changed for you? If you're happy for me to quote you, there's a box for that. Nothing is published without it.</p>`,
+    emailEyebrow("Quick question"),
+    emailHeading(subject),
+    emailText("Your fixes are showing up in the score. Nice work."),
+    emailText(
+      "I'm the founder, and I read every answer. Two questions, about a minute: would you recommend SEO Fix Kit, and what changed for you? If you're happy for me to quote you, there's a box for that. Nothing is published without it."
+    ),
     emailButton(href, "Answer two questions"),
-    `<p style="color:#6b6f6c;font-size:13px;margin:16px 0 0">You get this once. Or just reply to this email. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">Stop these emails</a>.</p>`
+    emailFootnote("You get this once. Or just reply to this email.", { unsubscribeUrl })
   ].join("");
   const text = [
     subject,
     "",
     "Your fixes are showing up in the score. Nice work.",
-    "I'm the founder, and I read every answer. Two questions, about a minute. Nothing is published unless you tick the box.",
+    "",
+    "I'm the founder, and I read every answer. Two questions, about a minute: would you recommend SEO Fix Kit, and what changed for you? If you're happy for me to quote you, there's a box for that. Nothing is published without it.",
     "",
     `Answer: ${href}`,
     "",
@@ -83,6 +87,7 @@ async function sendFeedbackAsks(env, { now = new Date(), appOrigin = "https://se
         )
           .bind(token, row.owner_email, row.target_host, row.first_score, row.latest_score, now.toISOString())
           .run();
+        const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
         await sendWorkerEmail(env, {
           to: preferences.ownerEmail,
           ...buildFeedbackAsk({
@@ -91,8 +96,9 @@ async function sendFeedbackAsks(env, { now = new Date(), appOrigin = "https://se
             firstScore: row.first_score,
             latestScore: row.latest_score,
             token,
-            unsubscribeUrl: `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`
-          })
+            unsubscribeUrl
+          }),
+          unsubscribeUrl
         });
         sent.push(preferences.ownerEmail);
       } catch (error) {
