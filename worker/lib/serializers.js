@@ -160,6 +160,7 @@ function apiReportResponse(report = {}, options = {}) {
     search_performance: report.searchPerformance || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
+    store_markup: report.storeMarkup || null,
     ai_answer_readiness: report.aiAnswerReadiness || null,
     growth_opportunities: report.growthOpportunities || null,
     geo_readiness: report.geoReadiness || null,

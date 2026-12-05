@@ -261,7 +261,7 @@ test("a 60-day run alerts each threshold exactly once and stays quiet for renewe
   }
 
   const subjects = sent.map((message) => message.subject);
-  const domainAlerts = subjects.filter((subject) => subject.startsWith("lapsing.com"));
+  const domainAlerts = subjects.filter((subject) => subject.split(" ")[0] === "lapsing.com");
   const certAlerts = subjects.filter((subject) => subject.startsWith("SSL certificate for www.lapsing.com"));
   assert.deepEqual(domainAlerts, [
     "lapsing.com expires in 30 days",

@@ -27,7 +27,7 @@ import {
   dodoMonitoringAnnualProductId,
   dodoMonitoringProductId,
   dodoProductId,
-  dodoProductMatches,
+  dodoProductMatchesAny,
   dodoRepairSprintCheckoutConfigStatus,
   dodoRepairSprintProductId,
   dodoWebhookSecret,
@@ -40,12 +40,14 @@ import {
 import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
   adminNotificationEmail,
+  buildBillingAlertEmail,
   buildPaymentNotificationEmail,
   buildStatusNotificationEmail,
   fixRequestStatusLabel,
   isEmailConfigured,
   normalizeFixRequestStatus
 } from "../../shared/fulfillment.js";
+import { planProductIds, regionalProduct } from "../../shared/regional-pricing.js";
 import { buildRepairProposalsFromReport } from "../../shared/repair-execution.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { EMAIL_PROVIDER, sendWorkerEmail, shouldSkipOwnedInternalEmail } from "../lib/email.js";
@@ -138,6 +140,8 @@ const SUBSCRIPTION_PLANS = {
     ...MONITORING_OFFER,
     productId: dodoMonitoringProductId,
     annualProductId: dodoMonitoringAnnualProductId,
+    envName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID",
+    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID",
     limits: () => ({ monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }),
     notConfiguredReason: "monitoring_product_not_configured"
   },
@@ -145,6 +149,8 @@ const SUBSCRIPTION_PLANS = {
     ...AGENCY_OFFER,
     productId: dodoAgencyProductId,
     annualProductId: dodoAgencyAnnualProductId,
+    envName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ID",
+    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID",
     limits: () => ({ ...PAID_AGENCY_LIMITS }),
     notConfiguredReason: "agency_product_not_configured"
   }
@@ -152,8 +158,32 @@ const SUBSCRIPTION_PLANS = {
 
 const MONITORING_PLAN = SUBSCRIPTION_PLANS[MONITORING_OFFER.productKey];
 
-function planProductIdFor(env, plan, interval) {
-  return interval === "year" ? plan.annualProductId(env) : plan.productId(env);
+const FIX_PACK_ENV = "DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID";
+
+function planProductFor(request, env, plan, interval) {
+  return regionalProduct(env, interval === "year" ? plan.annualEnvName : plan.envName, dodoCountryFromRequest(request));
+}
+
+function fixPackProductFor(request, env) {
+  return regionalProduct(env, FIX_PACK_ENV, dodoCountryFromRequest(request));
+}
+
+function dodoCheckoutCountryFields(request, product) {
+  const country = dodoCountryFromRequest(request);
+  if (!country) return {};
+  return {
+    billing_address: { country },
+    ...(product?.tier ? { feature_flags: { allow_customer_editing_country: false } } : {})
+  };
+}
+
+function withCheckoutCountry(body, request, product) {
+  const fields = dodoCheckoutCountryFields(request, product);
+  return {
+    ...body,
+    ...fields,
+    feature_flags: { ...(body.feature_flags || {}), ...(fields.feature_flags || {}) }
+  };
 }
 
 function annualUnavailableResponse(offer, reason) {
@@ -510,7 +540,7 @@ async function requestFixPack(request, env) {
       checkout.checkoutSessionId,
       checkout.checkoutUrl,
       checkoutCreatedAt,
-      shopifyConnection ? SHOPIFY_BILLING_PROVIDER : dodoProductId(env),
+      shopifyConnection ? SHOPIFY_BILLING_PROVIDER : checkout.productId || dodoProductId(env),
       JSON.stringify(checkoutRepairTarget(repairContext.selectedRepair)),
       expectedPrice.amount,
       expectedPrice.currency,
@@ -1027,16 +1057,19 @@ async function createDodoPlanCheckout(request, env, access, plan, interval = "mo
   returnUrl.pathname = "/beta/billing";
   returnUrl.search = "";
   returnUrl.searchParams.set("checkout", `${plan.offerKey}-return`);
-  const body = {
-    product_cart: [{ product_id: planProductIdFor(env, plan, interval), quantity: 1 }],
-    return_url: returnUrl.toString(),
-    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-    feature_flags: { allow_discount_code: false },
-    customer: { email: access.ownerEmail },
-    metadata: { product_key: plan.productKey, offer_key: plan.offerKey, owner_email: access.ownerEmail }
-  };
-  const country = dodoCountryFromRequest(request);
-  if (country) body.billing_address = { country };
+  const product = planProductFor(request, env, plan, interval);
+  const body = withCheckoutCountry(
+    {
+      product_cart: [{ product_id: product.productId, quantity: 1 }],
+      return_url: returnUrl.toString(),
+      adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
+      feature_flags: { allow_discount_code: false },
+      customer: { email: access.ownerEmail },
+      metadata: { product_key: plan.productKey, offer_key: plan.offerKey, owner_email: access.ownerEmail }
+    },
+    request,
+    product
+  );
   const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${dodoApiKey(env)}` },
@@ -1307,11 +1340,12 @@ async function claimMonitoringCheckout(env, ownerEmail, targetHost, interval = "
 }
 
 async function getPublicPlanPricing(request, env) {
-  const { teaser, plans } = await loadPublicPlans(env);
-  return new Response(JSON.stringify({ ok: true, teaser, plans }), {
+  const { teaser, plans, region } = await loadPublicPlans(env, { country: dodoCountryFromRequest(request) });
+  return new Response(JSON.stringify({ ok: true, teaser, plans, region }), {
     headers: secureHeaders({
       "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=300"
+      "cache-control": "private, max-age=300",
+      vary: "cf-ipcountry"
     })
   });
 }
@@ -2233,13 +2267,14 @@ async function validateFinalReportForFixRequest(env, fixRequest, finalReportId) 
 }
 
 async function previewDodoFixPackPricing(request, env, access) {
-  const body = {
-    product_cart: [{ product_id: dodoProductId(env), quantity: 1 }],
-    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-    customer: access?.ownerEmail ? { email: access.ownerEmail } : undefined
-  };
+  const product = fixPackProductFor(request, env);
   const country = dodoCountryFromRequest(request);
-  if (country) body.billing_address = { country };
+  const body = {
+    product_cart: [{ product_id: product.productId, quantity: 1 }],
+    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
+    customer: access?.ownerEmail ? { email: access.ownerEmail } : undefined,
+    ...(country ? { billing_address: { country } } : {})
+  };
 
   const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts/preview`, {
     method: "POST",
@@ -2267,6 +2302,7 @@ async function previewDodoFixPackPricing(request, env, access) {
     status: "available",
     source: "dodo",
     country: country || "",
+    priceTier: product.tier,
     feesInclusive: dodoAdaptiveCurrencyFeesInclusive(env)
   };
 }
@@ -2274,7 +2310,7 @@ async function previewDodoFixPackPricing(request, env, access) {
 async function createDodoCheckout(
   request,
   env,
-  { productId, returnPath, returnParams, email, metadata, label, discountCodes = [] }
+  { productId, tier = "", returnPath, returnParams, email, metadata, label, discountCodes = [] }
 ) {
   const returnUrl = new URL(request.url);
   returnUrl.pathname = returnPath;
@@ -2282,16 +2318,18 @@ async function createDodoCheckout(
   for (const [key, value] of Object.entries(returnParams)) returnUrl.searchParams.set(key, value);
 
   /** @type {Record<string, unknown>} */
-  const body = {
-    product_cart: [{ product_id: productId, quantity: 1 }],
-    return_url: returnUrl.toString(),
-    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-    feature_flags: { allow_discount_code: false },
-    customer: { email },
-    metadata
-  };
-  const country = dodoCountryFromRequest(request);
-  if (country) body.billing_address = { country };
+  const body = withCheckoutCountry(
+    {
+      product_cart: [{ product_id: productId, quantity: 1 }],
+      return_url: returnUrl.toString(),
+      adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
+      feature_flags: { allow_discount_code: false },
+      customer: { email },
+      metadata
+    },
+    request,
+    { tier }
+  );
   const postCheckout = (checkoutBody) =>
     fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
       method: "POST",
@@ -2324,14 +2362,17 @@ async function createDodoCheckout(
   }
   return {
     checkoutUrl,
-    checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || ""
+    checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || "",
+    productId
   };
 }
 
 async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, access, selectedRepair = null) {
+  const product = fixPackProductFor(request, env);
   return createDodoCheckout(request, env, {
-    productId: dodoProductId(env),
-    discountCodes: fixRequest.is_test ? [] : await checkoutDiscountCodes(env, access.ownerEmail, dodoProductId(env)),
+    productId: product.productId,
+    tier: product.tier,
+    discountCodes: fixRequest.is_test ? [] : await checkoutDiscountCodes(env, access.ownerEmail, product.productId),
     returnPath: `/beta/reports/${reportRow.id}`,
     returnParams: { checkout: "return", fixRequestId: fixRequest.id },
     email: access.ownerEmail,
@@ -2371,9 +2412,10 @@ function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, acc
 }
 
 async function createDodoMonitoringCheckout(request, env, access, context, interval = "month") {
-  const productId = planProductIdFor(env, MONITORING_PLAN, interval);
+  const { productId, tier } = planProductFor(request, env, MONITORING_PLAN, interval);
   return createDodoCheckout(request, env, {
     productId,
+    tier,
     discountCodes: await checkoutDiscountCodes(env, access.ownerEmail, productId),
     returnPath: "/beta/billing",
     returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
@@ -3386,13 +3428,9 @@ function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}) {
   if (subscription.metadataOfferKey && subscription.metadataOfferKey !== plan.offerKey) {
     return { ok: false, reason: "offer_key_mismatch", ownerEmail };
   }
-  const expectedProductId = plan.productId(env);
-  if (!expectedProductId) return { ok: false, reason: plan.notConfiguredReason, ownerEmail };
-  const annualProductId = plan.annualProductId(env);
-  if (
-    !dodoProductMatches(subscription, expectedProductId) &&
-    !(annualProductId && dodoProductMatches(subscription, annualProductId))
-  ) {
+  if (!plan.productId(env)) return { ok: false, reason: plan.notConfiguredReason, ownerEmail };
+  const acceptedProductIds = [...planProductIds(env, plan.envName), ...planProductIds(env, plan.annualEnvName)];
+  if (!dodoProductMatchesAny(subscription, acceptedProductIds)) {
     return {
       ok: false,
       reason: subscription.productIds.length ? "product_mismatch" : "missing_product_cart",
@@ -3682,13 +3720,13 @@ async function dodoPaymentIdentityStatus(env, eventType, payment, fixRequest) {
   }
 
   const expectedPaymentProduct = dodoPaymentProductForKey(env, payment.metadataProductKey);
-  if (!expectedPaymentProduct.productId) {
+  if (!expectedPaymentProduct.productIds.length) {
     return { ok: false, reason: payment.metadataProductKey ? "product_key_mismatch" : "missing_product_key" };
   }
-  if (!dodoProductMatches(payment, expectedPaymentProduct.productId)) {
+  if (!dodoProductMatchesAny(payment, expectedPaymentProduct.productIds)) {
     return { ok: false, reason: payment.productIds.length ? "product_mismatch" : "missing_product_cart" };
   }
-  if (fixRequest.product_id && fixRequest.product_id !== expectedPaymentProduct.productId) {
+  if (fixRequest.product_id && !expectedPaymentProduct.productIds.includes(fixRequest.product_id)) {
     return { ok: false, reason: "checkout_product_mismatch" };
   }
   if (payment.productQuantity !== 1) {
@@ -3761,16 +3799,16 @@ function dodoPaymentProductForKey(env, productKey = "") {
   if (productKey === FIX_PACK_OFFER.productKey) {
     return {
       offerKey: OFFER_KEYS.FIX_PACK,
-      productId: dodoProductId(env)
+      productIds: planProductIds(env, FIX_PACK_ENV)
     };
   }
   if (productKey === REPAIR_SPRINT_OFFER.productKey) {
     return {
       offerKey: OFFER_KEYS.REPAIR_SPRINT,
-      productId: dodoRepairSprintProductId(env)
+      productIds: [dodoRepairSprintProductId(env)].filter(Boolean)
     };
   }
-  return { offerKey: "", productId: "" };
+  return { offerKey: "", productIds: [] };
 }
 
 async function checkoutRepairTargetFulfillmentState(env, fixRequest = {}, repairTarget = {}) {
@@ -3871,8 +3909,7 @@ async function notifyAdminBillingAlert(
     const payload = await sendWorkerEmail(env, {
       to: recipientEmail,
       subject: `Billing alert: ${reason}${target ? ` for ${target}` : ""}`,
-      text,
-      html: `<pre style="white-space:pre-wrap">${text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char])}</pre>`,
+      ...buildBillingAlertEmail({ text }),
       tag: "billing-alert"
     });
     await log("sent", "", payload.messageId);

@@ -583,7 +583,8 @@ function pricingHtml(origin, pricing = publicPlans()) {
     )
     .join("");
   const fixPackLine = fixPack?.price ? `Fixes are ${fixPack.price} per report.` : "";
-  const offers = plans.flatMap((plan) => {
+  const region = pricing.region || null;
+  const offers = (region ? [] : plans).flatMap((plan) => {
     const amount = /^\$(\d+(?:\.\d{1,2})?)$/.exec(String(plan.price || "").trim());
     if (!amount) return [];
     return [
@@ -620,7 +621,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>
-      <p class="plan-note">Prices are in US dollars. Checkout shows the final price in your currency, with any local tax, before you pay.</p>
+      <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <section class="band">
         <h2>Compare plans</h2>
         <table class="compare">
