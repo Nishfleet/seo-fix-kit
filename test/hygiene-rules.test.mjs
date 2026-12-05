@@ -167,6 +167,20 @@ test("links Google can't follow, malformed hrefs and retired schema are found wi
     ]
   }).map((item) => item.title);
   assert.ok(retiredTitles.includes("Structured data for rich results Google has retired"));
+  const { faqRichResultLimited } = await import("../shared/hygiene-rules.js");
+  assert.equal(faqRichResultLimited("https://shop.example/faq"), true);
+  assert.equal(faqRichResultLimited("https://www.cdc.gov/faq"), false);
+  assert.equal(faqRichResultLimited("https://www.nhs.uk/conditions/"), false);
+  const faqNote = hygieneFindings({
+    pages: [{ ...page("/faq", {}), static: { hygiene: {}, schemaTypes: ["FAQPage"] } }]
+  }).find((item) => item.title.startsWith("FAQ markup"));
+  assert.equal(faqNote.severity, "good");
+  assert.equal(faqNote.type, "guard");
+  assert.equal(
+    retiredMarkup(markup({ "@type": "Book", name: "B", workExample: { potentialAction: { "@type": "ReadAction" } } }))
+      .size,
+    0
+  );
   const clean = htmlHygiene(`<a href="/a">a</a>`, `<a href="/a">a</a>`, "https://shop.example/", "");
   assert.equal(clean.uncrawlableCount + clean.malformedCount, 0);
 });

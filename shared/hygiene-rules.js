@@ -49,6 +49,17 @@ const RETIRED_BY_SHAPE = [
   ["Vehicle", (node) => node.offers !== undefined, "Vehicle listing results (removed 2025)"]
 ];
 
+const FAQ_ELIGIBLE_HOST =
+  /\.(?:gov|mil)(?:\.[a-z]{2})?$|\.gov\.[a-z]{2}$|(?:^|\.)(?:nhs\.uk|nhs\.net|gc\.ca|europa\.eu|gouv\.fr|bund\.de|who\.int)$/i;
+
+export function faqRichResultLimited(url = "") {
+  try {
+    return !FAQ_ELIGIBLE_HOST.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function retiredMarkup(jsonTexts = []) {
   const found = new Map();
   const visit = (node) => {
@@ -397,6 +408,28 @@ export function hygieneFindings({ pages = [] } = {}) {
       )
     );
   }
+
+  const faq = html.filter(
+    (page) =>
+      !page.rawUnavailable &&
+      (page.static?.schemaTypes || []).includes("FAQPage") &&
+      faqRichResultLimited(page.finalUrl || page.url)
+  );
+  if (faq.length)
+    findings.push(
+      finding(
+        "good",
+        "FAQ markup helps AI answers, though Google shows FAQ rich results only for government and health sites",
+        "Since August 2023 Google shows the FAQ dropdown under a listing only for well-known government and health websites, so this markup won't add one here. It still tells AI answer engines and other search engines which questions the page answers, so it is worth keeping.",
+        `FAQPage markup on ${where(faq)}.`,
+        "Nothing to fix. Keep the FAQ markup in step with the questions shown on the page, and don't count on a FAQ rich result in Google.",
+        {
+          type: "guard",
+          effort: "",
+          source: "https://developers.google.com/search/blog/2023/08/howto-faq-changes"
+        }
+      )
+    );
 
   const manyInternal = html.filter((page) => (page.rendered?.internalLinks || []).length > MANY_INTERNAL_LINKS);
   const manyExternal = html.filter((page) => (page.rendered?.externalLinks || []).length > MANY_EXTERNAL_LINKS);
