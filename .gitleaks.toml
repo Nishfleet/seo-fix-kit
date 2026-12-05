@@ -1,0 +1,13 @@
+# Extends gitleaks' default rules. Allowlisted: values that are public by design,
+# test fixtures (fake keys) and page fingerprints (content hashes).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "IndexNow key (served publicly at /<key>.txt by design) and docs placeholders"
+regexTarget = "secret"
+regexes = ['''^3219d564f9f914772e178f33ae543e60$''', '''^YOUR_[A-Z_]+$''']
+
+[[allowlists]]
+description = "Fake credentials in tests and content hashes of public pages"
+paths = ['''^(test|e2e)/''', '''^shared/public-page-fingerprints\.json$''']
