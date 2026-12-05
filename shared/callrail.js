@@ -194,3 +194,27 @@ export function callsProof({ rows = [], fixedPaths = [], fixedAt = "", now = Dat
     fixes
   };
 }
+
+const shiftDay = (value, days) => dayString(Date.parse(`${String(value).slice(0, 10)}T00:00:00Z`) + days * DAY_MS);
+
+export function impactCalls(impact = [], applications = [], rows = [], host = "") {
+  const pagesById = new Map(applications.map((item) => [item.id, item.pages || []]));
+  const organic = rows.filter((row) => row.source === "organic");
+  return impact.map((item) => {
+    if (item.status !== "measured" || !item.daysAfter) return item;
+    const paths = new Set(
+      (pagesById.get(item.id) || []).map((url) => matchLandingPage(url, [host])?.path).filter(Boolean)
+    );
+    if (!paths.size) return item;
+    const start = String(item.appliedAt).slice(0, 10);
+    const inWindow = (from, to) =>
+      sum(organic.filter((row) => paths.has(row.path) && row.day >= from && row.day <= to));
+    return {
+      ...item,
+      calls: {
+        before: inWindow(shiftDay(start, -item.daysAfter), shiftDay(start, -1)),
+        after: inWindow(shiftDay(start, 1), shiftDay(start, item.daysAfter))
+      }
+    };
+  });
+}

@@ -23,6 +23,23 @@ export async function monitoredHosts(env, ownerEmail) {
   return [...new Set((rows.results || []).map((row) => siteHost(row.target_host)).filter(Boolean))];
 }
 
+export async function callRailRows(env, ownerEmail, host, sinceDay) {
+  const stored = await env.WAITLIST_DB.prepare(
+    `SELECT day, landing_path, source, calls, first_time_calls, qualified_calls FROM callrail_daily_calls WHERE
+      owner_email = ? AND target_host = ? AND day >= ?`
+  )
+    .bind(ownerEmail, siteHost(host), sinceDay)
+    .all();
+  return (stored.results || []).map((entry) => ({
+    day: entry.day,
+    path: entry.landing_path,
+    source: entry.source,
+    calls: entry.calls,
+    firstTime: entry.first_time_calls,
+    qualified: entry.qualified_calls
+  }));
+}
+
 async function readJson(fetcher, { url, init }) {
   const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });
   const payload = await response.json().catch(() => ({}));
