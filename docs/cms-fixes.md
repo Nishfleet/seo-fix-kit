@@ -25,3 +25,29 @@ checks the live page afterwards, re-audits, and can be undone.
   is switching on soon.
 - Alt text on WordPress needs the Connector plugin version that ships with this change (it answers `alts` on `GET /fields`). Shopify alt text needs the `read_files` and
   `write_files` scopes, so stores connected before this change reconnect once. Webflow alt text goes through the edge.
+
+## More CMSs
+
+| CMS | How it connects | What it can set |
+| --- | --- | --- |
+| Ghost | Admin API key + admin URL pasted in the report (signed 5-minute JWT per call) | meta/OG title and description, canonical, OG image, JSON-LD in a marked block of the post's code injection, feature image alt |
+| Contentful | Personal access token + space + environment | fields found by name (`seoTitle`, `metaDescription`, …) on the entry or a linked SEO entry; republished only when the entry had no other pending edits |
+| Sanity | Editor token + project + dataset | `seo.metaTitle`-style paths found on the document; patches the published document |
+| HubSpot | OAuth app (`HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`, scope `content`) | site pages, landing pages and blog posts: HTML title, meta description, canonical, JSON-LD in a marked block of head HTML |
+| Wix | Wix app (`WIX_APP_ID`, `WIX_APP_SECRET`) | blog posts (draft then publish) and store products: title and description tags. Other pages get guided steps |
+| Squarespace | none (Squarespace has no SEO API) | guided, page-by-page steps with the exact values and copyable JSON-LD |
+
+The site's platform is detected from the generator tag and asset hosts, and the report shows guided steps for
+Squarespace and Wix.
+
+Owner steps: register a HubSpot public app (redirect `https://seofixkit.com/api/fix-connections/hubspot/callback`) and a
+Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), then set the four secrets above.
+
+## WordPress plugin 1.4.0: 404s, redirects and site schema
+
+- The plugin logs up to 500 addresses that return 404 (path, hits, last time, referring page; no visitor data) and
+  serves redirects stored in the `seofixkit_redirects` option (301 or 302, same host only).
+- The report lists the 404s with a suggested target from the crawled pages, and saves one redirect or all suggested ones.
+- Site-wide schema: one Organization + WebSite graph built from the report (brand name, logo, social profiles, language)
+  with the `/#organization` and `/#website` IDs that Yoast and Rank Math use, so the nodes merge instead of duplicating.
+  The plugin prints it on every page.
