@@ -1,0 +1,2284 @@
+[
+  {
+    "title": "An accessibility overlay widget is installed",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Button with no accessible name (WCAG 4.1.2)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Focus outline removed with no replacement (WCAG 2.4.7)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Form field without a label (WCAG 1.3.1 and 4.1.2)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Link with no text or label (WCAG 2.4.4)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Text below the contrast minimum (WCAG 1.4.3)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Viewport meta tag missing",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "audit-engine.js",
+    "issue": "viewport-and-basics"
+  },
+  {
+    "title": "Viewport tag that stops pinch zoom (WCAG 1.4.4)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Empty heading (WCAG 1.3.1)",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Iframe without a title (WCAG 4.1.2)",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Page with no main landmark (WCAG 1.3.1 and 2.4.1)",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Positive tabindex that reorders keyboard focus (WCAG 2.4.3)",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Tap target smaller than 24 by 24 pixels (WCAG 2.5.8)",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Ad conversion tags are missing on some pages",
+    "severity": "warning",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Google Ads tag runs without consent mode",
+    "severity": "warning",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "No privacy policy link on pages that collect data",
+    "severity": "warning",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "Your homepage has no clear call to action",
+    "severity": "warning",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "Ad pixels load with no consent banner",
+    "severity": "notice",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Consent mode is missing the v2 ad signals",
+    "severity": "notice",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Google lists this site as unsafe",
+    "severity": "critical",
+    "area": "ai",
+    "source": "entity-rules.js",
+    "issue": "unsafe-site"
+  },
+  {
+    "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
+    "title": "AI Answer Readiness: CDN or firewall turns AI crawlers away",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
+    "title": "AI Answer Readiness: different prices on different pages",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: docs or blog subdomain blocks AI crawlers",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
+    "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "javascript-content"
+  },
+  {
+    "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: pages don't answer the questions people search",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: pages skip the follow-up searches AI runs",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: rendered pages lack extractable detail",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "Make core answer content crawlable",
+    "severity": "warning",
+    "area": "ai",
+    "source": "geo-readiness.js",
+    "issue": "javascript-content"
+  },
+  {
+    "title": "SEO/GEO entity clarity needs cleanup",
+    "severity": "warning",
+    "area": "ai",
+    "source": "geo-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "Add answer-ready sections for buyer questions",
+    "severity": "notice",
+    "area": "ai",
+    "source": "geo-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "Add truthful entity schema where useful",
+    "severity": "notice",
+    "area": "ai",
+    "source": "geo-readiness.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "AI Answer Readiness: agents can't call your search or booking forms",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: articles have no named author",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: articles not updated in over two years",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: articles show no published or updated date",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: articles state statistics without sources",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: claims with no facts behind them",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: first paragraph doesn't state the facts up front",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: helpful structured data was not proven",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: no checkout profile for AI shopping agents",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: no Wikidata item lists this site",
+    "severity": "notice",
+    "area": "ai",
+    "source": "entity-rules.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: nothing tells agents where your key files are",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: optional llms.txt is not reachable",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "llms-txt"
+  },
+  {
+    "title": "AI Answer Readiness: pricing page has no Offer schema",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: question-led sections are missing",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: sitemap dates can't be trusted",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: the site names itself more than one way",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "Forms send data over plain HTTP",
+    "severity": "critical",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "Missing H1",
+    "severity": "critical",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "missing-h1"
+  },
+  {
+    "title": "Missing meta description",
+    "severity": "critical",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "missing-meta-description"
+  },
+  {
+    "title": "Missing or weak title",
+    "severity": "critical",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "missing-title"
+  },
+  {
+    "title": "Placeholder text is live",
+    "severity": "critical",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "A popup covers the page as soon as it opens",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Duplicate IDs break labels for assistive tech",
+    "severity": "warning",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "accessibility"
+  },
+  {
+    "title": "Heading hierarchy needs cleanup",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "multiple-h1"
+  },
+  {
+    "title": "HTML has more than one head or body",
+    "severity": "warning",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "viewport-and-basics"
+  },
+  {
+    "title": "Long title",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "long-title"
+  },
+  {
+    "title": "Main content sits in an iframe from another site",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Media plays sound automatically",
+    "severity": "warning",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "accessibility"
+  },
+  {
+    "title": "Meta description needs tightening",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "missing-meta-description"
+  },
+  {
+    "title": "Multiple H1s",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "multiple-h1"
+  },
+  {
+    "title": "Pages block search snippets",
+    "severity": "warning",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "noindex"
+  },
+  {
+    "title": "Several pages share the same H1",
+    "severity": "warning",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "multiple-h1"
+  },
+  {
+    "title": "The same URL changes language by browser setting",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Thin rendered content",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "thin-content"
+  },
+  {
+    "title": "Translations exist only in JavaScript",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Apple touch icon missing",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Character encoding missing",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "viewport-and-basics"
+  },
+  {
+    "title": "Docs site is cut off from the main site",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Each page view has a high carbon footprint",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "H1 headings are too long",
+    "severity": "notice",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "multiple-h1"
+  },
+  {
+    "title": "HTML doctype missing",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "viewport-and-basics"
+  },
+  {
+    "title": "HTML language missing",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "viewport-and-basics"
+  },
+  {
+    "title": "Internal URLs are hard to read or share",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": "parameter-urls"
+  },
+  {
+    "title": "Large HTML response",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Meta keywords tag is still in use",
+    "severity": "notice",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "Old docs versions compete with the latest",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages have a very large DOM",
+    "severity": "notice",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Plain requests can't read this page",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Resources use protocol-relative URLs",
+    "severity": "notice",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "Server ignores conditional requests and never answers 304",
+    "severity": "notice",
+    "area": "content",
+    "source": "technical-rules.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "The cookie banner covers a large part of the screen",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Broken images",
+    "severity": "warning",
+    "area": "images",
+    "source": "audit-engine.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Images missing alt attributes",
+    "severity": "warning",
+    "area": "images",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Social share image incomplete",
+    "severity": "warning",
+    "area": "images",
+    "source": "audit-engine.js",
+    "issue": "social-preview"
+  },
+  {
+    "title": "Image alt text is too long",
+    "severity": "notice",
+    "area": "images",
+    "source": "hygiene-rules.js",
+    "issue": "accessibility"
+  },
+  {
+    "title": "Large image files",
+    "severity": "notice",
+    "area": "images",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Canonical conflicts with noindex",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "missing-canonical"
+  },
+  {
+    "title": "Noindex found",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "noindex"
+  },
+  {
+    "title": "robots.txt blocks CSS or JavaScript",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Robots.txt blocks search engines from your site",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Sitemap is over the size limit",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "AI answer crawlers are being refused",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
+    "title": "AMP versions are broken or point their canonical elsewhere",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-signal-rules.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Analytics tag is missing on some pages",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Canonical URL is not reachable",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Duplicate hreflang tag",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Duplicate title tags across crawled pages",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "duplicate-titles"
+  },
+  {
+    "title": "Googlebot gets errors on URLs it crawls",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Hreflang annotations are missing return links",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "hreflang in the HTTP header disagrees with the HTML",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-signal-rules.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Hreflang points to pages that cannot be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Invalid hreflang code",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Large rendered crawl needs complete sitemap inventory",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "rendered-crawl-scale.js",
+    "issue": ""
+  },
+  {
+    "title": "Long redirect chain before rendering",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Missing canonical URL",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "missing-canonical"
+  },
+  {
+    "title": "Mobile visitors get different content than desktop",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "parity-rules.js",
+    "issue": "mobile-parity"
+  },
+  {
+    "title": "Near-duplicate rendered content",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "near-duplicate-content"
+  },
+  {
+    "title": "Organization sameAs entries are not full URLs",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Page language doesn't match the lang attribute",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "viewport-and-basics"
+  },
+  {
+    "title": "Page text is in a different language than lang or hreflang says",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "technical-rules.js",
+    "issue": "viewport-and-basics"
+  },
+  {
+    "title": "Pages cover the same topic in different words",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "near-duplicate-content"
+  },
+  {
+    "title": "Paginated pages point their canonical at page 1",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "missing-canonical"
+  },
+  {
+    "title": "Product schema lacks merchant listing details",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Requested crawl scale needs staged rendered batches",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "rendered-crawl-scale.js",
+    "issue": ""
+  },
+  {
+    "title": "robots.txt has lines search engines can't read",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Robots.txt not found",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Sitemap hreflang annotations are incomplete",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Sitemap not found",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Sitemap URLs are not linked in the rendered crawl sample",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "page-content-rules.js",
+    "issue": "soft-404"
+  },
+  {
+    "title": "URLs work with and without a trailing slash",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "parameter-urls"
+  },
+  {
+    "title": "Visitors are redirected by browser language",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Canonical and og:url disagree",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "missing-canonical"
+  },
+  {
+    "title": "Canonical URL redirects",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Duplicate meta descriptions across crawled pages",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "missing-meta-description"
+  },
+  {
+    "title": "Fake Googlebot traffic",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": ""
+  },
+  {
+    "title": "Googlebot spends crawls on parameter URLs",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "parameter-urls"
+  },
+  {
+    "title": "Googlebot spends crawls on redirects",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Hreflang cluster has no x-default",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Hreflang is missing a self-reference",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Important pages are too deep in the rendered link graph",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "internal-links"
+  },
+  {
+    "title": "Indexable pages are missing from the sitemap",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Inventory was truncated before large-crawl planning finished",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "rendered-crawl-scale.js",
+    "issue": ""
+  },
+  {
+    "title": "Keyword cannibalization candidates",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "near-duplicate-content"
+  },
+  {
+    "title": "Low-inbound pages need stronger internal links",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "internal-links"
+  },
+  {
+    "title": "No accessibility statement",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "accessibility"
+  },
+  {
+    "title": "No analytics tag found",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Organization profiles differ between pages",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Pages are off-topic for the rest of the site",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages link to URLs that robots.txt blocks",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Paginated pages are noindexed",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "noindex"
+  },
+  {
+    "title": "Parameterized internal URLs may waste crawl budget",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": "parameter-urls"
+  },
+  {
+    "title": "Robots.txt does not list your sitemap",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Sitemap inventory exceeds rendered proof depth",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "crawl-intelligence.js",
+    "issue": ""
+  },
+  {
+    "title": "Sitemap inventory is smaller than the rendered crawl target",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "rendered-crawl-scale.js",
+    "issue": ""
+  },
+  {
+    "title": "The 404 page has no links back into the site",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "soft-404"
+  },
+  {
+    "title": "Track large-crawl progress by batch",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "rendered-crawl-scale.js",
+    "issue": ""
+  },
+  {
+    "title": "URL redirects before rendering",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "URLs are listed in more than one sitemap",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Videos are not in a video sitemap",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Ad pixels run on health appointment pages",
+    "severity": "critical",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Job pages ask applicants to pay",
+    "severity": "critical",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Affiliate links without a disclosure",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Article dates don't add up",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Click-to-load videos are invisible to Google",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "directApply is set but applying leaves the page",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Event status or attendance mode doesn't match the event",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Full recipe markup on collection pages",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Gated article text isn't in the HTML",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Health pages have no medical reviewer",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Image rights metadata is stripped from the files",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Job markup on job list pages",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Livestream markup is missing times or has ended",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Paywall has no paywall markup",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Paywall markup doesn't point at the gated text",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Rates are shown without an \"as of\" date",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Recipe reviews look made up",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Remote jobs don't say where applicants can live",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Updated date changed but the content didn't",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Vacation rental or hotel markup misses required fields",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Video previews are blocked",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "AI-generated images carry no Content Credentials",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Event tickets or times are incomplete",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Jobs have no salary in the markup",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Law firm pages have no attorney advertising notice",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Licensable image markup is incomplete",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Lodging markup is thin",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Medical review isn't shown or is out of date",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "No Google News sitemap",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "No new articles in over a month",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "No Preferred Sources button for Google",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "No RSS or Atom feed linked",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Past events are still marked as upcoming",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Recipe markup misses recommended fields",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Several events share one page",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Site name or favicon isn't ready for Google News",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Video isn't the main content of the page",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Backlinks point at broken target URLs",
+    "severity": "critical",
+    "area": "links",
+    "source": "backlink-audit.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Broken internal links",
+    "severity": "critical",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "No rendered internal links",
+    "severity": "critical",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": "internal-links"
+  },
+  {
+    "title": "Broken external links",
+    "severity": "warning",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Comment and paid links aren't marked ugc or sponsored",
+    "severity": "warning",
+    "area": "links",
+    "source": "technical-rules.js",
+    "issue": "link-attributes"
+  },
+  {
+    "title": "Links Google can't follow",
+    "severity": "warning",
+    "area": "links",
+    "source": "hygiene-rules.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Links point to localhost",
+    "severity": "warning",
+    "area": "links",
+    "source": "hygiene-rules.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Malformed link URLs",
+    "severity": "warning",
+    "area": "links",
+    "source": "hygiene-rules.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Menu links need JavaScript",
+    "severity": "warning",
+    "area": "links",
+    "source": "nav-rules.js",
+    "issue": "javascript-content"
+  },
+  {
+    "title": "Anchor text over-optimization risk: \"…\"",
+    "severity": "notice",
+    "area": "links",
+    "source": "backlink-audit.js",
+    "issue": "link-attributes"
+  },
+  {
+    "title": "External links open new tabs without rel=noopener",
+    "severity": "notice",
+    "area": "links",
+    "source": "hygiene-rules.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "Internal link opportunities",
+    "severity": "notice",
+    "area": "links",
+    "source": "site-audit-rules.js",
+    "issue": "internal-links"
+  },
+  {
+    "title": "Internal links go through temporary redirects",
+    "severity": "notice",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Links jump to #anchors that don't exist",
+    "severity": "notice",
+    "area": "links",
+    "source": "technical-rules.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Menu links to pages kept out of search",
+    "severity": "notice",
+    "area": "links",
+    "source": "nav-rules.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "Pages carry a very large number of links",
+    "severity": "notice",
+    "area": "links",
+    "source": "hygiene-rules.js",
+    "issue": "internal-links"
+  },
+  {
+    "title": "Pricing page is missing from the main menu",
+    "severity": "notice",
+    "area": "links",
+    "source": "nav-rules.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "Redirecting internal links",
+    "severity": "notice",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "Spammy-looking backlinks: usually nothing to do",
+    "severity": "notice",
+    "area": "links",
+    "source": "backlink-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Google Shopping rejected … of your products",
+    "severity": "critical",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Your site offers a reward for reviews",
+    "severity": "critical",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Your site only asks happy customers for reviews",
+    "severity": "critical",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "AI answers don't name you for local searches",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Google changed your profile and is waiting for you to review it",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Google Shopping limits … of your products",
+    "severity": "warning",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Local citation URLs could not be verified",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Local citations have NAP mismatches",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Local SEO NAP is missing from audited pages",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "LocalBusiness schema is missing",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "The businesses that take the map pack have more Google reviews than you (… vs …)",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-pack.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google Business Profile has no opening hours",
+    "severity": "warning",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google Business Profile links to a different website",
+    "severity": "warning",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google Maps listing links to a different website",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-pack.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google rating is … from … reviews",
+    "severity": "warning",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your service-area listing shows a street address",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Your site asks for 5-star reviews",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Google Business Profile is not linked from the site",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Local keyword coverage is thin",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "The local leaders use the category \"…\"",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-seo-pack.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google Business Profile has no description",
+    "severity": "notice",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google Business Profile uses only one category",
+    "severity": "notice",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google Maps listing uses a different name from your business",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-seo-pack.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your profile lists … service areas",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Your site's LocalBusiness markup shows the address your Google profile hides",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Your site's markup doesn't list the areas you serve",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "A section looks like third-party content hosted for your rankings",
+    "severity": "critical",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Articles don't show a verifiable author",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Best-of lists rank your own product first",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Noindexed pages still show in Google",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages are losing search clicks and need a refresh",
+    "severity": "warning",
+    "area": "quality",
+    "source": "content-refresh.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Template pages with little unique text",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Articles aren't ready for Google Discover",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Most content images are stock photos",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages are hard to read",
+    "severity": "notice",
+    "area": "quality",
+    "source": "writing-rules.js",
+    "issue": "accessibility"
+  },
+  {
+    "title": "Pages that still earn clicks haven't been updated in over a year",
+    "severity": "notice",
+    "area": "quality",
+    "source": "content-refresh.js",
+    "issue": ""
+  },
+  {
+    "title": "Spelling and grammar slips",
+    "severity": "notice",
+    "area": "quality",
+    "source": "writing-rules.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "Titles use clickbait wording",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Weak pages to merge, noindex or improve",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "High-impression keywords have low CTR",
+    "severity": "warning",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Imported keywords show ranking or click declines",
+    "severity": "warning",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Multiple landing pages compete for the same query",
+    "severity": "warning",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": "near-duplicate-content"
+  },
+  {
+    "title": "Pages stopped appearing in Google search",
+    "severity": "warning",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Search Console reports sitemap problems",
+    "severity": "warning",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Several of your pages split the same search",
+    "severity": "warning",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "near-duplicate-content"
+  },
+  {
+    "title": "Top-8 results get fewer clicks than their position should",
+    "severity": "warning",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Buyers comparing options already see your site",
+    "severity": "notice",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": ""
+  },
+  {
+    "title": "Crawled pages get no Google impressions at all",
+    "severity": "notice",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "High-impression keywords get zero clicks",
+    "severity": "notice",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Keyword landing pages were not crawled in this proof run",
+    "severity": "notice",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "New and long questions are finding pages not written for them",
+    "severity": "notice",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": ""
+  },
+  {
+    "title": "Page-two keywords are close to traffic",
+    "severity": "notice",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Pages don't use the keyword you're targeting",
+    "severity": "notice",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages ranking 5 to 20 are close to page-one clicks",
+    "severity": "notice",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Questions you appear for go unanswered on the page",
+    "severity": "notice",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "Ranking pages do not clearly reflect query intent",
+    "severity": "notice",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Private files are publicly downloadable",
+    "severity": "critical",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "Different HTML for phones without a Vary: User-Agent header",
+    "severity": "warning",
+    "area": "security",
+    "source": "technical-rules.js",
+    "issue": "mobile-parity"
+  },
+  {
+    "title": "Front-end libraries with known vulnerabilities",
+    "severity": "warning",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "Non-HTTPS resources",
+    "severity": "warning",
+    "area": "security",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Old TLS version in use",
+    "severity": "warning",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "Page is not served over HTTPS",
+    "severity": "warning",
+    "area": "security",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Basic security headers missing",
+    "severity": "notice",
+    "area": "security",
+    "source": "audit-engine.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "Cookies are missing security flags",
+    "severity": "notice",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "HSTS security header missing",
+    "severity": "notice",
+    "area": "security",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "No Content-Security-Policy",
+    "severity": "notice",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "No security.txt",
+    "severity": "notice",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "security.txt has expired",
+    "severity": "notice",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": "security-headers"
+  },
+  {
+    "title": "App link files don't load cleanly",
+    "severity": "warning",
+    "area": "speed",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Heavy JavaScript payload",
+    "severity": "warning",
+    "area": "speed",
+    "source": "resource-waterfall.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "HTML is over Google's 2 MB limit",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Images are much larger than they display",
+    "severity": "warning",
+    "area": "speed",
+    "source": "speed-rules.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "JavaScript errors on page load",
+    "severity": "warning",
+    "area": "speed",
+    "source": "hygiene-rules.js",
+    "issue": "javascript-content"
+  },
+  {
+    "title": "Lazy-loaded images have no real src",
+    "severity": "warning",
+    "area": "speed",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Render-blocking resources",
+    "severity": "warning",
+    "area": "speed",
+    "source": "resource-waterfall.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Slow rendered load",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Social share image is not loadable",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit-engine.js",
+    "issue": "social-preview"
+  },
+  {
+    "title": "Text files are sent without compression",
+    "severity": "warning",
+    "area": "speed",
+    "source": "speed-rules.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Apple touch icon is not loadable",
+    "severity": "notice",
+    "area": "speed",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Heavy image payload",
+    "severity": "notice",
+    "area": "speed",
+    "source": "resource-waterfall.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Images below the fold load straight away",
+    "severity": "notice",
+    "area": "speed",
+    "source": "speed-rules.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Large total page payload",
+    "severity": "notice",
+    "area": "speed",
+    "source": "resource-waterfall.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Many third-party resources",
+    "severity": "notice",
+    "area": "speed",
+    "source": "resource-waterfall.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "No favicon",
+    "severity": "notice",
+    "area": "speed",
+    "source": "speed-rules.js",
+    "issue": "site-hygiene"
+  },
+  {
+    "title": "Site is served over HTTP/1.1",
+    "severity": "notice",
+    "area": "speed",
+    "source": "speed-rules.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Slow resource requests",
+    "severity": "notice",
+    "area": "speed",
+    "source": "resource-waterfall.js",
+    "issue": "core-web-vitals"
+  },
+  {
+    "title": "Static files are cached for less than a day",
+    "severity": "notice",
+    "area": "speed",
+    "source": "speed-rules.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Web fonts hide text while loading",
+    "severity": "notice",
+    "area": "speed",
+    "source": "speed-rules.js",
+    "issue": "core-web-vitals"
+  },
+  {
+    "title": "Merchant Center price or stock differs from the page",
+    "severity": "critical",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Ecommerce product pages are missing Product schema",
+    "severity": "warning",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Faceted or variant URLs are crawlable",
+    "severity": "warning",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": "parameter-urls"
+  },
+  {
+    "title": "Leftover code from removed apps or plugins",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
+    "title": "Loyalty program markup has no tiers",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Product certification markup is outdated or incomplete",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Product markup currency doesn't match the price shown",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Product prices have expired in the markup",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Product variants are only partly marked up",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Star ratings about your own business won't show",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
+    "title": "WordPress plugin resources may be slowing the page",
+    "severity": "warning",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": "page-weight"
+  },
+  {
+    "title": "Ecommerce pages lack BreadcrumbList schema",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Loyalty program is not marked up",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "No return policy in your store markup",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "No shipping policy in your store markup",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Out-of-stock product handling needs review",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Out-of-stock, sold and discontinued items need a plan",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Pros and cons markup on product pages won't show",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Review pages list pros and cons without markup",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Thin ecommerce category content",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": "thin-content"
+  },
+  {
+    "title": "Variants are listed as offers instead of a ProductGroup",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "WordPress archive URLs are crawlable",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": "parameter-urls"
+  },
+  {
+    "title": "WordPress SEO plugin configuration was not proven",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Structured data is over-escaped",
+    "severity": "warning",
+    "area": "structured",
+    "source": "technical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Structured data JSON is invalid",
+    "severity": "warning",
+    "area": "structured",
+    "source": "audit-engine.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Structured data for rich results Google has retired",
+    "severity": "notice",
+    "area": "structured",
+    "source": "hygiene-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Structured data opportunity",
+    "severity": "notice",
+    "area": "structured",
+    "source": "audit-engine.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "The same entity is marked up twice, in JSON-LD and microdata",
+    "severity": "notice",
+    "area": "structured",
+    "source": "technical-rules.js",
+    "issue": "structured-data"
+  }
+]

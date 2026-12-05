@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../shared/audit-engine.js";
+import { CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
 import { ISSUE_AREAS, ISSUE_LIBRARY, issueEntry, issueMarkdown } from "../../shared/issue-library.js";
 import { publicProductPageHtml } from "./pages.js";
 
@@ -29,17 +30,20 @@ export const issuesIndexHtml = (origin) =>
     heading: "Every problem we check, explained",
     lead: "What each check looks for, why it matters for search and AI answers, and how to fix it. Your report links each problem here.",
     extraStyle: STYLE,
-    body: ISSUE_AREAS.map((area) => {
-      const entries = ISSUE_LIBRARY.filter((entry) => entry.area === area.id);
-      return entries.length
-        ? `
+    body: `
+      <section class="band">
+        <p>Looking for the full list? <a href="${origin}/checks">See all ${CHECK_CATALOGUE.length} checks, counted by area and severity</a>.</p>
+      </section>${ISSUE_AREAS.map((area) => {
+        const entries = ISSUE_LIBRARY.filter((entry) => entry.area === area.id);
+        return entries.length
+          ? `
       <section class="band" id="${area.id}">
         <h2>${escapeHtml(area.title)}</h2>
         <ul class="issue-cards">${entries.map((entry) => card(entry, origin)).join("")}
         </ul>
       </section>`
-        : "";
-    }).join(""),
+          : "";
+      }).join("")}`,
     structuredData: [
       {
         "@context": "https://schema.org",
