@@ -10,6 +10,7 @@ import {
   opKey,
   readHeadFields,
   sameFieldValue,
+  SITE_KEYS,
   validateOp
 } from "./ops.js";
 
@@ -280,10 +281,15 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
     let error = "";
     try {
       const redirects = pageChanges.some((change) => change.key === "redirect");
+      const siteOnly = pageChanges.every((change) => SITE_KEYS.includes(change.key));
       live =
         redirects && pageChanges.every((change) => change.key === "redirect")
           ? {}
-          : readHeadFields(await fetchHtml(pageUrl), pageUrl);
+          : siteOnly
+            ? pageChanges.some((change) => change.key === "robotsTxt")
+              ? { robotsTxt: await fetchHtml(pageUrl) }
+              : {}
+            : readHeadFields(await fetchHtml(pageUrl), pageUrl);
       if (redirects && redirectTarget) live.redirect = (await redirectTarget(pageUrl)) || "";
     } catch (caught) {
       error = errorMessage(caught);
@@ -306,5 +312,6 @@ function liveValue(key, live) {
   if (isAltKey(key)) return live.imageAlts?.[altSource(key)] ?? null;
   if (isLinkKey(key)) return live.links?.[linkTarget(key)] ?? null;
   if (key === "jsonLd") return (live.jsonLdBlocks || []).length ? `${live.jsonLdBlocks.length} JSON-LD block(s)` : null;
+  if (key === "crawlCleanup") return "checked by the next audit";
   return live[key] ?? null;
 }

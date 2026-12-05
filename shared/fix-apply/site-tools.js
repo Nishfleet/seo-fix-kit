@@ -1,4 +1,5 @@
 import { brandVoice } from "../ai-page-fixes.js";
+import { normalizeRobotsTxt, siteSettingsUrl } from "./ops.js";
 
 const SOCIAL =
   /^(?:www\.)?(facebook\.com|instagram\.com|linkedin\.com|x\.com|twitter\.com|youtube\.com|tiktok\.com|pinterest\.com|github\.com|threads\.net|bsky\.app|mastodon\.social|wikipedia\.org|wikidata\.org|crunchbase\.com|g2\.com|trustpilot\.com)$/i;
@@ -203,6 +204,8 @@ export function guidedSteps(platform, ops = []) {
 
 export const SUGGESTED_REDIRECT_ID = "suggest-redirect";
 export const SUGGESTED_NOINDEX_ID = "suggest-noindex";
+export const SUGGESTED_ROBOTS_ID = "suggest-robots-txt";
+export const SUGGESTED_CLEANUP_ID = "suggest-crawl-cleanup";
 const THIN_ARCHIVE =
   /[?&](s|q|search|query|sort|orderby|order|filter|replytocom)=|\/search(\/|$)|\/(tag|author)\/[^/]+\/page\/\d+|\/page\/\d+\/?$/i;
 
@@ -234,5 +237,62 @@ export function suggestedSiteOps(report = {}) {
     if (!url || page.indexability?.indexable === false || !THIN_ARCHIVE.test(url)) continue;
     ops.push({ pageUrl: url, key: "robots", value: "noindex, follow", issueIds: [SUGGESTED_NOINDEX_ID] });
   }
+  const cleanup = report.platformSeoAudit?.checks?.wordpressCrawlCleanup;
+  const flags = ["attachments", "feeds", "replytocom"].filter((flag) => (cleanup?.[flag] || []).length);
+  const origin = reportOrigin(report);
+  if (flags.length && origin)
+    ops.unshift({
+      pageUrl: siteSettingsUrl(origin),
+      key: "crawlCleanup",
+      value: flags.join(", "),
+      issueIds: [SUGGESTED_CLEANUP_ID]
+    });
   return ops.slice(0, 200);
+}
+
+function reportOrigin(report = {}) {
+  try {
+    return new URL(report.origin || report.url || report.pages?.[0]?.url || "").origin;
+  } catch {
+    return "";
+  }
+}
+
+export function robotsTxtNeedsReview(report = {}) {
+  const access = report.crawlerAccess;
+  if ((report.findings || []).some((finding) => /^Robots\.txt not found/i.test(finding.title || ""))) return true;
+  return Boolean(access && ((access.blockedSearch || []).length || (access.blockedAnswerBots || []).length));
+}
+
+export function suggestedRobotsTxt(report = {}, live = {}) {
+  const origin = reportOrigin(report);
+  if (!origin) return null;
+  const status = Number(live.status || 0);
+  const sitemaps = [...new Set([...(report.crawlerAccess?.sitemaps || []), ...(report.sitemapUrls || [])])].filter(
+    (url) => /^https?:\/\//.test(url)
+  );
+  let text;
+  if (status === 404 || status === 410) {
+    text = ["User-agent: *", "Disallow:", "", ...sitemaps.map((url) => `Sitemap: ${url}`)].join("\n");
+  } else if (status >= 200 && status < 300 && typeof live.body === "string") {
+    const body = normalizeRobotsTxt(live.body);
+    const access = report.crawlerAccess || {};
+    const blocked = [...(access.blockedSearch || []), ...(access.blockedAnswerBots || [])];
+    const agents = [...new Set(blocked.map((bot) => bot.agent))].filter(
+      (agent) =>
+        !new RegExp(
+          `user-agent:\\s*${agent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\nallow:\\s*\\/\\s*$`,
+          "im"
+        ).test(body)
+    );
+    if (!agents.length) return null;
+    const groups = agents.map((agent) => `User-agent: ${agent}\nAllow: /`).join("\n\n");
+    text = `${body}\n# Added by SEO Fix Kit so search and AI answer crawlers can read the site.\n${groups}`;
+  } else return null;
+  return {
+    pageUrl: siteSettingsUrl(origin),
+    key: "robotsTxt",
+    value: normalizeRobotsTxt(text),
+    issueIds: [SUGGESTED_ROBOTS_ID]
+  };
 }

@@ -7,7 +7,9 @@ export const FIELD_KEYS = [
   "og:image",
   "jsonLd",
   "robots",
-  "redirect"
+  "redirect",
+  "robotsTxt",
+  "crawlCleanup"
 ];
 
 const FIELD_LIMITS = {
@@ -19,8 +21,14 @@ const FIELD_LIMITS = {
   "og:image": 2048,
   jsonLd: 16000,
   robots: 40,
-  redirect: 2048
+  redirect: 2048,
+  robotsTxt: 32000,
+  crawlCleanup: 60
 };
+
+export const SITE_KEYS = ["robotsTxt", "crawlCleanup"];
+export const CRAWL_CLEANUP_FLAGS = ["attachments", "feeds", "replytocom"];
+export const siteSettingsUrl = (pageUrl = "") => new URL("/robots.txt", pageUrl).href;
 
 export const ALT_PREFIX = "alt:";
 export const ALT_KEYS = "alt:*";
@@ -119,6 +127,50 @@ const cleanValue = (value = "") =>
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+
+export function normalizeRobotsTxt(value = "") {
+  const text = String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/\s+$/, ""))
+    .join("\n")
+    .trim();
+  return text ? `${text}\n` : "";
+}
+
+export function blocksGooglebotRoot(text = "") {
+  const groups = [];
+  let current = null;
+  for (const raw of String(text).split("\n")) {
+    const line = raw.replace(/#.*$/, "").trim();
+    const match = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+    if (!match) continue;
+    const field = match[1].toLowerCase();
+    const value = match[2].trim();
+    if (field === "user-agent") {
+      if (!current || current.rules.length) groups.push((current = { agents: [], rules: [] }));
+      current.agents.push(value.toLowerCase());
+    } else if (current && (field === "allow" || field === "disallow")) current.rules.push({ field, value });
+  }
+  const named = groups.filter((group) => group.agents.some((agent) => agent === "googlebot"));
+  const rules = (named.length ? named : groups.filter((group) => group.agents.includes("*"))).flatMap(
+    (group) => group.rules
+  );
+  const root = (value) => value === "/" || value === "/*" || value === "/*$";
+  return (
+    rules.some((rule) => rule.field === "disallow" && root(rule.value)) &&
+    !rules.some((rule) => rule.field === "allow" && root(rule.value))
+  );
+}
+
+export function normalizeCrawlCleanup(value = "") {
+  const tokens = String(value ?? "")
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  if (tokens.some((token) => !CRAWL_CLEANUP_FLAGS.includes(token))) return "";
+  return CRAWL_CLEANUP_FLAGS.filter((flag) => tokens.includes(flag)).join(", ");
+}
 
 export function normalizeRobots(value = "") {
   const tokens = new Set(
@@ -283,7 +335,26 @@ export function validateOp(op = {}, siteHost = "") {
       return { ok: false, error: `The link text is longer than ${LINK_TEXT_LIMIT} characters.` };
     return { ok: true, op: { ...op, key, pageUrl, value: anchor } };
   }
+  if (SITE_KEYS.includes(key) && new URL(pageUrl).pathname !== "/robots.txt")
+    return { ok: false, error: "Site settings are set on the site's /robots.txt address." };
   if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
+  if (key === "robotsTxt") {
+    const text = normalizeRobotsTxt(op.value);
+    if (!text) return { ok: false, error: "The new robots.txt is empty." };
+    if (text.length > FIELD_LIMITS.robotsTxt)
+      return { ok: false, error: `The new robots.txt is longer than ${FIELD_LIMITS.robotsTxt} characters.` };
+    if (blocksGooglebotRoot(text))
+      return {
+        ok: false,
+        error: "This robots.txt would stop Google from crawling the whole site, so it was not applied."
+      };
+    return { ok: true, op: { ...op, key, pageUrl, value: text } };
+  }
+  if (key === "crawlCleanup") {
+    const flags = normalizeCrawlCleanup(op.value);
+    if (!flags) return { ok: false, error: "Crawl cleanup takes attachments, feeds and replytocom." };
+    return { ok: true, op: { ...op, key, pageUrl, value: flags } };
+  }
   let value = key === "jsonLd" ? String(op.value ?? "").trim() : cleanValue(stripTags(op.value ?? ""));
   if (!value) return { ok: false, error: `The new ${fieldLabel(key)} is empty.` };
   if (value.length > FIELD_LIMITS[key]) {
@@ -337,7 +408,9 @@ export function fieldLabel(key = "") {
       "og:image": "social share image",
       jsonLd: "structured data",
       robots: "robots (index and follow)",
-      redirect: "redirect"
+      redirect: "redirect",
+      robotsTxt: "robots.txt",
+      crawlCleanup: "WordPress crawl cleanup"
     }[key] || key
   );
 }
@@ -347,6 +420,8 @@ export function sameFieldValue(key, a, b) {
   const right = b ?? null;
   if (left === null || right === null) return left === right;
   if (key === "jsonLd") return canonicalJsonLd(left) === canonicalJsonLd(right);
+  if (key === "robotsTxt") return normalizeRobotsTxt(left) === normalizeRobotsTxt(right);
+  if (key === "crawlCleanup") return normalizeCrawlCleanup(left) === normalizeCrawlCleanup(right);
   return cleanValue(left) === cleanValue(right);
 }
 
@@ -370,6 +445,11 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
       ? !liveFields.redirect
       : normalizePageUrl(liveFields.redirect) === normalizePageUrl(expected);
   }
+  if (key === "robotsTxt") {
+    if (liveFields.robotsTxt === undefined) return false;
+    return expected === null || normalizeRobotsTxt(liveFields.robotsTxt) === normalizeRobotsTxt(expected);
+  }
+  if (key === "crawlCleanup") return true;
   if (key === "robots") {
     const live = normalizeRobots(liveFields.robots || "index, follow");
     return (

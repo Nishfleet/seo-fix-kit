@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.5.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.6.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -29,6 +29,8 @@ final class SEOFixKit_Connector {
 	const NOT_FOUND = 'seofixkit_404_log';
 	const REDIRECTS = 'seofixkit_redirects';
 	const SITE_SCHEMA = 'seofixkit_site_schema';
+	const ROBOTS_TXT = 'seofixkit_robots_txt';
+	const CRAWL_CLEANUP = 'seofixkit_crawl_cleanup';
 
 	public static function boot() {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
@@ -41,6 +43,9 @@ final class SEOFixKit_Connector {
 		add_action('wp_head', array(__CLASS__, 'site_schema'), 2);
 		add_action('template_redirect', array(__CLASS__, 'redirects'), 1);
 		add_filter('wp_robots', array(__CLASS__, 'robots_directives'));
+		add_filter('robots_txt', array(__CLASS__, 'robots_txt'), 999, 2);
+		add_action('template_redirect', array(__CLASS__, 'crawl_cleanup'), 2);
+		add_action('init', array(__CLASS__, 'crawl_cleanup_head'));
 		add_action('wp_abilities_api_categories_init', array(__CLASS__, 'ability_category'));
 		add_action('wp_abilities_api_init', array(__CLASS__, 'abilities'));
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
@@ -152,6 +157,18 @@ final class SEOFixKit_Connector {
 				'args' => array('redirects' => array('required' => true, 'type' => 'array')),
 			),
 		));
+		register_rest_route(self::NS, '/site-settings', array(
+			array('methods' => 'GET', 'callback' => array(__CLASS__, 'site_settings_get'), 'permission_callback' => array(__CLASS__, 'can_manage')),
+			array(
+				'methods' => 'POST',
+				'callback' => array(__CLASS__, 'site_settings_save'),
+				'permission_callback' => array(__CLASS__, 'can_manage'),
+				'args' => array(
+					'robotsTxt' => array('type' => array('string', 'null')),
+					'crawlCleanup' => array('type' => array('array', 'null'), 'items' => array('type' => 'string')),
+				),
+			),
+		));
 		register_rest_route(self::NS, '/site-schema', array(
 			array('methods' => 'GET', 'callback' => array(__CLASS__, 'site_schema_get'), 'permission_callback' => array(__CLASS__, 'can_manage')),
 			array(
@@ -161,6 +178,83 @@ final class SEOFixKit_Connector {
 				'args' => array('jsonLd' => array('required' => true, 'type' => 'string')),
 			),
 		));
+	}
+
+	private static function cleanup_flags() {
+		$flags = get_option(self::CRAWL_CLEANUP, array());
+		return array_values(array_intersect(array('attachments', 'feeds', 'replytocom'), is_array($flags) ? $flags : array()));
+	}
+
+	public static function site_settings_get() {
+		return array(
+			'robotsTxt' => (string) get_option(self::ROBOTS_TXT, ''),
+			'crawlCleanup' => self::cleanup_flags(),
+			'physicalRobots' => file_exists(ABSPATH . 'robots.txt'),
+		);
+	}
+
+	public static function site_settings_save($request) {
+		$params = $request->get_json_params();
+		if (is_array($params) && array_key_exists('robotsTxt', $params)) {
+			$text = is_string($params['robotsTxt']) ? str_replace(array("\r\n", "\r"), "\n", $params['robotsTxt']) : '';
+			$text = substr(wp_strip_all_tags($text), 0, 32000);
+			if ('' === trim($text)) {
+				delete_option(self::ROBOTS_TXT);
+			} else {
+				update_option(self::ROBOTS_TXT, $text, false);
+			}
+		}
+		if (is_array($params) && array_key_exists('crawlCleanup', $params)) {
+			$flags = array_values(array_intersect(array('attachments', 'feeds', 'replytocom'), is_array($params['crawlCleanup']) ? array_map('strval', $params['crawlCleanup']) : array()));
+			if ($flags) {
+				update_option(self::CRAWL_CLEANUP, $flags);
+			} else {
+				delete_option(self::CRAWL_CLEANUP);
+			}
+		}
+		return self::site_settings_get();
+	}
+
+	// Serves the approved robots.txt in place of the one WordPress or an SEO plugin builds.
+	public static function robots_txt($output, $public) {
+		$text = (string) get_option(self::ROBOTS_TXT, '');
+		return ('' !== trim($text) && $public) ? $text : $output;
+	}
+
+	// Approved crawl cleanup: attachment pages go to their parent, feeds are noindexed, reply links lose replytocom.
+	public static function crawl_cleanup() {
+		$flags = self::cleanup_flags();
+		if (!$flags || is_admin()) {
+			return;
+		}
+		if (in_array('replytocom', $flags, true) && isset($_GET['replytocom'])) {
+			wp_safe_redirect(remove_query_arg('replytocom'), 301, 'SEO Fix Kit');
+			exit;
+		}
+		if (in_array('attachments', $flags, true) && is_attachment()) {
+			$id = get_queried_object_id();
+			$parent = wp_get_post_parent_id($id);
+			$to = $parent ? get_permalink($parent) : wp_get_attachment_url($id);
+			if ($to) {
+				wp_safe_redirect($to, 301, 'SEO Fix Kit');
+				exit;
+			}
+		}
+		if (in_array('feeds', $flags, true) && is_feed() && !headers_sent()) {
+			header('X-Robots-Tag: noindex, follow', true);
+		}
+	}
+
+	public static function crawl_cleanup_head() {
+		$flags = self::cleanup_flags();
+		if (in_array('feeds', $flags, true)) {
+			remove_action('wp_head', 'feed_links_extra', 3);
+		}
+		if (in_array('replytocom', $flags, true)) {
+			add_filter('comment_reply_link', function ($link) {
+				return preg_replace('/\?replytocom=\d+#/', '#', $link);
+			});
+		}
 	}
 
 	private static function request_path() {
@@ -1031,6 +1125,10 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.6.0 =
+* New: a robots.txt you approve in SEO Fix Kit is served in place of the one WordPress or your SEO plugin builds. Changes that would block Google from the whole site are refused.
+* New: optional crawl cleanup. Attachment pages redirect to the post they belong to, feeds are marked noindex and lose their extra head links, and comment reply links drop ?replytocom.
 
 = 1.5.0 =
 * New: approved noindex and nofollow settings are written into Yoast SEO, Rank Math, SEOPress or All in One SEO, or printed by the plugin itself.

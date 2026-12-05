@@ -12,7 +12,12 @@ export function edgeFixMap(ops = [], siteHost = "") {
   const skipped = [];
   for (const raw of ops) {
     const checked = validateOp(raw, siteHost);
-    if (!checked.ok || checked.op.value === null || checked.op.key.startsWith("link:")) {
+    if (
+      !checked.ok ||
+      checked.op.value === null ||
+      checked.op.key.startsWith("link:") ||
+      checked.op.key === "crawlCleanup"
+    ) {
       skipped.push({
         pageUrl: raw?.pageUrl || "",
         key: raw?.key || "",
@@ -78,6 +83,10 @@ export default {
     const fields = FIXES[pathOf(new URL(request.url))];
     if (fields?.redirect && (request.method === "GET" || request.method === "HEAD"))
       return Response.redirect(fields.redirect, 301);
+    if (fields?.robotsTxt && (request.method === "GET" || request.method === "HEAD"))
+      return new Response(request.method === "HEAD" ? null : fields.robotsTxt, {
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "max-age=300" }
+      });
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (request.method !== "GET" || !type.includes("text/html")) return response;

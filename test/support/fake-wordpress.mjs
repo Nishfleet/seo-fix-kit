@@ -100,6 +100,18 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         redirects: Object.entries(site.redirects).map(([from, rule]) => ({ from, ...rule }))
       });
     }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/site-settings") {
+      if (method === "POST") {
+        const body = JSON.parse(init.body);
+        if ("robotsTxt" in body) site.robotsTxt = body.robotsTxt || "";
+        if ("crawlCleanup" in body) site.crawlCleanup = body.crawlCleanup || [];
+      }
+      return Response.json({
+        robotsTxt: site.robotsTxt || "",
+        crawlCleanup: site.crawlCleanup || [],
+        physicalRobots: Boolean(site.physicalRobots)
+      });
+    }
     if (parsed.pathname === "/wp-json/seofixkit/v1/site-schema") {
       if (method === "POST") site.schema = JSON.parse(init.body).jsonLd;
       return Response.json({ jsonLd: site.schema });

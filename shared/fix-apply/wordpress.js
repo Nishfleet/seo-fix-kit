@@ -1,5 +1,15 @@
 import { linkTextTo, setContentLinks } from "./content-links.js";
-import { ALT_KEYS, FIELD_KEYS, LINK_KEYS, altSource, isAltKey, isLinkKey, linkTarget, stripTags } from "./ops.js";
+import {
+  ALT_KEYS,
+  FIELD_KEYS,
+  SITE_KEYS,
+  LINK_KEYS,
+  altSource,
+  isAltKey,
+  isLinkKey,
+  linkTarget,
+  stripTags
+} from "./ops.js";
 
 export const WORDPRESS_APP_ID = "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42";
 export const WORDPRESS_PLUGIN_NAMESPACE = "seofixkit/v1";
@@ -61,7 +71,7 @@ function redirectPath(pageUrl = "") {
 const siteTarget = (pageUrl) => ({
   id: "site",
   kind: SITE_KIND,
-  label: redirectPath(pageUrl),
+  label: redirectPath(pageUrl) === "/robots.txt" ? "Site settings" : redirectPath(pageUrl),
   adminUrl: "",
   pageUrl
 });
@@ -86,7 +96,11 @@ export function createWordPressAdapter({ request }) {
     provider: "wordpress",
     label: "WordPress",
     supportedKeys: (connection, target) =>
-      target?.kind === SITE_KIND ? ["redirect"] : [...FIELD_KEYS, ALT_KEYS, LINK_KEYS],
+      target?.kind === SITE_KIND
+        ? redirectPath(target.pageUrl) === "/robots.txt"
+          ? SITE_KEYS
+          : ["redirect"]
+        : [...FIELD_KEYS.filter((key) => !SITE_KEYS.includes(key)), ALT_KEYS, LINK_KEYS],
     async resolve(connection, pageUrl) {
       try {
         const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/resolve`, {
@@ -116,6 +130,23 @@ export function createWordPressAdapter({ request }) {
       }
     },
     async read(connection, target, keys) {
+      if (target.kind === SITE_KIND && keys.some((key) => SITE_KEYS.includes(key))) {
+        const settings = await wordpressSiteSettings(request, connection);
+        if (keys.includes("robotsTxt") && settings.physicalRobots)
+          throw new Error(
+            "This site has a robots.txt file on the server, which WordPress can't replace. Remove or rename that file first."
+          );
+        return Object.fromEntries(
+          keys.map((key) => [
+            key,
+            key === "robotsTxt"
+              ? emptyToNull(settings.robotsTxt)
+              : (settings.crawlCleanup || []).length
+                ? settings.crawlCleanup.join(", ")
+                : null
+          ])
+        );
+      }
       const redirect = {};
       if (keys.includes("redirect")) {
         const path = redirectPath(target.pageUrl);
@@ -154,6 +185,14 @@ export function createWordPressAdapter({ request }) {
       ]);
     },
     async write(connection, target, values) {
+      if (target.kind === SITE_KIND && SITE_KEYS.some((key) => key in values)) {
+        const body = {};
+        if ("robotsTxt" in values) body.robotsTxt = values.robotsTxt ?? "";
+        if ("crawlCleanup" in values)
+          body.crawlCleanup = values.crawlCleanup ? values.crawlCleanup.split(/,\s*/).filter(Boolean) : [];
+        await wordpressSiteSettings(request, connection, body);
+        return;
+      }
       if ("redirect" in values) {
         await wordpressRedirects(request, connection, [
           { from: redirectPath(target.pageUrl), to: values.redirect ?? "" }
@@ -238,4 +277,19 @@ export async function wordpressSiteSchema(request, connection, jsonLd = undefine
       ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/site-schema`)
       : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/site-schema`, {}, { jsonLd });
   return String(data?.jsonLd || "");
+}
+
+export async function wordpressSiteSettings(request, connection, body = undefined) {
+  try {
+    return body === undefined
+      ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`)
+      : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`, {}, body);
+  } catch (error) {
+    if (error.status === 404 && /rest_no_route/.test(error.code))
+      throw new Error(
+        "Update the SEO Fix Kit Connector plugin to its latest version to change robots.txt or crawl cleanup.",
+        { cause: error }
+      );
+    throw error;
+  }
 }

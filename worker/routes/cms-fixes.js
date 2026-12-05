@@ -1,7 +1,12 @@
 import { clampPageLimit } from "../../shared/audit-engine.js";
 import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
-import { detectSitePlatform, suggestedSiteOps } from "../../shared/fix-apply/site-tools.js";
+import {
+  detectSitePlatform,
+  robotsTxtNeedsReview,
+  suggestedRobotsTxt,
+  suggestedSiteOps
+} from "../../shared/fix-apply/site-tools.js";
 import { LINK_ISSUE_ID, opsFromLinkSuggestions } from "../../shared/fix-apply/content-links.js";
 import { comparableHost, mergeOps, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import {
@@ -152,9 +157,27 @@ const candidateOps = async (env, context) =>
     mergeOps([
       ...opsFromRepairItems(await repairItems(env, context)),
       ...opsFromLinkSuggestions(context.report),
+      ...(await robotsOps(context.report)),
       ...suggestedSiteOps(context.report)
     ])
   );
+
+async function robotsOps(report) {
+  if (!robotsTxtNeedsReview(report)) return [];
+  try {
+    const url = new URL("/robots.txt", report.origin || report.url || report.pages?.[0]?.url).href;
+    const response = await customerSiteRequest(
+      url,
+      { headers: { accept: "text/plain", "user-agent": "SEOFixKitVerifier/1.0" } },
+      { followRedirects: true }
+    );
+    const body = response.ok ? (await response.text()).slice(0, 512_000) : "";
+    const op = suggestedRobotsTxt(report, { status: response.status, body });
+    return op ? [op] : [];
+  } catch {
+    return [];
+  }
+}
 
 export async function connectionForReport(env, context, connectionId) {
   let connection;

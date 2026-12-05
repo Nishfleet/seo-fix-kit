@@ -9,8 +9,33 @@ export const SHOPIFY_SCOPES = [
   "read_content",
   "write_content",
   "read_online_store_pages",
-  "write_online_store_pages"
+  "write_online_store_pages",
+  "read_themes",
+  "write_themes"
 ];
+export const SHOPIFY_ROBOTS_FILE = "templates/robots.txt.liquid";
+const RAW_OPEN = "{% raw %}";
+const RAW_CLOSE = "{% endraw %}";
+
+export function robotsLiquid(text) {
+  return `${RAW_OPEN}\n${String(text).replace(/\{%\s*endraw\s*%\}/gi, "")}${RAW_CLOSE}\n`;
+}
+
+export function robotsFromLiquid(source) {
+  const text = String(source ?? "");
+  const trimmed = text.trim();
+  if (trimmed.startsWith(RAW_OPEN) && trimmed.endsWith(RAW_CLOSE))
+    return trimmed.slice(RAW_OPEN.length, -RAW_CLOSE.length).replace(/^\n/, "");
+  return text;
+}
+
+const THEME_ROBOTS = `query { themes(first: 1, roles: [MAIN]) { nodes { id files(filenames: ["${SHOPIFY_ROBOTS_FILE}"], first: 1) { nodes { filename body { ... on OnlineStoreThemeFileBodyText { content } } } } } } }`;
+
+const themeScopeHint = (error) => {
+  if (/access|scope|denied|exemption/i.test(String(error?.message || "")))
+    throw new Error("Reconnect Shopify and allow theme access to change robots.txt.");
+  throw error;
+};
 export const SHOPIFY_EMBED_HANDLE = "json-ld";
 
 const SHOP_DOMAIN = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
@@ -118,12 +143,24 @@ export function createShopifyAdapter({ request }) {
     provider: "shopify",
     label: "Shopify",
     supportedKeys: (connection, target) =>
-      target?.kind === "home"
-        ? []
-        : target?.kind === "product"
-          ? [...Object.keys(METAFIELDS), ALT_KEYS]
-          : Object.keys(METAFIELDS),
+      target?.kind === "theme"
+        ? ["robotsTxt"]
+        : target?.kind === "home"
+          ? []
+          : target?.kind === "product"
+            ? [...Object.keys(METAFIELDS), ALT_KEYS]
+            : Object.keys(METAFIELDS),
     async resolve(connection, pageUrl) {
+      if (new URL(pageUrl).pathname === "/robots.txt")
+        return {
+          ok: true,
+          target: {
+            id: "robots",
+            kind: "theme",
+            label: "robots.txt",
+            adminUrl: `https://${connection.meta.shop}/admin/themes/current/editor`
+          }
+        };
       const parsed = shopifyPathTarget(pageUrl);
       if (!parsed) return { ok: false, reason: "This URL is not a Shopify product, collection, page or blog post." };
       if (parsed.kind === "home") {
@@ -165,6 +202,11 @@ export function createShopifyAdapter({ request }) {
       };
     },
     async read(connection, target, keys) {
+      if (target.kind === "theme") {
+        const theme = await this.mainTheme(connection);
+        const content = theme.files?.nodes?.[0]?.body?.content;
+        return { robotsTxt: typeof content === "string" ? robotsFromLiquid(content) : null };
+      }
       const values = await this.readMetafields(connection, target, keys);
       const altKeys = keys.filter(isAltKey);
       if (altKeys.length) {
@@ -175,6 +217,12 @@ export function createShopifyAdapter({ request }) {
         }
       }
       return values;
+    },
+    async mainTheme(connection) {
+      const data = await shopifyGraphql(request, connection, THEME_ROBOTS).catch(themeScopeHint);
+      const theme = data?.themes?.nodes?.[0];
+      if (!theme?.id) throw new Error("Shopify has no published theme.");
+      return theme;
     },
     async readMetafields(connection, target, keys) {
       const wanted = keys.filter((key) => METAFIELDS[key]);
@@ -209,6 +257,30 @@ export function createShopifyAdapter({ request }) {
       return values;
     },
     async write(connection, target, values) {
+      if (target.kind === "theme") {
+        const theme = await this.mainTheme(connection);
+        const data =
+          values.robotsTxt === null
+            ? await shopifyGraphql(
+                request,
+                connection,
+                `mutation($themeId: ID!, $files: [String!]!) { result: themeFilesDelete(themeId: $themeId, files: $files) { userErrors { field message } } }`,
+                { themeId: theme.id, files: [SHOPIFY_ROBOTS_FILE] }
+              ).catch(themeScopeHint)
+            : await shopifyGraphql(
+                request,
+                connection,
+                `mutation($themeId: ID!, $files: [OnlineStoreThemeFilesUpsertFileInput!]!) { result: themeFilesUpsert(themeId: $themeId, files: $files) { userErrors { field message } } }`,
+                {
+                  themeId: theme.id,
+                  files: [
+                    { filename: SHOPIFY_ROBOTS_FILE, body: { type: "TEXT", value: robotsLiquid(values.robotsTxt) } }
+                  ]
+                }
+              ).catch(themeScopeHint);
+        throwUserErrors(data?.result?.userErrors);
+        return;
+      }
       const known = types.get(target) || {};
       const set = [];
       const remove = [];
