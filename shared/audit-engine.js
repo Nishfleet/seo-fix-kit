@@ -118,6 +118,8 @@ import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
+import { inlineSchemaJson } from "./inline-markup.js";
+import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
 
@@ -543,6 +545,7 @@ export function createAuditEngine({
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
+      ...backgroundImageFindings({ pages }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -997,7 +1000,10 @@ export function createAuditEngine({
     const rawUnavailable = rawHtmlUnavailable(staticFetch, staticFacts, renderedFacts);
     const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
-    const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
+    const schemaProblems = structuredDataProblems([
+      ...(rendered.schemaJson || staticFacts.schemaJson || []),
+      ...(staticFacts.inlineSchemaJson || [])
+    ]);
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
@@ -1023,6 +1029,7 @@ export function createAuditEngine({
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     const localSchema = localBusinessSchema(pageSchemaNodes);
     delete staticFacts.schemaJson;
+    delete staticFacts.inlineSchemaJson;
     delete rendered.schemaJson;
 
     const extraction = rendered.extraction || null;
@@ -2420,7 +2427,29 @@ async function extractRenderedFacts(browser, url, options = {}) {
         videoEmbeds: [...document.querySelectorAll("iframe[src]")]
           .map((node) => absolute(node.getAttribute("src")))
           .filter(Boolean)
-          .slice(0, 20)
+          .slice(0, 20),
+        backgroundImages: (() => {
+          const imgSources = new Set(
+            [...document.images].flatMap((node) => [node.currentSrc, node.src].filter(Boolean).map(absolute))
+          );
+          const found = [];
+          const fold = (window.innerHeight || 800) * 1.5;
+          for (const node of document.body ? document.body.querySelectorAll("*") : []) {
+            if (found.length >= 5) break;
+            const rect = node.getBoundingClientRect();
+            if (rect.width * rect.height < 120_000 || rect.top > fold || rect.bottom < 0) continue;
+            const url = getComputedStyle(node).backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+            if (!url || /^data:/i.test(url) || /\.svg(?:$|\?)/i.test(url)) continue;
+            const full = absolute(url);
+            if (!full || imgSources.has(full) || found.some((item) => item.url === full)) continue;
+            const covered = [...node.querySelectorAll("img, picture, video")].some((child) => {
+              const box = child.getBoundingClientRect();
+              return box.width * box.height >= rect.width * rect.height * 0.5;
+            });
+            if (!covered) found.push({ url: full, width: Math.round(rect.width), height: Math.round(rect.height) });
+          }
+          return found;
+        })()
       };
     });
 
@@ -2771,6 +2800,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     headTags,
     metaRefresh: meta(head, "http-equiv", "refresh") || "",
     schemaJson,
+    inlineSchemaJson: inlineSchemaJson(html),
     schemaTypes: schemaResults.flatMap((item) => item.types || []),
     schemaErrors: schemaResults
       .filter((item) => item.error || item.missingContext)
