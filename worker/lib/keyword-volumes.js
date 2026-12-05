@@ -52,13 +52,7 @@ export const KEYWORD_VOLUME_PROVIDERS = Object.freeze({
   google_ads: {
     label: "Google Ads Keyword Planner",
     flag: "KEYWORD_PLANNER_ENABLED",
-    secrets: [
-      "GOOGLE_ADS_DEVELOPER_TOKEN",
-      "GOOGLE_ADS_CUSTOMER_ID",
-      "GOOGLE_ADS_CLIENT_ID",
-      "GOOGLE_ADS_CLIENT_SECRET",
-      "GOOGLE_ADS_REFRESH_TOKEN"
-    ]
+    secrets: ["GOOGLE_ADS_CUSTOMER_ID", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"]
   }
 });
 
@@ -265,7 +259,6 @@ async function googleAdsCaller(env, fetcher) {
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${token.access_token}`,
-        "developer-token": env.GOOGLE_ADS_DEVELOPER_TOKEN,
         ...(login ? { "login-customer-id": login } : {})
       },
       body: JSON.stringify(body)

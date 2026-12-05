@@ -22,7 +22,7 @@ export function googleAdsVersion(env) {
 }
 
 export function adsAccountReady(env) {
-  return googleConfigured(env) && Boolean(env?.GOOGLE_ADS_DEVELOPER_TOKEN);
+  return googleConfigured(env) && String(env?.GOOGLE_ADS_ENABLED || "").toLowerCase() === "true";
 }
 
 const digits = (value) => String(value || "").replace(/\D/g, "");
@@ -36,7 +36,6 @@ export function adsClient(env, accessToken, fetcher = vendorFetch) {
         method: body === undefined ? "GET" : "POST",
         headers: {
           authorization: `Bearer ${accessToken}`,
-          "developer-token": String(env.GOOGLE_ADS_DEVELOPER_TOKEN || ""),
           ...(loginCustomerId ? { "login-customer-id": digits(loginCustomerId) } : {}),
           ...(body === undefined ? {} : { "content-type": "application/json" })
         },

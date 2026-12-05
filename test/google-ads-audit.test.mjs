@@ -407,7 +407,7 @@ test("approved Google Ads changes: only proposed ids are sent, partial failures 
     GOOGLE_OAUTH_CLIENT_ID: "client",
     GOOGLE_OAUTH_CLIENT_SECRET: "secret",
     GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
-    GOOGLE_ADS_DEVELOPER_TOKEN: "dev"
+    GOOGLE_ADS_ENABLED: "true"
   };
   const owner = "owner@acme.example";
   const report = { paidAds: { account: audited } };
@@ -451,6 +451,7 @@ test("approved Google Ads changes: only proposed ids are sent, partial failures 
     assert.equal(sent.length, 1);
     assert.match(sent[0].url, /customers\/1234567890\/campaignCriteria:mutate$/);
     assert.equal(sent[0].headers["login-customer-id"], "999");
+    assert.ok(!("developer-token" in sent[0].headers), "developer tokens were retired on 9 Sep 2026");
     assert.equal(sent[0].body.partialFailure, true);
     assert.equal(sent[0].body.operations.length, total);
     assert.equal(first.failed, 1);
