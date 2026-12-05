@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { translateReport } from "../../../shared/report-language.js";

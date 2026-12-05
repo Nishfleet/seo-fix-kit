@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link } from "../../lib/router.jsx";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { deliveryReadinessLabel, deliveryReadinessText } from "../../delivery-readiness-copy.js";
@@ -351,7 +351,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
                       </div>
                       <div className="site-row-actions">
                         {request.reportPath && (
-                          <Link discover="none" className="app-button-secondary" to={request.reportPath}>
+                          <Link className="app-button-secondary" to={request.reportPath}>
                             Open report
                           </Link>
                         )}
@@ -373,7 +373,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
             ) : (
               <EmptyState icon="wrench">
                 No Fix Packs yet.{" "}
-                <Link discover="none" className="inline-link" to="/beta#new-audit">
+                <Link className="inline-link" to="/beta#new-audit">
                   Run an audit
                 </Link>
                 , then buy one from the report if you want help with the fixes.
@@ -407,9 +407,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
                       </span>
                       <span role="cell" className="app-table-primary">
                         {payment.reportPath ? (
-                          <Link discover="none" to={payment.reportPath}>
-                            {description || "Payment"}
-                          </Link>
+                          <Link to={payment.reportPath}>{description || "Payment"}</Link>
                         ) : (
                           description || payment.statusLabel || "Payment"
                         )}
