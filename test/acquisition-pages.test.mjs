@@ -52,6 +52,14 @@ test("integrations, glossary, templates, comparisons and alternatives render, li
     assert.equal(response.status, 200, path);
     const html = await response.text();
     assert.equal((html.match(/<h1/g) || []).length, 1, path);
+    const description = (html.match(/<meta name="description" content="([^"]*)"/)?.[1] || "").replace(
+      /&[a-z#0-9]+;/g,
+      "'"
+    );
+    assert.ok(
+      description.length >= 50 && description.length <= 170,
+      `${path} description is ${description.length} chars`
+    );
     assert.match(html, new RegExp(`<link rel="canonical" href="https://seofixkit.com${path}"`), path);
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     assert.deepEqual(structuredDataProblems(blocks), [], path);

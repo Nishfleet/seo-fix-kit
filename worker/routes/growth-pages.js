@@ -7,6 +7,8 @@ import { publicProductPageHtml } from "./pages.js";
 
 const esc = escapeHtml;
 
+const metaDescription = (text) => (text.length > 158 ? `${text.slice(0, 155).replace(/\s+\S*$/, "")}…` : text);
+
 const GROWTH_STYLE = `
       .growth-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .growth-card { color: inherit; display: grid; gap: 6px; align-content: start; text-decoration: none; }
@@ -131,7 +133,7 @@ export function integrationHtml(origin, slug) {
     origin,
     path: `/integrations/${item.slug}`,
     title: `${item.name} integration`,
-    description: `${item.summary} How the SEO Fix Kit ${item.name} integration works and how to set it up.`,
+    description: metaDescription(`${item.summary} How it works and how to set it up.`),
     eyebrow: item.status === "soon" ? `${category.label} · Coming soon` : category.label,
     heading: `SEO Fix Kit + ${item.name}`,
     lead: item.summary,
@@ -220,7 +222,7 @@ export function glossaryTermHtml(origin, slug) {
     origin,
     path: `/glossary/${entry.slug}`,
     title: `${entry.term}: what it is and how to fix it`,
-    description: entry.definition.length > 158 ? `${entry.definition.slice(0, 155).trimEnd()}…` : entry.definition,
+    description: metaDescription(`${entry.definition} ${entry.why}`),
     eyebrow: "SEO glossary",
     heading: entry.term,
     lead: entry.definition,
@@ -267,7 +269,7 @@ export function templatesIndexHtml(origin) {
     origin,
     path: "/templates",
     title: "Free SEO templates: audit report, client report, checklist, robots.txt",
-    description: `${TEMPLATES.length} free SEO templates to download: an audit report, a monthly client report, a technical SEO checklist, robots.txt for AI crawlers, an llms.txt starter, a redirect map and more.`,
+    description: `${TEMPLATES.length} free SEO templates: an audit report, a client report, a technical checklist, robots.txt for AI crawlers, an llms.txt starter and more.`,
     eyebrow: "Free templates",
     heading: "Free SEO templates, ready to fill in.",
     lead: "Plain Markdown, CSV and text files that open in any editor, Google Docs or Sheets. No sign-up, no email gate.",
@@ -312,7 +314,7 @@ export function templateHtml(origin, slug) {
     origin,
     path: `/templates/${item.slug}`,
     title: `${item.title} (free download)`,
-    description: `${item.summary} Free ${item.format} download, no sign-up.`,
+    description: metaDescription(`${item.summary} Free ${item.format} download, no sign-up.`),
     eyebrow: `Free template · ${item.format}`,
     heading: item.title,
     lead: item.summary,
@@ -355,7 +357,7 @@ export function comparisonsIndexHtml(origin) {
     origin,
     path: "/vs",
     title: "SEO Fix Kit compared with other SEO audit tools",
-    description: `Honest comparisons of SEO Fix Kit with ${COMPARISONS.map((item) => item.rival).join(", ")}: what each does better and which to pick.`,
+    description: `Honest comparisons of SEO Fix Kit with ${COMPARISONS.length} other SEO tools, from Ahrefs and Semrush to Screaming Frog and Sitebulb: what each does better and which to pick.`,
     eyebrow: "Compare",
     heading: "How SEO Fix Kit compares.",
     lead: "Each comparison says plainly where the other tool is stronger, where we are, and who should pick which.",
@@ -392,7 +394,9 @@ export function alternativesHtml(origin, slug) {
     origin,
     path: `/alternatives/${page.slug}`,
     title: `${page.rival} alternative for SEO audits that fix themselves`,
-    description: `Looking for a ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`,
+    description: metaDescription(
+      `Looking for a ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`
+    ),
     eyebrow: "Alternatives",
     heading: `A ${page.rival} alternative that fixes what it finds.`,
     lead: `${page.rival} is a good tool, and for some teams it stays the right one. These are the reasons people look elsewhere, and what SEO Fix Kit does instead.`,
