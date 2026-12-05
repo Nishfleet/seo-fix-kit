@@ -56,7 +56,12 @@ export function parsePlaces(payload) {
       cid: String(row?.cid || row?.placeId || ""),
       lat: Number(row?.latitude),
       lng: Number(row?.longitude),
-      address: String(row?.address || "").slice(0, 260)
+      address: String(row?.address || "").slice(0, 260),
+      rating: Number.isFinite(Number(row?.rating)) ? Number(row.rating) : null,
+      ratingCount: Number.isFinite(Number(row?.ratingCount)) ? Number(row.ratingCount) : null,
+      category: String(row?.type || row?.category || "").slice(0, 80),
+      website: String(row?.website || "").slice(0, 300),
+      phone: String(row?.phoneNumber || row?.phone || "").slice(0, 40)
     }))
     .filter((row) => row.title)
     .sort((a, b) => a.position - b.position)
@@ -96,6 +101,30 @@ export function topRivals(cells, business, limit = 5) {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, limit)
     .map(([name, points]) => ({ name, points }));
+}
+
+export function rivalProfiles(answers, business, limit = 5) {
+  const rivals = new Map();
+  for (const places of answers) {
+    for (const place of places.slice(0, 3)) {
+      if (sameBusiness(place, business)) continue;
+      const key = place.cid || normalizeName(place.title);
+      const seen = rivals.get(key) || { ...place, points: 0 };
+      seen.points += 1;
+      rivals.set(key, seen);
+    }
+  }
+  return [...rivals.values()]
+    .sort((a, b) => b.points - a.points || (b.ratingCount || 0) - (a.ratingCount || 0))
+    .slice(0, limit)
+    .map(({ title, rating, ratingCount, category, website, points }) => ({
+      name: title,
+      rating,
+      ratingCount,
+      category,
+      website,
+      points
+    }));
 }
 
 export function localRankGridTeaser(grid) {

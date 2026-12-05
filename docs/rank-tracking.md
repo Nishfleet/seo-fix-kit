@@ -101,3 +101,25 @@ every call counts against the same monthly allowance and daily ceiling as
 rank checks. The report shows a coloured grid per keyword and who takes the
 top 3 where the business does not; the teaser says only how many points it
 makes the top 3 at.
+
+## Local SEO pack
+
+Built from the Maps grid and a directory check, for paid audits with local
+SEO details (`shared/local-seo-pack.js`, `worker/lib/local-citations.js`):
+
+- **Directory listings**: up to 50 directories in `shared/citation-directories.js`,
+  picked by country and trade (home services, health, legal, hospitality).
+  For each, one serper.dev search `"Business Name" City site:directory` finds
+  the listing and checks the phone in its snippet. Bing Places and Apple
+  Business Connect can't be searched, so they are listed "check by hand".
+  Capped at 15 directories (Fix Pack) or 30 (Pro, Agency) per audit, cached
+  14 days, $0.001 each, inside the same monthly allowance.
+- **Profile consistency**: the Maps listing's name, primary category and
+  website against the name you entered, the categories the local leaders use,
+  and this domain.
+- **Review gap**: your review count and rating against the businesses that
+  take the top 3 most often across the grid, with a target that beats the
+  leader.
+- **Fix file**: `citations.csv` lists every directory (missing first, then by
+  importance) with the link to add or edit it and the name, address, phone,
+  website, category and description filled in to paste.

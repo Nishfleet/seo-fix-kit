@@ -135,6 +135,18 @@ export function TeaserReport({ report }) {
             your spot.
           </p>
         )}
+        {report.localSeoPack?.missing > 0 && (
+          <p className="teaser-gain">
+            Your business is missing from <strong>{report.localSeoPack.missing}</strong> directories that local leaders
+            are listed on
+            {report.localSeoPack.reviewTarget && (
+              <>
+                , and you need about <strong>{report.localSeoPack.reviewTarget}</strong> reviews to pass them
+              </>
+            )}
+            . Unlock the checklist with your details filled in.
+          </p>
+        )}
         {report.rankTracking?.aiOverviews?.shown > 0 && (
           <p className="teaser-gain">
             Google shows an AI Overview for <strong>{report.rankTracking.aiOverviews.shown}</strong> of your keywords
