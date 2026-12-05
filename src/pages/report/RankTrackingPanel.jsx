@@ -4,6 +4,7 @@ import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/ra
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import RankImport from "./RankImport.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
 function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -84,6 +85,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           {new Date(tracking.checkedAt).toLocaleDateString()}; weekly with monitoring.
         </p>
       </div>
+      <DataAllowanceMeter />
       {comparison?.current && (
         <div className="rank-period">
           <div className="severity-filter" role="group" aria-label="Ranking period">

@@ -21,6 +21,7 @@ const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
+const BillingExtras = lazy(() => import("./BillingExtras.jsx"));
 
 const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
 
@@ -316,6 +317,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               )}
             </section>
           )}
+
+          <Suspense fallback={null}>
+            <BillingExtras checkoutReturn={new URLSearchParams(window.location.search).get("checkout") || ""} />
+          </Suspense>
 
           {billing.referral && <ReferralCard referral={billing.referral} />}
 
