@@ -97,6 +97,7 @@ function reportBlobKeys(reportRows, shareRows) {
     if (row.blob_key) keys.push({ reportId: row.id, key: row.blob_key });
     keys.push({ reportId: row.id, key: `report-pdfs/owner/${row.id}.pdf` });
     keys.push({ reportId: row.id, key: `competitor-playbooks/${row.id}.json` });
+    keys.push({ reportId: row.id, key: `content-scores/${row.id}.json` });
   }
   for (const row of shareRows) keys.push({ reportId: "", key: `report-pdfs/shares/${row.id}.pdf` });
   return keys;

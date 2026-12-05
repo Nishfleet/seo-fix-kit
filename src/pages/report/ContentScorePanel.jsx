@@ -1,0 +1,161 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiErrorMessage, apiRequest } from "../../api.js";
+import { Metric } from "../../components/Metric.jsx";
+import { formatCount } from "../../lib/format.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
+const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
+
+function ScoreCard({ score }) {
+  return (
+    <article className="content-score-card">
+      <header>
+        <h3>
+          {score.keyword} <small>{score.page.url}</small>
+        </h3>
+        <div className="performance-grid">
+          <Metric label="Content score" value={`${score.score}/100`} />
+          <Metric label="Grade" value={GRADE_LABELS[score.grade] || score.grade} />
+          <Metric
+            label="Words, yours vs typical"
+            value={`${formatCount(score.page.wordCount)} / ${formatCount(score.benchmark.wordCount)}`}
+          />
+          <Metric label="Terms missing" value={formatCount(score.missingCount)} />
+        </div>
+      </header>
+      {score.actions.length > 0 && (
+        <ol className="content-score-actions">
+          {score.actions.map((action) => (
+            <li key={action}>{action}</li>
+          ))}
+        </ol>
+      )}
+      <details>
+        <summary>Terms the competing pages use</summary>
+        <div className="search-performance-scroll">
+          <table className="search-performance-table">
+            <thead>
+              <tr>
+                <th scope="col">Term</th>
+                <th scope="col">Competing pages</th>
+                <th scope="col">Typical uses</th>
+                <th scope="col">Your uses</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {score.terms.map((term) => (
+                <tr key={term.term}>
+                  <th scope="row">{term.term}</th>
+                  <td>{term.competitors}</td>
+                  <td>{term.typical}</td>
+                  <td>{term.yours}</td>
+                  <td>{TERM_LABELS[term.status]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {score.headingGaps.length > 0 && (
+        <details>
+          <summary>Sections they have that you don’t</summary>
+          <ul>
+            {score.headingGaps.map((gap) => (
+              <li key={gap.heading}>
+                {gap.heading} <small>{`${gap.competitors} pages`}</small>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <details>
+        <summary>Pages compared</summary>
+        <ul>
+          {score.benchmark.competitors.map((rival) => (
+            <li key={rival.url}>
+              {rival.url} <small>{`${formatCount(rival.wordCount)} words`}</small>
+            </li>
+          ))}
+          {score.unreadable.map((rival) => (
+            <li key={rival.url}>
+              {rival.url} <small>{`couldn’t be read (${rival.reason})`}</small>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </article>
+  );
+}
+
+export default function ContentScorePanel({ reportId, siteUrl }) {
+  const queryClient = useQueryClient();
+  const path = `/api/reports/${encodeURIComponent(reportId)}/content-score`;
+  const key = ["content-score", reportId];
+  const saved = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const { ok, payload } = await apiRequest(path);
+      if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "Content scores didn’t load."));
+      return payload;
+    }
+  });
+  const [form, setForm] = useState({ keyword: "", pageUrl: siteUrl || "", competitorUrls: "" });
+  const [state, setState] = useState({ status: "idle", error: "" });
+  async function submit(event) {
+    event.preventDefault();
+    setState({ status: "loading", error: "" });
+    const { ok, payload } = await apiRequest(path, {
+      method: "POST",
+      body: { ...form, competitorUrls: form.competitorUrls.split(/\s+/).filter(Boolean) }
+    });
+    if (!ok || !payload.ok) {
+      setState({ status: "error", error: apiErrorMessage(payload, "That didn’t work. Try again.") });
+      return;
+    }
+    setState({ status: "idle", error: "" });
+    await queryClient.invalidateQueries({ queryKey: key });
+  }
+  const update = (field) => (event) => setForm({ ...form, [field]: event.target.value });
+  const scores = saved.data?.scores || [];
+  return (
+    <section className="log-analysis-panel" aria-labelledby="content-score-heading">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Content score</p>
+        <h2 id="content-score-heading">Compare a page with the pages that outrank it</h2>
+        <p>
+          Pick a search term and your page. We read the competing pages and show the terms, sections and length they
+          share that your page lacks.
+          {saved.data?.serpAvailable
+            ? " Leave the competitor box empty and we’ll take Google’s top results for you."
+            : " Paste the URLs of up to 5 pages that rank above you."}
+        </p>
+      </div>
+      <form className="content-score-form" onSubmit={submit}>
+        <label>
+          Search term
+          <input maxLength={120} onChange={update("keyword")} required value={form.keyword} />
+        </label>
+        <label>
+          Your page
+          <input onChange={update("pageUrl")} required type="url" value={form.pageUrl} />
+        </label>
+        <label>
+          Competing pages, one per line{saved.data?.serpAvailable ? " (optional)" : ""}
+          <textarea onChange={update("competitorUrls")} rows={4} value={form.competitorUrls} />
+        </label>
+        <button className="app-button-secondary" disabled={state.status === "loading"} type="submit">
+          {state.status === "loading" ? "Reading the pages…" : "Score my page"}
+        </button>
+      </form>
+      {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      <div aria-live="polite">
+        {scores.map((score) => (
+          <ScoreCard key={`${score.keyword}|${score.page.url}`} score={score} />
+        ))}
+      </div>
+    </section>
+  );
+}
