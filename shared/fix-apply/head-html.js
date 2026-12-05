@@ -6,8 +6,10 @@ const BLOCK = /<!-- seofixkit:json-ld -->[\s\S]*?<!-- \/seofixkit:json-ld -->\n?
 
 export function jsonLdFromHead(html = "") {
   const block = String(html || "").match(BLOCK)?.[0] || "";
-  const body = block.match(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/i)?.[1] || "";
-  return body ? canonicalJsonLd(body) || null : null;
+  const open = block.indexOf(">", block.indexOf("<script"));
+  const close = block.lastIndexOf("</");
+  const body = open > 0 && close > open ? block.slice(open + 1, close) : "";
+  return body.trim() ? canonicalJsonLd(body) || null : null;
 }
 
 export function headWithJsonLd(html = "", jsonLd = null) {
