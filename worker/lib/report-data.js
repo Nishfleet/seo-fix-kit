@@ -276,6 +276,9 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
     }))
     .filter((row) => row.key);
   const failedBlobDeletes = [];
+  if (env.REPORTS && deletedRows.length) {
+    await env.REPORTS.delete(deletedRows.map((row) => `competitor-playbooks/${row.id}.json`)).catch(() => {});
+  }
   if (env.REPORTS && blobRows.length) {
     try {
       await env.REPORTS.delete(blobRows.map((row) => row.key));

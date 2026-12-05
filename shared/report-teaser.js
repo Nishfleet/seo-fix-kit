@@ -1,10 +1,16 @@
+import { competitorPlaybookTeaser } from "./competitor-playbook.js";
 import { linkProfileTeaser } from "./link-graph.js";
 import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportunities.js";
 import { localRankGridTeaser } from "./local-rank-grid.js";
+import { paidAdsTeaser } from "./paid-ads.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 
 const AREAS = [
+  [
+    "Paid ads",
+    /\b(Google Ads|ad pixels?|ad click IDs|ad conversion tags?|consent mode|call to action|privacy policy link)\b/i
+  ],
   [
     "Security",
     /\b(https|hsts|security|ssl|tls|certificate|spf|dmarc|cookies|vulnerabilit(y|ies)|private files|plain http|localhost|protocol-relative|noopener)\b/i
@@ -105,7 +111,9 @@ function teaseReport(report = {}, extra = {}) {
     linkProfile: linkProfileTeaser(report.linkProfile),
     linkOpportunities: linkOpportunitiesTeaser(reportLinkOpportunities(report)),
     rankTracking: rankTrackingTeaser(report.rankTracking),
+    competitorPlaybook: competitorPlaybookTeaser(report.competitorPlaybook),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
+    paidAds: paidAdsTeaser(report.paidAds),
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"

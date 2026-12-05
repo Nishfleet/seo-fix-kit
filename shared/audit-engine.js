@@ -17,6 +17,8 @@ import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
+import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
+import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
@@ -24,6 +26,7 @@ import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./sear
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
+import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
@@ -222,6 +225,22 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? null : startInventory()))
       : startInventory();
     inventoryPending.catch(() => {});
+    const fetchCompetitorSitemaps = () =>
+      Promise.all(
+        options.skipCompetitors
+          ? []
+          : normalizeCompetitorUrlsList(options.competitorUrls || options.competitors || [], startUrl, urlGuard).map(
+              (competitorUrl) =>
+                fetchCompetitorSitemapPages(competitorUrl, {
+                  fetcher: fetchImpl,
+                  privateAddressResolver: privateDnsGuard
+                }).catch(() => null)
+            )
+      );
+    const competitorSitemapsPending = stopAt
+      ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
+      : fetchCompetitorSitemaps();
+    competitorSitemapsPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
       browserPending?.then((browser) => browser.close()).catch(() => {})
     );
@@ -386,6 +405,7 @@ export function createAuditEngine({
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") }),
       ...webRiskFindings(options.webRisk),
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
+      ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(localSeoPack?.findings || [])
     ];
     if (siteFindings.length) {
@@ -419,6 +439,17 @@ export function createAuditEngine({
     if (competitorReports.warnings.length) {
       report.warnings.push(...competitorReports.warnings);
     }
+    const competitorSitemaps = (await competitorSitemapsPending.catch(() => [])).filter(Boolean);
+    if (competitorSitemaps.length) {
+      const playbook = buildCompetitorPlaybook({
+        targetUrl: startUrl,
+        ownUrls: inventoryUrls.map((item) => item.url),
+        ownPages: pages.map((page) => ({ url: page.url, title: page.title })),
+        competitors: competitorSitemaps,
+        now: startedAt
+      });
+      if (playbook.status === "ready") report.competitorPlaybook = playbook;
+    }
 
     adopt("backlinkAudit", backlinkAudit);
     adopt("localSeoAudit", localSeoAudit);
@@ -439,6 +470,12 @@ export function createAuditEngine({
           : []
     });
     adopt("keywordRankAudit", keywordRankAudit);
+    report.paidAds = buildPaidAds(report, {
+      pages,
+      robots,
+      clickIdProbes: siteProbes.clickIdProbes,
+      keywordRows: keywordInput
+    });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
@@ -795,7 +832,8 @@ export function createAuditEngine({
       faviconProbe,
       slashResult,
       parityResults,
-      wikidata
+      wikidata,
+      clickIdResults
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -814,7 +852,8 @@ export function createAuditEngine({
           ]).then(([desktop, mobile]) => ({ url, desktop, mobile }))
         )
       ),
-      allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
+      allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname),
+      Promise.all(clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url) => fetchText(url)))
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -866,9 +905,15 @@ export function createAuditEngine({
         desktop: factsFor(desktop, url),
         mobile: factsFor(mobile, url)
       }));
+    const clickIdProbes = clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url, position) => ({
+      url,
+      finalUrl: clickIdResults[position].url,
+      status: clickIdResults[position].status
+    }));
     return {
       sitemapProbes,
       hostVariants,
+      clickIdProbes,
       aiReach,
       securityProbes,
       emailDns,
@@ -1780,6 +1825,81 @@ async function extractRenderedFacts(browser, url, options = {}) {
             autoplaySound: [...document.querySelectorAll("video[autoplay], audio[autoplay]")].filter(
               (node) => !node.muted && !node.hasAttribute("muted")
             ).length
+          };
+        })(),
+        ads: (() => {
+          const AD_HINT =
+            /AW-\d|gtag\(|fbq\(|uetq|ttq\.|lintrk|_linkedin|pintrk|twq\(|rdt\(|['"]consent['"]|google_tag|dataLayer/;
+          const inline = [...document.querySelectorAll("script:not([src])")]
+            .map((node) => node.textContent || "")
+            .filter((source) => AD_HINT.test(source))
+            .join("\n")
+            .slice(0, 200_000);
+          const inlinePixels = [
+            ["Meta Pixel", /fbq\(\s*['"]init['"]/],
+            ["Microsoft Advertising UET", /uetq|bat\.bing\.com/],
+            ["TikTok Pixel", /ttq\.load\(/],
+            ["LinkedIn Insight Tag", /_linkedin_partner_id|lintrk\(/],
+            ["Pinterest Tag", /pintrk\(\s*['"]load['"]/],
+            ["X (Twitter) Pixel", /twq\(\s*['"](config|init)['"]/],
+            ["Reddit Pixel", /rdt\(\s*['"]init['"]/]
+          ]
+            .filter(([, pattern]) => pattern.test(inline))
+            .map(([name]) => name);
+          let consentCommands = 0;
+          let consentV2Live = false;
+          try {
+            for (const entry of Array.from(window.dataLayer || []))
+              if (entry && entry[0] === "consent") {
+                consentCommands += 1;
+                if (entry[2] && typeof entry[2] === "object" && "ad_user_data" in entry[2]) consentV2Live = true;
+              }
+          } catch {
+            consentCommands = 0;
+          }
+          const consentState = (() => {
+            try {
+              return Boolean(Object.keys(window.google_tag_data?.ics?.entries || {}).length);
+            } catch {
+              return false;
+            }
+          })();
+          const cta =
+            /\b(buy|book|order|get started|start (free|now|trial)|sign ?up|subscribe|contact|get (a )?(quote|demo|started)|request|schedule|call (us|now)|add to (cart|bag|basket)|checkout|enquire|inquire|apply|try (it|free|now)|download|join|register|shop now)\b/i;
+          const controls = [
+            ...document.querySelectorAll('button, input[type="submit"], a[href], [role="button"]')
+          ].filter((node) =>
+            cta.test(text(node) || node.getAttribute("value") || node.getAttribute("aria-label") || "")
+          );
+          return {
+            googleAdsIds: [...new Set(inline.match(/\bAW-\d{6,12}\b/g) || [])].slice(0, 5),
+            conversionEvents: (inline.match(/AW-\d{6,12}\/[\w-]{6,}/g) || []).length,
+            consentDefault: /['"]consent['"]\s*,\s*['"]default['"]/.test(inline),
+            consentV2: consentV2Live || /ad_user_data|ad_personalization/.test(inline),
+            inlinePixels,
+            consentCommands,
+            consentState,
+            globals: ["fbq", "uetq", "ttq", "lintrk", "pintrk", "twq", "rdt"].filter(
+              (name) => typeof window[name] !== "undefined"
+            ),
+            forms: [...document.querySelectorAll("form")].filter((form) =>
+              form.querySelector('input:not([type="hidden"]):not([type="search"]), textarea, select')
+            ).length,
+            phoneLinks: document.querySelectorAll('a[href^="tel:"]').length,
+            emailLinks: document.querySelectorAll('a[href^="mailto:"]').length,
+            ctaCount: controls.length,
+            ctaSample: controls
+              .slice(0, 3)
+              .map((node) => (text(node) || node.getAttribute("value") || "").slice(0, 60)),
+            adRequests: allResourceTimings
+              .map((entry) => entry.name)
+              .filter((name) =>
+                /googleadservices\.com|google\.com\/pagead|doubleclick\.net\/pagead|facebook\.com\/tr|bat\.bing\.com\/action|px\.ads\.linkedin\.com|analytics\.tiktok\.com\/api|ct\.pinterest\.com|alb\.reddit\.com|analytics\.twitter\.com|t\.co\/i\/adsct/.test(
+                  name
+                )
+              )
+              .map((name) => name.slice(0, 160))
+              .slice(0, 12)
           };
         })(),
         libraries: (() => {
@@ -3003,6 +3123,7 @@ function buildRepairBrief(report) {
   lines.push(...resourceWaterfallBriefLines(pages[0]?.resourceWaterfall));
   for (const [key, briefLines] of [
     ["competitorBenchmark", competitorBenchmarkBriefLines],
+    ["competitorPlaybook", competitorPlaybookBriefLines],
     ["crawlInventory", crawlInventoryBriefLines],
     ["renderedCrawlScale", renderedCrawlScaleBriefLines],
     ["crawlIntelligence", crawlIntelligenceBriefLines],
@@ -3012,6 +3133,7 @@ function buildRepairBrief(report) {
     ["searchOpportunities", searchOpportunityBriefLines],
     ["keywordRankAudit", keywordRankAuditBriefLines],
     ["keywordVolumes", keywordVolumeBriefLines],
+    ["paidAds", paidAdsBriefLines],
     ["platformSeoAudit", platformSeoAuditBriefLines],
     ["aiAnswerReadiness", aiAnswerReadinessBriefLines],
     ["growthOpportunities", growthOpportunitiesBriefLines],

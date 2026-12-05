@@ -154,10 +154,22 @@ export function TeaserReport({ report }) {
             instead.
           </p>
         )}
+        {report.paidAds?.problems + report.paidAds?.bidGaps > 0 && (
+          <p className="teaser-gain">
+            Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
+            {plural(report.paidAds.bidGaps, "keyword")} to bid on. Unlock the fixes and a ready ad draft.
+          </p>
+        )}
         {report.keywordIdeas && (
           <p className="teaser-gain">
             We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
             <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
+          </p>
+        )}
+        {report.competitorPlaybook && (
+          <p className="teaser-gain">
+            Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you lack. Unlock
+            your content calendar.
           </p>
         )}
         {report.linkProfile && (

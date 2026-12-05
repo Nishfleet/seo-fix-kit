@@ -8,6 +8,7 @@ A signed-in owner opens a saved report, filters its problems by severity, jumps 
 - `report-filter` the `Filter problems by severity` group narrows the list.
 - `report-jump` a `Fix these first` link opens that problem's evidence.
 - `fixpack-buy` `Buy Fix Pack` opens checkout, and the report shows `Payment confirmed` after payment.
+- `competitor-playbook` the Insights tab's `What brings your competitors their search traffic` panel takes an Ahrefs or Semrush Top Pages export and shows page groups, gaps and a content calendar.
 - `fixpack-github-pr` after payment, `Connect GitHub` then `Open pull request` puts the fix files on a new branch of the owner's repo.
 
 ## How to get to it (user POV)
@@ -23,6 +24,8 @@ Preconditions:
 - **Read and filter a report.** Run `npx playwright test e2e/account.spec.mjs -g "report lists every problem" --project desktop --trace on --output verify-evidence/$RUN_ID`. The heading `All problems (6)` shows 6 rows. `Warnings` leaves 2 rows. `Missing H1 on /pricing` reopens `All` and shows its `Evidence`.
 - **Buy a Fix Pack.** Run `npx playwright test e2e/payments.spec.mjs --project desktop --trace on --output verify-evidence/$RUN_ID`. `Buy Fix Pack` opens `Dodo test checkout`. After the fake payment, the report shows `Payment confirmed`.
 - **Fixes as a pull request.** Run `npx playwright test e2e/payments.spec.mjs -g "GitHub" --project desktop --trace on --output verify-evidence/$RUN_ID`. GitHub's install page is replaced by a redirect back to `/api/github/callback`; the test server fakes api.github.com. The report shows `GitHub is connected.`, then `Pull request #N is open on acme/widgets-site.`; `/__e2e/github/pulls` returns the PR body the Worker sent.
+
+- **Competitor playbook.** Run `npx playwright test e2e/account.spec.mjs -g "Top Pages export" --project desktop --trace on --output verify-evidence/$RUN_ID`. Uploading a UTF-16 export shows `comes from 10 glossary pages under /glossary/` and a calendar table with 10 rows; `Add to calendar` downloads `content-calendar.ics`. The test server has no R2, so the saved upload does not survive a reload there.
 
 ## Gotchas
 

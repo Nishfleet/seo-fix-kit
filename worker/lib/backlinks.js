@@ -56,6 +56,7 @@ export async function backlinksFor(env, domain, refs = []) {
       builtAt: pointer.builtAt,
       total: Number(file.total || 0),
       sourceDomains: Number(file.sourceDomains || 0),
+      assetLinksFiltered: Number(file.assetLinks || 0),
       links,
       lostSourceDomains: before ? [...before].filter((source) => !now.has(source)).slice(0, 20) : []
     };
