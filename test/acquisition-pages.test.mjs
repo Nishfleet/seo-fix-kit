@@ -196,3 +196,18 @@ test("pricing and the case study show only quotes the customer allowed and the f
   }
   assert.doesNotMatch(await (await get("/pricing")).text(), /What customers say/);
 });
+
+test("every in-app help link opens a real help article", async () => {
+  const { readFile, readdir } = await import("node:fs/promises");
+  const { helpArticle } = await import("../shared/help-articles.js");
+  const files = (await readdir(new URL("../src", import.meta.url), { recursive: true })).filter((file) =>
+    file.endsWith(".jsx")
+  );
+  const used = [];
+  for (const file of files) {
+    const source = await readFile(new URL(`../src/${file}`, import.meta.url), "utf8");
+    for (const match of source.matchAll(/<HelpLink article="([^"]+)"/g)) used.push(`${file}: ${match[1]}`);
+  }
+  assert.ok(used.length >= 15, used.join("\n"));
+  for (const entry of used) assert.ok(helpArticle(entry.split(": ")[1]), entry);
+});
