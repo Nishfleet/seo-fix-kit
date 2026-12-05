@@ -40,6 +40,7 @@ const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
+const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -86,6 +87,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const keywordIdeas = report.keywordIdeas || report.keyword_ideas || null;
   const linkProfile = report.linkProfile || report.link_profile || null;
   const rankTracking = report.rankTracking || report.rank_tracking || null;
+  const competitorPlaybook = report.competitorPlaybook?.status === "ready" ? report.competitorPlaybook : null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
@@ -115,6 +117,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     competitorBenchmark?.status === "ready" && (
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />
+    ),
+    report.id && (
+      <Suspense key="playbook" fallback={null}>
+        <CompetitorPlaybookPanel reportId={report.id} fromAudit={competitorPlaybook} />
+      </Suspense>
     ),
     aiAnswerReadiness?.status === "ready" && <AiAnswerReadinessPanel key="ai" audit={aiAnswerReadiness} />,
     aiAnswerReadiness?.status === "ready" && report.id && (

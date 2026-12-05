@@ -1,3 +1,4 @@
+import { competitorPlaybookTeaser } from "./competitor-playbook.js";
 import { linkProfileTeaser } from "./link-graph.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 
@@ -101,6 +102,7 @@ function teaseReport(report = {}, extra = {}) {
         : null,
     linkProfile: linkProfileTeaser(report.linkProfile),
     rankTracking: rankTrackingTeaser(report.rankTracking),
+    competitorPlaybook: competitorPlaybookTeaser(report.competitorPlaybook),
     ...extra
   };
 }

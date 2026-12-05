@@ -53,6 +53,7 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
   const byTarget = new Map();
   const perSource = new Map();
   const stats = { files: 0, failed: 0, skipped: 0, pages: 0, kept: 0 };
+  const assetCounts = new Map();
 
   const keep = (link) => {
     let rows = byTarget.get(link.domain);
@@ -78,7 +79,7 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
       } catch {
         continue;
       }
-      for (const link of pageBacklinks(record, targetSet)) keep(link);
+      for (const link of pageBacklinks(record, targetSet, assetCounts)) keep(link);
     }
   };
 
@@ -103,7 +104,7 @@ export async function scanWatFiles({ files, targets, crawl, shard = "0/1", minut
   log(`${shard}: ${JSON.stringify(stats)}`);
   const links = {};
   for (const [domain, rows] of byTarget) links[domain] = [...rows.values()];
-  return { crawl, shard, ...stats, targets: [...targetSet], links };
+  return { crawl, shard, ...stats, targets: [...targetSet], links, assetLinks: Object.fromEntries(assetCounts) };
 }
 
 export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt = new Date().toISOString() }) {
@@ -120,11 +121,25 @@ export function mergeBacklinkParts({ parts, crawl, previous = "", out, builtAt =
       }
     }
   }
+  const assetLinks = new Map();
+  for (const part of parts) {
+    for (const [domain, count] of Object.entries(part.assetLinks || {})) {
+      assetLinks.set(domain, (assetLinks.get(domain) || 0) + Number(count || 0));
+    }
+  }
   let withLinks = 0;
   for (const [domain, merged] of byTarget) {
     const { links, sourceDomains } = diverseLinks([...merged.values()], BACKLINKS_PER_DOMAIN);
     if (links.length) withLinks += 1;
-    const file = { domain, crawl, builtAt, total: merged.size, sourceDomains, links };
+    const file = {
+      domain,
+      crawl,
+      builtAt,
+      total: merged.size,
+      sourceDomains,
+      assetLinks: assetLinks.get(domain) || 0,
+      links
+    };
     writeFileSync(join(out, `${domain}.json.gz`), gzipSync(JSON.stringify(file)));
   }
   const sum = (key) => parts.reduce((total, part) => total + Number(part[key] || 0), 0);

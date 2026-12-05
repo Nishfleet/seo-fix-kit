@@ -5667,3 +5667,49 @@ a {
 .report-language .form-message {
   flex-basis: 100%;
 }
+
+.playbook-competitor h3,
+.playbook-calendar-head h3 {
+  margin: 20px 0 8px;
+}
+
+.playbook-calendar-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.playbook-table td,
+.playbook-table th {
+  text-align: left;
+  vertical-align: top;
+}
+
+.playbook-table .playbook-why {
+  color: var(--ink-soft);
+  min-width: 260px;
+  white-space: normal;
+}
+
+.playbook-table td:nth-child(2) {
+  white-space: normal;
+}
+
+.playbook-panel {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.playbook-panel .log-analysis-results,
+.playbook-competitor {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.playbook-panel li,
+.playbook-panel .quiet-note {
+  overflow-wrap: anywhere;
+}

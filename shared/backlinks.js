@@ -23,13 +23,34 @@ function cleanUrl(value, base = undefined) {
   }
 }
 
+const ASSET_HOST_LABEL =
+  /^(?:cdn\d*|assets?\d*|static\d*|statics|img\d*|images?\d*|media\d*|files|uploads?|storage|res|fonts?|videos?|dl|download)$/;
+const ASSET_PATH =
+  /\.(?:png|jpe?g|gif|webp|avif|svg|ico|bmp|tiff?|heic|mp4|webm|mov|m4v|mp3|wav|ogg|woff2?|ttf|otf|eot|css|js|mjs|map|wasm)$/i;
+
+export function isAssetUrl(value) {
+  let url;
+  try {
+    url = value instanceof URL ? value : new URL(String(value || ""));
+  } catch {
+    return false;
+  }
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const domain = registrableDomain(host);
+  if (domain && host !== domain) {
+    const labels = host.slice(0, -domain.length - 1).split(".");
+    if (labels.some((label) => ASSET_HOST_LABEL.test(label))) return true;
+  }
+  return ASSET_PATH.test(url.pathname);
+}
+
 const cleanAnchor = (value) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 200);
 
-export function pageBacklinks(record, targets) {
+export function pageBacklinks(record, targets, assetCounts = null) {
   const envelope = record?.Envelope || {};
   const warc = envelope["WARC-Header-Metadata"] || {};
   if (warc["WARC-Type"] && warc["WARC-Type"] !== "response") return [];
@@ -46,6 +67,10 @@ export function pageBacklinks(record, targets) {
     if (!url) continue;
     const domain = registrableDomain(url.hostname);
     if (!domain || domain === sourceDomain || !targets.has(domain)) continue;
+    if (isAssetUrl(url)) {
+      if (assetCounts) assetCounts.set(domain, (assetCounts.get(domain) || 0) + 1);
+      continue;
+    }
     const anchor = cleanAnchor(link.text || link.alt || link.title);
     const key = `${url.href} ${anchor}`;
     if (seen.has(key)) continue;

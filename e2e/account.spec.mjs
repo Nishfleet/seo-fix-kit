@@ -811,3 +811,57 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
 
   await expect(card.getByRole("button", { name: "Checked today" })).toBeDisabled();
 });
+
+test("a report owner uploads a competitor's Top Pages export and gets a content calendar", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "playbook");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", {
+    name: "What brings your competitors their search traffic, and what to publish next"
+  });
+  const terms = ["react-js", "next-js", "vue-js", "markdown", "preact", "svelte", "astro", "remix", "nuxt", "graphql"];
+  const rows = [
+    "URL\tCurrent traffic\tRef. domains\tCurrent top keyword\tTitle",
+    "https://www.rivalcms.example/\t4291\t7431\trivalcms\tRivalCMS",
+    ...terms.map(
+      (term, index) =>
+        `https://www.rivalcms.example/glossary/${term}\t${1000 - index * 50}\t0\twhat is ${term.replace("-", " ")}\tWhat is ${term.replace("-", " ")}? | RivalCMS`
+    ),
+    "https://cdn.rivalcms.example/images/logo.png\t90\t4130\tlogo\tlogo"
+  ].join("\r\n");
+  await panel.getByLabel("Upload a Top Pages export").setInputFiles({
+    name: "rivalcms-top-pages.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(rows, "utf16le")])
+  });
+
+  await expect(panel).toContainText("comes from 10 glossary pages under /glossary/");
+  await expect(panel).toContainText("1 image, script and CDN URLs left out");
+  const calendar = panel.getByRole("table", { name: /Most valuable gaps first/ });
+  await expect(calendar.getByRole("row")).toHaveCount(11);
+  await expect(calendar).toContainText("What is react js?");
+  await panel.getByLabel("Pages a week").selectOption("5");
+  await expect(calendar.getByRole("row").nth(1)).toContainText(/20\d\d-\d\d-\d\d/);
+  if (!isMobile) {
+    const download = page.waitForEvent("download");
+    await panel.getByRole("button", { name: "Add to calendar" }).click();
+    expect((await download).suggestedFilename()).toBe("content-calendar.ics");
+  }
+  await panel.screenshot({ path: testInfo.outputPath("competitor-playbook.png") });
+  if (isMobile) {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow, "no horizontal scroll on a phone").toBe(false);
+  }
+});

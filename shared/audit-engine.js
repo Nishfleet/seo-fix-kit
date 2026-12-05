@@ -17,6 +17,8 @@ import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
+import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
+import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
@@ -218,6 +220,22 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? null : startInventory()))
       : startInventory();
     inventoryPending.catch(() => {});
+    const fetchCompetitorSitemaps = () =>
+      Promise.all(
+        options.skipCompetitors
+          ? []
+          : normalizeCompetitorUrlsList(options.competitorUrls || options.competitors || [], startUrl, urlGuard).map(
+              (competitorUrl) =>
+                fetchCompetitorSitemapPages(competitorUrl, {
+                  fetcher: fetchImpl,
+                  privateAddressResolver: privateDnsGuard
+                }).catch(() => null)
+            )
+      );
+    const competitorSitemapsPending = stopAt
+      ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
+      : fetchCompetitorSitemaps();
+    competitorSitemapsPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
       browserPending?.then((browser) => browser.close()).catch(() => {})
     );
@@ -406,6 +424,17 @@ export function createAuditEngine({
     }
     if (competitorReports.warnings.length) {
       report.warnings.push(...competitorReports.warnings);
+    }
+    const competitorSitemaps = (await competitorSitemapsPending.catch(() => [])).filter(Boolean);
+    if (competitorSitemaps.length) {
+      const playbook = buildCompetitorPlaybook({
+        targetUrl: startUrl,
+        ownUrls: inventoryUrls.map((item) => item.url),
+        ownPages: pages.map((page) => ({ url: page.url, title: page.title })),
+        competitors: competitorSitemaps,
+        now: startedAt
+      });
+      if (playbook.status === "ready") report.competitorPlaybook = playbook;
     }
 
     adopt("backlinkAudit", backlinkAudit);
@@ -2978,6 +3007,7 @@ function buildRepairBrief(report) {
   lines.push(...resourceWaterfallBriefLines(pages[0]?.resourceWaterfall));
   for (const [key, briefLines] of [
     ["competitorBenchmark", competitorBenchmarkBriefLines],
+    ["competitorPlaybook", competitorPlaybookBriefLines],
     ["crawlInventory", crawlInventoryBriefLines],
     ["renderedCrawlScale", renderedCrawlScaleBriefLines],
     ["crawlIntelligence", crawlIntelligenceBriefLines],

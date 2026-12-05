@@ -134,6 +134,17 @@ export function TeaserReport({ report }) {
             <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
           </p>
         )}
+        {report.competitorPlaybook && (
+          <p className="teaser-gain">
+            {report.competitorPlaybook.competitors === 1
+              ? "Your competitor covers"
+              : `Your ${report.competitorPlaybook.competitors} competitors cover`}{" "}
+            <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you have no page for
+            {report.competitorPlaybook.patterns > 0 &&
+              `, and we found ${plural(report.competitorPlaybook.patterns, "page pattern")} driving their search traffic`}
+            . Unlock to see which, with a {report.competitorPlaybook.calendarItems}-page content calendar.
+          </p>
+        )}
         {report.linkProfile && (
           <p className="teaser-gain">
             Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
