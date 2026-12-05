@@ -58,7 +58,7 @@ test("new trackers check their settings before anything is stored", () => {
     "0123456789abcdef0123456789abcdef"
   );
   assert.match(cleanTrackerConfig("notion", { token: "t", databaseId: "nope" }).error, /Notion database/);
-  assert.match(cleanTrackerConfig("bitbucket", {}).error, /ClickUp, Trello, monday\.com or Notion/);
+  assert.match(cleanTrackerConfig("bitbucket", {}).error, /ClickUp, Trello, monday\.com, Notion or HubSpot/);
   assert.equal(trackerLabel("monday", { boardId: "9", groupId: "topics" }), "board 9 topics");
 });
 
@@ -148,5 +148,39 @@ test("Notion blocks stay inside the API limits", () => {
   assert.deepEqual(
     long[0].paragraph.rich_text.map((part) => part.text.content.length),
     [2000, 2000, 500]
+  );
+});
+
+test("HubSpot gets a task with a safe HTML body, a due date and an owner", async () => {
+  const token = ["pat", "eu1", "not-a-real-token"].join("-");
+  assert.match(cleanTrackerConfig("hubspot", { token: "x", portalId: "1" }).error, /pat-/);
+  assert.match(cleanTrackerConfig("hubspot", { token, portalId: "acme" }).error, /account ID/);
+  assert.match(cleanTrackerConfig("hubspot", { token, portalId: "1", ownerId: "me" }).error, /owner ID/);
+  const config = cleanTrackerConfig("hubspot", { token, portalId: "4410", ownerId: "77" }).config;
+  assert.equal(trackerLabel("hubspot", config), "account 4410 owner 77");
+  const now = Date.UTC(2026, 11, 5);
+  const { url, init } = trackerRequest("hubspot", config, { ...ITEM, severity: "critical" }, REPORT, now);
+  const body = JSON.parse(init.body).properties;
+  assert.equal(url, "https://api.hubapi.com/crm/v3/objects/tasks");
+  assert.equal(init.headers.authorization, `Bearer ${token}`);
+  assert.equal(body.hs_timestamp, "2026-12-12T00:00:00.000Z");
+  assert.equal(body.hs_task_subject, "[SEO] Missing title tag on home");
+  assert.equal(body.hs_task_priority, "HIGH");
+  assert.equal(body.hubspot_owner_id, "77");
+  assert.match(body.hs_task_body, /<p><strong>How to fix it<\/strong><\/p>/);
+  assert.match(body.hs_task_body, /<pre>&lt;title&gt;Shop&lt;\/title&gt;<\/pre>/);
+  assert.match(body.hs_task_body, /<a href="https:\/\/seofixkit\.com\/beta\/reports\/r1">Open the report<\/a>/);
+  assert.doesNotMatch(body.hs_task_body, /<title>/);
+  const unowned = JSON.parse(trackerRequest("hubspot", { ...config, ownerId: "" }, ITEM).init.body).properties;
+  assert.equal(unowned.hubspot_owner_id, undefined);
+  assert.equal(unowned.hs_task_priority, "MEDIUM");
+  assert.deepEqual(trackerResult("hubspot", 201, { id: "901" }, config), {
+    ok: true,
+    url: "https://app.hubspot.com/tasks/4410/view/all/task/901",
+    key: "Task 901"
+  });
+  assert.equal(
+    trackerResult("hubspot", 401, { message: "Authentication credentials not found." }, config).error,
+    "HubSpot: Authentication credentials not found."
   );
 });

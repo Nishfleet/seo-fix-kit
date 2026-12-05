@@ -1,0 +1,109 @@
+.plan-lifecycle {
+  display: grid;
+  gap: var(--space-12);
+  margin-top: var(--space-8);
+}
+
+.plan-lifecycle-line {
+  align-items: center;
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--text-14);
+  gap: var(--space-12);
+  justify-content: space-between;
+  margin: 0;
+}
+
+.plan-lifecycle .text-button {
+  color: var(--ink-muted);
+  font-size: var(--text-14);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plan-cancel {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.plan-cancel h3 {
+  font-size: var(--text-18);
+  letter-spacing: var(--tracking-tight);
+  margin: 0;
+}
+
+.plan-cancel p {
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.plan-cancel fieldset {
+  border: 0;
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+}
+
+.plan-cancel legend {
+  color: var(--ink);
+  font-size: var(--text-14);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-8);
+}
+
+.plan-cancel-reason {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  display: flex;
+  gap: var(--space-12);
+  padding: 10px 12px;
+}
+
+.plan-cancel-reason:has(input:checked) {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+
+.plan-offer {
+  background: var(--accent-surface);
+  border: 1px solid var(--line-accent);
+  border-radius: 12px;
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-16);
+}
+
+.plan-offer strong {
+  color: var(--ink);
+}
+
+.plan-offer-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.plan-offer-months .app-button-secondary[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.plan-cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.plan-cancel-actions .danger-button {
+  background: var(--error);
+  border-radius: 8px;
+  color: #2b0b06;
+  font-size: var(--text-14);
+  font-weight: var(--weight-semibold);
+  min-height: 36px;
+  padding: 0 14px;
+}

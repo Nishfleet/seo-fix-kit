@@ -19,6 +19,7 @@ import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import {
+  CRAWL_USER_AGENTS,
   EMPTY_CRAWL_SETTINGS,
   crawlScope,
   crawlSettingsSummary,
@@ -91,6 +92,7 @@ import {
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -602,6 +604,7 @@ export function createAuditEngine({
         pages,
         probes: { ...(siteProbes.signalProbes || {}), aiHeads: siteProbes.aiReach?.aiHeads || [] }
       }),
+      ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -1139,6 +1142,7 @@ export function createAuditEngine({
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
     const pdfTargets = pdfProbeTargets(pages);
+    const cloakTargets = cloakProbeTargets(pages);
     const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
     const hreflangTargets = hreflangProbeTargets(pages);
     const videoTargets = checkGreenHost ? videoProbeTargets(pages) : [];
@@ -1175,7 +1179,8 @@ export function createAuditEngine({
       platformResults,
       videoResults,
       appResults,
-      feedResult
+      feedResult,
+      cloakResults
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1213,7 +1218,19 @@ export function createAuditEngine({
       Promise.all(platformTargets.map((host) => fetchText(`https://${host}/`))),
       Promise.all(videoTargets.map((video) => fetchText(youtubeOembedUrl(video.id), { anyType: true }))),
       Promise.all(appTargets.map((id) => fetchText(appLookupUrl(id), { anyType: true }))),
-      feedTarget ? fetchText(feedTarget, { anyType: true }) : null
+      feedTarget ? fetchText(feedTarget, { anyType: true }) : null,
+      Promise.all(
+        cloakTargets.map((url) =>
+          Promise.all([
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS.chrome.value }),
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS["googlebot-smartphone"].value }),
+            fetchText(url, {
+              userAgent: CRAWL_USER_AGENTS.chrome.value,
+              headers: { referer: "https://www.google.com/" }
+            })
+          ])
+        )
+      )
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1308,6 +1325,10 @@ export function createAuditEngine({
           title: facts.title || "",
           robotsNoindex: /noindex/i.test(facts.robots || "") || /noindex/i.test(result.headers?.["x-robots-tag"] || "")
         };
+      }),
+      cloak: cloakTargets.map((url, position) => {
+        const [browser, googlebot, fromGoogle] = cloakResults[position];
+        return { url, browser: cloakView(browser), googlebot: cloakView(googlebot), fromGoogle: cloakView(fromGoogle) };
       }),
       amp: ampTargets.map((target, position) => ({
         ...target,
