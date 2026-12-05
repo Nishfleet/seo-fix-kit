@@ -14,6 +14,7 @@ import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runAiVisibility } from "./ai-visibility.js";
+import { recordSerpTurbulence } from "./serp-snapshots.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
 
@@ -44,6 +45,7 @@ function scheduledTasks(env) {
     tasks.push(["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]);
   }
   tasks.push(["runAiVisibility", runAiVisibility]);
+  tasks.push(["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
   return tasks;
 }

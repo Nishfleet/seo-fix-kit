@@ -3,7 +3,10 @@
  *   audit?: { url?: string, error?: string },
  *   error?: string,
  *   repair_action?: SlackRepairAction,
- *   large_crawl?: { url?: string, target_url?: string }
+ *   large_crawl?: { url?: string, target_url?: string },
+ *   url?: string,
+ *   report_id?: string,
+ *   drops?: Array<{ keyword: string, from: number, to: number }>
  * }} SlackEventData
  */
 
@@ -180,6 +183,29 @@ function repairAction(eventType, data, origin) {
   };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function rankDropped(data, origin) {
+  const site = host(data.url);
+  /** @type {Array<{ keyword: string, from: number, to: number }>} */
+  const drops = Array.isArray(data.drops) ? data.drops : [];
+  const header = `${plural(drops.length, "keyword")} dropped on Google for ${site}`;
+  return {
+    text: header,
+    header,
+    body: drops
+      .slice(0, 5)
+      .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`)
+      .join("\n"),
+    action: {
+      url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
+      label: "Open the report"
+    }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} data
  * @param {string} origin
@@ -199,6 +225,7 @@ function largeCrawl(eventType, data, origin) {
  */
 function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
+  if (eventType === "rank.dropped") return rankDropped(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

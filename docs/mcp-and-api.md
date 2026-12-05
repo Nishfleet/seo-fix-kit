@@ -60,6 +60,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `domain_links` | Authority, referring domains and link gap |
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
+| `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
+| `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
 | `gsc_comparison_queries` | vs, alternatives and switch-from searches, with update-or-create advice |
@@ -131,6 +133,10 @@ with one domain or URL per line, up to 200). Each row comes back as `added`, `ex
 steps under `project.verification`. Sites past your plan's limit are not added; the
 `limit` field shows how many fit. The same list can be pasted or uploaded as a CSV on
 the Sites page.
+
+`GET /v1/audits/{audit_id}/serp-insights` and `PUT /v1/audits/{audit_id}/serp-insights`
+(`{"keyword":"crm pricing","tags":["pricing"]}` or `{"dropBy":5}`) back the results
+tools. See [serp-insights.md](serp-insights.md).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of

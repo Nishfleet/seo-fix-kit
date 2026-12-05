@@ -460,3 +460,7 @@ export const fetchLinkOpportunities = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
 export const saveOutreach = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
+export const fetchSerpInsights = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/serp-insights`, { fallbackError: "Google results insights didn’t load." });
+export const saveSerpSettings = async (reportId, body) =>
+  send("PUT", `/api/reports/${enc(reportId)}/serp-insights`, body, "That didn’t save. Try again.");
