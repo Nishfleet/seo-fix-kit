@@ -115,7 +115,7 @@ export const HELP_ARTICLES = [
         ]
       },
       { heading: "Report language" },
-      "Paid plans can switch a report into Español, Deutsch, Français, Português, Italiano, Nederlands, 日本語, हिन्दी, Polski, Svenska, Türkçe, Bahasa Indonesia, 한국어, 简体中文 or العربية (right to left) with the **Report language** picker. Evidence, URLs and code stay as they are."
+      "Paid plans can switch a report into Español, Deutsch, Français, Português, Italiano, Nederlands, 日本語, हिन्दी, Polski, Svenska, Türkçe, Bahasa Indonesia, 한국어, 简体中文, العربية, עברית, فارسی or اردو (the last four right to left) with the **Report language** picker. Evidence, URLs and code stay as they are."
     ],
     related: ["share-report", "repair-queue", "fix-files"]
   },
