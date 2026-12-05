@@ -1245,6 +1245,76 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listAuditHistoryRows",
+        summary: "Audit history as flat rows",
+        description:
+          "One flat row per finished audit, oldest first, up to 1,000 rows. Built for Looker Studio, Google Sheets and BI tools. Counts are null when the full report has expired.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            description: "Only this site, as a domain such as example.com.",
+            schema: { type: "string" }
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            description: "First day to include, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            description: "Last day to include, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Rows, oldest first.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string", format: "date" },
+                          audited_at: { type: "string", format: "date-time" },
+                          site: { type: "string" },
+                          url: { type: "string" },
+                          report_id: { type: "string" },
+                          report_available: { type: "boolean" },
+                          score: { type: "integer" },
+                          total_issues: { type: "integer" },
+                          critical: { type: ["integer", "null"] },
+                          warnings: { type: ["integer", "null"] },
+                          notices: { type: ["integer", "null"] },
+                          pages_crawled: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/links": {
       get: {
         operationId: "getLinkProfile",
