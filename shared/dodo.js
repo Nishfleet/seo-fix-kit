@@ -187,9 +187,7 @@ export function dodoAdaptiveCurrencyFeesInclusive(env = {}) {
  * @returns {string}
  */
 export function dodoCountryFromRequest(request) {
-  const country = String(
-    request?.cf?.country || request?.headers?.get?.("cf-ipcountry") || request?.headers?.get?.("x-country") || ""
-  ).toUpperCase();
+  const country = String(request?.cf?.country || request?.headers?.get?.("cf-ipcountry") || "").toUpperCase();
   return /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : "";
 }
 
@@ -364,6 +362,14 @@ export function dodoProductMatches(payment, expectedProductId, options = {}) {
   if (!expectedProductId) return true;
   if (!payment.productIds.length) return Boolean(options.allowMissing);
   return payment.productIds.includes(expectedProductId);
+}
+
+/** @param {{ productIds: string[] }} payment
+ * @param {string[]} acceptedProductIds
+ * @returns {boolean}
+ */
+export function dodoProductMatchesAny(payment, acceptedProductIds) {
+  return payment.productIds.some((id) => acceptedProductIds.includes(id));
 }
 
 /** @param {DodoWebhookObject} [payment]

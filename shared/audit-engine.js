@@ -69,6 +69,7 @@ import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
+import { buildStoreMarkupAudit, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -471,6 +472,7 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
+      ...storeMarkupFindings({ pages, googleListings: options.googleListings, now: clock.now() }),
       ...hygieneFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...writingFindings({ pages }),
@@ -563,6 +565,8 @@ export function createAuditEngine({
       microsoftAccount: options.microsoftAdsAccount
     });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
+    const storeMarkup = buildStoreMarkupAudit(report, { googleListings: options.googleListings });
+    if (storeMarkup.status === "ready") report.storeMarkup = storeMarkup;
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
       llmsTxt: report.llmsTxt,
@@ -869,6 +873,7 @@ export function createAuditEngine({
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
+    const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
     const schemaArticle = articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []));
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
@@ -885,6 +890,7 @@ export function createAuditEngine({
       ...(assets ? { assetSummary: assets } : {}),
       ...(merchantGaps.length ? { merchantGaps } : {}),
       ...(orgSameAs ? { orgSameAs } : {}),
+      ...(storeFacts ? { storeFacts } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),

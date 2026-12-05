@@ -1,3 +1,4 @@
+import { emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
@@ -165,6 +166,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM rum_ai_visits WHERE owner_email = ?`, e),
     run(`DELETE FROM rum_missing WHERE owner_email = ?`, e),
     run(`DELETE FROM search_history WHERE owner_email = ?`, e),
+    run(`DELETE FROM traffic_alerts WHERE owner_email = ?`, e),
+    run(`DELETE FROM site_notes WHERE owner_email = ?`, e),
     run(`DELETE FROM fix_applications WHERE owner_email = ?`, e),
     run(`DELETE FROM fix_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM report_branding WHERE owner_email = ?`, e),
@@ -350,8 +353,7 @@ async function recordDeletion(env, { deletionId, actor, now, summary }) {
   }
 }
 
-async function sendDeletionConfirmation(env, ownerEmail, { paymentRecordsKept, storedFilesFailed }) {
-  if (!isEmailConfigured(env)) return false;
+function buildDeletionEmail({ paymentRecordsKept, storedFilesFailed }) {
   const records = paymentRecordsKept === 1 ? "1 payment record" : `${paymentRecordsKept} payment records`;
   const kept = paymentRecordsKept
     ? `We kept the ${records} we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
@@ -368,21 +370,26 @@ async function sendDeletionConfirmation(env, ownerEmail, { paymentRecordsKept, s
     .filter(Boolean)
     .join("\n\n");
   const html = [
-    '<p style="font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 8px">Your account was deleted</p>',
-    '<p style="margin:0 0 12px">Your SEO Fix Kit account and its data were deleted: reports, sites, checks, alerts, API keys, settings and sign-in records.</p>',
-    files ? `<p style="margin:0 0 12px">${files}</p>` : "",
-    kept ? `<p style="margin:0 0 12px">${kept}</p>` : "",
-    '<p style="color:#6b6f6c;font-size:13px;line-height:20px;margin:0">If you did not ask for this, reply to this email.</p>'
+    emailHeading("Your account was deleted"),
+    emailText(
+      "Your SEO Fix Kit account and its data were deleted: reports, sites, checks, alerts, API keys, settings and sign-in records."
+    ),
+    files ? emailText(files) : "",
+    kept ? emailText(kept, { size: 14, tone: "muted" }) : "",
+    emailFootnote("If you did not ask for this, reply to this email.")
   ].join("");
+  return {
+    subject: "Your SEO Fix Kit account was deleted",
+    text,
+    html,
+    preheader: "Your account and its data were deleted."
+  };
+}
+
+async function sendDeletionConfirmation(env, ownerEmail, details) {
+  if (!isEmailConfigured(env)) return false;
   try {
-    await sendWorkerEmail(env, {
-      to: ownerEmail,
-      subject: "Your SEO Fix Kit account was deleted",
-      text,
-      html,
-      preheader: "Your account and its data were deleted.",
-      tag: "account-deleted"
-    });
+    await sendWorkerEmail(env, { to: ownerEmail, ...buildDeletionEmail(details), tag: "account-deleted" });
     return true;
   } catch (error) {
     console.error("Account deletion confirmation email failed", error?.message || "");
@@ -463,4 +470,4 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
   return { ok: true, deletionId, deletedAt: now, confirmationSent, auditRecorded, ...summary };
 }
 
-export { deleteAccount, deletionBlockedMessage };
+export { buildDeletionEmail, deleteAccount, deletionBlockedMessage };

@@ -1,6 +1,7 @@
 import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserArea } from "../../shared/report-teaser.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
+import { emailButton, emailEyebrow, emailHeading, emailLink, emailList, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -114,20 +115,38 @@ export async function revokeAuditWidget(request, env) {
   });
 }
 
-async function notifyOwner(env, origin, widget, lead, problems) {
-  if (!env.EMAIL) return;
+export function buildWidgetLeadEmail({ origin, lead, problems }) {
   const host = new URL(lead.url).hostname;
   const list = problems.map((item) => `- ${item.title}`).join("\n");
-  const htmlList = problems.map((item) => `<li>${escapeHtml(item.title)}</li>`).join("");
-  await sendWorkerEmail(env, {
-    to: widget.owner_email,
+  return {
     subject: `New lead: ${host} scored ${lead.score}/100`,
     preheader: `${lead.email} just checked ${host} with your audit widget.`,
-    tag: "widget-lead",
     text: `${lead.email} just checked ${lead.url} with your audit widget.\n\nScore: ${lead.score}/100, ${lead.problems} problems.\n${list}\n\nReply to them at ${lead.email}. All your leads: ${origin}/beta/developers`,
-    html: `<p><strong>${escapeHtml(lead.email)}</strong> just checked <a href="${escapeHtml(lead.url)}">${escapeHtml(host)}</a> with your audit widget.</p>
-<p>Score: <strong>${lead.score}/100</strong>, ${lead.problems} problems.</p>${htmlList ? `<ul>${htmlList}</ul>` : ""}
-<p>Reply to them at <a href="mailto:${escapeHtml(lead.email)}">${escapeHtml(lead.email)}</a>. <a href="${origin}/beta/developers">See all your leads</a>.</p>`
+    html: [
+      emailEyebrow("New lead"),
+      emailHeading(`${host} scored ${lead.score}/100`),
+      emailText(
+        `<strong style="font-weight:600">${escapeHtml(lead.email)}</strong> just checked ${emailLink(lead.url, host)} with your audit widget. It has ${escapeHtml(String(lead.problems))} problems.`,
+        { html: true }
+      ),
+      problems.length
+        ? emailList(
+            problems.map((item) => item.title),
+            { tone: "bad", mark: "!" }
+          )
+        : "",
+      emailText(`Reply to them at ${emailLink(`mailto:${lead.email}`, lead.email)}.`, { html: true, size: 14 }),
+      emailButton(`${origin}/beta/developers`, "See all your leads")
+    ].join("")
+  };
+}
+
+async function notifyOwner(env, origin, widget, lead, problems) {
+  if (!env.EMAIL) return;
+  await sendWorkerEmail(env, {
+    to: widget.owner_email,
+    ...buildWidgetLeadEmail({ origin, lead, problems }),
+    tag: "widget-lead"
   });
 }
 
