@@ -1,5 +1,8 @@
 import { hasAgencyExtras } from "../lib/paid-features.js";
-import { jsonNoStore } from "../lib/http.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { cleanLocale, cleanTimeZone } from "../../shared/client-locale.js";
+import { isUiLanguage } from "../../shared/ui-language.js";
+import { saveWorkspaceSettings, workspaceSettings } from "../lib/workspace-settings.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
 import { hostInClause } from "../lib/team-sites.js";
@@ -420,4 +423,37 @@ async function getAuditLog(request, env) {
   return jsonNoStore({ ok: true, events, nextBefore: events.length === 50 ? events.at(-1).at : "" });
 }
 
-export { deleteOwnAccount, exportOwnAccount, getAccountSummary, getAuditLog, listReports };
+const RegionalBody = body({ timeZone: text(64), locale: text(35), language: text(8) });
+
+async function getRegionalSettings(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  return jsonNoStore({ ok: true, ...(await workspaceSettings(env, access.ownerEmail)) });
+}
+
+async function saveRegionalSettings(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, RegionalBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const { timeZone, locale, language } = parsed.data;
+  if (timeZone && !cleanTimeZone(timeZone)) return json({ error: "Pick a time zone from the list." }, 400);
+  if (locale && !cleanLocale(locale)) return json({ error: "Pick a date format from the list." }, 400);
+  if (language && !isUiLanguage(language)) return json({ error: "Pick a supported language." }, 400);
+  const saved = await saveWorkspaceSettings(env, access.ownerEmail, {
+    timeZone: cleanTimeZone(timeZone),
+    locale: cleanLocale(locale),
+    language
+  });
+  return jsonNoStore({ ok: true, ...saved });
+}
+
+export {
+  deleteOwnAccount,
+  exportOwnAccount,
+  getAccountSummary,
+  getAuditLog,
+  getRegionalSettings,
+  listReports,
+  saveRegionalSettings
+};

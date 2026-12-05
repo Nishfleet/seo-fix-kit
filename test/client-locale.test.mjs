@@ -1,0 +1,329 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import test from "node:test";
+import { app } from "../worker/index.js";
+import {
+  clientText,
+  formatClientDate,
+  htmlLangAttributes,
+  isLocalSendHour,
+  localSendTime
+} from "../shared/client-locale.js";
+import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
+import { buildClientReportEmail } from "../worker/lib/client-reports.js";
+import { buildWinBack, localizeEmail, sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
+import { nextScheduledRun } from "../worker/lib/workspace-settings.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const OWNER = "agency@acme.dev";
+const PORTAL_ID = "0123456789abcdef";
+const DAY = 86_400_000;
+const now = () => new Date().toISOString();
+const later = (days) => new Date(Date.now() + days * DAY).toISOString();
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+const sha = (value) => createHash("sha256").update(value).digest("hex");
+
+const REPORT = {
+  url: "https://client.example/",
+  score: 62,
+  scannedAt: "2026-12-05T02:30:00Z",
+  summary: { critical: 1, warnings: 1, notices: 0, pagesScanned: 3 },
+  findings: [
+    { severity: "critical", title: "Missing title", fix: "Add a title." },
+    { severity: "warning", title: "Missing structured data", fix: "Add JSON-LD." }
+  ],
+  repairPlan: [{ severity: "critical", title: "Missing title", fix: "Add a title.", scoreGain: 8 }]
+};
+
+function portalWorld({ clientLanguage = null, clientZone = null, workspace = null } = {}) {
+  const db = createTestD1();
+  const sessionToken = randomBytes(32).toString("hex");
+  const portalToken = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: sha(sessionToken),
+    owner_email: OWNER,
+    created_at: now(),
+    expires_at: later(1),
+    last_seen_at: now(),
+    access_mode: "self-serve"
+  });
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: now(),
+    updated_at: now()
+  });
+  db.insert("audit_reports", {
+    id: "client-report-0001",
+    url: REPORT.url,
+    origin: "https://client.example",
+    score: REPORT.score,
+    summary_json: "{}",
+    report_json: JSON.stringify(REPORT),
+    created_at: "2026-12-05T02:30:00.000Z",
+    updated_at: now(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "client.example",
+    expires_at: later(30)
+  });
+  db.insert("agency_clients", {
+    owner_email: OWNER,
+    host: "client.example",
+    name: "Client Co",
+    language: clientLanguage,
+    time_zone: clientZone,
+    created_at: now(),
+    updated_at: now()
+  });
+  if (workspace) {
+    db.insert("workspace_settings", { owner_email: OWNER, ...workspace, created_at: now(), updated_at: now() });
+  }
+  db.insert("agency_portals", { owner_email: OWNER, id: PORTAL_ID, created_at: now() });
+  db.insert("client_portal_users", {
+    id: "pu-1",
+    owner_email: OWNER,
+    host: "client.example",
+    email: "boss@client.example",
+    created_at: now()
+  });
+  db.insert("client_portal_tokens", {
+    token_hash: sha(portalToken),
+    owner_email: OWNER,
+    email: "boss@client.example",
+    kind: "session",
+    expires_at: later(1),
+    created_at: now()
+  });
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const portal = async (path, { cookie = `sfk_portal=${portalToken}` } = {}) =>
+    (await app.fetch(new Request(`${ORIGIN}/portal/${PORTAL_ID}${path}`, { headers: { cookie } }), env, ctx)).text();
+  const call = (method, path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: { cookie: `sfk_beta_session=${sessionToken}`, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+  return { db, env, sent, portal, call };
+}
+
+test("an Arabic client gets an RTL portal, report and invite email", async () => {
+  const { portal, call, sent } = portalWorld({ clientLanguage: "ar" });
+  const home = await portal("");
+  assert.match(home, /<html lang="ar" dir="rtl">/);
+  assert.ok(home.includes(clientText("ar", "yourReports")));
+  assert.ok(home.includes("الدرجة 62/100"));
+
+  const report = await portal("/reports/client-report-0001");
+  assert.match(report, /<html lang="ar" dir="rtl">/);
+  assert.ok(report.includes(clientText("ar", "reportEyebrow")));
+  assert.ok(report.includes(clientText("ar", "preparedFor", { name: "Client Co" })));
+  assert.ok(report.includes("padding-inline-start"));
+
+  await call("POST", "/api/agency/clients/client.example/portal-users", { email: "cfo@client.example" });
+  const invite = sent.find((message) => message.to === "cfo@client.example");
+  assert.match(invite.html, /<html lang="ar" dir="rtl"/);
+  assert.equal(invite.subject, clientText("ar", "inviteSubject", { agency: "SEO Fix Kit" }));
+});
+
+test("a client language and time zone saved in the agency page drive the report", async () => {
+  const { call, portal } = portalWorld();
+  const response = await call("PATCH", "/api/agency/clients/client.example", {
+    language: "de",
+    timeZone: "Asia/Kolkata"
+  });
+  assert.equal(response.status, 200);
+  const listed = await (await call("GET", "/api/agency/clients")).json();
+  assert.equal(listed.clients[0].language, "de");
+  assert.equal(listed.clients[0].timeZone, "Asia/Kolkata");
+  const report = await portal("/reports/client-report-0001");
+  assert.match(report, /<html lang="de">/);
+  assert.match(report, /Geprüft am 05\.12\.2026, 08:00 GMT\+5:30/);
+  assert.equal((await call("PATCH", "/api/agency/clients/client.example", { timeZone: "Mars/Base" })).status, 400);
+});
+
+test("dates are formatted in the client locale and zone, with the zone named", () => {
+  const at = "2026-12-05T02:30:00Z";
+  assert.equal(formatClientDate(at, { locale: "en-GB", timeZone: "Asia/Kolkata" }), "5 Dec 2026, 08:00 GMT+5:30");
+  assert.equal(formatClientDate(at, { locale: "de-DE", timeZone: "Asia/Kolkata" }), "05.12.2026, 08:00 GMT+5:30");
+  assert.match(formatClientDate(at, { locale: "en-US", timeZone: "America/New_York" }), /Dec 4, 2026, 9:30\s?PM EST/);
+  assert.match(formatClientDate(at, { locale: "en", timeZone: "Not/AZone" }), /2:30\s?AM UTC/);
+  const html = buildWhiteLabelReportHtml({
+    report: REPORT,
+    locale: { language: "fr", locale: "fr-FR", timeZone: "Europe/Paris" }
+  });
+  assert.match(html, /<html lang="fr">/);
+  assert.match(html, /Analysé le 5 déc\. 2026, 03:30 UTC\+1/);
+});
+
+test("scheduled emails go out at 08:00 in the owner's zone, not 08:00 UTC", async () => {
+  assert.equal(isLocalSendHour("2030-01-15T02:30:00Z", "Asia/Kolkata"), true);
+  assert.equal(isLocalSendHour("2030-01-15T08:00:00Z", "Asia/Kolkata"), false);
+  assert.equal(localSendTime("2030-01-22T02:41:00Z", "Asia/Kolkata"), "2030-01-22T02:30:00.000Z");
+  assert.equal(localSendTime("2030-07-01T15:00:00Z", "America/New_York"), "2030-07-01T12:00:00.000Z");
+
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  db.insert("workspace_settings", {
+    owner_email: "kolkata@acme.dev",
+    time_zone: "Asia/Kolkata",
+    locale: "en-IN",
+    language: "en",
+    created_at: now(),
+    updated_at: now()
+  });
+  const at = (value) => new Date(value);
+  for (const [id, owner] of [
+    ["f1", "kolkata@acme.dev"],
+    ["f2", "nozone@acme.dev"]
+  ]) {
+    db.insert("fix_requests", {
+      id,
+      report_id: `r-${id}`,
+      owner_email: owner,
+      target_url: "https://acme.dev/",
+      target_host: "acme.dev",
+      status: "delivered",
+      is_test: 0,
+      delivered_at: "2030-01-14T12:00:00.000Z",
+      created_at: "2030-01-10T12:00:00.000Z",
+      updated_at: "2030-01-14T12:00:00.000Z"
+    });
+  }
+  const upsells = () => sent.filter((message) => message.headers?.["X-SEOFIXKIT-Tag"] === "pro-upsell");
+
+  await sendLifecycleEmails(env, { now: at("2030-01-15T08:00:00Z") });
+  assert.deepEqual(
+    upsells().map((message) => message.to),
+    ["nozone@acme.dev"]
+  );
+  await sendLifecycleEmails(env, { now: at("2030-01-16T02:30:00Z") });
+  assert.deepEqual(
+    upsells().map((message) => message.to),
+    ["nozone@acme.dev", "kolkata@acme.dev"]
+  );
+  await sendLifecycleEmails(env, { now: at("2030-01-17T02:30:00Z") });
+  assert.equal(upsells().length, 2);
+
+  const schedule = { owner_email: "kolkata@acme.dev", target_host: "acme.dev", client_emails_json: "[]" };
+  assert.equal(await nextScheduledRun(env, schedule, "2030-01-22T09:10:00Z"), "2030-01-22T02:30:00.000Z");
+  const utc = { owner_email: "nozone@acme.dev", target_host: "acme.dev", client_emails_json: "[]" };
+  assert.equal(await nextScheduledRun(env, utc, "2030-01-22T09:10:00Z"), "2030-01-22T09:10:00Z");
+});
+
+test("English is the fallback for unknown languages and missing translations", async () => {
+  assert.equal(htmlLangAttributes("xx"), 'lang="en"');
+  assert.equal(clientText("xx", "openReport"), "Open report");
+  assert.equal(clientText("he", "openReport"), "Open report");
+
+  const { portal } = portalWorld({ clientLanguage: "klingon" });
+  const home = await portal("");
+  assert.match(home, /<html lang="en">/);
+  assert.ok(home.includes("Your SEO reports"));
+  assert.match(await portal("", { cookie: "" }), /Email me a sign-in link/);
+
+  const english = buildClientReportEmail({
+    report: REPORT,
+    branding: { agencyName: "Acme" },
+    clientName: "Sam",
+    shareUrl: "https://r.example/1",
+    pdfUrl: "https://r.example/1.pdf",
+    unsubscribeUrl: "https://r.example/u",
+    language: "xx"
+  });
+  assert.equal(english.subject, "client.example SEO report: score 62");
+  assert.match(english.text, /^Hi Sam,/);
+
+  const recorded = new Set();
+  buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t: (text) => (recorded.add(text), text) });
+  const dictionary = Object.fromEntries([...recorded].map((text) => [text, `DE ${text}`]));
+  const german = await localizeEmail((t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }), dictionary, "de");
+  assert.equal(german.language, "de");
+  assert.ok(german.subject.startsWith("DE "));
+  const partial = { ...dictionary };
+  delete partial["Run a free audit"];
+  const fallback = await localizeEmail((t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }), partial, "de");
+  assert.equal(fallback.language, undefined);
+  assert.equal(fallback.subject, "A month on: has anything changed on your site?");
+
+  const db = createTestD1();
+  const sent = [];
+  const overlay = JSON.stringify(dictionary);
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) },
+    REPORTS: { get: async (key) => (key === "ui-translations/de.json" ? { text: async () => overlay } : null) }
+  };
+  for (const [owner, language] of [
+    ["deutsch@acme.dev", "de"],
+    ["svenska@acme.dev", "sv"]
+  ]) {
+    db.insert("workspace_settings", { owner_email: owner, language, created_at: now(), updated_at: now() });
+    db.insert("offer_entitlement_events", {
+      id: `gone-${language}`,
+      entitlement_id: "x",
+      owner_email: owner,
+      offer_key: "proof_monitoring",
+      event: "subscription_inactive",
+      from_status: "active",
+      to_status: "cancelled",
+      detail_json: "{}",
+      created_at: new Date(Date.now() - 31 * DAY).toISOString()
+    });
+  }
+  await sendLifecycleEmails(env);
+  const winBack = (to) => sent.find((message) => message.to === to);
+  assert.match(winBack("deutsch@acme.dev").html, /<html lang="de"/);
+  assert.ok(winBack("deutsch@acme.dev").subject.startsWith("DE "));
+  assert.match(winBack("svenska@acme.dev").html, /<html lang="en"/);
+  assert.equal(winBack("svenska@acme.dev").subject, "A month on: has anything changed on your site?");
+});
+
+test("workspace language, time zone and date format save from account settings", async () => {
+  const { call, db } = portalWorld();
+  db.insert("audit_schedules", {
+    id: "sched-1",
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    access_mode: "self-serve",
+    target_url: "https://client.example/",
+    target_host: "client.example",
+    max_pages: 10,
+    interval_days: 7,
+    status: "active",
+    next_run_at: "2030-01-22T15:00:00.000Z",
+    created_at: now(),
+    updated_at: now()
+  });
+  const empty = await (await call("GET", "/api/account/regional")).json();
+  assert.equal(empty.saved, false);
+  const saved = await (
+    await call("POST", "/api/account/regional", { timeZone: "Asia/Kolkata", locale: "en-IN", language: "ar" })
+  ).json();
+  assert.deepEqual(
+    { timeZone: saved.timeZone, locale: saved.locale, language: saved.language, saved: saved.saved },
+    { timeZone: "Asia/Kolkata", locale: "en-IN", language: "ar", saved: true }
+  );
+  const row = await db.prepare(`SELECT next_run_at FROM audit_schedules WHERE id = 'sched-1'`).first();
+  assert.equal(row.next_run_at, "2030-01-23T02:30:00.000Z");
+  assert.equal((await call("POST", "/api/account/regional", { timeZone: "Nowhere/Land" })).status, 400);
+  assert.equal((await call("POST", "/api/account/regional", { language: "xx" })).status, 400);
+});
