@@ -1,7 +1,7 @@
 import { isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { hmacSha256Hex } from "./security.js";
 import { cleanText, parseJson } from "./text.js";
-import { isSlackWebhookUrl, slackMessage } from "./slack.js";
+import { chatMessage, chatWebhookKind } from "./slack.js";
 
 const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
 const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
@@ -77,13 +77,13 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
       )
       .run();
     try {
-      const slack = isSlackWebhookUrl(webhook.url);
-      const deliveryBody = slack
-        ? JSON.stringify(slackMessage(eventType, data, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"))
+      const chat = chatWebhookKind(webhook.url);
+      const deliveryBody = chat
+        ? JSON.stringify(chatMessage(chat, eventType, data, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"))
         : body;
       const delivery = await deliverApiWebhook(env, webhook, eventType, deliveryBody, {
         ...options,
-        unsigned: slack,
+        unsigned: Boolean(chat),
         maxAttempts: Math.min(
           Math.max(Number(env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1),
           5

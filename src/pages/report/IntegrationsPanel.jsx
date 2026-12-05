@@ -1,0 +1,202 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiErrorMessage, apiRequest } from "../../api.js";
+import { CopyButton } from "../../components/CopyButton.jsx";
+import StatusMessage from "../../StatusMessage.jsx";
+
+const FIELD_LABELS = {
+  token: "API token",
+  repo: "Repository (owner/name)",
+  apiKey: "Personal API key",
+  teamId: "Team ID",
+  site: "Jira site (acme.atlassian.net)",
+  email: "Your Atlassian email",
+  projectKey: "Project key",
+  projectGid: "Project ID"
+};
+const HELP = {
+  github: "Create a fine-grained token with Issues: read and write on that repository.",
+  linear: "Settings, Security & access, Personal API keys. The team ID is in the team's settings URL.",
+  jira: "Create an API token at id.atlassian.com, Security. Issues are created as Tasks.",
+  asana: "My settings, Apps, Developer apps, Personal access token. The project ID is the number in its URL."
+};
+
+async function call(path, init) {
+  const { ok, payload } = await apiRequest(path, init);
+  if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again."));
+  return payload;
+}
+
+function ConnectTracker({ providers, onSaved }) {
+  const [provider, setProvider] = useState("github");
+  const [config, setConfig] = useState({});
+  const [error, setError] = useState("");
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    try {
+      await call("/api/trackers", { method: "POST", body: { provider, config } });
+      setConfig({});
+      onSaved();
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+  return (
+    <form className="content-score-form" onSubmit={submit}>
+      <label>
+        Issue tracker
+        <select onChange={(event) => setProvider(event.target.value)} value={provider}>
+          {Object.entries(providers).map(([id, spec]) => (
+            <option key={id} value={id}>
+              {spec.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small>{HELP[provider]}</small>
+      {providers[provider].fields.map((field) => (
+        <label key={field}>
+          {FIELD_LABELS[field]}
+          <input
+            autoComplete="off"
+            onChange={(event) => setConfig({ ...config, [field]: event.target.value })}
+            required
+            type={/token|apiKey/.test(field) ? "password" : "text"}
+            value={config[field] || ""}
+          />
+        </label>
+      ))}
+      <button className="app-button-secondary" type="submit">
+        Connect
+      </button>
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
+    </form>
+  );
+}
+
+function SheetsFeed({ reportId }) {
+  const [feed, setFeed] = useState(null);
+  const [error, setError] = useState("");
+  async function create() {
+    setError("");
+    try {
+      setFeed(await call(`/api/reports/${encodeURIComponent(reportId)}/feed`, { method: "POST", body: {} }));
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+  return (
+    <div>
+      <h3>Google Sheets and Looker Studio</h3>
+      <p>
+        A private link that always serves the latest audit, so a sheet or dashboard stays current after every rerun.
+      </p>
+      {!feed && (
+        <button className="app-button-secondary" onClick={create} type="button">
+          Get my feed links (old links stop working)
+        </button>
+      )}
+      {feed &&
+        [
+          ["Problems, in fix order", feed.issuesUrl],
+          ["Score history", feed.historyUrl]
+        ].map(([label, url]) => (
+          <p key={url}>
+            {label}: <code>{`=IMPORTDATA("${url}")`}</code> <CopyButton value={`=IMPORTDATA("${url}")`} />
+          </p>
+        ))}
+      {feed && <small>Paste the formula into cell A1. For Looker Studio, connect it to that sheet.</small>}
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
+    </div>
+  );
+}
+
+export default function IntegrationsPanel({ reportId }) {
+  const queryClient = useQueryClient();
+  const trackers = useQuery({ queryKey: ["trackers"], queryFn: () => call("/api/trackers") });
+  const pushesKey = ["tracker-pushes", reportId];
+  const pushes = useQuery({
+    queryKey: pushesKey,
+    queryFn: () => call(`/api/reports/${encodeURIComponent(reportId)}/tracker-pushes`)
+  });
+  const [state, setState] = useState({ busy: "", message: "", tone: "" });
+  async function push(provider) {
+    setState({ busy: provider, message: "", tone: "" });
+    try {
+      const result = await call(`/api/reports/${encodeURIComponent(reportId)}/tracker-push`, {
+        method: "POST",
+        body: { provider }
+      });
+      const more = result.remaining ? ` ${result.remaining} more left. Send again for the next batch.` : "";
+      setState({
+        busy: "",
+        tone: "good",
+        message: result.created.length
+          ? `Created ${result.created.length} issue${result.created.length === 1 ? "" : "s"}.${more}`
+          : "Every critical problem and warning is already in your tracker."
+      });
+    } catch (failure) {
+      setState({ busy: "", tone: "error", message: failure.message });
+    }
+    await queryClient.invalidateQueries({ queryKey: pushesKey });
+  }
+  async function disconnect(provider) {
+    await call(`/api/trackers/${provider}`, { method: "DELETE" }).catch(() => null);
+    await queryClient.invalidateQueries({ queryKey: ["trackers"] });
+  }
+  const connected = trackers.data?.trackers || [];
+  return (
+    <section className="log-analysis-panel" aria-labelledby="integrations-heading">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Send to your team</p>
+        <h2 id="integrations-heading">Put these problems where your team already works</h2>
+        <p>
+          Each critical problem and warning becomes an issue with the evidence, the fix and a link back here. Problems
+          already sent are skipped, so you can send again after each audit.
+        </p>
+      </div>
+      {connected.map((tracker) => (
+        <p className="cms-edge-actions" key={tracker.provider}>
+          <strong>{trackers.data.providers[tracker.provider]?.label}</strong> <span>{tracker.label}</span>
+          <button
+            className="app-button-secondary"
+            disabled={Boolean(state.busy)}
+            onClick={() => push(tracker.provider)}
+            type="button"
+          >
+            {state.busy === tracker.provider ? "Sending…" : "Send problems"}
+          </button>
+          <button className="action-link" onClick={() => disconnect(tracker.provider)} type="button">
+            Disconnect
+          </button>
+        </p>
+      ))}
+      {state.message && <StatusMessage tone={state.tone}>{state.message}</StatusMessage>}
+      {pushes.data?.pushes?.length > 0 && (
+        <details>
+          <summary>{pushes.data.pushes.length} problems already in a tracker</summary>
+          <ul>
+            {pushes.data.pushes.map((item) => (
+              <li key={`${item.provider}-${item.issueId}`}>
+                <a href={item.url} rel="noreferrer" target="_blank">
+                  {item.key || item.url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {trackers.data?.available && (
+        <details open={!connected.length}>
+          <summary>Connect GitHub Issues, Linear, Jira or Asana</summary>
+          <ConnectTracker
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ["trackers"] })}
+            providers={trackers.data.providers}
+          />
+        </details>
+      )}
+      <SheetsFeed reportId={reportId} />
+    </section>
+  );
+}

@@ -314,6 +314,13 @@ function ScoreBadge({ score }) {
   return <span className={`score-badge ${tone}`}>{value}</span>;
 }
 
+const CHAT_CHANNELS = {
+  slack: "Slack channel",
+  teams: "Microsoft Teams channel",
+  discord: "Discord channel",
+  googlechat: "Google Chat space"
+};
+
 const JOB_TONES = { queued: "neutral", running: "info", failed: "bad", completed: "good" };
 
 function jobsHeading(jobs) {
@@ -909,13 +916,14 @@ export function DeveloperApiPanel({
           <div>
             <h2 id="webhooks-title">Alerts and webhooks</h2>
             <p className="app-card-subtle">
-              Paste a Slack incoming webhook URL to get a message in a channel when an audit finishes, a rerun confirms
-              a fix, or a fixed problem comes back. Any other HTTPS URL gets a signed JSON request instead.
+              Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in a
+              channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a fixed problem
+              comes back. Any other HTTPS URL gets a signed JSON request instead.
             </p>
           </div>
         </div>
         <form className="developer-webhook-form" onSubmit={onWebhookCreate}>
-          <label htmlFor="webhook-url">Slack webhook or endpoint URL</label>
+          <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
           <div className="audit-row">
             <input
               autoCapitalize="none"
@@ -944,7 +952,7 @@ export function DeveloperApiPanel({
             {webhooks.map((webhook) => (
               <div className="app-table-row app-table-row-hooks" role="row" key={webhook.id}>
                 <span role="cell" className="app-table-primary">
-                  {webhook.kind === "slack" ? "Slack channel" : webhook.url}
+                  {CHAT_CHANNELS[webhook.kind] || webhook.url}
                 </span>
                 <span role="cell" className="app-table-muted">
                   {(webhook.events || []).join(", ")}
@@ -962,7 +970,9 @@ export function DeveloperApiPanel({
             ))}
           </div>
         ) : (
-          <EmptyState icon="plug">No alerts yet. Add a Slack webhook URL above to get alerts in a channel.</EmptyState>
+          <EmptyState icon="plug">
+            No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
+          </EmptyState>
         )}
       </section>
 

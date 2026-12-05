@@ -427,7 +427,9 @@ export function BetaApp() {
       setWebhookUrl("");
       setWebhookSecret(payload.signingSecret || "");
       setDeveloperStatus("success");
-      setDeveloperMessage(payload.webhook?.kind === "slack" ? payload.message : "Endpoint added.");
+      setDeveloperMessage(
+        payload.webhook?.kind && payload.webhook.kind !== "webhook" ? payload.message : "Endpoint added."
+      );
       await refreshDeveloper();
     } catch (error) {
       setDeveloperStatus("error");

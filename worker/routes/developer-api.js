@@ -61,7 +61,7 @@ import {
   cleanWebhookEvents,
   publicWebhookUrlStatus
 } from "../lib/webhooks.js";
-import { isSlackWebhookUrl, slackConnectedMessage } from "../lib/slack.js";
+import { CHAT_LABELS, chatConnectedMessage, chatWebhookKind } from "../lib/slack.js";
 import {
   activeAuditJobCount,
   activeAuditJobForTarget,
@@ -259,21 +259,21 @@ async function createDeveloperWebhook(request, env) {
     return jsonNoStore({ error: "You already have 5 active webhooks. Revoke one before adding another." }, 429);
   }
 
-  const slack = isSlackWebhookUrl(urlCheck.url);
-  const events = !body.events?.length && slack ? SLACK_ALERT_EVENTS : cleanWebhookEvents(body.events);
+  const chat = chatWebhookKind(urlCheck.url);
+  const events = !body.events?.length && chat ? SLACK_ALERT_EVENTS : cleanWebhookEvents(body.events);
   const id = crypto.randomUUID();
-  if (slack) {
+  if (chat) {
     const hello = await deliverApiWebhook(
       env,
       { id, url: urlCheck.url },
       "webhook.connected",
-      JSON.stringify(slackConnectedMessage(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")),
+      JSON.stringify(chatConnectedMessage(chat, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")),
       { unsigned: true, maxAttempts: 1 }
     );
     if (hello.status !== "delivered") {
       return jsonNoStore(
         {
-          error: `Slack didn’t accept this URL${hello.httpStatus ? ` (HTTP ${hello.httpStatus})` : ""}. Copy the webhook URL again from your Slack app’s Incoming Webhooks page.`
+          error: `${CHAT_LABELS[chat]} didn’t accept this URL${hello.httpStatus ? ` (HTTP ${hello.httpStatus})` : ""}. Copy the webhook URL again and paste it here.`
         },
         400
       );
@@ -313,11 +313,11 @@ async function createDeveloperWebhook(request, env) {
     )
     .run();
 
-  if (slack) {
+  if (chat) {
     return jsonNoStore({
       ok: true,
       webhook: apiWebhookResponse(row),
-      message: "Slack connected. A test message is in the channel."
+      message: `${CHAT_LABELS[chat]} connected. A test message is in the channel.`
     });
   }
   return jsonNoStore({
@@ -845,7 +845,7 @@ const apiTokenResponse = (row = {}) => ({
 const apiWebhookResponse = (row = {}) => ({
   id: row.id || "",
   url: row.url || "",
-  kind: isSlackWebhookUrl(row.url) ? "slack" : "webhook",
+  kind: chatWebhookKind(row.url) || "webhook",
   events: parseJson(row.events_json, []),
   status: row.status || "active",
   createdAt: row.created_at || "",

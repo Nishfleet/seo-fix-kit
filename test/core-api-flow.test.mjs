@@ -4,6 +4,7 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
 import { scoreContent } from "../worker/routes/content-score.js";
+import { pushToTracker } from "../worker/routes/integrations.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
 import serverJson from "../server.json" with { type: "json" };
@@ -637,4 +638,59 @@ test("an owner scores a page against pasted competing pages and the score is kep
   assert.deepEqual(score.unreadable, [{ url: "https://gone.example.com/", reason: "HTTP 404" }]);
   const kept = await (await call(world, "/api/reports/shop-example-com-content/content-score", { session })).json();
   assert.equal(kept.scores[0].keyword, "trail running shoes");
+});
+
+test("an owner sends problems to GitHub Issues once, and a Sheets feed serves the latest audit", async () => {
+  const world = createWorld();
+  world.env.FIX_APPLY_ENCRYPTION_KEY = Buffer.from(randomBytes(32)).toString("base64url");
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-trackers", ownerEmail: OWNER });
+  const saved = await call(world, "/api/trackers", {
+    method: "POST",
+    session,
+    body: { provider: "github", config: { token: "ghp_secret", repo: "acme/site" } }
+  });
+  assert.equal((await saved.json()).tracker.label, "acme/site");
+  const stored = await world.env.WAITLIST_DB.prepare("SELECT config_sealed FROM tracker_connections").first();
+  assert.doesNotMatch(stored.config_sealed, /ghp_secret/);
+
+  const sent = [];
+  const fetcher = async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body), auth: init.headers.authorization });
+    return Response.json(
+      { html_url: `https://github.com/acme/site/issues/${sent.length}`, number: sent.length },
+      { status: 201 }
+    );
+  };
+  const push = () =>
+    pushToTracker(
+      new Request(`${ORIGIN}/api/reports/shop-example-com-trackers/tracker-push`, {
+        method: "POST",
+        headers: { cookie: `sfk_beta_session=${session}`, "content-type": "application/json" },
+        body: JSON.stringify({ provider: "github" })
+      }),
+      world.env,
+      { id: "shop-example-com-trackers" },
+      { fetcher }
+    );
+  const first = await (await push()).json();
+  assert.equal(first.created.length, 1);
+  assert.equal(sent[0].auth, "Bearer ghp_secret");
+  assert.match(sent[0].body.body, /\/beta\/reports\/shop-example-com-trackers/);
+  const again = await (await push()).json();
+  assert.equal(again.created.length, 0);
+  assert.equal(sent.length, 1);
+
+  const feed = await (
+    await call(world, "/api/reports/shop-example-com-trackers/feed", { method: "POST", session, body: {} })
+  ).json();
+  const path = new URL(feed.issuesUrl).pathname;
+  const issues = await call(world, path);
+  assert.match(issues.headers.get("content-type"), /text\/csv/);
+  const rows = (await issues.text()).trim().split("\n");
+  assert.equal(rows[0], "priority,severity,issue,page,fix,status,audited_at,report_id");
+  assert.equal(rows.length, 2);
+  const history = await (await call(world, new URL(feed.historyUrl).pathname)).text();
+  assert.match(history, /^date,score,critical/);
+  assert.equal((await call(world, "/api/feeds/sfk_feed_wrong/issues.csv")).status, 404);
 });
