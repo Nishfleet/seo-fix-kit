@@ -55,6 +55,15 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
     } while (out !== before);
     return out;
   };
+  const rewriteAll = (value, pattern, rewrite) => {
+    let out = String(value);
+    let before;
+    do {
+      before = out;
+      out = out.replace(pattern, rewrite);
+    } while (out !== before);
+    return out;
+  };
   const tagless = (value, by = "") => removeAll(value, /<[^<>]*>/g, by).replace(/[<>]/g, by);
   const decode = (text) =>
     text
@@ -104,8 +113,10 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
       if (!label) return "";
       return href && !href.startsWith("#") ? `[${label.replace(/[[\]]/g, "")}](${href})` : label;
     })
-    .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `**${inner.trim()}**` : ""))
-    .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `_${inner.trim()}_` : ""))
+    .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `**${inner.trim()}**` : ""));
+  text = rewriteAll(text, /<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) =>
+    inner.trim() ? `_${inner.trim()}_` : ""
+  )
     .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner) => `\n\n\`\`\`\n${tagless(inner)}\n\`\`\`\n\n`)
     .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_, inner) => `\`${tagless(inner)}\``)
     .replace(/<li\b[^>]*>/gi, "\n- ")
