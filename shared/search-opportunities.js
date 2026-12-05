@@ -167,6 +167,89 @@ export function breakoutQueries(current, previous, { previousComplete = true } =
   return { breakouts: topBy(breakouts, (item) => item.impressions), fanOut: topBy(fanOut, (item) => item.impressions) };
 }
 
+export const COMPARISON_QUERY =
+  /\b(vs|versus|compare|compared|comparing|comparisons?|alternatives?|competitors?|instead of|replacements?|better than|difference between|switch from|switching from)\b/i;
+export const QUESTION_QUERY =
+  /^(who|what|when|where|why|how|which|can|could|should|would|will|do|does|did|is|are|was|were|has|have)\b/i;
+const COMPARISON_PAGE = /(?:^|[/_.-])(vs|versus|compar\w*|alternatives?|competitors?)(?:$|[/_.-])/i;
+const MIN_INTENT_IMPRESSIONS = 20;
+
+function intentEntries(rows, pattern, brand) {
+  const entries = [];
+  for (const entry of byQuery(rows).values()) {
+    if (!pattern.test(entry.query) || entry.impressions < MIN_INTENT_IMPRESSIONS) continue;
+    const position = entry.impressions ? entry.weighted / entry.impressions : 0;
+    const ctr = entry.impressions ? entry.clicks / entry.impressions : 0;
+    const lead = topBy(entry.pages, (page) => page.impressions, 1)[0];
+    entries.push({
+      query: entry.query,
+      url: lead?.page || "",
+      impressions: entry.impressions,
+      clicks: entry.clicks,
+      position: round1(position),
+      ctr,
+      brand: isBrandQuery(entry.query, brand),
+      lowClicks: ctr < Math.max(ctrFloor(position), 0.01)
+    });
+  }
+  return entries;
+}
+
+function urlPath(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return "";
+  }
+}
+
+export function comparisonQueries(rows, { brand = "" } = {}) {
+  return topBy(
+    intentEntries(rows, COMPARISON_QUERY, brand).filter(
+      (item) => (item.position >= 4 && item.position <= 20) || (item.impressions >= 100 && item.lowClicks)
+    ),
+    (item) => item.impressions
+  ).map(({ lowClicks, ...item }) => {
+    const dedicated = COMPARISON_PAGE.test(urlPath(item.url));
+    return { ...item, lowClicks, action: dedicated ? "update" : "create", suggestedPath: `/${slug(item.query)}` };
+  });
+}
+
+export function questionQueries(rows, { brand = "" } = {}) {
+  return topBy(
+    intentEntries(rows, QUESTION_QUERY, brand).filter((item) => item.lowClicks && item.position <= 30),
+    (item) => item.impressions
+  ).map((item) => ({ ...item, heading: questionHeading(item.query) }));
+}
+
+export function slug(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/\bversus\b/g, "vs")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+export function titleCase(text) {
+  return String(text || "")
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      /^(vs|or|and|of|to|for|the|a|an|in|on)$/.test(word) ? word : `${word[0]?.toUpperCase() || ""}${word.slice(1)}`
+    )
+    .join(" ")
+    .replace(/^./, (char) => char.toUpperCase());
+}
+
+export function questionHeading(query) {
+  const text = String(query || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[?.!\s]+$/, "");
+  return text ? `${text[0].toUpperCase()}${text.slice(1)}?` : "";
+}
+
 export function cannibalization(rows) {
   const groups = [];
   for (const entry of byQuery(rows).values()) {
@@ -340,6 +423,8 @@ export function buildSearchOpportunities(input) {
     breakouts,
     fanOut,
     cannibalization: cannibalization(long.length ? long : current),
+    comparisons: comparisonQueries(current, { brand }),
+    questions: questionQueries(current, { brand }),
     vanishedPages: vanishedPages(input.gscPages, input.gscPagesPrevious, host),
     index: {
       inspected: inspected.length,
@@ -488,6 +573,38 @@ export function searchOpportunityRepairs(report) {
         "Fresh Search Console data shows these searches landing on a page that answers them, with more clicks."
     });
   }
+  const comparisons = report.comparisons || [];
+  if (comparisons.length) {
+    const lead = comparisons[0];
+    const create = comparisons.filter((item) => item.action === "create");
+    add({
+      issueId: "search-console-comparison-queries",
+      severity: "notice",
+      title: "Buyers comparing options already see your site",
+      affectedPages: comparisons.map((item) => ({ url: item.url })),
+      proof: `${comparisons.length} comparison and alternatives searches (vs, alternatives, compare, switch from) show your site at positions 4 to 20 or with few clicks, led by "${lead.query}" with ${count(lead.impressions)} impressions at position ${lead.position} on ${path(lead.url)}.${create.length ? ` ${create.length} land on a general page rather than a comparison page.` : ""}`,
+      fix: `Where a comparison page ranks, add a side-by-side table, pricing, honest pros and cons, who each option suits and how to switch. Where a general page ranks, publish a dedicated page instead${create[0] ? `, starting with ${create[0].suggestedPath} for "${create[0].query}"` : ""}: your product vs the competitor, the competitor's alternatives, or competitor A vs competitor B with you included. The growth brief has an outline for each.`,
+      acceptance:
+        "Fresh Search Console data shows these searches higher or with more clicks, on a page built for the comparison.",
+      estimatedEffort: "60-180 min"
+    });
+  }
+  const questions = report.questions || [];
+  if (questions.length) {
+    const lead = questions[0];
+    const pages = new Set(questions.map((item) => pageKey(item.url))).size;
+    add({
+      issueId: "search-console-question-queries",
+      severity: "notice",
+      title: "Questions you appear for go unanswered on the page",
+      affectedPages: questions.map((item) => ({ url: item.url })),
+      proof: `${questions.length} question searches (who, what, how, can, does...) show your pages with few clicks across ${pages} ${pages === 1 ? "page" : "pages"}, led by "${lead.query}" with ${count(lead.impressions)} impressions and ${count(lead.clicks)} clicks on ${path(lead.url)}.`,
+      fix: "On each ranking page, add the question as an H2 or FAQ entry and answer it directly in the first 40 to 60 words underneath, then add FAQPage markup for the entries. The growth brief lists the questions per page.",
+      acceptance:
+        "Fresh Search Console data shows more clicks for these questions, and the page shows each question as a heading.",
+      estimatedEffort: "20-60 min"
+    });
+  }
   if (report.unseenCrawledPages.length) {
     add({
       issueId: "search-console-unseen-pages",
@@ -540,6 +657,29 @@ export function searchOpportunityBriefLines(report) {
   section(
     "Long fan-out questions",
     report.fanOut.map((item) => `- "${item.query}": ${count(item.impressions)} impressions on ${item.url}`)
+  );
+  const comparisons = report.comparisons || [];
+  section(
+    "Comparison and alternatives searches",
+    comparisons.map(
+      (item) =>
+        `- "${item.query}": ${count(item.impressions)} impressions, position ${item.position}, CTR ${pct(item.ctr)} on ${item.url}. ${item.action === "create" ? `Create a dedicated page at ${item.suggestedPath}` : "Update this comparison page"}: title "${titleCase(item.query)}", then a one-line verdict, a side-by-side table (features, pricing, limits), honest pros and cons of each, who each suits, and how to switch.`
+    )
+  );
+  const byPage = new Map();
+  for (const item of report.questions || []) {
+    const list = byPage.get(item.url) || [];
+    list.push(item);
+    byPage.set(item.url, list);
+  }
+  section(
+    "Questions to answer on the page (add as H2 or FAQ, answer directly underneath)",
+    [...byPage].flatMap(([url, items]) => [
+      `- ${url}:`,
+      ...items.map(
+        (item) => `  - ${item.heading} (${count(item.impressions)} impressions, ${count(item.clicks)} clicks)`
+      )
+    ])
   );
   section(
     "Pages that vanished from search",

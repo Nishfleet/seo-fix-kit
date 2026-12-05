@@ -164,6 +164,41 @@ async function getDeveloperApiSummary(request, env) {
   });
 }
 
+const API_TOKEN_SCOPES = [
+  "audits:read",
+  "audits:write",
+  "large_crawls:read",
+  "large_crawls:write",
+  "projects:read",
+  "projects:write",
+  "search_console:read"
+];
+
+async function insertApiToken(env, ownerEmail, label, extraScopes = []) {
+  const now = new Date().toISOString();
+  const tokenSecret = randomApiTokenSecret();
+  const row = {
+    id: crypto.randomUUID(),
+    owner_email: ownerEmail,
+    token_hash: await sha256Hex(tokenSecret),
+    token_prefix: `${tokenSecret.slice(0, 12)}...${tokenSecret.slice(-4)}`,
+    label,
+    scopes_json: JSON.stringify([...API_TOKEN_SCOPES, ...extraScopes]),
+    status: "active",
+    created_at: now,
+    updated_at: now,
+    last_used_at: "",
+    revoked_at: ""
+  };
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
+      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(row.id, ownerEmail, row.token_hash, row.token_prefix, label, row.scopes_json, "active", now, now, null, null)
+    .run();
+  return { row, tokenSecret };
+}
+
 async function createDeveloperApiToken(request, env) {
   const parsed = await parseJsonBody(request, DeveloperApiTokenBody);
   const access = await betaAccessStatus(request, env);
@@ -172,7 +207,8 @@ async function createDeveloperApiToken(request, env) {
   const body = parsed.data;
 
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active' AND scopes_json NOT LIKE
+      '%"mcp:oauth"%'`
   )
     .bind(access.ownerEmail)
     .first();
@@ -180,47 +216,7 @@ async function createDeveloperApiToken(request, env) {
     return jsonNoStore({ error: "You already have 5 active API keys. Revoke one before creating another." }, 429);
   }
 
-  const now = new Date().toISOString();
-  const tokenSecret = randomApiTokenSecret();
-  const row = {
-    id: crypto.randomUUID(),
-    owner_email: access.ownerEmail,
-    token_hash: await sha256Hex(tokenSecret),
-    token_prefix: `${tokenSecret.slice(0, 12)}...${tokenSecret.slice(-4)}`,
-    label: body.label || "API key",
-    scopes_json: JSON.stringify([
-      "audits:read",
-      "audits:write",
-      "large_crawls:read",
-      "large_crawls:write",
-      "projects:read",
-      "projects:write"
-    ]),
-    status: "active",
-    created_at: now,
-    updated_at: now,
-    last_used_at: "",
-    revoked_at: ""
-  };
-
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
-      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      row.id,
-      row.owner_email,
-      row.token_hash,
-      row.token_prefix,
-      row.label,
-      row.scopes_json,
-      row.status,
-      row.created_at,
-      row.updated_at,
-      null,
-      null
-    )
-    .run();
+  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key");
 
   return jsonNoStore({
     ok: true,
@@ -947,6 +943,7 @@ export {
   createDeveloperApiToken,
   createDeveloperWebhook,
   getDeveloperApiSummary,
+  insertApiToken,
   randomApiTokenSecret,
   resolveApiAuditReport,
   revokeDeveloperApiToken,

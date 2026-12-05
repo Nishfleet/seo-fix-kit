@@ -177,6 +177,15 @@ export function TeaserReport({ report }) {
             . Unlock to see which.
           </p>
         )}
+        {report.linkOpportunities?.found > 0 && (
+          <p className="teaser-gain">
+            <strong>{formatCount(report.linkOpportunities.found)}</strong>{" "}
+            {report.linkOpportunities.found === 1 ? "site is" : "sites are"} worth asking for a link
+            {report.linkOpportunities.multiSignal > 0 &&
+              `, ${formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your competitors, rank for your keywords or get cited by AI)`}
+            . Unlock to see who, why, and the page to pitch.
+          </p>
+        )}
       </section>
 
       {locked.total > 0 && (

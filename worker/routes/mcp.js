@@ -14,7 +14,37 @@ import {
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
-import { runPublicCheck } from "./public-check.js";
+import { apiAccessStatus } from "../lib/auth.js";
+import { mcpUnauthorized } from "./mcp-oauth.js";
+import {
+  GSC_DIMENSIONS,
+  GSC_MAX_INSPECT,
+  GSC_MAX_ROWS,
+  GSC_PERIODS,
+  apiGscInspect,
+  apiGscIntent,
+  apiGscOpportunities,
+  apiGscProperties,
+  apiGscQuery,
+  apiGscSitemaps
+} from "./search-console-api.js";
+
+export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes, plus the user's own Google Search Console data (read-only).
+
+Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
+- gsc_opportunities runs every workflow below in one call: striking-distance pages (positions 5-20), CTR leaks against position floors, breakout and AI fan-out queries, cannibalization, comparison (vs/alternatives) searches, unanswered question searches, vanished pages, unindexed pages and sitemap errors.
+- gsc_comparison_queries and gsc_question_queries pull just those two buyer-intent cuts.
+- For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
+Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
+
+Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url.`;
+
+const siteParam = z
+  .string()
+  .optional()
+  .describe(
+    'Search Console property (like "sc-domain:example.com" or "https://example.com/") or just the domain. Optional when only one property is connected.'
+  );
 
 const auditId = z.string().describe("The audit_id that start_audit or list_audits returned");
 
@@ -41,8 +71,10 @@ async function toolResult(response) {
 }
 
 function createServer(request, env, ctx) {
-  const hasKey = /^bearer\s+\S/i.test(request.headers.get("authorization") || "");
-  const server = new McpServer({ name: "seofixkit", title: "SEO Fix Kit", version: VERSION });
+  const server = new McpServer(
+    { name: "seofixkit", title: "SEO Fix Kit", version: VERSION },
+    { instructions: MCP_INSTRUCTIONS }
+  );
   const call = (path, handler, options) => handler(forwardedRequest(request, path, options), env, ctx).then(toolResult);
 
   server.registerTool(
@@ -50,13 +82,10 @@ function createServer(request, env, ctx) {
     {
       title: "Check one page",
       description:
-        "Check one public page in a real browser and return its SEO score and problems. Works without an API key (rate limited per network). Without a paid plan the problems are summarized by area and severity; a paid plan's API key returns every problem with its evidence and fix.",
+        "Check one public page in a real browser and return its SEO score and problems. Without a paid plan the problems are summarized by area and severity; on a paid plan you get every problem with its evidence and fix.",
       inputSchema: z.object({ url: z.string().describe("Public page URL, like https://example.com/about") })
     },
-    ({ url }) =>
-      hasKey
-        ? call("/v1/page-check", apiPageCheck, { method: "POST", body: { url } })
-        : call("/api/public-check", runPublicCheck, { method: "POST", body: { url } })
+    ({ url }) => call("/v1/page-check", apiPageCheck, { method: "POST", body: { url } })
   );
 
   server.registerTool(
@@ -189,11 +218,138 @@ function createServer(request, env, ctx) {
       })
   );
 
+  registerSearchConsoleTools(server, call);
   return server;
 }
 
-export function mcpEndpoint(request, env, ctx) {
-  return createMcpHandler(() => createServer(request, env, ctx)).fetch(request);
+const PAID_NOTE =
+  " Reads the user's own connected Search Console (read-only); needs a Fix Pack, Pro or Agency Workspace. If Search Console isn't connected it returns connect_url for the user.";
+
+function registerSearchConsoleTools(server, call) {
+  server.registerTool(
+    "gsc_list_properties",
+    {
+      title: "List Search Console properties",
+      description: `List the Search Console properties in the user's connected Google account. Call this first.${PAID_NOTE}`,
+      inputSchema: z.object({})
+    },
+    () => call("/v1/search-console/properties", apiGscProperties)
+  );
+
+  server.registerTool(
+    "gsc_opportunities",
+    {
+      title: "Find Search Console opportunities",
+      description: `One call for the whole Search Console playbook on a property: striking-distance pages (position 5-20), CTR leaks below position floors, breakout and AI fan-out queries, comparison and alternatives searches, unanswered question searches, cannibalization (90 days), pages that lost all impressions, unindexed pages from URL Inspection, and sitemap errors.${PAID_NOTE}`,
+      inputSchema: z.object({ site: siteParam })
+    },
+    ({ site }) =>
+      call(`/v1/search-console/opportunities?${new URLSearchParams(site ? { site } : {})}`, apiGscOpportunities)
+  );
+
+  server.registerTool(
+    "gsc_comparison_queries",
+    {
+      title: "Find comparison and alternatives searches",
+      description: `Buyer-intent searches your site already shows for (vs, versus, compare, alternatives, competitors, instead of, better than, switch from), sorted by impressions, kept when at position 4-20 or many impressions with few clicks. Each says whether to update the ranking page or create a dedicated comparison page (action, suggestedPath).${PAID_NOTE}`,
+      inputSchema: z.object({ site: siteParam, period: z.enum(Object.keys(GSC_PERIODS)).optional() })
+    },
+    ({ site, period }) =>
+      call(
+        `/v1/search-console/intent?${new URLSearchParams({ kind: "comparison", ...(site ? { site } : {}), ...(period ? { period } : {}) })}`,
+        apiGscIntent
+      )
+  );
+
+  server.registerTool(
+    "gsc_question_queries",
+    {
+      title: "Find unanswered question searches",
+      description: `Question searches (who, what, when, where, why, how, which, can, does, is...) your pages appear for with high impressions and few clicks, with the ranking page and a ready heading to add as an H2 or FAQ with a direct answer.${PAID_NOTE}`,
+      inputSchema: z.object({ site: siteParam, period: z.enum(Object.keys(GSC_PERIODS)).optional() })
+    },
+    ({ site, period }) =>
+      call(
+        `/v1/search-console/intent?${new URLSearchParams({ kind: "question", ...(site ? { site } : {}), ...(period ? { period } : {}) })}`,
+        apiGscIntent
+      )
+  );
+
+  server.registerTool(
+    "gsc_query",
+    {
+      title: "Query Search Console",
+      description: `Search Analytics rows (clicks, impressions, ctr, position) for any dimensions and date range, up to ${GSC_MAX_ROWS} rows per call; when next_offset comes back, call again with offset to get the rest.${PAID_NOTE}`,
+      inputSchema: z.object({
+        site: siteParam,
+        period: z
+          .enum(Object.keys(GSC_PERIODS))
+          .optional()
+          .describe("Last 7d, 28d (default), 90d, 12m or 16m, ending at Google's latest data"),
+        startDate: z.string().optional().describe("YYYY-MM-DD; use with endDate instead of period"),
+        endDate: z.string().optional().describe("YYYY-MM-DD"),
+        dimensions: z
+          .array(z.enum(GSC_DIMENSIONS))
+          .max(4)
+          .optional()
+          .describe('Default ["query"]. Like ["query","page"]'),
+        filters: z
+          .array(
+            z.object({
+              dimension: z.enum(["query", "page", "country", "device", "searchAppearance"]),
+              operator: z
+                .enum(["contains", "equals", "notContains", "notEquals", "includingRegex", "excludingRegex"])
+                .optional(),
+              expression: z.string()
+            })
+          )
+          .max(10)
+          .optional()
+          .describe('Like [{"dimension":"page","operator":"contains","expression":"/blog/"}]'),
+        searchType: z.enum(["web", "image", "video", "news", "discover", "googleNews"]).optional(),
+        limit: z.number().int().min(1).max(GSC_MAX_ROWS).optional().describe("Rows, default 500"),
+        offset: z.number().int().min(0).optional()
+      })
+    },
+    (input) => call("/v1/search-console/query", apiGscQuery, { method: "POST", body: input })
+  );
+
+  server.registerTool(
+    "gsc_inspect_url",
+    {
+      title: "Inspect URLs in Search Console",
+      description: `Google's URL Inspection for up to ${GSC_MAX_INSPECT} URLs: indexed or not and why, coverage state, robots.txt, user vs Google canonical, last crawl, sitemaps and rich result issues.${PAID_NOTE}`,
+      inputSchema: z.object({
+        site: siteParam,
+        urls: z
+          .array(z.string())
+          .min(1)
+          .max(GSC_MAX_INSPECT)
+          .describe("Full URLs on the property, like https://example.com/pricing")
+      })
+    },
+    (input) => call("/v1/search-console/inspect", apiGscInspect, { method: "POST", body: input })
+  );
+
+  server.registerTool(
+    "gsc_list_sitemaps",
+    {
+      title: "List Search Console sitemaps",
+      description: `Submitted sitemaps with submitted and indexed counts, warnings, errors and last download.${PAID_NOTE}`,
+      inputSchema: z.object({ site: siteParam })
+    },
+    ({ site }) => call(`/v1/search-console/sitemaps?${new URLSearchParams(site ? { site } : {})}`, apiGscSitemaps)
+  );
+}
+
+const serve = (request, env, ctx) => createMcpHandler(() => createServer(request, env, ctx)).fetch(request);
+
+export async function mcpEndpoint(request, env, ctx) {
+  if (request.method === "OPTIONS") return serve(request, env, ctx);
+  if (!/^bearer\s+\S/i.test(request.headers.get("authorization") || "")) return mcpUnauthorized(request);
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return mcpUnauthorized(request, access.error);
+  return serve(request, env, ctx);
 }
 
 async function listedTools(request, env, ctx) {
@@ -202,7 +358,7 @@ async function listedTools(request, env, ctx) {
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
   });
-  const text = await (await mcpEndpoint(listRequest, env, ctx)).text();
+  const text = await (await serve(listRequest, env, ctx)).text();
   const data = text
     .split("\n")
     .filter((line) => line.startsWith("data:"))
@@ -215,7 +371,7 @@ export async function mcpServerCard(request, env, ctx) {
   const tools = await listedTools(request, env, ctx);
   const response = json({
     serverInfo: { name: "SEO Fix Kit", version: VERSION },
-    authentication: { required: false, schemes: ["bearer"] },
+    authentication: { required: true, schemes: ["oauth2", "bearer"] },
     tools: tools.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
     resources: [],
     prompts: []

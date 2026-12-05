@@ -20,7 +20,6 @@ import {
   BacklinkAuditPanel,
   LocalSeoAuditPanel,
   KeywordRankAuditPanel,
-  SearchOpportunitiesPanel,
   SearchPerformancePanel,
   PlatformSeoAuditPanel
 } from "./ImportedDataPanels.jsx";
@@ -40,6 +39,7 @@ const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
@@ -121,7 +121,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
     searchPerformance?.status === "ready" && <SearchPerformancePanel key="search" performance={searchPerformance} />,
     searchOpportunities?.status === "ready" && (
-      <SearchOpportunitiesPanel key="search-opportunities" opportunities={searchOpportunities} />
+      <Suspense key="search-opportunities" fallback={null}>
+        <SearchOpportunitiesPanel opportunities={searchOpportunities} />
+      </Suspense>
     ),
     competitorBenchmark?.status === "ready" && (
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />

@@ -10,6 +10,7 @@ import {
   pitchable,
   serpMovement
 } from "../shared/link-opportunities.js";
+import { teaseReport } from "../shared/report-teaser.js";
 import { app } from "../worker/index.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
@@ -326,4 +327,38 @@ test("the link engine joins competitor links, Google results, AI citations, logs
   const stranger = signIn(db, "stranger@example.org");
   assert.equal((await call(env, `/api/reports/${report.id}/link-opportunities`, { session: stranger })).status, 404);
   assert.equal((await call(env, `/v1/audits/${report.id}/link-opportunities`)).status, 401);
+});
+
+test("an unpaid report counts link opportunities without naming a single site", () => {
+  const report = {
+    url: "https://site.com/",
+    findings: [],
+    summary: {},
+    linkProfile: {
+      status: "ready",
+      target: { domain: "site.com", authority: 20, referringDomains: 4, topReferringDomains: [] },
+      competitors: [{ domain: "rival.com" }],
+      linkGap: [{ domain: "reviews.net", authority: 50, linksTo: ["rival.com"] }]
+    },
+    rankTracking: {
+      status: "ready",
+      competitors: ["rival.com"],
+      summary: { tracked: 1, top3: 0, top10: 0 },
+      keywords: [
+        {
+          keyword: "best crm",
+          top: [
+            { position: 1, domain: "reviews.net" },
+            { position: 2, domain: "compare.io" },
+            { position: 3, domain: "rival.com" }
+          ],
+          aiOverview: null
+        }
+      ]
+    }
+  };
+  const teaser = teaseReport(report);
+  assert.deepEqual(teaser.linkOpportunities, { status: "locked", found: 2, multiSignal: 1 });
+  const json = JSON.stringify(teaser.linkOpportunities);
+  for (const domain of ["reviews.net", "compare.io"]) assert.ok(!json.includes(domain));
 });
