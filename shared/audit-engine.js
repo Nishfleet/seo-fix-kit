@@ -1,3 +1,4 @@
+import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
   issuePatternKey,
@@ -542,7 +543,11 @@ export function createAuditEngine({
     if (options.keywordVolumes?.status === "ready") report.keywordVolumes = options.keywordVolumes;
     if (options.keywordIdeas?.status === "ready") report.keywordIdeas = options.keywordIdeas;
     if (options.linkProfile?.status === "ready") report.linkProfile = options.linkProfile;
-    if (options.rankTracking?.status === "ready") report.rankTracking = options.rankTracking;
+    if (options.rankTracking?.status === "ready") {
+      report.rankTracking = options.rankTracking;
+      const serpInsights = buildPageSerpInsights(options.rankTracking, pages.map(serpPageInput));
+      if (serpInsights) report.serpInsights = serpInsights;
+    }
     if (options.localRankGrid?.status === "ready") report.localRankGrid = options.localRankGrid;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
@@ -4140,6 +4145,19 @@ export async function readTextLimited(response, maxBytes, countUpTo = maxBytes) 
     if (offset >= merged.length) break;
   }
   return { text: new TextDecoder().decode(merged), bytes: total };
+}
+
+function serpPageInput(page) {
+  const facts = page.rendered || {};
+  return {
+    url: page.url,
+    finalUrl: facts.finalUrl || page.finalUrl || page.url,
+    title: facts.title || "",
+    h1: facts.h1s?.[0] || "",
+    headings: facts.headings || [],
+    text: facts.bodyText || "",
+    indexable: page.indexability ? page.indexability.indexable : true
+  };
 }
 
 function buildPageSummaries(pages, findings, startUrl) {

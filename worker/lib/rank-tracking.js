@@ -16,10 +16,12 @@ import {
   parseDataForSeoSerp,
   parseSerperOverview
 } from "../../shared/ai-overviews.js";
+import { parseDataForSeoFeatures, parseSerperFeatures, serpFeatureRow } from "../../shared/serp-features.js";
+import { rankDrops } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
-import { recordSerpSnapshots } from "./link-opportunities.js";
+import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
@@ -72,7 +74,11 @@ async function askSerper(env, keyword, gl, hl, fetcher) {
   });
   if (!response.ok) throw new Error(`Google results API answered ${response.status}`);
   const payload = await response.json();
-  return { organic: parseOrganic(payload), aiOverview: parseSerperOverview(payload) };
+  return {
+    organic: parseOrganic(payload),
+    aiOverview: parseSerperOverview(payload),
+    features: parseSerperFeatures(payload)
+  };
 }
 
 async function askDataForSeo(env, keyword, market, hl, fetcher) {
@@ -97,7 +103,7 @@ async function askDataForSeo(env, keyword, market, hl, fetcher) {
   if (!response.ok || !task || Number(task.status_code) !== 20000) {
     throw new Error(`Google results API answered ${task?.status_code || response.status}`);
   }
-  return parseDataForSeoSerp(payload);
+  return { ...parseDataForSeoSerp(payload), features: parseDataForSeoFeatures(payload) };
 }
 
 async function askAiMode(env, keyword, market, hl, fetcher) {
@@ -199,7 +205,8 @@ export async function rankTrackingForAudit(
           position: own.position,
           url: own.url,
           organic: serp.organic,
-          aiSources: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null
+          aiSources: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null,
+          features: serp.features || null
         });
         const authorities = await Promise.all(serp.organic.map((row) => authorityOf(env, row.domain, memo)));
         return {
@@ -216,6 +223,7 @@ export async function rankTrackingForAudit(
             authority: authorities[index]
           })),
           aiOverview: overviewRow(serp.aiOverview, domain, competitors),
+          serp: serpFeatureRow(serp.features || null, domain, own.position),
           aiMode:
             aiModeKeywords.has(keyword) && !budgetSpent
               ? await googleAiMode(env, keyword, market, fetcher, now, allowance)
@@ -237,6 +245,7 @@ export async function rankTrackingForAudit(
         return null;
       }
     });
+    const drops = await rankDropsFor(env, ownerEmail, domain, market, snapshots, now);
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
       recordSerpSnapshots(env, ownerEmail, domain, market, snapshots)
@@ -264,6 +273,7 @@ export async function rankTrackingForAudit(
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
       keywords: ranked,
       summary: rankSummary(ranked),
+      drops,
       aiOverviews: ranked.some((row) => row.aiOverview) ? aiOverviewSummary(ranked) : null,
       aiModes: ranked.some((row) => row.aiMode)
         ? aiOverviewSummary(ranked.map((row) => ({ ...row, aiOverview: row.aiMode })))
@@ -296,6 +306,21 @@ async function rankHistoriesFor(env, ownerEmail, domain, market, rows, now) {
   } catch (error) {
     console.error("Rank history could not be read", error);
     return new Map();
+  }
+}
+
+async function rankDropsFor(env, ownerEmail, domain, market, snapshots, now) {
+  try {
+    const [history, threshold] = await Promise.all([
+      readSerpSnapshots(env, ownerEmail, domain, { days: 90, now, market }),
+      dropThreshold(env, ownerEmail, domain)
+    ]);
+    const seen = new Set(history.map((row) => `${row.keyword}\n${row.checkedAt}`));
+    const fresh = snapshots.filter((row) => !seen.has(`${row.keyword}\n${row.checkedAt}`));
+    return { threshold, rows: rankDrops(previousFor(history, fresh), fresh, threshold) };
+  } catch (error) {
+    console.error("Rank drops could not be read", error);
+    return null;
   }
 }
 
