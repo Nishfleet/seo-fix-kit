@@ -1035,62 +1035,6 @@
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
 }
 
-.landing-faq {
-  border-top: 1px solid var(--line);
-}
-
-.landing-faq details {
-  border-bottom: 1px solid var(--line);
-}
-
-.landing-faq summary {
-  align-items: center;
-  cursor: pointer;
-  display: flex;
-  font-size: 17px;
-  font-weight: var(--weight-medium);
-  gap: 16px;
-  justify-content: space-between;
-  list-style: none;
-  padding: 22px 0;
-  transition: color var(--duration) var(--ease-out);
-}
-
-.landing-faq summary:hover {
-  color: var(--accent);
-}
-
-.landing-faq summary::-webkit-details-marker {
-  display: none;
-}
-
-.landing-faq summary::after {
-  color: var(--ink-muted);
-  content: "+";
-  flex: none;
-  font-size: 22px;
-  font-weight: var(--weight-regular);
-  line-height: 1;
-  transition: transform var(--duration-slow) var(--ease-out);
-}
-
-.landing-faq details[open] summary::after {
-  transform: rotate(45deg);
-}
-
-.landing-faq details p {
-  color: var(--ink-soft);
-  font-size: 15px;
-  line-height: var(--leading-body);
-  margin: 0;
-  max-width: 40em;
-  padding: 0 0 22px;
-}
-
-.landing-faq details[open] p {
-  animation: sfk-enter var(--duration-slow) var(--ease-out) both;
-}
-
 .landing-final {
   padding: var(--section-gap) 0;
   text-align: center;
@@ -1165,6 +1109,10 @@
   .shot-body {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+
+  .shot-main {
+    padding-bottom: 44px;
   }
 
   .shot-side {
