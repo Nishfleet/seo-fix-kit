@@ -246,6 +246,26 @@ export function buildLinkOpportunities(input) {
   };
 }
 
+export function reportLinkOpportunities(report) {
+  const tracking = report?.rankTracking?.status === "ready" ? report.rankTracking : null;
+  const profile = report?.linkProfile?.status === "ready" ? report.linkProfile : null;
+  if (!tracking && !profile) return null;
+  return buildLinkOpportunities({
+    site: report.url || report.origin || "",
+    competitors: [...(profile?.competitors || []).map((row) => row.domain), ...(tracking?.competitors || [])],
+    linkGap: profile?.linkGap || [],
+    existing: [
+      ...(profile?.target?.topReferringDomains || []).map((ref) => ref.domain),
+      ...(profile?.backlinks?.links || []).map((link) => link.source)
+    ],
+    serp: (tracking?.keywords || []).map((row) => ({
+      keyword: row.keyword,
+      results: (row.top || []).map((hit) => ({ position: hit.position, url: `https://${hit.domain}/` })),
+      aiSources: row.aiOverview ? row.aiOverview.sources : null
+    }))
+  });
+}
+
 export function linkOpportunitiesTeaser(result) {
   if (result?.status !== "ready") return null;
   return { status: "locked", found: result.summary.found, multiSignal: result.summary.multiSignal };

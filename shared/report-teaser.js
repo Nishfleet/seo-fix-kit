@@ -1,4 +1,5 @@
 import { linkProfileTeaser } from "./link-graph.js";
+import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportunities.js";
 import { localRankGridTeaser } from "./local-rank-grid.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
@@ -102,6 +103,7 @@ function teaseReport(report = {}, extra = {}) {
           }
         : null,
     linkProfile: linkProfileTeaser(report.linkProfile),
+    linkOpportunities: linkOpportunitiesTeaser(reportLinkOpportunities(report)),
     rankTracking: rankTrackingTeaser(report.rankTracking),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
     localSeoPack: localSeoPackTeaser(report.localSeoPack),

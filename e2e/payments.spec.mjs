@@ -108,10 +108,24 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
-  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  const linkProfile = {
+    status: "ready",
+    target: { domain: "acme-widgets.example", authority: 21, referringDomains: 40, topReferringDomains: [] },
+    competitors: [{ domain: "rival-widgets.com", authority: 48, referringDomains: 300, topReferringDomains: [] }],
+    linkGap: [
+      { domain: "widget-reviews.net", authority: 62, linksTo: ["rival-widgets.com"] },
+      { domain: "makers-weekly.org", authority: 44, linksTo: ["rival-widgets.com"] }
+    ]
+  };
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, linkProfile } })).json();
 
   await page.goto(`/beta/reports/${id}`);
   await expect(page.getByRole("heading", { name: "We found 6 problems on acme-widgets.example" })).toBeVisible();
+  await expect(page.getByText("sites are worth asking for a link")).toBeVisible();
+  await expect(page.getByText("widget-reviews.net")).toHaveCount(0);
+  await page
+    .getByText("sites are worth asking for a link")
+    .screenshot({ path: testInfo.outputPath("teaser-link-opportunities.png") });
   await expect(page.getByText("Missing meta description")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toHaveCount(0);
 
