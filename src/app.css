@@ -4912,6 +4912,14 @@
   font-weight: 600;
 }
 
+.search-performance-table caption {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding-bottom: 8px;
+  text-align: start;
+}
+
 .google-data-sites {
   display: grid;
   gap: 12px;
