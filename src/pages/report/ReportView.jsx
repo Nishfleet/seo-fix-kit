@@ -62,6 +62,7 @@ const MigrationPanel = lazy(() => import("./MigrationPanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
 const LocalDepthPanel = lazy(() => import("./LocalDepthPanel.jsx"));
+const ReviewRequestPanel = lazy(() => import("./ReviewRequestPanel.jsx"));
 const LocationsPanel = lazy(() => import("./LocationsPanel.jsx"));
 const CruxHistoryPanel = lazy(() => import("./CruxHistoryPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
@@ -156,6 +157,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const rankTracking = report.rankTracking || report.rank_tracking || null;
   const competitorPlaybook = report.competitorPlaybook?.status === "ready" ? report.competitorPlaybook : null;
   const localRankGrid = report.localRankGrid || report.local_rank_grid || null;
+  const reviewRequest = report.reviewRequest || report.review_request || null;
   const cruxHistory = report.cruxHistory || report.crux_history || null;
   const paidAds = report.paidAds || report.paid_ads || null;
   const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
@@ -272,6 +274,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     localRankGrid?.status === "ready" && (
       <Suspense key="rank-grid" fallback={null}>
         <LocalRankGridPanel grid={localRankGrid} />
+      </Suspense>
+    ),
+    reviewRequest?.link && (
+      <Suspense key="review-request" fallback={null}>
+        <ReviewRequestPanel kit={reviewRequest} />
       </Suspense>
     ),
     localSeoPack?.status === "ready" && (

@@ -41,6 +41,7 @@ import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
+import { reviewRequestKit } from "./review-requests.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -621,6 +622,12 @@ export function createAuditEngine({
       if (serpInsights) report.serpInsights = serpInsights;
     }
     if (options.localRankGrid?.status === "ready") report.localRankGrid = options.localRankGrid;
+    const reviewRequest = reviewRequestKit({
+      listing: listedBusiness(options, startUrl),
+      grid: options.localRankGrid,
+      businessName: (options.localSeo || {}).businessName
+    });
+    if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
