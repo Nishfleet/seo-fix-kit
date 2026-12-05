@@ -160,6 +160,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM report_feeds WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_daily_calls WHERE owner_email = ?`, e),
+    run(`DELETE FROM bigquery_exports WHERE owner_email = ?`, e),
     shareLinks,
     run(`DELETE FROM crawler_hits WHERE owner_email = ?`, e),
     run(`DELETE FROM crawler_beacons WHERE owner_email = ?`, e),

@@ -21,6 +21,7 @@ import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runConnectionAlerts } from "./connection-alerts.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
 import { syncDueCallRail } from "./callrail.js";
+import { runBigQueryExports } from "./bigquery.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
 import { refreshGoogleUpdates } from "./site-notes.js";
@@ -64,6 +65,7 @@ function scheduledTasks(env) {
   tasks.push(["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]);
   tasks.push(["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)]);
   tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
+  tasks.push(["runBigQueryExports", runBigQueryExports]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
   tasks.push(["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)]);
   return tasks;

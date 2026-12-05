@@ -23,8 +23,12 @@ export async function fetchSession() {
   }
   storageSet(BETA_SESSION_KEY, "1");
   storageSet(BETA_EMAIL_KEY, payload.ownerEmail || "");
-  return { ownerEmail: payload.ownerEmail || "" };
+  return { ownerEmail: payload.ownerEmail || "", userEmail: payload.userEmail || payload.ownerEmail || "" };
 }
+
+export const fetchWorkspaces = () => apiFetch("/api/team/workspaces", { fallbackError: "Couldn’t load workspaces." });
+
+export const switchWorkspace = (owner) => send("POST", "/api/team/workspace", { owner }, "Couldn’t switch workspace.");
 
 export async function postAccessRequest({ email, company = "", source, formStartedAt, returnTo = "", funnelKey = "" }) {
   return apiFetch("/api/access/request", {
