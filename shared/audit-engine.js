@@ -4833,11 +4833,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-05T11:23:17Z",
   "/wordpress-seo-audit": "2026-12-05T11:23:17Z",
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
-<<<<<<< HEAD
-  "/privacy": "2026-12-05T21:07:31Z",
-=======
   "/privacy": "2026-12-05T21:02:22Z",
->>>>>>> origin/main
   "/proof": "2026-12-05T16:12:12Z",
   "/support": "2026-12-05T16:21:58Z",
   "/terms": "2026-12-05T16:21:58Z",
@@ -4847,15 +4843,9 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/security": "2026-12-05T16:28:59Z",
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
-<<<<<<< HEAD
-  "/ai-prompts": "2026-12-05T21:07:31Z",
-  "/docs": "2026-12-05T21:07:31Z",
-  "/docs/api": "2026-12-05T21:15:25Z",
-=======
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-05T16:17:01Z",
-  "/docs/api": "2026-12-05T21:11:50Z",
->>>>>>> origin/main
+  "/docs": "2026-12-05T21:21:58Z",
+  "/docs/api": "2026-12-05T21:21:58Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -4866,7 +4856,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
-  "/docs/search-console-numbers": "2026-12-05T21:07:31Z",
+  "/docs/search-console-numbers": "2026-12-05T21:21:58Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
   "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
