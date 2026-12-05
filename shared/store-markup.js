@@ -1,0 +1,701 @@
+import { cleanText } from "./text.js";
+
+const LIST = 4;
+const MAX_PRODUCTS_PER_PAGE = 20;
+const SHOPIFY_COLLECTION_PRODUCT = /\/collections\/[^/?#]+\/products\/([^/?#]+)/i;
+const LOYALTY_WORDS =
+  /\b(loyalty (program|scheme|club)|rewards? (program|club|points)|earn points|member(s|ship)? price|members save|vip club)\b/i;
+const PROS_CONS_HEADINGS = /\bpros\b[\s\S]{0,4000}\bcons\b/i;
+const CURRENCY_COUNTRY = { USD: "US", GBP: "GB", CAD: "CA", AUD: "AU", NZD: "NZ", INR: "IN", JPY: "JP", SEK: "SE" };
+const SOURCES = {
+  shipping: "https://developers.google.com/search/docs/appearance/structured-data/shipping-policy",
+  returns: "https://developers.google.com/search/docs/appearance/structured-data/return-policy",
+  loyalty: "https://developers.google.com/search/docs/appearance/structured-data/loyalty-program",
+  variants: "https://developers.google.com/search/docs/appearance/structured-data/product-variants",
+  merchant: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
+  review: "https://developers.google.com/search/docs/appearance/structured-data/review-snippet",
+  proscons: "https://developers.google.com/search/docs/appearance/structured-data/product#pros-cons",
+  chatgpt: "https://developers.openai.com/commerce/specs/file-upload/products",
+  perplexity: "https://www.perplexity.ai/hub/blog/shop-like-a-pro"
+};
+
+const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
+const present = (value) =>
+  value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
+const typesOf = (node) => asList(node?.["@type"]).map((type) => String(type).replace(/^https?:\/\/schema\.org\//, ""));
+const isType = (node, pattern) => typesOf(node).some((type) => pattern.test(type));
+const text = (value, max = 300) => {
+  if (value && typeof value === "object") value = value.name ?? value["@id"] ?? value.url ?? "";
+  return cleanText(String(value ?? ""), max);
+};
+const firstUrl = (value) => {
+  for (const item of asList(value)) {
+    const candidate = typeof item === "object" ? item?.url || item?.contentUrl || item?.["@id"] : item;
+    if (candidate && /^https?:\/\//i.test(String(candidate))) return String(candidate);
+  }
+  return "";
+};
+const listed = (items) =>
+  items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const pathOf = (value = "") => {
+  try {
+    const url = new URL(value);
+    return `${url.pathname}${url.search}`.slice(0, 80) || "/";
+  } catch {
+    return String(value).slice(0, 80);
+  }
+};
+const urlKey = (value = "") => {
+  try {
+    const url = new URL(value);
+    return `${url.hostname.replace(/^www\./, "").toLowerCase()}${url.pathname.replace(/\/+$/, "") || "/"}`;
+  } catch {
+    return "";
+  }
+};
+
+export function normalizeAvailability(value = "") {
+  const key = String(value || "")
+    .replace(/^https?:\/\/schema\.org\//i, "")
+    .replace(/[\s_-]+/g, "")
+    .toLowerCase();
+  if (!key) return "";
+  if (/^(instock|instoreonly|onlineonly|limitedavailability)$/.test(key)) return "in_stock";
+  if (/^(outofstock|soldout|discontinued)$/.test(key)) return "out_of_stock";
+  if (/^(preorder|presale)$/.test(key)) return "pre_order";
+  if (/^backorder$/.test(key)) return "backorder";
+  return key;
+}
+
+function offerOf(node) {
+  const offers = asList(node.offers).filter((offer) => offer && typeof offer === "object");
+  const aggregate = offers.find((offer) => isType(offer, /^AggregateOffer$/));
+  const offer = aggregate
+    ? asList(aggregate.offers).find((item) => item && typeof item === "object") || aggregate
+    : offers[0];
+  const spec = asList(offer?.priceSpecification)[0] || {};
+  return {
+    count: aggregate ? Number(aggregate.offerCount || asList(aggregate.offers).length || 2) : offers.length,
+    price: text(offer?.price ?? offer?.lowPrice ?? spec.price ?? "", 20),
+    currency: text(offer?.priceCurrency ?? spec.priceCurrency ?? aggregate?.priceCurrency ?? "", 3).toUpperCase(),
+    availability: normalizeAvailability(offer?.availability),
+    priceValidUntil: text(offer?.priceValidUntil || "", 30),
+    shipping: present(offer?.shippingDetails),
+    returns: present(offer?.hasMerchantReturnPolicy),
+    shipCountry: text(
+      asList(asList(offer?.shippingDetails)[0]?.shippingDestination)[0]?.addressCountry || "",
+      2
+    ).toUpperCase(),
+    memberPrice: asList(offer?.priceSpecification).some((item) => present(item?.validForMemberTier)),
+    url: firstUrl(offer?.url)
+  };
+}
+
+function productFacts(node, inGroup) {
+  const offer = offerOf(node);
+  const rating = node.aggregateRating && typeof node.aggregateRating === "object" ? node.aggregateRating : null;
+  const reviews = asList(node.review).filter((item) => item && typeof item === "object");
+  const certifications = asList(node.hasCertification).filter((item) => item && typeof item === "object");
+  return {
+    name: text(node.name, 150),
+    description: text(node.description, 600),
+    sku: text(node.sku, 60),
+    gtin: text(node.gtin || node.gtin13 || node.gtin12 || node.gtin14 || node.gtin8 || "", 20),
+    mpn: text(node.mpn, 60),
+    brand: text(node.brand, 80),
+    image: firstUrl(node.image),
+    url: firstUrl(node.url) || offer.url,
+    price: offer.price,
+    currency: offer.currency,
+    availability: offer.availability,
+    priceValidUntil: offer.priceValidUntil,
+    offerCount: offer.count,
+    hasOffer: offer.count > 0,
+    shipping: offer.shipping,
+    returns: offer.returns,
+    shipCountry: offer.shipCountry,
+    memberPrice: offer.memberPrice,
+    rated: Boolean(rating && (Number(rating.ratingCount) || Number(rating.reviewCount))),
+    reviewCount: reviews.length,
+    pros: reviews.some((review) => present(review.positiveNotes)) || present(node.positiveNotes),
+    cons: reviews.some((review) => present(review.negativeNotes)) || present(node.negativeNotes),
+    legacyEnergy: present(node.hasEnergyConsumptionDetails),
+    certifications: certifications.length,
+    badCertifications: certifications.filter((item) => !present(item.issuedBy) || !present(item.name)).length,
+    inGroup
+  };
+}
+
+export function storeMarkupFacts(jsonTexts = []) {
+  const products = [];
+  const groups = [];
+  const org = { name: "", country: "", shipping: false, returns: false, memberProgram: false, tiers: 0, selfRated: "" };
+  let editorialReviews = 0;
+  let editorialProsCons = false;
+  let sawStoreNode = false;
+  const visit = (node, inGroup = false) => {
+    if (Array.isArray(node)) return node.forEach((item) => visit(item, inGroup));
+    if (!node || typeof node !== "object") return;
+    if (isType(node, /^ProductGroup$/)) {
+      sawStoreNode = true;
+      groups.push({
+        name: text(node.name, 150),
+        variants: asList(node.hasVariant).length,
+        variesBy: asList(node.variesBy).map((value) => text(value, 60).replace(/^https?:\/\/schema\.org\//, "")),
+        groupId: present(node.productGroupID)
+      });
+      for (const variant of asList(node.hasVariant)) visit(variant, true);
+      for (const [key, value] of Object.entries(node)) if (key !== "hasVariant" && key !== "@context") visit(value);
+      return;
+    }
+    if (isType(node, /^Product$|^IndividualProduct$|^ProductModel$/)) {
+      sawStoreNode = true;
+      if (products.length < MAX_PRODUCTS_PER_PAGE)
+        products.push(productFacts(node, inGroup || present(node.inProductGroupWithID) || present(node.isVariantOf)));
+    }
+    if (
+      isType(node, /^Review$/) &&
+      node.itemReviewed &&
+      isType(node.itemReviewed, /^Product$/) &&
+      !present(node.itemReviewed.offers)
+    ) {
+      editorialReviews += 1;
+      if (present(node.positiveNotes) || present(node.negativeNotes)) editorialProsCons = true;
+    }
+    if (isType(node, /Organization$|^OnlineStore$|^OnlineBusiness$|Store$|^LocalBusiness$|^Corporation$/)) {
+      sawStoreNode = sawStoreNode || isType(node, /Store$|^OnlineBusiness$/);
+      org.name ||= text(node.name, 100);
+      org.country ||= text(asList(node.address)[0]?.addressCountry || "", 2).toUpperCase();
+      if (present(node.hasShippingService)) org.shipping = true;
+      if (present(node.hasMerchantReturnPolicy)) org.returns = true;
+      if (present(node.hasMemberProgram)) {
+        org.memberProgram = true;
+        org.tiers = Math.max(
+          org.tiers,
+          ...asList(node.hasMemberProgram).map((program) => asList(program?.hasTiers).length)
+        );
+      }
+      if (present(node.aggregateRating) || present(node.review)) org.selfRated ||= typesOf(node)[0] || "Organization";
+    }
+    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(value, inGroup);
+  };
+  for (const json of jsonTexts) {
+    try {
+      visit(JSON.parse(json));
+    } catch {
+      continue;
+    }
+  }
+  const orgUsed = org.name || org.shipping || org.returns || org.memberProgram || org.selfRated;
+  if (!sawStoreNode && !products.length && !orgUsed && !editorialReviews) return null;
+  return {
+    products,
+    groups,
+    org,
+    editorialReviews,
+    editorialProsCons
+  };
+}
+
+const finding = (severity, title, why, evidence, fix, extra = {}) => ({
+  type: "issue",
+  severity,
+  title,
+  why,
+  evidence,
+  fix,
+  confidence: "verified",
+  workType: "code",
+  effort: "30-90 min",
+  ...extra
+});
+
+function siteStore(pages = []) {
+  const rows = pages.filter((page) => page.isHtml !== false && page.storeFacts);
+  const label = (page) => pathOf(page.finalUrl || page.url);
+  const products = rows.flatMap((page) =>
+    page.storeFacts.products.map((product) => ({ ...product, page: page.finalUrl || page.url, label: label(page) }))
+  );
+  const org = rows.reduce(
+    (merged, page) => {
+      const item = page.storeFacts.org;
+      return {
+        name: merged.name || item.name,
+        country: merged.country || item.country,
+        shipping: merged.shipping || item.shipping,
+        returns: merged.returns || item.returns,
+        memberProgram: merged.memberProgram || item.memberProgram,
+        tiers: Math.max(merged.tiers, item.tiers),
+        selfRated: merged.selfRated || (item.selfRated ? `${item.selfRated} on ${label(page)}` : "")
+      };
+    },
+    { name: "", country: "", shipping: false, returns: false, memberProgram: false, tiers: 0, selfRated: "" }
+  );
+  return { rows, products, org, label };
+}
+
+const merchantPrice = (attributes = {}) => {
+  const price = attributes.price || {};
+  if (price.amountMicros != null) return Number(price.amountMicros) / 1e6;
+  if (price.value != null) return Number(price.value);
+  return NaN;
+};
+
+export function merchantPageMismatches(products = [], merchantProducts = []) {
+  const byUrl = new Map();
+  for (const product of products) {
+    const key = urlKey(product.url || product.page);
+    if (key && !byUrl.has(key)) byUrl.set(key, product);
+    const pageKey = urlKey(product.page);
+    if (pageKey && !byUrl.has(pageKey)) byUrl.set(pageKey, product);
+  }
+  const rows = [];
+  for (const item of merchantProducts) {
+    const attributes = item?.productAttributes || {};
+    const product = byUrl.get(urlKey(attributes.link || ""));
+    if (!product) continue;
+    const feedPrice = merchantPrice(attributes);
+    const pagePrice = Number(String(product.price).replace(/[^\d.]/g, ""));
+    const feedStock = normalizeAvailability(attributes.availability);
+    const priceOff =
+      Number.isFinite(feedPrice) && feedPrice > 0 && pagePrice > 0 && Math.abs(feedPrice - pagePrice) > 0.005;
+    const stockOff = feedStock && product.availability && feedStock !== product.availability;
+    if (priceOff || stockOff)
+      rows.push({
+        page: product.page,
+        label: product.label,
+        name: product.name || text(attributes.title, 120),
+        feedPrice: priceOff ? feedPrice : null,
+        pagePrice: priceOff ? pagePrice : null,
+        feedStock: stockOff ? feedStock : "",
+        pageStock: stockOff ? product.availability : ""
+      });
+  }
+  return rows;
+}
+
+export function storeMarkupFindings({ pages = [], googleListings = null, now = Date.now() } = {}) {
+  const findings = [];
+  const { rows, products, org, label } = siteStore(pages);
+  const offered = products.filter((product) => product.hasOffer);
+  const isStore = offered.length > 0;
+
+  if (isStore && !org.shipping && !offered.some((product) => product.shipping))
+    findings.push(
+      finding(
+        "notice",
+        "No shipping policy in your store markup",
+        "Google and AI shopping assistants show delivery cost and time next to your products when they can read your shipping policy. One ShippingService block on your Organization covers every product.",
+        `${plural(offered.length, "product")} on ${listed([...new Set(offered.map((product) => product.label))])} have no shippingDetails, and no page has an Organization with hasShippingService.`,
+        "Add hasShippingService to your Organization JSON-LD with each shipping rate, destination and handling and transit times.",
+        {
+          snippet:
+            '"hasShippingService": { "@type": "ShippingService", "shippingConditions": { "@type": "ShippingConditions", "shippingDestination": { "@type": "DefinedRegion", "addressCountry": "US" }, "shippingRate": { "@type": "MonetaryAmount", "value": 0, "currency": "USD" }, "transitTime": { "@type": "ServicePeriod", "duration": { "@type": "QuantitativeValue", "minValue": 2, "maxValue": 5, "unitCode": "d" } } } }',
+          source: SOURCES.shipping
+        }
+      )
+    );
+  if (isStore && !org.returns && !offered.some((product) => product.returns))
+    findings.push(
+      finding(
+        "notice",
+        "No return policy in your store markup",
+        "Shoppers compare return windows before they buy. A MerchantReturnPolicy on your Organization lets Google show your returns terms on every product without touching each page.",
+        `No crawled page has a MerchantReturnPolicy on the Organization or on any of ${plural(offered.length, "product")} offers.`,
+        "Add hasMerchantReturnPolicy to your Organization JSON-LD with the countries, return window, method and fees.",
+        {
+          snippet:
+            '"hasMerchantReturnPolicy": { "@type": "MerchantReturnPolicy", "applicableCountry": "US", "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow", "merchantReturnDays": 30, "returnMethod": "https://schema.org/ReturnByMail", "returnFees": "https://schema.org/FreeReturn" }',
+          source: SOURCES.returns
+        }
+      )
+    );
+
+  const loyaltyPages = pages.filter((page) =>
+    LOYALTY_WORDS.test(page.rendered?.bodyText || page.rendered?.bodySample || "")
+  );
+  if (isStore && !org.memberProgram && loyaltyPages.length)
+    findings.push(
+      finding(
+        "notice",
+        "Loyalty program is not marked up",
+        "Google can show member prices and points in Shopping results when your loyalty program is marked up. Without it, shoppers only see the full price.",
+        `${listed(loyaltyPages.map(label))} mention${loyaltyPages.length === 1 ? "s" : ""} a loyalty or rewards program, but no page has MemberProgram markup.`,
+        "Add hasMemberProgram to your Organization with each tier, then add member prices to offers with validForMemberTier.",
+        {
+          snippet:
+            '"hasMemberProgram": { "@type": "MemberProgram", "name": "Rewards", "url": "https://example.com/rewards", "hasTiers": [{ "@type": "MemberProgramTier", "@id": "#tier-gold", "name": "Gold", "hasTierBenefit": "https://schema.org/TierBenefitLoyaltyPrice" }] }',
+          source: SOURCES.loyalty,
+          confidence: "needs-review"
+        }
+      )
+    );
+  if (org.memberProgram && !org.tiers)
+    findings.push(
+      finding(
+        "warning",
+        "Loyalty program markup has no tiers",
+        "Google needs at least one MemberProgramTier with its benefit to show member prices or points.",
+        "A MemberProgram block was found without hasTiers.",
+        "Add hasTiers with each tier's name, @id and hasTierBenefit (points, loyalty price or both).",
+        { source: SOURCES.loyalty, effort: "15-30 min" }
+      )
+    );
+
+  const groupRows = rows.flatMap((page) => page.storeFacts.groups.map((group) => ({ ...group, label: label(page) })));
+  const thinGroups = groupRows.filter((group) => !group.variants || !group.variesBy.length || !group.groupId);
+  if (thinGroups.length)
+    findings.push(
+      finding(
+        "warning",
+        "Product variants are only partly marked up",
+        "Google reads ProductGroup to show every size and colour of a product as one listing. A group without its variants, variesBy or productGroupID is ignored.",
+        `${listed(thinGroups.map((group) => `${group.label} (${[!group.variants && "no hasVariant", !group.variesBy.length && "no variesBy", !group.groupId && "no productGroupID"].filter(Boolean).join(", ")})`))}.`,
+        "Give each ProductGroup a productGroupID, the variesBy properties (size, color, material) and every variant Product under hasVariant.",
+        { source: SOURCES.variants }
+      )
+    );
+  const flatVariants = products.filter((product) => product.offerCount > 1 && !product.inGroup);
+  if (flatVariants.length && !groupRows.length)
+    findings.push(
+      finding(
+        "notice",
+        "Variants are listed as offers instead of a ProductGroup",
+        "When sizes or colours are packed into several offers on one Product, Google can't show which variant has which price and stock.",
+        `${listed([...new Set(flatVariants.map((product) => `${product.label} (${product.offerCount} offers)`))])}.`,
+        "Wrap the variants in a ProductGroup with variesBy and one Product per variant, each with its own sku, price and availability.",
+        { source: SOURCES.variants, confidence: "needs-review", effort: "1-3 hours" }
+      )
+    );
+
+  const today = new Date(now).toISOString().slice(0, 10);
+  const expired = offered.filter(
+    (product) => /^\d{4}-\d{2}-\d{2}/.test(product.priceValidUntil) && product.priceValidUntil.slice(0, 10) < today
+  );
+  if (expired.length)
+    findings.push(
+      finding(
+        "warning",
+        "Product prices have expired in the markup",
+        "Google drops price rich results when priceValidUntil is in the past, so these products lose their price in search.",
+        `${listed(expired.map((product) => `${product.label} (until ${product.priceValidUntil.slice(0, 10)})`))}.`,
+        "Remove priceValidUntil when a price has no end date, or update it from your store so it never sits in the past.",
+        { source: SOURCES.merchant, effort: "15-30 min" }
+      )
+    );
+  const legacy = products.filter((product) => product.legacyEnergy);
+  const badCert = products.filter((product) => product.badCertifications);
+  if (legacy.length || badCert.length)
+    findings.push(
+      finding(
+        "warning",
+        "Product certification markup is outdated or incomplete",
+        "Google replaced EnergyConsumptionDetails with Certification for energy labels and other certifications. Old or incomplete markup no longer shows the label in Shopping results.",
+        [
+          legacy.length && `hasEnergyConsumptionDetails on ${listed(legacy.map((product) => product.label))}`,
+          badCert.length &&
+            `Certification without issuedBy or name on ${listed(badCert.map((product) => product.label))}`
+        ]
+          .filter(Boolean)
+          .join("; ") + ".",
+        "Use hasCertification with a Certification that has name, issuedBy (the certifying body) and certificationIdentification or certificationRating.",
+        {
+          snippet:
+            '"hasCertification": { "@type": "Certification", "name": "EPREL", "issuedBy": { "@type": "Organization", "name": "European Commission" }, "certificationIdentification": "123456" }',
+          source: SOURCES.merchant,
+          effort: "15-60 min"
+        }
+      )
+    );
+
+  if (org.selfRated)
+    findings.push(
+      finding(
+        "warning",
+        "Star ratings about your own business won't show",
+        "Google ignores review and rating markup that a business writes about itself (self-serving reviews) on Organization and LocalBusiness. It can also count as spammy structured data.",
+        `aggregateRating or review is set on the ${org.selfRated}.`,
+        "Remove ratings from your Organization or LocalBusiness block. Keep product ratings on each Product, and collect business reviews on your Google Business Profile.",
+        { source: SOURCES.review, effort: "15-30 min" }
+      )
+    );
+
+  const merchantProsCons = offered.filter((product) => product.pros || product.cons);
+  if (merchantProsCons.length)
+    findings.push(
+      finding(
+        "notice",
+        "Pros and cons markup on product pages won't show",
+        "Google shows pros and cons only for editorial product reviews, not for shop product pages or customer reviews.",
+        `positiveNotes or negativeNotes on ${listed([...new Set(merchantProsCons.map((product) => product.label))])}.`,
+        "Keep the visible pros and cons for shoppers, and put pros and cons markup on your review or buying-guide articles instead.",
+        { source: SOURCES.proscons, confidence: "needs-review", effort: "15-30 min" }
+      )
+    );
+  const reviewNoNotes = rows.filter(
+    (page) =>
+      page.storeFacts.editorialReviews &&
+      !page.storeFacts.editorialProsCons &&
+      PROS_CONS_HEADINGS.test(page.rendered?.bodyText || page.rendered?.bodySample || "")
+  );
+  if (reviewNoNotes.length)
+    findings.push(
+      finding(
+        "notice",
+        "Review pages list pros and cons without markup",
+        "Editorial product reviews can show a pros and cons list in Google results, which lifts clicks. These pages already have the list on the page.",
+        `${listed(reviewNoNotes.map(label))} show pros and cons, but the Review markup has no positiveNotes or negativeNotes.`,
+        "Add positiveNotes and negativeNotes (each an ItemList of ListItem names) to the Review, matching the visible list.",
+        { source: SOURCES.proscons, effort: "15-30 min" }
+      )
+    );
+
+  const collectionLinks = new Map();
+  for (const page of pages) {
+    for (const link of [...(page.rendered?.links || []), ...(page.rendered?.internalLinks || [])]) {
+      const href = typeof link === "string" ? link : link?.href || "";
+      if (SHOPIFY_COLLECTION_PRODUCT.test(href) && !collectionLinks.has(pathOf(href)))
+        collectionLinks.set(pathOf(href), label(page));
+    }
+  }
+  const badCanonicals = pages.filter((page) => {
+    const url = page.finalUrl || page.url || "";
+    if (!SHOPIFY_COLLECTION_PRODUCT.test(url)) return false;
+    const canonical = page.rendered?.canonical || page.static?.canonical || "";
+    return !canonical || SHOPIFY_COLLECTION_PRODUCT.test(canonical);
+  });
+  if (collectionLinks.size >= 2 || badCanonicals.length)
+    findings.push(
+      finding(
+        badCanonicals.length ? "warning" : "notice",
+        "Collection product URLs duplicate your product pages",
+        "Shopify serves every product at /products/name and again at /collections/any/products/name. Linking to the collection version spreads link value over copies and wastes crawl budget.",
+        [
+          collectionLinks.size &&
+            `${plural(collectionLinks.size, "internal link")} point at collection product URLs, such as ${listed([...collectionLinks.keys()])}`,
+          badCanonicals.length &&
+            `${listed(badCanonicals.map(label))} ${badCanonicals.length === 1 ? "has" : "have"} no canonical to /products/`
+        ]
+          .filter(Boolean)
+          .join("; ") + ".",
+        "In your theme's product card, link with {{ product.url }} instead of {{ product.url | within: collection }}, and keep the canonical on /products/name.",
+        { source: "https://shopify.dev/docs/api/liquid/filters/within", effort: "15-30 min" }
+      )
+    );
+
+  const merchant = googleListings?.merchant;
+  if (merchant?.checked && products.length) {
+    const mismatches = merchantPageMismatches(products, merchant.products || []);
+    if (mismatches.length)
+      findings.push(
+        finding(
+          "critical",
+          "Merchant Center price or stock differs from the page",
+          "Google disapproves products and can suspend your Merchant Center account when the feed price or stock doesn't match the product page. AI shopping assistants that read both lose trust in your listings.",
+          `${listed(
+            mismatches.map((row) =>
+              [
+                row.label,
+                row.feedPrice != null ? `feed ${row.feedPrice} vs page ${row.pagePrice}` : "",
+                row.feedStock
+                  ? `feed ${row.feedStock.replace("_", " ")} vs page ${row.pageStock.replace("_", " ")}`
+                  : ""
+              ]
+                .filter(Boolean)
+                .join(": ")
+            )
+          )}.`,
+          "Update the feed from the same source as the page (or turn on automatic item updates in Merchant Center), then fetch the feed again.",
+          { source: "https://support.google.com/merchants/answer/6324371", effort: "30-60 min", workType: "technical" }
+        )
+      );
+  }
+  return findings;
+}
+
+function feedCountry(product, org) {
+  return product.shipCountry || org.country || CURRENCY_COUNTRY[product.currency] || "";
+}
+
+function feedProducts(report = {}) {
+  const { products, org } = siteStore(report.pages || []);
+  const seen = new Set();
+  return {
+    org,
+    products: products.filter((product) => {
+      const key = product.sku || product.gtin || urlKey(product.url || product.page) + product.name;
+      if (!product.hasOffer || !product.name || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+  };
+}
+
+const tsv = (rows) =>
+  `${rows.map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n")}\n`;
+const priceCell = (product) =>
+  product.price ? `${product.price}${product.currency ? ` ${product.currency}` : ""}` : "";
+const hostOf = (value) => {
+  try {
+    return new URL(value).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+export function storeFeedFiles(report = {}) {
+  const { products, org } = feedProducts(report);
+  if (!products.length) return [];
+  const seller = org.name || hostOf(report.url || report.origin);
+  const id = (product, index) => product.sku || product.gtin || `item-${index + 1}`;
+  const chatgpt = tsv([
+    [
+      "item_id",
+      "title",
+      "description",
+      "url",
+      "brand",
+      "price",
+      "availability",
+      "image_url",
+      "seller_name",
+      "target_countries",
+      "store_country",
+      "gtin",
+      "mpn",
+      "is_eligible_search",
+      "is_eligible_checkout"
+    ],
+    ...products.map((product, index) => [
+      id(product, index),
+      product.name.slice(0, 150),
+      product.description || product.name,
+      product.url || product.page,
+      product.brand || seller,
+      priceCell(product),
+      product.availability || "in_stock",
+      product.image,
+      seller,
+      feedCountry(product, org),
+      org.country || feedCountry(product, org),
+      product.gtin,
+      product.mpn,
+      "true",
+      "false"
+    ])
+  ]);
+  const google = tsv([
+    ["id", "title", "description", "link", "image_link", "availability", "price", "brand", "gtin", "mpn", "condition"],
+    ...products.map((product, index) => [
+      id(product, index),
+      product.name.slice(0, 150),
+      product.description || product.name,
+      product.url || product.page,
+      product.image,
+      (product.availability || "in_stock").replace("_", " "),
+      priceCell(product),
+      product.brand || seller,
+      product.gtin,
+      product.mpn,
+      "new"
+    ])
+  ]);
+  return [
+    { path: "feeds/chatgpt-products.tsv", content: chatgpt },
+    { path: "feeds/perplexity-products.tsv", content: google }
+  ];
+}
+
+export const STORE_FEED_DESCRIPTIONS = {
+  "feeds/chatgpt-products.tsv": `Product feed in the ChatGPT merchant format (${SOURCES.chatgpt}), made from the products on your pages. Check the countries column, then upload it when OpenAI approves your store.`,
+  "feeds/perplexity-products.tsv":
+    "The same products in the Google Shopping format that the Perplexity merchant program and Merchant Center accept."
+};
+
+export function buildStoreMarkupAudit(report = {}, { googleListings = null } = {}) {
+  const pages = report.pages || [];
+  const { products, org } = siteStore(pages);
+  const offered = products.filter((product) => product.hasOffer);
+  if (!offered.length) return { status: "skipped" };
+  const share = (count) => count / offered.length;
+  const productPages = pages.filter((page) => /\/products?\//i.test(page.finalUrl || page.url || ""));
+  const productPagesWithSchema = productPages.filter((page) => page.storeFacts?.products?.length).length;
+  const access = report.crawlerAccess?.ai || [];
+  const shoppingBots = access.filter((bot) =>
+    /OAI-SearchBot|ChatGPT-User|PerplexityBot|Google-Extended|Googlebot/i.test(bot.agent || "")
+  );
+  const groups = pages.flatMap((page) => page.storeFacts?.groups || []);
+  const needsGroups = offered.some((product) => product.offerCount > 1 && !product.inGroup);
+  const mismatches = googleListings?.merchant?.checked
+    ? merchantPageMismatches(products, googleListings.merchant.products || []).length
+    : null;
+  const parts = [
+    {
+      id: "schema",
+      label: "Product markup on product pages",
+      max: 20,
+      value: productPages.length ? productPagesWithSchema / productPages.length : 1
+    },
+    {
+      id: "offer",
+      label: "Price, currency and stock",
+      max: 20,
+      value: share(offered.filter((product) => product.price && product.currency && product.availability).length)
+    },
+    {
+      id: "identifiers",
+      label: "GTIN or brand and MPN",
+      max: 15,
+      value: share(offered.filter((product) => product.gtin || (product.brand && product.mpn)).length)
+    },
+    {
+      id: "content",
+      label: "Image and description",
+      max: 10,
+      value: share(offered.filter((product) => product.image && product.description.length >= 50).length)
+    },
+    {
+      id: "policies",
+      label: "Shipping and returns",
+      max: 10,
+      value:
+        ((org.shipping || offered.some((product) => product.shipping) ? 1 : 0) +
+          (org.returns || offered.some((product) => product.returns) ? 1 : 0)) /
+        2
+    },
+    {
+      id: "ratings",
+      label: "Product ratings",
+      max: 5,
+      value: share(offered.filter((product) => product.rated).length)
+    },
+    {
+      id: "variants",
+      label: "Variants as ProductGroup",
+      max: 5,
+      value: needsGroups
+        ? 0
+        : groups.length
+          ? groups.filter((group) => group.variants && group.variesBy.length).length / groups.length
+          : 1
+    },
+    {
+      id: "crawlers",
+      label: "AI shopping crawlers allowed",
+      max: 10,
+      value: shoppingBots.length ? shoppingBots.filter((bot) => bot.allowed).length / shoppingBots.length : 1
+    },
+    { id: "feed", label: "Merchant feed matches pages", max: 5, value: mismatches == null ? 0.5 : mismatches ? 0 : 1 }
+  ].map((part) => ({ ...part, points: Math.round(Math.min(1, Math.max(0, part.value)) * part.max) }));
+  const score = parts.reduce((total, part) => total + part.points, 0);
+  return {
+    status: "ready",
+    score,
+    grade: score >= 85 ? "Ready" : score >= 60 ? "Partly ready" : "Not ready",
+    products: offered.length,
+    feedProducts: feedProducts(report).products.length,
+    merchantChecked: mismatches != null,
+    parts: parts.map(({ id, label, max, points }) => ({ id, label, max, points }))
+  };
+}

@@ -1,6 +1,12 @@
-import { emailButton } from "../../shared/email-layout.js";
+import {
+  emailButton,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailList,
+  emailText
+} from "../../shared/email-layout.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
-import { escapeHtml } from "../../shared/html.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
@@ -13,24 +19,15 @@ const REMIND_WITHIN_HOURS = 48;
 const WELCOME_WITHIN_DAYS = 3;
 const LAUNCH_BATCH = 40;
 const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPACE]: "Agency Workspace" };
-const INK = "#0b0f0d";
-const MUTED = "#6b6f6c";
 
 function render({ eyebrow, headline, paragraphs, bullets = [], cta, why, unsubscribeUrl = "" }) {
   const html = [
-    `<p style="color:#0f7a56;font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${escapeHtml(eyebrow)}</p>`,
-    `<p style="font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(headline)}</p>`,
-    ...paragraphs.map(
-      (text) => `<p style="color:${INK};font-size:15px;line-height:22px;margin:0 0 12px">${escapeHtml(text)}</p>`
-    ),
-    ...bullets.map(
-      ([title, detail]) =>
-        `<p style="margin:0 0 8px;font-size:14px;line-height:20px"><strong>${escapeHtml(title)}</strong> ${escapeHtml(detail)}</p>`
-    ),
+    emailEyebrow(eyebrow),
+    emailHeading(headline),
+    ...paragraphs.map((text) => emailText(text)),
+    bullets.length ? emailList(bullets, { mark: "✓" }) : "",
     emailButton(cta.href, cta.label),
-    `<p style="color:${MUTED};font-size:13px;line-height:19px;margin:16px 0 0">${escapeHtml(why)}${
-      unsubscribeUrl ? ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED}">Stop these emails</a>.` : ""
-    }</p>`
+    emailFootnote(why, { unsubscribeUrl })
   ].join("");
   const text = [
     headline,
