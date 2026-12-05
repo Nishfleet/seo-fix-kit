@@ -426,3 +426,73 @@ function defaultIdFactory(prefix = "id") {
   if (typeof crypto !== "undefined" && crypto.randomUUID) return `${prefix}_${crypto.randomUUID()}`;
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
+
+const NON_PAGE_EXTENSION =
+  /\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|tiff?|pdf|zip|gz|rar|7z|mp[34]|m4[av]|mov|avi|webm|wav|ogg|css|js|mjs|json|xml|txt|csv|xlsx?|docx?|pptx?|woff2?|ttf|eot|dmg|exe)$/i;
+
+export function discoveredLargeCrawlRows({
+  jobId,
+  targetUrl,
+  pages = [],
+  known = new Set(),
+  remaining = 0,
+  batchIndex,
+  batchSize = LARGE_RENDERED_CRAWL_BATCH_SIZE,
+  priorityStart = 0,
+  now = new Date().toISOString(),
+  idFactory = defaultIdFactory
+}) {
+  const targetHost = bareHost(targetUrl);
+  const limit = Math.min(Math.max(Math.trunc(remaining) || 0, 0), batchSize);
+  if (!targetHost || !limit) return { rows: [], batch: null };
+  const seen = new Set(known);
+  const rows = [];
+  const batchId = idFactory("lcb");
+  for (const page of pages) {
+    const depth = Number(page.depth || 0) + 1;
+    for (const link of page.links || []) {
+      if (rows.length >= limit) break;
+      const url = normalizeHttpUrl(link?.href || link);
+      if (!url || bareHost(url) !== targetHost) continue;
+      const normalizedUrl = withoutHash(url);
+      if (seen.has(normalizedUrl) || NON_PAGE_EXTENSION.test(new URL(normalizedUrl).pathname)) continue;
+      seen.add(normalizedUrl);
+      rows.push({
+        id: idFactory("lcf"),
+        crawlJobId: jobId,
+        batchId,
+        batchIndex,
+        url: normalizedUrl,
+        normalizedUrl,
+        status: "queued",
+        retryCount: 0,
+        lastError: "",
+        discoveredFrom: "link",
+        depth,
+        priority: priorityStart + rows.length + 1,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+  }
+  if (!rows.length) return { rows: [], batch: null };
+  const batch = {
+    id: batchId,
+    crawlJobId: jobId,
+    batchIndex,
+    startIndex: priorityStart + 1,
+    endIndex: priorityStart + rows.length,
+    plannedUrlCount: rows.length,
+    renderedUrlCount: 0,
+    failedUrlCount: 0,
+    status: "queued",
+    retryCount: 0,
+    error: "",
+    leasedAt: "",
+    startedAt: "",
+    completedAt: "",
+    createdAt: now,
+    updatedAt: now
+  };
+  return { rows, batch };
+}

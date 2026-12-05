@@ -1,4 +1,5 @@
 import { isAffiliateLink } from "./technical-rules.js";
+import { imageDimensions } from "./image-size.js";
 import { cleanText } from "./text.js";
 
 const LIST = 4;
@@ -13,6 +14,7 @@ const KEY_MOMENTS_SECONDS = 300;
 const WATCH_PAGE_WORDS = 800;
 const VACATION_IMAGES = 8;
 const IMAGE_PROBES = 6;
+const PRODUCT_IMAGE_PROBES = 8;
 export const IMAGE_PROBE_BYTES = 131_072;
 export const INDEXING_DAILY_LIMIT = 200;
 
@@ -557,6 +559,7 @@ export function parseNewsSitemapBlock(block = "") {
 
 export function readImageMetadata(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const size = imageDimensions(view);
   let raw = "";
   for (let index = 0; index < view.length; index += 8192)
     raw += String.fromCharCode.apply(null, view.subarray(index, Math.min(index + 8192, view.length)));
@@ -573,6 +576,8 @@ export function readImageMetadata(bytes) {
     rights,
     ai,
     c2pa,
+    width: size?.width || 0,
+    height: size?.height || 0,
     any: rights || Boolean(ai) || c2pa || /<x:xmpmeta|http:\/\/ns\.adobe\.com\/xap\/1\.0\//.test(raw)
   };
 }
@@ -589,6 +594,20 @@ export function imageProbeTargets(pages = []) {
   for (const page of pages)
     if (page.verticalFacts?.articles?.length)
       add(page.rendered?.openGraph?.image || page.static?.openGraph?.image || "", "article", page);
+  const limit = targets.length + PRODUCT_IMAGE_PROBES;
+  for (const page of pages)
+    for (const product of page.storeFacts?.products || []) {
+      if (targets.length >= limit || !product.hasOffer || !product.image) continue;
+      let url;
+      try {
+        url = new URL(product.image, page.finalUrl || page.url).href;
+      } catch {
+        continue;
+      }
+      if (seen.has(url) || !/^https?:\/\//i.test(url)) continue;
+      seen.add(url);
+      targets.push({ url, kind: "product", page: page.finalUrl || page.url });
+    }
   return targets;
 }
 
@@ -1426,7 +1445,7 @@ function imageChecks({ rows, imageProbes }) {
         { source: SOURCES.imageRights, effort: "30-60 min" }
       )
     );
-  const probes = (imageProbes || []).filter((probe) => probe && probe.ok);
+  const probes = (imageProbes || []).filter((probe) => probe && probe.ok && probe.kind !== "product");
   const stripped = probes.filter((probe) => probe.kind === "licensed" && !probe.meta.rights);
   if (stripped.length)
     findings.push(
@@ -1620,7 +1639,7 @@ export function buildVerticalAudit(
   const pages = report.pages || [];
   const kinds = siteVerticals(pages, { newsEntries });
   if (kinds.publisher) kinds.news = true;
-  const sampled = (imageProbes || []).filter((probe) => probe?.ok);
+  const sampled = (imageProbes || []).filter((probe) => probe?.ok && probe.kind !== "product");
   if (sampled.some((probe) => probe.meta.rights || probe.meta.ai || probe.meta.c2pa)) kinds.images = true;
   const findings = (report.findings || []).filter((item) => item.category === "verticals");
   const verticals = Object.keys(VERTICAL_LABELS)

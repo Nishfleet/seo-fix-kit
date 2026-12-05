@@ -521,7 +521,7 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
-      ...storeMarkupFindings({ pages, googleListings: options.googleListings, now: clock.now() }),
+      ...storeMarkupFindings({ pages, googleListings: options.googleListings, imageProbes, now: clock.now() }),
       ...verticalFindings({
         pages,
         inventoryUrls,

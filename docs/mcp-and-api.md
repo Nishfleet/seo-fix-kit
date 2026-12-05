@@ -112,6 +112,9 @@ curl -X POST https://seofixkit.com/v1/search-console/query \
 Search Console endpoints: `GET /v1/search-console/properties`, `GET /v1/search-console/opportunities?site=`,
 `GET /v1/search-console/intent?kind=comparison|question&site=`, `POST /v1/search-console/query`,
 `POST /v1/search-console/inspect` (`{"urls": [...]}`) and `GET /v1/search-console/sitemaps?site=`.
+The query endpoint takes `searchType` `web`, `image`, `video`, `news`, `discover`, `googleNews` or
+`webMultimodal` (Google Lens, Circle to Search and image uploads, which carry no query text), and the
+`brandedClassification` dimension to split branded from non-branded searches.
 
 Chart notes: `GET /v1/sites/{host}/notes?from=2026-01-01&to=2026-12-31`,
 `POST /v1/sites/{host}/notes` (`{"day":"2026-11-30","text":"Launched the new homepage"}`) and
