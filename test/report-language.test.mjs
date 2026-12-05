@@ -134,3 +134,65 @@ test("a reply with the wrong number of strings is not shown and can be retried",
   const fixed = translator((strings) => strings.map((text) => `ES ${text}`));
   assert.equal((await runReportTranslation(paid.request("POST"), paid.env, { fetcher: fixed.fetcher })).status, 200);
 });
+
+test("the app's UI string list is current, so every label can be translated", async () => {
+  const { collectUiStrings } = await import("../server/extract-ui-strings.js");
+  const { readFile } = await import("node:fs/promises");
+  const committed = JSON.parse(await readFile(new URL("../shared/ui-strings.json", import.meta.url), "utf8"));
+  assert.deepEqual(committed, collectUiStrings(), "run npm run ui:strings and commit shared/ui-strings.json");
+  assert.ok(committed.includes("Buy Fix Pack"));
+  assert.ok(!committed.some((text) => /^(is-|beta-)|^\/api\//.test(text)), "no class names or API paths");
+});
+
+test("UI text keeps its surrounding spaces when translated, and unknown text stays as it is", async () => {
+  const { pickUiLanguage, translateText, uiStringOf } = await import("../shared/ui-language.js");
+  const dictionary = { "Top 10 for": "Top 10 para", "Buy Fix Pack": "Comprar Fix Pack" };
+  assert.equal(translateText(" Top 10 for ", dictionary), " Top 10 para ");
+  assert.equal(translateText("Buy  Fix\nPack", dictionary), "Comprar Fix Pack");
+  assert.equal(translateText("https://example.com/", dictionary), "https://example.com/");
+  assert.equal(translateText("Buy Fix Pack", null), "Buy Fix Pack");
+  assert.equal(pickUiLanguage("", ["de-AT", "en"]), "de");
+  assert.equal(pickUiLanguage("ja", ["de"]), "ja");
+  assert.equal(pickUiLanguage("xx", ["zz"]), "en");
+  for (const noise of ["keyword-rank-panel", "M9 6.5h11M9 12h11", "/api/reports", "x", "42", "AiOverviewsPanel"]) {
+    assert.equal(uiStringOf(noise), "", noise);
+  }
+});
+
+test("the scheduled UI translator fills only missing strings, per language, and drops stale ones", async () => {
+  const { translateMissingUiStrings } = await import("../worker/routes/ui-translation.js");
+  const objects = new Map([["ui-translations/es.json", JSON.stringify({ Old: "Viejo", Save: "Guardar" })]]);
+  const env = {
+    AI_VISIBILITY_ANTHROPIC_API_KEY: "key",
+    REPORTS: {
+      get: async (key) => (objects.has(key) ? { text: async () => objects.get(key) } : null),
+      put: async (key, value) => objects.set(key, value)
+    },
+    ASSETS: {
+      fetch: async (request) =>
+        new URL(request.url).pathname === "/i18n/fr.json"
+          ? Response.json({ Save: "Enregistrer" })
+          : new Response("<html>")
+    }
+  };
+  const asked = [];
+  const fetcher = async (_url, init) => {
+    const prompt = JSON.parse(String(init.body)).messages[0].content;
+    const strings = JSON.parse(prompt.slice(prompt.lastIndexOf("\n[") + 1));
+    asked.push([prompt.match(/into (\w+)/)[1], strings]);
+    return Response.json({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ translations: strings.map((s) => `~${s}`) }) }]
+    });
+  };
+  const { translated } = await translateMissingUiStrings(env, { fetcher, strings: ["Save", "Cancel"] });
+  assert.equal(translated, 14, "es and fr need only Cancel, the six others need both");
+  assert.deepEqual(JSON.parse(objects.get("ui-translations/es.json")), { Save: "Guardar", Cancel: "~Cancel" });
+  assert.deepEqual(JSON.parse(objects.get("ui-translations/fr.json")), { Cancel: "~Cancel" });
+  assert.ok(asked.every(([, strings]) => strings.length <= 2));
+  const again = await translateMissingUiStrings(env, { fetcher, strings: ["Save", "Cancel"] });
+  assert.equal(again.translated, 0, "nothing left to translate, so no calls");
+  const response = await app.fetch(new Request("https://seofixkit.com/api/ui-translations/es"), env, ctx);
+  assert.equal((await response.json()).dictionary.Cancel, "~Cancel");
+  assert.equal((await app.fetch(new Request("https://seofixkit.com/api/ui-translations/xx"), env, ctx)).status, 400);
+});

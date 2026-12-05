@@ -4,6 +4,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App.jsx";
 import { captureFirstTouch } from "./lib/browser.js";
+import { startUiTranslation } from "./lib/ui-language.js";
 import { queryClient } from "./lib/queries.js";
 import "./styles.css";
 
@@ -22,3 +23,4 @@ captureFirstTouch();
 const root = document.getElementById("root");
 if (root.hasChildNodes()) hydrateRoot(root, app);
 else createRoot(root).render(app);
+startUiTranslation();

@@ -1,0 +1,109 @@
+import { isUiLanguage, pickUiLanguage, translateText } from "../../shared/ui-language.js";
+
+const STORAGE_KEY = "seofixkit-language";
+const ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
+const SKIP = "script, style, code, pre, textarea, [translate='no'], [contenteditable='true']";
+
+const sources = new WeakMap();
+let dictionary = null;
+let observer = null;
+
+function storedLanguage() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function currentUiLanguage() {
+  if (typeof window === "undefined") return "en";
+  const fromUrl = new URLSearchParams(window.location.search).get("lang") || "";
+  return pickUiLanguage(isUiLanguage(fromUrl) ? fromUrl : storedLanguage(), [...(window.navigator?.languages || [])]);
+}
+
+export function setUiLanguage(code) {
+  if (!isUiLanguage(code)) return;
+  let stored = true;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, code);
+  } catch {
+    stored = false;
+  }
+  const url = new URL(window.location.href);
+  if (!stored || url.searchParams.has("lang")) {
+    url.searchParams.set("lang", code);
+    window.location.replace(url.toString());
+  } else window.location.reload();
+}
+
+function skipped(element) {
+  return !element || Boolean(element.closest?.(SKIP));
+}
+
+function translateTextNode(node) {
+  if (skipped(node.parentElement)) return;
+  const seen = sources.get(node);
+  const value = node.nodeValue;
+  if (seen && value === seen.applied) return;
+  const next = translateText(value, dictionary);
+  sources.set(node, { source: value, applied: next });
+  if (next !== value) node.nodeValue = next;
+}
+
+function translateAttributes(element) {
+  if (skipped(element)) return;
+  for (const name of ATTRIBUTES) {
+    const value = element.getAttribute(name);
+    if (!value) continue;
+    const next = translateText(value, dictionary);
+    if (next !== value) element.setAttribute(name, next);
+  }
+}
+
+function translateTree(root) {
+  if (root.nodeType === Node.TEXT_NODE) return translateTextNode(root);
+  if (root.nodeType !== Node.ELEMENT_NODE) return;
+  translateAttributes(root);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+    else translateAttributes(node);
+  }
+}
+
+async function loadDictionary(language) {
+  /** @type {any[]} */
+  const [base, overlay] = await Promise.all(
+    [`/i18n/${language}.json`, `/api/ui-translations/${language}`].map((url) =>
+      fetch(url, { credentials: "omit" })
+        .then((response) => (response.ok ? response.json() : {}))
+        .catch(() => ({}))
+    )
+  );
+  return { ...(base && typeof base === "object" ? base : {}), ...(overlay?.dictionary || {}) };
+}
+
+export async function startUiTranslation() {
+  const language = currentUiLanguage();
+  document.documentElement.lang = language;
+  if (language === "en" || observer) return;
+  dictionary = await loadDictionary(language);
+  if (!Object.keys(dictionary).length) return;
+  translateTree(document.body);
+  document.title = translateText(document.title, dictionary);
+  observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "characterData") translateTextNode(record.target);
+      else if (record.type === "attributes") translateAttributes(record.target);
+      else record.addedNodes.forEach(translateTree);
+    }
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ATTRIBUTES
+  });
+}
