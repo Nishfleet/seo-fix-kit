@@ -15,6 +15,9 @@ import {
   dailyTurbulence,
   discoveredCompetitors,
   keywordGroups,
+  positionChecks,
+  positionVerdict,
+  searchConsolePositions,
   rankDrops,
   shareOfVoice,
   topicClusters,
@@ -228,6 +231,56 @@ test("the ranking page is checked for People also ask answers and for a better p
   assert.equal(insights.wrongPages[0].betterUrl, "https://site.com/crm-pricing");
 });
 
+test("our rank check and Search Console only disagree past a 3-place gap, and say which way", () => {
+  fc.assert(
+    fc.property(fc.nat(10), fc.float({ min: 1, max: 60, noNaN: true }), (tracked, console) => {
+      const verdict = positionVerdict(tracked, console);
+      const seen = tracked || 11;
+      if (seen > 10 && console > 10) assert.equal(verdict, "agree");
+      else if (seen - console >= 3) assert.equal(verdict, "lower");
+      else if (console - seen >= 3) assert.equal(verdict, "higher");
+      else assert.equal(verdict, "agree");
+    })
+  );
+  const positions = searchConsolePositions([
+    { query: "Best CRM", pageUrl: "https://site.com/crm", position: 2, impressions: 300, source: "search-console-api" },
+    { query: "best crm", pageUrl: "https://site.com/", position: 10, impressions: 100, source: "search-console-api" },
+    { query: "imported", position: 1, impressions: 5, source: "csv" }
+  ]);
+  assert.deepEqual(positions.get("best crm"), {
+    position: 4,
+    impressions: 400,
+    clicks: 0,
+    url: "https://site.com/crm"
+  });
+  assert.equal(positions.has("imported"), false, "only Search Console rows count");
+  const check = positionChecks([
+    { keyword: "best crm", position: 9, url: "https://site.com/crm", gsc: positions.get("best crm") },
+    {
+      keyword: "crm api",
+      position: 3,
+      url: "https://site.com/api",
+      gsc: { position: 3.4, impressions: 50, url: "https://site.com/docs" }
+    },
+    {
+      keyword: "crm tools",
+      position: 2,
+      url: "https://site.com/tools",
+      gsc: { position: 2.2, impressions: 80, url: "https://site.com/tools/" }
+    },
+    { keyword: "no data", position: 1, url: "", gsc: null }
+  ]);
+  assert.equal(check.checked, 3);
+  assert.equal(check.agree, 1);
+  assert.deepEqual(
+    check.rows.map((row) => [row.keyword, row.verdict, row.searchConsoleUrl]),
+    [
+      ["best crm", "lower", ""],
+      ["crm api", "agree", "https://site.com/docs"]
+    ]
+  );
+});
+
 function memoryBucket() {
   const objects = new Map();
   return {
@@ -260,7 +313,15 @@ test("rank checks keep result features, alert on drops and serve every insight f
   const job = { owner_email: OWNER, access_mode: "founder-override", target_url: "https://site.com/" };
   const input = {
     keywordRows: [{ keyword: "best crm" }, { keyword: "crm tools" }],
-    searchConsoleRows: [],
+    searchConsoleRows: [
+      {
+        query: "crm tools",
+        pageUrl: "https://site.com/crm",
+        position: 9,
+        impressions: 40,
+        source: "search-console-api"
+      }
+    ],
     competitorUrls: ["https://rival.com"],
     fetcher
   };
@@ -354,6 +415,10 @@ test("rank checks keep result features, alert on drops and serve every insight f
     );
     assert.ok(serp.competitors.some((row) => row.domain === "reviews.net" && !row.named));
     assert.equal(serp.shareOfVoice.rows[0].own, true);
+    assert.deepEqual(
+      serp.positionCheck.rows.map((row) => [row.keyword, row.tracked, row.searchConsole, row.verdict]),
+      [["crm tools", 2, 9, "higher"]]
+    );
 
     const tagged = await call("PUT", { keyword: "best crm", tags: ["money", " money ", "core"], dropBy: 5 });
     assert.equal(tagged.status, 200);
