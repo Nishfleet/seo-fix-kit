@@ -53,7 +53,17 @@ test("only real text and labels are collected, and translation keeps code, scrip
     dictionary,
     readyLangs: ["de", "fr"]
   });
-  assert.match(html, /<html lang="de">/);
+  assert.match(html, /<html dir="ltr" lang="de">/);
+  assert.match(
+    localizeHtml(HTML, {
+      lang: "ar",
+      path: "/pricing",
+      origin: "https://seofixkit.com",
+      dictionary: {},
+      readyLangs: ["ar"]
+    }),
+    /<html dir="rtl" lang="ar">/
+  );
   assert.match(html, /<h1>Pläne &amp; Preise<\/h1>/);
   assert.match(html, /<title>Preise - SEO Fix Kit<\/title>/);
   assert.match(html, /content="Pläne für jede Website\."/);
@@ -70,6 +80,7 @@ test("only real text and labels are collected, and translation keeps code, scrip
 test("localized URLs parse only for supported languages and pages", () => {
   assert.deepEqual(parseLocalizedPath("/de/"), { lang: "de", path: "/" });
   assert.deepEqual(parseLocalizedPath("/ja/pricing"), { lang: "ja", path: "/pricing" });
+  assert.deepEqual(parseLocalizedPath("/zh/tools"), { lang: "zh", path: "/tools" });
   assert.equal(parseLocalizedPath("/xx/pricing"), null);
   assert.equal(parseLocalizedPath("/de/terms"), null);
 });

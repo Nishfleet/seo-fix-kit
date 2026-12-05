@@ -4790,7 +4790,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-05T16:21:58Z",
+  "/": "2026-12-05T16:36:45Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
@@ -4816,7 +4816,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-05T16:17:01Z",
+  "/docs/read-report": "2026-12-05T16:36:45Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
   "/docs/fix-files": "2026-12-05T16:17:01Z",
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",

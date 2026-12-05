@@ -1,3 +1,4 @@
+import { languageDirection } from "./report-language.js";
 import { UI_LANGUAGE_NAMES_EN, collapse, translateText, uiStringOf } from "./ui-language.js";
 
 export const LOCALIZED_PATHS = ["/", "/pricing", "/check", "/docs", "/tools"];
@@ -152,6 +153,8 @@ export function localizeHtml(html, { lang, path, origin, dictionary, readyLangs 
   });
   out = out
     .replace(/<html\b([^>]*?)\slang="[^"]*"/i, `<html$1 lang="${lang}"`)
+    .replace(/<html\b([^>]*?)\sdir="[^"]*"/i, "<html$1")
+    .replace(/<html\b/i, `<html dir="${languageDirection(lang)}"`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${url}" />`)
     .replace(/(<meta property="og:url" content=")[^"]*(")/i, `$1${url}$2`)
     .replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>\s*/gi, "");
