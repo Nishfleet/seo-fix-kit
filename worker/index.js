@@ -50,6 +50,7 @@ import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
 import * as mcpOAuth from "./routes/mcp-oauth.js";
+import { grantReviewerAccess, revokeReviewerAccess } from "./routes/reviewer-access.js";
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
@@ -104,6 +105,7 @@ import {
   securityHtml,
   securityQuestionnaireCsv
 } from "./routes/company-pages.js";
+import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
 import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
@@ -554,6 +556,7 @@ for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth
   app.get(path, route(mcpOAuth.protectedResourceMetadata));
 }
 app.get("/.well-known/oauth-authorization-server", route(mcpOAuth.authorizationServerMetadata));
+app.get("/.well-known/openai-apps-challenge", route(mcpOAuth.openAiAppsChallenge));
 for (const path of [
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-authorization-server",
@@ -625,6 +628,8 @@ app.get("/admin/funnel", route(admin.getFunnelSummary));
 app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
+app.post("/admin/reviewer-access", route(grantReviewerAccess));
+app.delete("/admin/reviewer-access", route(revokeReviewerAccess));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
 app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
 app.get("/admin/data-requests", route(admin.exportSubjectAdmin));
@@ -844,6 +849,7 @@ for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect(
 app.get("/accessibility", htmlPage(accessibilityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
+app.get("/ai-prompts", htmlPage(aiPromptsHtml));
 app.get("/status", async (c) => {
   const [current, history, upstream] = await Promise.all([
     status.serviceStatus(c.env),
