@@ -40,6 +40,7 @@ async function cleanupExpiredRows(env) {
     env.WAITLIST_DB.prepare(
       `DELETE FROM beta_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)`
     ).bind(now, isoSecondsFromNow(-24 * 60 * 60)),
+    env.WAITLIST_DB.prepare(`DELETE FROM passkey_challenges WHERE expires_at < ?`).bind(now),
     env.WAITLIST_DB.prepare(
       `DELETE FROM admin_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)`
     ).bind(now, isoSecondsFromNow(-24 * 60 * 60)),

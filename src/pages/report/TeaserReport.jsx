@@ -158,6 +158,21 @@ export function TeaserReport({ report }) {
             your spot.
           </p>
         )}
+        {report.localDepth?.share !== null && report.localDepth?.share !== undefined && (
+          <p className="teaser-gain">
+            Your share of the Google Maps top 3 around you is <strong>{report.localDepth.share}%</strong>
+            {report.localDepth.askMapsScore !== null && (
+              <>
+                {" "}
+                and your profile is <strong>{report.localDepth.askMapsScore}%</strong> ready for Ask Maps
+              </>
+            )}
+            . Unlock to see who takes the rest, point by point.
+          </p>
+        )}
+        {report.localDepth?.changes > 0 && (
+          <p className="teaser-gain">Your Google profile changed since the last check. Unlock to see what changed.</p>
+        )}
         {report.localSeoPack?.missing > 0 && (
           <p className="teaser-gain">
             Your business is missing from <strong>{report.localSeoPack.missing}</strong> directories that local leaders

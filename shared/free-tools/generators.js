@@ -651,12 +651,7 @@ function pathAndQuery(value) {
   }
 }
 
-export function robotsTest(values) {
-  const groups = parseRobots(values.robots);
-  const agent = clean(values.userAgent) || "Googlebot";
-  let path = clean(values.path) || "/";
-  if (isAbsoluteUrl(path)) path = pathAndQuery(path);
-  if (!path.startsWith("/")) path = `/${path}`;
+export function robotsDecision(groups, agent, path) {
   const token = agent.toLowerCase();
   // upstream: https://www.rfc-editor.org/rfc/rfc9309 — the longest matching user-agent group wins; "*" is the fallback.
   let best = 0;
@@ -683,7 +678,16 @@ export function robotsTest(values) {
     if (!winner || length > winner.path.length || (length === winner.path.length && rule.type === "allow"))
       winner = rule;
   }
-  const allowed = !winner || winner.type === "allow";
+  return { allowed: !winner || winner.type === "allow", winner, matchedAgent, rules };
+}
+
+export function robotsTest(values) {
+  const groups = parseRobots(values.robots);
+  const agent = clean(values.userAgent) || "Googlebot";
+  let path = clean(values.path) || "/";
+  if (isAbsoluteUrl(path)) path = pathAndQuery(path);
+  if (!path.startsWith("/")) path = `/${path}`;
+  const { allowed, winner, matchedAgent } = robotsDecision(groups, agent, path);
   const notes = [];
   if (!groups.length)
     notes.push(info("No rules found, so everything is allowed. Paste the contents of your robots.txt."));

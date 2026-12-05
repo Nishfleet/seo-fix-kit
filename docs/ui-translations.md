@@ -1,14 +1,16 @@
-# App in eight languages
+# App in fifteen languages
 
 The whole app (landing page, sign-in, dashboard, reports, billing) shows in
-English, Español, Deutsch, Français, Português, Italiano, Nederlands, 日本語
-or हिन्दी, the same languages as translated reports.
+English, Español, Deutsch, Français, Português, Italiano, Nederlands, 日本語,
+हिन्दी, Polski, Svenska, Türkçe, Bahasa Indonesia, 한국어, 简体中文 or العربية,
+the same languages as translated reports. Arabic turns the page right to left
+(`dir="rtl"` on `<html>`, and on the report when only the report is in Arabic).
 
 ## How it works
 
 - **Which language**: `?lang=xx`, else the visitor's last pick (the
   language menu in the footer and the app sidebar, saved in localStorage),
-  else the browser's language if it is one of the eight, else English.
+  else the browser's language if it is one of these, else English.
 - **What gets translated**: `shared/ui-strings.json`, every visible string in
   `src/` plus plan and nav text, extracted by `npm run ui:strings`
   (`server/extract-ui-strings.js`). A test fails if the list is out of date,
@@ -18,7 +20,7 @@ or हिन्दी, the same languages as translated reports.
   Anthropic key as report translations (`AI_VISIBILITY_ANTHROPIC_API_KEY`),
   at most 360 strings per language per run, and stores them in R2
   (`ui-translations/<lang>.json`, served at `/api/ui-translations/<lang>`).
-  The first full set (about 1,550 strings, 8 languages) takes about an hour
+  The first full set (about 1,550 strings per language, 14 languages) takes about an hour
   and costs a few dollars once; after that only new strings are sent, and
   nothing is called when nothing is missing. A native speaker can override
   any line by committing `public/i18n/<lang>.json` (`{"English": "Translation"}`),

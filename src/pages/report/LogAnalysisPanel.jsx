@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
+import { BotPurposeFunnel } from "./BotPurposeFunnel.jsx";
 import { formatCount } from "../../lib/format.js";
 import { analyzeLogFile } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -30,16 +31,17 @@ export function LogAnalysisPanel({ reportId }) {
         <p className="beta-eyebrow">Server logs</p>
         <h2 id="log-analysis-heading">See what Googlebot and AI crawlers actually request</h2>
         <p>
-          Upload an access log (Apache or Nginx combined format, Cloudflare JSON, or a .gz of either, up to 25 MB).
-          Crawlers are checked against Google, Bing, OpenAI and Perplexity&apos;s published IP ranges, so fake bots
-          don&apos;t count. The log itself is not stored; only the counts are kept, to rank your link opportunities.
+          Upload an access log (Apache or Nginx combined format, Cloudflare, Vercel or Fastly JSON, CloudFront or IIS
+          logs, or a .gz of any of them, up to 25 MB). Crawlers are checked against Google, Bing, OpenAI and
+          Perplexity&apos;s published IP ranges, so fake bots don&apos;t count. The log itself is not stored; only the
+          counts are kept, to rank your link opportunities.
         </p>
       </div>
       <input
         id="log-file"
         className="visually-hidden log-file-input"
         type="file"
-        accept=".log,.txt,.json,.jsonl,.gz,text/plain"
+        accept=".log,.txt,.json,.jsonl,.tsv,.gz,text/plain"
         onChange={onFile}
         disabled={state.status === "loading"}
       />
@@ -74,6 +76,7 @@ export function LogAnalysisPanel({ reportId }) {
               ))}
             </ul>
           )}
+          <BotPurposeFunnel purposes={analysis.purposes} />
           <div className="scroll-x">
             <table className="log-bots">
               <caption>Crawlers in this log</caption>

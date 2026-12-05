@@ -153,8 +153,11 @@ the Sites page.
 tools. See [serp-insights.md](serp-insights.md).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
-`status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of
-endpoints is returned by `GET /api/developer`.
+`status` is `complete`, or subscribe to the `audit.completed` webhook. Every endpoint is in the
+OpenAPI 3.1 spec at `/openapi.json` (source: `shared/openapi.js`) and on `/docs/api`. The
+JavaScript and Python SDKs in `integrations/sdk-js` and `integrations/sdk-python` are generated
+from it with `npm run sdk`; a test fails if they fall behind the spec. Publishing them to npm
+(`@seofixkit/sdk`) and PyPI (`seofixkit`) needs the owner's accounts.
 
 ## Directory listings
 

@@ -23,6 +23,7 @@
     "check": "npm test && npm run build && npm run test:budget",
     "cf:dry-run": "cf deploy --dry-run",
     "submit:indexnow": "node server/submit-index-now.js",
+    "sdk": "node server/generate-sdk.js && prettier --write integrations/sdk-js",
     "sitemap:refresh": "node --import ./test/cloudflare-workers-hooks.mjs server/refresh-sitemap-lastmods.js",
     "tour:capture": "node e2e/capture-tour.mjs",
     "ui:strings": "node server/extract-ui-strings.js",
@@ -42,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@cloudflare/vite-plugin": "2.0.0-beta.v.7",
     "@cloudflare/workers-types": "^5.20261104.1",
     "@eslint/js": "^9.39.5",

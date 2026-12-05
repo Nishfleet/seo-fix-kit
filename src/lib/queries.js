@@ -13,6 +13,7 @@ export const queryClient = new QueryClient({
 export const queryKeys = {
   session: ["session"],
   account: ["account-summary"],
+  accountSecurity: ["account-security"],
   reports: ["reports"],
   developer: ["developer"],
   emailPreferences: ["email-preferences"],

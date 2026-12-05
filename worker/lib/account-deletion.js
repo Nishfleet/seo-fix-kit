@@ -278,6 +278,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM access_events WHERE owner_email = ?`, e),
     run(`DELETE FROM access_tokens WHERE owner_email = ?`, e),
     run(`DELETE FROM beta_sessions WHERE owner_email = ?`, e),
+    run(`DELETE FROM passkeys WHERE owner_email = ?`, e),
+    run(`DELETE FROM passkey_challenges WHERE owner_email = ?`, e),
     run(`DELETE FROM beta_invites WHERE owner_email = ?`, e),
     run(`DELETE FROM waitlist_leads WHERE email = ?`, e),
     run(

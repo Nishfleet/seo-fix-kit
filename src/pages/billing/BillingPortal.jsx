@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -15,6 +15,8 @@ import { formatDate } from "../../lib/format.js";
 import { statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
+
+const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 
 const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
 
@@ -146,7 +148,7 @@ function YearlyToggle({ checked, onChange }) {
   );
 }
 
-export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) {
+export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
   const billingQuery = useQuery({ queryKey: queryKeys.billing, queryFn: fetchBillingSummary });
   const billing = billingQuery.data || null;
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
@@ -428,6 +430,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
           </section>
         </>
       )}
+      <Suspense fallback={null}>
+        <SecurityCard onSignedOut={onSignedOut} />
+      </Suspense>
       <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
     </div>
   );

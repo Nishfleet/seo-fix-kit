@@ -11,6 +11,7 @@ import {
   sameBusiness,
   topRivals
 } from "../../shared/local-rank-grid.js";
+import { sameAddressBusinesses } from "../../shared/local-depth.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
@@ -140,7 +141,7 @@ export async function localRankGridForAudit(
         );
         return {
           keyword,
-          places: places.slice(0, 3),
+          places: places.slice(0, 10),
           cell: { ...point, rank: rankAt(places, business), top3: places.slice(0, 3).map((p) => p.title) }
         };
       } catch (error) {
@@ -153,6 +154,13 @@ export async function localRankGridForAudit(
       return { keyword, cells, summary: keywordGridSummary(cells), rivals: topRivals(cells, business) };
     });
     if (!rows.some((row) => row.summary.points > 0)) return finish({ status: "skipped" });
+    const neighbours = business.address
+      ? await serperPlaces(env, PLACES_URL, { q: business.address, gl, hl }, fetcher, now, allowance).catch(() => [])
+      : [];
+    const sameAddress = sameAddressBusinesses(
+      [...located, ...neighbours, ...answers.flatMap((answer) => answer.places)],
+      business
+    );
     return finish({
       status: "ready",
       market,
@@ -163,8 +171,9 @@ export async function localRankGridForAudit(
       provider: "Google Maps results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
       keywords: rows,
+      sameAddress,
       rivals: rivalProfiles(
-        answers.map((answer) => answer.places),
+        answers.map((answer) => answer.places.slice(0, 3)),
         business
       )
     });

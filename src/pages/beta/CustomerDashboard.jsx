@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { hostKey, formatDate, formatShortDate, safeHostnameLabel } from "../../lib/format.js";
@@ -91,6 +92,11 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
         </section>
       )}
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {loaded && (
+        <Suspense fallback={null}>
+          <PasskeyNudge />
+        </Suspense>
+      )}
       {loaded && doneCount < steps.length && (
         <section className="app-card onboarding" aria-labelledby="onboarding-title">
           <div className="app-card-head">
@@ -177,6 +183,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
   );
 }
 
+const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
 const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
 
@@ -807,35 +814,6 @@ const RepairAgentFeed = ({ items, nextAction }) => (
     </div>
   </section>
 );
-
-function ConfirmButton({ label, confirmLabel, onConfirm, disabled }) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <button className="text-button" disabled={disabled} onClick={() => setAsking(true)} type="button">
-        {label}
-      </button>
-    );
-  }
-  return (
-    <span className="confirm-inline">
-      <button
-        className="text-button danger-text"
-        disabled={disabled}
-        onClick={() => {
-          setAsking(false);
-          onConfirm();
-        }}
-        type="button"
-      >
-        {confirmLabel}
-      </button>
-      <button className="text-button" onClick={() => setAsking(false)} type="button">
-        Cancel
-      </button>
-    </span>
-  );
-}
 
 const SecretBox = ({ title, value }) => (
   <div className="secret-box" role="status">

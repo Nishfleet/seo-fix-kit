@@ -298,7 +298,10 @@ async function readBody(request) {
 
 const server = http.createServer(async (request, response) => {
   try {
-    const url = new URL(request.url, ORIGIN);
+    const url = new URL(
+      request.url,
+      request.headers.host === `localhost:${PORT}` ? `http://localhost:${PORT}` : ORIGIN
+    );
     if (url.pathname === "/__e2e/emails") {
       const to = url.searchParams.get("to");
       response.writeHead(200, { "content-type": "application/json" });
