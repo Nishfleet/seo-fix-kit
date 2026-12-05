@@ -1,0 +1,185 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiErrorMessage, apiRequest } from "../../api.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { formatCount, hostKey } from "../../lib/format.js";
+
+const QUERY_KEY = ["analytics-sources"];
+const FIELD_LABELS = {
+  plausible: {
+    siteId: "Site domain, as Plausible shows it",
+    apiKey: "Stats API key",
+    baseUrl: "Self-hosted address (leave empty for plausible.io)"
+  },
+  matomo: { baseUrl: "Matomo address, like https://you.matomo.cloud", siteId: "Site ID", token: "Auth token" },
+  fathom: { siteId: "Site ID", apiKey: "API key" }
+};
+const HELP = {
+  plausible: "In Plausible: Account settings, API keys, New API key, Stats API.",
+  matomo: "In Matomo: Administration, Personal, Security, Create new token. A view-only user is enough.",
+  fathom: "In Fathom: Settings, API, Create new key with read access to this site. The site ID is in the embed code."
+};
+const SECRET = /apiKey|token/;
+
+async function call(path, init) {
+  const { ok, payload } = await apiRequest(path, init);
+  if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again."));
+  return payload;
+}
+
+function SourceForm({ host, providers, onSaved, onCancel }) {
+  const [provider, setProvider] = useState("plausible");
+  const [config, setConfig] = useState({});
+  const save = useMutation({
+    mutationFn: () => call("/api/analytics-sources", { method: "PUT", body: { host, provider, config } }),
+    onSuccess: (payload) => onSaved(payload)
+  });
+  const optional = (field) => provider === "plausible" && field === "baseUrl";
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <label htmlFor={`source-${host}`}>Analytics</label>
+      <select
+        id={`source-${host}`}
+        onChange={(event) => {
+          setProvider(event.target.value);
+          setConfig({});
+        }}
+        value={provider}
+      >
+        {Object.entries(providers).map(([id, spec]) => (
+          <option key={id} value={id}>
+            {spec.label}
+          </option>
+        ))}
+      </select>
+      <small>{HELP[provider]}</small>
+      {providers[provider].fields.map((field) => (
+        <label key={field}>
+          {FIELD_LABELS[provider][field]}
+          <input
+            autoComplete="off"
+            onChange={(event) => setConfig({ ...config, [field]: event.target.value })}
+            required={!optional(field)}
+            spellCheck={false}
+            type={SECRET.test(field) ? "password" : "text"}
+            value={config[field] || ""}
+          />
+        </label>
+      ))}
+      <StatusMessage tone="error">{save.error?.message}</StatusMessage>
+      <div className="google-data-actions">
+        <button className="app-button" disabled={save.isPending} type="submit">
+          {save.isPending ? `Checking with ${providers[provider].label}…` : "Connect"}
+        </button>
+        <button className="text-button" onClick={onCancel} type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function SourceRow({ host, source, providers, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const remove = useMutation({
+    mutationFn: () => call(`/api/analytics-sources/${encodeURIComponent(host)}`, { method: "DELETE" }),
+    onSuccess: () => {
+      setSaved(null);
+      onChanged();
+    }
+  });
+  return (
+    <li className="google-data-site">
+      <div className="site-row-title">
+        <h3>{host}</h3>
+        {source && <Badge tone="good">{source.providerLabel}</Badge>}
+      </div>
+      {!editing && (
+        <p>
+          {source ? `Traffic from ${source.providerLabel} (${source.label})` : "Traffic from GA4, if it is linked"}{" "}
+          <button className="text-button" onClick={() => setEditing(true)} type="button">
+            {source ? "Change" : "Use Plausible, Matomo or Fathom"}
+          </button>
+          {source && (
+            <button className="text-button" disabled={remove.isPending} onClick={() => remove.mutate()} type="button">
+              {remove.isPending ? "Switching…" : "Switch back to GA4"}
+            </button>
+          )}
+        </p>
+      )}
+      {saved && (
+        <StatusMessage tone="success">
+          {`Connected. ${formatCount(saved.lastWeek?.sessions || 0)} visits came from search engines last week. Your next audit uses them.`}
+        </StatusMessage>
+      )}
+      <StatusMessage tone="error">{remove.error?.message}</StatusMessage>
+      {editing && (
+        <SourceForm
+          host={host}
+          onCancel={() => setEditing(false)}
+          onSaved={(payload) => {
+            setEditing(false);
+            setSaved(payload);
+            onChanged();
+          }}
+          providers={providers}
+        />
+      )}
+    </li>
+  );
+}
+
+export function AnalyticsSourceCard({ sites = [] }) {
+  const queryClient = useQueryClient();
+  const status = useQuery({ queryKey: QUERY_KEY, queryFn: () => call("/api/analytics-sources") });
+  const data = status.data;
+  const verified = sites.filter((site) => site.status === "verified").map((site) => hostKey(site.host));
+  const hosts = [...new Set([...verified, ...(data?.sources || []).map((source) => source.host)])];
+  const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+  return (
+    <section className="app-card" aria-labelledby="analytics-source-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="analytics-source-title">Traffic without GA4</h2>
+          <p className="app-card-subtle">
+            Use Plausible, Matomo or Fathom instead of GA4. Audits then rank fixes by the visits each page gets from
+            search engines, and the report says where the numbers came from. Read-only.
+          </p>
+        </div>
+        {data?.available && !data.eligible && (
+          <div className="app-card-actions">
+            <a className="app-button-secondary" href="/pricing#plans">
+              Unlock with a paid plan
+            </a>
+          </div>
+        )}
+      </div>
+      {status.isPending && <SkeletonRows rows={1} label="Loading your analytics" />}
+      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {data && !data.available && <p className="app-card-text">Plausible, Matomo and Fathom are switching on soon.</p>}
+      {data?.available && data.eligible && !hosts.length && (
+        <p className="app-card-text">Verify a site above, then pick where its traffic comes from.</p>
+      )}
+      {data?.available && data.eligible && hosts.length > 0 && (
+        <ul className="google-data-sites">
+          {hosts.map((host) => (
+            <SourceRow
+              host={host}
+              key={host}
+              onChanged={refresh}
+              providers={data.providers}
+              source={data.sources.find((source) => source.host === host)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
