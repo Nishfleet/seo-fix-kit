@@ -144,7 +144,8 @@ Add sites with `POST /v1/projects` (`{"host":"example.com"}`) or many at once wi
 with one domain or URL per line, up to 200). Each row comes back as `added`, `existing`,
 `duplicate`, `invalid` or `over_limit` with a `reason`, plus the new site's verification
 steps under `project.verification`. Sites past your plan's limit are not added; the
-`limit` field shows how many fit. The same list can be pasted or uploaded as a CSV on
+`limit` field shows how many fit. A single `POST /v1/projects` past the limit answers 402
+with `code: "SITE_LIMIT"`. The same list can be pasted or uploaded as a CSV on
 the Sites page.
 
 `GET /v1/audits/{audit_id}/serp-insights` and `PUT /v1/audits/{audit_id}/serp-insights`
@@ -161,6 +162,13 @@ endpoints is returned by `GET /api/developer`.
 `/.well-known/mcp/server-card.json` is built from the live tool list for Smithery and
 other directories. Keep `server.json`'s `version` equal to `VERSION` in
 `shared/audit-engine.js`; a test checks this.
+
+Every tool carries `annotations` with a `title` and all four hints (`readOnlyHint`,
+`destructiveHint`, `idempotentHint`, `openWorldHint`), which the Claude and ChatGPT
+directories require. Reads are read-only; `start_audit`, `write_ad_copy` and
+`record_outreach` write only to the user's own SEO Fix Kit account; `apply_ads_changes`
+(destructive) and `publish_ad_draft` change the connected ad account and need the
+owner's `confirm: true`. A test fails if a new tool ships without them.
 
 Official MCP Registry (once, then after each version bump):
 

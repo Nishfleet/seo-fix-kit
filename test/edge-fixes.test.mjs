@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { edgeFixMap, edgeSnippetScript, edgeWorkerScript } from "../shared/fix-apply/edge.js";
+import { agentLinks, edgeFixMap, edgeSnippetScript, edgeWorkerScript } from "../shared/fix-apply/edge.js";
+import {
+  addAgentReadinessRepairs,
+  agentReadinessCheck,
+  agentToolFacts,
+  estimateTokens,
+  htmlToMarkdown,
+  summariseAgentProbes
+} from "../shared/agent-readiness.js";
 
 const OPS = [
   { pageUrl: "https://shop.example.com/shoes/", key: "title", value: "Trail shoes & boots" },
@@ -102,4 +110,84 @@ test("the snippet carries the same fixes and can't break out of its script tag",
   assert.equal(snippet.match(/<\/script\s*>/gi).length, 1);
   assert.match(snippet, /"title": "Trail shoes & boots"/);
   assert.doesNotThrow(() => new Function(snippet.replace(/^<script>|<\/script\s*>\s*$/gi, "")));
+});
+
+test("the edge worker answers AI agents with Markdown and points the homepage at the sitemap", async () => {
+  const script = edgeWorkerScript(OPS, {
+    siteHost: "shop.example.com",
+    links: agentLinks({
+      sitemaps: ["https://shop.example.com/sitemap.xml"],
+      llmsTxt: true,
+      origin: "https://shop.example.com"
+    })
+  });
+  const upstream =
+    '<html><head><title>Old</title></head><body><nav><a href="/x">Menu</a></nav><main><h1>Trail shoes</h1><p>Grip &amp; drop on <a href="/care">care</a>.</p><script>evil()</script></main></body></html>';
+  const code = script.replace(
+    "await fetch(request)",
+    `new Response(${JSON.stringify(upstream)}, { headers: { "content-type": "text/html" } })`
+  );
+  globalThis.HTMLRewriter = FakeRewriter;
+  try {
+    const worker = (await import(`data:text/javascript,${encodeURIComponent(code)}`)).default;
+    const asAgent = await worker.fetch(
+      new Request("https://shop.example.com/shoes", { headers: { accept: "text/markdown" } })
+    );
+    assert.match(asAgent.headers.get("content-type"), /text\/markdown/);
+    assert.match(asAgent.headers.get("vary"), /Accept/);
+    const markdown = await asAgent.text();
+    assert.match(markdown, /^# Trail shoes/m);
+    assert.match(markdown, /Grip & drop on \[care\]\(https:\/\/shop.example.com\/care\)\./);
+    assert.doesNotMatch(markdown, /Menu|evil/);
+    const home = await worker.fetch(new Request("https://shop.example.com/"));
+    assert.match(home.headers.get("link"), /<https:\/\/shop.example.com\/sitemap.xml>; rel="sitemap"/);
+    assert.match(home.headers.get("content-type"), /text\/html/);
+  } finally {
+    delete globalThis.HTMLRewriter;
+  }
+});
+
+test("agent readiness levels a site from its probes and asks for Markdown, discovery files and callable forms", () => {
+  const html =
+    '<html><head><title>Shop</title></head><body><main><h1>Shoes</h1><form action="/search"><input type="search" name="q"></form>' +
+    `<script>${"x".repeat(500_000)}</script></main></body></html>`;
+  const facts = agentToolFacts(html);
+  assert.deepEqual(facts.callableForms, ["search"]);
+  const page = {
+    url: "https://shop.example.com/",
+    status: 200,
+    static: {
+      schemaTypes: ["Product"],
+      agent: { htmlTokens: estimateTokens(html), markdownTokens: estimateTokens(htmlToMarkdown(html)), tools: facts }
+    }
+  };
+  const agents = summariseAgentProbes({
+    homeUrl: page.url,
+    markdown: { ok: true, status: 200, contentType: "text/html; charset=utf-8", body: html },
+    files: { ucp: { ok: true, status: 200, contentType: "text/html", body: "<html>spa</html>" } }
+  });
+  assert.equal(agents.files.find((file) => file.key === "ucp").present, false);
+  const check = agentReadinessCheck(
+    { pages: [page], crawlerAccess: { agents } },
+    { crawlerAccess: {}, discoveryFiles: { sitemapReady: false } }
+  );
+  assert.equal(check.kind, "store");
+  assert.equal(check.level, 1);
+  assert.ok(check.tokenSavingsPercent > 90);
+  const issues = [];
+  addAgentReadinessRepairs(check, (item) => issues.push(item.issueId));
+  assert.deepEqual(issues, [
+    "agent-readiness-heavy-pages",
+    "agent-readiness-markdown",
+    "agent-readiness-discovery",
+    "agent-readiness-webmcp",
+    "agent-readiness-ucp"
+  ]);
+  const withSitemap = agentReadinessCheck(
+    { pages: [page], crawlerAccess: { agents } },
+    { crawlerAccess: {}, discoveryFiles: { sitemapReady: true } }
+  );
+  const quieter = [];
+  addAgentReadinessRepairs(withSitemap, (item) => quieter.push(item.issueId));
+  assert.ok(!quieter.includes("agent-readiness-discovery"), "a findable sitemap is enough for a store");
 });

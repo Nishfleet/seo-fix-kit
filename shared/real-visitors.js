@@ -270,6 +270,14 @@ export function summarizeAiVisits(rows = []) {
   };
 }
 
+export const OWN_SITE_RUM = Object.freeze({
+  key: "sfk_rum_seofixkit_com",
+  host: "seofixkit.com",
+  owner: "rum@seofixkit.com"
+});
+
+export const ownRumTag = () => `<script src="/rum.js" data-key="${OWN_SITE_RUM.key}" defer></script>`;
+
 export const rumSnippet = ({ scriptUrl, key }) => `<script async src="${scriptUrl}" data-key="${key}"></script>`;
 
 export const RUM_SCRIPT = `(function () {

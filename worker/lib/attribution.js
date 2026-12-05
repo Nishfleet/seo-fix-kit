@@ -1,4 +1,5 @@
-import { planProductIds } from "../../shared/regional-pricing.js";
+import { PRICE_TIERS, planProductIds, regionalEnvName } from "../../shared/regional-pricing.js";
+import { buildTimeline, monthlyMinor, mrrAt } from "../../shared/revenue-metrics.js";
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 
 const MAX_SOURCES = 8;
@@ -88,13 +89,110 @@ const monthlyPrice = (offerKey) => {
   return match ? Number(match[1]) : 0;
 };
 
+const PLAN_ENV = {
+  [OFFER_KEYS.MONITORING]: ["DODO_SEOFIXKIT_PRODUCT_MONITORING_ID", "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"],
+  [OFFER_KEYS.AGENCY_WORKSPACE]: ["DODO_SEOFIXKIT_PRODUCT_AGENCY_ID", "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID"]
+};
+const PLAN_OFFERS = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE];
+const ENDING_EVENTS = new Set(["subscription_inactive", "subscription_product_identity_rejected"]);
+
+export function listPriceMinor(env, offerKey, productId = "") {
+  const tier = Object.entries(PRICE_TIERS).find(([name]) =>
+    (PLAN_ENV[offerKey] || []).some(
+      (base) => productId && String(env?.[regionalEnvName(base, name)] || "") === productId
+    )
+  );
+  const discount = tier ? tier[1].discountPercent : 0;
+  return Math.round(monthlyPrice(offerKey) * 100 * (1 - discount / 100));
+}
+
+const parse = (text) => {
+  try {
+    return JSON.parse(text || "{}") || {};
+  } catch {
+    return {};
+  }
+};
+
+export async function revenueTimeline(env) {
+  const db = env.WAITLIST_DB;
+  const [events, entitlements] = await Promise.all([
+    db
+      .prepare(
+        `SELECT lower(e.owner_email) AS owner, e.offer_key, e.event, e.to_status, e.created_at, e.detail_json,
+                CASE WHEN json_valid(w.payload_json) THEN json_extract(w.payload_json, '$.data.recurring_pre_tax_amount') END AS amount,
+                CASE WHEN json_valid(w.payload_json) THEN json_extract(w.payload_json, '$.data.currency') END AS currency,
+                CASE WHEN json_valid(w.payload_json) THEN json_extract(w.payload_json, '$.data.payment_frequency_interval') END AS cadence,
+                CASE WHEN json_valid(w.payload_json) THEN json_extract(w.payload_json, '$.data.payment_frequency_count') END AS cadence_count
+           FROM offer_entitlement_events e
+           LEFT JOIN dodo_webhook_events w
+             ON w.webhook_id = CASE WHEN json_valid(e.detail_json) THEN json_extract(e.detail_json, '$.webhookId') END
+          WHERE e.offer_key IN (?, ?)
+            AND e.event IN ('subscription_active', 'subscription_inactive', 'subscription_product_identity_rejected')
+          ORDER BY e.created_at`
+      )
+      .bind(...PLAN_OFFERS)
+      .all(),
+    db
+      .prepare(
+        `SELECT lower(owner_email) AS owner, offer_key, product_id, created_at FROM offer_entitlements
+          WHERE status = 'active' AND revoked_at IS NULL AND provider IN ('dodo', 'shopify') AND offer_key IN (?, ?)`
+      )
+      .bind(...PLAN_OFFERS)
+      .all()
+  ]);
+  const changes = [];
+  const started = new Set();
+  let estimated = 0;
+  let priced = 0;
+  for (const row of events.results || []) {
+    const detail = parse(row.detail_json);
+    if (detail.test === true) continue;
+    const at = Date.parse(row.created_at);
+    if (row.event === "subscription_active" && row.to_status === "active") {
+      const real =
+        String(row.currency || "").toUpperCase() === "USD"
+          ? monthlyMinor(row.amount, row.cadence || "month", row.cadence_count || 1)
+          : 0;
+      if (real) priced += 1;
+      else estimated += 1;
+      started.add(`${row.owner}|${row.offer_key}`);
+      changes.push({
+        owner: row.owner,
+        offer: row.offer_key,
+        at,
+        mrrMinor: real || listPriceMinor(env, row.offer_key, detail.productId)
+      });
+    } else if (ENDING_EVENTS.has(row.event) && row.to_status !== "active") {
+      changes.push({ owner: row.owner, offer: row.offer_key, at, mrrMinor: 0 });
+    }
+  }
+  for (const row of entitlements.results || []) {
+    if (started.has(`${row.owner}|${row.offer_key}`)) continue;
+    estimated += 1;
+    changes.push({
+      owner: row.owner,
+      offer: row.offer_key,
+      at: Date.parse(row.created_at),
+      mrrMinor: listPriceMinor(env, row.offer_key, row.product_id)
+    });
+  }
+  return { timeline: buildTimeline(changes), priced, estimated };
+}
+
+export function currentMrrMinor(timeline, now = Date.now()) {
+  let total = 0;
+  for (const entry of timeline.values()) total += mrrAt(entry, now + 1);
+  return total;
+}
+
 export async function subscriptionSummary(env, sinceIso) {
   const annualIds = [
     ...planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"),
     ...planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID")
   ];
   const yearlyIds = annualIds.length ? annualIds : ["-"];
-  const [active, ended] = await Promise.all([
+  const [active, ended, { timeline }] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT offer_key, COUNT(*) AS n,
               SUM(CASE WHEN product_id IN (${yearlyIds.map(() => "?").join(", ")}) THEN 1 ELSE 0 END) AS yearly
@@ -109,7 +207,8 @@ export async function subscriptionSummary(env, sinceIso) {
        WHERE event = 'subscription_inactive' AND from_status = 'active' AND created_at >= ?`
     )
       .bind(sinceIso)
-      .first()
+      .first(),
+    revenueTimeline(env)
   ]);
   const row = (key) => (active.results || []).find((entry) => entry.offer_key === key) || {};
   const pro = Number(row(OFFER_KEYS.MONITORING).n || 0);
@@ -120,9 +219,7 @@ export async function subscriptionSummary(env, sinceIso) {
     pro,
     agency,
     yearly: proYearly + agencyYearly,
-    mrrUsd:
-      (pro - proYearly) * monthlyPrice(OFFER_KEYS.MONITORING) +
-      (agency - agencyYearly) * monthlyPrice(OFFER_KEYS.AGENCY_WORKSPACE),
+    mrrUsd: Math.round(currentMrrMinor(timeline) / 100),
     endedLast7Days: Number(ended?.n || 0)
   };
 }

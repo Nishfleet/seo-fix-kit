@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.1.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.3.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -33,6 +33,8 @@ final class SEOFixKit_Connector {
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
+		add_action('send_headers', array(__CLASS__, 'agent_headers'));
+		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
 	}
 
@@ -106,7 +108,10 @@ final class SEOFixKit_Connector {
 				'methods' => 'GET',
 				'callback' => array(__CLASS__, 'read'),
 				'permission_callback' => array(__CLASS__, 'can_edit'),
-				'args' => array('id' => array('required' => true, 'type' => 'integer')),
+				'args' => array(
+					'id' => array('required' => true, 'type' => 'integer'),
+					'alts' => array('type' => 'array', 'items' => array('type' => 'string')),
+				),
 			),
 			array(
 				'methods' => 'POST',
@@ -185,7 +190,100 @@ final class SEOFixKit_Connector {
 
 	public static function read($request) {
 		$id = absint($request['id']);
-		return array('id' => $id, 'seoPlugin' => self::seo_plugin(), 'fields' => self::get_fields($id));
+		$out = array('id' => $id, 'seoPlugin' => self::seo_plugin(), 'fields' => self::get_fields($id));
+		if (!empty($request['alts'])) {
+			$out['alts'] = self::get_alts($id, (array) $request['alts']);
+		}
+		return $out;
+	}
+
+	private static function image_key($src) {
+		$src = strtok(WP_Http::make_absolute_url(html_entity_decode((string) $src, ENT_QUOTES, 'UTF-8'), home_url('/')), '#');
+		return strtolower(set_url_scheme((string) $src, 'https'));
+	}
+
+	private static function unsized($src) {
+		return preg_replace('/-\d+x\d+(?=\.[a-z0-9]+$)/i', '', (string) strtok((string) $src, '?'));
+	}
+
+	private static function same_image($a, $b) {
+		$x = self::image_key($a);
+		$y = self::image_key($b);
+		return $x === $y || self::unsized($x) === self::unsized($y);
+	}
+
+	// Finds an image in post content by its address and, when $alt is a string, sets its alt text.
+	private static function content_alt($content, $src, $alt = null) {
+		$result = array('found' => false, 'alt' => null, 'html' => $content);
+		if (!class_exists('WP_HTML_Tag_Processor')) {
+			return $result;
+		}
+		$tags = new WP_HTML_Tag_Processor($content);
+		while ($tags->next_tag('img')) {
+			$tag_src = (string) $tags->get_attribute('src');
+			if ('' === $tag_src || !self::same_image($tag_src, $src)) {
+				continue;
+			}
+			if (!$result['found']) {
+				$current = $tags->get_attribute('alt');
+				$result['alt'] = is_string($current) ? $current : null;
+			}
+			$result['found'] = true;
+			if (null === $alt) {
+				break;
+			}
+			$tags->set_attribute('alt', $alt);
+		}
+		$result['html'] = $tags->get_updated_html();
+		return $result;
+	}
+
+	private static function attachment_for($src) {
+		return (int) attachment_url_to_postid(self::unsized(self::image_key($src)));
+	}
+
+	public static function get_alts($id, $srcs) {
+		$content = (string) get_post_field('post_content', $id);
+		$out = array();
+		foreach (array_slice($srcs, 0, 100) as $src) {
+			$hit = self::content_alt($content, (string) $src);
+			if ($hit['found']) {
+				$out[] = array('src' => (string) $src, 'found' => true, 'alt' => $hit['alt']);
+				continue;
+			}
+			$attachment = self::attachment_for($src);
+			$alt = $attachment ? get_post_meta($attachment, '_wp_attachment_image_alt', true) : null;
+			$out[] = array('src' => (string) $src, 'found' => $attachment > 0, 'alt' => is_string($alt) && '' !== $alt ? $alt : null);
+		}
+		return $out;
+	}
+
+	private static function write_alts($id, $alts) {
+		$content = (string) get_post_field('post_content', $id);
+		$updated = $content;
+		$attachments = array();
+		foreach ($alts as $src => $alt) {
+			$hit = self::content_alt($updated, $src, $alt);
+			if ($hit['found']) {
+				$updated = $hit['html'];
+				continue;
+			}
+			$attachment = self::attachment_for($src);
+			if (!$attachment || !current_user_can('edit_post', $attachment)) {
+				return new WP_Error('seofixkit_no_image', 'That image is not in this page or in the media library.', array('status' => 404));
+			}
+			$attachments[$attachment] = $alt;
+		}
+		if ($updated !== $content) {
+			$saved = wp_update_post(array('ID' => $id, 'post_content' => wp_slash($updated)), true);
+			if (is_wp_error($saved)) {
+				return $saved;
+			}
+		}
+		foreach ($attachments as $attachment => $alt) {
+			update_post_meta($attachment, '_wp_attachment_image_alt', wp_slash($alt));
+		}
+		return true;
 	}
 
 	private static function clean($field, $value) {
@@ -214,7 +312,12 @@ final class SEOFixKit_Connector {
 		$fields = (array) $request['fields'];
 		$plugin = self::seo_plugin();
 		$clean = array();
+		$alts = array();
 		foreach ($fields as $field => $value) {
+			if (0 === strpos((string) $field, 'alt:')) {
+				$alts[substr((string) $field, 4)] = sanitize_text_field((string) $value);
+				continue;
+			}
 			if (!in_array($field, self::FIELDS, true)) {
 				return new WP_Error('seofixkit_bad_field', 'Unknown field ' . sanitize_key($field), array('status' => 400));
 			}
@@ -223,6 +326,12 @@ final class SEOFixKit_Connector {
 				return new WP_Error('seofixkit_bad_json', 'The structured data is not valid JSON.', array('status' => 400));
 			}
 			$clean[$field] = $cleaned;
+		}
+		if ($alts) {
+			$written = self::write_alts($id, $alts);
+			if (is_wp_error($written)) {
+				return $written;
+			}
 		}
 		if ('aioseo' === $plugin) {
 			$post = \AIOSEO\Plugin\Common\Models\Post::getPost($id);
@@ -373,6 +482,70 @@ final class SEOFixKit_Connector {
 		return '' !== $own ? $own : $title;
 	}
 
+	private static function wants_markdown() {
+		$accept = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
+		return false !== stripos($accept, 'text/markdown');
+	}
+
+	public static function sitemap_url() {
+		$plugin = self::seo_plugin();
+		if ('yoast' === $plugin || 'rankmath' === $plugin) {
+			return home_url('/sitemap_index.xml');
+		}
+		if ('seopress' === $plugin) {
+			return home_url('/sitemaps.xml');
+		}
+		if ('aioseo' === $plugin) {
+			return home_url('/sitemap.xml');
+		}
+		return function_exists('get_sitemap_url') ? get_sitemap_url('index') : home_url('/wp-sitemap.xml');
+	}
+
+	// Tell AI agents the page also comes as Markdown, and where the sitemap is.
+	public static function agent_headers() {
+		if (is_admin() || headers_sent()) {
+			return;
+		}
+		header('Vary: Accept', false);
+		$path = isset($_SERVER['REQUEST_URI']) ? (string) wp_parse_url(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH) : '';
+		$home = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
+		$sitemap = self::sitemap_url();
+		if ($sitemap && rtrim($path, '/') === rtrim($home, '/')) {
+			header('Link: <' . esc_url_raw($sitemap) . '>; rel="sitemap"', false);
+		}
+	}
+
+	// Serve a post or page as Markdown to agents that send "Accept: text/markdown".
+	public static function markdown() {
+		if (!self::wants_markdown() || !is_singular()) {
+			return;
+		}
+		$post = get_queried_object();
+		if (!$post || 'publish' !== get_post_status($post) || post_password_required($post)) {
+			return;
+		}
+		$html = apply_filters('the_content', $post->post_content); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter.
+		$html = preg_replace('#<(script|style|noscript|form|iframe)\b[^>]*>.*?</\1>#is', '', $html);
+		$html = preg_replace_callback('#<h([1-6])\b[^>]*>(.*?)</h\1>#is', function ($m) {
+			return "\n\n" . str_repeat('#', (int) $m[1]) . ' ' . trim(wp_strip_all_tags($m[2])) . "\n\n";
+		}, $html);
+		$html = preg_replace_callback('#<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>#is', function ($m) {
+			$label = trim(wp_strip_all_tags($m[2]));
+			return '' === $label ? '' : '[' . $label . '](' . esc_url_raw($m[1]) . ')';
+		}, $html);
+		$html = preg_replace('#<li\b[^>]*>#i', "\n- ", $html);
+		$html = preg_replace('#</?(p|div|ul|ol|br|tr|table|blockquote|section)\b[^>]*>#i', "\n", $html);
+		$text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8');
+		$text = trim(preg_replace("/\n{3,}/", "\n\n", preg_replace('/[ \t]+/', ' ', $text)));
+		$markdown = '# ' . get_the_title($post) . "\n\n" . $text . "\n";
+		status_header(200);
+		header('Content-Type: text/markdown; charset=utf-8');
+		header('Vary: Accept', false);
+		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
+		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
+		exit;
+	}
+
 	public static function head() {
 		if (!is_singular() && !is_front_page()) {
 			return;
@@ -436,7 +609,7 @@ SEO Fix Kit checks your site in a real browser, the way Google and AI search too
 With this plugin you can:
 
 * Check your home page from Tools > SEO Fix Kit and see its score and problems by severity.
-* Approve a fix in SEO Fix Kit and have it written into WordPress: titles and meta descriptions, canonical URLs, social share title, description and image, and structured data (JSON-LD).
+* Approve a fix in SEO Fix Kit and have it written into WordPress: titles and meta descriptions, canonical URLs, social share title, description and image, structured data (JSON-LD) and image alt text.
 * Undo any applied fix.
 
 If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
@@ -474,6 +647,12 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.3.0 =
+* New: approved image alt text is written into the page content, or the media library for images outside it.
+
+= 1.2.0 =
+* New: AI agents that ask for Markdown get your posts and pages as Markdown, and the home page names your sitemap in a Link header.
 
 = 1.1.0 =
 * New: check your home page's score from Tools > SEO Fix Kit.

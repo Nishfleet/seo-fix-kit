@@ -19,11 +19,187 @@ Check these first, in this order:
 | Emails not arriving | Sender domain auth or binding | Cloudflare Email Service logs. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS. |
 | Database wrong after a bad change | Bad migration or bulk update | `docs/restore-runbook.md` (D1 Time Travel, last 30 days). |
 | Google connect fails for everyone | OAuth client or verification | Google Cloud console, OAuth consent screen status; `GOOGLE_OAUTH_*` secrets. |
+| "API p95 over budget" alert email | Slow D1 queries, a slow upstream, or a slow deploy | Every API response has a `Server-Timing` header (`total`, `db`). Hourly p95 per route: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT hour, route, count, total_ms / count AS avg_ms FROM api_latency ORDER BY hour DESC, count DESC LIMIT 40"`. Budgets live in `LATENCY_BUDGETS` (`worker/lib/performance.js`). |
 
-After any outage longer than 15 minutes: post a line on `/status` incidents
-(once that feed ships), email affected paying customers, and write three
-lines here under "Past incidents": what broke, why, and what stops it
-happening again.
+After any outage longer than 15 minutes: check the `/status` history shows
+it, email affected paying customers, and write three lines here under "Past
+incidents": what broke, why, and what stops it happening again.
+
+## Runbooks
+
+Each one: confirm, contain, tell people, then fix. Write it up under "Past
+incidents" afterwards.
+
+### Dodo outage (checkout or webhooks failing)
+
+1. Confirm: [Dodo status](https://status.dodopayments.com) (also in the
+   digest and on `/status` under "Providers we depend on"), the
+   `webhook-errors` alert, the "Dodo webhook unlocks within 5 minutes" SLO
+   burn alert.
+2. Contain: nothing to switch off. Checkout fails closed (no payment, no
+   unlock); paid-but-locked buyers are the risk.
+3. When Dodo recovers: Dodo dashboard, Webhooks, resend every failed event
+   from the window. Then
+   `SELECT webhook_id, status, error FROM dodo_webhook_events WHERE status NOT IN ('processed', 'ignored') ORDER BY first_received_at DESC LIMIT 50`
+   must come back empty.
+4. Email anyone who paid during the window and confirm their unlock.
+
+### Browser Rendering quota reached
+
+1. Confirm: "browsers are busy" errors, the audit queue alert, the "Audits
+   finish within 30 minutes" SLO burn, the Browser Rendering line in the
+   digest, and Cloudflare dashboard, Browser Rendering, usage.
+2. Contain: unset `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED`; large crawls use
+   most browser time. Queued audits keep retrying for 2 hours.
+3. Fix: raise the limit in Cloudflare or wait for the window to reset, then
+   switch large crawls back on.
+
+### Email bounce spike
+
+1. Confirm: Cloudflare Email Service logs show bounces or rejections, the
+   `notification-errors` alert, the synthetic `sign-in` check failing,
+   customers reporting missing sign-in links.
+2. Contain: lifecycle and marketing emails can wait; sign-in links must keep
+   working.
+3. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS, the sender
+   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox). Drop hard-bounced
+   addresses before resuming.
+
+### AI provider model retirement
+
+A FAILING line in the digest's AI engines section, or the provider in
+"Upstream providers not green". See "AI model retirements" below: set the
+new model in `AI_VISIBILITY_{OPENAI,ANTHROPIC,PERPLEXITY,GEMINI}_MODEL`, no
+deploy needed. Report and app translation and ad copy use
+`AI_VISIBILITY_ANTHROPIC_MODEL` too.
+
+### Leaked secret
+
+1. Rotate first, investigate second ("Secrets and settings" says how per
+   secret), and revoke the old value at the provider so it stops working.
+2. `SEOFIXKIT_COOKIE_SECRET` leaked: rotate anyway, it signs everyone out.
+   `FIX_APPLY_ENCRYPTION_KEY` or `GOOGLE_TOKEN_KEY` leaked: rotate and ask
+   customers to reconnect.
+3. Pushed to the public repo: rotate before rewriting history; the old
+   value is already copied. Secret scanning alerts land in the repo's
+   Security tab.
+4. Check the provider's logs for use of the old value. If customer data was
+   reachable, follow "Data breach" next.
+
+### Data breach (personal data exposed)
+
+The clock starts when we become aware.
+
+1. Contain within the hour: close the hole, rotate secrets, revoke sessions
+   (`DELETE FROM beta_sessions`). Keep logs and `server_errors` rows as
+   evidence.
+2. Scope: which tables and which people (emails, payment records, reports,
+   connected CMS or Google tokens).
+3. GDPR (EU and UK buyers): notify the supervisory authority within 72 hours
+   of awareness unless the breach is unlikely to risk people's rights, and
+   tell affected people without undue delay when the risk is high. Record
+   every breach either way.
+4. India DPDP Rules: tell each affected person without delay, send the Data
+   Protection Board an intimation without delay, and a full report within
+   72 hours (what happened, scale, likely impact, what was done, a contact).
+   In force from 13 May 2027; follow it now.
+5. Tell Dodo (merchant of record) if payment data is involved.
+
+## Service level objectives
+
+Three written SLOs over a rolling 28 days, computed from D1
+(`shared/slo.js`, `worker/lib/reliability.js`). The daily digest shows each
+one's level and error budget left.
+
+| SLO | Target | Good event | Measured from |
+| --- | --- | --- | --- |
+| Free page check succeeds | 99.5% | The synthetic `/api/public-check` of `/fixture/rendered-page` returns a score | `synthetic_checks` (`public-check`) |
+| Audits finish within 30 minutes | 99% | An audit job reaches `completed` or `failed` within 30 minutes of being queued (a customer site that fails still finished) | `audit_jobs` |
+| Dodo webhook unlocks within 5 minutes | 99.9% | A Dodo webhook is processed, or deliberately ignored, within 5 minutes of first receipt | `dodo_webhook_events` |
+
+Burn-rate alerts run with the urgent alerts: the fast pair fires when the
+last hour and the last 15 minutes both burn the error budget at 14.4x or
+more, the slow pair when the last 6 hours and the last hour both burn at 6x
+or more. Either needs at least 2 bad events, so one blip never pages. An SLO
+alert means: open the matching runbook above.
+
+## Alerts
+
+`sendUrgentOpsAlerts` runs every 15 minutes and sends each condition at most
+once a day, by email and by push when set:
+
+- `ALERT_NTFY_URL`: an ntfy topic URL (`https://ntfy.sh/<long-random-topic>`,
+  free; subscribe to the topic in the ntfy phone app). The topic name is the
+  password: keep it long and secret.
+- `SLACK_ALERT_WEBHOOK_URL`: a Slack incoming webhook
+  (`https://hooks.slack.com/services/...`).
+
+Both are off by default. Conditions: audits queued over 30 minutes, webhook
+errors, customer email errors, audit failures, a server error spike,
+overdue Fix Packs, SLO burns, a synthetic check failing twice in a row,
+large crawls with no progress for 2 hours, report translations stuck or
+failing, any scheduled job failing for over 2 hours (lifecycle emails and
+app translation included), the cron not running for an hour, the weekly D1
+backup workflow failing or older than 8 days, and the daily R2 backup older
+than 36 hours.
+
+## Synthetic checks
+
+`.github/workflows/synthetic.yml` runs `node server/smoke-production.mjs
+synthetic` every 15 minutes (GitHub can delay scheduled runs) and by hand:
+
+- `public-check`: the free check on the site's own fixture page, sent with
+  `x-ops-token`, which skips the public rate limits for this probe only.
+  Needs `SYNTHETIC_CHECK_TOKEN`. About 100 short browser sessions a day.
+- `mcp`: `initialize` and `tools/list` with `SMOKE_MCP_TOKEN` (a Developer
+  API token of an owner account); without it, the 401 Bearer challenge and
+  the server card's tool list.
+- `sign-in`: a sign-in link to `SYNTHETIC_CANARY_EMAIL`, once an hour (the
+  limit is 3 an hour per address). It does not open the inbox.
+- `dodo-checkout`: a Dodo test-mode checkout session, only when
+  `DODO_SYNTHETIC_TEST_API_KEY` (secret) and `DODO_SYNTHETIC_TEST_PRODUCT_ID`
+  (variable) are set.
+
+Results go to `POST /api/ops/report` with `SYNTHETIC_CHECK_TOKEN` (one value,
+set as a Worker secret and as a GitHub Actions repository secret; the
+endpoint answers 404 without it). The Worker alerts after two failures in a
+row; the run fails only when it cannot record its results. The weekly
+`d1-export.yml` reports its result to the same endpoint as a heartbeat.
+
+After every deploy, the deploy job runs `node server/smoke-production.mjs
+deploy`: every `/api/health` field true, `/api/deep-health` ready
+(bindings, schema, checkout, and the Dodo webhook signature self-test, which
+signs and verifies a sample payload with the configured secret without
+exposing it), the `/check` heading, and the MCP check above. Any failure
+rolls back to the previous Worker version.
+
+## Upstream providers
+
+The cron polls the public status feeds at most every 15 minutes into
+`upstream_status`: Cloudflare, OpenAI, Anthropic (`status.claude.com`) and
+GitHub through Statuspage's `/api/v2/status.json` (and the unresolved
+incidents, or `summary.json` where that 404s, when not green); Google Cloud
+through `incidents.json` (only Gemini, Vertex AI, Identity, OAuth and Console
+products); Dodo through its RSS feed (`status.dodopayments.com/rss`; it has
+no JSON status API), where an incident posted in the last 3 hours counts as
+active, so check its page for the current state
+(`worker/lib/upstream-status.js`). Providers that are not green appear in
+the daily digest and, with what they affect, on `/status` under "Providers
+we depend on".
+
+## Spend tracking
+
+`vendor_spend` keeps per UTC day: owner `*` for paid Google data calls
+(`DATA_SPEND_DAILY_USD`, default $20, a hard stop), owner `*ai` for the
+estimated cost of AI provider calls by provider and feature (AI visibility,
+report and app translation, ad copy; from each response's token usage and
+the list prices in `shared/ai-pricing.js`), and owner `*browser` for Browser
+Rendering sessions and their estimated cost from open time. Crossing
+`AI_SPEND_DAILY_USD` (default $25) emails and pushes once a day; calls keep
+running. The digest shows yesterday's AI cost and browser minutes. Set by
+hand too: Cloudflare budget alerts (Billing, Budget alerts) and a hard
+monthly cap in each AI provider console. The Workers spend limit does not
+cover Browser Rendering or AI.
 
 ### Past incidents
 
@@ -51,6 +227,7 @@ and otherwise once a year.
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
 | Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
+| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
 
 Accounts that hold the business, each with a hardware key or app 2FA and
 recovery codes stored offline: GitHub, Cloudflare, Dodo, Google (Cloud and
@@ -76,6 +253,19 @@ needed.
 - 13 January 2027: the Fix Pack early-bird price ends. Raise the Dodo price to
   $299 that day. Raise the regional Fix Pack products too, if set: T1 to $119, T2 to $179
   (`docs/regional-pricing.md`).
+
+## Support inbox and roadmap
+
+The promise we publish lives in `shared/support-promise.js` (chat, /support,
+/pricing and /security all read it). Chat messages land in the Support inbox
+under /beta/admin: reply from your email client (the Reply link), then press
+Mark replied, and Close when it's done. Closing a replied message sends one
+"Did this solve it?" email; a No reopens it. A message with no reply after
+24 hours triggers the urgent alert, and the daily digest's Support line shows
+median first reply, CSAT and chat deflection for the last 30 days. Roadmap
+items are added and moved in the same admin page; moving one to Shipped
+emails everyone who voted for it once, and the changelog date links it to
+that day's /changelog entry.
 
 ## Saved support replies
 

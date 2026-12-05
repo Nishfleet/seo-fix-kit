@@ -968,6 +968,11 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await expect(card.getByText("Answers that name you")).toBeVisible();
   await expect(card.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
   await expect(card.getByText(/Get covered on g2\.com/)).toBeVisible();
+  await expect(card.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
+  await card.getByRole("button", { name: "Edit" }).click();
+  await card.getByLabel(/Ask as/).fill("small cafe owner");
+  await card.getByRole("button", { name: "Suggest questions" }).click();
+  await card.getByRole("button", { name: "Save" }).click();
   await card.getByRole("button", { name: "Show every question and answer" }).click();
   await expect(card.getByRole("table", { name: "Each question, per engine" })).toBeVisible();
   await page.screenshot({
@@ -1030,4 +1035,17 @@ test("a report owner uploads a competitor's Top Pages export and gets a content 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow, "no horizontal scroll on a phone").toBe(false);
   }
+});
+
+test("the admin opens the revenue and product panel from beta ops", async ({ page }, testInfo) => {
+  await page.goto("/beta/admin");
+  await page.getByLabel("Admin token").fill("e2e-admin-token");
+  await page.getByRole("button", { name: "Load ops" }).click();
+  await page.getByRole("button", { name: "Show revenue & product" }).click();
+  const panel = page.getByRole("region", { name: "Revenue and product metrics" });
+  await expect(panel.getByText("MRR movements", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Monthly MRR movements" })).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Refund and dispute rate, 30 days" })).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Weekly feature adoption by plan" })).toContainText("MCP calls");
+  await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
 });

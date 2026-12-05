@@ -291,3 +291,74 @@ test("store markup: editorial pros and cons and merchant-page pros and cons", as
     "Review pages list pros and cons without markup"
   ]);
 });
+
+test("store markup round 2: expired item plan, locale currency, leftover app code", async () => {
+  const {
+    storeMarkupFacts,
+    storeMarkupFindings,
+    expiredItemPlan,
+    expiredItemsCsvRows,
+    leftoverAppCode,
+    visibleCurrencies
+  } = await import("../shared/store-markup.js");
+  const product = (name, availability, currency = "USD") =>
+    storeMarkupFacts([
+      JSON.stringify({
+        "@type": "Product",
+        name,
+        offers: {
+          "@type": "Offer",
+          price: "10",
+          priceCurrency: currency,
+          availability: `https://schema.org/${availability}`,
+          shippingDetails: {},
+          hasMerchantReturnPolicy: {}
+        }
+      })
+    ]);
+  const pages = [
+    page("/shop/tables/oak-table", { bodyText: "Oak table $10" }, { storeFacts: product("Oak table", "Discontinued") }),
+    page("/shop/tables/pine-table", { bodyText: "Pine table $10" }, { storeFacts: product("Pine table", "InStock") }),
+    page("/shop/lamps/red-lamp", { bodyText: "Red lamp £10" }, { storeFacts: product("Red lamp", "OutOfStock") }),
+    page("/uk/blue-lamp", { bodyText: "Blue lamp £10 £12 £15" }, { storeFacts: product("Blue lamp", "InStock") })
+  ];
+  const plan = expiredItemPlan(
+    pages.flatMap((item) => item.storeFacts.products.map((row) => ({ ...row, page: item.url, label: item.url })))
+  );
+  assert.deepEqual(
+    plan.map((row) => [row.name, row.state, row.action]),
+    [
+      ["Oak table", "discontinued", "301 redirect"],
+      ["Red lamp", "out_of_stock", "Keep live with alternatives"]
+    ]
+  );
+  assert.equal(plan[0].redirectTo, "https://shop.example/shop/tables/pine-table");
+  assert.deepEqual(plan[1].alternatives, ["https://shop.example/uk/blue-lamp"]);
+  assert.equal(expiredItemsCsvRows({ pages }).length, 3);
+  assert.deepEqual(visibleCurrencies("Now €12,00 was €15"), ["EUR"]);
+  assert.ok(visibleCurrencies("only $5").includes("CAD"));
+  assert.deepEqual(visibleCurrencies("no prices"), []);
+
+  const leftover = leftoverAppCode({
+    bodyText: "Liquid error (sections/header line 4): Could not find asset snippets/old-reviews.liquid",
+    assetHeaders: [
+      { url: "https://shop.example/wp-content/plugins/gone/app.js", type: "script", status: 404 },
+      { url: "https://cdn.example/lib.js", type: "script", status: 404 },
+      { url: "https://shop.example/wp-content/plugins/live/app.js", type: "script", status: 200 }
+    ]
+  });
+  assert.deepEqual(leftover, {
+    missingAssets: ["https://shop.example/wp-content/plugins/gone/app.js"],
+    liquidErrors: ["old-reviews.liquid"]
+  });
+  assert.equal(leftoverAppCode({ bodyText: "fine", assetHeaders: [] }), null);
+
+  const titles = storeMarkupFindings({
+    pages: [...pages, page("/x", { bodyText: "" }, { leftoverCode: leftover })]
+  }).map((item) => item.title);
+  assert.deepEqual(titles, [
+    "Out-of-stock, sold and discontinued items need a plan",
+    "Product markup currency doesn't match the price shown",
+    "Leftover code from removed apps or plugins"
+  ]);
+});

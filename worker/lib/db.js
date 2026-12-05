@@ -44,6 +44,9 @@ async function cleanupExpiredRows(env) {
       `DELETE FROM admin_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)`
     ).bind(now, isoSecondsFromNow(-24 * 60 * 60)),
     env.WAITLIST_DB.prepare(`DELETE FROM audit_usage WHERE updated_at < ?`).bind(isoSecondsFromNow(-7 * 24 * 60 * 60)),
+    env.WAITLIST_DB.prepare(`DELETE FROM support_answer_views WHERE created_at < ?`).bind(
+      isoSecondsFromNow(-180 * 24 * 60 * 60)
+    ),
     env.WAITLIST_DB.prepare(`DELETE FROM crawler_hits WHERE day < ?`).bind(
       isoSecondsFromNow(-120 * 24 * 60 * 60).slice(0, 10)
     ),
@@ -58,7 +61,12 @@ async function cleanupExpiredRows(env) {
     env.WAITLIST_DB.prepare(`DELETE FROM widget_leads WHERE created_at < ?`).bind(
       isoSecondsFromNow(-SCORE_HISTORY_DAYS * 24 * 60 * 60)
     ),
-    env.WAITLIST_DB.prepare(`DELETE FROM server_errors WHERE created_at < ?`).bind(isoSecondsFromNow(-7 * 24 * 60 * 60))
+    env.WAITLIST_DB.prepare(`DELETE FROM server_errors WHERE created_at < ?`).bind(
+      isoSecondsFromNow(-7 * 24 * 60 * 60)
+    ),
+    env.WAITLIST_DB.prepare(`DELETE FROM api_latency WHERE hour < ?`).bind(
+      isoSecondsFromNow(-35 * 24 * 60 * 60).slice(0, 13)
+    )
   ]);
 }
 

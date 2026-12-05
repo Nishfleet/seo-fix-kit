@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION, rootSitemap } from "../shared/audit-engine.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
+import { getRevenueMetrics } from "./routes/admin-metrics.js";
 import * as admin from "./routes/admin.js";
 import * as account from "./routes/account.js";
 import * as emailPreferences from "./routes/email-preferences.js";
@@ -9,10 +10,13 @@ import * as badges from "./routes/badges.js";
 import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
 import * as google from "./routes/google.js";
 import * as support from "./routes/support.js";
+import * as roadmap from "./routes/roadmap.js";
 import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as microsoftAds from "./routes/microsoft-ads.js";
 import * as github from "./routes/github.js";
+import * as aiFixes from "./routes/ai-fixes.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
+import * as proof from "./routes/proof.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
@@ -21,8 +25,19 @@ import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
+import { approvedQuotes } from "./lib/customer-quotes.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
+import {
+  dbTimeOf,
+  ownSiteSpeed,
+  recordLatency,
+  routeKey,
+  serverTimingHeader,
+  shouldSample,
+  trackDbTime
+} from "./lib/performance.js";
+import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
@@ -31,6 +46,8 @@ import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
+import { recordOpsReport } from "./lib/reliability.js";
+import { readUpstreamStatus } from "./lib/upstream-status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
@@ -65,6 +82,7 @@ import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
 import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
+import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
   finishShopifyCharge,
@@ -151,6 +169,26 @@ function withAssetHeaders(response, pathname) {
 
 const app = new Hono();
 
+const TIMED_PATH = (pathname) => pathname === "/mcp" || API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+
+app.use("*", async (c, next) => {
+  const { pathname } = new URL(c.req.url);
+  if (!TIMED_PATH(pathname)) return next();
+  const started = performance.now();
+  await next();
+  const totalMs = performance.now() - started;
+  if (c.res.status === 101) return;
+  const headers = new Headers(c.res.headers);
+  headers.append("server-timing", serverTimingHeader(totalMs, dbTimeOf(c.req.raw)));
+  const timed = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = timed;
+  const ctx = executionContext(c);
+  const db = c.env?.WAITLIST_DB;
+  const route = routeKey(c.req.method, routePath(c, -1));
+  if (ctx?.waitUntil && db && shouldSample(route)) ctx.waitUntil(recordLatency(db, route, totalMs));
+});
+
 app.use("*", async (c, next) => {
   await next();
   const nonced = await withScriptNonce(c.res);
@@ -206,10 +244,14 @@ app.get("/api/health", (c) =>
 );
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
+app.post("/api/ops/report", route(recordOpsReport));
 
 app.post("/api/waitlist", route(access.joinWaitlist));
 app.get("/api/support/answers", route(support.getSupportAnswers));
 app.post("/api/support/messages", route(support.postSupportMessage));
+app.post("/api/support/answers/shown", route(support.postAnswersShown));
+app.get("/support/csat/:token", route(support.showSupportCsat));
+app.post("/support/csat/:token", route(support.saveSupportCsat));
 app.post("/api/access/request", route(access.requestAccessLink));
 app.post("/api/access/verify", route(access.verifyAccessLink));
 app.post("/api/access/track", route(access.recordAccessBeacon));
@@ -280,6 +322,7 @@ app.post("/cancel-feedback/:eventId", route(feedback.saveCancelFeedback));
 app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
 app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
+app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
 app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
@@ -306,6 +349,7 @@ for (const path of [
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
   "/api/reports/:id/ignored-issues",
+  "/api/reports/:id/content-policy",
   "/api/reports/:id/log-analysis",
   "/api/reports/:id/crawler-beacon",
   "/api/reports/:id/crawler-hits",
@@ -341,6 +385,8 @@ app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration))
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
 app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 app.delete("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
+app.get("/api/reports/:id/content-policy", route(reports.contentPolicy));
+app.put("/api/reports/:id/content-policy", route(reports.contentPolicy));
 app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));
@@ -468,6 +514,7 @@ app.delete("/admin/session", route(revokeAdminSession));
 app.post("/admin/beta-session", route(admin.createAdminBetaSession));
 app.get("/admin/summary", route(admin.getAdminSummary));
 app.get("/admin/funnel", route(admin.getFunnelSummary));
+app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
@@ -493,8 +540,18 @@ app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
 const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
 app.post("/admin/feedback/:token/approve", paramRoute(feedback.approveFeedback));
+app.get("/admin/support", route(support.listSupportTickets));
+app.patch("/admin/support/:id", paramRoute(support.updateSupportTicket));
+app.get("/admin/roadmap", route(roadmap.listRoadmapAdmin));
+app.post("/admin/roadmap", route(roadmap.createRoadmapItem));
+app.patch("/admin/roadmap/:id", paramRoute(roadmap.updateRoadmapItem));
+app.delete("/admin/roadmap/:id", paramRoute(roadmap.deleteRoadmapItem));
+app.get("/roadmap", route(roadmap.showRoadmap));
+app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
+app.get("/api/fix-connections/:id/uninstall-check", paramRoute(cmsFixes.getUninstallCheck));
+app.post("/api/fix-connections/:id/revert-all", paramRoute(cmsFixes.revertAllFixes));
 app.post("/api/fix-connections/wordpress/start", route(cmsFixes.startWordPressConnection));
 app.get("/api/fix-connections/wordpress/callback", route(cmsFixes.finishWordPressConnection));
 app.post("/api/fix-connections/shopify/start", route(cmsFixes.startShopifyConnection));
@@ -507,6 +564,13 @@ app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/api/shopify/billing/return", route(finishShopifyCharge));
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
+app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
+app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
+app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
+app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
+app.post("/api/reports/:id/split-tests", paramRoute(proof.startSplitTest));
+app.post("/api/reports/:id/split-tests/:testId/end", paramRoute(proof.endSplitTest));
 app.get("/api/trackers", route(integrations.listTrackers));
 app.post("/api/trackers", route(integrations.saveTracker));
 app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
@@ -571,12 +635,36 @@ app.get("/vs/:slug", (c) => {
   const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
 });
+const optionalPage = (render) => (c) => {
+  const html = render(originOf(c), c.req.param("slug"));
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+};
+app.get("/vs", htmlPage(growth.comparisonsIndexHtml));
+app.get("/alternatives/:slug", optionalPage(growth.alternativesHtml));
+app.get("/integrations", htmlPage(growth.integrationsIndexHtml));
+app.get("/integrations/:slug", optionalPage(growth.integrationHtml));
+app.get("/glossary", htmlPage(growth.glossaryIndexHtml));
+app.get("/glossary/:slug", optionalPage(growth.glossaryTermHtml));
+app.get("/templates", htmlPage(growth.templatesIndexHtml));
+app.get("/templates/:slug", optionalPage(growth.templateHtml));
+app.get("/templates/:slug/:file", (c) => {
+  const file = growth.templateDownload(c.req.param("slug"), c.req.param("file"));
+  if (!file) return c.notFound();
+  return textResponse(file.body, file.contentType, {
+    "content-disposition": `attachment; filename="${file.filename}"`,
+    "x-robots-tag": "noindex"
+  });
+});
 app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
 app.get("/pricing", async (c) =>
   textResponse(
-    pages.pricingHtml(originOf(c), await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) })),
+    pages.pricingHtml(
+      originOf(c),
+      await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }),
+      await approvedQuotes(c.env)
+    ),
     "text/html; charset=utf-8",
     { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
   )
@@ -597,8 +685,12 @@ app.get("/security", htmlPage(securityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
 app.get("/status", async (c) => {
-  const [current, history] = await Promise.all([status.serviceStatus(c.env), status.statusHistory(c.env)]);
-  return textResponse(status.statusHtml(originOf(c), current, history), "text/html; charset=utf-8", {
+  const [current, history, upstream] = await Promise.all([
+    status.serviceStatus(c.env),
+    status.statusHistory(c.env),
+    readUpstreamStatus(c.env)
+  ]);
+  return textResponse(status.statusHtml(originOf(c), current, history, upstream), "text/html; charset=utf-8", {
     "cache-control": "no-store"
   });
 });
@@ -618,12 +710,18 @@ for (const tool of FREE_TOOLS) {
   );
 }
 
-function proofPage(c) {
+async function proofPage(c) {
   const acceptsMarkdown =
     new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
   return acceptsMarkdown
     ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
-    : textResponse(pages.proofCaseHtml(originOf(c)), "text/html; charset=utf-8");
+    : textResponse(
+        pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env)),
+        "text/html; charset=utf-8",
+        {
+          "cache-control": "public, max-age=900"
+        }
+      );
 }
 app.get("/proof", proofPage);
 app.get("/proof.md", proofPage);
@@ -726,7 +824,8 @@ export default {
     }
   },
 
-  fetch: (request, env, ctx) => app.fetch(request, withRetryingDb(env), ctx)
+  fetch: (request, env, ctx) => app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx)
 };
 
-const withRetryingDb = (env) => (env?.WAITLIST_DB ? { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) } : env);
+const withRetryingDb = (env, onTime) =>
+  env?.WAITLIST_DB ? { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB, { onTime }) } : env;

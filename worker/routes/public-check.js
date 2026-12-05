@@ -4,6 +4,7 @@ import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { jsonNoStore } from "../lib/http.js";
+import { opsTokenValid } from "../lib/reliability.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
@@ -218,7 +219,11 @@ export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
 }
 
 export function runPublicCheck(request, env) {
-  return runPageCheck(request, env, { teaser: teaserReportsOn(env) });
+  const synthetic = opsTokenValid(request, env);
+  return runPageCheck(request, env, {
+    teaser: teaserReportsOn(env),
+    ...(synthetic ? { quotaChecks: async () => [] } : {})
+  });
 }
 
 export async function runPageCheck(request, env, { teaser, quotaChecks }) {

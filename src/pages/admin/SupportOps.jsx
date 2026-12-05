@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useState } from "react";
+import StatusMessage from "../../StatusMessage.jsx";
+import { apiFetch } from "../../api.js";
+import { formatDate } from "../../lib/format.js";
+
+const STATUS_LABELS = { open: "Needs reply", waiting: "Replied", closed: "Closed" };
+const ROADMAP_LABELS = { planned: "Planned", in_progress: "In progress", shipped: "Shipped" };
+const enc = encodeURIComponent;
+
+const percentText = (value) => (value === null || value === undefined ? "—" : `${value}%`);
+
+function useAdminList(path) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const load = useCallback(
+    () =>
+      apiFetch(path, { fallbackError: "Could not load." })
+        .then((payload) => {
+          setData(payload);
+          setError("");
+        })
+        .catch((failure) => setError(failure.message)),
+    [path]
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
+  return { data, error, load, setError };
+}
+
+function SupportInbox() {
+  const { data, error, load, setError } = useAdminList("/admin/support");
+  const [busy, setBusy] = useState("");
+  const stats = data?.stats;
+  const tickets = data?.tickets || [];
+
+  async function act(ticket, action) {
+    setBusy(`${ticket.id}:${action}`);
+    try {
+      await apiFetch(`/admin/support/${enc(ticket.id)}`, {
+        method: "PATCH",
+        body: { action },
+        fallbackError: "Could not update the message."
+      });
+      await load();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <section className="admin-panel fix-queue-panel" aria-labelledby="support-inbox-title">
+      <div className="section-heading queue-heading">
+        <div>
+          <p className="beta-eyebrow">Support</p>
+          <h2 id="support-inbox-title">Support inbox</h2>
+        </div>
+        <div className="queue-summary">
+          <span>Waiting over 24h {stats?.waitingOverDay ?? "—"}</span>
+          <span>
+            First reply {stats?.medianFirstReplyHours === null || !stats ? "—" : `${stats.medianFirstReplyHours}h`}
+          </span>
+          <span>CSAT {percentText(stats?.csat.pct)}</span>
+          <span>Deflection {percentText(stats?.deflection.pct)}</span>
+        </div>
+      </div>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <div className="fix-queue-list">
+        {tickets.map((ticket) => (
+          <article className={`fix-queue-card ${ticket.status === "open" ? "paid" : ""}`} key={ticket.id}>
+            <div className="fix-queue-main">
+              <div>
+                <span className={`status-pill${ticket.status === "open" && ticket.ageHours >= 24 ? " critical" : ""}`}>
+                  {STATUS_LABELS[ticket.status] || ticket.status}
+                </span>
+                {ticket.csatAnswer && (
+                  <span className={`status-pill ${ticket.csatAnswer === "yes" ? "notice" : "warning"}`}>
+                    {ticket.csatAnswer === "yes" ? "Solved" : "Not solved"}
+                  </span>
+                )}
+                <h3>{ticket.email}</h3>
+                <p>{ticket.message}</p>
+                <p>
+                  {ticket.ageHours}h old · {ticket.pagePath || "/"}
+                  {ticket.ownerEmail ? ` · signed in as ${ticket.ownerEmail}` : ""}
+                  {ticket.repliedAt ? ` · replied ${formatDate(ticket.repliedAt)}` : ""}
+                </p>
+              </div>
+              <div className="queue-links">
+                <a href={`mailto:${ticket.email}?subject=${enc(`Re: ${ticket.message.slice(0, 60)}`)}`}>Reply</a>
+                {ticket.status === "open" && (
+                  <button
+                    className="action-link"
+                    disabled={Boolean(busy)}
+                    onClick={() => act(ticket, "replied")}
+                    type="button"
+                  >
+                    Mark replied
+                  </button>
+                )}
+                {ticket.status === "closed" ? (
+                  <button
+                    className="action-link"
+                    disabled={Boolean(busy)}
+                    onClick={() => act(ticket, "reopen")}
+                    type="button"
+                  >
+                    Reopen
+                  </button>
+                ) : (
+                  <button
+                    className="action-link paid-action"
+                    disabled={Boolean(busy)}
+                    onClick={() => act(ticket, "close")}
+                    type="button"
+                  >
+                    Close
+                  </button>
+                )}
+              </div>
+            </div>
+          </article>
+        ))}
+        {data && !tickets.length && <p className="quiet-note">No support messages yet.</p>}
+      </div>
+    </section>
+  );
+}
+
+function RoadmapManager() {
+  const { data, error, load, setError } = useAdminList("/admin/roadmap");
+  const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
+
+  async function send(path, method, body) {
+    try {
+      await apiFetch(path, { method, body, fallbackError: "Could not save the roadmap item." });
+      await load();
+      return true;
+    } catch (failure) {
+      setError(failure.message);
+      return false;
+    }
+  }
+
+  async function create(event) {
+    event.preventDefault();
+    if (await send("/admin/roadmap", "POST", { title, summary })) {
+      setTitle("");
+      setSummary("");
+    }
+  }
+
+  return (
+    <section className="admin-panel fix-queue-panel" aria-labelledby="roadmap-admin-title">
+      <div className="section-heading queue-heading">
+        <div>
+          <p className="beta-eyebrow">Public roadmap</p>
+          <h2 id="roadmap-admin-title">Roadmap</h2>
+        </div>
+        <div className="queue-links">
+          <a href="/roadmap" target="_blank" rel="noreferrer">
+            View /roadmap
+          </a>
+        </div>
+      </div>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <form className="invite-form" onSubmit={create}>
+        <label htmlFor="roadmap-title">Title</label>
+        <input id="roadmap-title" maxLength={120} onChange={(e) => setTitle(e.target.value)} required value={title} />
+        <label htmlFor="roadmap-summary">Summary (optional)</label>
+        <input id="roadmap-summary" maxLength={400} onChange={(e) => setSummary(e.target.value)} value={summary} />
+        <button className="action-link paid-action" type="submit">
+          Add to planned
+        </button>
+      </form>
+      <div className="fix-queue-list">
+        {(data?.items || []).map((item) => (
+          <article className="fix-queue-card" key={item.id}>
+            <div className="fix-queue-main">
+              <div>
+                <span className="status-pill">{ROADMAP_LABELS[item.status] || item.status}</span>
+                <h3>{item.title}</h3>
+                {item.summary && <p>{item.summary}</p>}
+                <p>
+                  {item.votes} {item.votes === 1 ? "vote" : "votes"}
+                  {item.shippedAt ? ` · shipped ${formatDate(item.shippedAt)}` : ""}
+                </p>
+              </div>
+              <div className="fulfillment-grid">
+                <label>
+                  Status
+                  <select
+                    onChange={(event) =>
+                      send(`/admin/roadmap/${enc(item.id)}`, "PATCH", { status: event.target.value })
+                    }
+                    value={item.status}
+                  >
+                    {Object.entries(ROADMAP_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Changelog date
+                  <input
+                    defaultValue={item.changelogDate}
+                    onBlur={(event) =>
+                      event.target.value !== item.changelogDate &&
+                      send(`/admin/roadmap/${enc(item.id)}`, "PATCH", { changelogDate: event.target.value })
+                    }
+                    placeholder="2026-12-05"
+                  />
+                </label>
+                <button
+                  className="action-link"
+                  onClick={() => send(`/admin/roadmap/${enc(item.id)}`, "DELETE")}
+                  type="button"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+        {data && !data.items?.length && (
+          <p className="quiet-note">Nothing on the roadmap yet. Items you add start as planned.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function SupportOps() {
+  return (
+    <>
+      <SupportInbox />
+      <RoadmapManager />
+    </>
+  );
+}

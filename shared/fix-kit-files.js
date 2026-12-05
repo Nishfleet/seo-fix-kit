@@ -5,7 +5,7 @@ import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
 import { csv, slug } from "./text.js";
 import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
-import { STORE_FEED_DESCRIPTIONS, storeFeedFiles } from "./store-markup.js";
+import { STORE_FEED_DESCRIPTIONS, expiredItemsCsvRows, storeFeedFiles } from "./store-markup.js";
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
@@ -346,6 +346,8 @@ export function buildFixKitFiles(report = {}) {
   });
   if (citationRows.length > 1) files.push({ path: "citations.csv", content: csv(citationRows) });
   files.push(...storeFeedFiles(report));
+  const expiredRows = expiredItemsCsvRows(report);
+  if (expiredRows.length) files.push({ path: "expired-items.csv", content: csv(expiredRows) });
   files.push(...headSnippetFiles(report));
   const playbook = buildGrowthPlaybook(report);
   if (playbook) files.push(playbook);

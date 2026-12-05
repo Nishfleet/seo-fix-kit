@@ -1,5 +1,6 @@
 import { clampPageLimit } from "../../shared/audit-engine.js";
 import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
+import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
 import { comparableHost, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import {
   SHOPIFY_SCOPES,
@@ -21,9 +22,11 @@ import {
   WORDPRESS_PLUGIN_README,
   WORDPRESS_PLUGIN_SLUG
 } from "../../shared/fix-apply/wordpress-plugin.js";
+import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "../../shared/fix-apply/wordpress-uninstall.js";
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { zipFiles } from "../../shared/zip.js";
+import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   adapterFor,
@@ -56,7 +59,7 @@ const LOCKED = {
 
 const OpSchema = z.object({
   pageUrl: z.string().max(2048),
-  key: z.string().max(40),
+  key: z.string().max(2100),
   value: z.string().max(20000).nullable(),
   issueIds: z.array(z.string().max(160)).max(50).optional()
 });
@@ -104,7 +107,7 @@ async function session(request, env) {
   return { access };
 }
 
-async function reportContext(request, env, reportId) {
+export async function reportContext(request, env, reportId) {
   const base = await session(request, env);
   if (base.response) return base;
   const row = await ownerReportRow(env, reportId, base.access);
@@ -114,7 +117,7 @@ async function reportContext(request, env, reportId) {
   return { access: base.access, report, row, reportId, siteHost };
 }
 
-async function unlockedReportContext(request, env, reportId) {
+export async function unlockedReportContext(request, env, reportId) {
   const context = await reportContext(request, env, reportId);
   if (context.response) return context;
   if (!(await reportFixesUnlocked(env, context.access, reportId))) return { response: jsonNoStore(LOCKED, 402) };
@@ -123,6 +126,12 @@ async function unlockedReportContext(request, env, reportId) {
 
 const repairItems = async (env, context) =>
   ensureRepairQueueRows(env, context.access, context.reportId, context.report);
+
+const candidateOps = async (env, context) =>
+  opsFromDrafts(
+    await loadAiDrafts(env, context.access.ownerEmail, context.reportId),
+    opsFromRepairItems(await repairItems(env, context))
+  );
 
 async function connectionForReport(env, context, connectionId) {
   let connection;
@@ -206,6 +215,101 @@ export async function listFixConnections(request, env) {
     providers: providerAvailability(env),
     connections: await listConnections(env, base.access.ownerEmail)
   });
+}
+
+const UNINSTALL_NOTES = {
+  wordpress:
+    "Deleting the SEO Fix Kit Connector plugin removes its saved check, the fields it kept itself and the app passwords it was given. Fields written into your SEO plugin stay unless you undo them here first.",
+  shopify:
+    "Uninstalling the Shopify app ends its billing and removes our access. Shopify keeps the titles and descriptions we wrote unless you undo them here first.",
+  webflow: "Removing access in Webflow keeps the fields we wrote unless you undo them here first."
+};
+
+async function appliedForConnection(env, ownerEmail, connectionId) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM fix_applications WHERE owner_email = ? AND connection_id = ? AND status IN ('applied', 'partially_rolled_back')
+      ORDER BY created_at DESC LIMIT 200`
+  )
+    .bind(ownerEmail, connectionId)
+    .all();
+  return rows.results || [];
+}
+
+async function ownedConnection(request, env, params) {
+  const base = await session(request, env);
+  if (base.response) return base;
+  let connection;
+  try {
+    connection = await loadConnection(env, base.access.ownerEmail, params.id);
+  } catch (error) {
+    return { response: jsonNoStore({ error: String(error?.message || error).slice(0, 300) }, 409) };
+  }
+  if (!connection) return { response: jsonNoStore({ error: "Connection not found." }, 404) };
+  return { access: base.access, connection };
+}
+
+export async function getUninstallCheck(request, env, params) {
+  const owned = await ownedConnection(request, env, params);
+  if (owned.response) return owned.response;
+  const rows = await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id);
+  const changes = rows.flatMap((row) =>
+    parseJson(row.changes_json, []).map((change) => ({
+      pageUrl: change.pageUrl,
+      key: change.key,
+      before: change.before ?? "",
+      after: change.after ?? "",
+      appliedAt: row.applied_at
+    }))
+  );
+  return jsonNoStore({
+    ok: true,
+    provider: owned.connection.provider,
+    siteHost: owned.connection.siteHost,
+    applications: rows.length,
+    changes: changes.slice(0, 500),
+    note: UNINSTALL_NOTES[owned.connection.provider] || ""
+  });
+}
+
+export async function revertAllFixes(request, env, params) {
+  const owned = await ownedConnection(request, env, params);
+  if (owned.response) return owned.response;
+  const adapter = adapterFor(owned.connection.provider);
+  if (!adapter) return jsonNoStore({ error: "Unknown CMS." }, 400);
+  const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0 };
+  for (const row of await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id)) {
+    let result;
+    try {
+      result = await rollbackFixes(adapter, owned.connection, parseJson(row.changes_json, []), {
+        publish: Boolean(row.published)
+      });
+    } catch (error) {
+      return jsonNoStore(
+        { ...totals, error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` },
+        502
+      );
+    }
+    totals.applications += 1;
+    totals.restored += result.restored.length + result.alreadyRestored.length;
+    totals.changedSince += result.changedSince.length;
+    totals.failed += result.failed.length;
+    await finishApplication(env, row.id, result.ok ? "rolled_back" : "partially_rolled_back", {
+      error: result.failed[0]?.error || "",
+      result: {
+        restored: result.restored.length,
+        changedSince: result.changedSince.length,
+        failed: result.failed.length
+      },
+      rolledBackAt: new Date().toISOString()
+    });
+    await setQueueStatus(
+      env,
+      { access: owned.access, reportId: row.report_id },
+      [...result.restored, ...result.alreadyRestored].flatMap((change) => change.issueIds || []),
+      "open"
+    );
+  }
+  return jsonNoStore({ ok: totals.failed === 0, ...totals });
 }
 
 export async function deleteFixConnection(request, env, params) {
@@ -538,7 +642,8 @@ export function downloadWordPressPlugin() {
   const folder = WORDPRESS_PLUGIN_SLUG;
   const archive = zipFiles([
     { path: `${folder}/${folder}.php`, content: WORDPRESS_PLUGIN_PHP },
-    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README }
+    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README },
+    { path: `${folder}/uninstall.php`, content: WORDPRESS_PLUGIN_UNINSTALL_PHP }
   ]);
   return new Response(archive, {
     headers: secureHeaders({
@@ -563,7 +668,7 @@ export async function getCmsFixes(request, env, params) {
     .all();
   const applications = [];
   for (const row of rows.results) applications.push(await withRerun(env, context, publicApplication(row)));
-  const candidates = unlocked ? opsFromRepairItems(await repairItems(env, context)) : [];
+  const candidates = unlocked ? await candidateOps(env, context) : [];
   return jsonNoStore({
     ok: true,
     unlocked,
@@ -589,7 +694,9 @@ async function withRerun(env, context, application) {
     const row = await ownerReportRow(env, job.report_id, context.access);
     const rerunReport = row ? parseJson(row.report_json, null) : null;
     if (rerunReport) {
-      const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))];
+      const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))].filter(
+        (issueId) => !issueId.startsWith("ai-")
+      );
       rerun.issues = issueIds.map((issueId) => {
         const issue = repairProofIssueForAction(context.report, { issue_id: issueId });
         return { issueId, title: issue.title || issueId, fixed: rerunReportProvesIssue(rerunReport, issue, "fixed") };
@@ -606,7 +713,7 @@ export async function previewCmsFixes(request, env, params) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const resolved = await connectionForReport(env, context, parsed.data.connectionId);
   if (resolved.response) return resolved.response;
-  const ops = parsed.data.ops || opsFromRepairItems(await repairItems(env, context));
+  const ops = parsed.data.ops || (await candidateOps(env, context));
   let preview;
   try {
     preview = await previewFixes(resolved.adapter, resolved.connection, ops);
