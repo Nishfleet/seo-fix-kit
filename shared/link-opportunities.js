@@ -218,6 +218,8 @@ export function buildLinkOpportunities(input) {
       status: record.status,
       note: record.note || "",
       linkUrl: record.link_url || "",
+      linkStatus: record.link_status || "",
+      linkCheckedAt: record.link_checked_at || null,
       contactedAt: record.contacted_at || null,
       repliedAt: record.replied_at || null,
       wonAt: record.won_at || null,

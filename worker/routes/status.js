@@ -5,6 +5,13 @@ import { jsonNoStore } from "../lib/http.js";
 import { readUpstreamStatus, upstreamTrouble } from "../lib/upstream-status.js";
 import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
+import { configuredEngines } from "../lib/ai-answer-engines.js";
+import { aiEngineHealth } from "../lib/attribution.js";
+import { bingConfigured } from "../lib/bing-webmaster.js";
+import { githubAppConfigured } from "../lib/github-app.js";
+import { adsAccountReady } from "../lib/google-ads.js";
+import { googleConfigured, sealingConfigured } from "../lib/google.js";
+import { microsoftAdsConfigured } from "../lib/microsoft-ads.js";
 
 const CHECK_BUCKET_MS = 15 * 60_000;
 const HISTORY_DAYS = 90;
@@ -28,6 +35,106 @@ async function databaseCheck(env, now = Date.now()) {
   } catch {
     return { ok: false, lastAuditAt: null, auditsFailing: false };
   }
+}
+
+const ENGINE_NAMES = { openai: "ChatGPT", anthropic: "Claude", perplexity: "Perplexity", gemini: "Gemini" };
+
+async function webhookDeliveries(env, sinceIso) {
+  try {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS sent, SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered
+         FROM api_webhook_events WHERE created_at >= ?`
+    )
+      .bind(sinceIso)
+      .first();
+    return { ok: true, sent: Number(row?.sent || 0), delivered: Number(row?.delivered || 0) };
+  } catch {
+    return { ok: false, sent: 0, delivered: 0 };
+  }
+}
+
+export async function integrationStatus(env = {}, now = Date.now()) {
+  const since = new Date(now - DAY_MS).toISOString();
+  const engines = configuredEngines(env);
+  const engineHealth = engines.length ? await aiEngineHealth(env, since).catch(() => []) : [];
+  const failingEngines = [
+    ...new Set(engineHealth.filter((row) => row.failing).map((row) => ENGINE_NAMES[row.provider] || row.provider))
+  ];
+  const webhooks = await webhookDeliveries(env, since);
+  const webhooksFailing = !webhooks.ok || (webhooks.sent >= 10 && webhooks.delivered === 0);
+  const sealed = sealingConfigured(env);
+  return [
+    googleConfigured(env) && {
+      key: "google",
+      name: "Google Search Console and Analytics",
+      ok: true,
+      detail: "Read-only connections to Search Console, GA4, Business Profile and Merchant Center."
+    },
+    adsAccountReady(env) && {
+      key: "google-ads",
+      name: "Google Ads",
+      ok: true,
+      detail: "Account audits and approved changes."
+    },
+    microsoftAdsConfigured(env) && {
+      key: "microsoft-ads",
+      name: "Microsoft Advertising",
+      ok: true,
+      detail: "Account audits and approved changes."
+    },
+    bingConfigured(env) && {
+      key: "bing",
+      name: "Bing Webmaster Tools",
+      ok: true,
+      detail: "Backlinks, keywords and URL submission with your own Bing key."
+    },
+    githubAppConfigured(env) && {
+      key: "github",
+      name: "GitHub pull requests",
+      ok: true,
+      detail: "The SEO Fix Kit GitHub App that opens fix pull requests."
+    },
+    sealed && {
+      key: "wordpress",
+      name: "WordPress",
+      ok: true,
+      detail: "Previewed fixes through the SEO Fix Kit Connector plugin."
+    },
+    sealed &&
+      env.SHOPIFY_API_KEY &&
+      env.SHOPIFY_API_SECRET && {
+        key: "shopify",
+        name: "Shopify",
+        ok: true,
+        detail: "Previewed fixes through the Shopify app."
+      },
+    sealed &&
+      env.WEBFLOW_CLIENT_ID &&
+      env.WEBFLOW_CLIENT_SECRET && {
+        key: "webflow",
+        name: "Webflow",
+        ok: true,
+        detail: "Previewed fixes through the Webflow app."
+      },
+    engines.length > 0 && {
+      key: "ai-engines",
+      name: "AI answer tracking",
+      ok: failingEngines.length === 0,
+      detail: failingEngines.length
+        ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
+        : `Weekly checks of ${engines.map((engine) => ENGINE_NAMES[engine.key] || engine.key).join(", ")}.`
+    },
+    {
+      key: "webhooks",
+      name: "Webhooks and chat alerts",
+      ok: !webhooksFailing,
+      detail: webhooksFailing
+        ? "No webhook or chat alert was delivered in the last 24 hours. We're looking into it."
+        : "Signed webhooks and Slack, Teams, Discord and Google Chat alerts."
+    }
+  ]
+    .filter(Boolean)
+    .map(({ key, name, ok, detail }) => ({ key, name, status: ok ? "operational" : "down", detail }));
 }
 
 export async function serviceStatus(env = {}) {
@@ -64,6 +171,7 @@ export async function serviceStatus(env = {}) {
     }
   ];
   const down = components.filter((component) => !component.ok);
+  const integrations = await integrationStatus(env);
   return {
     ok: down.length === 0,
     status: down.length === 0 ? "operational" : "degraded",
@@ -77,7 +185,8 @@ export async function serviceStatus(env = {}) {
       name,
       status: ok ? "operational" : "down",
       detail
-    }))
+    })),
+    integrations
   };
 }
 
@@ -270,13 +379,24 @@ export function statusHtml(origin, status, history = null, upstream = []) {
           </li>`
     )
     .join("\n          ");
+  const integrations = status.integrations || [];
+  const integrationsDown = integrations.filter((item) => item.status !== "operational").length;
+  const integrationRows = integrations
+    .map(
+      (component) => `<li class="status-row">
+            <span class="status-dot ${component.status === "operational" ? "up" : "down"}" aria-hidden="true"></span>
+            <span><strong>${esc(component.name)}</strong><small>${esc(component.detail)}</small></span>
+            <span class="status-word ${component.status === "operational" ? "up" : "down"}">${component.status === "operational" ? "Working" : "Delayed"}</span>
+          </li>`
+    )
+    .join("\n          ");
   const lastAudit = status.lastAuditCompletedAt ? relativeTime(status.lastAuditCompletedAt) : null;
   return publicProductPageHtml({
     origin,
     path: "/status",
     title: "Service status and uptime",
     description:
-      "Live status of SEO Fix Kit: page checks, site audits, saved reports, sign-in emails and Fix Pack checkout, checked when you load the page.",
+      "Live status of SEO Fix Kit: page checks, site audits, saved reports, sign-in emails, Fix Pack checkout and each integration (Google, Bing, GitHub, CMSs, AI engines, webhooks), checked when you load the page.",
     eyebrow: "Status",
     heading: status.ok ? "Service status: all systems working." : "Service status: some things aren’t working.",
     lead: status.ok
@@ -292,7 +412,20 @@ export function statusHtml(origin, status, history = null, upstream = []) {
         <ul class="status-list">
           ${rows}
         </ul>
-      </section>${upstreamHtml(upstream)}${historyHtml(origin, history)}
+      </section>${
+        integrations.length
+          ? `
+      <section class="status-board" aria-label="Integrations">
+        <div class="status-head ${integrationsDown ? "down" : "up"}">
+          <span class="status-dot ${integrationsDown ? "down" : "up"}" aria-hidden="true"></span>
+          <strong>${integrationsDown ? `${integrationsDown} integration${integrationsDown === 1 ? "" : "s"} delayed` : "All integrations working"}</strong>
+        </div>
+        <ul class="status-list">
+          ${integrationRows}
+        </ul>
+      </section>`
+          : ""
+      }${upstreamHtml(upstream)}${historyHtml(origin, history)}
       <section class="band">
         <h2>About this page</h2>
         <p>Each part is checked live when you load this page: the services it depends on are connected and the database answers.${

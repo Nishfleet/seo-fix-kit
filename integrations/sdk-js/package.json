@@ -1,0 +1,21 @@
+{
+  "name": "@seofixkit/sdk",
+  "version": "0.9.0",
+  "description": "Official JavaScript client for the SEO Fix Kit API: audits, issues, repair queue, links, webhooks and Search Console.",
+  "type": "module",
+  "exports": "./index.js",
+  "files": [
+    "index.js",
+    "README.md"
+  ],
+  "license": "MIT",
+  "homepage": "https://seofixkit.com/docs/api",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nishfleet/seo-fix-kit.git",
+    "directory": "integrations/sdk-js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -86,7 +86,7 @@
   flex: 1;
   flex-wrap: wrap;
   gap: var(--space-4) var(--space-4);
-  margin-left: var(--space-16);
+  margin-inline-start: var(--space-16);
   min-width: 0;
 }
 
@@ -120,7 +120,7 @@
 }
 
 .site-nav .site-nav-sign-in {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .site-nav-trigger svg {
@@ -251,12 +251,12 @@
   }
 
   .site-header-actions {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .site-nav {
     flex: 0 0 100%;
-    margin-left: 0;
+    margin-inline-start: 0;
     order: 3;
     width: 100%;
   }
@@ -329,7 +329,7 @@
   }
 
   .js .site-nav .site-nav-sign-in {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .js .site-nav-menu,

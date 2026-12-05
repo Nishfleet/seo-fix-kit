@@ -15,6 +15,7 @@ import {
   CRAWLER_USER_AGENT,
   dueForCheck,
   htmlBacklinks,
+  pageDirectives,
   linkListPages,
   liveFile,
   pagesToCheck
@@ -177,7 +178,12 @@ export async function crawlPages({ pages, targets, get, minutes = 0, hostsAtOnce
         results.set(url, { status: page.status });
         continue;
       }
-      results.set(url, { status: "ok", links: htmlBacklinks(page.url, page.html, targets, page.robotsHeader) });
+      results.set(url, {
+        status: "ok",
+        url: page.url,
+        noindex: pageDirectives(page.html, page.robotsHeader).noindex,
+        links: htmlBacklinks(page.url, page.html, targets, page.robotsHeader)
+      });
       if (hop === 0) for (const next of linkListPages(page.url, page.html)) enqueue(next, 1);
       if (stats.pages % 1000 === 0) log(`${stats.pages} pages: ${JSON.stringify(stats)}`);
     }

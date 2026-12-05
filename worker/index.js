@@ -18,6 +18,7 @@ import * as aiFixes from "./routes/ai-fixes.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
 import * as proof from "./routes/proof.js";
 import * as auditWidget from "./routes/audit-widget.js";
+import * as agency from "./routes/agency.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
@@ -26,6 +27,13 @@ import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./li
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
+import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
+import {
+  localizedPageResponse,
+  localizedSitemapEntries,
+  refreshLocalizedPages,
+  withPageHreflang
+} from "./routes/localized-pages.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
 import {
@@ -37,18 +45,22 @@ import {
   shouldSample,
   trackDbTime
 } from "./lib/performance.js";
+import { AUDITED_ROUTES, auditRouteResponse } from "./lib/audit-log.js";
 import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
 import * as mcpOAuth from "./routes/mcp-oauth.js";
+import { grantReviewerAccess, revokeReviewerAccess } from "./routes/reviewer-access.js";
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
+import { runLiveTool } from "./routes/live-tools.js";
 import * as status from "./routes/status.js";
 import { recordOpsReport } from "./lib/reliability.js";
 import { readUpstreamStatus } from "./lib/upstream-status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
+import * as passkeys from "./routes/passkeys.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
@@ -62,6 +74,7 @@ import { getContentScores, scoreContent } from "./routes/content-score.js";
 import { buildSiteMigration, pushShopifyRedirects } from "./routes/site-migration.js";
 import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
+import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
@@ -84,7 +97,17 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
-import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
+import { apiReferenceHtml, openApiDocument } from "./routes/api-reference.js";
+import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
+import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
+import {
+  accessibilityHtml,
+  agenciesHtml,
+  pressHtml,
+  securityHtml,
+  securityQuestionnaireCsv
+} from "./routes/company-pages.js";
+import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
 import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
@@ -140,8 +163,11 @@ function originOf(c) {
   return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
 }
 
+const LLMS_LINK = '</llms.txt>; rel="alternate"; type="text/plain"';
+
 function textResponse(body, contentType, extraHeaders = {}) {
-  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...extraHeaders }) });
+  const llms = contentType.startsWith("text/html") ? { link: LLMS_LINK } : {};
+  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...llms, ...extraHeaders }) });
 }
 
 function htmlPage(render) {
@@ -211,7 +237,64 @@ app.use("*", async (c, next) => {
   return next();
 });
 
+const INTERNAL_HEADERS = ["cf-ipcountry", "accept-language", "user-agent"];
+
+function renderEnglishPage(env, origin, sourceHeaders = new Headers()) {
+  return (path) => {
+    const headers = new Headers({ accept: "text/html" });
+    for (const name of INTERNAL_HEADERS) if (sourceHeaders.get(name)) headers.set(name, sourceHeaders.get(name));
+    return app.fetch(new Request(`${origin}${path}`, { headers }), env, {
+      waitUntil() {},
+      passThroughOnException() {}
+    });
+  };
+}
+
+for (const path of LOCALIZED_PATHS) {
+  app.use(path, async (c, next) => {
+    await next();
+    if (c.req.method !== "GET") return;
+    const updated = await withPageHreflang(c.res, c.env, originOf(c), path);
+    if (updated === c.res) return;
+    c.res = undefined;
+    c.res = updated;
+  });
+}
+
+for (const lang of LOCALES) {
+  app.get(`/${lang}`, (c) => c.redirect(`/${lang}/`, 301));
+  for (const path of LOCALIZED_PATHS) {
+    app.get(localizedPath(lang, path), async (c) => {
+      const origin = originOf(c);
+      const response = await localizedPageResponse({
+        env: c.env,
+        origin,
+        lang,
+        path,
+        renderEnglish: renderEnglishPage(c.env, origin, c.req.raw.headers)
+      });
+      return response || c.notFound();
+    });
+  }
+}
+
 const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+app.use("/api/*", async (c, next) => {
+  await next();
+  const pattern = routePath(c, -1);
+  const key = `${c.req.method} ${pattern}`;
+  if (!AUDITED_ROUTES.has(key) || !c.env?.WAITLIST_DB) return;
+  const segments = new URL(c.req.url).pathname.split("/");
+  const params = Object.fromEntries(
+    pattern
+      .split("/")
+      .map((part, index) => [part, segments[index]])
+      .filter(([part]) => part.startsWith(":"))
+      .map(([part, value]) => [part.slice(1), decodeURIComponent(value || "")])
+  );
+  await auditRouteResponse(c.env, c.req.raw, key, params, c.res);
+});
 
 app.use("*", async (c, next) => {
   const { pathname } = new URL(c.req.url);
@@ -261,6 +344,15 @@ app.post("/api/access/track", route(access.recordAccessBeacon));
 app.post("/api/beta/login", route(access.betaLogin));
 app.get("/api/beta/session", route(access.betaSession));
 app.post("/api/beta/logout", route(access.betaLogout));
+app.post("/api/passkeys/login/options", route(passkeys.passkeyLoginOptions));
+app.post("/api/passkeys/login", route(passkeys.passkeyLogin));
+app.post("/api/passkeys/register/options", route(passkeys.passkeyRegisterOptions));
+app.post("/api/passkeys/register", route(passkeys.registerPasskey));
+app.patch("/api/passkeys/:id", route(passkeys.renamePasskey));
+app.delete("/api/passkeys/:id", route(passkeys.deletePasskey));
+app.get("/api/account/security", route(passkeys.getAccountSecurity));
+app.post("/api/account/sessions/revoke", route(passkeys.revokeSession));
+app.post("/api/account/sessions/revoke-all", route(passkeys.revokeAllSessions));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
@@ -297,6 +389,7 @@ app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.get("/api/account/export", route(account.exportOwnAccount));
+app.get("/api/account/audit-log", route(account.getAuditLog));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
@@ -340,6 +433,7 @@ app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
 app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
 app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
+app.post("/api/tools/live", route(runLiveTool));
 
 const requireFullReport = async (c, next) => {
   if (!teaserReportsOn(c.env)) return next();
@@ -371,7 +465,11 @@ for (const path of [
   "/api/reports/:id/feed",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
+  "/api/reports/:id/reviews",
+  "/api/reports/:id/review-drafts",
+  "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/link-outreach/*",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
   "/api/reports/:id/ads-changes",
@@ -417,8 +515,13 @@ app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
+app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
+app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
+app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
+app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
+app.post("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
@@ -459,6 +562,7 @@ for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth
   app.get(path, route(mcpOAuth.protectedResourceMetadata));
 }
 app.get("/.well-known/oauth-authorization-server", route(mcpOAuth.authorizationServerMetadata));
+app.get("/.well-known/openai-apps-challenge", route(mcpOAuth.openAiAppsChallenge));
 for (const path of [
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-authorization-server",
@@ -489,6 +593,7 @@ app.put("/v1/sites/:host/segments", route(siteSegments.apiPutSiteSegments));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
 app.get("/v1/audits", route(developerApi.apiListAudits));
+app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
@@ -530,8 +635,12 @@ app.get("/admin/funnel", route(admin.getFunnelSummary));
 app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
+app.post("/admin/reviewer-access", route(grantReviewerAccess));
+app.delete("/admin/reviewer-access", route(revokeReviewerAccess));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
 app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
+app.get("/admin/data-requests", route(admin.exportSubjectAdmin));
+app.post("/admin/data-requests/erase", route(admin.eraseSubjectAdmin));
 app.get("/admin/feedback", route(feedback.listFeedback));
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
@@ -603,6 +712,25 @@ app.post("/api/widget", badgeRoute(auditWidget.createAuditWidget));
 app.delete("/api/widget", badgeRoute(auditWidget.revokeAuditWidget));
 app.get("/embed/:id", badgeRoute(auditWidget.showWidgetPage));
 app.post("/api/embed/:id/check", badgeRoute(auditWidget.runWidgetCheck));
+app.get("/api/agency/clients", badgeRoute(agency.listAgencyClients));
+app.patch("/api/agency/clients/:host", badgeRoute(agency.updateAgencyClient));
+app.get("/api/agency/clients/:host/log", badgeRoute(agency.getAgencyWorkLog));
+app.post("/api/agency/clients/:host/log", badgeRoute(agency.addAgencyWorkNote));
+app.post("/api/agency/clients/:host/portal-users", badgeRoute(agency.addPortalUser));
+app.delete("/api/agency/portal-users/:id", badgeRoute(agency.removePortalUser));
+app.get("/api/agency/prospects", badgeRoute(agency.listProspects));
+app.post("/api/agency/prospects", badgeRoute(agency.startProspects));
+app.get("/api/agency/prospects.csv", badgeRoute(agency.downloadProspectsCsv));
+app.get("/api/agency/proposals", badgeRoute(agency.listProposals));
+app.delete("/api/agency/proposals/:id", badgeRoute(agency.revokeProposal));
+app.get("/api/agency/widget", badgeRoute(agency.getWidgetSettings));
+app.put("/api/agency/widget", badgeRoute(agency.saveWidgetSettings));
+app.post("/api/reports/:id/proposals", badgeRoute(agency.createProposal));
+app.get("/api/reports/:id/client-summary", badgeRoute(agency.getClientSummary));
+app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary));
+app.get("/p/:id", badgeRoute(agency.showProposal));
+app.all("/portal", badgeRoute(agency.clientPortal));
+app.all("/portal/*", badgeRoute(agency.clientPortal));
 
 app.get("/fixture/rendered-page", (c) =>
   textResponse(renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
@@ -626,8 +754,21 @@ for (const keyPath of indexNowKeyFilePaths()) {
     textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
   );
 }
-app.get("/sitemap.xml", (c) => textResponse(rootSitemap(originOf(c)), "application/xml; charset=utf-8"));
+app.get("/sitemap.xml", async (c) => {
+  const origin = originOf(c);
+  const localized = await localizedSitemapEntries(c.env, origin);
+  const xml = rootSitemap(origin);
+  return textResponse(
+    localized
+      ? xml
+          .replace("<urlset ", '<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" ')
+          .replace("</urlset>", `${localized}</urlset>`)
+      : xml,
+    "application/xml; charset=utf-8"
+  );
+});
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c)), "text/plain; charset=utf-8"));
+app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c)), "text/plain; charset=utf-8"));
 
 app.get("/privacy", htmlPage(pages.privacyHtml));
 app.get("/support", htmlPage(pages.supportHtml));
@@ -636,8 +777,38 @@ app.get("/dpa", htmlPage(pages.dpaHtml));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
-app.get("/docs", htmlPage(pages.docsHtml));
+app.get("/docs/api", htmlPage(apiReferenceHtml));
+app.get("/openapi.json", (c) =>
+  textResponse(JSON.stringify(openApiDocument(originOf(c)), null, 2), "application/json; charset=utf-8", {
+    "access-control-allow-origin": "*",
+    "cache-control": "public, max-age=3600"
+  })
+);
+app.get("/docs", (c) => textResponse(helpIndexHtml(originOf(c), c.req.query("q")), "text/html; charset=utf-8"));
+app.get("/docs/:slug", (c) => {
+  const slug = c.req.param("slug");
+  if (slug.endsWith(".md")) {
+    const markdown = helpMarkdown(originOf(c), slug.slice(0, -3));
+    return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
+  }
+  const html = helpArticleHtml(originOf(c), slug);
+  return html
+    ? textResponse(html, "text/html; charset=utf-8", {
+        link: `${LLMS_LINK}, </docs/${slug}.md>; rel="alternate"; type="text/markdown"`
+      })
+    : c.notFound();
+});
 app.get("/changelog", htmlPage(pages.changelogHtml));
+app.get("/issues", htmlPage(issuesIndexHtml));
+app.get("/issues/:slug", (c) => {
+  const slug = c.req.param("slug");
+  if (slug.endsWith(".md")) {
+    const markdown = issueMarkdownText(originOf(c), slug.slice(0, -3));
+    return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
+  }
+  const html = issueHtml(originOf(c), slug);
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+});
 app.get("/blog", htmlPage(pages.blogIndexHtml));
 app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));
 app.get("/blog/:slug", (c) => {
@@ -695,8 +866,16 @@ app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
 app.get("/tools", htmlPage(toolsIndexHtml));
 app.get("/about", htmlPage(pages.aboutHtml));
 app.get("/security", htmlPage(securityHtml));
+app.get("/security/questionnaire.csv", () =>
+  textResponse(securityQuestionnaireCsv(), "text/csv; charset=utf-8", {
+    "content-disposition": 'attachment; filename="seo-fix-kit-security-questionnaire.csv"'
+  })
+);
+for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect("/security", 301));
+app.get("/accessibility", htmlPage(accessibilityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
+app.get("/ai-prompts", htmlPage(aiPromptsHtml));
 app.get("/status", async (c) => {
   const [current, history, upstream] = await Promise.all([
     status.serviceStatus(c.env),
@@ -818,7 +997,16 @@ export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 
 export default {
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(runScheduledTasks(env, scheduledTasks(env)));
+    ctx.waitUntil(
+      runScheduledTasks(env, [
+        ...scheduledTasks(env),
+        [
+          "refreshLocalizedPages",
+          (scheduledEnv) =>
+            refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
+        ]
+      ])
+    );
   },
 
   async queue(batch, rawEnv) {
@@ -828,6 +1016,9 @@ export default {
       try {
         if (body.kind === "audit-job" && isSafeUuid(String(body.jobId || ""))) {
           await processAuditJob(env, body.jobId, { appOrigin: body.appOrigin || "https://seofixkit.com" });
+        }
+        if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {
+          await agency.processProspect(env, body.id, { appOrigin: body.appOrigin || "https://seofixkit.com" });
         }
         message.ack();
       } catch (error) {

@@ -1,4 +1,5 @@
 import { createShopifyAdapter } from "../../shared/fix-apply/shopify.js";
+import { recordWorkspaceEvent } from "./audit-log.js";
 import { createWebflowAdapter } from "../../shared/fix-apply/webflow.js";
 import { createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
@@ -74,6 +75,7 @@ export async function saveConnection(env, { ownerEmail, provider, siteHost, acco
   )
     .bind(id, ownerEmail, provider, siteHost, accountLabel || "", JSON.stringify(meta || {}), sealed, now, now)
     .run();
+  await recordWorkspaceEvent(env, null, { ownerEmail, action: "cms.connected", target: `${provider}: ${siteHost}` });
   return id;
 }
 

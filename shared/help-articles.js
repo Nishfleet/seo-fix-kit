@@ -1,0 +1,610 @@
+import { CRAWL_DEPTH_TIERS } from "./crawl-depth.js";
+import { KEYWORD_VOLUME_CAPS } from "./keyword-volume.js";
+import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
+import { RANK_TRACKING_CAPS } from "./rank-tracking.js";
+
+const TIER = Object.fromEntries(CRAWL_DEPTH_TIERS.map((tier) => [tier.id, tier]));
+const pages = (count) => count.toLocaleString("en-US");
+
+export const HELP_CATEGORIES = [
+  { id: "start", title: "Getting started", description: "Add a site, prove you own it and run your first audit." },
+  { id: "report", title: "Reports", description: "Read the score, share it with a client and export it." },
+  { id: "fixes", title: "Ship the fixes", description: "Fix files, GitHub pull requests, CMS changes and reruns." },
+  { id: "connect", title: "Connect your data", description: "Google, Bing, ads accounts, alerts and monitoring." },
+  { id: "growth", title: "Rankings, links and AI search", description: "Track keywords, backlinks and AI answers." },
+  { id: "agency", title: "Agencies", description: "White label, report domains, the audit widget and teammates." },
+  {
+    id: "plans",
+    title: "Plans and billing",
+    description: "What each plan unlocks, invoices, cancelling, refunds and referrals."
+  },
+  { id: "api", title: "API, webhooks and MCP", description: "Automate audits from code, Zapier or your AI assistant." }
+];
+
+const UPDATED = "2026-12-05";
+
+export const HELP_ARTICLES = [
+  {
+    slug: "first-audit",
+    category: "start",
+    title: "Run your first audit",
+    summary: "Check one page free, or sign in and audit a whole site in about a minute.",
+    keywords: ["start", "begin", "new", "scan", "crawl", "check"],
+    steps: [
+      "To check a single page with no account, open [Check one page](/check) and paste its address.",
+      "To audit a site, [sign in](/beta) with the email link. Nothing to install, no password.",
+      `Enter the site's address and start the audit. A ${TIER.quick.label} of up to ${TIER.quick.pages} pages starts straight away, even before you prove you own the site.`,
+      "Small sites finish in about a minute. You get an email when the report is ready."
+    ],
+    body: [
+      { heading: "Bigger audits" },
+      `${TIER.site.label}s (${TIER.site.pages} pages) and ${TIER.deep.label.toLowerCase()}s (${pages(TIER.deep.pages)} pages), competitor comparisons, keywords, custom extraction and password-protected staging sites need a site you have verified. See [Verify that you own a site](/docs/verify-site).`,
+      "Audits are rate limited per account and per site. If you hit a limit, the app tells you when you can start the next one.",
+      { heading: "What you see without a plan" },
+      "The free audit shows the site's score and how many problems it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks every problem with its evidence and fix. See [Plans and what they unlock](/docs/plans)."
+    ],
+    related: ["verify-site", "read-report", "plans"]
+  },
+  {
+    slug: "verify-site",
+    category: "start",
+    title: "Verify that you own a site",
+    summary:
+      "Prove ownership with a meta tag, a DNS record or a file, or automatically by connecting Search Console or your CMS.",
+    keywords: ["verification", "ownership", "dns", "txt", "meta tag", "claim", "domain"],
+    steps: [
+      "Open **Sites** in the app and add the domain under **Add a site**.",
+      "Under **Your sites**, open the site's verification steps and pick one method.",
+      "Add the record, then click **Verify**."
+    ],
+    body: [
+      { heading: "The three methods" },
+      {
+        list: [
+          '**Meta tag** (easiest): add `<meta name="seofixkit-site-verification" content="YOUR-TOKEN" />` to your homepage\'s head.',
+          "**DNS TXT record** on `_seofixkit.yourdomain.com` with the value `seofixkit-site-verification=YOUR-TOKEN`.",
+          "**File** at `/.well-known/seofixkit.txt` containing the same value."
+        ]
+      },
+      "The app shows your token. example.com and www.example.com count as the same site.",
+      { heading: "Verify automatically" },
+      "Connect Google with a Search Console property for the site, or connect the site's WordPress, Shopify or Webflow, and the site counts as verified with no record to add.",
+      {
+        note: "Not verified yet? Leave the record in place. We keep checking in the background, so DNS that is slow to update still goes through."
+      },
+      `Verified sites unlock crawls of up to ${pages(TIER.deep.pages)} pages and weekly checks.`
+    ],
+    related: ["first-audit", "google-search-console", "add-sites-in-bulk"]
+  },
+  {
+    slug: "add-sites-in-bulk",
+    category: "start",
+    title: "Add many sites at once",
+    summary: "Paste a list of domains or upload a CSV, and see what was added, skipped or over your plan's limit.",
+    keywords: ["bulk", "import", "csv", "list", "clients", "many"],
+    steps: [
+      "On **Sites**, open **Add a site** and expand **Add many sites at once**.",
+      "Paste domains one per line, or upload a .csv or .txt file. Only the first column is read and a header row is skipped.",
+      "Each row comes back as added, already there, duplicate, invalid or over your plan's limit."
+    ],
+    body: [
+      `Up to 200 rows per upload. Accounts can hold ${BETA_AGENCY_LIMITS.clientSites} sites, or ${PAID_AGENCY_LIMITS.clientSites} client sites with Agency Workspace.`,
+      "Each new site still needs verifying. See [Verify that you own a site](/docs/verify-site).",
+      "Developers can do the same with `POST /v1/projects/bulk`. See [API keys and the REST API](/docs/api-keys)."
+    ],
+    related: ["verify-site", "agency-white-label"]
+  },
+  {
+    slug: "read-report",
+    category: "report",
+    title: "Read a report",
+    summary: "How the score works, what each problem shows, and why some findings are listed as false alarms.",
+    keywords: ["score", "problems", "findings", "severity", "false alarm", "evidence", "tabs"],
+    body: [
+      "The score starts at 100 and loses points for each problem, more for critical ones. Repeats of the same template problem count less, so one bad template doesn't sink the score.",
+      "Each problem shows why it matters, the evidence from the page, the fix and how to check it worked. Findings that the real browser render ruled out are listed as false alarms, so you know they were checked.",
+      "With Search Console or GA4 connected, fixes on pages that bring clicks and sales come first.",
+      { heading: "Tabs" },
+      {
+        list: [
+          "**Problems**: every finding, with filters and **Download CSV**.",
+          "**Repair board**: assign, draft and track each fix until a rerun proves it.",
+          "**Pages**: per-page scores.",
+          "**Insights**: rankings, keywords, links, AI visibility and paid ads, where your plan includes them.",
+          "**Share**: client links, PDF and white label."
+        ]
+      },
+      { heading: "Report language" },
+      "Paid plans can switch a report into Español, Deutsch, Français, Português, Italiano, Nederlands, 日本語, हिन्दी, Polski, Svenska, Türkçe, Bahasa Indonesia, 한국어, 简体中文 or العربية (right to left) with the **Report language** picker. Evidence, URLs and code stay as they are."
+    ],
+    related: ["share-report", "repair-queue", "fix-files"]
+  },
+  {
+    slug: "share-report",
+    category: "report",
+    title: "Share a report, download a PDF or export CSV",
+    summary: "Client links with an optional password and expiry, PDFs, and CSV exports of problems.",
+    keywords: ["share", "link", "pdf", "csv", "export", "client", "password", "expire", "download"],
+    steps: [
+      "Open the report's **Share** tab.",
+      "Under **Client link**, enter the client's name and, if you like, a password (10 characters or more) with a hint and an expiry in days.",
+      "Click **Create link**, then **Copy link** or **Open**."
+    ],
+    body: [
+      `Each link has its own **PDF** and **Revoke** buttons and shows when it was last viewed. A report holds ${BETA_AGENCY_LIMITS.clientLinksPerReport} client links, or ${PAID_AGENCY_LIMITS.clientLinksPerReport} with Agency Workspace.`,
+      "The report header also has **Copy link**, **Download PDF** and **Download brief** (Markdown for a developer or an AI assistant).",
+      "**Download CSV** on the Problems tab exports the problems you have filtered to.",
+      "A link stops working when it expires, when you revoke it, or when the report itself expires.",
+      "Without Agency Workspace, client links and PDFs carry SEO Fix Kit branding. See [White label your reports](/docs/agency-white-label)."
+    ],
+    related: ["agency-white-label", "read-report"]
+  },
+  {
+    slug: "fix-files",
+    category: "fixes",
+    title: "Download the fix files",
+    summary:
+      "A checklist, tracker CSV, per-page code, sitemap and robots.txt changes, llms.txt and an AI prompt for your developer.",
+    keywords: ["fix pack", "download", "zip", "code", "checklist", "developer", "ai prompt"],
+    body: [
+      "Unlocked reports include a fix-files bundle: a fix checklist, a tracker CSV, code for each page, sitemap.xml and robots.txt changes, an llms.txt, the broken-link list, and a prompt you can paste into an AI coding assistant.",
+      "Prefer not to copy files by hand? Ship the same fixes as a [GitHub pull request](/docs/github-pull-requests) or [apply them in WordPress, Shopify or Webflow](/docs/cms-fixes).",
+      "When the fixes are live, [rerun the audit](/docs/repair-queue) to confirm them."
+    ],
+    related: ["github-pull-requests", "cms-fixes", "repair-queue"]
+  },
+  {
+    slug: "github-pull-requests",
+    category: "fixes",
+    title: "Get the fixes as a GitHub pull request",
+    summary:
+      "Install the GitHub App on your repository and open a pull request with the fixes. Nothing goes live until you merge it.",
+    keywords: ["github", "pull request", "pr", "repository", "git", "code"],
+    steps: [
+      "On an unlocked report, open the fix kit and find **Or get the fixes as a pull request**.",
+      "Click **Connect GitHub** and install the SEO Fix Kit app on the repositories you choose.",
+      "Pick the site's **Repository** and click **Open pull request**."
+    ],
+    body: [
+      { heading: "What the pull request contains" },
+      {
+        list: [
+          "Edits to your page templates where they are safe: titles, descriptions, canonicals and structured data.",
+          "robots.txt, sitemap.xml or llms.txt at the root, if missing.",
+          "A `seo-fix-kit/` folder with FIXES.md, per-page code and an AI prompt for the rest.",
+          'A list of what\'s left for you, and a checklist ending in "deploy, then rerun the audit".'
+        ]
+      },
+      "We never merge. Review the pull request like any other, then merge and deploy.",
+      "Pull requests come with a Fix Pack for that report, and with Pro and Agency Workspace on every report. Disconnect GitHub from the same panel at any time."
+    ],
+    related: ["cms-fixes", "repair-queue", "fix-files"]
+  },
+  {
+    slug: "cms-fixes",
+    category: "fixes",
+    title: "Apply fixes in WordPress, Shopify or Webflow",
+    summary: "Connect your CMS, preview every change, apply it, check it worked, and undo it if you need to.",
+    keywords: ["wordpress", "shopify", "webflow", "cms", "apply", "undo", "plugin", "yoast", "rank math"],
+    body: [
+      "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
+      { heading: "Connect your CMS" },
+      {
+        list: [
+          "**WordPress**: install the free SEO Fix Kit Connector plugin (Plugins, Add New, Upload, using the zip the panel links to), then click **Connect WordPress** and approve access on your site. It works with Yoast, Rank Math, SEOPress and AIOSEO, and needs Application Passwords turned on.",
+          "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
+          "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying."
+        ]
+      },
+      { heading: "Preview, apply, undo" },
+      {
+        steps: [
+          "Click **Preview fixes** to see each change before and after. Edit any of them and untick the ones you don't want.",
+          "Click **Apply changes**. Fixes that can't be automated are listed as needing a hand edit.",
+          "Click **Check it worked** for a live check. A re-audit then shows how many problems are fixed.",
+          "Changed your mind? Click **Undo**."
+        ]
+      }
+    ],
+    related: ["github-pull-requests", "repair-queue", "verify-site"]
+  },
+  {
+    slug: "repair-queue",
+    category: "fixes",
+    title: "Rerun an audit and track each fix",
+    summary: "Use Check again after you ship, and the repair board marks each fix fixed only when a rerun proves it.",
+    keywords: ["rerun", "re-audit", "check again", "repair board", "fixed", "regressed", "assign"],
+    body: [
+      "Click **Check again** in the report header once your fixes are live.",
+      "A Fix Pack includes a rerun. If you don't run one, we re-audit the site for you 3 or more days after payment (within 30 days) and tell you how the score moved.",
+      { heading: "The repair board" },
+      "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
+      "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
+      "Pro and Agency Workspace re-audit verified sites every week. See [Weekly checks and alerts](/docs/monitoring-and-alerts)."
+    ],
+    related: ["monitoring-and-alerts", "github-pull-requests", "cms-fixes"]
+  },
+  {
+    slug: "google-search-console",
+    category: "connect",
+    title: "Connect Search Console and Google Analytics",
+    summary: "One read-only Google connection ranks every fix by your real clicks, conversions and revenue.",
+    keywords: ["google", "gsc", "search console", "ga4", "analytics", "oauth", "business profile", "merchant center"],
+    steps: [
+      "On **Sites**, find **Google data** and click **Connect Google**.",
+      "Approve read-only access to Search Console and Google Analytics.",
+      "Link each site to its Search Console property and GA4 property."
+    ],
+    body: [
+      "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalization, pages that lost all impressions and unindexed pages.",
+      "From the same card you can add Business Profile, Google Ads and Merchant Center.",
+      "Connecting Google needs a Fix Pack, Pro or Agency Workspace. It also verifies the site for you.",
+      "Disconnect from Sites at any time. Disconnecting also revokes our access at Google."
+    ],
+    related: ["bing-webmaster-tools", "ads-accounts", "verify-site"]
+  },
+  {
+    slug: "bing-webmaster-tools",
+    category: "connect",
+    title: "Connect Bing Webmaster Tools",
+    summary: "Paste your Bing API key to add Bing's backlinks and keyword data to your reports.",
+    keywords: ["bing", "webmaster", "api key", "backlinks", "microsoft"],
+    steps: [
+      "In Bing Webmaster Tools, open Settings, then API access, and copy your API key.",
+      "In the app, open **Sites**, find **Backlinks from Bing Webmaster Tools**, paste the key and click **Save key**."
+    ],
+    body: [
+      "Access is read-only. Click **Remove key** to disconnect.",
+      "If Bing lists none of your sites, add and verify them in Bing first. Bing can import them from Search Console in one step.",
+      "Needs a Fix Pack, Pro or Agency Workspace."
+    ],
+    related: ["google-search-console", "backlinks"]
+  },
+  {
+    slug: "ads-accounts",
+    category: "connect",
+    title: "Connect Google Ads or Microsoft Advertising",
+    summary: "Audit recent ad spend for wasted searches, and apply approved changes or paused ad drafts.",
+    keywords: ["google ads", "microsoft ads", "ppc", "paid ads", "negative keywords", "adwords"],
+    body: [
+      "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card.",
+      "Reports then show spend on searches that never convert, negative keywords to add, paid searches you already rank top 3 for, low Quality Score keywords, limited campaigns and broken conversion tracking.",
+      "Nothing changes in your account unless you approve it in the report's paid ads panel. New ads are always added paused. You can also download everything for Google Ads Editor."
+    ],
+    related: ["google-search-console", "mcp"]
+  },
+  {
+    slug: "monitoring-and-alerts",
+    category: "connect",
+    title: "Weekly checks, uptime and alerts",
+    summary:
+      "Re-audit verified sites every week, watch uptime, and get alerts by email, Slack, Teams, Discord or Google Chat.",
+    keywords: [
+      "monitor",
+      "weekly",
+      "schedule",
+      "uptime",
+      "down",
+      "alerts",
+      "slack",
+      "teams",
+      "discord",
+      "google chat",
+      "email"
+    ],
+    body: [
+      { heading: "Weekly checks" },
+      `On **Sites**, click **Turn on weekly checks** for a verified site, or turn them on for every verified site at once. Pro covers ${PAID_MONITOR_LIMIT} sites and Agency Workspace ${PAID_AGENCY_LIMITS.clientSites}.`,
+      { heading: "Uptime" },
+      "Sites on a paid plan are checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
+      { heading: "Email" },
+      "On **Alerts & API**, the email toggle sends a note when an audit finishes and after each weekly check: what got fixed, what's new and what to do next.",
+      { heading: "Chat alerts" },
+      "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, and fixes that are confirmed or that regress. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
+    ],
+    related: ["repair-queue", "webhooks"]
+  },
+  {
+    slug: "chrome-extension",
+    category: "connect",
+    title: "Use the Chrome extension",
+    summary: "Check the page in your current tab in one click, then open a full audit.",
+    keywords: ["chrome", "extension", "browser", "toolbar"],
+    body: [
+      "The extension checks the tab you're on: title, meta description, canonical, noindex, headings, viewport, language, structured data, image alt text, Open Graph, hreflang and more. One click opens a full audit of that page.",
+      "It asks only for access to the active tab when you click it, and sends nothing anywhere."
+    ],
+    related: ["first-audit"]
+  },
+  {
+    slug: "ai-visibility",
+    category: "growth",
+    title: "Track your brand in AI answers",
+    summary:
+      "See each week whether ChatGPT, Claude, Perplexity and Gemini mention and cite your site, and who they pick instead.",
+    keywords: ["ai", "chatgpt", "claude", "perplexity", "gemini", "geo", "aeo", "citations", "share of voice", "llm"],
+    body: [
+      "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
+      "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close.",
+      "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
+      "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
+    ],
+    related: ["rank-tracking", "backlinks"]
+  },
+  {
+    slug: "rank-tracking",
+    category: "growth",
+    title: "Track rankings and keyword volumes",
+    summary: "Google positions for your top keywords against your competitors, with search volumes and difficulty.",
+    keywords: ["rank", "ranking", "position", "keywords", "serp", "volume", "difficulty", "competitors"],
+    body: [
+      "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
+      `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
+      `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
+    ],
+    related: ["google-search-console", "ai-visibility"]
+  },
+  {
+    slug: "backlinks",
+    category: "growth",
+    title: "Backlinks and link opportunities",
+    summary: "Your strongest linking pages, new and lost links, and a ranked list of sites worth asking for a link.",
+    keywords: ["backlinks", "links", "referring domains", "authority", "outreach", "link building", "anchor"],
+    body: [
+      "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
+      "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
+      "Data comes from Common Crawl's public web graph, your own Bing Webmaster Tools, and links you import."
+    ],
+    related: ["bing-webmaster-tools", "ai-visibility"]
+  },
+  {
+    slug: "agency-white-label",
+    category: "agency",
+    title: "White label your reports",
+    summary: "Put your agency's name, logo, colours and domain on client links and PDFs.",
+    keywords: ["white label", "branding", "logo", "agency", "client", "colours", "colors"],
+    steps: [
+      "Open any report's **Share** tab.",
+      "Fill in your agency name, logo URL, brand and accent colours, display domain and footer text.",
+      "Save. Every client link and PDF from then on carries your brand."
+    ],
+    body: [
+      `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates, ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report and ${PAID_AGENCY_LIMITS.reportDomains} report domains.`,
+      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains)."
+    ],
+    related: ["report-domains", "audit-widget", "teammates"]
+  },
+  {
+    slug: "report-domains",
+    category: "agency",
+    title: "Use your own report domain",
+    summary: "Serve client reports from a subdomain such as reports.youragency.com.",
+    keywords: ["custom domain", "cname", "subdomain", "report domain", "agency", "dns"],
+    steps: [
+      "On a report's **Share** tab, enter a report subdomain such as reports.youragency.com and click **Add domain**.",
+      "Add the TXT record the app shows on `_seofixkit-report-domain.reports.youragency.com`.",
+      "Add a CNAME from the subdomain to the target the app shows.",
+      "Once both records are found, client links use your domain."
+    ],
+    body: [`Agency Workspace includes ${PAID_AGENCY_LIMITS.reportDomains} report domains.`],
+    related: ["agency-white-label"]
+  },
+  {
+    slug: "audit-widget",
+    category: "agency",
+    title: "Add the lead-capture audit widget to your site",
+    summary: "Embed a free SEO check on your agency site and get each lead by email.",
+    keywords: ["widget", "embed", "lead", "iframe", "agency", "lead generation"],
+    steps: [
+      "Open **Alerts & API** and find **Audit widget**.",
+      "Click **Get the widget**, then **Copy embed code**.",
+      "Paste the code into any page of your site. Use **Preview** to see it first."
+    ],
+    body: [
+      "Visitors enter their site and email and get a free check. Each lead is emailed to you and listed under Leads.",
+      "Click **Turn off widget** to stop it at any time. The widget comes with Agency Workspace."
+    ],
+    related: ["agency-white-label"]
+  },
+  {
+    slug: "teammates",
+    category: "agency",
+    title: "Invite teammates",
+    summary: "Add teammates to a report's repair board and assign them fixes.",
+    keywords: ["team", "teammate", "seats", "invite", "collaborate", "assign"],
+    body: [
+      "Open a report's **Repair board** and add a teammate by email. They can then pick up and update the fixes assigned to them.",
+      `Workspaces hold up to ${PAID_AGENCY_LIMITS.teamSeats} active teammates.`
+    ],
+    related: ["repair-queue", "agency-white-label"]
+  },
+  {
+    slug: "plans",
+    category: "plans",
+    title: "Plans and what they unlock",
+    summary: "The free audit, a one-time Fix Pack for one report, and the Pro and Agency Workspace plans.",
+    keywords: ["pricing", "plan", "fix pack", "pro", "agency", "free", "upgrade", "teaser", "unlock"],
+    body: [
+      {
+        list: [
+          "**Free audit**: the score and how many problems were found, by area and severity.",
+          "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun.",
+          `**Pro** (monthly or yearly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites, AI visibility on 3 sites, rankings, keywords and links.`,
+          `**Agency Workspace** (monthly or yearly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
+        ]
+      },
+      "Current prices are on [Pricing](/pricing). Checkout is handled by Dodo Payments, which charges any sales tax or VAT due."
+    ],
+    related: ["billing", "refunds", "referrals"]
+  },
+  {
+    slug: "billing",
+    category: "plans",
+    title: "Manage billing, invoices and cancelling",
+    summary: "Change or cancel your plan, update your card and download invoices from Billing.",
+    keywords: ["billing", "invoice", "receipt", "cancel", "card", "payment", "annual", "yearly", "failed payment"],
+    body: [
+      "Open **Billing** in the app and click **Manage billing**. The billing portal lets you cancel or change your plan, update your card and download invoices. Payment history is on the Billing page too.",
+      "Tick **Pay yearly** when you upgrade to be billed once a year.",
+      "Plans renew automatically until you cancel. Cancel any time from the billing portal or by emailing support.",
+      { heading: "If a payment fails" },
+      "We email you and pause the plan. Your reports stay safe. Update your card under **Billing** and the plan picks up again."
+    ],
+    related: ["refunds", "plans", "delete-account"]
+  },
+  {
+    slug: "refunds",
+    category: "plans",
+    title: "Refunds",
+    summary: "When a Fix Pack or a plan payment can be refunded, and how to ask.",
+    keywords: ["refund", "money back", "chargeback", "guarantee"],
+    body: [
+      {
+        list: [
+          "**Fix Pack**: a full refund within 14 days if the repair pass hasn't started. After work starts, we review each request case by case.",
+          "**Plans**: your first plan payment is refundable within 14 days. Any charge after you cancelled, and any duplicate charge, is refunded in full.",
+          "Shopify App Store installs follow Shopify's billing."
+        ]
+      },
+      "Email [support@seofixkit.com](mailto:support@seofixkit.com) from your account's address to ask. The full rules are in the [terms](/terms#refunds)."
+    ],
+    related: ["billing", "plans"]
+  },
+  {
+    slug: "referrals",
+    category: "plans",
+    title: "Give 20%, get 20%",
+    summary: "Share your referral link: friends get 20% off their first Fix Pack, and you get 20% off your next one.",
+    keywords: ["referral", "refer", "affiliate", "commission", "partner", "discount", "invite friend"],
+    body: [
+      "Your link is on the **Billing** page under **Give 20%, get 20%**. It looks like seofixkit.com/?ref=YOURCODE.",
+      "Anyone who signs up through it and hasn't paid before gets 20% off their first Fix Pack, applied at checkout.",
+      "When their Fix Pack is paid (and not refunded), you get a one-time 20% discount on your next Fix Pack or first month of Pro."
+    ],
+    related: ["plans", "billing"]
+  },
+  {
+    slug: "delete-account",
+    category: "plans",
+    title: "Export your data or delete your account",
+    summary: "Download everything stored under your email as JSON, or delete your account and its data.",
+    keywords: ["delete", "export", "gdpr", "data", "privacy", "close account", "download my data"],
+    body: [
+      "On **Billing**, **Download my data** gives one JSON file with every record stored under your email. API keys and secrets are left out.",
+      "**Delete account** asks you to type your email to confirm. It takes effect at once and removes reports, sites, checks, alerts, API keys, team, widget and settings. Payment records are kept, with personal details removed.",
+      "Cancel an active plan first, and wait for any Fix Pack in progress or open refund to finish. The [privacy policy](/privacy) lists every processor."
+    ],
+    related: ["billing"]
+  },
+  {
+    slug: "api-keys",
+    category: "api",
+    title: "API keys and the REST API",
+    summary: "Create a key, send it as a Bearer token, and start audits, read results and manage sites over HTTPS.",
+    keywords: ["api", "key", "token", "rest", "bearer", "developer", "endpoint", "rate limit"],
+    steps: [
+      "Open **Alerts & API** and click **Create API key**. Copy it now: it's shown once and starts with `sfk_live_`.",
+      "Send it as `Authorization: Bearer sfk_live_...` on every request to `https://seofixkit.com/v1/...`."
+    ],
+    body: [
+      {
+        code: 'curl -X POST https://seofixkit.com/v1/audits \\\n  -H "Authorization: Bearer $SEOFIXKIT_KEY" \\\n  -H "content-type: application/json" \\\n  -d \'{"url":"https://example.com/"}\''
+      },
+      "Poll `GET /v1/audits/{audit_id}` until `status` is `complete`, or subscribe to the `audit.completed` [webhook](/docs/webhooks). Then read `/issues` or `/report`.",
+      { heading: "Limits" },
+      "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
+      "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
+    ],
+    related: ["webhooks", "mcp"]
+  },
+  {
+    slug: "webhooks",
+    category: "api",
+    title: "Webhooks",
+    summary: "Get a signed POST when an audit finishes, a page breaks, or a fix is confirmed or regresses.",
+    keywords: ["webhook", "events", "signature", "hmac", "zapier", "callback", "audit.completed"],
+    body: [
+      "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
+      { heading: "Events" },
+      "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge`, and `repair_action.drafted`, `.approved`, `.applied`, `.fixed` and `.regressed`.",
+      { heading: "Verify the signature" },
+      "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
+      {
+        code: 'import crypto from "node:crypto";\n\nfunction verify(header, rawBody, secret) {\n  const { t, v1 } = Object.fromEntries(header.split(",").map((part) => part.split("=")));\n  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");\n  const fresh = Math.abs(Date.now() / 1000 - Number(t)) < 300;\n  return fresh && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));\n}'
+      },
+      { heading: "Delivery" },
+      "Respond with a 2xx within 5 seconds. A timeout, 408, 429 or 5xx is retried once. Redirects are not followed.",
+      "Slack, Teams, Discord and Google Chat URLs get a formatted message instead. See [Weekly checks, uptime and alerts](/docs/monitoring-and-alerts)."
+    ],
+    related: ["api-keys", "monitoring-and-alerts"]
+  },
+  {
+    slug: "mcp",
+    category: "api",
+    title: "Use SEO Fix Kit in Claude, Cursor, Codex or Windsurf (MCP)",
+    summary:
+      "Add the MCP server, sign in in your browser, and let your AI assistant run audits and fix what it finds in your codebase.",
+    keywords: [
+      "mcp",
+      "claude",
+      "cursor",
+      "codex",
+      "windsurf",
+      "ai assistant",
+      "agent",
+      "skill",
+      "model context protocol"
+    ],
+    body: [
+      "The server is `https://seofixkit.com/mcp`. Your client opens a browser window to sign in. No API key and no Google Cloud setup.",
+      { heading: "Claude Code" },
+      { code: "claude mcp add --transport http seofixkit https://seofixkit.com/mcp" },
+      "Then run `/mcp` and choose Authenticate.",
+      { heading: "Claude.ai and Claude Desktop" },
+      "Open Settings, Connectors, **Add custom connector**, and enter `https://seofixkit.com/mcp`.",
+      { heading: "Cursor" },
+      { code: '{ "mcpServers": { "seofixkit": { "url": "https://seofixkit.com/mcp" } } }' },
+      "Save it as `.cursor/mcp.json`.",
+      { heading: "Codex" },
+      { code: "codex mcp add seofixkit --url https://seofixkit.com/mcp" },
+      { heading: "Windsurf" },
+      { code: '{ "mcpServers": { "seofixkit": { "serverUrl": "https://seofixkit.com/mcp" } } }' },
+      { heading: "Clients without browser sign-in" },
+      "Send an API key as `Authorization: Bearer sfk_live_...`. See [API keys](/docs/api-keys).",
+      { heading: "Tools" },
+      "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
+      "`npx skills add seofixkit.com` installs a matching skill that tells your assistant how to use them."
+    ],
+    related: ["api-keys", "google-search-console"]
+  }
+];
+
+const BY_SLUG = new Map(HELP_ARTICLES.map((article) => [article.slug, article]));
+
+export const helpArticle = (slug) => BY_SLUG.get(String(slug || "")) || null;
+
+export const HELP_PATHS = HELP_ARTICLES.map((article) => `/docs/${article.slug}`);
+
+for (const article of HELP_ARTICLES) article.updated ||= UPDATED;
+
+const markdownBlock = (block, origin) => {
+  const links = (text) => text.replace(/\]\((\/[^)\s]*)\)/g, `](${origin}$1)`);
+  if (typeof block === "string") return links(block);
+  if (block.heading) return `## ${block.heading}`;
+  if (block.steps) return block.steps.map((step, index) => `${index + 1}. ${links(step)}`).join("\n");
+  if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
+  if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
+  if (block.note) return `> ${links(block.note)}`;
+  return "";
+};
+
+export function helpArticleMarkdown(article, origin) {
+  const parts = [`# ${article.title}`, article.summary];
+  if (article.steps) parts.push(markdownBlock({ steps: article.steps }, origin));
+  for (const block of article.body) parts.push(markdownBlock(block, origin));
+  const related = (article.related || []).map(helpArticle).filter(Boolean);
+  if (related.length)
+    parts.push(`## Related\n${related.map((item) => `- [${item.title}](${origin}/docs/${item.slug})`).join("\n")}`);
+  parts.push(`Source: ${origin}/docs/${article.slug} (updated ${article.updated})`);
+  return `${parts.join("\n\n")}\n`;
+}

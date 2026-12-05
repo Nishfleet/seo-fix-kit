@@ -1,0 +1,19 @@
+[project]
+name = "seofixkit"
+version = "0.9.0"
+description = "Official Python client for the SEO Fix Kit API: audits, issues, repair queue, links, webhooks and Search Console."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+dependencies = []
+
+[project.urls]
+Homepage = "https://seofixkit.com/docs/api"
+Source = "https://github.com/Nishfleet/seo-fix-kit/tree/main/integrations/sdk-python"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["seofixkit"]

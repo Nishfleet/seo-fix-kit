@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 import test from "node:test";
 import fc from "fast-check";
-import { AD_LIMITS, adGroupsCsv, validAdGroups } from "../shared/ad-copy.js";
+import { AD_LIMITS, AI_GENERATED_LABEL, adGroupsCsv, validAdGroups } from "../shared/ad-copy.js";
 import {
   ADS_ACCOUNT_TITLES,
   auditGoogleAdsAccount,
@@ -296,7 +296,13 @@ test("property: AI ad groups that pass validation always fit Google's limits", (
             item.path1.length <= 15 &&
             item.path2.length <= 15
         ) &&
-        csv.trim().split("\n").length === valid.length + 1
+        csv.trim().split("\n").length === valid.length + 1 &&
+        csv.split("\n")[0].endsWith(",Labels") &&
+        csv
+          .trim()
+          .split("\n")
+          .slice(1)
+          .every((line) => line.endsWith(`,${AI_GENERATED_LABEL}`))
       );
     })
   );

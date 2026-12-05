@@ -58,6 +58,14 @@ export function mcpUnauthorized(request, error = "") {
   return response;
 }
 
+export function openAiAppsChallenge(request, env) {
+  const token = String(env.OPENAI_APPS_CHALLENGE || "").trim();
+  if (!/^[\w.-]{8,200}$/.test(token)) return new Response("Not found", { status: 404, headers: secureHeaders() });
+  return new Response(token, {
+    headers: secureHeaders({ "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" })
+  });
+}
+
 export const oauthPreflight = () => cors(new Response(null, { status: 204, headers: secureHeaders() }));
 
 export function protectedResourceMetadata(request) {
@@ -68,7 +76,9 @@ export function protectedResourceMetadata(request) {
     scopes_supported: [OAUTH_SCOPE],
     bearer_methods_supported: ["header"],
     resource_name: "SEO Fix Kit",
-    resource_documentation: `${origin}/docs#api`
+    resource_documentation: `${origin}/docs/mcp`,
+    resource_policy_uri: `${origin}/privacy`,
+    resource_tos_uri: `${origin}/terms`
   });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;
@@ -88,7 +98,9 @@ export function authorizationServerMetadata(request) {
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     authorization_response_iss_parameter_supported: true,
-    service_documentation: `${origin}/docs#api`
+    service_documentation: `${origin}/docs/mcp`,
+    op_policy_uri: `${origin}/privacy`,
+    op_tos_uri: `${origin}/terms`
   });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;

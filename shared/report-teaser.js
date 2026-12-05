@@ -4,6 +4,7 @@ import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportu
 import { localRankGridTeaser } from "./local-rank-grid.js";
 import { cruxHistoryTeaser } from "./crux-history.js";
 import { paidAdsTeaser } from "./paid-ads.js";
+import { localDepthTeaser } from "./local-depth.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 import { clicksAtStake } from "./proof-forecast.js";
@@ -42,6 +43,8 @@ const AREAS = [
 ];
 
 const SEVERITIES = ["critical", "warning", "notice"];
+
+const TEASER_AREAS = [...AREAS.map(([name]) => name), "Other"];
 
 function teaserArea(title) {
   const text = String(title || "");
@@ -146,6 +149,7 @@ function teaseReport(report = {}, extra = {}) {
           }
         : null,
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
+    localDepth: localDepthTeaser(report.localDepth),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"
         ? {
@@ -158,4 +162,4 @@ function teaseReport(report = {}, extra = {}) {
   };
 }
 
-export { SEVERITIES, teaseReport, teaserArea, teaserSummary };
+export { SEVERITIES, TEASER_AREAS, teaseReport, teaserArea, teaserSummary };

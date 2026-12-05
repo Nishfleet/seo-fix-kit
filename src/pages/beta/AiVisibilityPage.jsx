@@ -15,6 +15,7 @@ import {
 } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { DepthSections, ModelShifts, PromptIdeas } from "./AiVisibilityDepth.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const lines = (value) =>
   String(value || "")
@@ -99,7 +100,9 @@ function AddSiteCard({ full, limit }) {
   return (
     <section className="app-card" aria-labelledby="aiv-add">
       <div className="app-card-head">
-        <h2 id="aiv-add">Track a site</h2>
+        <h2 id="aiv-add">
+          Track a site <HelpLink article="ai-visibility" label="AI visibility" />
+        </h2>
         <span className="app-progress-label">Up to {limit} sites on your plan</span>
       </div>
       <p className="app-card-text">

@@ -153,8 +153,11 @@ the Sites page.
 tools. See [serp-insights.md](serp-insights.md).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
-`status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of
-endpoints is returned by `GET /api/developer`.
+`status` is `complete`, or subscribe to the `audit.completed` webhook. Every endpoint is in the
+OpenAPI 3.1 spec at `/openapi.json` (source: `shared/openapi.js`) and on `/docs/api`. The
+JavaScript and Python SDKs in `integrations/sdk-js` and `integrations/sdk-python` are generated
+from it with `npm run sdk`; a test fails if they fall behind the spec. Publishing them to npm
+(`@seofixkit/sdk`) and PyPI (`seofixkit`) needs the owner's accounts.
 
 ## Directory listings
 
@@ -184,3 +187,8 @@ The registry feeds GitHub's MCP list, PulseMCP and other directories.
 Smithery: sign in at smithery.ai/new, enter `https://seofixkit.com/mcp`, and finish the
 publish flow. It scans the tools on its own, and reads the server card if the scan
 cannot finish. Then complete Settings, Verification on the server page.
+
+The server also lists four prompts (`audit_site`, `quick_wins`, `search_console_opportunities`,
+`compare_competitors`) from `shared/mcp-prompts.js`; the public `/ai-prompts` page shows them with
+example questions. The Claude connector directory and ChatGPT app submissions, with the reviewer
+test account, are in `docs/ai-directories.md`.

@@ -158,7 +158,12 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
           <pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
         </div>`
     : "";
-  const status = errors ? `${errors} thing${errors === 1 ? "" : "s"} to fix` : "Ready to use";
+  const warnings = result.notes.filter((note) => note.level === "warn").length;
+  const status = errors
+    ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
+    : warnings
+      ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
+      : "Ready to use";
   return `<p class="tool-status${errors ? " has-errors" : ""}">${esc(status)}</p>
         ${renderPreview(result.preview, measure)}
         ${code}

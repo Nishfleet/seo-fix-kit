@@ -27,6 +27,7 @@ import { recordAccessEvent } from "../lib/access-events.js";
 import { runD1BatchChunks } from "../lib/db.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
+import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
 import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
 import { previousVerticalPagesForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
@@ -62,6 +63,7 @@ import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { localCitationsForAudit } from "../lib/local-citations.js";
 import { cruxHistoryForAudit } from "../lib/crux-history.js";
+import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
@@ -135,6 +137,7 @@ const AuditRunBody = body({
   crawlScaleTarget: number(),
   funnelKey: text(64),
   landingPath: text(500),
+  template: text(20),
   ...auditInputFields
 });
 
@@ -282,7 +285,8 @@ async function runPrivateAudit(request, env, ctx) {
     extractionRules,
     crawlSettings,
     crawlAuth: crawlInput.auth,
-    crawlAuthSealed: reusedAuth
+    crawlAuthSealed: reusedAuth,
+    template: auditTemplateKey(body.template)
   });
   await enqueueAuditJob(env, ctx, job.id, new URL(request.url).origin);
   await recordAccessEvent(env, {
@@ -623,6 +627,7 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
     status: "queued",
     report_id: "",
     schedule_id: options.scheduleId || "",
+    audit_template: auditTemplateKey(options.template) || null,
     error: "",
     created_at: now,
     updated_at: now,
@@ -635,8 +640,8 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
   else if (options.crawlAuth) job.crawl_auth_sealed = await sealJson(env, options.crawlAuth, crawlAuthAad(job));
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_jobs
-      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, extraction_rules_json, crawl_settings_json, crawl_auth_sealed, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, extraction_rules_json, crawl_settings_json, crawl_auth_sealed, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at, audit_template)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       job.id,
@@ -663,7 +668,8 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
       job.updated_at,
       null,
       null,
-      job.expires_at
+      job.expires_at,
+      job.audit_template
     )
     .run();
 
@@ -916,10 +922,12 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
     cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null)
   ]);
+  const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);
   return {
     searchData,
     bingBacklinks,
     links,
+    localDepth,
     keywordVolumes,
     keywordIdeas,
     rankTracking,
@@ -945,6 +953,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     backlinkSource: importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
     localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
     googleListings: inputs.googleListings,
+    localDepth: inputs.localDepth || null,
     keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
     searchPerformance: searchData.searchPerformance,
     searchOpportunities: searchData.searchOpportunities,
@@ -1162,6 +1171,7 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(inputs.cruxHistory?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
+    if (row.audit_template && report) report.auditTemplate = templateSummary(row.audit_template, report);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
       .bind(jobId)
       .first();
