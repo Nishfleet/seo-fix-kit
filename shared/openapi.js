@@ -710,6 +710,91 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/keyword-research": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "keywordResearch",
+        summary: "Keyword research",
+        description:
+          "mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site); for another domain, gap lists their top-20 keywords where you rank lower or not at all. Each row has search volume, difficulty, CPC, competition and intent. One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["mode"],
+                properties: {
+                  mode: { type: "string", enum: ["related", "ranked"] },
+                  seed: { type: "string", maxLength: 80 },
+                  target: { type: "string", description: "A domain, like rival.com." },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { mode: "ranked", target: "rival.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Keywords, and gap for another domain.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/backlink-depth": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "backlinkHistory",
+        summary: "Backlink summary and history",
+        description:
+          "Live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains. Two paid calls from your plan's monthly data allowance per new domain; cached 7 and 30 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: { type: "object", properties: { target: { type: "string" } } },
+              example: { target: "rival.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Summary, history and trend.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/serp-insights": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -861,6 +946,45 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listLookerAuditRows",
+        summary: "Audit history rows for Looker Studio",
+        description:
+          "One flat row per audit (score, problem counts, date) for dashboards such as Looker Studio or Sheets, oldest first, up to 1,000 rows. Filter by site and a from/to date range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date" } }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: { type: "array", items: { type: "object", additionalProperties: true } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
         }
       }
     },

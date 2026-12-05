@@ -143,6 +143,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
+    def keyword_research(self, params=None, body=None):
+        """Keyword research. POST /v1/audits/{audit_id}/keyword-research"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-research", body=body, query=None)
+
+    def backlink_history(self, params=None, body=None):
+        """Backlink summary and history. POST /v1/audits/{audit_id}/backlink-depth"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/backlink-depth", body=body, query=None)
+
     def get_serp_insights(self, params=None):
         """Get Google results insights. GET /v1/audits/{audit_id}/serp-insights"""
         params = params or {}
@@ -157,6 +167,11 @@ class SeoFixKit:
         """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
+
+    def list_looker_audit_rows(self, params=None):
+        """Audit history rows for Looker Studio. GET /v1/looker/audits"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
 
     def page_check(self, body=None):
         """Check one page. POST /v1/page-check"""
