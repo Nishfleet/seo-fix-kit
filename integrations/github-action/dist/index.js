@@ -14,6 +14,12 @@ function input(env, name, fallback = "") {
   return value === undefined || value === "" ? fallback : String(value).trim();
 }
 
+export function stripTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end -= 1;
+  return value.slice(0, end);
+}
+
 function list(value) {
   return String(value || "")
     .split(/[\n,]/)
@@ -28,7 +34,7 @@ export function readInputs(env) {
   if (!Number.isFinite(maxPages) || maxPages < 1) throw new ActionError("max-pages must be a whole number from 1.");
   return {
     apiKey: input(env, "api-key"),
-    apiUrl: input(env, "api-url", "https://seofixkit.com").replace(/\/+$/, ""),
+    apiUrl: stripTrailingSlashes(input(env, "api-url", "https://seofixkit.com")),
     previewUrl: input(env, "preview-url"),
     productionUrl: input(env, "production-url"),
     baselineFile: input(env, "baseline-file"),
@@ -246,7 +252,7 @@ export function commentBody(result, { apiUrl, runUrl, previewUrl, compareLabel, 
 }
 
 async function github(env, token, method, route, body) {
-  const base = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
+  const base = stripTrailingSlashes(env.GITHUB_API_URL || "https://api.github.com");
   const response = await fetch(`${base}${route}`, {
     method,
     headers: {

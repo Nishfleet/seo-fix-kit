@@ -4,7 +4,14 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { COMMENT_MARKER, compare, pageUrl, previewFromEvent, run } from "../integrations/github-action/dist/index.js";
+import {
+  COMMENT_MARKER,
+  compare,
+  pageUrl,
+  previewFromEvent,
+  run,
+  stripTrailingSlashes
+} from "../integrations/github-action/dist/index.js";
 
 function listen(handler) {
   return new Promise((resolve) => {
@@ -227,4 +234,6 @@ test("compare against a saved baseline, and warnings fail when asked", () => {
   assert.equal(result.newCritical, 2);
   assert.equal(result.failed, true);
   assert.equal(pageUrl("https://pr.netlify.app/x?token=1", "/pricing"), "https://pr.netlify.app/pricing?token=1");
+  assert.equal(stripTrailingSlashes("https://seofixkit.com///"), "https://seofixkit.com");
+  assert.equal(stripTrailingSlashes("/".repeat(100000)), "");
 });
