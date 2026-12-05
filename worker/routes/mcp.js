@@ -24,6 +24,7 @@ import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import {
   GSC_DIMENSIONS,
+  GSC_SEARCH_TYPES,
   GSC_MAX_INSPECT,
   GSC_MAX_ROWS,
   GSC_PERIODS,
@@ -507,7 +508,10 @@ function registerSearchConsoleTools(server, call) {
           .max(10)
           .optional()
           .describe('Like [{"dimension":"page","operator":"contains","expression":"/blog/"}]'),
-        searchType: z.enum(["web", "image", "video", "news", "discover", "googleNews"]).optional(),
+        searchType: z
+          .enum(GSC_SEARCH_TYPES)
+          .optional()
+          .describe("webMultimodal is Google Lens, Circle to Search and image uploads; it has no query text"),
         limit: z.number().int().min(1).max(GSC_MAX_ROWS).optional().describe("Rows, default 500"),
         offset: z.number().int().min(0).optional()
       })
