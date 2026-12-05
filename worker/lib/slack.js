@@ -4,6 +4,7 @@
  *   error?: string,
  *   repair_action?: SlackRepairAction,
  *   large_crawl?: { url?: string, target_url?: string },
+ *   lead?: { url?: string, score?: number, email?: string },
  *   url?: string,
  *   report_id?: string,
  *   drops?: Array<{ keyword: string, from: number, to: number }>,
@@ -232,6 +233,20 @@ function largeCrawl(eventType, data, origin) {
 
 /** @param {SlackEventData} data
  * @param {string} origin
+ */
+function leadCreated(data, origin) {
+  const lead = data.lead || {};
+  const header = `New lead: ${host(lead.url)} scored ${Number(lead.score) || 0}/100`;
+  return {
+    text: header,
+    header,
+    body: esc(lead.email || ""),
+    action: { url: `${origin}/beta/agency`, label: "Open your leads" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
 function aiCitationLost(data, origin) {
@@ -335,6 +350,7 @@ function crawlersSilent(data, origin) {
  */
 function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
+  if (eventType === "lead.created") return leadCreated(data, base);
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
   if (eventType === "rank.dropped") return rankDropped(data, base);
   if (eventType === "traffic.dropped") return trafficDropped(data, base);

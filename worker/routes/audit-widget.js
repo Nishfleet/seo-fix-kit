@@ -2,6 +2,9 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserArea } from "../../shared/report-teaser.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { emailButton, emailEyebrow, emailHeading, emailLink, emailList, emailText } from "../../shared/email-layout.js";
+import { cleanWidgetAreas, pickWidgetProblems } from "../../shared/agency-kit.js";
+import { deliverApiWebhooks } from "../lib/webhooks.js";
+import { parseJson } from "../lib/text.js";
 import { escapeHtml } from "../../shared/html.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -36,7 +39,7 @@ export function widgetEmbedCode(origin, id) {
 async function activeWidget(env, id) {
   if (!WIDGET_ID.test(id || "")) return null;
   const widget = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email FROM audit_widgets WHERE id = ? AND revoked_at IS NULL`
+    `SELECT id, owner_email, areas_json FROM audit_widgets WHERE id = ? AND revoked_at IS NULL`
   )
     .bind(id)
     .first();
@@ -196,12 +199,20 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   )
     .bind(widget.id, widget.owner_email, lead.email, lead.url, lead.score, lead.problems, new Date().toISOString())
     .run();
-  const problems = distinctFixes(report?.repairPlan || [], 3).map((item) => ({
-    severity: item.severity,
-    title: item.title,
-    scoreGain: item.scoreGain || 0
-  }));
-  const sending = notifyOwner(env, origin, widget, lead, problems).catch(() => {});
+  const areas = cleanWidgetAreas(parseJson(widget.areas_json, []));
+  const problems = areas.length
+    ? pickWidgetProblems(report?.repairPlan || [], areas, 3)
+    : distinctFixes(report?.repairPlan || [], 3).map((item) => ({
+        severity: item.severity,
+        title: item.title,
+        scoreGain: item.scoreGain || 0
+      }));
+  const sending = Promise.all([
+    notifyOwner(env, origin, widget, lead, problems).catch(() => {}),
+    deliverApiWebhooks(env, widget.owner_email, "lead.created", {
+      lead: { ...lead, created_at: new Date().toISOString(), top_problems: problems.map((item) => item.title) }
+    }).catch(() => {})
+  ]);
   if (ctx?.waitUntil) ctx.waitUntil(sending);
   else await sending;
   const teaser = teaserReportsOn(env);
