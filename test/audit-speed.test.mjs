@@ -149,10 +149,17 @@ after(() => Promise.all(running.map(({ server }) => new Promise((resolve) => ser
 test(`a ${BENCH_PAGES}-page audit with two competitors, timed end to end`, { skip: !ENABLED }, async (t) => {
   const { auditUrl } = await import("../server/audit/engine.js");
   const [target, ...rivals] = running.map(({ site }) => site.origin);
+  const lookupMs = Number(process.env.AUDIT_BENCH_LOOKUP_MS) || 0;
+  const pageSpeedMs = Number(process.env.AUDIT_BENCH_PAGESPEED_MS) || 0;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const started = performance.now();
+  const lookups = wait(lookupMs).then(() => ({}));
+  if (lookupMs && process.env.AUDIT_BENCH_SERIAL === "1") await lookups;
   const report = await auditUrl(`${target}/`, {
     maxPages: BENCH_PAGES,
-    pageSpeed: false,
+    lateOptions: lookups,
+    pageSpeed: pageSpeedMs > 0,
+    pageSpeedFetcher: () => wait(pageSpeedMs).then(() => ({ lighthouseResult: { categories: {}, audits: {} } })),
     competitorUrls: rivals.map((origin) => `${origin}/`)
   });
   const seconds = (performance.now() - started) / 1000;
@@ -221,13 +228,14 @@ function serialCrawlOrder(site, maxPages) {
   return order;
 }
 
-function siteEngine(site, rand, stats) {
+function siteEngine(site, rand, stats, engineOptions = {}) {
   const yieldRandomly = async () => {
     for (let turns = Math.floor(rand() * 6); turns > 0; turns -= 1) await new Promise(setImmediate);
   };
   const pathOf = (url) => new URL(url).pathname;
   return createAuditEngine({
     pagespeedDisabled: true,
+    ...engineOptions,
     launchBrowser: async () => {
       stats.launches += 1;
       await yieldRandomly();
@@ -294,6 +302,40 @@ function siteEngine(site, rand, stats) {
     }
   });
 }
+
+test("PageSpeed on likely top pages and the data lookups run during the crawl, not after it", async () => {
+  const sections = ["services", "pricing", "blog", "about"];
+  const site = new Map([["/", { rendered: sections.map((name) => `/${name}`), raw: [] }]]);
+  for (const name of sections) site.set(`/${name}`, { rendered: [`/${name}/deep`], raw: [] });
+  for (const name of sections) site.set(`/${name}/deep`, { rendered: [], raw: [] });
+  const stats = { launches: 0, closed: 0, openTabs: 0, maxOpenTabs: 0, renders: [] };
+  const pageSpeedStarts = new Map();
+  let lookupsDone = false;
+  const webRisk = { checked: true, url: `${ORIGIN}/`, threats: ["MALWARE"] };
+  const report = await siteEngine(site, random(3), stats, { pagespeedDisabled: false }).auditUrl(`${ORIGIN}/`, {
+    maxPages: site.size,
+    pageSpeed: true,
+    pageSpeedFetcher: async (url) => {
+      const path = new URL(url).pathname;
+      assert.ok(!pageSpeedStarts.has(path), `${path} PageSpeed ran twice`);
+      pageSpeedStarts.set(path, stats.renders.length);
+      return { lighthouseResult: { categories: { performance: { score: 0.9 } }, audits: {} } };
+    },
+    crawlInventoryMaxUrls: 1,
+    renderedCrawlTarget: 0,
+    lateOptions: new Promise((resolve) => setTimeout(resolve, 20)).then(() => {
+      lookupsDone = true;
+      return { webRisk };
+    })
+  });
+  assert.ok(lookupsDone);
+  assert.ok(report.findings.some((finding) => finding.title === "Google lists this site as unsafe"));
+  for (const name of sections) {
+    assert.ok(pageSpeedStarts.get(`/${name}`) < site.size, `/${name} PageSpeed waited for the whole crawl`);
+  }
+  const measured = report.pagePerformance.map((result) => new URL(result.url).pathname);
+  assert.ok(measured.includes("/services") && measured.includes("/pricing"));
+});
 
 test("a crawl that loads ahead from raw and rendered links returns the serial crawl's pages in order", async () => {
   for (let seed = 1; seed <= 60; seed += 1) {
