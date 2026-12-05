@@ -19,6 +19,17 @@ function tag(block, name) {
   return match ? decode(match[1]) : "";
 }
 
+function textOnly(value) {
+  let out = "";
+  let inTag = false;
+  for (const char of value) {
+    if (char === "<") inTag = true;
+    else if (char === ">") inTag = false;
+    else if (!inTag) out += char;
+  }
+  return out.trim();
+}
+
 const day = (value) => {
   const at = Date.parse(value || "");
   return Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : "";
@@ -41,10 +52,7 @@ export function parseFeed(xml, baseUrl) {
     if (!url) continue;
     items.push({
       url,
-      title: tag(block, "title")
-        .replace(/<[^>]*>/g, "")
-        .replace(/[<>]/g, "")
-        .slice(0, 200),
+      title: textOnly(tag(block, "title")).slice(0, 200),
       date: day(tag(block, "pubDate") || tag(block, "published") || tag(block, "updated") || tag(block, "dc:date"))
     });
   }
