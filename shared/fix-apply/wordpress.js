@@ -1,4 +1,4 @@
-import { FIELD_KEYS, stripTags } from "./ops.js";
+import { ALT_KEYS, FIELD_KEYS, altSource, isAltKey, stripTags } from "./ops.js";
 
 export const WORDPRESS_APP_ID = "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42";
 export const WORDPRESS_PLUGIN_NAMESPACE = "seofixkit/v1";
@@ -7,15 +7,19 @@ const authHeader = (credentials = {}) => `Basic ${btoa(`${credentials.userLogin}
 
 function endpoint(restRoot, route, query = {}) {
   const root = String(restRoot || "");
-  const params = new URLSearchParams(query);
+  const params = new URLSearchParams(
+    Object.entries(query).flatMap(([key, value]) =>
+      Array.isArray(value) ? value.map((item) => [`${key}[]`, item]) : [[key, value]]
+    )
+  );
   if (root.includes("?rest_route=")) {
     const url = new URL(root);
     url.searchParams.set("rest_route", `/${route}`);
-    for (const [key, value] of params) url.searchParams.set(key, value);
+    for (const [key, value] of params) url.searchParams.append(key, value);
     return url.href;
   }
   const url = new URL(route, root.endsWith("/") ? root : `${root}/`);
-  for (const [key, value] of params) url.searchParams.set(key, value);
+  for (const [key, value] of params) url.searchParams.append(key, value);
   return url.href;
 }
 
@@ -50,7 +54,7 @@ export function createWordPressAdapter({ request }) {
   return {
     provider: "wordpress",
     label: "WordPress",
-    supportedKeys: () => FIELD_KEYS,
+    supportedKeys: () => [...FIELD_KEYS, ALT_KEYS],
     async resolve(connection, pageUrl) {
       try {
         const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/resolve`, {
@@ -79,9 +83,24 @@ export function createWordPressAdapter({ request }) {
       }
     },
     async read(connection, target, keys) {
-      const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/fields`, { id: target.id });
+      const altKeys = keys.filter(isAltKey);
+      const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/fields`, {
+        id: target.id,
+        ...(altKeys.length ? { alts: altKeys.map(altSource) } : {})
+      });
       const fields = data?.fields || {};
-      return Object.fromEntries(keys.map((key) => [key, emptyToNull(fields[key])]));
+      const alts = Array.isArray(data?.alts) ? data.alts : [];
+      if (altKeys.length && alts.length !== altKeys.length) {
+        throw new Error("Update the SEO Fix Kit Connector plugin to 1.3.0 or later to set image alt text.");
+      }
+      return Object.fromEntries(
+        keys.map((key) => {
+          if (!isAltKey(key)) return [key, emptyToNull(fields[key])];
+          const alt = alts[altKeys.indexOf(key)];
+          if (!alt?.found) throw new Error("WordPress can't find that image in the page or the media library.");
+          return [key, typeof alt.alt === "string" ? alt.alt : null];
+        })
+      );
     },
     async write(connection, target, values) {
       await wpJson(

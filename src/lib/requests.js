@@ -427,6 +427,10 @@ export const cmsFixAction = async (reportId, action, body = {}) =>
     body,
     "Your CMS didn’t answer. Nothing was changed. Try again."
   );
+export const loadAiFixes = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/ai-fixes`, { fallbackError: "AI-written fixes didn’t load. Try again." });
+export const aiFixAction = async (reportId, action, body = {}) =>
+  send("POST", `/api/reports/${enc(reportId)}/ai-fixes/${action}`, body, "The AI writer didn’t answer. Try again.");
 export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>
