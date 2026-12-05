@@ -2,7 +2,9 @@ import { cleanText } from "./text.js";
 import { parseUrl } from "./url.js";
 import {
   DEPTH_LIMITS,
+  FORMAT_LABELS,
   cleanList,
+  contentFormats,
   depthSummary,
   inclusionConsistency,
   listPageCandidates,
@@ -267,6 +269,7 @@ export function summarizeRun(samples, site) {
     variants: variantBreakdown(samples),
     models: servedModels(samples),
     platforms: platformSources(answered, citationHost),
+    formats: contentFormats(answered, citationHost, { ownHost: site.brand.host, matches: hostMatches }),
     listPages: listPageCandidates(answered, citationHost, {
       ownHost: site.brand.host,
       competitorHosts: competitors.map((entity) => entity.host),
@@ -332,6 +335,25 @@ export function aiVisibilityRecommendations(summary, site) {
       title: `Get added to “${page.title || page.host}”`,
       detail: `AI answers cited this list ${page.count} time${page.count === 1 ? "" : "s"} and it leaves ${brand} out${page.rivals?.length ? ` while naming ${page.rivals.join(", ")}` : ""}. It is in your link opportunities: ask the author to review ${brand} for the next update.`,
       url: page.url
+    });
+  }
+
+  const format = (summary.formats || []).find(
+    (row) =>
+      row.format !== "other" &&
+      row.own === 0 &&
+      row.share >= 20 &&
+      !["forum", "video", "review_site", "encyclopedia"].includes(row.format)
+  );
+  if (format) {
+    items.push({
+      kind: "format_gap",
+      title: `Publish ${FORMAT_LABELS[format.format].toLowerCase()}: they earn ${format.share}% of citations`,
+      detail:
+        `${format.label} are the page type AI answers cite most for your questions (${format.count} citations), and none of the cited ones are yours. ${format.examples[0] ? `For example ${format.examples[0].host}.` : ""} Write one for your top question in that format, with the answer in the first paragraph.`
+          .replace(/\s+/g, " ")
+          .trim(),
+      url: format.examples[0]?.url || ""
     });
   }
 

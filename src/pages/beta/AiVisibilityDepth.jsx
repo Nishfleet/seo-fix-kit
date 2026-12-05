@@ -51,6 +51,7 @@ export function DepthSections({ summary, host }) {
   const platforms = summary.platforms || [];
   const steady = summary.consistency;
   const variants = summary.variants;
+  const formats = (summary.formats || []).filter((row) => row.format !== "other");
   if (
     !sentiment &&
     !wrongFacts.length &&
@@ -59,7 +60,8 @@ export function DepthSections({ summary, host }) {
     !lists.length &&
     !platforms.length &&
     !steady &&
-    !variants
+    !variants &&
+    !formats.length
   )
     return null;
   return (
@@ -121,6 +123,18 @@ export function DepthSections({ summary, host }) {
                 <span>
                   {`${page.host} · cited ${times(page.count)}${page.rivals?.length ? ` · lists ${page.rivals.join(", ")}` : ""} · added to your link opportunities`}
                 </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {formats.length > 0 && (
+        <Section title="Page types the answers cite">
+          <ul>
+            {formats.slice(0, 6).map((row) => (
+              <li key={row.format}>
+                {row.label}{" "}
+                <span>{`${row.share}% of citations · ${row.own ? `${row.own} of yours` : "none of yours"}`}</span>
               </li>
             ))}
           </ul>

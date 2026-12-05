@@ -560,3 +560,72 @@ export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [],
   for (const row of fanOut) add(row.query || row, "fan_out", row.seed || "");
   return out.slice(0, DEPTH_LIMITS.ideas);
 }
+
+const FORMATS = [
+  {
+    key: "forum",
+    label: "Forum threads",
+    test: (host) => /(^|\.)(reddit\.com|quora\.com|stackexchange\.com|stackoverflow\.com)$/.test(host)
+  },
+  {
+    key: "video",
+    label: "Videos",
+    test: (host) => /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com)$/.test(host)
+  },
+  {
+    key: "review_site",
+    label: "Review sites",
+    test: (host) => /(^|\.)(g2\.com|capterra\.com|trustpilot\.com|getapp\.com|trustradius\.com|yelp\.com)$/.test(host)
+  },
+  { key: "encyclopedia", label: "Encyclopedias", test: (host) => /(^|\.)wikipedia\.org$/.test(host) },
+  { key: "comparison", label: "Comparisons", words: /\b(vs\.?|versus|compared?|comparison|alternatives?)\b/ },
+  { key: "list", label: "Best-of lists", words: /\b(best|top \d+|top|\d+ (best|top))\b/ },
+  { key: "faq", label: "FAQ pages", words: /\b(faq|faqs|questions)\b/ },
+  { key: "how_to", label: "How-to guides", words: /\b(how to|how do|guide|tutorial|step by step|steps)\b/ },
+  { key: "review", label: "Reviews", words: /\b(review|reviews|tested|hands on)\b/ },
+  { key: "pricing", label: "Pricing pages", words: /\b(pricing|prices?|plans|cost)\b/ },
+  { key: "stats", label: "Data and research", words: /\b(statistics|stats|study|survey|report|research|data)\b/ },
+  { key: "case_study", label: "Case studies", words: /\b(case study|case studies|customer stor(y|ies))\b/ },
+  { key: "docs", label: "Docs and help", words: /\b(docs|documentation|help|support|knowledge base)\b/ },
+  { key: "glossary", label: "Definitions", words: /\b(what is|what are|definition|glossary|meaning)\b/ },
+  { key: "news", label: "News", words: /\b(news|announces?|launch(es|ed)?|press)\b/ }
+];
+
+export const FORMAT_LABELS = Object.freeze({
+  ...Object.fromEntries(FORMATS.map(({ key, label }) => [key, label])),
+  other: "Other pages"
+});
+
+export function citationFormat(citation, host) {
+  const clean = String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+  let path;
+  try {
+    path = decodeURIComponent(new URL(citation.url).pathname);
+  } catch {
+    path = "";
+  }
+  const words = `${citation.title || ""} ${path}`.toLowerCase().replace(/[-_/.]+/g, " ");
+  const found = FORMATS.find((format) => (format.test ? format.test(clean) : format.words.test(words)));
+  return found ? found.key : "other";
+}
+
+export function contentFormats(samples, hostOf, { ownHost, matches }) {
+  const tally = new Map();
+  let total = 0;
+  for (const row of citationRows(samples, hostOf)) {
+    const key = citationFormat(row, row.host);
+    const entry = tally.get(key) || { format: key, label: FORMAT_LABELS[key], count: 0, own: 0, examples: [] };
+    entry.count += 1;
+    total += 1;
+    if (matches(row.host, ownHost)) entry.own += 1;
+    if (entry.examples.length < 3 && !entry.examples.some((example) => example.url === row.url)) {
+      entry.examples.push({ url: row.url, title: cleanText(row.title, 120), host: row.host });
+    }
+    tally.set(key, entry);
+  }
+  return [...tally.values()]
+    .map((entry) => ({ ...entry, share: Math.round((entry.count * 100) / total) }))
+    .sort((a, b) => b.count - a.count || a.format.localeCompare(b.format));
+}

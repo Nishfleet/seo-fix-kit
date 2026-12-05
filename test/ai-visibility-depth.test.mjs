@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildRunItems,
+  citationFormat,
   findObjections,
   inclusionConsistency,
   listPageMentions,
@@ -157,11 +158,18 @@ test("summaries add tone, consistency, platforms, best-of lists and model shifts
     "Reddit threads are platform sources, not list pages"
   );
   assert.deepEqual(summary.models, { gemini: ["gemini-1"], openai: ["openai-1"] });
+  assert.deepEqual(
+    summary.formats.map((row) => [row.format, row.share, row.own]),
+    [
+      ["forum", 50, 0],
+      ["list", 50, 0]
+    ]
+  );
 
   summary.listPages[0] = { ...summary.listPages[0], includesYou: false, rivals: ["Rival"] };
   summary.lostCitations = [{ source: "google_aio", prompt: "best saw", replacedBy: ["rival.com"] }];
   const kinds = aiVisibilityRecommendations(summary, site).map((item) => item.kind);
-  for (const kind of ["wrong_fact", "citation_lost", "list_gap", "objection", "unsteady"])
+  for (const kind of ["wrong_fact", "citation_lost", "list_gap", "format_gap", "objection", "unsteady"])
     assert.ok(kinds.includes(kind), kind);
 
   const points = modelShifts([
@@ -170,6 +178,16 @@ test("summaries add tone, consistency, platforms, best-of lists and model shifts
   ]);
   assert.deepEqual(points[1].shifts, [{ provider: "openai", from: "gpt-a", to: "gpt-b" }]);
   assert.deepEqual(points[0].shifts, []);
+});
+
+test("cited pages are sorted into formats by host first, then title and path", () => {
+  const format = (url, title = "") => citationFormat({ url, title }, new URL(url).hostname.replace(/^www\./, ""));
+  assert.equal(format("https://www.reddit.com/r/x/comments/1/best_saw"), "forum");
+  assert.equal(format("https://a.com/acme-vs-rival"), "comparison");
+  assert.equal(format("https://a.com/blog/top-10-saws"), "list");
+  assert.equal(format("https://a.com/how-to-pick-a-saw"), "how_to");
+  assert.equal(format("https://a.com/p/123", "Saw buying FAQ"), "faq");
+  assert.equal(format("https://a.com/p/123"), "other");
 });
 
 test("list pages and prompt ideas", () => {
