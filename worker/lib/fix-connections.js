@@ -3,6 +3,7 @@ import { createGhostAdapter } from "../../shared/fix-apply/ghost.js";
 import { createHubSpotAdapter } from "../../shared/fix-apply/hubspot.js";
 import { createSanityAdapter } from "../../shared/fix-apply/sanity.js";
 import { createShopifyAdapter } from "../../shared/fix-apply/shopify.js";
+import { recordWorkspaceEvent } from "./audit-log.js";
 import { createWebflowAdapter } from "../../shared/fix-apply/webflow.js";
 import { createWixAdapter } from "../../shared/fix-apply/wix.js";
 import { createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
@@ -96,6 +97,7 @@ export async function saveConnection(env, { ownerEmail, provider, siteHost, acco
   )
     .bind(id, ownerEmail, provider, siteHost, accountLabel || "", JSON.stringify(meta || {}), sealed, now, now)
     .run();
+  await recordWorkspaceEvent(env, null, { ownerEmail, action: "cms.connected", target: `${provider}: ${siteHost}` });
   return id;
 }
 

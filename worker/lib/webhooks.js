@@ -16,6 +16,7 @@ function cleanWebhookEvents(events) {
     "audit.failed",
     "large_crawl.created",
     "large_crawl.ready_to_merge",
+    "lead.created",
     "page.critical_change",
     "rank.dropped",
     "repair_action.drafted",
@@ -25,7 +26,8 @@ function cleanWebhookEvents(events) {
     "repair_action.regressed",
     "traffic.dropped",
     "site.expiring",
-    "crawlers.silent"
+    "crawlers.silent",
+    "connection.broken"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
@@ -40,7 +42,8 @@ const SLACK_ALERT_EVENTS = [
   "traffic.dropped",
   "site.expiring",
   "crawlers.silent",
-  "ai_visibility.citation_lost"
+  "ai_visibility.citation_lost",
+  "connection.broken"
 ];
 
 async function apiWebhookSigningSecret(env, webhookId) {
@@ -65,7 +68,8 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   const webhooks = rows.results.filter(
     (row) =>
       parseJson(row.events_json, []).includes(eventType) ||
-      ((eventType === "traffic.dropped" || eventType === "crawlers.silent") && Boolean(chatWebhookKind(row.url)))
+      (["traffic.dropped", "crawlers.silent", "connection.broken"].includes(eventType) &&
+        Boolean(chatWebhookKind(row.url)))
   );
   for (const webhook of webhooks) {
     const now = new Date().toISOString();

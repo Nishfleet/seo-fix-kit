@@ -311,3 +311,41 @@ test("review gating and review rewards on the site are flagged, plain review req
   assert.equal(namedInAnswer("Try Bean There Café or Cup Co.", "Bean There Cafe"), true);
   assert.equal(namedInAnswer("Try Bean Therapy.", "Bean There"), false);
 });
+
+test("service-area businesses: hidden address, area count, markup and area pages", async () => {
+  const { localBusinessSchema, serviceAreaFindings } = await import("../shared/local-depth.js");
+  const schema = localBusinessSchema([
+    { types: ["plumber"], node: { address: { streetAddress: "1 Main St" }, areaServed: [{ name: "Leeds" }, "York"] } },
+    { types: ["webpage"], node: {} }
+  ]);
+  assert.deepEqual(schema, { streetAddress: true, areaServed: ["Leeds", "York"] });
+  assert.equal(localBusinessSchema([{ types: ["article"], node: {} }]), null);
+  const places = (list) => ({ places: { placeInfos: list.map((placeName) => ({ placeName })) } });
+  const titles = (listing, pages = []) => serviceAreaFindings({ listing, pages }).map((finding) => finding.title);
+  assert.deepEqual(
+    titles(
+      {
+        title: "Pipes",
+        storefrontAddress: { addressLines: ["1 Main St"] },
+        serviceArea: { businessType: "CUSTOMER_LOCATION_ONLY", ...places(["Leeds, UK", "York, UK"]) }
+      },
+      [{ rendered: { bodyText: "Plumbers in Leeds" } }]
+    ),
+    [
+      "Your service-area listing shows a street address",
+      "Your site's markup doesn't list the areas you serve",
+      "1 of your 2 service areas aren't mentioned on your site"
+    ]
+  );
+  assert.deepEqual(
+    titles({ title: "Pipes", serviceArea: places(Array.from({ length: 21 }, (_, i) => `Town ${i}`)) }, [
+      { localSchema: { streetAddress: true, areaServed: ["Town 1"] }, rendered: { bodyText: "" } }
+    ]).slice(0, 2),
+    [
+      "Your profile lists 21 service areas",
+      "Your site's LocalBusiness markup shows the address your Google profile hides"
+    ]
+  );
+  assert.deepEqual(titles({ title: "Shop", storefrontAddress: { addressLines: ["1 Main St"] } }), []);
+  assert.deepEqual(titles(null), []);
+});
