@@ -177,7 +177,7 @@ async function getDeveloperApiSummary(request, env) {
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
       webhookEvents:
-        "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, ai_visibility.citation_lost"
+        "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, site.expiring, ai_visibility.citation_lost"
     },
     issueFields: {
       repair_queue:

@@ -21,7 +21,8 @@ function cleanWebhookEvents(events) {
     "repair_action.approved",
     "repair_action.applied",
     "repair_action.fixed",
-    "repair_action.regressed"
+    "repair_action.regressed",
+    "site.expiring"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
@@ -32,6 +33,7 @@ const SLACK_ALERT_EVENTS = [
   "audit.failed",
   "repair_action.fixed",
   "repair_action.regressed",
+  "site.expiring",
   "ai_visibility.citation_lost"
 ];
 
