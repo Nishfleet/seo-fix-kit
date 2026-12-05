@@ -11,32 +11,6 @@ const SERP_LATEST_DAYS = 90;
 const AI_CITATION_DAYS = 45;
 const AUTHORITY_LOOKUPS = 60;
 
-const INSERT_SNAPSHOT = `INSERT OR IGNORE INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at,
-  position, url, results_json, ai_sources_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-
-export async function recordSerpSnapshots(env, ownerEmail, siteDomain, market, snapshots) {
-  if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain || !snapshots?.length) return;
-  try {
-    await env.WAITLIST_DB.batch(
-      snapshots.map((row) =>
-        env.WAITLIST_DB.prepare(INSERT_SNAPSHOT).bind(
-          ownerEmail,
-          siteDomain,
-          cleanText(row.keyword, 200),
-          market,
-          row.checkedAt,
-          Number(row.position) || 0,
-          String(row.url || "").slice(0, 500),
-          JSON.stringify((row.organic || []).map((hit) => [hit.position, String(hit.url).slice(0, 500)])),
-          Array.isArray(row.aiSources) ? JSON.stringify(row.aiSources.slice(0, 20)) : null
-        )
-      )
-    );
-  } catch (error) {
-    console.error("SERP snapshots could not be saved", error);
-  }
-}
-
 async function serpRows(env, ownerEmail, siteDomain, now) {
   const since = new Date(now - SERP_HISTORY_DAYS * DAY_MS).toISOString();
   const rows = await env.WAITLIST_DB.prepare(

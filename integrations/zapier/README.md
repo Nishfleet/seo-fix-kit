@@ -1,6 +1,6 @@
 # SEO Fix Kit for Zapier
 
-Triggers: Audit Finished, Audit Failed, Page Broke Since Last Audit, Fixed Problem Came Back (REST hooks on
+Triggers: Audit Finished, Audit Failed, Page Broke Since Last Audit, Search Clicks Dropped, Fixed Problem Came Back (REST hooks on
 `POST/DELETE /v1/webhooks`). Action: Start Audit (`POST /v1/audits`). Search: Find Latest Audit (`GET /v1/audits`).
 Auth: an SEO Fix Kit API key sent as `Authorization: Bearer`.
 
