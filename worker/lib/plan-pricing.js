@@ -15,7 +15,7 @@ import { configuredEngines } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
 import { keywordVolumeProviders } from "./keyword-volumes.js";
 import { teaserReportsOn } from "./plan-access.js";
-import { rankTrackingOn } from "./rank-tracking.js";
+import { dataForSeoOn, rankTrackingOn } from "./rank-tracking.js";
 
 const PRODUCT_CACHE_SECONDS = 3600;
 const ZERO_DECIMAL_CURRENCIES = new Set("BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" "));
@@ -109,6 +109,12 @@ const KEYED_FEATURES = [
     key: "rankTracking",
     on: rankTrackingOn,
     label: "Google rank tracking and keyword difficulty, per audit",
+    values: perAudit(RANK_TRACKING_CAPS)
+  },
+  {
+    key: "aiOverviews",
+    on: dataForSeoOn,
+    label: "Google AI Overviews: which of your keywords show one, and whether it cites you",
     values: perAudit(RANK_TRACKING_CAPS)
   },
   {

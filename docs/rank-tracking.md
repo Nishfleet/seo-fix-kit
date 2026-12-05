@@ -39,3 +39,43 @@ npx cf secret put SERPER_API_KEY
 
 Buy credits at serper.dev (prepaid, no monthly plan). Nothing runs until the
 key is set.
+
+## Google AI Overviews
+
+Set DataForSEO credentials and every rank check also reads Google's AI
+Overview for that keyword: whether Google shows one, which sites it cites,
+and whether it cites this site or a competitor. The report gets an "AI
+Overviews" panel and the teaser says how many keywords show one and how many
+cite the site. DataForSEO is pay per call with no monthly plan (live SERP
+about $0.002 plus $0.0006 to load the overview); we count $0.003 a keyword.
+When both keys are set, DataForSEO answers rank checks too, so a keyword costs
+one call, not two. With only `SERPER_API_KEY`, overviews show only if Serper's
+answer includes one.
+
+```sh
+npx cf secret put DATAFORSEO_LOGIN
+npx cf secret put DATAFORSEO_PASSWORD
+```
+
+## Monthly data allowance per customer
+
+Every paid Google data call (rank checks, AI Overviews, the Maps rank grid)
+counts against a monthly allowance per customer, stored in `vendor_spend`
+(migration 0118) and set in `shared/spend-budget.js`:
+
+| Plan | Allowance per calendar month |
+| --- | --- |
+| Fix Pack | $1 |
+| Pro | $5 |
+| Agency Workspace | $40 |
+
+Cached answers are free. When the allowance runs out, the audit still
+finishes and says which keywords were not checked; it resets on the 1st.
+
+Worst case for a Pro customer is $5 a month, 5% of the $99 price, however
+many audits they run.
+
+On top of that, all customers together stop at a daily ceiling,
+`DATA_SPEND_DAILY_USD` (default $20, UTC day). The first call that crosses
+it emails support@seofixkit.com once; no more paid calls run until midnight
+UTC.

@@ -128,6 +128,13 @@ export function TeaserReport({ report }) {
             {plural(report.rankTracking.tracked, "tracked keyword")}. Unlock to see which, and who outranks you.
           </p>
         )}
+        {report.rankTracking?.aiOverviews?.shown > 0 && (
+          <p className="teaser-gain">
+            Google shows an AI Overview for <strong>{report.rankTracking.aiOverviews.shown}</strong> of your keywords
+            and cites you in <strong>{report.rankTracking.aiOverviews.cited}</strong>. Unlock to see who it cites
+            instead.
+          </p>
+        )}
         {report.keywordIdeas && (
           <p className="teaser-gain">
             We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}

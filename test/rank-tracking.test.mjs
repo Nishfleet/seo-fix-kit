@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
+import { aiOverviewSummary, parseDataForSeoSerp, parseSerperOverview } from "../shared/ai-overviews.js";
 import { keywordDifficulty, parseOrganic, rankSummary, rankTrackingTeaser } from "../shared/rank-tracking.js";
+import { createAllowance, spendMonth } from "../shared/spend-budget.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
 
@@ -69,7 +71,7 @@ test("tracks Google positions for the site and its competitors, and caches each 
   const uk = await rankTrackingForAudit(env, job, input);
   assert.equal(uk.market, "GB");
   assert.equal(calls.length, 4, "another market is another search");
-  assert.deepEqual(rankTrackingTeaser(first), { status: "locked", tracked: 2, top3: 1, top10: 1 });
+  assert.deepEqual(rankTrackingTeaser(first), { status: "locked", tracked: 2, top3: 1, top10: 1, aiOverviews: null });
 });
 
 test("rank tracking makes no calls without a key or for unpaid owners", async () => {
@@ -109,4 +111,155 @@ test("difficulty stays within the range of the authorities it is given", () => {
     })
   );
   assert.deepEqual(rankSummary([]), { tracked: 0, top3: 0, top10: 0, notInTop10: 0, averageDifficulty: null });
+});
+
+function dataForSeoPayload(links, overviewRefs) {
+  const items = links.map((url, index) => ({ type: "organic", rank_group: index + 1, url, title: "t" }));
+  if (overviewRefs) {
+    items.unshift({
+      type: "ai_overview",
+      items: [{ type: "ai_overview_element", text: "An answer.", references: overviewRefs.map((url) => ({ url })) }]
+    });
+  }
+  return { tasks: [{ status_code: 20000, result: [{ items }] }] };
+}
+
+test("DataForSEO answers carry AI Overview citations for the site and its rivals", async () => {
+  resetLinkGraphCache();
+  const fetcher = async (url, init) => {
+    assert.match(String(url), /dataforseo/);
+    assert.match(init.headers.authorization, /^Basic /);
+    const [task] = JSON.parse(String(init.body));
+    assert.equal(task.location_code, 2840);
+    assert.equal(task.load_async_ai_overview, true);
+    if (task.keyword === "best crm") {
+      return Response.json(
+        dataForSeoPayload(
+          ["https://site.com/a", "https://rival.com/b"],
+          ["https://rival.com/b", "https://www.site.com/a"]
+        )
+      );
+    }
+    if (task.keyword === "crm pricing") {
+      return Response.json(dataForSeoPayload(["https://big.com/p"], ["https://rival.com/p", "https://big.com/p"]));
+    }
+    return Response.json(dataForSeoPayload(["https://big.com/q"], null));
+  };
+  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", REPORTS: memoryBucket() };
+  const result = await rankTrackingForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://site.com/" },
+    {
+      keywordRows: [{ keyword: "best crm" }, { keyword: "crm pricing" }, { keyword: "crm login" }],
+      searchConsoleRows: [],
+      competitorUrls: ["https://rival.com"],
+      fetcher
+    }
+  );
+  assert.equal(result.provider, "Google results via DataForSEO");
+  const byKeyword = Object.fromEntries(result.keywords.map((row) => [row.keyword, row]));
+  assert.equal(byKeyword["best crm"].position, 1);
+  assert.deepEqual([byKeyword["best crm"].aiOverview.cited, byKeyword["best crm"].aiOverview.citedRank], [true, 2]);
+  assert.deepEqual(byKeyword["crm pricing"].aiOverview.rivalsCited, ["rival.com"]);
+  assert.equal(byKeyword["crm login"].aiOverview.shown, false);
+  assert.deepEqual(
+    { ...result.aiOverviews, rivals: undefined, topSources: undefined },
+    { checked: 3, shown: 2, cited: 1, missed: 1, rivals: undefined, topSources: undefined }
+  );
+  assert.deepEqual(result.aiOverviews.rivals, [{ domain: "rival.com", count: 2 }]);
+  assert.equal(result.cost.calls, 3);
+  assert.deepEqual(rankTrackingTeaser(result).aiOverviews, { shown: 2, cited: 1 });
+});
+
+function spendDb(spend) {
+  return {
+    prepare: (sql) => ({
+      bind: (...args) => ({
+        all: async () => ({ results: /offer_entitlements/.test(sql) ? [{ offer_key: "proof_monitoring" }] : [] }),
+        first: async () => (/vendor_spend/.test(sql) ? { usd: spend.get(`${args[0]}|${args[1]}`) || 0 } : null),
+        run: async () => {
+          const key = `${args[0]}|${args[1]}`;
+          spend.set(key, (spend.get(key) || 0) + args[4]);
+        }
+      })
+    })
+  };
+}
+
+async function trackFiveKeywords(env) {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    return Response.json({ organic: [{ link: "https://site.com/", position: 1 }] });
+  };
+  const result = await rankTrackingForAudit(
+    env,
+    { owner_email: "pro@x.co", target_url: "https://site.com/" },
+    {
+      keywordRows: ["a", "b", "c", "d", "e"].map((keyword) => ({ keyword })),
+      searchConsoleRows: [],
+      competitorUrls: [],
+      fetcher
+    }
+  );
+  return { calls, result };
+}
+
+test("a plan's monthly data allowance stops paid calls once it is spent", async () => {
+  const spend = new Map([[`pro@x.co|${spendMonth()}`, 4.998]]);
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: spendDb(spend) };
+  const { calls, result } = await trackFiveKeywords(env);
+  assert.equal(calls, 2, "only $0.002 of the $5 Pro allowance was left");
+  assert.equal(result.cost.calls, 2);
+  assert.match(result.warnings.join(" "), /allowance for your plan is used up/);
+  assert.ok(Math.abs(spend.get(`pro@x.co|${spendMonth()}`) - 5) < 1e-6);
+  assert.ok(Math.abs(spend.get(`*|${new Date().toISOString().slice(0, 10)}`) - 0.002) < 1e-6);
+});
+
+test("the daily ceiling across all customers stops paid calls and emails one alert", async () => {
+  const sent = [];
+  const env = {
+    SERPER_API_KEY: "key",
+    DATA_SPEND_DAILY_USD: "0.003",
+    SEOFIXKIT_EMAIL_FROM: "app@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) },
+    REPORTS: memoryBucket(),
+    WAITLIST_DB: spendDb(new Map())
+  };
+  const { calls } = await trackFiveKeywords(env);
+  assert.equal(calls, 3);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /daily ceiling/);
+  const again = await trackFiveKeywords({ ...env, REPORTS: memoryBucket() });
+  assert.equal(again.calls, 0, "nothing more runs today");
+  assert.equal(sent.length, 1, "the alert is sent once");
+});
+
+test("an allowance never spends more than its budget, whatever the order of costs", () => {
+  fc.assert(
+    fc.property(
+      fc.double({ min: 0, max: 50, noNaN: true }),
+      fc.double({ min: 0, max: 60, noNaN: true }),
+      fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 200 }),
+      (budget, spent, costs) => {
+        const allowance = createAllowance(budget, spent);
+        for (const cost of costs) allowance.take(cost);
+        assert.ok(allowance.used <= Math.max(0, budget - spent) + 1e-6);
+        assert.ok(allowance.calls <= costs.length);
+      }
+    )
+  );
+});
+
+test("AI Overview parsers tolerate missing or odd fields", () => {
+  assert.deepEqual(parseDataForSeoSerp(null), { organic: [], aiOverview: { shown: false, text: "", references: [] } });
+  assert.equal(parseSerperOverview({ organic: [] }), null);
+  const overview = parseSerperOverview({
+    aiOverview: { references: [{ link: "https://a.com/x" }, { link: "nope" }, {}] }
+  });
+  assert.deepEqual(
+    overview.references.map((ref) => ref.domain),
+    ["a.com"]
+  );
+  assert.deepEqual(aiOverviewSummary([]), { checked: 0, shown: 0, cited: 0, missed: 0, rivals: [], topSources: [] });
 });
