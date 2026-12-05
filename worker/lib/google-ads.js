@@ -87,12 +87,12 @@ export const ADS_QUERIES = Object.freeze({
     "SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager, customer.test_account FROM customer",
   clients:
     "SELECT customer_client.id, customer_client.descriptive_name, customer_client.manager, customer_client.status FROM customer_client WHERE customer_client.level = 1",
-  ads: "SELECT ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad_strength, ad_group_ad.policy_summary.approval_status, ad_group.name, campaign.name FROM ad_group_ad WHERE ad_group_ad.status = 'ENABLED' AND campaign.status = 'ENABLED' AND ad_group.status = 'ENABLED'",
-  campaigns: `SELECT campaign.id, campaign.name, campaign.advertising_channel_type, campaign.bidding_strategy_type, campaign_budget.amount_micros, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE campaign.status = 'ENABLED' AND ${LAST_30}`,
+  ads: "SELECT ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad_strength, ad_group_ad.policy_summary.approval_status, ad_group.id, ad_group.name, campaign.name FROM ad_group_ad WHERE ad_group_ad.status = 'ENABLED' AND campaign.status = 'ENABLED' AND ad_group.status = 'ENABLED'",
+  campaigns: `SELECT campaign.id, campaign.name, campaign.advertising_channel_type, campaign.bidding_strategy_type, campaign_budget.resource_name, campaign_budget.amount_micros, campaign_budget.explicitly_shared, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE campaign.status = 'ENABLED' AND ${LAST_30}`,
   searchTerms: `SELECT search_term_view.search_term, search_term_view.status, campaign.id, campaign.name, ad_group.name, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE ${LAST_30} AND metrics.cost_micros > 0 ORDER BY metrics.cost_micros DESC`,
   keywordMetrics: `SELECT ad_group.id, ad_group_criterion.criterion_id, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions FROM keyword_view WHERE ${LAST_30} AND metrics.impressions > 0`,
   keywords:
-    "SELECT ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.quality_info.quality_score, ad_group_criterion.quality_info.creative_quality_score, ad_group_criterion.quality_info.post_click_quality_score, ad_group_criterion.quality_info.search_predicted_ctr, campaign.name, campaign.bidding_strategy_type FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status = 'ENABLED'",
+    "SELECT ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.quality_info.quality_score, ad_group_criterion.quality_info.creative_quality_score, ad_group_criterion.quality_info.post_click_quality_score, ad_group_criterion.quality_info.search_predicted_ctr, ad_group_criterion.final_urls, campaign.id, campaign.name, campaign.bidding_strategy_type FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status = 'ENABLED'",
   conversionActions:
     "SELECT conversion_action.id, conversion_action.name, conversion_action.status, conversion_action.category, conversion_action.primary_for_goal FROM conversion_action",
   conversionCounts: `SELECT segments.conversion_action, metrics.all_conversions FROM customer WHERE ${LAST_30}`
@@ -121,6 +121,8 @@ export function parseAccountData(raw = {}) {
       channel: row.campaign?.advertisingChannelType || "",
       bidding: row.campaign?.biddingStrategyType || "",
       budget: microsToMoney(row.campaignBudget?.amountMicros),
+      budgetId: String(row.campaignBudget?.resourceName || ""),
+      sharedBudget: Boolean(row.campaignBudget?.explicitlyShared),
       cost: microsToMoney(row.metrics?.costMicros),
       conversions: Number(row.metrics?.conversions) || 0,
       value: Number(row.metrics?.conversionsValue) || 0,
@@ -144,6 +146,10 @@ export function parseAccountData(raw = {}) {
       const quality = row.adGroupCriterion?.qualityInfo || {};
       return {
         text: String(row.adGroupCriterion?.keyword?.text || ""),
+        adGroupId: String(row.adGroup?.id || ""),
+        criterionId: String(row.adGroupCriterion?.criterionId || ""),
+        campaignId: String(row.campaign?.id || ""),
+        finalUrl: String(row.adGroupCriterion?.finalUrls?.[0] || ""),
         matchType: row.adGroupCriterion?.keyword?.matchType || "",
         qualityScore: Number(quality.qualityScore) || 0,
         creative: quality.creativeQualityScore || "",
@@ -164,6 +170,7 @@ export function parseAccountData(raw = {}) {
       strength: row.adGroupAd?.adStrength || "",
       approval: row.adGroupAd?.policySummary?.approvalStatus || "",
       adGroup: String(row.adGroup?.name || ""),
+      adGroupId: String(row.adGroup?.id || ""),
       campaign: String(row.campaign?.name || "")
     })),
     conversionActions: (raw.conversionActions || []).map((row) => ({

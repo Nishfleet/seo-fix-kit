@@ -55,10 +55,10 @@ function AdsAccountSection({ account, reportId, platform = "google" }) {
           >
             Download for Google Ads Editor
           </button>
-          {reportId && account.changes?.length > 0 && (
-            <ApplyChanges account={account} reportId={reportId} platform={platform} />
-          )}
         </>
+      )}
+      {reportId && account.changes?.length > 0 && (
+        <ApplyChanges account={account} reportId={reportId} platform={platform} />
       )}
     </>
   );
@@ -72,8 +72,6 @@ function ApplyChanges({ account, reportId, platform }) {
       status: "idle"
     })
   );
-  const money = (value) =>
-    new Intl.NumberFormat(undefined, { style: "currency", currency: account.currency || "USD" }).format(value || 0);
   const toggle = (id) =>
     setPicked((current) => {
       const next = new Set(current);
@@ -97,16 +95,20 @@ function ApplyChanges({ account, reportId, platform }) {
   };
   return (
     <>
-      <h4>Add these negatives to your campaigns for you</h4>
-      <p>Tick the ones you want. Nothing changes in Google Ads until you confirm.</p>
+      <h4>Changes we can make for you</h4>
+      <p>
+        Tick the ones you want. Nothing changes in {platform === "microsoft" ? "Microsoft Advertising" : "Google Ads"}{" "}
+        until you confirm.
+      </p>
       <ul className="paid-ads-checks">
         {account.changes.map((change) => (
           <li key={change.id}>
             <label>
               <input checked={picked.has(change.id)} onChange={() => toggle(change.id)} type="checkbox" />{" "}
-              <strong>{change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`}</strong> in{" "}
-              {change.campaigns.map((campaign) => campaign.name).join(", ")}
-              {change.cost > 0 && ` (${money(change.cost)} spent, no conversions)`}
+              {change.label ||
+                `${change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`} in ${change.campaigns
+                  .map((campaign) => campaign.name)
+                  .join(", ")}`}
             </label>
           </li>
         ))}
@@ -135,7 +137,7 @@ function ApplyChanges({ account, reportId, platform }) {
       {state.status === "error" && <StatusMessage tone="error">{state.message}</StatusMessage>}
       {state.status === "ready" && (
         <StatusMessage tone={state.result.failed ? "error" : "success"}>
-          {`Added ${state.result.applied}` +
+          {`Made ${state.result.applied}` +
             (state.result.skippedAlreadyApplied
               ? `, ${state.result.skippedAlreadyApplied} were already in place`
               : "") +
@@ -148,7 +150,81 @@ function ApplyChanges({ account, reportId, platform }) {
   );
 }
 
-function AiAdCopy({ reportId }) {
+function PublishAd({ group, reportId, accounts }) {
+  const [target, setTarget] = useState(() => {
+    const words = new Set(group.keywords.flatMap((keyword) => keyword.toLowerCase().split(/\s+/)));
+    let best = { platform: accounts[0].platform, adGroupId: accounts[0].account.adGroups[0]?.id || "", score: -1 };
+    for (const { platform, account } of accounts)
+      for (const adGroup of account.adGroups) {
+        const score = adGroup.keywords
+          .join(" ")
+          .split(/\s+/)
+          .filter((word) => words.has(word)).length;
+        if (score > best.score) best = { platform, adGroupId: adGroup.id, score };
+      }
+    return `${best.platform}:${best.adGroupId}`;
+  });
+  const [state, setState] = useState({ status: "idle", message: "" });
+  const [platform, adGroupId] = target.split(":");
+  const publish = () => {
+    setState({ status: "loading", message: "" });
+    apiFetch(`/api/reports/${encodeURIComponent(reportId)}/ad-drafts`, {
+      method: "POST",
+      body: { ...group, adGroupId, platform, confirm: true },
+      fallbackError: "The ad wasn’t added. Try again."
+    }).then(
+      (result) =>
+        setState({
+          status: "ready",
+          message:
+            result.status === "already_published"
+              ? "This ad is already in that ad group."
+              : "Added as a paused ad. Review it in your ad account, then turn it on."
+        }),
+      (error) => setState({ status: "error", message: error?.message || "The ad wasn’t added." })
+    );
+  };
+  return (
+    <div>
+      <label>
+        Add to{" "}
+        <select onChange={(event) => setTarget(event.target.value)} value={target}>
+          {accounts.flatMap(({ platform: name, account }) =>
+            account.adGroups.map((adGroup) => (
+              <option key={`${name}:${adGroup.id}`} value={`${name}:${adGroup.id}`}>
+                {name === "microsoft" ? "Microsoft" : "Google"}: {adGroup.campaign} / {adGroup.name}
+              </option>
+            ))
+          )}
+        </select>
+      </label>{" "}
+      {state.status === "confirm" || state.status === "loading" ? (
+        <>
+          <button
+            className="app-button-secondary"
+            disabled={state.status === "loading"}
+            onClick={publish}
+            type="button"
+          >
+            {state.status === "loading" ? "Adding…" : "Yes, add it paused"}
+          </button>{" "}
+          <button className="action-link" onClick={() => setState({ status: "idle", message: "" })} type="button">
+            Cancel
+          </button>
+        </>
+      ) : (
+        <button className="action-link" onClick={() => setState({ status: "confirm", message: "" })} type="button">
+          Add as a paused ad
+        </button>
+      )}
+      {state.message && (
+        <StatusMessage tone={state.status === "error" ? "error" : "success"}>{state.message}</StatusMessage>
+      )}
+    </div>
+  );
+}
+
+function AiAdCopy({ reportId, accounts = [] }) {
   const [state, setState] = useState(
     /** @type {{ status: string, result?: { adGroups: any[], csv: string }, message?: string }} */ ({ status: "idle" })
   );
@@ -181,6 +257,7 @@ function AiAdCopy({ reportId }) {
                   <li key={line}>{line}</li>
                 ))}
               </ol>
+              {accounts.length > 0 && <PublishAd accounts={accounts} group={group} reportId={reportId} />}
             </div>
           ))}
           <button
@@ -310,7 +387,15 @@ export default function PaidAdsPanel({ ads, reportId }) {
           </button>
         </>
       )}
-      {reportId && <AiAdCopy reportId={reportId} />}
+      {reportId && (
+        <AiAdCopy
+          reportId={reportId}
+          accounts={[
+            { platform: "google", account: ads.account },
+            { platform: "microsoft", account: ads.microsoftAccount }
+          ].filter((item) => item.account?.adGroups?.length)}
+        />
+      )}
     </section>
   );
 }

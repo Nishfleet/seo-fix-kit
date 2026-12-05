@@ -40,7 +40,7 @@ import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
-import { runReportAdCopy, runReportAdsChanges } from "./routes/ad-copy.js";
+import { runReportAdCopy, runReportAdDraft, runReportAdsChanges } from "./routes/ad-copy.js";
 import { getUiTranslation } from "./routes/ui-translation.js";
 import * as aiVisibility from "./routes/ai-visibility.js";
 import * as repairAgent from "./routes/repair-agent.js";
@@ -304,6 +304,7 @@ for (const path of [
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
   "/api/reports/:id/ads-changes",
+  "/api/reports/:id/ad-drafts",
   "/api/reports/:id/translations/:language",
   "/api/reports/:id/repair-queue",
   "/api/reports/:id/repair-actions",
@@ -344,6 +345,7 @@ app.post(
 );
 app.post("/api/reports/:id/ad-copy", route(runReportAdCopy));
 app.post("/api/reports/:id/ads-changes", route(runReportAdsChanges));
+app.post("/api/reports/:id/ad-drafts", route(runReportAdDraft));
 app.post(
   "/api/reports/:id/fan-out",
   route((request, env) => runReportFanOut(request, env))
@@ -406,6 +408,7 @@ app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
 app.get("/v1/audits/:id/paid-ads", route(developerApi.apiGetPaidAds));
 app.post("/v1/audits/:id/ad-copy", route(developerApi.apiWriteAdCopy));
 app.post("/v1/audits/:id/ads-changes", route(developerApi.apiApplyAdsChanges));
+app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));

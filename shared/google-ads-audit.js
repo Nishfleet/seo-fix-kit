@@ -175,6 +175,8 @@ function problem(key, severity, evidence, fix, extra = {}) {
   return { key, title: ADS_ACCOUNT_TITLES[key], severity, evidence, fix, ...extra };
 }
 
+const digitsOnly = (value) => /^\d+$/.test(String(value || ""));
+
 export function proposedChanges(negatives = [], searchTerms = []) {
   const ids = new Map();
   for (const row of searchTerms) if (row.campaign && row.campaignId) ids.set(row.campaign, String(row.campaignId));
@@ -190,6 +192,110 @@ export function proposedChanges(negatives = [], searchTerms = []) {
         .map((name) => ({ id: ids.get(name), name }))
     }))
     .filter((change) => change.campaigns.length);
+}
+
+export function pauseKeywordChanges(keywords = [], totals = accountTotals()) {
+  if (!(totals.conversions > 0)) return [];
+  const floor = Math.max(totals.cpa || 0, 0);
+  return keywords
+    .filter(
+      (row) =>
+        num(row.conversions) === 0 &&
+        num(row.clicks) >= 10 &&
+        money(row.cost) >= floor &&
+        digitsOnly(row.adGroupId) &&
+        digitsOnly(row.criterionId)
+    )
+    .sort((a, b) => num(b.cost) - num(a.cost) || String(a.text).localeCompare(String(b.text)))
+    .slice(0, TOP)
+    .map((row) => ({
+      id: `pause:${row.adGroupId}:${row.criterionId}`,
+      type: "pause_keyword",
+      keyword: row.text,
+      matchType: row.matchType,
+      cost: money(row.cost),
+      clicks: num(row.clicks),
+      adGroup: { id: String(row.adGroupId), name: row.adGroup || "" },
+      criterionId: String(row.criterionId),
+      campaigns: [{ id: String(row.campaignId || ""), name: row.campaign || "" }]
+    }));
+}
+
+export function budgetMoveChanges(campaigns = [], { wastedCost = 0, totals = accountTotals(), days = 30 } = {}) {
+  const freedPerDay = money(wastedCost / days);
+  if (!(freedPerDay > 0) || !(totals.conversions > 0)) return [];
+  const candidates = campaigns
+    .filter(
+      (row) =>
+        num(row.budgetLost) >= 0.1 &&
+        num(row.conversions) > 0 &&
+        num(row.budget) > 0 &&
+        !row.sharedBudget &&
+        digitsOnly(row.id) &&
+        (!totals.cpa || num(row.cost) / num(row.conversions) <= totals.cpa * 1.2)
+    )
+    .sort((a, b) => num(a.cost) / num(a.conversions) - num(b.cost) / num(b.conversions));
+  const changes = [];
+  let left = freedPerDay;
+  for (const row of candidates) {
+    const lostShare = Math.min(num(row.budgetLost), 0.9);
+    const wanted = money(num(row.budget) * Math.min(lostShare / (1 - lostShare), 0.5));
+    const add = money(Math.min(wanted, left));
+    if (add < 1) continue;
+    const to = money(num(row.budget) + add);
+    changes.push({
+      id: `budget:${row.id}:${to.toFixed(2)}`,
+      type: "raise_budget",
+      campaignId: String(row.id),
+      budgetId: String(row.budgetId || ""),
+      from: money(row.budget),
+      to,
+      budgetLost: num(row.budgetLost),
+      cpa: money(num(row.cost) / num(row.conversions)),
+      campaigns: [{ id: String(row.id), name: row.name }]
+    });
+    left = money(left - add);
+    if (left < 1) break;
+  }
+  return changes;
+}
+
+export function changeLabel(change, currency = "USD") {
+  const amount = (value) => `${money(value).toFixed(2)} ${currency}`;
+  const names = (change.campaigns || []).map((campaign) => campaign.name).join(", ");
+  if (change.type === "pause_keyword")
+    return `Pause keyword ${change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`} in ${change.adGroup?.name || names}: ${amount(change.cost)} and ${change.clicks} clicks with no conversions.`;
+  if (change.type === "raise_budget")
+    return `Raise ${names}'s daily budget from ${amount(change.from)} to ${amount(change.to)}: it converts at ${amount(change.cpa)} and loses ${Math.round(change.budgetLost * 100)}% of impressions to budget. Paid for by the wasted spend the negatives stop.`;
+  return `Add negative ${change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`} to ${names}${change.cost > 0 ? ` (${amount(change.cost)} spent, no conversions)` : ""}.`;
+}
+
+export function adGroupsOf(keywords = [], ads = []) {
+  const groups = new Map();
+  for (const row of keywords) {
+    if (!digitsOnly(row.adGroupId)) continue;
+    const group = groups.get(String(row.adGroupId)) || {
+      id: String(row.adGroupId),
+      name: row.adGroup || "",
+      campaign: row.campaign || "",
+      campaignId: String(row.campaignId || ""),
+      cost: 0,
+      keywords: [],
+      finalUrls: new Set()
+    };
+    group.cost += num(row.cost);
+    if (row.text && group.keywords.length < 10) group.keywords.push(String(row.text).toLowerCase());
+    if (row.finalUrl) group.finalUrls.add(row.finalUrl);
+    groups.set(group.id, group);
+  }
+  for (const ad of ads) {
+    const group = groups.get(String(ad.adGroupId || ""));
+    if (group) for (const url of ad.finalUrls || []) group.finalUrls.add(url);
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name))
+    .slice(0, TOP)
+    .map(({ finalUrls, cost, ...group }) => ({ ...group, cost: money(cost), finalUrls: [...finalUrls].slice(0, 3) }));
 }
 
 const MICROSOFT_WORDING = [
@@ -389,7 +495,12 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
       csv: negativesCsv(negatives),
       text: negatives.map((item) => (item.matchType === "EXACT" ? `[${item.keyword}]` : `"${item.keyword}"`)).join("\n")
     },
-    changes: proposedChanges(negatives, searchTerms),
+    changes: [
+      ...proposedChanges(negatives, searchTerms),
+      ...pauseKeywordChanges(keywords, totals),
+      ...budgetMoveChanges(campaigns, { wastedCost, totals })
+    ].map((change) => ({ ...change, label: changeLabel(change, currency) })),
+    adGroups: adGroupsOf(keywords, ads),
     overlap: overlap.slice(0, TOP),
     converting: searchTerms
       .filter((row) => num(row.conversions) > 0)

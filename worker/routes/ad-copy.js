@@ -1,6 +1,6 @@
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { AdCopyError, writeAdCopy } from "../lib/ad-copy.js";
-import { AdsChangeError, applyAdsChanges } from "../lib/ads-changes.js";
+import { AdsChangeError, applyAdsChanges, publishAdDraft } from "../lib/ads-changes.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -55,7 +55,43 @@ export async function runReportAdsChanges(request, env) {
   } catch (error) {
     if (error instanceof AdsChangeError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore(
-      { error: `Google Ads didn't take the changes: ${String(error?.message || "error").slice(0, 200)}` },
+      { error: `The ad account didn't take the changes: ${String(error?.message || "error").slice(0, 200)}` },
+      502
+    );
+  }
+}
+
+export async function runReportAdDraft(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const reportId = decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
+  const row = await ownerReportRow(env, reportId, access);
+  const parsed = row ? parseJson(row.report_json, null) : null;
+  if (!parsed) return jsonNoStore({ error: "Report not found." }, 404);
+  const body = await request.json().catch(() => ({}));
+  if (body?.confirm !== true) return jsonNoStore({ error: "Confirm the ad before it is added." }, 400);
+  const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === "string").slice(0, 15) : []);
+  try {
+    const result = await publishAdDraft(env, {
+      ownerEmail: access.ownerEmail,
+      accessMode: access.accessMode,
+      reportId,
+      report: reportWithAuditRow(parsed, row, reportId),
+      platform: body?.platform === "microsoft" ? "microsoft" : "google",
+      draft: {
+        adGroupId: String(body?.adGroupId || ""),
+        headlines: list(body?.headlines),
+        descriptions: list(body?.descriptions).slice(0, 4),
+        path1: String(body?.path1 || ""),
+        path2: String(body?.path2 || ""),
+        finalUrl: String(body?.finalUrl || "")
+      }
+    });
+    return jsonNoStore({ ok: true, ...result });
+  } catch (error) {
+    if (error instanceof AdsChangeError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore(
+      { error: `The ad account didn't take the ad: ${String(error?.message || "error").slice(0, 200)}` },
       502
     );
   }

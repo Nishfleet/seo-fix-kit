@@ -9,6 +9,7 @@ import {
   apiGetPaidAds,
   apiWriteAdCopy,
   apiApplyAdsChanges,
+  apiPublishAdDraft,
   apiLinkProfile,
   apiListAudits,
   apiPageCheck
@@ -199,7 +200,7 @@ function createServer(request, env, ctx) {
     {
       title: "Apply approved Google or Microsoft Ads changes",
       description:
-        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads) or paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) to the customer's connected account. Today these are negative keywords added to the campaigns that wasted money on them. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan.",
+        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads) or paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) to the customer's connected account. Change types: add_negative_keyword (to the campaigns that wasted money on it), pause_keyword (keywords with spend and clicks but no conversions, only proposed when the account tracks conversions) and raise_budget (budget-limited campaigns that convert at or below the account's cost per conversion, funded by the wasted spend the negatives stop; the id fixes the exact new amount). Each change has a label to show the owner. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan.",
       inputSchema: z.object({
         audit_id: auditId,
         change_ids: z
@@ -219,6 +220,32 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/ads-changes`, apiApplyAdsChanges, {
         method: "POST",
         body: { change_ids, confirm, ...(platform ? { platform } : {}) }
+      })
+  );
+
+  server.registerTool(
+    "publish_ad_draft",
+    {
+      title: "Add an approved ad to Google Ads or Microsoft Advertising, paused",
+      description:
+        "Add a responsive search ad (for example one from write_ad_copy) to an existing ad group in the customer's connected Google Ads (paidAds.account.adGroups) or Microsoft Advertising account (paidAds.microsoftAccount.adGroups, pass platform: microsoft). The ad is created PAUSED, so nothing serves until the owner turns it on. Before calling, show the owner the ad group, final URL, every headline and description, and get their explicit approval; then pass confirm: true. 3-15 headlines of at most 30 characters, 2-4 descriptions of at most 90, final URL on the audited site. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        ad_group_id: z.string().describe("id from paidAds.account.adGroups or paidAds.microsoftAccount.adGroups"),
+        headlines: z.array(z.string()).min(3).max(15),
+        descriptions: z.array(z.string()).min(2).max(4),
+        path1: z.string().optional(),
+        path2: z.string().optional(),
+        final_url: z.string().optional().describe("Defaults to the ad group's current landing page"),
+        platform: z.enum(["google", "microsoft"]).optional(),
+        confirm: z.literal(true).describe("true only after the owner approved this exact ad")
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true }
+    },
+    ({ audit_id, confirm, ...draft }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/ad-drafts`, apiPublishAdDraft, {
+        method: "POST",
+        body: { ...draft, confirm }
       })
   );
 
