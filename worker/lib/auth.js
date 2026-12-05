@@ -361,10 +361,10 @@ const adminSessionCookie = (request, token, maxAge) =>
   });
 
 const revokeOwnedRoute =
-  (prefix, table, notFound, { revokedAt = true, live = "status = 'active'" } = {}) =>
+  (prefix, table, notFound, { revokedAt = true, live = "status = 'active'", api = false } = {}) =>
   async (request, env) => {
-    const access = await betaAccessStatus(request, env);
-    if (!access.ok) return betaAccessResponse(access);
+    const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
+    if (!access.ok) return api ? apiAccessResponse(access) : betaAccessResponse(access);
     const id = decodeURIComponent(new URL(request.url).pathname.slice(prefix.length));
     if (!isSafeUuid(id)) return json({ error: notFound }, 404);
     const now = new Date().toISOString();

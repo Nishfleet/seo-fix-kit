@@ -243,10 +243,10 @@ async function createDeveloperApiToken(request, env) {
 
 const revokeDeveloperApiToken = revokeOwnedRoute("/api/developer/tokens/", "api_tokens", "API key not found.");
 
-async function createDeveloperWebhook(request, env) {
+async function createDeveloperWebhook(request, env, { api = false } = {}) {
   const parsed = await parseJsonBody(request, DeveloperWebhookBody);
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
+  const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
+  if (!access.ok) return api ? apiAccessResponse(access) : betaAccessResponse(access);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   const urlCheck = publicWebhookUrlStatus(body.url || "");
@@ -330,6 +330,8 @@ async function createDeveloperWebhook(request, env) {
 }
 
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
+const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
+const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
 
 async function apiListProjects(request, env) {
   const access = await apiAccessStatus(request, env);
@@ -1035,6 +1037,8 @@ export {
   apiWebhookResponse,
   createDeveloperApiToken,
   createDeveloperWebhook,
+  apiCreateWebhook,
+  apiRevokeWebhook,
   getDeveloperApiSummary,
   insertApiToken,
   randomApiTokenSecret,
