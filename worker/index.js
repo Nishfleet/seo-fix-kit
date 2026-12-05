@@ -78,6 +78,7 @@ import * as integrations from "./routes/integrations.js";
 import * as analyticsSources from "./routes/analytics-sources.js";
 import * as bigquery from "./routes/bigquery.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
+import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
@@ -382,6 +383,12 @@ app.get("/api/microsoft-ads", route(microsoftAds.getMicrosoftAdsStatus));
 app.post("/api/microsoft-ads/connect", route(microsoftAds.startMicrosoftAdsConnect));
 app.get("/api/microsoft-ads/callback", route(microsoftAds.finishMicrosoftAdsConnect));
 app.delete("/api/microsoft-ads", route(microsoftAds.deleteMicrosoftAdsConnection));
+app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
+app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
+app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnect));
+app.delete("/api/outreach/mailbox", route(outreachMail.disconnectMailbox));
+app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
+app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
@@ -472,6 +479,7 @@ for (const path of [
   "/api/reports/:id/feed",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
+  "/api/reports/:id/outreach/*",
   "/api/reports/:id/reviews",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
@@ -522,6 +530,8 @@ app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
+app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
+app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
