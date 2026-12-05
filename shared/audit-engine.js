@@ -74,6 +74,7 @@ import {
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
+import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
@@ -171,8 +172,25 @@ export function createAuditEngine({
   allowLocalAudits = false,
   privateAddressResolver = null,
   renderEveryPageUpTo = 0,
+  axeSource = "",
   clock = SYSTEM_CLOCK
 } = {}) {
+  const axeRuns = new Map();
+  const originOrEmpty = (value) => {
+    try {
+      return new URL(normalizeUrl(value)).origin;
+    } catch {
+      return "";
+    }
+  };
+  const axeFor = (target) => {
+    if (!axeSource) return null;
+    const origin = originOrEmpty(target);
+    const used = axeRuns.get(origin) || 0;
+    if (used >= AXE_MAX_PAGES) return null;
+    axeRuns.set(origin, used + 1);
+    return axeSource;
+  };
   const engineArgs = {
     launchBrowser,
     fetchImpl,
@@ -182,6 +200,7 @@ export function createAuditEngine({
     allowLocalAudits,
     privateAddressResolver,
     renderEveryPageUpTo,
+    axeSource,
     clock
   };
   if (typeof launchBrowser !== "function") {
@@ -193,6 +212,7 @@ export function createAuditEngine({
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, 10_000) : null;
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
+    if (!options.crawlResume) axeRuns.delete(originOrEmpty(inputUrl));
     const profile = shared.profiled ? null : requestProfile(options.crawlSettings, options.crawlAuth || null);
     if (profile) {
       const profiled = createAuditEngine({
@@ -525,6 +545,7 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
       ...storeMarkupFindings({ pages, googleListings: options.googleListings, imageProbes, now: clock.now() }),
@@ -932,7 +953,13 @@ export function createAuditEngine({
         if (!wanted()) throw new Error("The crawl no longer needs this page.");
         await polite?.();
         if (freshDnsGuard && (await freshDnsGuard(new URL(target).hostname))) return null;
-        return extractRenderedFacts(browser, target, { urlGuard, privateDnsGuard, clock, extractionRules });
+        return extractRenderedFacts(browser, target, {
+          urlGuard,
+          privateDnsGuard,
+          clock,
+          extractionRules,
+          axeSource: axeFor(target)
+        });
       });
     const key = crawlKey(url);
     const early =
@@ -2392,10 +2419,13 @@ async function extractRenderedFacts(browser, url, options = {}) {
     });
 
     const extraction = await runPageExtraction(page, options.extractionRules);
+    const loadDurationMs = clock.now() - started;
+    const axe = await runAxe(page, options.axeSource);
 
     return {
       ...facts,
       ...(extraction ? { extraction } : {}),
+      ...(axe ? { axe } : {}),
       status: response?.status() || null,
       tls: await tlsDetails(response),
       assetHeaders: network?.assets || [],
@@ -2403,7 +2433,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         ? { domHygiene: { ...facts.domHygiene, jsErrors: network.errors.slice(0, 3) } }
         : {}),
       loadSettled,
-      loadDurationMs: clock.now() - started
+      loadDurationMs
     };
   } finally {
     await page.close();
@@ -4845,7 +4875,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-05T16:17:01Z",
-  "/docs/api": "2026-12-05T21:11:50Z",
+  "/docs/api": "2026-12-05T21:18:32Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -4876,8 +4906,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:09:57Z",
-  "/issues": "2026-12-05T21:09:57Z",
+  "/checks": "2026-12-05T21:16:23Z",
+  "/issues": "2026-12-05T21:16:23Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
