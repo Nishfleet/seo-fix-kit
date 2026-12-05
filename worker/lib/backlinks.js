@@ -1,3 +1,5 @@
+import { brokenBacklinkTargets, TARGETS_CHECKED } from "./broken-link-targets.js";
+import { linkTargets } from "../../shared/wayback.js";
 import {
   BACKLINKS_POINTER_KEY,
   BACKLINKS_SHOWN,
@@ -100,7 +102,13 @@ export async function backlinksFor(env, domain, refs = []) {
       sourceDomains: Number(file.sourceDomains || 0),
       assetLinksFiltered: Number(file.assetLinks || 0),
       links,
-      lostSourceDomains: before ? [...before].filter((source) => !now.has(source)).slice(0, 20) : []
+      lostSourceDomains: before ? [...before].filter((source) => !now.has(source)).slice(0, 20) : [],
+      topTargets: linkTargets(
+        [...file.links, ...discovered, ...fresh].filter(
+          (link) => !["removed", "page-gone"].includes(checks[link.source]?.status)
+        ),
+        TARGETS_CHECKED
+      )
     };
   } catch {
     return null;
@@ -135,7 +143,11 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile) {
     backlinksFor(env, profile.target.domain, refPairs(profile)),
     siteActivityFor(env, [job.target_url, ...competitorUrls]).catch(() => [])
   ]);
-  if (backlinks) profile.backlinks = backlinks;
+  if (backlinks) {
+    const { topTargets, ...shown } = backlinks;
+    const brokenTargets = await brokenBacklinkTargets(topTargets).catch(() => []);
+    profile.backlinks = brokenTargets.length ? { ...shown, brokenTargets } : shown;
+  }
   if (activity.length) profile.siteActivity = activity;
 }
 
