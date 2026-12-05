@@ -41,6 +41,9 @@ const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
+const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
+const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
+const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -88,6 +91,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const linkProfile = report.linkProfile || report.link_profile || null;
   const rankTracking = report.rankTracking || report.rank_tracking || null;
   const competitorPlaybook = report.competitorPlaybook?.status === "ready" ? report.competitorPlaybook : null;
+  const localRankGrid = report.localRankGrid || report.local_rank_grid || null;
+  const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
@@ -136,6 +141,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <RankTrackingPanel tracking={rankTracking} />
       </Suspense>
     ),
+    rankTracking?.status === "ready" && rankTracking.aiOverviews?.checked > 0 && (
+      <Suspense key="ai-overviews" fallback={null}>
+        <AiOverviewsPanel tracking={rankTracking} />
+      </Suspense>
+    ),
     linkProfile?.status === "ready" && (
       <Suspense key="links" fallback={null}>
         <LinkProfilePanel profile={linkProfile} />
@@ -143,6 +153,16 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
+    localRankGrid?.status === "ready" && (
+      <Suspense key="rank-grid" fallback={null}>
+        <LocalRankGridPanel grid={localRankGrid} />
+      </Suspense>
+    ),
+    localSeoPack?.status === "ready" && (
+      <Suspense key="local-pack" fallback={null}>
+        <LocalSeoPackPanel pack={localSeoPack} />
+      </Suspense>
+    ),
     keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>

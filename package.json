@@ -24,7 +24,8 @@
     "cf:dry-run": "cf deploy --dry-run",
     "submit:indexnow": "node server/submit-index-now.js",
     "sitemap:refresh": "node --import ./test/cloudflare-workers-hooks.mjs server/refresh-sitemap-lastmods.js",
-    "tour:capture": "node e2e/capture-tour.mjs"
+    "tour:capture": "node e2e/capture-tour.mjs",
+    "ui:strings": "node server/extract-ui-strings.js"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^2.0.1",

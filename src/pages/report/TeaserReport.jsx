@@ -128,6 +128,32 @@ export function TeaserReport({ report }) {
             {plural(report.rankTracking.tracked, "tracked keyword")}. Unlock to see which, and who outranks you.
           </p>
         )}
+        {report.localRankGrid?.points > 0 && (
+          <p className="teaser-gain">
+            On Google Maps you make the top 3 at <strong>{report.localRankGrid.top3}</strong> of{" "}
+            {report.localRankGrid.points} nearby search points. Unlock the grid to see where you drop out, and who takes
+            your spot.
+          </p>
+        )}
+        {report.localSeoPack?.missing > 0 && (
+          <p className="teaser-gain">
+            Your business is missing from <strong>{report.localSeoPack.missing}</strong> directories that local leaders
+            are listed on
+            {report.localSeoPack.reviewTarget && (
+              <>
+                , and you need about <strong>{report.localSeoPack.reviewTarget}</strong> reviews to pass them
+              </>
+            )}
+            . Unlock the checklist with your details filled in.
+          </p>
+        )}
+        {report.rankTracking?.aiOverviews?.shown > 0 && (
+          <p className="teaser-gain">
+            Google shows an AI Overview for <strong>{report.rankTracking.aiOverviews.shown}</strong> of your keywords
+            and cites you in <strong>{report.rankTracking.aiOverviews.cited}</strong>. Unlock to see who it cites
+            instead.
+          </p>
+        )}
         {report.keywordIdeas && (
           <p className="teaser-gain">
             We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
@@ -136,13 +162,8 @@ export function TeaserReport({ report }) {
         )}
         {report.competitorPlaybook && (
           <p className="teaser-gain">
-            {report.competitorPlaybook.competitors === 1
-              ? "Your competitor covers"
-              : `Your ${report.competitorPlaybook.competitors} competitors cover`}{" "}
-            <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you have no page for
-            {report.competitorPlaybook.patterns > 0 &&
-              `, and we found ${plural(report.competitorPlaybook.patterns, "page pattern")} driving their search traffic`}
-            . Unlock to see which, with a {report.competitorPlaybook.calendarItems}-page content calendar.
+            Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you have no page
+            for. Unlock to see which, with a {report.competitorPlaybook.calendarItems}-page content calendar.
           </p>
         )}
         {report.linkProfile && (

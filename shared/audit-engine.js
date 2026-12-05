@@ -27,6 +27,7 @@ import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPag
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
+import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import {
@@ -367,6 +368,13 @@ export function createAuditEngine({
 
     const siteProbes = await siteProbesPending;
     if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
+    const localSeoPack = buildLocalSeoPack({
+      grid: options.localRankGrid,
+      citations: options.localCitations,
+      localSeo: options.localSeo || {},
+      host: new URL(startUrl).hostname
+    });
+    if (localSeoPack) report.localSeoPack = localSeoPack;
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
@@ -392,7 +400,8 @@ export function createAuditEngine({
       }),
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") }),
       ...webRiskFindings(options.webRisk),
-      ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname })
+      ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
+      ...(localSeoPack?.findings || [])
     ];
     if (siteFindings.length) {
       findings = [
@@ -444,6 +453,7 @@ export function createAuditEngine({
     if (options.keywordIdeas?.status === "ready") report.keywordIdeas = options.keywordIdeas;
     if (options.linkProfile?.status === "ready") report.linkProfile = options.linkProfile;
     if (options.rankTracking?.status === "ready") report.rankTracking = options.rankTracking;
+    if (options.localRankGrid?.status === "ready") report.localRankGrid = options.localRankGrid;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {

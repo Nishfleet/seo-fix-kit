@@ -39,3 +39,87 @@ npx cf secret put SERPER_API_KEY
 
 Buy credits at serper.dev (prepaid, no monthly plan). Nothing runs until the
 key is set.
+
+## Google AI Overviews
+
+Set DataForSEO credentials and every rank check also reads Google's AI
+Overview for that keyword: whether Google shows one, which sites it cites,
+and whether it cites this site or a competitor. The report gets an "AI
+Overviews" panel and the teaser says how many keywords show one and how many
+cite the site. DataForSEO is pay per call with no monthly plan (live SERP
+about $0.002 plus $0.0006 to load the overview); we count $0.003 a keyword.
+When both keys are set, DataForSEO answers rank checks too, so a keyword costs
+one call, not two. With only `SERPER_API_KEY`, overviews show only if Serper's
+answer includes one.
+
+```sh
+npx cf secret put DATAFORSEO_LOGIN
+npx cf secret put DATAFORSEO_PASSWORD
+```
+
+## Monthly data allowance per customer
+
+Every paid Google data call (rank checks, AI Overviews, the Maps rank grid)
+counts against a monthly allowance per customer, stored in `vendor_spend`
+(migration 0118) and set in `shared/spend-budget.js`:
+
+| Plan | Allowance per calendar month |
+| --- | --- |
+| Fix Pack | $1 |
+| Pro | $5 |
+| Agency Workspace | $40 |
+
+Cached answers are free. When the allowance runs out, the audit still
+finishes and says which keywords were not checked; it resets on the 1st.
+
+Worst case for a Pro customer is $5 a month, 5% of the $99 price, however
+many audits they run.
+
+On top of that, all customers together stop at a daily ceiling,
+`DATA_SPEND_DAILY_USD` (default $20, UTC day). The first call that crosses
+it emails support@seofixkit.com once; no more paid calls run until midnight
+UTC.
+
+## Google Maps rank grid
+
+When an audit has local SEO details (a business name, ideally the address),
+paid audits also check the business's Google Maps position from a 5 by 5
+grid of points, 1 km apart, centred on its listing (`worker/lib/local-rank-grid.js`).
+It uses serper.dev's `/places` to find the listing and `/maps` with
+`ll=@lat,lng,14z` for each point, the same `SERPER_API_KEY` as rank checks.
+Keywords: the local keywords the customer entered, then their busiest search
+keywords.
+
+| Plan | Keywords per audit | Worst case per audit |
+| --- | --- | --- |
+| Fix Pack | 1 | $0.08 |
+| Pro | 3 | $0.23 |
+| Agency Workspace | 3 | $0.23 |
+
+At $0.003 a Maps call (counted high on purpose). Answers are cached 6 days and
+every call counts against the same monthly allowance and daily ceiling as
+rank checks. The report shows a coloured grid per keyword and who takes the
+top 3 where the business does not; the teaser says only how many points it
+makes the top 3 at.
+
+## Local SEO pack
+
+Built from the Maps grid and a directory check, for paid audits with local
+SEO details (`shared/local-seo-pack.js`, `worker/lib/local-citations.js`):
+
+- **Directory listings**: up to 50 directories in `shared/citation-directories.js`,
+  picked by country and trade (home services, health, legal, hospitality).
+  For each, one serper.dev search `"Business Name" City site:directory` finds
+  the listing and checks the phone in its snippet. Bing Places and Apple
+  Business Connect can't be searched, so they are listed "check by hand".
+  Capped at 15 directories (Fix Pack) or 30 (Pro, Agency) per audit, cached
+  14 days, $0.001 each, inside the same monthly allowance.
+- **Profile consistency**: the Maps listing's name, primary category and
+  website against the name you entered, the categories the local leaders use,
+  and this domain.
+- **Review gap**: your review count and rating against the businesses that
+  take the top 3 most often across the grid, with a target that beats the
+  leader.
+- **Fix file**: `citations.csv` lists every directory (missing first, then by
+  importance) with the link to add or edit it and the name, address, phone,
+  website, category and description filled in to paste.

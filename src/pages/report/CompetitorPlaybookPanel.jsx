@@ -1,9 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
-import { calendarCsv, calendarIcs, scheduleCalendar } from "../../../shared/competitor-playbook.js";
+import { calendarCsv, calendarIcs, decodeCsvBytes, scheduleCalendar } from "../../../shared/competitor-playbook.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
-import { downloadText, fetchCompetitorPlaybook, uploadTopPagesExport } from "../../lib/requests.js";
+import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+
+const fetchCompetitorPlaybook = async (reportId) =>
+  apiFetch(`/api/reports/${encodeURIComponent(reportId)}/competitor-playbook`, {
+    fallbackError: "The competitor playbook didn’t load. Try again."
+  });
+
+async function uploadTopPagesExport(reportId, file) {
+  const text = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
+  return apiFetch(`/api/reports/${encodeURIComponent(reportId)}/competitor-playbook`, {
+    init: { method: "POST", credentials: "same-origin", headers: { "content-type": "text/plain" }, body: text },
+    fallbackError: "The export didn’t upload. Try again."
+  });
+}
+
+function downloadText(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
 
 const PER_WEEK = [1, 2, 3, 5];
 const SOURCE_LABELS = { sitemap: "their sitemaps", csv: "your Top Pages export", semrush: "your Semrush export" };

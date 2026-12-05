@@ -10,12 +10,14 @@ import {
 } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { KEYWORD_VOLUME_CAPS } from "../../shared/keyword-volume.js";
+import { GRID_KEYWORD_CAPS } from "../../shared/local-rank-grid.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { configuredEngines } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
 import { keywordVolumeProviders } from "./keyword-volumes.js";
+import { localRankGridOn } from "./local-rank-grid.js";
 import { teaserReportsOn } from "./plan-access.js";
-import { rankTrackingOn } from "./rank-tracking.js";
+import { dataForSeoOn, rankTrackingOn } from "./rank-tracking.js";
 
 const PRODUCT_CACHE_SECONDS = 3600;
 const ZERO_DECIMAL_CURRENCIES = new Set("BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" "));
@@ -110,6 +112,29 @@ const KEYED_FEATURES = [
     on: rankTrackingOn,
     label: "Google rank tracking and keyword difficulty, per audit",
     values: perAudit(RANK_TRACKING_CAPS)
+  },
+  {
+    key: "aiOverviews",
+    on: dataForSeoOn,
+    label: "Google AI Overviews: which of your keywords show one, and whether it cites you",
+    values: perAudit(RANK_TRACKING_CAPS)
+  },
+  {
+    key: "localRankGrid",
+    on: localRankGridOn,
+    label: "Google Maps rank grid: your local pack position from 25 points around your business",
+    values: {
+      fix_pack: `${GRID_KEYWORD_CAPS.fix_pack} keyword`,
+      proof_monitoring: `${GRID_KEYWORD_CAPS.proof_monitoring} keywords`,
+      agency_workspace: `${GRID_KEYWORD_CAPS.agency_workspace} keywords`
+    }
+  },
+  {
+    key: "localSeoPack",
+    on: localRankGridOn,
+    label:
+      "Local SEO pack: which key directories list you, a citation checklist with your details filled in, and the review count to beat",
+    values: { fix_pack: "This report", proof_monitoring: "Every report", agency_workspace: "Every report" }
   },
   {
     key: "githubPullRequests",

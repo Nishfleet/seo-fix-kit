@@ -8,35 +8,52 @@ import {
   positionOf,
   rankSummary
 } from "../../shared/rank-tracking.js";
+import {
+  aiOverviewSummary,
+  overviewCitation,
+  parseDataForSeoSerp,
+  parseSerperOverview
+} from "../../shared/ai-overviews.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
-import { paidPlanCap } from "./keyword-volumes.js";
 import { lookupDomain } from "./link-graph.js";
+import { recordSerpSnapshots } from "./link-opportunities.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
+const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
 const TIMEOUT_MS = 20_000;
+const DATAFORSEO_TIMEOUT_MS = 60_000;
 const CACHE_MS = 6 * 86_400_000;
 const CONCURRENCY = 4;
 export const SERP_COST_USD = 0.001;
+export const DATAFORSEO_COST_USD = 0.003;
+
+export function dataForSeoOn(env) {
+  return Boolean(String(env?.DATAFORSEO_LOGIN || "").trim() && String(env?.DATAFORSEO_PASSWORD || "").trim());
+}
+
+export function serpProvider(env) {
+  if (dataForSeoOn(env)) return "dataforseo";
+  return String(env?.SERPER_API_KEY || "").trim() ? "serper" : "";
+}
 
 export function rankTrackingOn(env) {
-  return Boolean(String(env?.SERPER_API_KEY || "").trim());
+  return Boolean(serpProvider(env));
 }
+
+export function serpCost(provider) {
+  return provider === "dataforseo" ? DATAFORSEO_COST_USD : SERP_COST_USD;
+}
+
+export class BudgetSpentError extends Error {}
 
 async function sha256(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function googleTop10(env, keyword, market, fetcher, now = Date.now()) {
-  const gl = market.toLowerCase();
-  const hl = languageCode(KEYWORD_MARKETS[market]?.language);
-  const key = `serp-cache/${gl}-${hl}/${await sha256(keyword)}.json`;
-  const cached = await env.REPORTS?.get(key);
-  if (cached) {
-    const body = await cached.json().catch(() => null);
-    if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
-  }
+async function askSerper(env, keyword, gl, hl, fetcher) {
   const response = await fetcher(SERPER_URL, {
     method: "POST",
     headers: { "x-api-key": String(env.SERPER_API_KEY), "content-type": "application/json" },
@@ -44,7 +61,52 @@ export async function googleTop10(env, keyword, market, fetcher, now = Date.now(
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
   if (!response.ok) throw new Error(`Google results API answered ${response.status}`);
-  const result = { organic: parseOrganic(await response.json()), checkedAt: new Date(now).toISOString() };
+  const payload = await response.json();
+  return { organic: parseOrganic(payload), aiOverview: parseSerperOverview(payload) };
+}
+
+async function askDataForSeo(env, keyword, market, hl, fetcher) {
+  const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
+  const response = await fetcher(DATAFORSEO_URL, {
+    method: "POST",
+    headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
+    body: JSON.stringify([
+      {
+        keyword,
+        location_code: KEYWORD_MARKETS[market]?.googleGeo || 2840,
+        language_code: hl,
+        device: "desktop",
+        depth: 10,
+        load_async_ai_overview: true
+      }
+    ]),
+    signal: AbortSignal.timeout(DATAFORSEO_TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  const task = payload?.tasks?.[0];
+  if (!response.ok || !task || Number(task.status_code) !== 20000) {
+    throw new Error(`Google results API answered ${task?.status_code || response.status}`);
+  }
+  return parseDataForSeoSerp(payload);
+}
+
+export async function googleSerp(env, keyword, market, fetcher, now = Date.now(), allowance = null) {
+  const provider = serpProvider(env);
+  const gl = market.toLowerCase();
+  const hl = languageCode(KEYWORD_MARKETS[market]?.language);
+  const folder = provider === "dataforseo" ? "serp-cache/dataforseo" : "serp-cache";
+  const key = `${folder}/${gl}-${hl}/${await sha256(keyword)}.json`;
+  const cached = await env.REPORTS?.get(key);
+  if (cached) {
+    const body = await cached.json().catch(() => null);
+    if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
+  }
+  if (allowance && !allowance.take(serpCost(provider))) throw new BudgetSpentError("budget");
+  const answer =
+    provider === "dataforseo"
+      ? await askDataForSeo(env, keyword, market, hl, fetcher)
+      : await askSerper(env, keyword, gl, hl, fetcher);
+  const result = { ...answer, provider, checkedAt: new Date(now).toISOString() };
   await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
   return { ...result, cached: false };
 }
@@ -69,26 +131,31 @@ export async function rankTrackingForAudit(
   const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
   if (!domain || !rows.length) return null;
   try {
-    const cap = await paidPlanCap(
-      env,
-      String(job.owner_email || ""),
-      String(job.access_mode || ""),
-      RANK_TRACKING_CAPS
-    );
-    const keywords = pickVolumeKeywords(rows, cap);
+    const ownerEmail = String(job.owner_email || "");
+    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""));
+    const keywords = pickVolumeKeywords(rows, plan ? RANK_TRACKING_CAPS[plan] : 0);
     if (!keywords.length) return null;
+    const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+    let budgetSpent = false;
     const competitors = [...new Set((competitorUrls || []).map(registrableDomain).filter(Boolean))]
       .filter((value) => value !== domain)
       .slice(0, 5);
     const market = marketFor(domain, env.KEYWORD_VOLUME_COUNTRY);
     const memo = new Map();
     const warnings = [];
-    let calls = 0;
+    const snapshots = [];
     const results = await runBounded(keywords, CONCURRENCY, async (keyword) => {
       try {
-        const serp = await googleTop10(env, keyword, market, fetcher, now);
-        if (!serp.cached) calls += 1;
+        const serp = await googleSerp(env, keyword, market, fetcher, now, allowance);
         const own = positionOf(serp.organic, domain);
+        snapshots.push({
+          keyword,
+          checkedAt: serp.checkedAt,
+          position: own.position,
+          url: own.url,
+          organic: serp.organic,
+          aiSources: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null
+        });
         const authorities = await Promise.all(serp.organic.map((row) => authorityOf(env, row.domain, memo)));
         return {
           keyword,
@@ -102,15 +169,29 @@ export async function rankTrackingForAudit(
             position: row.position,
             domain: row.domain,
             authority: authorities[index]
-          }))
+          })),
+          aiOverview: overviewRow(serp.aiOverview, domain, competitors)
         };
       } catch (error) {
+        if (error instanceof BudgetSpentError) {
+          budgetSpent = true;
+          return null;
+        }
         warnings.push(
           `Google positions for "${keyword}" could not be read: ${cleanText(error?.message || "error", 160)}.`
         );
         return null;
       }
     });
+    await Promise.all([
+      recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
+      recordSerpSnapshots(env, ownerEmail, domain, market, snapshots)
+    ]);
+    if (budgetSpent) {
+      warnings.push(
+        "This month's Google data allowance for your plan is used up, so some keywords were not checked. It resets on the 1st."
+      );
+    }
     const ranked = results.filter(Boolean);
     if (!ranked.length) return { status: "skipped", warnings };
     return {
@@ -119,10 +200,11 @@ export async function rankTrackingForAudit(
       domain,
       competitors,
       checkedAt: new Date(now).toISOString(),
-      provider: "Google results via serper.dev",
-      cost: { calls, usd: Number((calls * SERP_COST_USD).toFixed(4)) },
+      provider: serpProvider(env) === "dataforseo" ? "Google results via DataForSEO" : "Google results via serper.dev",
+      cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
       keywords: ranked,
       summary: rankSummary(ranked),
+      aiOverviews: ranked.some((row) => row.aiOverview) ? aiOverviewSummary(ranked) : null,
       warnings
     };
   } catch (error) {
@@ -131,6 +213,21 @@ export async function rankTrackingForAudit(
       warnings: [`Google positions could not be read: ${cleanText(error?.message || "error", 200)}.`]
     };
   }
+}
+
+function overviewRow(overview, domain, competitors) {
+  if (!overview) return null;
+  const own = overviewCitation(overview, domain);
+  const sources = overview.references.map((ref) => ref.domain);
+  return {
+    shown: Boolean(overview.shown),
+    cited: own.cited,
+    citedRank: own.rank,
+    citedUrl: own.url,
+    rivalsCited: competitors.filter((rival) => sources.includes(rival)),
+    sources: [...new Set(sources)].slice(0, 10),
+    text: overview.text
+  };
 }
 
 function vendorFetch(input, init) {

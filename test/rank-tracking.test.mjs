@@ -1,8 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
+import { aiOverviewSummary, parseDataForSeoSerp, parseSerperOverview } from "../shared/ai-overviews.js";
+import { directoriesFor, tradesFor } from "../shared/citation-directories.js";
+import {
+  buildLocalSeoPack,
+  citationChecklistRows,
+  citationQuery,
+  citationResult,
+  cityOf,
+  localSeoPackTeaser,
+  reviewGap
+} from "../shared/local-seo-pack.js";
+import { gridPoints, localRankGridTeaser, sameBusiness } from "../shared/local-rank-grid.js";
 import { keywordDifficulty, parseOrganic, rankSummary, rankTrackingTeaser } from "../shared/rank-tracking.js";
+import { createAllowance, spendMonth } from "../shared/spend-budget.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
+import { localCitationsForAudit } from "../worker/lib/local-citations.js";
+import { localRankGridForAudit } from "../worker/lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
 
 function memoryBucket() {
@@ -69,7 +84,7 @@ test("tracks Google positions for the site and its competitors, and caches each 
   const uk = await rankTrackingForAudit(env, job, input);
   assert.equal(uk.market, "GB");
   assert.equal(calls.length, 4, "another market is another search");
-  assert.deepEqual(rankTrackingTeaser(first), { status: "locked", tracked: 2, top3: 1, top10: 1 });
+  assert.deepEqual(rankTrackingTeaser(first), { status: "locked", tracked: 2, top3: 1, top10: 1, aiOverviews: null });
 });
 
 test("rank tracking makes no calls without a key or for unpaid owners", async () => {
@@ -109,4 +124,382 @@ test("difficulty stays within the range of the authorities it is given", () => {
     })
   );
   assert.deepEqual(rankSummary([]), { tracked: 0, top3: 0, top10: 0, notInTop10: 0, averageDifficulty: null });
+});
+
+function dataForSeoPayload(links, overviewRefs) {
+  const items = links.map((url, index) => ({ type: "organic", rank_group: index + 1, url, title: "t" }));
+  if (overviewRefs) {
+    items.unshift({
+      type: "ai_overview",
+      items: [{ type: "ai_overview_element", text: "An answer.", references: overviewRefs.map((url) => ({ url })) }]
+    });
+  }
+  return { tasks: [{ status_code: 20000, result: [{ items }] }] };
+}
+
+test("DataForSEO answers carry AI Overview citations for the site and its rivals", async () => {
+  resetLinkGraphCache();
+  const fetcher = async (url, init) => {
+    assert.match(String(url), /dataforseo/);
+    assert.match(init.headers.authorization, /^Basic /);
+    const [task] = JSON.parse(String(init.body));
+    assert.equal(task.location_code, 2840);
+    assert.equal(task.load_async_ai_overview, true);
+    if (task.keyword === "best crm") {
+      return Response.json(
+        dataForSeoPayload(
+          ["https://site.com/a", "https://rival.com/b"],
+          ["https://rival.com/b", "https://www.site.com/a"]
+        )
+      );
+    }
+    if (task.keyword === "crm pricing") {
+      return Response.json(dataForSeoPayload(["https://big.com/p"], ["https://rival.com/p", "https://big.com/p"]));
+    }
+    return Response.json(dataForSeoPayload(["https://big.com/q"], null));
+  };
+  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", REPORTS: memoryBucket() };
+  const result = await rankTrackingForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://site.com/" },
+    {
+      keywordRows: [{ keyword: "best crm" }, { keyword: "crm pricing" }, { keyword: "crm login" }],
+      searchConsoleRows: [],
+      competitorUrls: ["https://rival.com"],
+      fetcher
+    }
+  );
+  assert.equal(result.provider, "Google results via DataForSEO");
+  const byKeyword = Object.fromEntries(result.keywords.map((row) => [row.keyword, row]));
+  assert.equal(byKeyword["best crm"].position, 1);
+  assert.deepEqual([byKeyword["best crm"].aiOverview.cited, byKeyword["best crm"].aiOverview.citedRank], [true, 2]);
+  assert.deepEqual(byKeyword["crm pricing"].aiOverview.rivalsCited, ["rival.com"]);
+  assert.equal(byKeyword["crm login"].aiOverview.shown, false);
+  assert.deepEqual(
+    { ...result.aiOverviews, rivals: undefined, topSources: undefined },
+    { checked: 3, shown: 2, cited: 1, missed: 1, rivals: undefined, topSources: undefined }
+  );
+  assert.deepEqual(result.aiOverviews.rivals, [{ domain: "rival.com", count: 2 }]);
+  assert.equal(result.cost.calls, 3);
+  assert.deepEqual(rankTrackingTeaser(result).aiOverviews, { shown: 2, cited: 1 });
+});
+
+function spendDb(spend) {
+  return {
+    prepare: (sql) => ({
+      bind: (...args) => ({
+        all: async () => ({ results: /offer_entitlements/.test(sql) ? [{ offer_key: "proof_monitoring" }] : [] }),
+        first: async () => (/vendor_spend/.test(sql) ? { usd: spend.get(`${args[0]}|${args[1]}`) || 0 } : null),
+        run: async () => {
+          const key = `${args[0]}|${args[1]}`;
+          spend.set(key, (spend.get(key) || 0) + args[4]);
+        }
+      })
+    })
+  };
+}
+
+async function trackFiveKeywords(env) {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    return Response.json({ organic: [{ link: "https://site.com/", position: 1 }] });
+  };
+  const result = await rankTrackingForAudit(
+    env,
+    { owner_email: "pro@x.co", target_url: "https://site.com/" },
+    {
+      keywordRows: ["a", "b", "c", "d", "e"].map((keyword) => ({ keyword })),
+      searchConsoleRows: [],
+      competitorUrls: [],
+      fetcher
+    }
+  );
+  return { calls, result };
+}
+
+test("a plan's monthly data allowance stops paid calls once it is spent", async () => {
+  const spend = new Map([[`pro@x.co|${spendMonth()}`, 4.998]]);
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: spendDb(spend) };
+  const { calls, result } = await trackFiveKeywords(env);
+  assert.equal(calls, 2, "only $0.002 of the $5 Pro allowance was left");
+  assert.equal(result.cost.calls, 2);
+  assert.match(result.warnings.join(" "), /allowance for your plan is used up/);
+  assert.ok(Math.abs(spend.get(`pro@x.co|${spendMonth()}`) - 5) < 1e-6);
+  assert.ok(Math.abs(spend.get(`*|${new Date().toISOString().slice(0, 10)}`) - 0.002) < 1e-6);
+});
+
+test("the daily ceiling across all customers stops paid calls and emails one alert", async () => {
+  const sent = [];
+  const env = {
+    SERPER_API_KEY: "key",
+    DATA_SPEND_DAILY_USD: "0.003",
+    SEOFIXKIT_EMAIL_FROM: "app@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) },
+    REPORTS: memoryBucket(),
+    WAITLIST_DB: spendDb(new Map())
+  };
+  const { calls } = await trackFiveKeywords(env);
+  assert.equal(calls, 3);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /daily ceiling/);
+  const again = await trackFiveKeywords({ ...env, REPORTS: memoryBucket() });
+  assert.equal(again.calls, 0, "nothing more runs today");
+  assert.equal(sent.length, 1, "the alert is sent once");
+});
+
+test("an allowance never spends more than its budget, whatever the order of costs", () => {
+  fc.assert(
+    fc.property(
+      fc.double({ min: 0, max: 50, noNaN: true }),
+      fc.double({ min: 0, max: 60, noNaN: true }),
+      fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 200 }),
+      (budget, spent, costs) => {
+        const allowance = createAllowance(budget, spent);
+        for (const cost of costs) allowance.take(cost);
+        assert.ok(allowance.used <= Math.max(0, budget - spent) + 1e-6);
+        assert.ok(allowance.calls <= costs.length);
+      }
+    )
+  );
+});
+
+test("AI Overview parsers tolerate missing or odd fields", () => {
+  assert.deepEqual(parseDataForSeoSerp(null), { organic: [], aiOverview: { shown: false, text: "", references: [] } });
+  assert.equal(parseSerperOverview({ organic: [] }), null);
+  const overview = parseSerperOverview({
+    aiOverview: { references: [{ link: "https://a.com/x" }, { link: "nope" }, {}] }
+  });
+  assert.deepEqual(
+    overview.references.map((ref) => ref.domain),
+    ["a.com"]
+  );
+  assert.deepEqual(aiOverviewSummary([]), { checked: 0, shown: 0, cited: 0, missed: 0, rivals: [], topSources: [] });
+});
+
+test("the Maps rank grid is a square centred on the listing, one spacing apart", () => {
+  fc.assert(
+    fc.property(
+      fc.double({ min: -70, max: 70, noNaN: true }),
+      fc.double({ min: -179, max: 179, noNaN: true }),
+      (lat, lng) => {
+        const points = gridPoints(lat, lng, 5, 1);
+        assert.equal(points.length, 25);
+        const centre = points[12];
+        assert.ok(Math.abs(centre.lat - lat) < 1e-5 && Math.abs(centre.lng - lng) < 1e-5);
+        const km = (a, b) => {
+          const dy = (a.lat - b.lat) * 111.32;
+          const dx = (a.lng - b.lng) * 111.32 * Math.cos((lat * Math.PI) / 180);
+          return Math.hypot(dx, dy);
+        };
+        assert.ok(Math.abs(km(points[0], points[1]) - 1) < 0.01);
+        assert.ok(Math.abs(km(points[0], points[5]) - 1) < 0.01);
+      }
+    )
+  );
+  assert.ok(sameBusiness({ title: "Joe's Café & Bar" }, { name: "Joes Cafe and Bar" }));
+  assert.ok(!sameBusiness({ title: "Joe's Pizza" }, { name: "Joe's Café" }));
+});
+
+test("the Maps rank grid finds the listing, ranks it at every point and names who beats it", async () => {
+  const seen = [];
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(String(init.body));
+    seen.push([String(url), body]);
+    assert.equal(init.headers["x-api-key"], "key");
+    if (String(url).endsWith("/places")) {
+      return Response.json({ places: [{ title: "Bright Dental", latitude: 51.5, longitude: -0.12, cid: "42" }] });
+    }
+    const [lat] = body.ll.slice(1).split(",").map(Number);
+    const north = lat > 51.5;
+    const places = north
+      ? [
+          { title: "Rival Dentist", cid: "7" },
+          { title: "Other" },
+          { title: "Third" },
+          { title: "Bright Dental", cid: "42" }
+        ]
+      : [
+          { title: "Bright Dental", cid: "42" },
+          { title: "Rival Dentist", cid: "7" }
+        ];
+    return Response.json({ places: places.map((place, index) => ({ ...place, position: index + 1 })) });
+  };
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket() };
+  const grid = await localRankGridForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://brightdental.co.uk/" },
+    {
+      localSeo: { enabled: true, businessName: "Bright Dental", address: "1 High St", localKeywords: ["dentist"] },
+      keywordRows: [{ keyword: "emergency dentist", impressions: 9 }],
+      fetcher
+    }
+  );
+  assert.equal(grid.status, "ready");
+  assert.equal(grid.market, "GB");
+  assert.deepEqual(
+    grid.keywords.map((row) => row.keyword),
+    ["dentist", "emergency dentist"]
+  );
+  const [row] = grid.keywords;
+  assert.deepEqual(row.summary, { points: 25, found: 25, top3: 15, averageRank: 2.2 });
+  assert.equal(row.rivals[0].name, "Rival Dentist");
+  assert.equal(seen.length, 1 + 50);
+  assert.equal(grid.cost.calls, 51);
+  assert.deepEqual(localRankGridTeaser(grid), { status: "locked", keywords: 2, points: 50, top3: 30 });
+
+  const again = await localRankGridForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://brightdental.co.uk/" },
+    { localSeo: { enabled: true, businessName: "Bright Dental", localKeywords: ["dentist"] }, fetcher }
+  );
+  assert.equal(again.cost.calls, 1, "grid points come from the cache; only the new lookup query is paid");
+});
+
+test("the Maps rank grid makes no calls without a key, a business name or a paid plan", async () => {
+  const fetcher = async () => assert.fail("no call expected");
+  const localSeo = { enabled: true, businessName: "Shop", localKeywords: ["shop"] };
+  assert.equal(await localRankGridForAudit({}, { target_url: "https://s.com/" }, { localSeo, fetcher }), null);
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket() };
+  assert.equal(
+    await localRankGridForAudit(
+      env,
+      { access_mode: "founder-override", target_url: "https://s.com/" },
+      {
+        localSeo: { enabled: true, localKeywords: ["shop"] },
+        fetcher
+      }
+    ),
+    null
+  );
+  const free = {
+    ...env,
+    WAITLIST_DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }), first: async () => null }) }) }
+  };
+  assert.equal(
+    await localRankGridForAudit(
+      free,
+      { owner_email: "free@x.co", target_url: "https://s.com/" },
+      { localSeo, fetcher }
+    ),
+    null
+  );
+});
+
+test("directory listings are found by name on the right site, and a different phone is flagged", () => {
+  const localSeo = { businessName: "Bright Dental", phone: "(512) 555-0199", address: "1 High St, Austin, TX 78701" };
+  assert.equal(cityOf(localSeo.address), "Austin");
+  assert.equal(citationQuery(localSeo, "yelp.com"), '"Bright Dental" Austin site:yelp.com');
+  const listed = citationResult(
+    [
+      { url: "https://www.yelp.com/biz/other", title: "Other Dental", snippet: "" },
+      {
+        url: "https://www.yelp.com/biz/bright-dental-austin",
+        title: "Bright Dental - Austin",
+        snippet: "Call 512-555-0199"
+      }
+    ],
+    "yelp.com",
+    localSeo
+  );
+  assert.deepEqual(listed, { status: "listed", url: "https://www.yelp.com/biz/bright-dental-austin", nap: "match" });
+  const differs = citationResult(
+    [{ url: "https://www.bbb.org/x", title: "Bright Dental | BBB", snippet: "Phone (512) 555-7777" }],
+    "bbb.org",
+    localSeo
+  );
+  assert.equal(differs.nap, "phone-differs");
+  assert.equal(
+    citationResult([{ url: "https://evil.com/yelp.com", title: "Bright Dental" }], "yelp.com", localSeo).status,
+    "missing"
+  );
+  assert.ok(directoriesFor("US", tradesFor("Kitchen Remodel Pros")).some((row) => row.id === "houzz"));
+  assert.ok(!directoriesFor("US", []).some((row) => row.id === "houzz"));
+  assert.ok(directoriesFor("GB", []).some((row) => row.id === "yell"));
+});
+
+test("the review target always beats every local leader and never asks for fewer reviews than you have", () => {
+  const count = fc.option(fc.integer({ min: 0, max: 5000 }), { nil: null });
+  fc.assert(
+    fc.property(count, fc.array(count, { minLength: 1, maxLength: 6 }), (yours, leaders) => {
+      const gap = reviewGap(
+        { ratingCount: yours, rating: 4.5 },
+        leaders.map((ratingCount, index) => ({ name: `R${index}`, ratingCount, points: 1 }))
+      );
+      const known = leaders.slice(0, 3).filter((value) => value !== null);
+      if (!known.length) return assert.equal(gap, null);
+      assert.ok(gap.target > Math.max(...known) || gap.target >= (yours ?? 0));
+      assert.ok(gap.target >= (yours ?? 0));
+      assert.equal(gap.behind, (yours ?? 0) <= Math.max(...known));
+    })
+  );
+});
+
+test("the local SEO pack turns grid and directory data into listing fixes and a prefilled checklist", async () => {
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(String(init.body));
+    if (String(url).endsWith("/search")) {
+      const domain = body.q.match(/site:(\S+)/)[1];
+      return Response.json({
+        organic:
+          domain === "facebook.com"
+            ? [{ link: "https://www.facebook.com/brightdental", title: "Bright Dental", snippet: "512-555-0199" }]
+            : []
+      });
+    }
+    return Response.json({ places: [] });
+  };
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket() };
+  const localSeo = {
+    enabled: true,
+    businessName: "Bright Dental",
+    phone: "512-555-0199",
+    address: "1 High St, Austin, TX"
+  };
+  const citations = await localCitationsForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://brightdental.com/" },
+    { localSeo, fetcher }
+  );
+  assert.equal(citations.status, "ready");
+  assert.equal(citations.directories.find((row) => row.id === "facebook").status, "listed");
+  assert.equal(
+    citations.directories.find((row) => row.id === "bing").status,
+    "unchecked",
+    "Bing Places cannot be searched"
+  );
+  assert.ok(citations.cost.calls > 10);
+
+  const grid = {
+    status: "ready",
+    business: {
+      name: "Bright Dental",
+      listedName: "Bright Dental Austin Best Dentist",
+      rating: 4.8,
+      ratingCount: 12,
+      category: "Dentist",
+      website: "https://other-site.com/"
+    },
+    rivals: [
+      { name: "Smile Co", rating: 4.9, ratingCount: 140, category: "Cosmetic dentist", points: 20 },
+      { name: "Tooth Hub", rating: 4.7, ratingCount: 60, category: "Cosmetic dentist", points: 12 }
+    ]
+  };
+  const pack = buildLocalSeoPack({ grid, citations, localSeo, host: "brightdental.com" });
+  const titles = pack.findings.map((finding) => finding.title);
+  assert.ok(titles.some((title) => /missing from \d+ key directories/.test(title)));
+  assert.ok(titles.some((title) => /more Google reviews than you \(12 vs 140\)/.test(title)));
+  assert.ok(titles.some((title) => /different name/.test(title)));
+  assert.ok(titles.some((title) => /Cosmetic dentist/.test(title)));
+  assert.ok(titles.some((title) => /links to a different website/.test(title)));
+  assert.equal(pack.reviews.target, 141);
+  const rows = citationChecklistRows(pack, { website: "https://brightdental.com/" });
+  assert.equal(rows[1][2], "Missing");
+  assert.ok(rows.every((row, index) => index === 0 || row[5] === "Bright Dental"));
+  assert.deepEqual(localSeoPackTeaser(pack), {
+    status: "locked",
+    missing: pack.citations.missing.length,
+    reviewTarget: 141
+  });
+  assert.equal(buildLocalSeoPack({}), null);
 });

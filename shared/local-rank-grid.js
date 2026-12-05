@@ -1,0 +1,135 @@
+export const GRID_KEYWORD_CAPS = Object.freeze({
+  founder: 5,
+  agency_workspace: 3,
+  proof_monitoring: 3,
+  fix_pack: 1
+});
+
+export const GRID_SIZE = 5;
+export const GRID_SPACING_KM = 1;
+export const NOT_FOUND_RANK = 21;
+const KM_PER_DEGREE = 111.32;
+
+export function gridPoints(lat, lng, size = GRID_SIZE, spacingKm = GRID_SPACING_KM) {
+  const half = (size - 1) / 2;
+  const latStep = spacingKm / KM_PER_DEGREE;
+  const lngStep = spacingKm / (KM_PER_DEGREE * Math.max(0.01, Math.cos((lat * Math.PI) / 180)));
+  const points = [];
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      points.push({
+        row,
+        col,
+        lat: Number((lat + (half - row) * latStep).toFixed(6)),
+        lng: Number((lng + (col - half) * lngStep).toFixed(6))
+      });
+    }
+  }
+  return points;
+}
+
+export function normalizeName(value) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/['’]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function sameBusiness(place, business) {
+  if (!place) return false;
+  if (business.cid && place.cid && String(place.cid) === String(business.cid)) return true;
+  const a = normalizeName(place.title);
+  const b = normalizeName(business.name);
+  return Boolean(a && b && (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)));
+}
+
+export function parsePlaces(payload) {
+  const rows = Array.isArray(payload?.places) ? payload.places : [];
+  return rows
+    .map((row, index) => ({
+      position: Number(row?.position) || index + 1,
+      title: String(row?.title || "").slice(0, 160),
+      cid: String(row?.cid || row?.placeId || ""),
+      lat: Number(row?.latitude),
+      lng: Number(row?.longitude),
+      address: String(row?.address || "").slice(0, 260),
+      rating: Number.isFinite(Number(row?.rating)) ? Number(row.rating) : null,
+      ratingCount: Number.isFinite(Number(row?.ratingCount)) ? Number(row.ratingCount) : null,
+      category: String(row?.type || row?.category || "").slice(0, 80),
+      website: String(row?.website || "").slice(0, 300),
+      phone: String(row?.phoneNumber || row?.phone || "").slice(0, 40)
+    }))
+    .filter((row) => row.title)
+    .sort((a, b) => a.position - b.position)
+    .slice(0, 20);
+}
+
+export function rankAt(places, business) {
+  const hit = places.find((place) => sameBusiness(place, business));
+  return hit ? hit.position : 0;
+}
+
+export function keywordGridSummary(cells) {
+  const known = cells.filter((cell) => cell.rank !== null);
+  const found = known.filter((cell) => cell.rank > 0);
+  const average = known.length
+    ? Number(
+        (known.reduce((sum, cell) => sum + (cell.rank > 0 ? cell.rank : NOT_FOUND_RANK), 0) / known.length).toFixed(1)
+      )
+    : null;
+  return {
+    points: known.length,
+    found: found.length,
+    top3: found.filter((cell) => cell.rank <= 3).length,
+    averageRank: average
+  };
+}
+
+export function topRivals(cells, business, limit = 5) {
+  const counts = new Map();
+  for (const cell of cells) {
+    for (const name of cell.top3 || []) {
+      if (sameBusiness({ title: name }, { name: business.name })) continue;
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([name, points]) => ({ name, points }));
+}
+
+export function rivalProfiles(answers, business, limit = 5) {
+  const rivals = new Map();
+  for (const places of answers) {
+    for (const place of places.slice(0, 3)) {
+      if (sameBusiness(place, business)) continue;
+      const key = place.cid || normalizeName(place.title);
+      const seen = rivals.get(key) || { ...place, points: 0 };
+      seen.points += 1;
+      rivals.set(key, seen);
+    }
+  }
+  return [...rivals.values()]
+    .sort((a, b) => b.points - a.points || (b.ratingCount || 0) - (a.ratingCount || 0))
+    .slice(0, limit)
+    .map(({ title, rating, ratingCount, category, website, points }) => ({
+      name: title,
+      rating,
+      ratingCount,
+      category,
+      website,
+      points
+    }));
+}
+
+export function localRankGridTeaser(grid) {
+  if (grid?.status !== "ready") return null;
+  const points = grid.keywords.reduce((sum, row) => sum + row.summary.points, 0);
+  const top3 = grid.keywords.reduce((sum, row) => sum + row.summary.top3, 0);
+  return { status: "locked", keywords: grid.keywords.length, points, top3 };
+}

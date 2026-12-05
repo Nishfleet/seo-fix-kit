@@ -15,6 +15,7 @@ import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runAiVisibility } from "./ai-visibility.js";
 import { recordStatusCheck } from "../routes/status.js";
+import { translateMissingUiStrings } from "../routes/ui-translation.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -43,6 +44,7 @@ function scheduledTasks(env) {
     tasks.push(["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]);
   }
   tasks.push(["runAiVisibility", runAiVisibility]);
+  tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
   return tasks;
 }
 

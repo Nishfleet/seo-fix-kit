@@ -182,6 +182,9 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM keyword_rank_observations WHERE owner_email = ?`, e),
     run(`DELETE FROM keyword_volume_observations WHERE owner_email = ?`, e),
     run(`DELETE FROM keyword_import_batches WHERE owner_email = ?`, e),
+    run(`DELETE FROM serp_snapshots WHERE owner_email = ?`, e),
+    run(`DELETE FROM outreach_prospects WHERE owner_email = ?`, e),
+    run(`DELETE FROM log_signals WHERE owner_email = ?`, e),
 
     run(
       `DELETE FROM api_webhook_events WHERE owner_email = ? OR webhook_id IN (SELECT id FROM api_webhooks WHERE

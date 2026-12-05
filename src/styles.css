@@ -5713,3 +5713,54 @@ a {
 .playbook-panel .quiet-note {
   overflow-wrap: anywhere;
 }
+
+.rank-grid-list {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.rank-grid {
+  border-collapse: separate;
+  border-spacing: 4px;
+  margin: 8px 0;
+}
+
+.rank-grid td {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line);
+}
+
+.rank-grid tr:nth-child(3) td:nth-child(3) {
+  outline: 2px solid currentColor;
+}
+
+.rank-grid .is-top {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+}
+
+.rank-grid .is-mid {
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+}
+
+.rank-grid .is-low {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+}
+
+.ui-language select {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+}

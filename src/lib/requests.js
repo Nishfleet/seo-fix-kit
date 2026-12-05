@@ -443,28 +443,3 @@ export const runReportTranslation = async (reportId, language) =>
   );
 export const runFanOut = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/fan-out`, undefined, "The AI follow-up searches didn’t run. Try again.");
-
-export const fetchCompetitorPlaybook = async (reportId) =>
-  apiFetch(`/api/reports/${enc(reportId)}/competitor-playbook`, {
-    fallbackError: "The competitor playbook didn’t load. Try again."
-  });
-
-export async function uploadTopPagesExport(reportId, file) {
-  const { decodeCsvBytes } = await import("../../shared/competitor-playbook.js");
-  const text = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
-  return apiFetch(`/api/reports/${enc(reportId)}/competitor-playbook`, {
-    init: { method: "POST", credentials: "same-origin", headers: { "content-type": "text/plain" }, body: text },
-    fallbackError: "The export didn’t upload. Try again."
-  });
-}
-
-export function downloadText(filename, text, type) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
-}
