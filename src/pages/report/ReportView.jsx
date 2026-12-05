@@ -68,6 +68,7 @@ const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
 const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
 const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
+const SerpInsightsPanel = lazy(() => import("./SerpInsightsPanel.jsx"));
 const LinkOpportunitiesPanel = lazy(() =>
   import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
 );
@@ -212,6 +213,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     rankTracking?.status === "ready" && (
       <Suspense key="ranks" fallback={null}>
         <RankTrackingPanel tracking={rankTracking} />
+      </Suspense>
+    ),
+    report.id && rankTracking?.status === "ready" && (
+      <Suspense key="serp-insights" fallback={null}>
+        <SerpInsightsPanel reportId={report.id} />
       </Suspense>
     ),
     rankTracking?.status === "ready" &&

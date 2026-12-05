@@ -3,6 +3,7 @@ export const DEVELOPER_WEBHOOK_EVENTS = [
   "audit.failed",
   "page.critical_change",
   "lead.created",
+  "rank.dropped",
   "repair_action.drafted",
   "repair_action.approved",
   "repair_action.applied",

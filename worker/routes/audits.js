@@ -1257,6 +1257,15 @@ async function processAuditJob(env, jobId, context = {}) {
         critical: pageChanges.critical,
         critical_count: pageChanges.criticalCount
       });
+    const rankDrops = rankTracking?.drops?.rows || [];
+    if (fullAccess && rankDrops.length)
+      await deliverApiWebhooks(env, row.owner_email, "rank.dropped", {
+        audit: completedAudit,
+        report_id: saved.id,
+        url: saved.url,
+        threshold: rankTracking.drops.threshold,
+        drops: rankDrops.slice(0, 50)
+      });
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
     if (error?.code === "BROWSER_BUSY" && row.created_at && row.created_at > isoSecondsFromNow(-2 * 60 * 60)) {

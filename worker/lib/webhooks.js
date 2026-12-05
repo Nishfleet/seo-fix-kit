@@ -17,6 +17,7 @@ function cleanWebhookEvents(events) {
     "large_crawl.ready_to_merge",
     "lead.created",
     "page.critical_change",
+    "rank.dropped",
     "repair_action.drafted",
     "repair_action.approved",
     "repair_action.applied",
@@ -32,6 +33,7 @@ function cleanWebhookEvents(events) {
 const SLACK_ALERT_EVENTS = [
   "audit.completed",
   "audit.failed",
+  "rank.dropped",
   "repair_action.fixed",
   "repair_action.regressed",
   "traffic.dropped",
