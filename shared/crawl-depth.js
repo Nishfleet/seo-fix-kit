@@ -48,3 +48,19 @@ export function crawlDepthSummary(value) {
     parityGapPages: Math.max(CRAWLRAVEN_PUBLIC_CRAWL_PAGES - pages, 0)
   };
 }
+
+export const LARGE_CRAWL_PLANS = {
+  pro: { id: "pro", label: "Pro", offerKey: "proof_monitoring", pagesPerCrawl: 10000, crawlsPerMonth: 4 },
+  agency: { id: "agency", label: "Agency", offerKey: "agency_workspace", pagesPerCrawl: 50000, crawlsPerMonth: 20 }
+};
+
+export function largeCrawlPlanFor(entitlements = []) {
+  const active = new Set(
+    (entitlements || [])
+      .filter((row) => row?.status === "active" && !row.revoked_at && !row.revokedAt)
+      .map((row) => row.offer_key || row.offerKey)
+  );
+  if (active.has(LARGE_CRAWL_PLANS.agency.offerKey)) return LARGE_CRAWL_PLANS.agency;
+  if (active.has(LARGE_CRAWL_PLANS.pro.offerKey)) return LARGE_CRAWL_PLANS.pro;
+  return null;
+}

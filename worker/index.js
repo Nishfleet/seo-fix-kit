@@ -133,6 +133,7 @@ import {
   claimLargeRenderedCrawlBatch,
   createLargeRenderedCrawl,
   getLargeRenderedCrawl,
+  largeCrawlIssueCsv,
   listLargeRenderedCrawls,
   markLargeRenderedCrawlReadyToMerge,
   processLargeRenderedCrawlBatch,
@@ -550,6 +551,7 @@ app.get("/api/reports/:id", route(reports.getSavedReport));
 app.post("/api/large-crawls", route(createLargeRenderedCrawl));
 app.get("/api/large-crawls", route(listLargeRenderedCrawls));
 app.get("/api/large-crawls/:id", route(getLargeRenderedCrawl));
+app.get("/api/large-crawls/:id/issues/:file", route(largeCrawlIssueCsv));
 app.post("/api/large-crawls/:id/retry", route(retryLargeRenderedCrawl));
 app.post("/api/large-crawls/:id/batches/claim", route(claimLargeRenderedCrawlBatch));
 app.post("/api/large-crawls/:id/batches/process", route(processLargeRenderedCrawlBatch));
