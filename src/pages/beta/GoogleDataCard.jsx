@@ -91,42 +91,57 @@ export function GoogleDataCard({ sites = [] }) {
                 connection.scopes.searchConsole && "Search Console",
                 connection.scopes.analytics && "GA4",
                 connection.scopes.business && "Business Profile",
-                connection.scopes.merchant && "Merchant Center"
+                connection.scopes.merchant && "Merchant Center",
+                connection.scopes.ads && "Google Ads"
               ].filter(Boolean)
             )}
           </p>
           {connection.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
-          {connection.status === "active" && (!connection.scopes.business || !connection.scopes.merchant) && (
-            <div className="google-data-extras">
-              <p className="app-card-subtle">
-                Also check your Google Business Profile (hours, categories, the website it links to, and that your name,
-                address and phone match the site) and Merchant Center (products Google Shopping rejected or limits).
-                Google only offers edit-level access for these two, but SEO Fix Kit only reads them.
-              </p>
-              <div className="app-card-actions">
-                {!connection.scopes.business && (
-                  <button
-                    className="app-button-secondary"
-                    disabled={connect.isPending}
-                    onClick={() => connect.mutate(["business"])}
-                    type="button"
-                  >
-                    Add Business Profile
-                  </button>
-                )}
-                {!connection.scopes.merchant && (
-                  <button
-                    className="app-button-secondary"
-                    disabled={connect.isPending}
-                    onClick={() => connect.mutate(["merchant"])}
-                    type="button"
-                  >
-                    Add Merchant Center
-                  </button>
-                )}
+          {connection.status === "active" &&
+            (!connection.scopes.business ||
+              !connection.scopes.merchant ||
+              (data.adsReady && !connection.scopes.ads)) && (
+              <div className="google-data-extras">
+                <p className="app-card-subtle">
+                  Also check your Google Business Profile (hours, categories, the website it links to, and that your
+                  name, address and phone match the site), Merchant Center (products Google Shopping rejected or limits)
+                  and Google Ads (wasted spend, Quality Score, budgets). Google only offers edit-level access for these,
+                  but SEO Fix Kit only reads them.
+                </p>
+                <div className="app-card-actions">
+                  {!connection.scopes.business && (
+                    <button
+                      className="app-button-secondary"
+                      disabled={connect.isPending}
+                      onClick={() => connect.mutate(["business"])}
+                      type="button"
+                    >
+                      Add Business Profile
+                    </button>
+                  )}
+                  {data.adsReady && !connection.scopes.ads && (
+                    <button
+                      className="app-button-secondary"
+                      disabled={connect.isPending}
+                      onClick={() => connect.mutate(["ads"])}
+                      type="button"
+                    >
+                      Add Google Ads
+                    </button>
+                  )}
+                  {!connection.scopes.merchant && (
+                    <button
+                      className="app-button-secondary"
+                      disabled={connect.isPending}
+                      onClick={() => connect.mutate(["merchant"])}
+                      type="button"
+                    >
+                      Add Merchant Center
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
           {connection.status === "active" && hosts.length > 0 && (
             <ul className="google-data-sites">
               {hosts.map((host) => (

@@ -19,6 +19,7 @@ import { repairActionDetailResponse, repairQueueItemDetailResponse } from "../..
 import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.js";
 import { teaseReport, teaserSummary } from "../../shared/report-teaser.js";
 import { PAID_ADS_TITLES, paidAdsTeaser } from "../../shared/paid-ads.js";
+import { AdCopyError, writeAdCopy } from "../lib/ad-copy.js";
 import {
   apiAccessResponse,
   apiAccessStatus,
@@ -79,6 +80,11 @@ const DeveloperApiTokenBody = body({ label: text(80) });
 
 const DeveloperWebhookBody = body({ url: z.string().nullish(), events: z.array(z.unknown()).optional() });
 
+const ApiAdCopyBody = body({
+  landing_url: z.string().max(2000).nullish(),
+  keywords: z.array(z.string().max(80)).max(30).optional()
+});
+
 const ApiProjectBody = body({ host: text(500) }, { url: "host" });
 
 const ApiAuditBody = body(
@@ -127,6 +133,7 @@ async function getDeveloperApiSummary(request, env) {
         "get_audit_issues",
         "get_audit_report",
         "get_paid_ads_audit",
+        "write_ad_copy",
         "domain_links",
         "link_opportunities",
         "record_outreach"
@@ -580,6 +587,33 @@ async function apiGetPaidAds(request, env) {
   return jsonNoStore({ ok: true, auditId: resolved.job?.id || "", reportId: resolved.report.id, paidAds, issues });
 }
 
+async function apiWriteAdCopy(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const parsed = await parseJsonBody(request, ApiAdCopyBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/ad-copy");
+  const resolved = await resolveApiAuditReport(env, access, id);
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
+  try {
+    const result = await writeAdCopy(env, {
+      ownerEmail: access.ownerEmail,
+      accessMode: access.accessMode,
+      report: resolved.report,
+      landingUrl: parsed.data.landing_url || "",
+      keywords: parsed.data.keywords || []
+    });
+    return jsonNoStore({ ok: true, reportId: resolved.report.id, ...result });
+  } catch (error) {
+    if (error instanceof AdCopyError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore({ error: "The ad writer didn't answer. Try again." }, 502);
+  }
+}
+
 async function apiGetRepairQueue(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -931,6 +965,7 @@ export {
   apiGetAuditIssues,
   apiGetAuditReport,
   apiGetPaidAds,
+  apiWriteAdCopy,
   apiGetRepairActionImplementationPack,
   apiGetRepairActionProofReceipt,
   apiGetRepairQueue,

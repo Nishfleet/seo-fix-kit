@@ -1,3 +1,4 @@
+import { adsAccountReady } from "../lib/google-ads.js";
 import { serialize as serializeCookie } from "cookie";
 import { hostKey, pickAnalyticsProperty, pickSearchConsoleSite } from "../../shared/search-data.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -71,6 +72,7 @@ export async function getGoogleStatus(request, env) {
   const connection = configured ? await loadGoogleConnection(env, access.ownerEmail) : null;
   return jsonNoStore({
     configured,
+    adsReady: adsAccountReady(env),
     eligible: await eligible(env, access),
     lockedMessage: DATA_CONNECTION_MESSAGE,
     connection: connectionResponse(connection),
@@ -112,7 +114,9 @@ export async function startGoogleConnect(request, env) {
       redirectUri: redirectUri(request),
       state,
       challenge,
-      extras: String(new URL(request.url).searchParams.get("add") || "").split(",")
+      extras: String(new URL(request.url).searchParams.get("add") || "")
+        .split(",")
+        .filter((key) => key !== "ads" || adsAccountReady(env))
     })
   });
   response.headers.append("set-cookie", stateCookie(request, sealed, GOOGLE_STATE_TTL_SECONDS));

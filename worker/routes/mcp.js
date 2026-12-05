@@ -7,6 +7,7 @@ import {
   apiGetAuditIssues,
   apiGetAuditReport,
   apiGetPaidAds,
+  apiWriteAdCopy,
   apiLinkProfile,
   apiListAudits,
   apiPageCheck
@@ -160,10 +161,36 @@ function createServer(request, env, ctx) {
     {
       title: "Get paid ads audit",
       description:
-        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). Needs an API key; without a paid plan it returns counts only.",
+        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. Needs an API key; without a paid plan it returns counts only.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/paid-ads`, apiGetPaidAds)
+  );
+
+  server.registerTool(
+    "write_ad_copy",
+    {
+      title: "Write Google Ads copy",
+      description:
+        "Write responsive search ads for a finished audit's site with AI: keywords grouped into up to 3 ad groups, each with 15 headlines (30 characters), 4 descriptions (90 characters) and display paths, plus a Google Ads Editor CSV. Uses only facts on the landing page plus Keyword Planner ideas or the keywords you pass; Search Console and Google Ads data are never sent to the AI. Needs an API key and a paid plan; each call uses part of the plan's monthly AI and data allowance.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        landing_url: z
+          .string()
+          .optional()
+          .describe("Audited page the ads should send people to; defaults to the audited URL"),
+        keywords: z
+          .array(z.string())
+          .max(30)
+          .optional()
+          .describe("Keywords to write for; defaults to the audit's keyword plan")
+      })
+    },
+    ({ audit_id, landing_url, keywords }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/ad-copy`, apiWriteAdCopy, {
+        method: "POST",
+        body: { ...(landing_url ? { landing_url } : {}), ...(keywords?.length ? { keywords } : {}) }
+      })
   );
 
   server.registerTool(

@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { writeAdCopy } from "../../lib/requests.js";
+import StatusMessage from "../../StatusMessage.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 
@@ -13,7 +16,96 @@ function checkLine(ok, good, bad) {
   return <li className={ok ? "is-live" : "is-lost"}>{ok ? good : bad}</li>;
 }
 
-export default function PaidAdsPanel({ ads }) {
+function AdsAccountSection({ account }) {
+  const money = (value) =>
+    new Intl.NumberFormat(undefined, { style: "currency", currency: account.currency || "USD" }).format(value || 0);
+  return (
+    <>
+      <h3>Google Ads account{account.account?.name ? `: ${account.account.name}` : ""}</h3>
+      <p>
+        Last 30 days: {money(account.totals.cost)} spent, {formatCount(account.totals.conversions)} conversions
+        {account.totals.cpa ? `, ${money(account.totals.cpa)} each` : ""}. {money(account.wasted.cost)} went to searches
+        that never converted.
+      </p>
+      <div className="keyword-rank-grid">
+        {account.problems.map((item) => (
+          <KeywordRankRow
+            key={item.key}
+            label={item.severity}
+            title={item.title}
+            detail={item.evidence}
+            proof={item.fix}
+            tone={item.severity === "notice" ? "is-live" : "is-lost"}
+          />
+        ))}
+      </div>
+      {account.negatives.keywords.length > 0 && (
+        <>
+          <h4>Negative keywords from your search terms</h4>
+          <pre className="paid-ads-copy">{account.negatives.text}</pre>
+          <CopyButton label="Copy negatives" value={account.negatives.text} />{" "}
+          <button
+            className="action-link"
+            type="button"
+            onClick={() => download("negative-keywords.csv", account.negatives.csv)}
+          >
+            Download for Google Ads Editor
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
+function AiAdCopy({ reportId }) {
+  const [state, setState] = useState(
+    /** @type {{ status: string, result?: { adGroups: any[], csv: string }, message?: string }} */ ({ status: "idle" })
+  );
+  const run = () => {
+    setState({ status: "loading" });
+    writeAdCopy(reportId).then(
+      (result) => setState({ status: "ready", result }),
+      (error) => setState({ status: "error", message: error?.message || "The ads weren’t written. Try again." })
+    );
+  };
+  return (
+    <>
+      <h3>Ads written for your keywords</h3>
+      <p>
+        AI writes ad groups from what your page actually says. Your Search Console and Google Ads data are never sent to
+        it.
+      </p>
+      <button className="app-button-secondary" disabled={state.status === "loading"} onClick={run} type="button">
+        {state.status === "loading" ? "Writing…" : state.status === "ready" ? "Write again" : "Write ads"}
+      </button>
+      {state.status === "error" && <StatusMessage tone="error">{state.message}</StatusMessage>}
+      {state.status === "ready" && (
+        <>
+          {state.result.adGroups.map((group) => (
+            <div key={group.name}>
+              <h4>{group.name}</h4>
+              <p>{group.keywords.join(", ")}</p>
+              <ol className="paid-ads-copy">
+                {[...group.headlines, ...group.descriptions].map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ol>
+            </div>
+          ))}
+          <button
+            className="action-link"
+            type="button"
+            onClick={() => download("ai-responsive-search-ads.csv", state.result.csv)}
+          >
+            Download for Google Ads Editor
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
+export default function PaidAdsPanel({ ads, reportId }) {
   const plan = ads.keywordPlan || { alreadyWinning: [], bidGaps: [] };
   const copy = ads.adCopy || { headlines: [], descriptions: [] };
   const dropped = ads.clickIds?.dropped || [];
@@ -26,7 +118,7 @@ export default function PaidAdsPanel({ ads }) {
           {ads.running
             ? `Ad tags found: ${ads.platforms.join(", ")}.`
             : "No ad tags found yet. Fix these before your first campaign so every click is tracked."}{" "}
-          Connect Google Ads to check spend, search terms and Quality Score too.
+          {!ads.account && "Connect Google Ads on Sites to check spend, search terms and Quality Score too."}
         </p>
       </div>
       <ul className="paid-ads-checks">
@@ -47,6 +139,8 @@ export default function PaidAdsPanel({ ads }) {
             ads.consent?.mode ? "Consent mode lacks the v2 ad signals." : "No consent mode on the Google Ads tag."
           )}
       </ul>
+
+      {ads.account && <AdsAccountSection account={ads.account} />}
 
       {plan.alreadyWinning.length > 0 && (
         <>
@@ -120,6 +214,7 @@ export default function PaidAdsPanel({ ads }) {
           </button>
         </>
       )}
+      {reportId && <AiAdCopy reportId={reportId} />}
     </section>
   );
 }

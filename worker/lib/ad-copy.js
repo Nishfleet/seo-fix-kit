@@ -1,0 +1,81 @@
+import { AD_COPY_SCHEMA, adCopyFacts, adCopyPrompt, adGroupsCsv, validAdGroups } from "../../shared/ad-copy.js";
+import { cleanText } from "../../shared/text.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { parseJson } from "./text.js";
+
+export const AD_COPY_COST_USD = 0.15;
+const TIMEOUT_MS = 120_000;
+
+export class AdCopyError extends Error {
+  constructor(message, status, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export const adCopyConfigured = (env) => Boolean(env?.AI_VISIBILITY_ANTHROPIC_API_KEY);
+
+export async function writeAdCopy(
+  env,
+  { ownerEmail, accessMode, report, landingUrl = "", keywords = [] },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  if (!adCopyConfigured(env)) throw new AdCopyError("AI ad writing isn't switched on yet.", 503, "AD_COPY_OFF");
+  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  if (!plan)
+    throw new AdCopyError(
+      "AI ad writing comes with the Fix Pack and the Pro and Agency Workspace plans.",
+      402,
+      "PAID_FEATURE_LOCKED"
+    );
+  const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+  if (!allowance.take(AD_COPY_COST_USD))
+    throw new AdCopyError(
+      "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
+      429,
+      "ALLOWANCE_USED"
+    );
+  const facts = adCopyFacts(report, {
+    landingUrl,
+    keywords: keywords
+      .map((keyword) => cleanText(keyword, 80))
+      .filter(Boolean)
+      .slice(0, 30)
+  });
+  const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
+  const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
+  let payload;
+  try {
+    const response = await fetcher("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01",
+        ...(fallbacks ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 8000,
+        output_config: { effort: "low", format: { type: "json_schema", schema: AD_COPY_SCHEMA } },
+        ...(fallbacks ? { fallbacks: "default" } : {}),
+        messages: [{ role: "user", content: adCopyPrompt(facts) }]
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    payload = response.ok ? await response.json().catch(() => null) : null;
+  } finally {
+    await recordSpend(env, ownerEmail, "anthropic-ad-copy", allowance, now);
+  }
+  const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
+  const adGroups = validAdGroups(parseJson(text, null));
+  if (!adGroups.length)
+    throw new AdCopyError("The ad writer didn't return usable ads. Try again.", 502, "AD_COPY_FAILED");
+  return { finalUrl: facts.url, adGroups, csv: adGroupsCsv(adGroups, facts.url) };
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
+  return fetch(input, init);
+}
