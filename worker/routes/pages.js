@@ -550,7 +550,38 @@ function earlyBirdLine(offer) {
   return `<p class="plan-early"><span class="plan-early-badge">Early bird: save ${offer.savePercent}%</span> Regular price <s>${escapeHtml(offer.regularPrice)}</s>. Offer ends ${escapeHtml(offer.endsLabel)}.</p>`;
 }
 
-function pricingHtml(origin, pricing = publicPlans()) {
+const QUOTES_STYLE = `
+      .quotes { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+      .quote { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); display: grid; gap: 12px; margin: 0; padding: 24px; }
+      .quote blockquote { margin: 0; }
+      .quote p { color: var(--ink); font-size: 17px; line-height: 1.55; margin: 0; }
+      .quote footer { color: var(--ink-muted); display: flex; flex-wrap: wrap; font-size: 14px; gap: 4px 12px; justify-content: space-between; }
+      .quote-score { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }`;
+
+function customerQuotesHtml(quotes = []) {
+  if (!quotes.length) return "";
+  return `
+      <section class="band" aria-labelledby="quotes-title">
+        <h2 id="quotes-title">What customers say</h2>
+        <div class="quotes">${quotes
+          .map(
+            (item) => `
+          <figure class="quote">
+            <blockquote><p>“${escapeHtml(item.quote)}”</p></blockquote>
+            <footer><figcaption>${escapeHtml(item.name || "A customer")}</figcaption>${
+              item.from !== null && item.to !== null && item.to > item.from
+                ? `<span class="quote-score">Score ${item.from} → ${item.to}</span>`
+                : ""
+            }</footer>
+          </figure>`
+          )
+          .join("")}
+        </div>
+        <p class="plan-note">Real answers from customers who agreed to be quoted, shown unedited after a rerun confirmed their fixes.</p>
+      </section>`;
+}
+
+function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
   const { teaser, plans } = pricing;
   const features = [
     ...PRICING_FEATURES,
@@ -645,7 +676,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
             <tbody>${rows}
             </tbody>
           </table>
-      </section>
+      </section>${customerQuotesHtml(quotes)}
     `,
     faq: [
       {
@@ -685,7 +716,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
         a: "Branded client reports, custom report domains and the lead-capture audit widget come with Agency Workspace. If you bought a Fix Pack before 5 December 2026, you keep them for good."
       }
     ],
-    extraStyle: `
+    extraStyle: `${QUOTES_STYLE}
       .plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin: 0 0 16px; }
       .plan-note { color: var(--ink-muted); font-size: 14px; margin: 0 0 48px; }
       .plan { align-content: start; background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); display: grid; gap: 16px; padding: 28px 24px; position: relative; min-width: 0; }
@@ -1292,7 +1323,7 @@ ${Object.entries(SPEED_LABELS)
       </section>`
     : "";
 
-function proofCaseHtml(origin, speed = null) {
+function proofCaseHtml(origin, speed = null, quotes = []) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
   return `<!doctype html>
@@ -1327,7 +1358,8 @@ ${ldBlock(
       .panel.score p strong { color: var(--ink); display: inline; font-size: clamp(36px, 4vw, 48px); font-weight: 700; letter-spacing: -0.04em; margin: 0; text-transform: none; }
       .panel.before { border-color: var(--gold-line); }
       .panel.intermediate { border-color: var(--line-strong); }
-      .panel.after { border-color: var(--line-accent); }
+      .panel.after { border-color: var(--line-accent); }${QUOTES_STYLE}
+      .plan-note { color: var(--ink-muted); font-size: 14px; margin: 16px 0 0; }
       .panel.after > strong { color: var(--accent); }
       .panel.score { gap: 10px; padding: 24px; }
       .panel.score::after { background: linear-gradient(90deg, var(--accent) calc(var(--score) * 1%), var(--surface-strong) 0); border-radius: 999px; content: ""; height: 6px; order: 2; }
@@ -1392,7 +1424,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
           <li>Another site will start from different numbers and end at different ones. This result applies to this site only.</li>
         </ul>
       </section>
-${ownSpeedSection(speed)}
+${ownSpeedSection(speed)}${customerQuotesHtml(quotes)}
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>

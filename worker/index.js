@@ -22,6 +22,7 @@ import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
+import { approvedQuotes } from "./lib/customer-quotes.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
 import {
@@ -639,7 +640,11 @@ app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
 app.get("/pricing", async (c) =>
   textResponse(
-    pages.pricingHtml(originOf(c), await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) })),
+    pages.pricingHtml(
+      originOf(c),
+      await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }),
+      await approvedQuotes(c.env)
+    ),
     "text/html; charset=utf-8",
     { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
   )
@@ -686,9 +691,13 @@ async function proofPage(c) {
     new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
   return acceptsMarkdown
     ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
-    : textResponse(pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env)), "text/html; charset=utf-8", {
-        "cache-control": "public, max-age=900"
-      });
+    : textResponse(
+        pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env)),
+        "text/html; charset=utf-8",
+        {
+          "cache-control": "public, max-age=900"
+        }
+      );
 }
 app.get("/proof", proofPage);
 app.get("/proof.md", proofPage);
