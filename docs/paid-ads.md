@@ -118,9 +118,52 @@ a change already applied to that campaign in the same account is skipped, even
 from a newer report, and a failed one can be retried. `GET .../paid-ads` lists
 what was applied in `appliedChanges`. Code: `worker/lib/ads-changes.js`.
 
+## Microsoft Advertising account audit (paid plans, "Connect Microsoft Advertising" on Sites)
+
+A separate Microsoft sign-in (`login.microsoftonline.com/common`, scope
+`https://ads.microsoft.com/msads.manage offline_access`, PKCE). The refresh
+token is sealed like the Google one in `microsoft_ads_connections` (migration
+0124) and replaced whenever Microsoft rotates it. Code:
+`worker/lib/microsoft-ads.js`, routes in `worker/routes/microsoft-ads.js`, card
+`src/pages/beta/MicrosoftAdsCard.jsx`.
+
+On each audit, through the Bing Ads API v13 REST endpoints (free, no data spend):
+
+1. `User/Query` for the customers the user can reach, then `AccountsInfo/Query`
+   per customer (active accounts only, at most 10).
+2. Three reports over `Last30Days`, summary aggregation, CSV in a zip: campaign
+   performance (spend, conversions, impressions lost to budget and rank),
+   search query performance (with the destination URL) and keyword performance
+   (Quality Score and its three parts, match type, bid strategy, final URL).
+3. The account whose keyword final URLs and search query destinations point
+   most at the audited host is picked, and the same analysis as Google Ads runs
+   on it (`auditGoogleAdsAccount(..., { platform: "microsoft" })`), worded for
+   Microsoft (UET Tag Helper, Editorial tab). Microsoft reports carry no
+   per-goal list, so "no conversion tracking" fires when the account spent and
+   recorded no conversions at all; ad strength checks don't apply.
+
+Results go in `report.paidAds.microsoftAccount`, with the same problems,
+negatives and proposed `changes`. Approved negatives are added with
+`EntityNegativeKeywords` (campaign level, `NestedPartialErrors` mapped per
+change): from the panel, `POST /v1/audits/{id}/ads-changes` with
+`"platform": "microsoft"`, or the MCP tool `apply_ads_changes` with
+`platform: "microsoft"`. Applied changes are stored under `ms:<account id>`.
+
+### Owner setup (once)
+
+1. Microsoft Advertising developer token: sign in to the Microsoft Advertising
+   Developer Portal with a Super Admin user and request a universal token.
+2. An app registration in Microsoft Entra ID (Azure portal, App registrations):
+   supported account types "any Entra ID tenant and personal Microsoft
+   accounts", Web redirect URI `https://seofixkit.com/api/microsoft-ads/callback`,
+   then a client secret under Certificates & secrets.
+3. Set the Worker secrets `MICROSOFT_ADS_CLIENT_ID`,
+   `MICROSOFT_ADS_CLIENT_SECRET` and `MICROSOFT_ADS_DEVELOPER_TOKEN`.
+
+Until all three are set the card stays hidden and audits skip the read.
+
 ## Next phase
 
 More change types (pause keywords that never convert, budget moves to
 budget-limited converting campaigns, publishing AI-written ads as paused
-drafts) on the same approve-then-apply path, and a Microsoft Advertising
-account audit.
+drafts) on the same approve-then-apply path, and Meta ads if its API stays free.

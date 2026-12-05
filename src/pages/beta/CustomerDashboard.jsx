@@ -19,6 +19,9 @@ const GoogleDataCard = lazy(() =>
 const BingWebmasterCard = lazy(() =>
   import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
 );
+const MicrosoftAdsCard = lazy(() =>
+  import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
+);
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const metrics = accountData?.metrics || {};
@@ -657,6 +660,7 @@ export function SitesPage({
       <Suspense fallback={null}>
         <GoogleDataCard sites={sites} />
         <BingWebmasterCard />
+        <MicrosoftAdsCard />
       </Suspense>
     </div>
   );

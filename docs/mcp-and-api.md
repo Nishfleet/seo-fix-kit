@@ -55,7 +55,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_audit_report` | Returns a finished audit's report |
 | `get_paid_ads_audit` | Paid ads checks, keyword plan, negative keywords and an ad draft |
 | `write_ad_copy` | AI-written responsive search ads from the landing page (paid, $0.15 from the allowance) |
-| `apply_ads_changes` | Add the negative keywords the owner approved to their Google Ads campaigns |
+| `apply_ads_changes` | Add the negative keywords the owner approved to their Google Ads or Microsoft Advertising campaigns |
 | `domain_links` | Authority, referring domains and link gap |
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |

@@ -10,6 +10,7 @@ import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
 import * as google from "./routes/google.js";
 import * as support from "./routes/support.js";
 import * as bingWebmaster from "./routes/bing-webmaster.js";
+import * as microsoftAds from "./routes/microsoft-ads.js";
 import * as github from "./routes/github.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
 import * as auditWidget from "./routes/audit-widget.js";
@@ -220,6 +221,10 @@ app.delete("/api/google", route(google.deleteGoogleConnection));
 app.get("/api/bing-webmaster", route(bingWebmaster.getBingWebmasterStatus));
 app.put("/api/bing-webmaster", route(bingWebmaster.saveBingWebmasterKey));
 app.delete("/api/bing-webmaster", route(bingWebmaster.deleteBingWebmasterConnection));
+app.get("/api/microsoft-ads", route(microsoftAds.getMicrosoftAdsStatus));
+app.post("/api/microsoft-ads/connect", route(microsoftAds.startMicrosoftAdsConnect));
+app.get("/api/microsoft-ads/callback", route(microsoftAds.finishMicrosoftAdsConnect));
+app.delete("/api/microsoft-ads", route(microsoftAds.deleteMicrosoftAdsConnection));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));

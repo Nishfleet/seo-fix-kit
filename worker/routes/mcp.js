@@ -162,7 +162,7 @@ function createServer(request, env, ctx) {
     {
       title: "Get paid ads audit",
       description:
-        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. Needs an API key; without a paid plan it returns counts only.",
+        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. When the customer connected Microsoft Advertising, paidAds.microsoftAccount has the same audit for that account. Needs an API key; without a paid plan it returns counts only.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/paid-ads`, apiGetPaidAds)
@@ -197,9 +197,9 @@ function createServer(request, env, ctx) {
   server.registerTool(
     "apply_ads_changes",
     {
-      title: "Apply approved Google Ads changes",
+      title: "Apply approved Google or Microsoft Ads changes",
       description:
-        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (today: negative keywords added to the campaigns that wasted money on them) to the customer's connected Google Ads account. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan.",
+        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads) or paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) to the customer's connected account. Today these are negative keywords added to the campaigns that wasted money on them. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan.",
       inputSchema: z.object({
         audit_id: auditId,
         change_ids: z
@@ -207,14 +207,18 @@ function createServer(request, env, ctx) {
           .min(1)
           .max(50)
           .describe("Ids from paidAds.account.changes that the owner approved"),
+        platform: z
+          .enum(["google", "microsoft"])
+          .optional()
+          .describe("google (default) for paidAds.account, microsoft for paidAds.microsoftAccount"),
         confirm: z.literal(true).describe("true only after the owner approved these exact changes")
       }),
       annotations: { destructiveHint: true, idempotentHint: true }
     },
-    ({ audit_id, change_ids, confirm }) =>
+    ({ audit_id, change_ids, platform, confirm }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/ads-changes`, apiApplyAdsChanges, {
         method: "POST",
-        body: { change_ids, confirm }
+        body: { change_ids, confirm, ...(platform ? { platform } : {}) }
       })
   );
 

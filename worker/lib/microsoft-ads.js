@@ -1,0 +1,558 @@
+import { decodeCsvBytes, parseDelimited } from "../../shared/competitor-playbook.js";
+import { auditGoogleAdsAccount } from "../../shared/google-ads-audit.js";
+import { hostKey } from "../../shared/search-data.js";
+import { cleanText } from "../../shared/text.js";
+import { openSecret, sealingConfigured, sealSecret } from "./google.js";
+import { hasAnyPaidPlan } from "./paid-features.js";
+import { safeHostname } from "./text.js";
+
+export const MICROSOFT_ADS_SCOPE = "openid offline_access https://ads.microsoft.com/msads.manage";
+export const MICROSOFT_CALLBACK_PATH = "/api/microsoft-ads/callback";
+export const MICROSOFT_STATE_COOKIE = "sfk_msads_state";
+const AUTHORIZE_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+const TOKEN_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+const API = {
+  customer: "https://clientcenter.api.bingads.microsoft.com/CustomerManagement/v13",
+  campaign: "https://campaign.api.bingads.microsoft.com/CampaignManagement/v13",
+  reporting: "https://reporting.api.bingads.microsoft.com/Reporting/v13"
+};
+const TIMEOUT_MS = 30_000;
+const MAX_ACCOUNTS = 10;
+const MAX_ROWS = 20_000;
+const MAX_REPORT_BYTES = 30 * 1024 * 1024;
+const POLL_ATTEMPTS = 20;
+const POLL_DELAY_MS = 3000;
+
+export class MicrosoftAdsError extends Error {
+  constructor(message, status = 0, code = "") {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function microsoftAdsConfigured(env) {
+  return Boolean(
+    env?.MICROSOFT_ADS_CLIENT_ID &&
+    env?.MICROSOFT_ADS_CLIENT_SECRET &&
+    env?.MICROSOFT_ADS_DEVELOPER_TOKEN &&
+    sealingConfigured(env)
+  );
+}
+
+const digits = (value) => String(value || "").replace(/\D/g, "");
+const tokenContext = (ownerEmail) => `microsoft-ads-refresh-token:${String(ownerEmail).toLowerCase()}`;
+export const microsoftStateContext = () => "microsoft-ads-oauth-state";
+
+export function microsoftAuthorizationUrl(env, { redirectUri, state, challenge, loginHint = "" }) {
+  const url = new URL(AUTHORIZE_URL);
+  url.search = new URLSearchParams({
+    client_id: String(env.MICROSOFT_ADS_CLIENT_ID || ""),
+    response_type: "code",
+    redirect_uri: redirectUri,
+    response_mode: "query",
+    scope: MICROSOFT_ADS_SCOPE,
+    state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    prompt: "select_account",
+    ...(loginHint ? { login_hint: loginHint } : {})
+  }).toString();
+  return url.toString();
+}
+
+async function tokenRequest(env, params, fetcher) {
+  let response;
+  try {
+    response = await fetcher(TOKEN_URL, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: String(env.MICROSOFT_ADS_CLIENT_ID || ""),
+        client_secret: String(env.MICROSOFT_ADS_CLIENT_SECRET || ""),
+        scope: MICROSOFT_ADS_SCOPE,
+        ...params
+      }).toString(),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+  } catch {
+    throw new MicrosoftAdsError("Microsoft sign-in did not answer. Try again.");
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok)
+    throw new MicrosoftAdsError(
+      cleanText(payload.error_description || payload.error || `Microsoft answered ${response.status}.`, 240),
+      response.status,
+      String(payload.error || "")
+    );
+  return payload;
+}
+
+function emailFromIdToken(idToken) {
+  try {
+    const part = String(idToken || "").split(".")[1] || "";
+    const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    return cleanText(claims.email || claims.preferred_username || "", 200);
+  } catch {
+    return "";
+  }
+}
+
+export async function exchangeMicrosoftCode(env, { code, verifier, redirectUri }, fetcher = vendorFetch) {
+  const payload = await tokenRequest(
+    env,
+    { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri },
+    fetcher
+  );
+  return { refreshToken: String(payload.refresh_token || ""), email: emailFromIdToken(payload.id_token) };
+}
+
+export async function loadMicrosoftConnection(env, ownerEmail) {
+  return env.WAITLIST_DB.prepare(`SELECT * FROM microsoft_ads_connections WHERE owner_email = ? LIMIT 1`)
+    .bind(ownerEmail)
+    .first();
+}
+
+export async function saveMicrosoftConnection(env, ownerEmail, { refreshToken, email = "" }) {
+  const now = new Date().toISOString();
+  const sealed = await sealSecret(env, refreshToken, tokenContext(ownerEmail));
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO microsoft_ads_connections (owner_email, microsoft_email, refresh_token_enc, status, last_error,
+      created_at, updated_at) VALUES (?, ?, ?, 'active', NULL, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
+      microsoft_email = excluded.microsoft_email, refresh_token_enc = excluded.refresh_token_enc, status = 'active',
+      last_error = NULL, updated_at = excluded.updated_at`
+  )
+    .bind(ownerEmail, email, sealed, now, now)
+    .run();
+}
+
+export async function deleteMicrosoftConnection(env, ownerEmail) {
+  await env.WAITLIST_DB.prepare(`DELETE FROM microsoft_ads_connections WHERE owner_email = ?`).bind(ownerEmail).run();
+}
+
+export async function microsoftAccessToken(env, connection, fetcher = vendorFetch) {
+  const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
+  let reason = "The saved Microsoft sign-in can no longer be read. Reconnect Microsoft Advertising.";
+  if (refreshToken) {
+    try {
+      const payload = await tokenRequest(env, { grant_type: "refresh_token", refresh_token: refreshToken }, fetcher);
+      const now = new Date().toISOString();
+      const rotated = payload.refresh_token && payload.refresh_token !== refreshToken;
+      const sealed = rotated
+        ? await sealSecret(env, payload.refresh_token, tokenContext(connection.owner_email))
+        : null;
+      await env.WAITLIST_DB.prepare(
+        `UPDATE microsoft_ads_connections SET last_used_at = ?, refresh_token_enc = COALESCE(?, refresh_token_enc)
+          WHERE owner_email = ?`
+      )
+        .bind(now, sealed, connection.owner_email)
+        .run();
+      return String(payload.access_token || "");
+    } catch (error) {
+      if (!(error instanceof MicrosoftAdsError && /invalid_grant|interaction_required/.test(error.code))) throw error;
+      reason = "Microsoft access was revoked or expired. Reconnect Microsoft Advertising.";
+    }
+  }
+  await env.WAITLIST_DB.prepare(
+    `UPDATE microsoft_ads_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+  )
+    .bind(reason, new Date().toISOString(), connection.owner_email)
+    .run();
+  throw new MicrosoftAdsError(reason, 401, "needs_reconnect");
+}
+
+function apiErrorMessage(payload) {
+  const first =
+    payload?.OperationErrors?.[0] ||
+    payload?.BatchErrors?.[0] ||
+    payload?.Errors?.[0] ||
+    payload?.NestedPartialErrors?.[0] ||
+    payload;
+  return cleanText(first?.Message || first?.message || first?.ErrorCode || "", 200);
+}
+
+export function microsoftClient(env, accessToken, fetcher = vendorFetch) {
+  const request = async (url, body, { customerId = "", accountId = "" } = {}) => {
+    let response;
+    try {
+      response = await fetcher(url, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          developertoken: String(env.MICROSOFT_ADS_DEVELOPER_TOKEN || ""),
+          ...(customerId ? { customerid: digits(customerId) } : {}),
+          ...(accountId ? { customeraccountid: digits(accountId) } : {}),
+          "content-type": "application/json"
+        },
+        body: JSON.stringify(body || {}),
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      });
+    } catch (error) {
+      throw new MicrosoftAdsError(
+        error?.name === "TimeoutError"
+          ? "Microsoft Advertising did not answer in time."
+          : "Microsoft Advertising could not be reached."
+      );
+    }
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload) {
+      const detail = apiErrorMessage(payload);
+      throw new MicrosoftAdsError(
+        `Microsoft Advertising answered ${response.status}${detail ? `: ${detail}` : ""}.`,
+        response.status
+      );
+    }
+    return payload;
+  };
+  const download = async (url) => {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new MicrosoftAdsError("Microsoft Advertising sent an unreadable report link.");
+    }
+    if (parsed.protocol !== "https:")
+      throw new MicrosoftAdsError("Microsoft Advertising sent an insecure report link.");
+    let response;
+    try {
+      response = await fetcher(parsed.href, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch {
+      throw new MicrosoftAdsError("The Microsoft Advertising report could not be downloaded.");
+    }
+    if (!response.ok) throw new MicrosoftAdsError(`The report download answered ${response.status}.`, response.status);
+    const length = Number(response.headers.get("content-length") || 0);
+    if (length > MAX_REPORT_BYTES) throw new MicrosoftAdsError("The Microsoft Advertising report is too large.");
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  return { request, download };
+}
+
+export async function unzipFirstFile(bytes, maxBytes = MAX_REPORT_BYTES) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65_557); index -= 1) {
+    if (view.getUint32(index, true) === 0x06054b50) {
+      eocd = index;
+      break;
+    }
+  }
+  if (eocd < 0) throw new MicrosoftAdsError("The Microsoft Advertising report is not a zip file.");
+  const central = view.getUint32(eocd + 16, true);
+  if (central + 46 > bytes.length || view.getUint32(central, true) !== 0x02014b50)
+    throw new MicrosoftAdsError("The Microsoft Advertising report zip is damaged.");
+  const method = view.getUint16(central + 10, true);
+  const compressedSize = view.getUint32(central + 20, true);
+  const size = view.getUint32(central + 24, true);
+  const local = view.getUint32(central + 42, true);
+  if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50)
+    throw new MicrosoftAdsError("The Microsoft Advertising report zip is damaged.");
+  const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+  if (size > maxBytes || start + compressedSize > bytes.length)
+    throw new MicrosoftAdsError("The Microsoft Advertising report is too large.");
+  const data = bytes.subarray(start, start + compressedSize);
+  if (method === 0) return data;
+  if (method !== 8) throw new MicrosoftAdsError("The Microsoft Advertising report uses an unknown compression.");
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export function reportRows(bytes) {
+  const [header = [], ...rows] = parseDelimited(decodeCsvBytes(bytes), MAX_ROWS + 1);
+  return rows.map((row) => Object.fromEntries(header.map((name, index) => [name, row[index] ?? ""])));
+}
+
+export const REPORTS = Object.freeze({
+  campaigns: {
+    Type: "CampaignPerformanceReportRequest",
+    Columns: [
+      "AccountId",
+      "AccountName",
+      "CurrencyCode",
+      "CampaignId",
+      "CampaignName",
+      "CampaignStatus",
+      "Spend",
+      "Clicks",
+      "Impressions",
+      "Conversions",
+      "Revenue",
+      "ImpressionLostToBudgetPercent",
+      "ImpressionLostToRankAggPercent"
+    ]
+  },
+  searchTerms: {
+    Type: "SearchQueryPerformanceReportRequest",
+    Columns: [
+      "AccountId",
+      "CampaignId",
+      "CampaignName",
+      "AdGroupName",
+      "SearchQuery",
+      "DestinationUrl",
+      "Spend",
+      "Clicks",
+      "Impressions",
+      "Conversions",
+      "Revenue"
+    ]
+  },
+  keywords: {
+    Type: "KeywordPerformanceReportRequest",
+    Columns: [
+      "AccountId",
+      "CampaignName",
+      "AdGroupName",
+      "Keyword",
+      "BidMatchType",
+      "BidStrategyType",
+      "QualityScore",
+      "ExpectedCtr",
+      "AdRelevance",
+      "LandingPageExperience",
+      "FinalUrl",
+      "Spend",
+      "Clicks",
+      "Conversions"
+    ]
+  }
+});
+
+export function reportRequest(kind, accountIds) {
+  return {
+    ReportRequest: {
+      ...REPORTS[kind],
+      ExcludeColumnHeaders: false,
+      ExcludeReportFooter: true,
+      ExcludeReportHeader: true,
+      Format: "Csv",
+      FormatVersion: "2.0",
+      ReportName: `SEO Fix Kit ${kind}`,
+      ReturnOnlyCompleteData: false,
+      Aggregation: "Summary",
+      Scope: { AccountIds: accountIds.map(String) },
+      Time: { PredefinedTime: "Last30Days" }
+    }
+  };
+}
+
+export async function runReport(client, kind, { customerId, accountIds }, { wait = defaultWait } = {}) {
+  const headers = { customerId, accountId: accountIds[0] };
+  const submitted = await client.request(
+    `${API.reporting}/GenerateReport/Submit`,
+    reportRequest(kind, accountIds),
+    headers
+  );
+  const id = String(submitted.ReportRequestId || "");
+  if (!id) throw new MicrosoftAdsError("Microsoft Advertising did not start the report.");
+  for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt += 1) {
+    const polled = await client.request(`${API.reporting}/GenerateReport/Poll`, { ReportRequestId: id }, headers);
+    const status = polled.ReportRequestStatus?.Status;
+    if (status === "Success") {
+      const url = polled.ReportRequestStatus?.ReportDownloadUrl;
+      return url ? reportRows(await unzipFirstFile(await client.download(url))) : [];
+    }
+    if (status === "Error") throw new MicrosoftAdsError("Microsoft Advertising could not build the report.");
+    await wait(POLL_DELAY_MS);
+  }
+  throw new MicrosoftAdsError("The Microsoft Advertising report took too long.");
+}
+
+const defaultWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function microsoftAccounts(client) {
+  const user = await client.request(`${API.customer}/User/Query`, {});
+  const accounts = [];
+  for (const role of user.CustomerRoles || []) {
+    const customerId = digits(role.CustomerId);
+    if (!customerId) continue;
+    const info = await client
+      .request(
+        `${API.customer}/AccountsInfo/Query`,
+        { CustomerId: customerId, OnlyParentAccounts: false },
+        { customerId }
+      )
+      .catch(() => ({ AccountsInfo: [] }));
+    const allowed = new Set((role.AccountIds || []).map(digits));
+    for (const account of info.AccountsInfo || []) {
+      const id = digits(account.Id);
+      if (!id || (allowed.size && !allowed.has(id))) continue;
+      if (!["Active", "Pending"].includes(account.AccountLifeCycleStatus)) continue;
+      accounts.push({ id, customerId, name: cleanText(account.Name || id, 120) });
+      if (accounts.length >= MAX_ACCOUNTS) return accounts;
+    }
+  }
+  return accounts;
+}
+
+const number = (value) => {
+  const parsed = Number(String(value ?? "").replace(/[%,\s]/g, ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+const percent = (value) => number(value) / 100;
+const QUALITY_PARTS = { 1: "BELOW_AVERAGE", 2: "AVERAGE", 3: "ABOVE_AVERAGE" };
+const BIDDING = {
+  ManualCpc: "MANUAL_CPC",
+  EnhancedCpc: "ENHANCED_CPC",
+  ManualCpm: "MANUAL_CPM",
+  ManualCpv: "MANUAL_CPV"
+};
+
+export function hostHits(rows, field, host) {
+  const want = hostKey(host);
+  const hits = new Map();
+  const sameHost = (url) => {
+    try {
+      return hostKey(new URL(url).hostname) === want;
+    } catch {
+      return false;
+    }
+  };
+  for (const row of rows) {
+    if (sameHost(row[field])) hits.set(String(row.AccountId), (hits.get(String(row.AccountId)) || 0) + 1);
+  }
+  return hits;
+}
+
+export function parseMicrosoftReports({ accountId, campaigns = [], searchTerms = [], keywords = [] }) {
+  const mine = (rows) => rows.filter((row) => String(row.AccountId) === String(accountId));
+  const campaignRows = mine(campaigns);
+  const first = campaignRows[0] || {};
+  return {
+    account: {
+      id: String(accountId),
+      name: cleanText(first.AccountName || String(accountId), 120),
+      currency: String(first.CurrencyCode || "USD").toUpperCase()
+    },
+    campaigns: campaignRows
+      .filter((row) => !/deleted|paused/i.test(row.CampaignStatus || ""))
+      .map((row) => ({
+        id: digits(row.CampaignId),
+        name: String(row.CampaignName || ""),
+        bidding: "",
+        cost: number(row.Spend),
+        conversions: number(row.Conversions),
+        value: number(row.Revenue),
+        budgetLost: percent(row.ImpressionLostToBudgetPercent),
+        rankLost: percent(row.ImpressionLostToRankAggPercent)
+      })),
+    searchTerms: mine(searchTerms)
+      .filter((row) => number(row.Spend) > 0)
+      .map((row) => ({
+        term: String(row.SearchQuery || ""),
+        status: "",
+        campaign: String(row.CampaignName || ""),
+        campaignId: digits(row.CampaignId),
+        adGroup: String(row.AdGroupName || ""),
+        cost: number(row.Spend),
+        clicks: number(row.Clicks),
+        impressions: number(row.Impressions),
+        conversions: number(row.Conversions),
+        value: number(row.Revenue)
+      })),
+    keywords: mine(keywords).map((row) => ({
+      text: String(row.Keyword || ""),
+      matchType: String(row.BidMatchType || "").toUpperCase(),
+      qualityScore: number(row.QualityScore),
+      creative: QUALITY_PARTS[number(row.AdRelevance)] || "",
+      landingPage: QUALITY_PARTS[number(row.LandingPageExperience)] || "",
+      expectedCtr: QUALITY_PARTS[number(row.ExpectedCtr)] || "",
+      campaign: String(row.CampaignName || ""),
+      adGroup: String(row.AdGroupName || ""),
+      bidding: BIDDING[row.BidStrategyType] || String(row.BidStrategyType || "").toUpperCase(),
+      cost: number(row.Spend),
+      clicks: number(row.Clicks),
+      conversions: number(row.Conversions)
+    })),
+    ads: mine(keywords)
+      .filter((row) => row.FinalUrl)
+      .map((row) => ({ type: "", finalUrls: [row.FinalUrl], adGroup: row.AdGroupName })),
+    conversionActions: null
+  };
+}
+
+export async function microsoftAdsAccountForAudit(env, job, { keywordRows = [], fetcher = vendorFetch, wait } = {}) {
+  const ownerEmail = String(job?.owner_email || "");
+  if (!microsoftAdsConfigured(env) || !ownerEmail) return null;
+  const connection = await loadMicrosoftConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return null;
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return null;
+  const host = safeHostname(job.target_url);
+  try {
+    const client = microsoftClient(env, await microsoftAccessToken(env, connection, fetcher), fetcher);
+    const accounts = await microsoftAccounts(client);
+    if (!accounts.length)
+      return {
+        status: "skipped",
+        warnings: ["Your Microsoft account has no Microsoft Advertising account we can read."]
+      };
+    const byCustomer = new Map();
+    for (const account of accounts)
+      byCustomer.set(account.customerId, [...(byCustomer.get(account.customerId) || []), account.id]);
+    const reports = { campaigns: [], searchTerms: [], keywords: [] };
+    for (const [customerId, accountIds] of byCustomer) {
+      const scope = { customerId, accountIds };
+      const [campaigns, searchTerms, keywords] = await Promise.all(
+        ["campaigns", "searchTerms", "keywords"].map((kind) => runReport(client, kind, scope, { wait }))
+      );
+      reports.campaigns.push(...campaigns);
+      reports.searchTerms.push(...searchTerms);
+      reports.keywords.push(...keywords);
+    }
+    const hits = hostHits(reports.keywords, "FinalUrl", host);
+    for (const [id, count] of hostHits(reports.searchTerms, "DestinationUrl", host))
+      hits.set(id, (hits.get(id) || 0) + count);
+    const best = [...hits].sort((a, b) => b[1] - a[1])[0];
+    if (!best)
+      return {
+        status: "skipped",
+        warnings: [`None of your ${accounts.length} Microsoft Advertising accounts sends ads to ${host}.`]
+      };
+    const picked = accounts.find((account) => account.id === best[0]);
+    const data = parseMicrosoftReports({ accountId: best[0], ...reports });
+    data.account = { ...data.account, name: picked?.name || data.account.name, customerId: picked?.customerId || "" };
+    return auditGoogleAdsAccount(data, { host, keywordRows, platform: "microsoft" });
+  } catch (error) {
+    return {
+      status: "skipped",
+      warnings: [`Microsoft Advertising could not be read: ${cleanText(error?.message || "error", 200)}`]
+    };
+  }
+}
+
+export async function addMicrosoftNegatives(client, { customerId, accountId }, items) {
+  const payload = await client.request(
+    `${API.campaign}/EntityNegativeKeywords`,
+    {
+      EntityNegativeKeywords: items.map((item) => ({
+        EntityId: String(item.campaignId),
+        EntityType: "Campaign",
+        NegativeKeywords: [
+          { Text: String(item.keyword).slice(0, 100), MatchType: item.matchType === "EXACT" ? "Exact" : "Phrase" }
+        ]
+      }))
+    },
+    { customerId, accountId }
+  );
+  const failed = new Map();
+  for (const error of payload.NestedPartialErrors || []) {
+    const index = Number(error?.Index);
+    if (!Number.isInteger(index)) continue;
+    const inner = error.BatchErrors?.[0];
+    failed.set(
+      index,
+      cleanText(
+        inner?.Message || error.Message || inner?.ErrorCode || "Microsoft Advertising refused this change.",
+        200
+      )
+    );
+  }
+  return items.map((_, index) => ({
+    error: failed.get(index) || "",
+    resourceName: failed.has(index) ? "" : String(payload.NegativeKeywordIds?.[index]?.Ids?.[0] || "")
+  }));
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed Microsoft sign-in and Advertising API hosts, plus the report link Microsoft returns
+  return fetch(input, init);
+}

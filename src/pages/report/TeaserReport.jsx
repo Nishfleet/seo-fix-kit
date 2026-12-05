@@ -154,12 +154,18 @@ export function TeaserReport({ report }) {
             instead.
           </p>
         )}
-        {report.paidAds?.problems + report.paidAds?.bidGaps + (report.paidAds?.account?.problems || 0) > 0 && (
+        {report.paidAds?.problems +
+          report.paidAds?.bidGaps +
+          (report.paidAds?.account?.problems || 0) +
+          (report.paidAds?.microsoftAccount?.problems || 0) >
+          0 && (
           <p className="teaser-gain">
             Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
             {plural(report.paidAds.bidGaps, "keyword")} to bid on
             {report.paidAds.account?.wastedCost > 0 &&
               `. ${report.paidAds.account.wastedCost} ${report.paidAds.account.currency} of ad spend went to searches that never convert`}
+            {report.paidAds.microsoftAccount?.wastedCost > 0 &&
+              `. ${report.paidAds.microsoftAccount.wastedCost} ${report.paidAds.microsoftAccount.currency} of Microsoft Advertising spend went to searches that never convert`}
             . Unlock the fixes.
           </p>
         )}
