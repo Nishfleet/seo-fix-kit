@@ -31,13 +31,14 @@ before(async () => {
       return;
     }
     const url = new URL(request.url, "http://x");
-    if (!PATHS.includes(url.pathname + url.search) && url.pathname !== "/shop") {
+    const known = [...PATHS, "/shop"].find((path) => path === url.pathname + url.search || path === url.pathname);
+    if (!known) {
       response.writeHead(404, { "content-type": "text/plain" });
       response.end("missing");
       return;
     }
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(html(url.pathname + url.search));
+    response.end(html(known));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -161,9 +162,15 @@ test("staging credentials only ever go to the audited origin", async () => {
   await fetcher("https://cdn.example/a", {});
   await fetcher("https://site.example.evil.com/", {});
   await fetcher("https://site.example/b", { headers: { "user-agent": "Mozilla/5.0 parity probe" } });
+  await fetcher("http://site.example/c", {});
   assert.equal(calls[0].headers.get("authorization"), `Basic ${btoa("u:p")}`);
   assert.equal(calls[0].headers.get("user-agent"), "Agent");
   assert.equal(calls[1].headers.get("authorization"), null);
   assert.equal(calls[2].headers.get("authorization"), null);
   assert.equal(calls[3].headers.get("user-agent"), "Mozilla/5.0 parity probe");
+  assert.equal(
+    calls[4].headers.get("authorization"),
+    `Basic ${btoa("u:p")}`,
+    "an http to https redirect keeps the login"
+  );
 });

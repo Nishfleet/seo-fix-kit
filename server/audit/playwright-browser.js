@@ -18,8 +18,7 @@ export async function launchAuditBrowser() {
               ? {
                   httpCredentials: {
                     username: profile.auth.username,
-                    password: profile.auth.password,
-                    origin: profile.auth.origin
+                    password: profile.auth.password
                   }
                 }
               : {})

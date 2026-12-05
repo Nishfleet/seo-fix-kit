@@ -56,6 +56,14 @@ function sameOriginUrl(value, origin) {
   }
 }
 
+function hostOf(value) {
+  try {
+    return new URL(value).host;
+  } catch {
+    return "";
+  }
+}
+
 function originOf(value) {
   try {
     return new URL(value).origin;
@@ -176,7 +184,7 @@ export function profiledFetch(fetchImpl, profile) {
     const url = typeof input === "string" ? input : input?.url || String(input);
     const headers = new Headers(init.headers || (typeof input === "object" ? input.headers : undefined));
     if (profile.userAgent && isOurAgent(headers.get("user-agent") || "")) headers.set("user-agent", profile.userAgent);
-    const sameOrigin = Boolean(profile.auth) && originOf(url) === profile.auth.origin;
+    const sameOrigin = Boolean(profile.auth) && hostOf(url) === hostOf(profile.auth.origin);
     if (authorization && sameOrigin) headers.set("authorization", authorization);
     return fetchImpl(input, { ...init, headers });
   };
