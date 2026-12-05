@@ -450,6 +450,24 @@ export const loadCmsFixes = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/cms-fixes`, { fallbackError: "Your CMS connection didn’t load. Try again." });
 export const startCmsConnection = async (provider, body) =>
   send("POST", `/api/fix-connections/${provider}/start`, body, "The connection didn’t start. Try again.");
+export const connectCmsWithToken = async (provider, body) =>
+  send(
+    "POST",
+    `/api/fix-connections/${provider}/token`,
+    body,
+    "Those details didn’t connect. Check them and try again."
+  );
+export const loadWordPressSite = async (reportId, connectionId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/wordpress-site?connectionId=${enc(connectionId)}`, {
+    fallbackError: "WordPress didn’t answer. Try again."
+  });
+export const wordpressSiteAction = async (reportId, action, body) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/wordpress-site/${action}`,
+    body,
+    "WordPress didn’t save that. Try again."
+  );
 export const disconnectCms = async (connectionId) =>
   send("DELETE", `/api/fix-connections/${enc(connectionId)}`, {}, "The connection wasn’t removed. Try again.");
 export const loadUninstallCheck = async (connectionId) =>
@@ -512,6 +530,21 @@ export const writeAdCopy = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/ad-copy`, {}, "The ads weren’t written. Try again.");
 export const fetchLinkOpportunities = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
+export const fetchPostStacks = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/post-stacks`, { fallbackError: "Post stacks didn’t load." });
+export const createPostStack = async (reportId, input) =>
+  send("POST", `/api/reports/${enc(reportId)}/post-stacks`, input, "The posts weren’t drafted. Try again.");
+export const recordPostStackPost = async (reportId, stackId, input) =>
+  send("PUT", `/api/reports/${enc(reportId)}/post-stacks/${enc(stackId)}`, input, "That wasn’t saved. Try again.");
+export const checkPostStackLinks = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/post-stacks/check`, {}, "The posts weren’t checked. Try again.");
+export const nudgePostStackIndexing = async (reportId, stackId) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/post-stacks/${enc(stackId)}/index`,
+    {},
+    "That didn’t go through. Try again."
+  );
 export const fetchReviews = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
 export const draftReviewReplies = async (reportId, reviews) =>

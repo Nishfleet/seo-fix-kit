@@ -16,6 +16,8 @@ import {
   apiPageCheck
 } from "./developer-api.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
+import { apiPostStacks } from "./post-stack.js";
+import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiBacklinkDepth, apiKeywordResearch } from "./research.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
@@ -373,6 +375,97 @@ function createServer(request, env, ctx) {
         method: "PUT",
         body: { domain, status, ...(note ? { note } : {}), ...(link_url ? { linkUrl: link_url } : {}) }
       })
+  );
+
+  server.registerTool(
+    "list_post_stacks",
+    {
+      title: "Post stacks",
+      annotations: { title: "Post stacks", ...READ_ONLY },
+      description:
+        "Post stacks for the site of a finished audit: per keyword, one original post per owned channel (LinkedIn, Facebook Page, Google Doc, GitHub Gist, YouTube community, your own subreddit, Instagram, Medium, X) pointing at your page, each with its draft, a prefilled composer link, where it was posted, whether it is live with the link, and whether it shows in saved Google results. Also lists tracked keywords not yet in the top 3 that have no stack (candidates). Needs an API key and a paid plan; without one it returns counts only.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/post-stacks`, apiPostStacks)
+  );
+
+  server.registerTool(
+    "create_post_stack",
+    {
+      title: "Draft a post stack for a keyword",
+      annotations: {
+        title: "Draft a post stack for a keyword",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Drafts one original, non-duplicate post per channel for a keyword, each linking (UTM-tagged) to the site's page for it. Nothing is published: the owner posts each draft from their own accounts and records the URL with record_post. Limits: one stack per keyword per 30 days and 5 stacks a week per site, to stay clear of Google's scaled content and site reputation policies. Uses the plan's AI allowance ($0.05). Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keyword: z.string().describe("The search the posts are for"),
+        target_url: z
+          .string()
+          .optional()
+          .describe("Your page to link; defaults to the page that ranks or matches best"),
+        channels: z.array(z.enum(CHANNEL_IDS)).optional().describe("Defaults to the 7-channel stack"),
+        subreddit: z.string().optional().describe("Your own subreddit, like r/acme, to prefill the Reddit composer")
+      })
+    },
+    ({ audit_id, keyword, target_url, channels, subreddit }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/post-stacks`, apiPostStacks, {
+        method: "POST",
+        body: { keyword, ...(target_url ? { target_url } : {}), ...(channels ? { channels } : {}), subreddit }
+      })
+  );
+
+  server.registerTool(
+    "record_post",
+    {
+      title: "Record where a post went live",
+      annotations: {
+        title: "Record where a post went live",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "For one channel of a post stack: record the URL it was posted at (status becomes posted), mark it skipped, or save an edited body. The URL must be on that channel's site. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        stack_id: z.string(),
+        channel: z.enum(CHANNEL_IDS),
+        status: z.enum(POST_STATUSES).optional(),
+        post_url: z.string().optional(),
+        body: z.string().max(8000).optional()
+      })
+    },
+    ({ audit_id, stack_id, ...input }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/post-stacks/${encodeURIComponent(stack_id)}`, apiPostStacks, {
+        method: "PUT",
+        body: input
+      })
+  );
+
+  server.registerTool(
+    "check_posts",
+    {
+      title: "Check posted links are live",
+      annotations: {
+        title: "Check posted links are live",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Opens every posted URL of the audited site's post stacks (politely, honouring robots.txt) and saves whether it is live, still links to the site, is hidden by noindex, was removed, or sits behind a login wall. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/post-stacks/check`, apiPostStacks, { method: "POST", body: {} })
   );
 
   server.registerTool(

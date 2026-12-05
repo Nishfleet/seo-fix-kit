@@ -148,3 +148,24 @@ export async function revokeWordPressAppPassword(request, connection) {
   }
   return ours.length;
 }
+
+export async function wordpressNotFound(request, connection) {
+  const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/404s`);
+  return Array.isArray(data?.items) ? data.items : [];
+}
+
+export async function wordpressRedirects(request, connection, redirects = undefined) {
+  const data =
+    redirects === undefined
+      ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/redirects`)
+      : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/redirects`, {}, { redirects });
+  return Array.isArray(data?.redirects) ? data.redirects : [];
+}
+
+export async function wordpressSiteSchema(request, connection, jsonLd = undefined) {
+  const data =
+    jsonLd === undefined
+      ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/site-schema`)
+      : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/site-schema`, {}, { jsonLd });
+  return String(data?.jsonLd || "");
+}

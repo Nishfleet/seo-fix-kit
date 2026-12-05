@@ -1,3 +1,4 @@
+import axeSource from "axe-core/axe.min.js?raw";
 import { clientRecipients, mergeRecipients, parseClientEmails, sendClientReports } from "../lib/client-reports.js";
 import { hasAgencyExtras } from "../lib/paid-features.js";
 import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
@@ -1390,7 +1391,8 @@ function workerAuditEngine(env) {
     launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
-    privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname)
+    privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname),
+    axeSource: env.SEOFIXKIT_AXE_DISABLED === "1" ? "" : axeSource
   });
 }
 

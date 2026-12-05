@@ -214,24 +214,25 @@ export function fixedPageUrls(report = {}, host = "") {
 }
 
 export async function submitFixedPagesToBing(env, job, report) {
-  const ownerEmail = String(job?.owner_email || "");
-  if (!bingConfigured(env) || !ownerEmail) return { submitted: 0 };
   let host;
   try {
-    host = new URL(String(job.target_url)).hostname;
+    host = new URL(String(job?.target_url)).hostname;
   } catch {
     return { submitted: 0 };
   }
-  const urlList = fixedPageUrls(report, host);
-  if (!urlList.length) return { submitted: 0 };
+  return submitUrlsToBing(env, String(job?.owner_email || ""), job?.access_mode, host, fixedPageUrls(report, host));
+}
+
+export async function submitUrlsToBing(env, ownerEmail, accessMode, host, urlList) {
+  if (!bingConfigured(env) || !ownerEmail || !host || !urlList?.length) return { submitted: 0 };
   const connection = await loadBingConnection(env, ownerEmail);
-  if (!connection || connection.status !== "active") return { submitted: 0 };
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return { submitted: 0 };
+  if (!connection || connection.status !== "active") return { submitted: 0, reason: "not-connected" };
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode }))) return { submitted: 0 };
   const apiKey = await openSecret(env, connection.api_key_enc, bingKeyContext(ownerEmail));
   if (!apiKey) return { submitted: 0 };
   try {
     const siteUrl = pickBingSite(await listBingSites(apiKey), host);
-    if (!siteUrl) return { submitted: 0 };
+    if (!siteUrl) return { submitted: 0, reason: "site-not-verified" };
     const url = new URL(`${BING_API}/SubmitUrlBatch`);
     url.searchParams.set("apikey", apiKey);
     // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: ssl.bing.com

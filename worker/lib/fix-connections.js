@@ -1,6 +1,11 @@
+import { createContentfulAdapter } from "../../shared/fix-apply/contentful.js";
+import { createGhostAdapter } from "../../shared/fix-apply/ghost.js";
+import { createHubSpotAdapter } from "../../shared/fix-apply/hubspot.js";
+import { createSanityAdapter } from "../../shared/fix-apply/sanity.js";
 import { createShopifyAdapter } from "../../shared/fix-apply/shopify.js";
 import { recordWorkspaceEvent } from "./audit-log.js";
 import { createWebflowAdapter } from "../../shared/fix-apply/webflow.js";
+import { createWixAdapter } from "../../shared/fix-apply/wix.js";
 import { createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
@@ -8,23 +13,35 @@ import { parseJson } from "./text.js";
 
 const REQUEST_TIMEOUT_MS = 20_000;
 const SHOPIFY_HOST = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
-const VENDOR_HOSTS = new Set(["api.webflow.com", "webflow.com"]);
+const VENDOR_HOSTS = new Set([
+  "api.webflow.com",
+  "webflow.com",
+  "api.contentful.com",
+  "api.hubapi.com",
+  "www.wixapis.com"
+]);
+const SANITY_HOST = /^[a-z0-9]{6,16}\.api\.sanity\.io$/;
 
 export function providerAvailability(env) {
   const sealed = secretBoxConfigured(env);
   return {
     wordpress: sealed,
     shopify: sealed && Boolean(env.SHOPIFY_API_KEY && env.SHOPIFY_API_SECRET),
-    webflow: sealed && Boolean(env.WEBFLOW_CLIENT_ID && env.WEBFLOW_CLIENT_SECRET)
+    webflow: sealed && Boolean(env.WEBFLOW_CLIENT_ID && env.WEBFLOW_CLIENT_SECRET),
+    ghost: sealed,
+    contentful: sealed,
+    sanity: sealed,
+    hubspot: sealed && Boolean(env.HUBSPOT_CLIENT_ID && env.HUBSPOT_CLIENT_SECRET),
+    wix: sealed && Boolean(env.WIX_APP_ID && env.WIX_APP_SECRET)
   };
 }
 
 export function vendorRequest(url, init = {}) {
   const host = new URL(url).hostname;
-  if (!VENDOR_HOSTS.has(host) && !SHOPIFY_HOST.test(host)) {
+  if (!VENDOR_HOSTS.has(host) && !SHOPIFY_HOST.test(host) && !SANITY_HOST.test(host)) {
     return Promise.reject(new Error(`Refusing to call ${host}.`));
   }
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only: api.webflow.com, webflow.com and *.myshopify.com, checked above
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Shopify, Contentful, Sanity, HubSpot, Wix), checked above
   return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
@@ -53,6 +70,11 @@ export function adapterFor(provider) {
   if (provider === "wordpress") return createWordPressAdapter({ request: customerSiteRequest });
   if (provider === "shopify") return createShopifyAdapter({ request: vendorRequest });
   if (provider === "webflow") return createWebflowAdapter({ request: vendorRequest });
+  if (provider === "ghost") return createGhostAdapter({ request: customerSiteRequest });
+  if (provider === "contentful") return createContentfulAdapter({ request: vendorRequest });
+  if (provider === "sanity") return createSanityAdapter({ request: vendorRequest });
+  if (provider === "hubspot") return createHubSpotAdapter({ request: vendorRequest });
+  if (provider === "wix") return createWixAdapter({ request: vendorRequest });
   return null;
 }
 
@@ -153,7 +175,60 @@ async function freshShopifyCredentials(env, row, credentials, now = Date.now()) 
       refresh_token: credentials.refreshToken
     });
   } else return credentials;
-  const next = shopifyTokenCredentials(token, now);
+  return storeCredentials(env, row, shopifyTokenCredentials(token, now), now);
+}
+
+export const OAUTH_TOKEN_URLS = {
+  hubspot: "https://api.hubapi.com/oauth/v1/token",
+  wix: "https://www.wixapis.com/oauth/access"
+};
+
+export function oauthTokenCredentials(token, now = Date.now()) {
+  return {
+    accessToken: String(token.access_token || ""),
+    refreshToken: String(token.refresh_token || ""),
+    expiresAt: now + Number(token.expires_in || 300) * 1000
+  };
+}
+
+export async function oauthTokenRequest(env, provider, fields) {
+  const clientId = provider === "hubspot" ? env.HUBSPOT_CLIENT_ID : env.WIX_APP_ID;
+  const clientSecret = provider === "hubspot" ? env.HUBSPOT_CLIENT_SECRET : env.WIX_APP_SECRET;
+  const response = await vendorRequest(OAUTH_TOKEN_URLS[provider], {
+    method: "POST",
+    headers:
+      provider === "hubspot"
+        ? { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }
+        : { "content-type": "application/json", accept: "application/json" },
+    body:
+      provider === "hubspot"
+        ? new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...fields }).toString()
+        : JSON.stringify({ client_id: clientId, client_secret: clientSecret, ...fields })
+  });
+  const token = await response.json().catch(() => null);
+  if (!response.ok || !token?.access_token) {
+    throw new Error(
+      `${provider === "hubspot" ? "HubSpot" : "Wix"} could not renew access (HTTP ${response.status}). Connect again.`
+    );
+  }
+  return token;
+}
+
+async function freshOAuthCredentials(env, row, credentials, now = Date.now()) {
+  if (!credentials.refreshToken || Number(credentials.expiresAt || 0) - now > 60_000) return credentials;
+  const token = await oauthTokenRequest(env, row.provider, {
+    grant_type: "refresh_token",
+    refresh_token: credentials.refreshToken
+  });
+  return storeCredentials(
+    env,
+    row,
+    { ...oauthTokenCredentials(token, now), refreshToken: token.refresh_token || credentials.refreshToken },
+    now
+  );
+}
+
+async function storeCredentials(env, row, next, now) {
   const sealed = await sealJson(env, next, aad(row));
   const swapped = await env.WAITLIST_DB.prepare(
     `UPDATE fix_connections SET credentials_sealed = ?, updated_at = ? WHERE id = ? AND credentials_sealed = ?`
@@ -173,7 +248,12 @@ export async function loadConnection(env, ownerEmail, connectionId, now = Date.n
     .first();
   if (!row) return null;
   const opened = await openJson(env, row.credentials_sealed, aad(row));
-  const credentials = row.provider === "shopify" ? await freshShopifyCredentials(env, row, opened, now) : opened;
+  const credentials =
+    row.provider === "shopify"
+      ? await freshShopifyCredentials(env, row, opened, now)
+      : OAUTH_TOKEN_URLS[row.provider]
+        ? await freshOAuthCredentials(env, row, opened, now)
+        : opened;
   return {
     id: row.id,
     provider: row.provider,

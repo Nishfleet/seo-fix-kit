@@ -60,6 +60,11 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_looker_audit_rows(self, params=None):
+        """Audit history for Looker Studio. GET /v1/looker/audits"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+
     def list_audits(self):
         """List audits. GET /v1/audits"""
         return self.request("GET", f"/v1/audits", body=None, query=None)
@@ -153,6 +158,31 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/backlink-depth", body=body, query=None)
 
+    def list_post_stacks(self, params=None):
+        """List post stacks. GET /v1/audits/{audit_id}/post-stacks"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks", body=None, query=None)
+
+    def create_post_stack(self, params=None, body=None):
+        """Draft a post stack for a keyword. POST /v1/audits/{audit_id}/post-stacks"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks", body=body, query=None)
+
+    def check_post_stack_links(self, params=None):
+        """Check posted links are live. POST /v1/audits/{audit_id}/post-stacks/check"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks/check", body=None, query=None)
+
+    def record_post(self, params=None, body=None):
+        """Record where a post went live. PUT /v1/audits/{audit_id}/post-stacks/{stack_id}"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks/{_need(params, 'stack_id')}", body=body, query=None)
+
+    def nudge_post_stack_indexing(self, params=None):
+        """Ask search engines to recrawl the target page. POST /v1/audits/{audit_id}/post-stacks/{stack_id}/index"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks/{_need(params, 'stack_id')}/index", body=None, query=None)
+
     def get_serp_insights(self, params=None):
         """Get Google results insights. GET /v1/audits/{audit_id}/serp-insights"""
         params = params or {}
@@ -167,11 +197,6 @@ class SeoFixKit:
         """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
-
-    def list_looker_audit_rows(self, params=None):
-        """Audit history rows for Looker Studio. GET /v1/looker/audits"""
-        params = params or {}
-        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
 
     def page_check(self, body=None):
         """Check one page. POST /v1/page-check"""
