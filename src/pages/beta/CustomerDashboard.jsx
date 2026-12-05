@@ -31,6 +31,7 @@ const BingWebmasterCard = lazy(() =>
 const ClientReportRecipients = lazy(() =>
   import("./ClientReportRecipients.jsx").then((module) => ({ default: module.ClientReportRecipients }))
 );
+const HighLevelCard = lazy(() => import("./HighLevelCard.jsx").then((module) => ({ default: module.HighLevelCard })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
@@ -904,6 +905,9 @@ export function DeveloperApiPanel({
       <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
       <EmailUpdatesCard />
       <AuditWidgetCard />
+      <Suspense fallback={null}>
+        <HighLevelCard />
+      </Suspense>
       <section className="app-card" aria-labelledby="api-keys-title">
         <div className="app-card-head">
           <div>
