@@ -43,6 +43,7 @@ export function parseFeed(xml, baseUrl) {
       url,
       title: tag(block, "title")
         .replace(/<[^>]*>/g, "")
+        .replace(/[<>]/g, "")
         .slice(0, 200),
       date: day(tag(block, "pubDate") || tag(block, "published") || tag(block, "updated") || tag(block, "dc:date"))
     });
