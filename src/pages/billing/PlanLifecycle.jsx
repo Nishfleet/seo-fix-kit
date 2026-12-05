@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
-import { formatDate } from "../../lib/format.js";
 import "./plan-lifecycle.css";
+
+const formatDate = (value) =>
+  value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value)) : "";
 
 const LIFECYCLE_KEY = ["billing-lifecycle"];
 

@@ -1,8 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiErrorMessage, apiRequest } from "../api.js";
 import { Link } from "../lib/router.jsx";
-import { formatDate } from "../lib/format.js";
 import "./billing-notice.css";
+
+const formatDate = (value) =>
+  value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value)) : "";
 
 async function fetchNotice() {
   const { response, payload } = await apiRequest("/api/billing/lifecycle", { credentials: "include" });
