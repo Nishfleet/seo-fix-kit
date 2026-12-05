@@ -26,7 +26,7 @@ test("tracker settings are checked before anything is stored", () => {
     "acme.atlassian.net"
   );
   assert.match(cleanTrackerConfig("asana", { token: "t", projectGid: "abc" }).error, /project ID/);
-  assert.match(cleanTrackerConfig("trello", {}).error, /Pick/);
+  assert.match(cleanTrackerConfig("bitbucket", {}).error, /Pick/);
 });
 
 test("each tracker gets an issue with the evidence, fix and a link back", () => {
