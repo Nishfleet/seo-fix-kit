@@ -80,6 +80,14 @@ import {
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import {
+  JS_MAP_MAX_PROBES,
+  firstPartyScripts,
+  isSourceMap,
+  jsSecretFindings,
+  scanForSecrets,
+  sourceMapCandidate
+} from "./js-secrets.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -546,6 +554,7 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...jsSecretFindings(siteProbes.publicJs || {}),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -1132,7 +1141,8 @@ export function createAuditEngine({
       appLinkResults,
       localeResult,
       pdfResults,
-      greenResult
+      greenResult,
+      publicJs
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1165,7 +1175,8 @@ export function createAuditEngine({
         ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
             anyType: true
           })
-        : null
+        : null,
+      homeOk ? scanPublicJavaScript(home, origin, conditionalUrl) : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1293,6 +1304,7 @@ export function createAuditEngine({
       clickIdProbes,
       aiReach,
       securityProbes,
+      publicJs,
       emailDns,
       hasFavicon,
       wikidata,
@@ -1301,6 +1313,27 @@ export function createAuditEngine({
       conditionalProbe,
       signalProbes
     };
+  }
+
+  async function scanPublicJavaScript(home, origin, homeUrl) {
+    const scripts = firstPartyScripts(home, origin);
+    const [page, ...bodies] = await Promise.all([
+      fetchText(homeUrl),
+      ...scripts.map((url) => fetchText(url, { anyType: true }))
+    ]);
+    const secrets = [
+      ...scanForSecrets(page?.body, homeUrl),
+      ...bodies.flatMap((result, index) => (result?.ok ? scanForSecrets(result.body, scripts[index]) : []))
+    ];
+    const mapUrls = [
+      ...new Set(
+        bodies
+          .map((result, index) => (result?.ok ? sourceMapCandidate(result.body, scripts[index]) : ""))
+          .filter(Boolean)
+      )
+    ].slice(0, JS_MAP_MAX_PROBES);
+    const maps = await Promise.all(mapUrls.map((url) => fetchText(url, { anyType: true })));
+    return { secrets, sourceMaps: mapUrls.filter((url, index) => isSourceMap(maps[index])) };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -4986,7 +5019,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-05T16:21:58Z",
+  "/pricing": "2026-12-05T21:54:17Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -4995,8 +5028,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
   "/privacy": "2026-12-05T21:02:22Z",
   "/proof": "2026-12-05T16:12:12Z",
-  "/support": "2026-12-05T16:21:58Z",
-  "/terms": "2026-12-05T16:21:58Z",
+  "/support": "2026-12-05T21:54:17Z",
+  "/terms": "2026-12-05T21:54:17Z",
   "/dpa": "2026-12-04T19:47:40Z",
   "/about": "2026-12-04T19:47:40Z",
   "/agencies": "2026-12-05T11:23:17Z",
@@ -5009,7 +5042,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-05T16:36:45Z",
+  "/docs/read-report": "2026-12-05T21:54:17Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
   "/docs/fix-files": "2026-12-05T16:17:01Z",
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
@@ -5036,8 +5069,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:34:47Z",
-  "/issues": "2026-12-05T21:34:47Z",
+  "/checks": "2026-12-05T21:54:17Z",
+  "/issues": "2026-12-05T21:54:17Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
