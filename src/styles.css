@@ -5916,3 +5916,17 @@ a {
 .content-score-actions {
   margin: 0.75rem 0;
 }
+
+.cms-edge {
+  margin-top: 1.25rem;
+}
+
+.cms-edge summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.cms-edge-actions {
+  display: flex;
+  gap: 1rem;
+}
