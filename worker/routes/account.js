@@ -41,12 +41,12 @@ async function getAccountSummary(request, env) {
       .bind(access.ownerEmail, new Date().toISOString())
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT * FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 20`
+      `SELECT * FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 50`
     )
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT * FROM audit_schedules WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 20`
+      `SELECT * FROM audit_schedules WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 50`
     )
       .bind(access.ownerEmail)
       .all(),

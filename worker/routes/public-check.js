@@ -8,7 +8,15 @@ import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestIpHash } from ".
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
-import { SOCIAL_IMAGE_PATH, publicAssetHead, siteFooter, siteHeader, socialImageMeta } from "./pages.js";
+import {
+  SOCIAL_IMAGE_PATH,
+  faqList,
+  publicAssetHead,
+  siteCtaBand,
+  siteFooter,
+  siteHeader,
+  socialImageMeta
+} from "./pages.js";
 
 const PublicCheckBody = body({ url: z.string().nullish() });
 
@@ -256,6 +264,25 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
   }
 }
 
+const CHECK_FAQ = [
+  {
+    q: "What does the one-page check measure?",
+    a: "It opens one public page in a real browser and compares the raw HTML with the rendered page: static vs rendered word count, rendered H1, rendered title, and internal links. It also shows which common warnings the real page rules out, and any real problems it finds, each with a fix. No account, no email, and no stored report."
+  },
+  {
+    q: "Is anything about my check stored?",
+    a: "No report or URL from your check is stored. The only records are short-lived anonymous rate-limit counters: a hash of your network and a hash of the checked site, which expire automatically."
+  },
+  {
+    q: "Is this a full site audit?",
+    a: "No. This is one public page at one moment, not a full multi-page audit. Audits of up to 1,000 pages and saved reports come with a free account."
+  },
+  {
+    q: "Does this check promise rankings or traffic?",
+    a: "No. The one-page check does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility, and it does not replace a private multi-page report."
+  }
+];
+
 export function checkJsonLd(origin) {
   const url = `${origin}/check`;
   const jsonLd = JSON.stringify({
@@ -275,40 +302,11 @@ export function checkJsonLd(origin) {
       {
         "@type": "FAQPage",
         "@id": `${url}#faq`,
-        mainEntity: [
-          {
-            "@type": "Question",
-            name: "What does the one-page check measure?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "It opens one public page in a real browser and compares the raw HTML with the rendered page: static vs rendered word count, rendered H1, rendered title, and internal links. It also shows which common warnings the real page rules out, and any real problems it finds, each with a fix. No account, no email, and no stored report."
-            }
-          },
-          {
-            "@type": "Question",
-            name: "Is anything about my check stored?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "No report or URL from your check is stored. The only records are short-lived anonymous rate-limit counters: a hash of your network and a hash of the checked site, which expire automatically."
-            }
-          },
-          {
-            "@type": "Question",
-            name: "Is this a full site audit?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "No. This is one public page at one moment, not a full multi-page audit. Audits of up to 1,000 pages and saved reports come with a free account."
-            }
-          },
-          {
-            "@type": "Question",
-            name: "Does this check promise rankings or traffic?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "No. The one-page check does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility, and it does not replace a private multi-page report."
-            }
-          }
-        ]
+        mainEntity: CHECK_FAQ.map(({ q, a }) => ({
+          "@type": "Question",
+          name: q,
+          acceptedAnswer: { "@type": "Answer", text: a }
+        }))
       }
     ]
   }).replace(/</g, "\\u003c");
@@ -432,8 +430,6 @@ export function checkHtml(origin) {
       .spinner { animation: check-spin 0.9s linear infinite; border: 2px solid var(--line); border-radius: 50%; border-top-color: var(--accent); flex: none; height: 22px; width: 22px; }
       @keyframes check-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
-      .next-step { background: var(--accent-surface); border: 1px solid var(--line-accent); border-radius: 12px; margin: 40px 0 32px; padding: 20px 22px; }
-      .next-step p:last-child { margin-bottom: 0; }
       .box-min { min-width: 0; }
       .result-head { align-items: center; }
       .result-title { flex: 1; }
@@ -493,20 +489,14 @@ export function checkHtml(origin) {
       </section>
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
-        <h3>What does the one-page check measure?</h3>
-        <p>It opens one public page in a real browser and compares the raw HTML with the rendered page: static vs rendered word count, rendered H1, rendered title, and internal links. It also shows which common warnings the real page rules out, and any real problems it finds, each with a fix. No account, no email, and no stored report.</p>
-        <h3>Is anything about my check stored?</h3>
-        <p>No report or URL from your check is stored. The only records are short-lived anonymous rate-limit counters: a hash of your network and a hash of the checked site, which expire automatically.</p>
-        <h3>Is this a full site audit?</h3>
-        <p>No. This is one public page at one moment, not a full multi-page audit. Audits of up to 1,000 pages and saved reports come with a free account.</p>
-        <h3>Does this check promise rankings or traffic?</h3>
-        <p>No. The one-page check does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility, and it does not replace a private multi-page report.</p>
+        ${faqList(CHECK_FAQ)}
       </section>
-      <section class="band next-step">
-        <h2>After the check</h2>
-        <p>Create a free account to audit up to 1,000 pages and keep every report. After you fix something, rerun the audit to confirm it worked.</p>
-        <p><a class="cta" href="${origin}/beta">Create a free account</a></p>
-      </section>
+      ${siteCtaBand(origin, {
+        title: "After the check",
+        text: "Create a free account to audit up to 1,000 pages and keep every report. After you fix something, rerun the audit to confirm it worked.",
+        primary: { href: "/beta", label: "Create a free account" },
+        secondary: null
+      })}
     </main>
     ${siteFooter(origin)}
     <script type="module" src="${origin}/check.js"></script>
