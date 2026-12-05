@@ -4,6 +4,7 @@ import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportu
 import { localRankGridTeaser } from "./local-rank-grid.js";
 import { cruxHistoryTeaser } from "./crux-history.js";
 import { paidAdsTeaser } from "./paid-ads.js";
+import { localDepthTeaser } from "./local-depth.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 import { clicksAtStake } from "./proof-forecast.js";
@@ -133,7 +134,20 @@ function teaseReport(report = {}, extra = {}) {
             products: report.storeMarkup.products
           }
         : null,
+    verticalAudit:
+      report.verticalAudit?.status === "ready"
+        ? {
+            status: "locked",
+            verticals: (report.verticalAudit.verticals || []).map((item) => ({
+              id: item.id,
+              label: item.label,
+              pages: item.pages,
+              open: item.open
+            }))
+          }
+        : null,
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
+    localDepth: localDepthTeaser(report.localDepth),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"
         ? {

@@ -287,6 +287,23 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
+export const fetchAccountSecurity = async () =>
+  apiFetch("/api/account/security", { fallbackError: "Your sign-in settings didn’t load. Try again." });
+
+export const removePasskey = async (id) =>
+  send("DELETE", `/api/passkeys/${encodeURIComponent(id)}`, undefined, "That passkey wasn’t removed. Try again.");
+
+export const revokeSession = async (id) =>
+  send("POST", "/api/account/sessions/revoke", { id }, "That device wasn’t signed out. Try again.");
+
+export const revokeAllSessions = async (includeThisDevice) =>
+  send(
+    "POST",
+    "/api/account/sessions/revoke-all",
+    { includeThisDevice },
+    "We couldn’t sign out your devices. Try again."
+  );
+
 export const fetchBillingSummary = async () =>
   apiFetch("/api/billing/summary", { fallbackError: "Billing details didn’t load. Try again." });
 
@@ -508,6 +525,17 @@ export const writeAdCopy = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/ad-copy`, {}, "The ads weren’t written. Try again.");
 export const fetchLinkOpportunities = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
+export const fetchReviews = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
+export const draftReviewReplies = async (reportId, reviews) =>
+  send("POST", `/api/reports/${enc(reportId)}/review-drafts`, { reviews }, "The replies weren’t drafted. Try again.");
+export const postReviewReply = async (reportId, reviewId, comment) =>
+  send(
+    "PUT",
+    `/api/reports/${enc(reportId)}/reviews/${enc(reviewId)}/reply`,
+    { comment },
+    "Google didn’t take that reply. Try again."
+  );
 export const saveOutreach = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
 export const fetchSerpInsights = async (reportId) =>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { Metric } from "../../components/Metric.jsx";
+import { BotPurposeFunnel, SilentCrawlers } from "./BotPurposeFunnel.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
@@ -124,6 +125,7 @@ export default function AiCrawlerPanel({ reportId }) {
       </div>
       {hits.data?.connected && summary?.status === "ready" && (
         <div aria-live="polite">
+          <SilentCrawlers silent={summary.silent} />
           <div className="performance-grid">
             <Metric label={`AI crawler visits, ${summary.windowDays} days`} value={formatCount(summary.totals.ai)} />
             <Metric label="Search crawler visits" value={formatCount(summary.totals.search)} />
@@ -158,6 +160,7 @@ export default function AiCrawlerPanel({ reportId }) {
               </tbody>
             </table>
           </div>
+          <BotPurposeFunnel purposes={summary.purposes} />
           {summary.aiErrors.length > 0 && (
             <details open>
               <summary>AI crawlers got errors on these pages</summary>

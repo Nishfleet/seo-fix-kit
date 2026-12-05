@@ -92,3 +92,27 @@ test("tools read without JavaScript", async ({ browser }) => {
   await expect(page.locator(".serp-title").first()).toContainText("Trail Running Shoes");
   await context.close();
 });
+
+test("a live URL check sends the address, then shows the redirect hops", async ({ page }) => {
+  let sent = null;
+  await page.route("**/api/tools/live", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        url: "http://shop.example/old",
+        finalUrl: "https://shop.example/shoes",
+        status: 200,
+        chain: [{ status: 302, from: "http://shop.example/old", to: "https://shop.example/shoes" }],
+        headers: {}
+      }
+    });
+  });
+  await page.goto("/tools/redirect-checker");
+  const output = page.locator("[data-tool-output]");
+  await expect(output.getByText(/press Check/)).toBeVisible();
+  await page.getByLabel("Page URL").fill("http://shop.example/old");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(output.getByText("1 redirect, then 200")).toBeVisible();
+  await expect(output.getByText(/temporary 302 redirect/)).toBeVisible();
+  expect(sent).toEqual({ url: "http://shop.example/old", tool: "redirect-checker" });
+});

@@ -50,6 +50,7 @@ const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
+const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
@@ -58,11 +59,13 @@ const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
+const LocalDepthPanel = lazy(() => import("./LocalDepthPanel.jsx"));
 const CruxHistoryPanel = lazy(() => import("./CruxHistoryPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
 const QualityAuditPanel = lazy(() => import("./QualityAuditPanel.jsx"));
+const SegmentsPanel = lazy(() => import("./SegmentsPanel.jsx"));
 const ContentPolicyPanel = lazy(() => import("./ContentPolicyPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -153,10 +156,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const cruxHistory = report.cruxHistory || report.crux_history || null;
   const paidAds = report.paidAds || report.paid_ads || null;
   const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
+  const localDepth = report.localDepth || report.local_depth || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const storeMarkup = report.storeMarkup || report.store_markup || null;
+  const verticalAudit = report.verticalAudit || report.vertical_audit || null;
   const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness || null;
   const growthOpportunities = report.growthOpportunities || report.growth_opportunities || null;
   const geoReadiness = report.geoReadiness || report.geo_readiness || null;
@@ -265,6 +270,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LocalSeoPackPanel pack={localSeoPack} />
       </Suspense>
     ),
+    (localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready")) && (
+      <Suspense key="local-depth" fallback={null}>
+        <LocalDepthPanel depth={localDepth} reportId={report.teaser ? "" : report.id} />
+      </Suspense>
+    ),
     keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>
@@ -290,6 +300,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     storeMarkup?.status === "ready" && (
       <Suspense key="store" fallback={null}>
         <StoreMarkupPanel audit={storeMarkup} />
+      </Suspense>
+    ),
+    verticalAudit?.status === "ready" && (
+      <Suspense key="verticals" fallback={null}>
+        <VerticalPanel audit={verticalAudit} reportId={report.id} />
       </Suspense>
     )
   ].filter(Boolean);
@@ -628,6 +643,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               )}
               {renderedCrawlScale?.status === "ready" && <RenderedCrawlScalePanel plan={renderedCrawlScale} />}
               {crawlIntelligence?.status === "ready" && <CrawlIntelligencePanel audit={crawlIntelligence} />}
+              {report.url && pageSummaries.length > 1 && (
+                <Suspense fallback={null}>
+                  <SegmentsPanel pages={pageSummaries} report={report} />
+                </Suspense>
+              )}
               {report.performance && <PerformancePanel performance={report.performance} />}
               {["ready", "empty"].includes(resourceWaterfall?.status) && (
                 <ResourceWaterfallPanel waterfall={resourceWaterfall} />

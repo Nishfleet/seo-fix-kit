@@ -1,4 +1,5 @@
 import { findingFixPrompt } from "../../../shared/ai-fix-prompt.js";
+import { issueSlugFor } from "../../../shared/issue-match.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
@@ -38,6 +39,11 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
         </div>
       )}
     </dl>
+    {issueSlugFor(finding.title) && (
+      <a className="source-link" href={`/issues/${issueSlugFor(finding.title)}`} target="_blank" rel="noreferrer">
+        What this means and how to fix it
+      </a>
+    )}
     {finding.source && (
       <a className="source-link" href={finding.source} target="_blank" rel="noreferrer">
         Google’s guidance

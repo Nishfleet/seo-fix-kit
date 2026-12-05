@@ -16,8 +16,21 @@ import {
   wordCount
 } from "./generators.js";
 import { SEO_CHECKLIST } from "./checklist.js";
+import {
+  aiCrawlerCheck,
+  headerCheck,
+  indexabilityCheck,
+  redirectCheck,
+  structuredDataCheck,
+  vitalsCheck
+} from "./live.js";
 
 export const TOOL_CATEGORIES = [
+  {
+    id: "live",
+    title: "Check a live URL",
+    text: "Enter any public address and see what crawlers get back, right now."
+  },
   { id: "generate", title: "Generate code", text: "Copy-ready tags and files, checked as you type." },
   { id: "check", title: "Check and preview", text: "See what Google and crawlers will see before you publish." },
   { id: "content", title: "Content", text: "Measure the words on a page." },
@@ -60,6 +73,151 @@ const opts = (...pairs) => pairs.map(([value, label]) => ({ value, label }));
 const when = (field, ...values) => ({ showWhen: { field, values } });
 
 const schemaShow = (...types) => when("schemaType", ...types);
+
+const liveUrl = (example) => [url("url", "Page URL", example, { wide: true })];
+const LIVE_FAQ = {
+  q: "What happens to the URL I enter?",
+  a: "Our server fetches it once, the way a crawler would, and shows you the result. We keep no copy of the page or the URL, only an anonymous counter that limits how many checks one network can run."
+};
+
+const LIVE_TOOLS = [
+  {
+    slug: "redirect-checker",
+    name: "Redirect checker",
+    short: "Follow every redirect hop from a URL to its final page.",
+    title: "Free redirect checker",
+    description:
+      "Follow a URL's redirects hop by hop: see each status code (301, 302, 307, 308), spot chains, loops and temporary redirects, and get the final URL.",
+    lead: "Enter a URL and see every hop to the final page, with the status code of each. Chains, loops and temporary redirects are flagged.",
+    generate: redirectCheck,
+    example: "http://seofixkit.com/",
+    howTo: [
+      "Enter the old or short URL you want to test.",
+      "Press Check and read each hop.",
+      "Point links and the first redirect straight at the final URL."
+    ],
+    faq: [
+      {
+        q: "301 or 302?",
+        a: "Use 301 or 308 when a page has moved for good, so search engines move their signals to the new URL. Use 302 or 307 only when the move really is temporary."
+      }
+    ],
+    related: ["redirects", "indexability-checker", "http-header-checker"]
+  },
+  {
+    slug: "http-header-checker",
+    name: "HTTP header checker",
+    short: "See a URL's status and response headers, with SEO problems flagged.",
+    title: "Free HTTP header checker",
+    description:
+      "Check a URL's HTTP status and response headers: X-Robots-Tag, Cache-Control, compression, HSTS, Link and more, with SEO and security problems flagged.",
+    lead: "Headers can noindex a page or break caching without anyone seeing it in the page source. Enter a URL to read them.",
+    generate: headerCheck,
+    example: "https://seofixkit.com/",
+    howTo: [
+      "Enter the URL.",
+      "Press Check and read the status and headers.",
+      "Fix anything flagged in your server, CDN or framework settings."
+    ],
+    faq: [
+      {
+        q: "Why does X-Robots-Tag matter?",
+        a: "It works like a robots meta tag but lives in the HTTP response. A stray noindex there drops pages from search, and it never shows in the HTML."
+      }
+    ],
+    related: ["redirect-checker", "indexability-checker", "robots-txt-tester"]
+  },
+  {
+    slug: "indexability-checker",
+    name: "Indexability and canonical checker",
+    short: "Check whether Google can index a page, and what its canonical says.",
+    title: "Free indexability and canonical checker",
+    description:
+      "Check if a page can be indexed: status code, canonical tag, robots meta tag, X-Robots-Tag and robots.txt, all in one place, with the blocker named.",
+    lead: "One bad signal is enough to keep a page out of Google. This checks all of them together and names the one that blocks you.",
+    generate: indexabilityCheck,
+    example: "https://seofixkit.com/pricing",
+    howTo: ["Enter the page URL.", "Press Check.", "Fix any blocker it names, then check again."],
+    faq: [
+      {
+        q: "Does indexable mean it will rank?",
+        a: "No. Indexable means nothing stops Google from adding the page. Whether it ranks depends on the content, links and competition."
+      }
+    ],
+    related: ["http-header-checker", "robots-txt-tester", "ai-crawler-checker"]
+  },
+  {
+    slug: "ai-crawler-checker",
+    name: "AI crawler access checker",
+    short: "See whether ChatGPT, Claude, Perplexity and Gemini crawlers may read a page.",
+    title: "Free AI crawler access checker",
+    description:
+      "Check whether GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended and other AI crawlers may read a page under your robots.txt, and whether its content is in the raw HTML.",
+    lead: "AI answer engines can only cite pages their crawlers may read. This checks your robots.txt for each one and whether the content is there without JavaScript.",
+    generate: aiCrawlerCheck,
+    example: "https://seofixkit.com/",
+    howTo: [
+      "Enter the page URL.",
+      "Press Check and look for blocked search or answer crawlers.",
+      "Allow the ones you want in robots.txt and your CDN's bot settings."
+    ],
+    faq: [
+      {
+        q: "Should I block AI training crawlers?",
+        a: "That is your choice. Blocking training crawlers such as GPTBot or Google-Extended does not stop ChatGPT search, Claude search or Perplexity from finding and citing you."
+      }
+    ],
+    related: ["robots-txt", "robots-txt-tester", "llms-txt"]
+  },
+  {
+    slug: "structured-data-validator",
+    name: "Structured data validator",
+    short: "Find a page's JSON-LD and check it for missing required fields.",
+    title: "Free structured data validator",
+    description:
+      "Validate a page's JSON-LD structured data: see every schema.org type it declares, invalid JSON, and fields Google needs for Product, Article, FAQ, LocalBusiness and other rich results.",
+    lead: "Enter a URL to pull every JSON-LD block from the page, see the types it declares, and find fields rich results need.",
+    generate: structuredDataCheck,
+    example: "https://seofixkit.com/pricing",
+    howTo: ["Enter the page URL.", "Press Check.", "Add the missing fields, or fix invalid JSON, then check again."],
+    faq: [
+      {
+        q: "Is this the same as Google's Rich Results Test?",
+        a: "It checks the raw HTML for the same required fields. Google's test also renders JavaScript and shows the exact rich result. Use both when markup is added by scripts."
+      }
+    ],
+    related: ["schema", "indexability-checker", "open-graph"]
+  },
+  {
+    slug: "core-web-vitals",
+    name: "Core Web Vitals checker",
+    short: "Look up real-user LCP, INP and CLS for any page from Chrome data.",
+    title: "Free Core Web Vitals checker",
+    description:
+      "Look up a page's real-user Core Web Vitals (LCP, INP, CLS) plus FCP and TTFB at the 75th percentile, from the Chrome UX Report, with a pass or fail for each.",
+    lead: "These are the numbers from real Chrome visitors that Google uses, not a lab test. Enter a URL to see them.",
+    generate: vitalsCheck,
+    example: "https://seofixkit.com/",
+    howTo: [
+      "Enter the page URL.",
+      "Press Check. If the page has too few visitors, you see the whole site's numbers.",
+      "Work on any metric that is not good, starting with LCP."
+    ],
+    faq: [
+      {
+        q: "Why is there no data for my page?",
+        a: "Chrome only publishes data for pages and sites with enough visitors. New or small sites often have none yet."
+      }
+    ],
+    related: ["indexability-checker", "http-header-checker", "redirect-checker"]
+  }
+].map(({ example, faq, ...tool }) => ({
+  ...tool,
+  category: "live",
+  live: true,
+  fields: liveUrl(example),
+  faq: [...faq, LIVE_FAQ]
+}));
 
 export const FREE_TOOLS = [
   {
@@ -738,6 +896,8 @@ export const FREE_TOOLS = [
     related: ["robots-txt-tester", "meta-tags", "schema"]
   }
 ];
+
+FREE_TOOLS.push(...LIVE_TOOLS);
 
 export const TOOL_PATHS = ["/tools", ...FREE_TOOLS.map((tool) => `/tools/${tool.slug}`)];
 

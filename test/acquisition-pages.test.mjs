@@ -20,6 +20,46 @@ test("docs, changelog and every comparison page render and are in the sitemap", 
   assert.match(await (await get("/docs")).text(), /id="api"/);
 });
 
+test("every help article renders as HTML and Markdown, is searchable, and is in the sitemap and llms files", async () => {
+  const { HELP_ARTICLES, HELP_CATEGORIES } = await import("../shared/help-articles.js");
+  const { SUPPORT_ANSWERS } = await import("../shared/support-answers.js");
+  const { structuredDataProblems } = await import("../shared/site-audit-rules.js");
+  const { REFERRAL_PERCENT } = await import("../worker/lib/referrals.js");
+  const slugs = new Set(HELP_ARTICLES.map((article) => article.slug));
+  const categories = new Set(HELP_CATEGORIES.map((category) => category.id));
+  const llms = await (await get("/llms.txt")).text();
+  const full = await (await get("/llms-full.txt")).text();
+  for (const article of HELP_ARTICLES) {
+    const path = `/docs/${article.slug}`;
+    assert.ok(categories.has(article.category), path);
+    for (const slug of article.related || []) assert.ok(slugs.has(slug), `${path} relates to ${slug}`);
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("link"), /<\/llms\.txt>.*\.md>; rel="alternate"/);
+    const html = await response.text();
+    for (const [, href] of html.matchAll(/href="https:\/\/seofixkit\.com(\/docs\/[^"#.]+)"/g)) {
+      assert.ok(slugs.has(href.slice(6)), `${path} links to ${href}`);
+    }
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.deepEqual(structuredDataProblems(blocks), [], path);
+    const markdown = await get(`${path}.md`);
+    assert.match(markdown.headers.get("content-type"), /text\/markdown/);
+    assert.ok((await markdown.text()).startsWith(`# ${article.title}\n`), path);
+    assert.ok(ROOT_PUBLIC_PATHS.includes(path), `${path} is in the sitemap`);
+    assert.ok(llms.includes(`/docs/${article.slug}.md`), `${path} is in llms.txt`);
+    assert.ok(full.includes(`# ${article.title}`), `${path} is in llms-full.txt`);
+  }
+  assert.notEqual((await get("/docs/not-a-page")).status, 200);
+  for (const path of ["/docs", "/blog", "/changelog", "/vs/screaming-frog"]) assert.ok(llms.includes(`${path}]`), path);
+  const search = await (await get("/docs?q=webhook%20signature")).text();
+  const cards = [...search.matchAll(/data-help-card[^>]*>\s*<a href="[^"]*\/docs\/([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(cards, ["webhooks"]);
+  const affiliate = SUPPORT_ANSWERS.find((answer) => answer.keywords.includes("affiliate"));
+  assert.ok(slugs.has(affiliate.link.replace("/docs/", "")));
+  assert.match(affiliate.answer, new RegExp(`${REFERRAL_PERCENT}%`));
+  assert.doesNotMatch(affiliate.answer, /30%/);
+});
+
 test("the blog index, every post and the RSS feed render, and posts carry complete article schema", async () => {
   const { BLOG_POSTS } = await import("../shared/blog-posts.js");
   const { structuredDataProblems } = await import("../shared/site-audit-rules.js");
@@ -36,6 +76,58 @@ test("the blog index, every post and the RSS feed render, and posts carry comple
   const feed = await get("/blog/feed.xml");
   assert.match(feed.headers.get("content-type"), /rss/);
   assert.equal(((await feed.text()).match(/<item>/g) || []).length, BLOG_POSTS.length);
+});
+
+test("every limit the help center quotes matches the code that enforces it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { helpArticle } = await import("../shared/help-articles.js");
+  const { PAID_API_CHECK_LIMITS } = await import("../worker/routes/public-check.js");
+  const { GSC_LIMITS } = await import("../worker/routes/search-console-api.js");
+  const { REFERRAL_PERCENT } = await import("../worker/lib/referrals.js");
+  const constant = async (file, name) => {
+    const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+    const match = source.match(new RegExp(`const ${name} = ([^;\\n]+)`));
+    assert.ok(match, `${name} in ${file}`);
+    return match[1];
+  };
+  const number = async (file, name) => Number(await constant(file, name));
+  const text = (slug) => JSON.stringify(helpArticle(slug));
+  const words = ["zero", "once", "two"];
+  const claims = [
+    ["referrals", `${REFERRAL_PERCENT}% off their first Fix Pack`],
+    [
+      "api-keys",
+      `Page checks: ${PAID_API_CHECK_LIMITS.keyHour} an hour and ${PAID_API_CHECK_LIMITS.keyDay} a day per key`
+    ],
+    [
+      "api-keys",
+      `${GSC_LIMITS.queryHour} queries an hour, ${GSC_LIMITS.inspectDay} URL inspections and ${GSC_LIMITS.opportunitiesDay} opportunity reports a day`
+    ],
+    ["add-sites-in-bulk", `Up to ${await number("worker/lib/site-claims.js", "BULK_SITE_MAX_ROWS")} rows per upload`],
+    [
+      "share-report",
+      `a password (${await number("worker/routes/shares.js", "REPORT_SHARE_PASSWORD_MIN_LENGTH")} characters or more)`
+    ],
+    [
+      "monitoring-and-alerts",
+      `After ${words[await number("worker/lib/uptime.js", "FAILS_BEFORE_DOWN")]} failed checks`
+    ],
+    [
+      "webhooks",
+      `within ${(await number("worker/lib/webhooks.js", "WEBHOOK_DELIVERY_TIMEOUT_MS")) / 1000} seconds. A timeout, 408, 429 or 5xx is retried ${words[(await number("worker/lib/webhooks.js", "WEBHOOK_DELIVERY_MAX_ATTEMPTS")) - 1]}`
+    ],
+    [
+      "repair-queue",
+      `${await number("worker/lib/fix-pack-delivery.js", "RERUN_AFTER_DAYS")} or more days after payment (within ${await number("worker/lib/fix-pack-delivery.js", "RERUN_FOR_DAYS")} days)`
+    ],
+    [
+      "plans",
+      `AI visibility on ${JSON.parse((await constant("worker/lib/ai-visibility.js", "AI_VISIBILITY_OFFERS")).replace(/^Object\.freeze\(|\)$/g, "").replace(/(\w+):/g, '"$1":')).proof_monitoring} sites`
+    ]
+  ];
+  for (const [slug, claim] of claims) assert.ok(text(slug).includes(claim), `${slug}: "${claim}"`);
+  assert.ok((await number("worker/lib/uptime.js", "CHECK_EVERY_MINUTES")) <= 15);
+  assert.ok(text("monitoring-and-alerts").includes("about every 15 minutes"));
 });
 
 test("integrations, glossary, templates, comparisons and alternatives render, link up and carry clean schema", async () => {
@@ -83,4 +175,24 @@ test("integrations, glossary, templates, comparisons and alternatives render, li
     );
     assert.equal(response.status, 404, path);
   }
+});
+
+test("pricing and the case study show only quotes the customer allowed and the founder approved", async () => {
+  const db = createTestD1();
+  const insert = `INSERT INTO customer_feedback (token, owner_email, asked_at, answered_at, recommend_score, quote,
+    publish_ok, display_name, approved_at, first_score, latest_score) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  const now = "2026-12-05T10:00:00Z";
+  await db
+    .prepare(insert)
+    .bind("a", "a@x.test", now, now, 10, "Fixed in an afternoon <b>", 1, "Priya, acme.dev", now, 62, 94)
+    .run();
+  await db.prepare(insert).bind("b", "b@x.test", now, now, 9, "Not approved yet", 1, "Sam", null, 50, 90).run();
+  await db.prepare(insert).bind("c", "c@x.test", now, now, 9, "No permission", 0, "Lee", now, 50, 90).run();
+  for (const path of ["/pricing", "/proof"]) {
+    const html = await (await app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: db }, ctx)).text();
+    assert.match(html, /Fixed in an afternoon &lt;b&gt;/, path);
+    assert.match(html, /Score 62 → 94/, path);
+    assert.doesNotMatch(html, /Not approved yet|No permission/, path);
+  }
+  assert.doesNotMatch(await (await get("/pricing")).text(), /What customers say/);
 });

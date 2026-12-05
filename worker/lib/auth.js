@@ -301,6 +301,13 @@ async function logAdminAction(request, env, action, success, actorEmail = "", de
   }
 }
 
+const SIGN_IN_METHODS = new Set(["email-link", "passkey", "invite-code", "founder", "shopify"]);
+
+const requestCountry = (request) => {
+  const country = String(request.cf?.country || request.headers.get("cf-ipcountry") || "").toUpperCase();
+  return /^[A-Z]{2}$/.test(country) && country !== "XX" && country !== "T1" ? country : "";
+};
+
 async function createBetaSession(request, env, access) {
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
@@ -308,7 +315,7 @@ async function createBetaSession(request, env, access) {
   const expiresAt = isoSecondsFromNow(BETA_SESSION_TTL_SECONDS);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO beta_sessions (token_hash, owner_email, created_at, expires_at, last_seen_at, ip_hash, user_agent,
-      invite_id, access_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      invite_id, access_mode, country, sign_in_method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       tokenHash,
@@ -319,7 +326,9 @@ async function createBetaSession(request, env, access) {
       await requestIpHash(request),
       cleanText(request.headers.get("user-agent") || "", 500),
       access.inviteId || null,
-      cleanAccessMode(access.accessMode)
+      cleanAccessMode(access.accessMode),
+      requestCountry(request),
+      SIGN_IN_METHODS.has(access.signInMethod) ? access.signInMethod : "email-link"
     )
     .run();
 

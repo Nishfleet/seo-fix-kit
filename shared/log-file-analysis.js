@@ -7,26 +7,46 @@ const TOP_LIMIT = 20;
 const DAY_MS = 86_400_000;
 
 export const CRAWLERS = [
-  { name: "Googlebot", pattern: /Googlebot(?!-Image|-Video|-News)\//i, ranges: "googlebot", search: true },
-  { name: "Bingbot", pattern: /bingbot\//i, ranges: "bingbot", search: true },
-  { name: "OAI-SearchBot", pattern: /OAI-SearchBot/i, ranges: "oai-searchbot", answers: true, ai: true },
-  { name: "ChatGPT-User", pattern: /ChatGPT-User/i, ranges: "chatgpt-user", answers: true, ai: true },
-  { name: "GPTBot", pattern: /GPTBot/i, ranges: "gptbot", ai: true },
-  { name: "PerplexityBot", pattern: /PerplexityBot/i, ranges: "perplexitybot", answers: true, ai: true },
-  { name: "Perplexity-User", pattern: /Perplexity-User/i, answers: true, ai: true },
-  { name: "Claude-SearchBot", pattern: /Claude-SearchBot/i, answers: true, ai: true },
-  { name: "Claude-User", pattern: /Claude-User/i, answers: true, ai: true },
-  { name: "ClaudeBot", pattern: /ClaudeBot/i, ai: true },
-  { name: "Google-Agent", pattern: /Google-Agent/i, answers: true, ai: true },
-  { name: "MistralAI-User", pattern: /MistralAI-User/i, answers: true, ai: true },
-  { name: "Meta-ExternalAgent", pattern: /meta-externalagent/i, ai: true },
-  { name: "Applebot", pattern: /Applebot\//i },
-  { name: "DuckDuckBot", pattern: /DuckDuckBot/i },
-  { name: "YandexBot", pattern: /YandexBot/i },
-  { name: "Baiduspider", pattern: /Baiduspider/i },
-  { name: "Amazonbot", pattern: /Amazonbot/i },
-  { name: "Bytespider", pattern: /Bytespider/i },
-  { name: "CCBot", pattern: /CCBot/i }
+  {
+    name: "Googlebot",
+    pattern: /Googlebot(?!-Image|-Video|-News)\//i,
+    ranges: "googlebot",
+    search: true,
+    purpose: "search"
+  },
+  { name: "Bingbot", pattern: /bingbot\//i, ranges: "bingbot", search: true, purpose: "search" },
+  {
+    name: "OAI-SearchBot",
+    pattern: /OAI-SearchBot/i,
+    ranges: "oai-searchbot",
+    answers: true,
+    ai: true,
+    purpose: "ai-search"
+  },
+  { name: "ChatGPT-User", pattern: /ChatGPT-User/i, ranges: "chatgpt-user", answers: true, ai: true, purpose: "user" },
+  { name: "GPTBot", pattern: /GPTBot/i, ranges: "gptbot", ai: true, purpose: "training" },
+  {
+    name: "PerplexityBot",
+    pattern: /PerplexityBot/i,
+    ranges: "perplexitybot",
+    answers: true,
+    ai: true,
+    purpose: "ai-search"
+  },
+  { name: "Perplexity-User", pattern: /Perplexity-User/i, answers: true, ai: true, purpose: "user" },
+  { name: "Claude-SearchBot", pattern: /Claude-SearchBot/i, answers: true, ai: true, purpose: "ai-search" },
+  { name: "Claude-User", pattern: /Claude-User/i, answers: true, ai: true, purpose: "user" },
+  { name: "ClaudeBot", pattern: /ClaudeBot/i, ai: true, purpose: "training" },
+  { name: "Google-Agent", pattern: /Google-Agent/i, answers: true, ai: true, purpose: "user" },
+  { name: "MistralAI-User", pattern: /MistralAI-User/i, answers: true, ai: true, purpose: "user" },
+  { name: "Meta-ExternalAgent", pattern: /meta-externalagent/i, ai: true, purpose: "training" },
+  { name: "Applebot", pattern: /Applebot\//i, purpose: "search" },
+  { name: "DuckDuckBot", pattern: /DuckDuckBot/i, purpose: "search" },
+  { name: "YandexBot", pattern: /YandexBot/i, purpose: "search" },
+  { name: "Baiduspider", pattern: /Baiduspider/i, purpose: "search" },
+  { name: "Amazonbot", pattern: /Amazonbot/i, ai: true, purpose: "training" },
+  { name: "Bytespider", pattern: /Bytespider/i, ai: true, purpose: "training" },
+  { name: "CCBot", pattern: /CCBot/i, ai: true, purpose: "training" }
 ];
 
 export const CRAWLER_RANGE_SOURCES = {
@@ -40,6 +60,51 @@ export const CRAWLER_RANGE_SOURCES = {
 
 export function classifyCrawler(userAgent = "") {
   return CRAWLERS.find((crawler) => crawler.pattern.test(userAgent)) || null;
+}
+
+export const BOT_PURPOSES = Object.freeze({
+  search: "Search engines",
+  training: "AI training",
+  "ai-search": "AI search index",
+  user: "Fetched for a person's question"
+});
+
+const PURPOSE_OF = new Map(CRAWLERS.map((crawler) => [crawler.name, crawler.purpose || "search"]));
+
+export const purposeOf = (crawlerName = "") => PURPOSE_OF.get(crawlerName) || "search";
+
+export function purposeFunnel(rows = [], limit = TOP_LIMIT) {
+  const totals = { search: 0, training: 0, "ai-search": 0, user: 0 };
+  const pages = new Map();
+  for (const row of rows) {
+    const hits = Number(row.hits) || 0;
+    if (!hits || !row.path) continue;
+    const purpose = purposeOf(row.crawler);
+    totals[purpose] += hits;
+    if (purpose === "search") continue;
+    const page = pages.get(row.path) || { path: row.path, training: 0, "ai-search": 0, user: 0 };
+    page[purpose] += hits;
+    pages.set(row.path, page);
+  }
+  const list = [...pages.values()];
+  const trainingOnly = list.filter((page) => page.training && !page["ai-search"] && !page.user);
+  return {
+    totals,
+    aiPages: list.length,
+    indexedForAnswers: list.filter((page) => page["ai-search"]).length,
+    fetchedForPeople: list.filter((page) => page.user).length,
+    trainingOnlyCount: trainingOnly.length,
+    trainingOnly: trainingOnly
+      .sort((a, b) => b.training - a.training || (a.path < b.path ? -1 : 1))
+      .slice(0, limit)
+      .map((page) => page.path),
+    pages: list
+      .sort(
+        (a, b) =>
+          b.user - a.user || b["ai-search"] - a["ai-search"] || b.training - a.training || (a.path < b.path ? -1 : 1)
+      )
+      .slice(0, limit)
+  };
 }
 
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
@@ -85,9 +150,50 @@ function pick(object, keys) {
   return undefined;
 }
 
-export function parseLogLine(line = "") {
+const W3C_DECODE = (value = "") => {
+  const text = String(value);
+  if (text === "-") return "";
+  try {
+    return decodeURIComponent(text.replace(/\+/g, " "));
+  } catch {
+    return text;
+  }
+};
+
+export function w3cFields(line = "") {
+  const match = String(line).match(/^#Fields:\s*(.+)$/i);
+  return match ? match[1].trim().split(/\s+/) : null;
+}
+
+function parseW3cLine(text, fields) {
+  const values = text.split(text.includes("\t") ? "\t" : " ");
+  if (values.length < fields.length) return null;
+  const field = (name) => {
+    const index = fields.indexOf(name);
+    return index === -1 ? "" : values[index];
+  };
+  const stem = field("cs-uri-stem");
+  const query = field("cs-uri-query");
+  const path = requestPath(stem ? `${stem}${query && query !== "-" ? `?${query}` : ""}` : "");
+  const status = Number(field("sc-status"));
+  if (!path || !(status >= 100 && status < 600)) return null;
+  const date = field("date");
+  const time = field("time");
+  return {
+    ip: field("c-ip"),
+    time: date && time ? isoTime(`${date}T${time}Z`) : "",
+    method: (field("cs-method") || "GET").toUpperCase(),
+    path,
+    status,
+    userAgent: W3C_DECODE(W3C_DECODE(field("cs(User-Agent)"))),
+    referer: W3C_DECODE(field("cs(Referer)"))
+  };
+}
+
+export function parseLogLine(line = "", { fields = null } = {}) {
   const text = String(line).trim();
-  if (!text) return null;
+  if (!text || text.startsWith("#")) return null;
+  if (fields?.length && !text.startsWith("{")) return parseW3cLine(text, fields);
   if (text.startsWith("{")) {
     let entry;
     try {
@@ -96,10 +202,25 @@ export function parseLogLine(line = "") {
       return null;
     }
     if (!entry || typeof entry !== "object") return null;
+    if (entry.proxy && typeof entry.proxy === "object") {
+      const proxy = entry.proxy;
+      entry = {
+        ...entry,
+        path: proxy.path,
+        status: proxy.statusCode,
+        user_agent: Array.isArray(proxy.userAgent) ? proxy.userAgent[0] : proxy.userAgent,
+        referer: proxy.referer,
+        client_ip: proxy.clientIp,
+        method: proxy.method,
+        timestamp: proxy.timestamp || entry.timestamp
+      };
+    }
     const path = requestPath(
-      pick(entry, ["ClientRequestURI", "ClientRequestPath", "request_uri", "path", "uri", "url"])
+      pick(entry, ["ClientRequestURI", "ClientRequestPath", "request_uri", "path", "uri", "url", "req_url"])
     );
-    const status = Number(pick(entry, ["EdgeResponseStatus", "OriginResponseStatus", "status", "status_code"]));
+    const status = Number(
+      pick(entry, ["EdgeResponseStatus", "OriginResponseStatus", "status", "status_code", "resp_status"])
+    );
     if (!path || !(status >= 100 && status < 600)) return null;
     return {
       ip: String(pick(entry, ["ClientIP", "remote_addr", "client_ip", "ip"]) || ""),
@@ -107,7 +228,10 @@ export function parseLogLine(line = "") {
       method: String(pick(entry, ["ClientRequestMethod", "method", "request_method"]) || "GET").toUpperCase(),
       path,
       status,
-      userAgent: String(pick(entry, ["ClientRequestUserAgent", "user_agent", "http_user_agent", "userAgent"]) || ""),
+      userAgent: String(
+        pick(entry, ["ClientRequestUserAgent", "user_agent", "http_user_agent", "userAgent", "request_user_agent"]) ||
+          ""
+      ),
       referer: String(pick(entry, ["ClientRequestReferer", "referer", "http_referer", "referrer"]) || "")
     };
   }
@@ -233,6 +357,8 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
   let linesRead = 0;
   let linesParsed = 0;
   let truncated = false;
+  let fields = null;
+  const purposeHits = new Map();
   let from = "";
   let to = "";
 
@@ -242,8 +368,13 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
       truncated = true;
       break;
     }
+    const declared = w3cFields(line);
+    if (declared) {
+      fields = declared;
+      continue;
+    }
     linesRead += 1;
-    const entry = parseLogLine(line);
+    const entry = parseLogLine(line, { fields });
     if (!entry) continue;
     linesParsed += 1;
     if (entry.time) {
@@ -276,6 +407,10 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
     bot.hits += 1;
     bot.statuses[`${Math.floor(entry.status / 100)}xx`] += 1;
     bot.paths.add(entry.path);
+    if (entry.status < 400) {
+      const key = `${crawler.name}\n${entry.path}`;
+      purposeHits.set(key, (purposeHits.get(key) || 0) + 1);
+    }
     if (crawler.ai && entry.status < 400) {
       const page = aiPaths.get(entry.path) || { path: entry.path, hits: 0, bots: new Set() };
       page.hits += 1;
@@ -331,6 +466,12 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
         .map(([path, value]) => ({ path, ...value })),
       notCrawled: notCrawled.slice(0, TOP_LIMIT)
     },
+    purposes: purposeFunnel(
+      [...purposeHits.entries()].map(([key, hits]) => {
+        const [crawler, path] = key.split("\n");
+        return { crawler, path, hits };
+      })
+    ),
     findings: logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots }),
     links: {
       referrers: [...referrers.values()]

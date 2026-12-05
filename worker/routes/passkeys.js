@@ -1,0 +1,376 @@
+import { jsonNoStore } from "../lib/http.js";
+import {
+  betaAccessResponse,
+  betaAccessStatus,
+  betaSessionTokenFromRequest,
+  clearSessionCookies,
+  createBetaSession
+} from "../lib/auth.js";
+import { PasskeyError, clientChallenge, newChallenge, verifyAssertion, verifyRegistration } from "../lib/passkeys.js";
+import { checkQuotaSet, sha256Hex } from "../lib/security.js";
+import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
+import { body, parseJsonBody, text, z } from "../lib/validation.js";
+
+const CHALLENGE_TTL_SECONDS = 5 * 60;
+const MAX_PASSKEYS = 10;
+const SESSION_ID_LENGTH = 16;
+
+const field = () => text(16_384);
+const RegisterBody = body({
+  id: field(),
+  rawId: field(),
+  clientDataJSON: field(),
+  authenticatorData: field(),
+  publicKey: field(),
+  publicKeyAlgorithm: z.coerce.number().int(),
+  transports: z.array(z.string().max(20)).max(10).optional(),
+  name: text(60)
+});
+const AssertionBody = body({
+  id: field(),
+  clientDataJSON: field(),
+  authenticatorData: field(),
+  signature: field()
+});
+const RenameBody = body({ name: text(60) });
+const RevokeBody = body({ id: text(SESSION_ID_LENGTH) });
+const RevokeAllBody = body({ includeThisDevice: z.boolean().optional() });
+
+const rpOf = (request) => {
+  const url = new URL(request.url);
+  return { id: url.hostname, origin: url.origin };
+};
+
+const pathId = (request, prefix) => {
+  const id = decodeURIComponent(new URL(request.url).pathname.slice(prefix.length).split("/")[0] || "");
+  return /^[A-Za-z0-9_-]{16,1400}$/.test(id) ? id : "";
+};
+
+async function issueChallenge(env, purpose, ownerEmail = "") {
+  const challenge = newChallenge();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO passkey_challenges (challenge, owner_email, purpose, expires_at) VALUES (?, ?, ?, ?)`
+  )
+    .bind(challenge, ownerEmail, purpose, isoSecondsFromNow(CHALLENGE_TTL_SECONDS))
+    .run();
+  return challenge;
+}
+
+async function consumeChallenge(env, challenge, purpose, ownerEmail = "") {
+  if (!challenge) return false;
+  const now = new Date().toISOString();
+  const update = await env.WAITLIST_DB.prepare(
+    `UPDATE passkey_challenges SET used_at = ? WHERE challenge = ? AND purpose = ? AND owner_email = ? AND used_at IS
+      NULL AND expires_at > ?`
+  )
+    .bind(now, challenge, purpose, ownerEmail, now)
+    .run();
+  return Number(update?.meta?.changes || 0) === 1;
+}
+
+const passkeyError = (error) => {
+  if (error instanceof PasskeyError) return jsonNoStore({ error: error.message }, 400);
+  throw error;
+};
+
+function deviceLabel(userAgent = "") {
+  const ua = String(userAgent);
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : "";
+  const os = /iPhone|iPad/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Mac OS X|Macintosh/.test(ua)
+        ? "macOS"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /CrOS/.test(ua)
+            ? "ChromeOS"
+            : /Linux/.test(ua)
+              ? "Linux"
+              : "";
+  if (browser && os) return `${browser} on ${os}`;
+  return browser || os || "Unknown device";
+}
+
+const passkeyResponse = (row) => ({
+  id: row.credential_id,
+  name: row.name || "Passkey",
+  createdAt: row.created_at,
+  lastUsedAt: row.last_used_at || null
+});
+
+async function getAccountSecurity(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const now = new Date().toISOString();
+  const [passkeys, sessions] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT credential_id, name, created_at, last_used_at FROM passkeys WHERE owner_email = ? ORDER BY created_at`
+    )
+      .bind(access.ownerEmail)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT token_hash, created_at, last_seen_at, user_agent, country, sign_in_method FROM beta_sessions WHERE
+        owner_email = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC LIMIT 50`
+    )
+      .bind(access.ownerEmail, now)
+      .all()
+  ]);
+  return jsonNoStore({
+    ok: true,
+    passkeys: passkeys.results.map(passkeyResponse),
+    sessions: sessions.results.map((row) => ({
+      id: String(row.token_hash).slice(0, SESSION_ID_LENGTH),
+      device: deviceLabel(row.user_agent),
+      country: row.country || "",
+      method: row.sign_in_method || "email-link",
+      createdAt: row.created_at,
+      lastSeenAt: row.last_seen_at,
+      current: row.token_hash === access.sessionHash
+    }))
+  });
+}
+
+async function passkeyRegisterOptions(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const existing = await env.WAITLIST_DB.prepare(`SELECT credential_id FROM passkeys WHERE owner_email = ?`)
+    .bind(access.ownerEmail)
+    .all();
+  if (existing.results.length >= MAX_PASSKEYS) {
+    return jsonNoStore({ error: `You can add up to ${MAX_PASSKEYS} passkeys. Remove one first.` }, 400);
+  }
+  const rp = rpOf(request);
+  const challenge = await issueChallenge(env, "register", access.ownerEmail);
+  return jsonNoStore({
+    ok: true,
+    options: {
+      challenge,
+      rp: { id: rp.id, name: "SEO Fix Kit" },
+      user: {
+        id: (await sha256Hex(`passkey-user:${access.ownerEmail}`)).slice(0, 43),
+        name: access.ownerEmail,
+        displayName: access.ownerEmail
+      },
+      pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: "public-key", alg })),
+      authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "preferred" },
+      excludeCredentials: existing.results.map((row) => ({ type: "public-key", id: row.credential_id })),
+      attestation: "none",
+      timeout: CHALLENGE_TTL_SECONDS * 1000
+    }
+  });
+}
+
+async function registerPasskey(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, RegisterBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const challenge = clientChallenge(parsed.data);
+  if (!(await consumeChallenge(env, challenge, "register", access.ownerEmail))) {
+    return jsonNoStore({ error: "This passkey request expired. Try again." }, 400);
+  }
+  const rp = rpOf(request);
+  let verified;
+  try {
+    verified = await verifyRegistration({ body: parsed.data, challenge, origin: rp.origin, rpId: rp.id });
+  } catch (error) {
+    return passkeyError(error);
+  }
+  const now = new Date().toISOString();
+  const name = cleanText(parsed.data.name, 60) || deviceLabel(request.headers.get("user-agent"));
+  const insert = await env.WAITLIST_DB.prepare(
+    `INSERT INTO passkeys (credential_id, owner_email, public_key, algorithm, sign_count, transports, name, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING`
+  )
+    .bind(
+      verified.credentialId,
+      access.ownerEmail,
+      verified.publicKey,
+      verified.algorithm,
+      verified.signCount,
+      verified.transports.join(","),
+      name,
+      now
+    )
+    .run();
+  if (Number(insert?.meta?.changes || 0) !== 1) {
+    return jsonNoStore({ error: "This passkey is already saved." }, 409);
+  }
+  return jsonNoStore({
+    ok: true,
+    passkey: passkeyResponse({ credential_id: verified.credentialId, name, created_at: now, last_used_at: null })
+  });
+}
+
+async function renamePasskey(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const id = pathId(request, "/api/passkeys/");
+  const parsed = await parseJsonBody(request, RenameBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  if (!parsed.data.name) return jsonNoStore({ error: "Give the passkey a name." }, 400);
+  const update = await env.WAITLIST_DB.prepare(
+    `UPDATE passkeys SET name = ? WHERE credential_id = ? AND owner_email = ?`
+  )
+    .bind(parsed.data.name, id, access.ownerEmail)
+    .run();
+  if (Number(update?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "Passkey not found." }, 404);
+  return jsonNoStore({ ok: true });
+}
+
+async function deletePasskey(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const id = pathId(request, "/api/passkeys/");
+  const removed = await env.WAITLIST_DB.prepare(`DELETE FROM passkeys WHERE credential_id = ? AND owner_email = ?`)
+    .bind(id, access.ownerEmail)
+    .run();
+  if (Number(removed?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "Passkey not found." }, 404);
+  return jsonNoStore({ ok: true });
+}
+
+async function passkeyLoginQuota(request, env) {
+  const hour = hourWindow(new Date());
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  return checkQuotaSet(env, [
+    {
+      bucket: `passkey-login:ip:${hour.key}:${await sha256Hex(ip)}`,
+      limit: 30,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "Too many passkey sign-in attempts from this network. Use an email link, or try again in an hour."
+    }
+  ]);
+}
+
+async function passkeyLoginOptions(request, env) {
+  const quota = await passkeyLoginQuota(request, env);
+  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+  const challenge = await issueChallenge(env, "login");
+  return jsonNoStore({
+    ok: true,
+    options: {
+      challenge,
+      rpId: rpOf(request).id,
+      userVerification: "preferred",
+      allowCredentials: [],
+      timeout: CHALLENGE_TTL_SECONDS * 1000
+    }
+  });
+}
+
+async function passkeyLogin(request, env) {
+  const parsed = await parseJsonBody(request, AssertionBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const challenge = clientChallenge(parsed.data);
+  if (!(await consumeChallenge(env, challenge, "login"))) {
+    return jsonNoStore({ error: "This passkey request expired. Try again." }, 400);
+  }
+  const credential = await env.WAITLIST_DB.prepare(
+    `SELECT credential_id, owner_email, public_key, algorithm, sign_count FROM passkeys WHERE credential_id = ? LIMIT 1`
+  )
+    .bind(parsed.data.id)
+    .first();
+  if (!credential?.credential_id) {
+    return jsonNoStore(
+      { error: "This passkey isn't linked to an account. Sign in with an email link, then add it under Billing." },
+      401
+    );
+  }
+  const rp = rpOf(request);
+  let verified;
+  try {
+    verified = await verifyAssertion({ body: parsed.data, credential, challenge, origin: rp.origin, rpId: rp.id });
+  } catch (error) {
+    if (error instanceof PasskeyError) return jsonNoStore({ error: error.message }, 401);
+    throw error;
+  }
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(`UPDATE passkeys SET sign_count = ?, last_used_at = ? WHERE credential_id = ?`)
+    .bind(verified.signCount, now, credential.credential_id)
+    .run();
+  const session = await createBetaSession(request, env, {
+    ownerEmail: credential.owner_email,
+    inviteId: null,
+    accessMode: "self-serve",
+    signInMethod: "passkey"
+  });
+  const response = jsonNoStore({
+    ok: true,
+    status: "unlocked",
+    ownerEmail: credential.owner_email,
+    accessMode: "self-serve",
+    expiresAt: session.expiresAt
+  });
+  response.headers.append("set-cookie", session.cookie);
+  return response;
+}
+
+async function revokeSession(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, RevokeBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const id = parsed.data.id;
+  if (!/^[a-f0-9]{16}$/.test(id)) return jsonNoStore({ error: "Session not found." }, 404);
+  const now = new Date().toISOString();
+  const update = await env.WAITLIST_DB.prepare(
+    `UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND substr(token_hash, 1, 16) = ? AND revoked_at IS
+      NULL`
+  )
+    .bind(now, access.ownerEmail, id)
+    .run();
+  if (Number(update?.meta?.changes || 0) < 1) return jsonNoStore({ error: "Session not found." }, 404);
+  const signedOut = access.sessionHash.startsWith(id);
+  const response = jsonNoStore({ ok: true, signedOut });
+  if (signedOut) for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
+  return response;
+}
+
+async function revokeAllSessions(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, RevokeAllBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const includeThisDevice = parsed.data.includeThisDevice !== false;
+  const token = betaSessionTokenFromRequest(request);
+  const keep = includeThisDevice || !token ? "" : await sha256Hex(token);
+  const now = new Date().toISOString();
+  const update = await env.WAITLIST_DB.prepare(
+    `UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL AND token_hash != ?`
+  )
+    .bind(now, access.ownerEmail, keep)
+    .run();
+  const response = jsonNoStore({
+    ok: true,
+    revoked: Number(update?.meta?.changes || 0),
+    signedOut: includeThisDevice
+  });
+  if (includeThisDevice) for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
+  return response;
+}
+
+export {
+  deletePasskey,
+  deviceLabel,
+  getAccountSecurity,
+  passkeyLogin,
+  passkeyLoginOptions,
+  passkeyRegisterOptions,
+  registerPasskey,
+  renamePasskey,
+  revokeAllSessions,
+  revokeSession
+};

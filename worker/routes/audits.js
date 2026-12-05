@@ -28,6 +28,7 @@ import { runD1BatchChunks } from "../lib/db.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
+import { previousVerticalPagesForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
@@ -61,6 +62,7 @@ import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { localCitationsForAudit } from "../lib/local-citations.js";
 import { cruxHistoryForAudit } from "../lib/crux-history.js";
+import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
@@ -891,6 +893,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     webRiskForAudit(env, row),
     googleListingsForAudit(env, row).catch(() => null)
   ]);
+  const previousVerticalPages = await previousVerticalPagesForAudit(env, row).catch(() => []);
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
@@ -914,10 +917,12 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
     cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null)
   ]);
+  const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);
   return {
     searchData,
     bingBacklinks,
     links,
+    localDepth,
     keywordVolumes,
     keywordIdeas,
     rankTracking,
@@ -927,7 +932,8 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     microsoftAdsAccount,
     cruxHistory,
     webRisk,
-    googleListings
+    googleListings,
+    previousVerticalPages
   };
 }
 function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows }) {
@@ -942,6 +948,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     backlinkSource: importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
     localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
     googleListings: inputs.googleListings,
+    localDepth: inputs.localDepth || null,
     keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
     searchPerformance: searchData.searchPerformance,
     searchOpportunities: searchData.searchOpportunities,
@@ -951,7 +958,9 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     keywordIdeas,
     adsAccount: inputs.adsAccount || null,
     microsoftAdsAccount: inputs.microsoftAdsAccount || null,
-    cruxHistory: inputs.cruxHistory || null
+    cruxHistory: inputs.cruxHistory || null,
+    discoverNews: searchData.discoverNews || null,
+    previousVerticalPages: inputs.previousVerticalPages || []
   };
 }
 
