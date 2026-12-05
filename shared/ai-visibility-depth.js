@@ -374,13 +374,41 @@ export function listPageCandidates(samples, hostOf, { ownHost, competitorHosts =
     .map((entry) => ({ ...entry, prompts: [...entry.prompts].slice(0, 3), engines: [...entry.engines].sort() }));
 }
 
-export function listPageMentions(html, brandNames, competitors = []) {
-  const text = String(html || "")
-    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
+function dropBlocks(html, tag) {
+  const lower = html.toLowerCase();
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const open = lower.indexOf(`<${tag}`, at);
+    if (open < 0) return out + html.slice(at);
+    out += `${html.slice(at, open)} `;
+    const close = lower.indexOf(`</${tag}`, open);
+    if (close < 0) return out;
+    const end = lower.indexOf(">", close);
+    if (end < 0) return out;
+    at = end + 1;
+  }
+}
+
+export function pageText(html) {
+  const source = dropBlocks(dropBlocks(String(html || ""), "script"), "style");
+  let text = "";
+  let inTag = false;
+  for (const char of source) {
+    if (char === "<") inTag = true;
+    else if (char === ">" && inTag) {
+      inTag = false;
+      text += " ";
+    } else if (!inTag) text += char;
+  }
+  return text
     .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ");
+}
+
+export function listPageMentions(html, brandNames, competitors = []) {
+  const text = pageText(html);
   const brand = namePattern(brandNames);
   return {
     includesYou: Boolean(brand && brand.test(text)),

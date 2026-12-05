@@ -108,7 +108,10 @@ function parseGemini(payload) {
 
 export function parseBrave(payload) {
   const results = (Array.isArray(payload?.web?.results) ? payload.web.results : []).slice(0, 10);
-  const strip = (value) => String(value || "").replace(/<[^>]+>/g, "");
+  const strip = (value) =>
+    String(value || "")
+      .replace(/<\/?strong>/g, "")
+      .replace(/[<>]/g, "");
   return {
     text: results.map((row, index) => `${index + 1}. ${strip(row?.title)}: ${strip(row?.description)}`).join("\n"),
     citations: uniqueCitations(results.map((row) => citation(row?.url, strip(row?.title)))),

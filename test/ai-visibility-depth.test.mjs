@@ -337,7 +337,7 @@ test("a scheduled run asks as personas, repeats within the Pro cap, judges named
   const asked = [];
   const hooks = [];
   const fetcher = async (url, init) => {
-    if (String(url).startsWith("https://hooks.example")) {
+    if (new URL(url).hostname === "hooks.example") {
       hooks.push(JSON.parse(init.body));
       return new Response("ok");
     }
