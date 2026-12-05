@@ -16,6 +16,7 @@ import {
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
+import { searchQualityPages } from "../../shared/quality-audit.js";
 import {
   buildSearchPulse,
   buildSearchRanges,
@@ -722,6 +723,13 @@ export function brandSplitFromQueries(current, previous, host) {
   };
 }
 
+const YEAR_MS = 364 * 24 * 60 * 60 * 1000;
+const shiftDay = (day) => new Date(Date.parse(`${day}T00:00:00Z`) - YEAR_MS).toISOString().slice(0, 10);
+
+export function yearAgoRange(range) {
+  return { startDate: shiftDay(range.startDate), endDate: shiftDay(range.endDate) };
+}
+
 export async function searchDataForAudit(env, job) {
   const now = Date.now();
   const none = {
@@ -729,6 +737,7 @@ export async function searchDataForAudit(env, job) {
     searchPerformance: null,
     searchOpportunities: null,
     searchConsolePageKeys: null,
+    searchQualityPages: null,
     warnings: []
   };
   const ownerEmail = String(job.owner_email || "");
@@ -791,7 +800,9 @@ export async function searchDataForAudit(env, job) {
       weekPages,
       weekPagesBefore,
       monthPages,
-      monthPagesBefore
+      monthPagesBefore,
+      longPages,
+      yearAgoPages
     ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
@@ -818,7 +829,11 @@ export async function searchDataForAudit(env, job) {
       pageRange(historyRanges.week.current),
       pageRange(historyRanges.week.previous),
       pageRange(historyRanges.month.current),
-      pageRange(historyRanges.month.previous)
+      pageRange(historyRanges.month.previous),
+      gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["page"]).catch(() => null) : null,
+      gsc
+        ? searchAnalytics(accessToken, link.gscSiteUrl, yearAgoRange(ranges.current), ["page"]).catch(() => null)
+        : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -883,8 +898,19 @@ export async function searchDataForAudit(env, job) {
         now
       });
     }
+    const searchQuality = gscPages
+      ? searchQualityPages({
+          current: gscPages,
+          previous: gscPagesPrevious || [],
+          long: longPages || [],
+          yearAgo: yearAgoPages || [],
+          host,
+          rowLimit: SEARCH_CONSOLE_ROW_LIMIT
+        })
+      : null;
     return {
       discoverNews: await discoverNewsPending,
+      searchQualityPages: longPages ? searchQuality : null,
       keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
       searchOpportunities: searchOpportunities?.status === "ready" ? searchOpportunities : null,

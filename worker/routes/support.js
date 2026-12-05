@@ -1,12 +1,16 @@
 import { SUPPORT_ANSWERS } from "../../shared/support-answers.js";
+import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
+import { median, percent } from "../../shared/support-metrics.js";
 import { emailDetails, emailEyebrow, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
-import { betaAccessStatus } from "../lib/auth.js";
+import { adminAccessStatus, adminDeniedJson, betaAccessStatus, logAdminAction } from "../lib/auth.js";
+import { countRows } from "../lib/db.js";
 import { SUPPORT_EMAIL, sendWorkerEmail } from "../lib/email.js";
-import { json, jsonNoStore } from "../lib/http.js";
+import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, randomToken, requestIpHash } from "../lib/security.js";
-import { cleanText, hourWindow, normalizeEmail } from "../lib/text.js";
-import { body, email, number, parseJsonBody, text } from "../lib/validation.js";
+import { cleanText, hourWindow, normalizeEmail, randomHex } from "../lib/text.js";
+import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
+import { publicProductPageHtml } from "./pages.js";
 
 const MESSAGES_PER_HOUR = 5;
 const MIN_SUBMIT_MS = 1500;
@@ -16,11 +20,20 @@ const SupportMessageBody = body({
   message: text(4000),
   pagePath: text(300),
   company: text(200),
-  timeToSubmitMs: number()
+  timeToSubmitMs: number(),
+  chatSession: text(64)
 });
 
+const SESSION_PATTERN = /^[a-f0-9-]{36}$/;
+const ANSWER_IDS = new Set(SUPPORT_ANSWERS.map((entry) => entry.id));
+const AnswersShownBody = body({ session: text(64), ids: z.array(z.string().max(40)).max(10).default([]) });
+const TicketUpdateBody = body({
+  action: z.enum(["replied", "close", "reopen"], { error: "Choose replied, close or reopen." })
+});
+const DAY_MS = 86_400_000;
+
 export function getSupportAnswers() {
-  const response = json({ ok: true, answers: SUPPORT_ANSWERS });
+  const response = json({ ok: true, answers: SUPPORT_ANSWERS, replyPromise: SUPPORT_REPLY_PROMISE.general });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;
 }
@@ -69,9 +82,18 @@ export async function postSupportMessage(request, env) {
   const pagePath = cleanText(input.pagePath || "", 300);
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO support_messages (id, email, message, page_path, owner_email, created_at) VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO support_messages (id, email, message, page_path, owner_email, created_at, chat_session)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(randomToken(), from, message, pagePath, ownerEmail, now)
+    .bind(
+      randomToken(),
+      from,
+      message,
+      pagePath,
+      ownerEmail,
+      now,
+      SESSION_PATTERN.test(input.chatSession) ? input.chatSession : null
+    )
     .run();
   if (env.EMAIL) {
     const context = [
@@ -88,4 +110,225 @@ export async function postSupportMessage(request, env) {
     }).catch((error) => console.error("Support chat email failed", error?.message || "unknown"));
   }
   return jsonNoStore({ ok: true });
+}
+
+export async function postAnswersShown(request, env) {
+  const parsed = await parseJsonBody(request, AnswersShownBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const { session, ids } = parsed.data;
+  const known = [...new Set(ids)].filter((id) => ANSWER_IDS.has(id));
+  if (!SESSION_PATTERN.test(session) || !known.length) return jsonNoStore({ ok: true });
+  const hour = hourWindow(new Date());
+  const quota = await checkQuotaSet(env, [
+    {
+      bucket: `support-answers:ip:${hour.key}:${await requestIpHash(request)}`,
+      limit: 60,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "Too many requests."
+    }
+  ]);
+  if (!quota.ok) return jsonNoStore({ ok: true });
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.batch(
+    known.map((id) =>
+      env.WAITLIST_DB.prepare(
+        `INSERT OR IGNORE INTO support_answer_views (session_id, answer_id, created_at) VALUES (?, ?, ?)`
+      ).bind(session, id, now)
+    )
+  );
+  return jsonNoStore({ ok: true });
+}
+
+export async function supportStats(env, now = new Date()) {
+  const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
+  const [waitingOverDay, replies, csat, deflection] = await Promise.all([
+    countRows(env, "support_messages", "status = 'open' AND replied_at IS NULL AND created_at < ?", [
+      new Date(now.getTime() - SUPPORT_REPLY_PROMISE.firstReplyHours * 3_600_000).toISOString()
+    ]),
+    env.WAITLIST_DB.prepare(
+      `SELECT created_at, replied_at FROM support_messages WHERE replied_at IS NOT NULL AND created_at >= ? LIMIT 1000`
+    )
+      .bind(since)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT SUM(csat_answer = 'yes') AS yes, COUNT(*) AS answered FROM support_messages
+        WHERE csat_answer IS NOT NULL AND csat_answered_at >= ?`
+    )
+      .bind(since)
+      .first(),
+    env.WAITLIST_DB.prepare(
+      `SELECT COUNT(DISTINCT v.session_id) AS sessions,
+         COUNT(DISTINCT CASE WHEN m.id IS NOT NULL THEN v.session_id END) AS messaged
+        FROM support_answer_views v LEFT JOIN support_messages m ON m.chat_session = v.session_id
+        WHERE v.created_at >= ?`
+    )
+      .bind(since)
+      .first()
+  ]);
+  const hours = (replies.results || [])
+    .map((row) => (Date.parse(row.replied_at) - Date.parse(row.created_at)) / 3_600_000)
+    .filter((value) => value >= 0);
+  const firstReply = median(hours);
+  const sessions = Number(deflection?.sessions || 0);
+  const deflected = sessions - Number(deflection?.messaged || 0);
+  const answered = Number(csat?.answered || 0);
+  const yes = Number(csat?.yes || 0);
+  return {
+    waitingOverDay,
+    medianFirstReplyHours: firstReply === null ? null : Math.round(firstReply * 10) / 10,
+    replied: hours.length,
+    csat: { yes, answered, pct: percent(yes, answered) },
+    deflection: { sessions, deflected, pct: percent(deflected, sessions) }
+  };
+}
+
+const ticketResponse = (row, now) => ({
+  id: row.id,
+  email: row.email,
+  ownerEmail: row.owner_email || "",
+  message: row.message,
+  pagePath: row.page_path,
+  status: row.status,
+  createdAt: row.created_at,
+  repliedAt: row.replied_at || "",
+  closedAt: row.closed_at || "",
+  ageHours: Math.max(0, Math.round((now - Date.parse(row.created_at)) / 3_600_000)),
+  csatAnswer: row.csat_answer || ""
+});
+
+export async function listSupportTickets(request, env) {
+  const admin = await adminAccessStatus(request, env, "view-support");
+  if (!admin.ok) return adminDeniedJson(admin);
+  await logAdminAction(request, env, "view-support", true, admin.actorEmail);
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, email, owner_email, message, page_path, status, created_at, replied_at, closed_at, csat_answer
+      FROM support_messages
+      ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, created_at ASC LIMIT 200`
+  ).all();
+  const now = Date.now();
+  return jsonNoStore({
+    ok: true,
+    tickets: results.map((row) => ticketResponse(row, now)),
+    stats: await supportStats(env)
+  });
+}
+
+const TICKET_UPDATES = {
+  replied: `UPDATE support_messages SET status = 'waiting', replied_at = COALESCE(replied_at, ?1) WHERE id = ?2`,
+  close: `UPDATE support_messages SET status = 'closed', closed_at = ?1,
+    csat_token = CASE WHEN replied_at IS NOT NULL THEN COALESCE(csat_token, ?3) ELSE csat_token END WHERE id = ?2`,
+  reopen: `UPDATE support_messages SET status = 'open', closed_at = NULL WHERE id = ?`
+};
+
+export async function updateSupportTicket(request, env, params) {
+  const admin = await adminAccessStatus(request, env, "update-support");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const parsed = await parseJsonBody(request, TicketUpdateBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const id = String(params?.id || "");
+  const { action } = parsed.data;
+  const statement = env.WAITLIST_DB.prepare(TICKET_UPDATES[action]);
+  const now = new Date().toISOString();
+  const result = await (
+    action === "close"
+      ? statement.bind(now, id, randomHex(24))
+      : action === "replied"
+        ? statement.bind(now, id)
+        : statement.bind(id)
+  ).run();
+  await logAdminAction(request, env, `support-${action}`, Boolean(result.meta.changes), admin.actorEmail, id);
+  if (!result.meta.changes) return jsonNoStore({ error: "That message no longer exists." }, 404);
+  return jsonNoStore({ ok: true });
+}
+
+function csatPage(origin, { heading, lead, body = "", status = 200 }) {
+  return new Response(
+    publicProductPageHtml({
+      origin,
+      path: "/support",
+      title: "Support",
+      description: "Tell us whether our reply solved it.",
+      eyebrow: "Support",
+      heading,
+      lead,
+      body,
+      extraStyle: `
+      .csat-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 40px; }`
+    }),
+    {
+      status,
+      headers: secureHeaders({
+        "cache-control": "no-store",
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex, nofollow"
+      })
+    }
+  );
+}
+
+async function csatRow(env, token) {
+  if (!/^[a-f0-9]{48}$/.test(token || "")) return null;
+  return env.WAITLIST_DB.prepare(`SELECT id, csat_answer FROM support_messages WHERE csat_token = ?`)
+    .bind(token)
+    .first();
+}
+
+const csatGone = (origin) =>
+  csatPage(origin, {
+    heading: "This link doesn’t work.",
+    lead: "It may have been copied incompletely. Reply to our email or write to support@seofixkit.com instead.",
+    status: 404
+  });
+
+function csatForm(action, answer) {
+  const button = (value, label) =>
+    `<button class="btn ${value === answer ? "btn-primary" : "btn-secondary"}" type="submit" name="answer" value="${value}">${label}</button>`;
+  return `
+      <form class="csat-actions" id="csat-form" method="post" action="${escapeHtml(action)}">
+        ${button("yes", "Yes, it’s solved")}${button("no", "No, not yet")}
+      </form>`;
+}
+
+export async function showSupportCsat(request, env) {
+  const url = new URL(request.url);
+  const row = await csatRow(env, url.pathname.split("/").pop());
+  if (!row) return csatGone(url.origin);
+  const tapped = url.searchParams.get("answer");
+  const answer = tapped === "yes" || tapped === "no" ? tapped : "";
+  const autoSubmit =
+    answer && !row.csat_answer
+      ? `<script>document.querySelector('#csat-form button[value="${answer}"]').click();</script>`
+      : "";
+  return csatPage(url.origin, {
+    heading: "Did our reply solve it?",
+    lead: "One tap tells us. No sign-in needed.",
+    body: `${csatForm(url.pathname, answer || row.csat_answer || "")}${autoSubmit}`
+  });
+}
+
+export async function saveSupportCsat(request, env) {
+  const url = new URL(request.url);
+  const row = await csatRow(env, url.pathname.split("/").pop());
+  if (!row) return csatGone(url.origin);
+  const form = await request.formData().catch(() => null);
+  const answer = String(form?.get("answer") || "");
+  if (answer !== "yes" && answer !== "no") return showSupportCsat(request, env);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE support_messages SET csat_answer = ?1, csat_answered_at = ?2,
+      status = CASE WHEN ?1 = 'no' THEN 'open' ELSE status END,
+      closed_at = CASE WHEN ?1 = 'no' THEN NULL ELSE closed_at END
+      WHERE id = ?3`
+  )
+    .bind(answer, new Date().toISOString(), row.id)
+    .run();
+  return answer === "yes"
+    ? csatPage(url.origin, {
+        heading: "Glad that’s sorted.",
+        lead: "Thanks for letting us know. If anything else comes up, the chat and support@seofixkit.com are always open."
+      })
+    : csatPage(url.origin, {
+        heading: "Sorry. We’ll pick it back up.",
+        lead: `Your message is open again and a person will follow up by email. ${SUPPORT_REPLY_PROMISE.general} Replying to our email with more detail helps.`
+      });
 }

@@ -7,6 +7,7 @@ import { emailSender, sendWorkerEmail } from "../lib/email.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { cleanText, randomHex } from "../lib/text.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
+import { supportStats } from "./support.js";
 
 const ASK_KIND = "feedback-ask";
 const MIN_GAIN = 5;
@@ -243,6 +244,7 @@ async function listFeedback(request, env) {
     asked: results.length,
     answered: answered.length,
     nps: answered.length ? Math.round(((promoters - detractors) / answered.length) * 100) : null,
+    csat: (await supportStats(env)).csat,
     feedback: results
   });
 }

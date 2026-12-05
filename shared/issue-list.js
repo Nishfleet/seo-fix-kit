@@ -2,6 +2,12 @@ import { issuePatternKey } from "./fix-patterns.js";
 
 const CATEGORY_RULES = [
   {
+    key: "quality",
+    label: "Content quality",
+    pattern:
+      /helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve/i
+  },
+  {
     key: "ai",
     label: "AI search",
     pattern: /\b(llms\.txt|ai (?:crawler|answer|overview|bot)|gptbot|claudebot|perplexity|chatgpt)\b/i
