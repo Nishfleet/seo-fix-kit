@@ -52,6 +52,7 @@ import * as repairAgent from "./routes/repair-agent.js";
 import {
   createAuditSchedule,
   deleteAuditSchedule,
+  updateScheduleClients,
   getAuditJob,
   listAuditSchedules,
   processAuditJob,
@@ -269,6 +270,8 @@ app.get("/api/account/email-preferences", route(emailPreferences.getEmailPrefere
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
+app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));
+app.post("/email/client-unsubscribe/:token", route(emailPreferences.confirmClientUnsubscribe));
 app.get("/feedback/:token", route(feedback.showFeedback));
 app.post("/feedback/:token", route(feedback.saveFeedback));
 app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
@@ -286,6 +289,7 @@ app.get("/api/audit/jobs/:id", route(getAuditJob));
 app.get("/api/audit/schedules", route(listAuditSchedules));
 app.post("/api/audit/schedules", route(createAuditSchedule));
 app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
+app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
 app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
 

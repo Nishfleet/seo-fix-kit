@@ -1,3 +1,6 @@
+import { clientRecipients, mergeRecipients, parseClientEmails, sendClientReports } from "../lib/client-reports.js";
+import { hasAgencyExtras } from "../lib/paid-features.js";
+import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
 import { friendlyCheckError } from "./public-check.js";
 import puppeteer from "@cloudflare/puppeteer";
 import {
@@ -459,6 +462,48 @@ async function deleteAuditSchedule(request, env) {
     return json({ error: "That monitor was not found. Refresh the page to see your current monitors." }, 404);
   }
   return jsonNoStore({ ok: true, status: "paused", id });
+}
+
+const ScheduleClientsBody = body({ clientEmails: z.unknown(), clientName: text(120) });
+
+async function updateScheduleClients(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, ScheduleClientsBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const id = decodeURIComponent(new URL(request.url).pathname.split("/").at(-2) || "");
+  const notFound = () =>
+    json({ error: "That monitor was not found. Refresh the page to see your current monitors." }, 404);
+  if (!isSafeUuid(id)) return notFound();
+  const schedule = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM audit_schedules WHERE id = ? AND owner_email = ? AND status = 'active' LIMIT 1`
+  )
+    .bind(id, access.ownerEmail)
+    .first();
+  if (!schedule) return notFound();
+  const emails = parseClientEmails(parsed.data.clientEmails ?? []);
+  if (!emails.ok) return jsonNoStore({ error: emails.error }, 400);
+  if (emails.emails.length && !(await hasAgencyExtras(env, access.ownerEmail, access))) {
+    return jsonNoStore(
+      { error: "Sending reports to clients comes with Agency Workspace.", code: "AGENCY_REQUIRED" },
+      402
+    );
+  }
+  const recipients = mergeRecipients(clientRecipients(schedule), emails.emails);
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
+  )
+    .bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id)
+    .run();
+  return jsonNoStore({
+    ok: true,
+    schedule: auditScheduleResponse({
+      ...schedule,
+      client_emails_json: JSON.stringify(recipients),
+      client_name: parsed.data.clientName || ""
+    })
+  });
 }
 
 async function activeAuditJobForTarget(
@@ -1141,9 +1186,24 @@ async function processAuditJob(env, jobId, context = {}) {
       .run();
     if (Number(completed?.meta?.changes || 0) !== 1) return;
     if (row.schedule_id) {
-      const schedule = await env.WAITLIST_DB.prepare(`SELECT interval_days FROM audit_schedules WHERE id = ? LIMIT 1`)
+      const schedule = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_schedules WHERE id = ? LIMIT 1`)
         .bind(row.schedule_id)
         .first();
+      if (schedule && clientRecipients(schedule).length) {
+        try {
+          const appOrigin = context.appOrigin || "https://seofixkit.com";
+          const domain = await primaryVerifiedReportDomain(env, row.owner_email);
+          await sendClientReports(env, {
+            schedule,
+            report: saved,
+            appOrigin,
+            branding: await reportBrandingForOwner(env, row.owner_email),
+            shareOrigin: domain?.domain ? `https://${domain.domain}` : ""
+          });
+        } catch (error) {
+          console.error("Client reports were not sent", jobId, error);
+        }
+      }
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_schedules
          SET last_report_id = ?, last_error = NULL, next_run_at = ?, updated_at = ?
@@ -1415,6 +1475,7 @@ export {
   createAuditJob,
   createAuditSchedule,
   deleteAuditSchedule,
+  updateScheduleClients,
   enqueueAuditJob,
   failStaleRunningAuditJobs,
   getAuditJob,

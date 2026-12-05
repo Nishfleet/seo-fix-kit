@@ -51,7 +51,7 @@ function shouldSkipOwnedInternalEmail(env, { to, tag }) {
 
 async function sendWorkerEmail(
   env,
-  { to, subject, text, html, preheader = "", tag, unsubscribeUrl = "", replyTo: visitorReplyTo = "" }
+  { to, subject, text, html, preheader = "", tag, unsubscribeUrl = "", replyTo: visitorReplyTo = "", brand = null }
 ) {
   const from = emailSender(env);
   const replyTo = normalizeEmail(visitorReplyTo || env.SEOFIXKIT_REPLY_TO || "");
@@ -66,8 +66,8 @@ async function sendWorkerEmail(
     from,
     to,
     subject,
-    html: emailLayout({ preheader, body: html || "" }),
-    text: `${text || ""}${EMAIL_FOOTER_TEXT}`,
+    html: emailLayout({ preheader, body: html || "", brand }),
+    text: `${text || ""}${brand ? `\n\n--\n${brand.footer || brand.name}` : EMAIL_FOOTER_TEXT}`,
     ...(replyTo ? { replyTo } : {}),
     ...(Object.keys(headers).length ? { headers } : {})
   });
