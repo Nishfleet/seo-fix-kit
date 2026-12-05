@@ -19,6 +19,7 @@ import { ensureOwnBrandTracking } from "./own-brand-visibility.js";
 import { recordSerpTurbulence } from "./serp-snapshots.js";
 import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
+import { syncDueCallRail } from "./callrail.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
 import { refreshGoogleUpdates } from "./site-notes.js";
@@ -58,6 +59,7 @@ function scheduledTasks(env) {
   tasks.push(["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)]);
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
   tasks.push(["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)]);
+  tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
   tasks.push(["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)]);
   return tasks;

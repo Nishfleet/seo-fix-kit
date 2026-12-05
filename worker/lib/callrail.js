@@ -1,0 +1,146 @@
+import { aggregateCalls, callRailError, callsRequest, dayString, siteHost, syncWindow } from "../../shared/callrail.js";
+import { hasAnyPaidPlan } from "./paid-features.js";
+import { openJson, secretBoxConfigured } from "./secret-box.js";
+
+export const CALLRAIL_MAX_PAGES_PER_SYNC = 12;
+export const CALLRAIL_SYNC_EVERY_MS = 20 * 60 * 60 * 1000;
+export const CALLRAIL_SYNCS_PER_TICK = 3;
+
+export const callRailSealContext = (ownerEmail) => `callrail:${ownerEmail}`;
+
+export function callRailFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed CallRail API host https://api.callrail.com, built in shared/callrail.js
+  return fetch(input, init);
+}
+
+export async function monitoredHosts(env, ownerEmail) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT DISTINCT target_host FROM audit_reports WHERE owner_email = ? AND target_host IS NOT NULL
+      UNION SELECT DISTINCT target_host FROM audit_schedules WHERE owner_email = ? AND status = 'active' LIMIT 50`
+  )
+    .bind(ownerEmail, ownerEmail)
+    .all();
+  return [...new Set((rows.results || []).map((row) => siteHost(row.target_host)).filter(Boolean))];
+}
+
+async function readJson(fetcher, { url, init }) {
+  const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });
+  const payload = await response.json().catch(() => ({}));
+  return { status: response.status, payload };
+}
+
+export async function callRailGet(fetcher, request) {
+  try {
+    const { status, payload } = await readJson(fetcher, request);
+    if (status >= 300) return { error: callRailError(status, payload) };
+    return { payload };
+  } catch {
+    return { error: "CallRail didn’t answer. Try again in a minute." };
+  }
+}
+
+async function recordSync(env, ownerEmail, fields) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE callrail_connections SET synced_through = COALESCE(?, synced_through), last_sync_at = ?, last_error = ?
+      WHERE owner_email = ?`
+  )
+    .bind(fields.syncedThrough ?? null, fields.at, fields.error || "", ownerEmail)
+    .run();
+}
+
+export async function syncCallRail(env, ownerEmail, { fetcher = callRailFetch, now = Date.now() } = {}) {
+  const at = new Date(now).toISOString();
+  const connection = await env.WAITLIST_DB.prepare(
+    `SELECT config_sealed, synced_through FROM callrail_connections WHERE owner_email = ? LIMIT 1`
+  )
+    .bind(ownerEmail)
+    .first();
+  if (!connection) return { ok: false, error: "Connect CallRail first." };
+  if (!(await hasAnyPaidPlan(env, ownerEmail))) {
+    const error = "CallRail calls come with a paid plan.";
+    await recordSync(env, ownerEmail, { at, error });
+    return { ok: false, error };
+  }
+  let config;
+  try {
+    config = await openJson(env, connection.config_sealed, callRailSealContext(ownerEmail));
+  } catch {
+    const error = "Reconnect CallRail. Its saved details can't be read.";
+    await recordSync(env, ownerEmail, { at, error });
+    return { ok: false, error };
+  }
+  const hosts = await monitoredHosts(env, ownerEmail);
+  const { startDate, endDate } = syncWindow(connection.synced_through, now);
+  const calls = [];
+  let page = 1;
+  let totalPages = 1;
+  while (page <= totalPages && page <= CALLRAIL_MAX_PAGES_PER_SYNC) {
+    const result = await callRailGet(fetcher, callsRequest(config, { startDate, endDate, page }));
+    if (result.error) {
+      await recordSync(env, ownerEmail, { at, error: result.error });
+      return { ok: false, error: result.error };
+    }
+    const batch = Array.isArray(result.payload?.calls) ? result.payload.calls : [];
+    for (const call of batch)
+      calls.push({
+        start_time: call?.start_time,
+        landing_page_url: call?.landing_page_url,
+        source: call?.source,
+        medium: call?.medium,
+        first_call: call?.first_call,
+        lead_status: call?.lead_status
+      });
+    totalPages = Math.max(1, Number(result.payload?.total_pages) || 1);
+    if (!batch.length) break;
+    page += 1;
+  }
+  const complete = page > totalPages;
+  const lastDay = String(calls.at(-1)?.start_time || "").slice(0, 10);
+  const nextDay = (day) => dayString(Date.parse(`${day}T00:00:00Z`) + 86_400_000);
+  let throughDay = complete || !/^\d{4}-\d{2}-\d{2}$/.test(lastDay) ? endDate : lastDay;
+  if (!complete && throughDay <= nextDay(startDate)) throughDay = nextDay(throughDay);
+  const writeUntil = complete ? endDate : throughDay;
+  const rows = aggregateCalls(calls, hosts).filter((row) => (complete ? true : row.day < throughDay));
+  const db = env.WAITLIST_DB;
+  const statements = [
+    db
+      .prepare(
+        complete
+          ? `DELETE FROM callrail_daily_calls WHERE owner_email = ? AND day >= ? AND day <= ?`
+          : `DELETE FROM callrail_daily_calls WHERE owner_email = ? AND day >= ? AND day < ?`
+      )
+      .bind(ownerEmail, startDate, writeUntil),
+    ...rows.map((row) =>
+      db
+        .prepare(
+          `INSERT INTO callrail_daily_calls (owner_email, target_host, day, landing_path, source, calls, first_time_calls,
+            qualified_calls) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(ownerEmail, row.host, row.day, row.path, row.source, row.calls, row.firstTime, row.qualified)
+    )
+  ];
+  for (let index = 0; index < statements.length; index += 50) await db.batch(statements.slice(index, index + 50));
+  await recordSync(env, ownerEmail, { at, syncedThrough: throughDay, error: "" });
+  return { ok: true, imported: rows.reduce((total, row) => total + row.calls, 0), complete, syncedThrough: throughDay };
+}
+
+export async function syncDueCallRail(env, { fetcher = callRailFetch, now = Date.now() } = {}) {
+  if (!secretBoxConfigured(env)) return [];
+  const cutoff = new Date(now - CALLRAIL_SYNC_EVERY_MS).toISOString();
+  const due = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email FROM callrail_connections WHERE last_sync_at IS NULL OR last_sync_at < ? ORDER BY last_sync_at
+      LIMIT ?`
+  )
+    .bind(cutoff, CALLRAIL_SYNCS_PER_TICK)
+    .all();
+  const results = [];
+  for (const row of due.results || []) {
+    try {
+      results.push(await syncCallRail(env, row.owner_email, { fetcher, now }));
+    } catch {
+      await recordSync(env, row.owner_email, { at: new Date(now).toISOString(), error: "The CallRail sync failed." });
+      results.push({ ok: false });
+    }
+  }
+  return results;
+}
