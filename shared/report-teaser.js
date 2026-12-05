@@ -107,6 +107,14 @@ function teaseReport(report = {}, extra = {}) {
     rankTracking: rankTrackingTeaser(report.rankTracking),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
+    pageChanges:
+      report.reportDelta?.pageChanges?.status === "ready"
+        ? {
+            status: "locked",
+            critical: Number(report.reportDelta.pageChanges.criticalCount || 0),
+            changes: Number(report.reportDelta.pageChanges.changesCount || 0)
+          }
+        : null,
     ...extra
   };
 }

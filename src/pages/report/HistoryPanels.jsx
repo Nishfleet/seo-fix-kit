@@ -1,6 +1,9 @@
+import { Suspense, lazy } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { signedNumber, safeHostnameLabel } from "../../lib/format.js";
+
+const PageChangesList = lazy(() => import("./PageChangesList.jsx"));
 
 export function ReportDeltaPanel({ delta }) {
   const summary = delta.summary || {};
@@ -37,6 +40,12 @@ export function ReportDeltaPanel({ delta }) {
         <Metric label="New" value={summary.newIssuesCount || 0} />
         <Metric label="Still open" value={summary.persistentIssuesCount || 0} />
       </div>
+
+      {!firstRun && (
+        <Suspense fallback={null}>
+          <PageChangesList changes={delta.pageChanges} />
+        </Suspense>
+      )}
 
       {!firstRun && (
         <div className="report-delta-grid">

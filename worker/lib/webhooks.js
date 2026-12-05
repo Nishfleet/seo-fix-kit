@@ -15,6 +15,7 @@ function cleanWebhookEvents(events) {
     "audit.failed",
     "large_crawl.created",
     "large_crawl.ready_to_merge",
+    "page.critical_change",
     "repair_action.drafted",
     "repair_action.approved",
     "repair_action.applied",
