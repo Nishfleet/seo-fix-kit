@@ -9,7 +9,7 @@ import { ACCESSIBILITY_CHECK_LIST } from "../shared/site-audit-rules.js";
 const SHARED = new URL("../shared/", import.meta.url);
 export const CHECK_CATALOGUE_FILE = fileURLToPath(new URL("check-catalogue.json", SHARED));
 
-const SKIP_FILES = new Set(["large-crawl-issues.js", "check-catalogue.js", "axe-rules.js"]);
+const SKIP_FILES = new Set(["large-crawl-issues.js", "check-catalogue.js", "axe-rules.js", "etsy-audit.js", "amazon-listings.js"]);
 
 export function axeChecks() {
   const axe = createRequire(import.meta.url)("axe-core");

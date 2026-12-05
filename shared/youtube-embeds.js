@@ -78,16 +78,23 @@ export async function checkYouTubeVideos(fetchImpl, ids = [], { apiKey = "" } = 
   return { source: "oembed", statuses };
 }
 
+const problem = (severity, title, why) => ({ severity, title, why });
 const PROBLEM = {
-  missing: [
+  missing: problem(
+    "warning",
     "Embedded YouTube video is gone",
     "The video was deleted, removed or never existed, so visitors see an error box."
-  ],
-  private: ["Embedded YouTube video is private", "Private videos don’t play for visitors or search engines."],
-  "not-embeddable": [
+  ),
+  private: problem(
+    "warning",
+    "Embedded YouTube video is private",
+    "Private videos don’t play for visitors or search engines."
+  ),
+  "not-embeddable": problem(
+    "warning",
     "Embedded YouTube video can’t play here",
     "The video’s owner turned off embedding or it is private, so it won’t play on your page."
-  ]
+  )
 };
 
 export function youtubeEmbedSummary(byId, check) {
@@ -110,10 +117,10 @@ export function youtubeEmbedFindings(summary) {
   const findings = summary.videos
     .filter((video) => PROBLEM[video.status])
     .map((video) => {
-      const [title, why] = PROBLEM[video.status];
+      const { severity, title, why } = PROBLEM[video.status];
       return {
         type: "issue",
-        severity: "warning",
+        severity,
         title,
         why,
         evidence: `Video ${video.id} is embedded on ${video.pages.length} ${video.pages.length === 1 ? "page" : "pages"}: ${video.pages.slice(0, 5).join(", ")}.`,
