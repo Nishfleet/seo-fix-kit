@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition, safeHostnameLabel } from "../../lib/format.js";
 
@@ -384,6 +385,120 @@ export function PlatformSeoAuditPanel({ audit }) {
   );
 }
 
+const RANGE_LABEL = {
+  day: ["24 hours", "the 24 hours before"],
+  week: ["7 days", "the 7 days before"],
+  month: ["30 days", "the 30 days before"],
+  year: ["12 months", "the 12 months before"],
+  all: ["All history", ""]
+};
+
+const perDay = (period, field) => period[field] / Math.max(1, period.days);
+
+const percentChange = (now, before) =>
+  before ? `${now >= before ? "+" : ""}${Math.round(((now - before) / before) * 100)}%` : "–";
+
+function MovedPages({ pages }) {
+  const rows = [
+    ...(pages?.rising || []).map((row) => ({ ...row, tone: "is-live" })),
+    ...(pages?.falling || []).map((row) => ({ ...row, tone: "is-lost" }))
+  ];
+  if (!rows.length) return null;
+  return (
+    <details>
+      <summary>Pages that gained or lost the most clicks</summary>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.page} className={row.tone}>
+            <span translate="no">{safePath(row.page)}</span>{" "}
+            <small>{`${formatCount(row.clicks)} clicks (was ${formatCount(row.previousClicks)})`}</small>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function MonthBars({ months }) {
+  const top = Math.max(1, ...months.map((row) => row.clicks));
+  return (
+    <ol className="search-months" aria-label="Clicks by month">
+      {months.map((row) => (
+        <li key={row.month}>
+          <span>{row.month}</span>
+          <i style={{ width: `${Math.max(1, (row.clicks / top) * 100)}%` }} />
+          <small>{formatCount(row.clicks)}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function SearchRanges({ ranges, pulse }) {
+  const [key, setKey] = useState(ranges.ranges[0]?.key || "day");
+  const range = ranges.ranges.find((row) => row.key === key) || ranges.ranges[0];
+  if (!range?.current) return null;
+  const [label, before] = RANGE_LABEL[range.key];
+  const previous = range.previous;
+  const longView = range.key === "year" || range.key === "all";
+  const shownMonths = range.key === "year" ? ranges.months.slice(-12) : ranges.months;
+  return (
+    <div className="search-pulse">
+      <div className="severity-filter" role="group" aria-label="Search Console period">
+        {ranges.ranges.map((row) => (
+          <button
+            aria-pressed={row.key === range.key}
+            data-tone="all"
+            key={row.key}
+            onClick={() => setKey(row.key)}
+            type="button"
+          >
+            {RANGE_LABEL[row.key][0]}
+          </button>
+        ))}
+      </div>
+      <p className="quiet-note">
+        {range.key === "day" && pulse
+          ? `Through ${pulse.updatedThrough.replace("T", " ").slice(0, 16)} Pacific time; the newest hours are still filling in.`
+          : range.key === "all"
+            ? `Every day since ${ranges.firstDay}, through ${ranges.endDay}. Google keeps 16 months; we save each day, so this keeps growing past that.`
+            : `Through ${ranges.endDay} (Pacific).`}
+        {range.current.partial ? ` Only ${formatCount(range.current.days)} days of data so far.` : ""}
+        {previous?.partial
+          ? ` The period before is only ${formatCount(previous.days)} days, so the change compares clicks per day.`
+          : ""}
+      </p>
+      <div className="keyword-rank-metrics">
+        <Metric label={`Clicks, ${label.toLowerCase()}`} value={formatCount(range.current.clicks)} />
+        {previous && (
+          <Metric
+            label={previous.partial ? `vs daily average of ${before}` : `vs ${before}`}
+            value={percentChange(perDay(range.current, "clicks"), perDay(previous, "clicks"))}
+            tone={perDay(range.current, "clicks") >= perDay(previous, "clicks") ? "good" : "bad"}
+          />
+        )}
+        <Metric label={`Impressions, ${label.toLowerCase()}`} value={formatCount(range.current.impressions)} />
+        {previous && (
+          <Metric
+            label="Impressions change"
+            value={percentChange(perDay(range.current, "impressions"), perDay(previous, "impressions"))}
+            tone={perDay(range.current, "impressions") >= perDay(previous, "impressions") ? "good" : "bad"}
+          />
+        )}
+        {range.key === "day" && pulse?.weekAgo24 && (
+          <Metric
+            label="vs same hours last week"
+            value={percentChange(pulse.last24.clicks, pulse.weekAgo24.clicks)}
+            tone={pulse.last24.clicks >= pulse.weekAgo24.clicks ? "good" : "bad"}
+          />
+        )}
+      </div>
+      {longView && shownMonths.length > 1 && <MonthBars months={shownMonths} />}
+      <MovedPages pages={range.pages} />
+    </div>
+  );
+}
+
 function SearchPulse({ pulse }) {
   const change = (now, before) =>
     before ? `${now >= before ? "+" : ""}${Math.round(((now - before) / before) * 100)}%` : "–";
@@ -462,7 +577,11 @@ export function SearchPerformancePanel({ performance }) {
         {analytics && totals.revenue > 0 && <Metric label="Revenue" value={money(totals.revenue)} />}
         {ai && <Metric label="Visits from AI assistants" value={formatCount(ai.sessions)} />}
       </div>
-      {performance.pulse && <SearchPulse pulse={performance.pulse} />}
+      {performance.ranges?.ranges?.length ? (
+        <SearchRanges ranges={performance.ranges} pulse={performance.pulse} />
+      ) : (
+        performance.pulse && <SearchPulse pulse={performance.pulse} />
+      )}
       {ai?.sessions > 0 && (
         <p className="search-performance-ai">
           AI assistants sent {formatCount(ai.sessions)} visit{ai.sessions === 1 ? "" : "s"}

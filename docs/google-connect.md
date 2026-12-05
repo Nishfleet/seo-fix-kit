@@ -53,6 +53,24 @@ clicks and impressions for the latest 24 hours against the same hours a week
 earlier, and the pages that gained or lost 3+ clicks. Days are Pacific time, as
 in Search Console. A property without hourly data simply has no pulse.
 
+## Clicks over 24 hours, 7 days, 30 days, 12 months and all history
+
+The report's Search Console block switches between five periods, each against
+the period just before it: the last 24 hours (hourly data, above), 7 days, 30
+days, 12 months, and all history. The daily periods end yesterday (Pacific) and
+come from one `["date"]` query with `dataState: "all"` covering Google's full
+16 months (486 days), plus `["page"]` queries for the 7- and 30-day windows and
+the windows before them, which list the pages that gained or lost 3+ clicks.
+12 months and all history also show clicks by month.
+
+Google drops data older than 16 months, so each audit saves the daily clicks
+and impressions in D1 (`search_history`, migration 0129, keyed by owner and
+Search Console property). Only days that changed are written. Saved days
+older than Google's window are kept, so all history keeps growing for as long
+as the site is audited at least once every 16 months (weekly monitoring does
+that). When the period before reaches back past the first day we have (12 months, until two years of days are saved), the report compares clicks per day and says so. Disconnecting Google or deleting the account deletes
+the saved history.
+
 ## Owner setup (Google Cloud)
 
 1. In Google Cloud console, pick or create a project for SEO Fix Kit.

@@ -154,3 +154,55 @@ test("the Search Console pulse compares the last 24 hours with the same hours a 
   assert.equal(buildSearchPulse({ hours: [{ keys: ["not a time"] }] }), null);
   assert.equal(pacificDate(Date.parse("2026-12-05T07:00:00Z")), "2026-12-04");
 });
+
+test("Search Console ranges compare each period with the one before and keep history past 16 months", async () => {
+  const { buildSearchRanges, changedHistoryDays, mergeSearchHistory, rangePageChanges, searchHistoryRanges } =
+    await import("../shared/search-pulse.js");
+  const ranges = searchHistoryRanges(Date.parse("2026-12-05T20:00:00Z"));
+  assert.equal(ranges.daily.endDate, "2026-12-04");
+  assert.deepEqual(ranges.week.current, { startDate: "2026-11-28", endDate: "2026-12-04" });
+  assert.deepEqual(ranges.week.previous, { startDate: "2026-11-21", endDate: "2026-11-27" });
+  const day = (offset) => new Date(Date.parse("2026-12-04T00:00:00Z") - offset * 86_400_000).toISOString().slice(0, 10);
+  const stored = Array.from({ length: 300 }, (_, index) => ({ day: day(500 + index), clicks: 1, impressions: 5 }));
+  stored.push({ day: day(3), clicks: 99, impressions: 99 });
+  const fresh = Array.from({ length: 486 }, (_, index) => ({
+    keys: [day(index)],
+    clicks: index < 7 ? 3 : 2,
+    impressions: 10
+  }));
+  const history = mergeSearchHistory(stored, fresh, ranges.daily.startDate);
+  assert.equal(history.length, 786, "older saved days stay; Google's days win where both exist");
+  assert.equal(history.find((row) => row.day === day(3)).clicks, 3);
+  assert.equal(changedHistoryDays(stored, fresh, "2026-12-04").length, 486);
+  assert.equal(changedHistoryDays(history, fresh, "2026-12-04").length, 0, "nothing rewritten when unchanged");
+
+  const pulse = { last24: { clicks: 4, impressions: 20 }, previous24: { clicks: 2, impressions: 20 }, pages: null };
+  const built = buildSearchRanges({
+    history,
+    endDay: "2026-12-04",
+    pulse,
+    pages: rangePageChanges({
+      week: {
+        current: [{ keys: ["https://x.example/a"], clicks: 9 }],
+        previous: [{ keys: ["https://x.example/a"], clicks: 1 }]
+      }
+    })
+  });
+  const by = Object.fromEntries(built.ranges.map((row) => [row.key, row]));
+  assert.deepEqual(Object.keys(by), ["day", "week", "month", "year", "all"]);
+  assert.equal(by.day.previous.clicks, 2);
+  assert.deepEqual([by.week.current.clicks, by.week.previous.clicks], [21, 14]);
+  assert.equal(by.week.pages.rising[0].change, 8);
+  assert.deepEqual([by.year.current.days, by.year.previous.days, by.year.previous.partial], [365, 365, false]);
+  assert.equal(by.all.current.days, 800);
+  assert.equal(by.all.previous, null);
+  assert.equal(built.firstDay, day(799));
+  assert.equal(built.months.at(-1).month, "2026-12");
+
+  const young = buildSearchRanges({ history: fresh.slice(0, 40), endDay: "2026-12-04" });
+  const month = young.ranges.find((row) => row.key === "month");
+  assert.equal(month.previous.partial, true, "a site with 40 days of data gets a partial comparison");
+  assert.equal(month.previous.days, 10);
+  assert.equal(young.ranges.find((row) => row.key === "year").previous, null);
+  assert.equal(buildSearchRanges({ history: [], endDay: "2026-12-04" }), null);
+});
