@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition, safeHostnameLabel } from "../../lib/format.js";
 
@@ -419,22 +419,9 @@ function MovedPages({ pages }) {
   );
 }
 
-function MonthBars({ months }) {
-  const top = Math.max(1, ...months.map((row) => row.clicks));
-  return (
-    <ol className="search-months" aria-label="Clicks by month">
-      {months.map((row) => (
-        <li key={row.month}>
-          <span>{row.month}</span>
-          <i style={{ width: `${Math.max(1, (row.clicks / top) * 100)}%` }} />
-          <small>{formatCount(row.clicks)}</small>
-        </li>
-      ))}
-    </ol>
-  );
-}
+const SearchTrendChart = lazy(() => import("./SearchTrendChart.jsx"));
 
-function SearchRanges({ ranges, pulse }) {
+function SearchRanges({ ranges, pulse, site }) {
   const [key, setKey] = useState(ranges.ranges[0]?.key || "day");
   const range = ranges.ranges.find((row) => row.key === key) || ranges.ranges[0];
   if (!range?.current) return null;
@@ -493,7 +480,11 @@ function SearchRanges({ ranges, pulse }) {
           />
         )}
       </div>
-      {longView && shownMonths.length > 1 && <MonthBars months={shownMonths} />}
+      {longView && shownMonths.length > 1 && (
+        <Suspense fallback={null}>
+          <SearchTrendChart months={shownMonths} site={site} />
+        </Suspense>
+      )}
       <MovedPages pages={range.pages} />
     </div>
   );
@@ -563,7 +554,7 @@ function TrafficAlertNote({ alert }) {
   );
 }
 
-export function SearchPerformancePanel({ performance }) {
+export function SearchPerformancePanel({ performance, site = "" }) {
   const totals = performance.totals || {};
   const pages = (performance.pages || []).slice(0, 8);
   const analytics = performance.sources?.analytics;
@@ -600,7 +591,7 @@ export function SearchPerformancePanel({ performance }) {
       </div>
       {performance.trafficAlert && <TrafficAlertNote alert={performance.trafficAlert} />}
       {performance.ranges?.ranges?.length ? (
-        <SearchRanges ranges={performance.ranges} pulse={performance.pulse} />
+        <SearchRanges ranges={performance.ranges} pulse={performance.pulse} site={site} />
       ) : (
         performance.pulse && <SearchPulse pulse={performance.pulse} />
       )}

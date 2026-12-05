@@ -128,6 +128,14 @@ export function teamRoleLabel(role) {
   return labels[role] || "Editor";
 }
 
+export function expiryDetail(schedule = {}) {
+  const expiry = schedule.expiry || {};
+  const parts = [];
+  if (expiry.domainExpiresAt) parts.push(`Domain renews ${String(expiry.domainExpiresAt).slice(0, 10)}`);
+  if (expiry.certExpiresAt) parts.push(`SSL valid until ${String(expiry.certExpiresAt).slice(0, 10)}`);
+  return parts.join(" · ");
+}
+
 export function uptimeDetail(schedule = {}, included = true) {
   if (!included)
     return "Downtime alerts come with a Fix Pack: we check the site every 15 minutes and email you if it goes down.";

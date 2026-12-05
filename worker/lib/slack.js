@@ -4,7 +4,12 @@
  *   error?: string,
  *   repair_action?: SlackRepairAction,
  *   large_crawl?: { url?: string, target_url?: string },
- *   traffic_drop?: SlackTrafficDrop
+ *   traffic_drop?: SlackTrafficDrop,
+ *   site?: { url?: string, host?: string },
+ *   kind?: string,
+ *   domain?: string,
+ *   expires_at?: string,
+ *   days_left?: number
  * }} SlackEventData
  */
 
@@ -229,6 +234,25 @@ function trafficDropped(data, origin) {
   };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function siteExpiring(data, origin) {
+  const days = Number(data.days_left ?? 0);
+  const when = days < 0 ? "has expired" : days === 0 ? "expires today" : `expires in ${plural(days, "day")}`;
+  const date = String(data.expires_at || "").slice(0, 10);
+  const header =
+    data.kind === "domain"
+      ? `Domain ${data.domain || host(data.site?.url)} ${when}`
+      : `SSL certificate for ${data.site?.host || host(data.site?.url)} ${when}`;
+  const body =
+    data.kind === "domain"
+      ? `Renew it with your registrar before ${esc(date)}, or check that auto-renew is on.`
+      : `No renewed certificate found. It runs out on ${esc(date)}.`;
+  return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "See your sites" } };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -242,7 +266,9 @@ function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
       ? auditCompleted(data, base)
       : eventType === "audit.failed"
         ? auditFailed(data, base)
-        : largeCrawl(eventType, data, base);
+        : eventType === "site.expiring"
+          ? siteExpiring(data, base)
+          : largeCrawl(eventType, data, base);
 }
 
 /** @param {string} eventType

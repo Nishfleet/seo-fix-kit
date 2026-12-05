@@ -21,7 +21,8 @@ function cleanWebhookEvents(events) {
     "repair_action.applied",
     "repair_action.fixed",
     "repair_action.regressed",
-    "traffic.dropped"
+    "traffic.dropped",
+    "site.expiring"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
@@ -32,7 +33,8 @@ const SLACK_ALERT_EVENTS = [
   "audit.failed",
   "repair_action.fixed",
   "repair_action.regressed",
-  "traffic.dropped"
+  "traffic.dropped",
+  "site.expiring"
 ];
 
 async function apiWebhookSigningSecret(env, webhookId) {
