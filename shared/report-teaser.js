@@ -125,6 +125,18 @@ function teaseReport(report = {}, extra = {}) {
             products: report.storeMarkup.products
           }
         : null,
+    verticalAudit:
+      report.verticalAudit?.status === "ready"
+        ? {
+            status: "locked",
+            verticals: (report.verticalAudit.verticals || []).map((item) => ({
+              id: item.id,
+              label: item.label,
+              pages: item.pages,
+              open: item.open
+            }))
+          }
+        : null,
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"
