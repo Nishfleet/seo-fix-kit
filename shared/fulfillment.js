@@ -342,6 +342,9 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const sources = sourceLines(snapshot.sources);
   const health = healthLines(snapshot.health, snapshot.cancelReasons);
   const engines = aiEngineLines(snapshot.aiEngines);
+  const slos = snapshot.reliability?.slos || [];
+  const upstream = snapshot.reliability?.upstream || [];
+  const spend = snapshot.reliability?.spend || [];
   const text = [
     "SEO Fix Kit daily ops digest.",
     "",
@@ -360,6 +363,9 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     ...(health.length ? ["", "Account health:", ...health] : []),
     ...(engines.length ? ["", "AI answer engines, last 24 hours:", ...engines] : []),
     ...(snapshot.speed?.length ? ["", "Speed:", ...snapshot.speed] : []),
+    ...(slos.length ? ["", "Service levels:", ...slos] : []),
+    ...(upstream.length ? ["", "Upstream providers not green:", ...upstream] : []),
+    ...(spend.length ? ["", "Spend and backups:", ...spend] : []),
     "",
     `Admin: ${appOrigin}/beta/admin`
   ]
@@ -389,6 +395,9 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     section("AI answer engines, last 24 hours", engines),
     section("Account health", health),
     section("Speed", snapshot.speed || []),
+    section("Service levels", slos),
+    section("Upstream providers not green", upstream),
+    section("Spend and backups", spend),
     emailButton(`${appOrigin}/beta/admin`, "Open admin queue")
   ].join("");
   return { subject, text, html, preheader: `${snapshot.openPaid} paid open, ${snapshot.overdue} overdue.` };

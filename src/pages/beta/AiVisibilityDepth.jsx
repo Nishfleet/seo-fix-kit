@@ -1,0 +1,222 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { formatDate } from "../../lib/format.js";
+import { queryKeys } from "../../lib/queries.js";
+import { fetchAiVisibilityIdeas } from "../../lib/requests.js";
+import "./ai-visibility-depth.css";
+import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
+
+const engineName = (key) => CITATION_SOURCE_LABELS[key] || PROVIDER_LABELS[key] || key;
+const engineList = (keys = []) => keys.map(engineName).join(", ");
+const times = (count) => `${count} time${count === 1 ? "" : "s"}`;
+
+const TONES = [
+  { key: "positive", label: "Positive", tone: "good" },
+  { key: "neutral", label: "Neutral", tone: "neutral" },
+  { key: "mixed", label: "Mixed", tone: "warn" },
+  { key: "negative", label: "Negative", tone: "bad" }
+];
+
+export function ModelShifts({ trend }) {
+  const shifts = trend.flatMap((point) => point.shifts.map((shift) => ({ ...shift, at: point.at })));
+  if (!shifts.length) return null;
+  return (
+    <ul className="aiv-shifts" aria-label="Model changes">
+      {shifts.slice(-4).map((shift) => (
+        <li key={`${shift.at}-${shift.provider}`}>
+          <Badge tone="neutral">Model change</Badge> {engineName(shift.provider)} moved from {shift.from} to {shift.to}{" "}
+          <span>{formatDate(shift.at)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <section className="aiv-depth-block">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+export function DepthSections({ summary, host }) {
+  const sentiment = summary.sentiment;
+  const wrongFacts = summary.wrongFacts || [];
+  const objections = summary.objections || [];
+  const lost = summary.lostCitations || [];
+  const lists = (summary.listPages || []).filter((page) => page.includesYou === false);
+  const platforms = summary.platforms || [];
+  const steady = summary.consistency;
+  const variants = summary.variants;
+  const formats = (summary.formats || []).filter((row) => row.format !== "other");
+  if (
+    !sentiment &&
+    !wrongFacts.length &&
+    !objections.length &&
+    !lost.length &&
+    !lists.length &&
+    !platforms.length &&
+    !steady &&
+    !variants &&
+    !formats.length
+  )
+    return null;
+  return (
+    <div className="aiv-depth">
+      {sentiment && (
+        <Section title="How answers talk about you">
+          <p className="aiv-tones">
+            {TONES.filter((row) => sentiment[row.key] > 0).map((row) => (
+              <Badge key={row.key} tone={row.tone}>
+                {row.label} {sentiment[row.key]}
+              </Badge>
+            ))}
+          </p>
+          {objections.length > 0 && (
+            <ul>
+              {objections.map((row) => (
+                <li key={row.text}>
+                  “{row.text}” <span>{`${times(row.count)} · ${engineList(row.engines)}`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
+      {wrongFacts.length > 0 && (
+        <Section title="What answers get wrong">
+          <ul>
+            {wrongFacts.map((row) => (
+              <li key={row.claim}>
+                <strong>“{row.claim}”</strong>
+                <p>
+                  Your site says: {row.fact} <span>{`${times(row.count)} · ${engineList(row.engines)}`}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {lost.length > 0 && (
+        <Section title="Citations lost since the last check">
+          <ul>
+            {lost.map((row) => (
+              <li key={`${row.source}-${row.prompt}`}>
+                {engineName(row.source)} stopped citing {host} for “{row.prompt}”
+                {row.replacedBy?.length > 0 && <span>{` · now cites ${row.replacedBy.join(", ")}`}</span>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {lists.length > 0 && (
+        <Section title="Cited lists that leave you out">
+          <ul>
+            {lists.map((page) => (
+              <li key={page.url}>
+                <a href={page.url} rel="noopener noreferrer" target="_blank">
+                  {page.title || page.host}
+                </a>{" "}
+                <span>
+                  {`${page.host} · cited ${times(page.count)}${page.rivals?.length ? ` · lists ${page.rivals.join(", ")}` : ""} · added to your link opportunities`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {formats.length > 0 && (
+        <Section title="Page types the answers cite">
+          <ul>
+            {formats.slice(0, 6).map((row) => (
+              <li key={row.format}>
+                {row.label}{" "}
+                <span>{`${row.share}% of citations · ${row.own ? `${row.own} of yours` : "none of yours"}`}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {platforms.length > 0 && (
+        <Section title="Community and social sources cited">
+          <ul>
+            {platforms.slice(0, 6).map((row) => (
+              <li key={row.platform}>
+                <strong>{row.label}</strong> <span>{`cited ${times(row.count)}`}</span>
+                <p>
+                  {row.urls.slice(0, 3).map((link, index) => (
+                    <span key={link.url}>
+                      {index > 0 && " · "}
+                      <a href={link.url} rel="noopener noreferrer" target="_blank">
+                        {link.title || link.url}
+                      </a>
+                    </span>
+                  ))}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {steady && (
+        <Section title="How steady inclusion is">
+          <p>
+            {`Across ${steady.pairs} questions asked more than once per engine, you were named in ${steady.inclusionRate}% of answers: every time for ${steady.always}, some of the time for ${steady.sometimes}, never for ${steady.never}.`}
+          </p>
+        </Section>
+      )}
+      {variants && (
+        <Section title="By persona and place">
+          <ul>
+            {[...variants.personas, ...variants.places].map((row) => (
+              <li key={row.name}>
+                {row.name} <span>{`named in ${row.mentionRate}% of ${row.answers} answers`}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+const SOURCE_LABELS = { people_also_ask: "People also ask", search: "Search Console", fan_out: "AI follow-up search" };
+
+export function PromptIdeas({ id, onAdd, chosen }) {
+  const [open, setOpen] = useState(false);
+  const query = useQuery({
+    queryKey: queryKeys.aiVisibilityIdeas(id),
+    queryFn: () => fetchAiVisibilityIdeas(id),
+    enabled: open
+  });
+  if (!open)
+    return (
+      <button className="text-button" onClick={() => setOpen(true)} type="button">
+        Suggest questions
+      </button>
+    );
+  if (query.isPending) return <SkeletonRows rows={2} label="Finding questions" />;
+  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  const ideas = query.data.ideas.filter((idea) => !chosen.has(idea.text.toLowerCase()));
+  if (!ideas.length)
+    return (
+      <p className="app-card-subtle">No new questions found. Run an audit with Search Console connected for more.</p>
+    );
+  return (
+    <ul className="aiv-ideas" aria-label="Suggested questions">
+      {ideas.slice(0, 10).map((idea) => (
+        <li key={idea.text}>
+          <span>
+            {idea.text} <small>{SOURCE_LABELS[idea.source] || idea.source}</small>
+          </span>
+          <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
+            Add
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -793,3 +793,23 @@ test("an API key subscribes a Zapier hook to critical changes and removes it", a
   const removed = await call(world, `/v1/webhooks/${webhook.id}`, { method: "DELETE", bearer });
   assert.equal((await removed.json()).status, "revoked");
 });
+
+test("an owner saves content policy rules for a site; bad rules are refused and strangers can't read them", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-policy", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-policy/content-policy";
+  const bad = await call(world, path, { method: "PUT", session, body: { rules: "never say: cheap" } });
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /ban:, require: or brand:/);
+  const saved = await call(world, path, {
+    method: "PUT",
+    session,
+    body: { rules: "# ours\nBAN: guaranteed results\nrequire /blog/ : Affiliate links\nbrand: Shop Example" }
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).count, 3);
+  const read = await (await call(world, path, { session })).json();
+  assert.equal(read.rules, "ban: guaranteed results\nrequire /blog/: Affiliate links\nbrand: Shop Example");
+  assert.equal((await call(world, path, { session: signIn(world, OTHER) })).status, 404);
+});

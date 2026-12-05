@@ -427,6 +427,12 @@ export const startCmsConnection = async (provider, body) =>
   send("POST", `/api/fix-connections/${provider}/start`, body, "The connection didn’t start. Try again.");
 export const disconnectCms = async (connectionId) =>
   send("DELETE", `/api/fix-connections/${enc(connectionId)}`, {}, "The connection wasn’t removed. Try again.");
+export const loadUninstallCheck = async (connectionId) =>
+  apiFetch(`/api/fix-connections/${enc(connectionId)}/uninstall-check`, {
+    fallbackError: "The list of changes didn’t load. Try again."
+  });
+export const revertAllCmsFixes = async (connectionId) =>
+  send("POST", `/api/fix-connections/${enc(connectionId)}/revert-all`, {}, "Your CMS didn’t answer. Try again.");
 export const cmsFixAction = async (reportId, action, body = {}) =>
   send(
     "POST",
@@ -446,6 +452,10 @@ export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}`, { fallbackError: "This site’s AI answers didn’t load. Try again." });
+export const fetchAiVisibilityIdeas = (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
+    fallbackError: "Suggested questions didn’t load. Try again."
+  });
 export const addAiVisibilitySite = async (body) =>
   send("POST", "/api/ai-visibility/sites", body, "The site wasn’t added. Try again.");
 export const updateAiVisibilitySite = async (id, body) =>

@@ -14,6 +14,7 @@ import {
   updateAiVisibilitySite
 } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
+import { DepthSections, ModelShifts, PromptIdeas } from "./AiVisibilityDepth.jsx";
 
 const lines = (value) =>
   String(value || "")
@@ -32,7 +33,7 @@ export function AiVisibilityPage() {
     <div className="app-page">
       <PageHeader
         title="AI visibility"
-        description="Which buyer questions ChatGPT, Claude, Perplexity and Gemini answer with your brand, which with a competitor, and which sources they cite. Checked every week."
+        description="Which buyer questions AI answer engines answer with your brand, which with a competitor, what they get wrong and which sources they cite. Checked every week."
       />
       {query.isPending && <SkeletonRows rows={3} label="Loading AI visibility" />}
       {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
@@ -51,7 +52,9 @@ export function AiVisibilityPage() {
           )}
           <AddSiteCard full={data.sites.length >= data.plan.siteLimit} limit={data.plan.siteLimit} />
           {data.sites.length ? (
-            data.sites.map((site) => <SiteCard key={site.id} ready={data.ready} site={site} />)
+            data.sites.map((site) => (
+              <SiteCard key={site.id} ready={data.ready} repeatLimit={data.plan.repeatLimit || 1} site={site} />
+            ))
           ) : (
             <EmptyState icon="sparkle">No sites tracked yet. Add one above.</EmptyState>
           )}
@@ -133,7 +136,7 @@ function AddSiteCard({ full, limit }) {
   );
 }
 
-function SiteCard({ site, ready }) {
+function SiteCard({ site, ready, repeatLimit }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -194,7 +197,7 @@ function SiteCard({ site, ready }) {
         </div>
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
-      {editing && <EditForm onSaved={() => setEditing(false)} site={site} />}
+      {editing && <EditForm onSaved={() => setEditing(false)} repeatLimit={repeatLimit} site={site} />}
       {summary ? (
         <>
           <div className="aiv-metrics">
@@ -211,8 +214,10 @@ function SiteCard({ site, ready }) {
               Share of voice by week: {site.trend.map((point) => `${point.share}%`).join(" → ")}
             </p>
           )}
+          <ModelShifts trend={site.trend} />
           <ShareOfVoice rows={summary.shareOfVoice} />
           <Recommendations items={summary.recommendations || []} />
+          <DepthSections host={site.host} summary={summary} />
           <button className="text-button" onClick={() => setOpen((value) => !value)} type="button">
             {open ? "Hide questions and answers" : "Show every question and answer"}
           </button>
@@ -260,7 +265,17 @@ function Recommendations({ items }) {
         {items.map((item) => (
           <li key={item.title}>
             <strong>{item.title}</strong>
-            <p>{item.detail}</p>
+            <p>
+              {item.detail}
+              {item.url && (
+                <>
+                  {" "}
+                  <a href={item.url} rel="noopener noreferrer" target="_blank">
+                    Open it
+                  </a>
+                </>
+              )}
+            </p>
           </li>
         ))}
       </ol>
@@ -337,10 +352,16 @@ function SiteDetail({ id }) {
       )}
       <h3>Answers</h3>
       {site.answers.map((answer) => (
-        <details className="aiv-answer" key={`${answer.provider}-${answer.prompt}`}>
+        <details className="aiv-answer" key={answer.index}>
           <summary>
             {PROVIDER_LABELS[answer.provider] || answer.provider}: {answer.prompt}
+            {answer.repeat > 0 && ` (ask ${answer.repeat + 1})`}
           </summary>
+          <p className="app-card-subtle">
+            {[answer.model, answer.persona, answer.place, answer.depth?.sentiment && `${answer.depth.sentiment} tone`]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
           <p>{answer.error ? `No answer: ${answer.error}` : answer.excerpt}</p>
         </details>
       ))}
@@ -348,7 +369,7 @@ function SiteDetail({ id }) {
   );
 }
 
-function EditForm({ site, onSaved }) {
+function EditForm({ site, onSaved, repeatLimit }) {
   const queryClient = useQueryClient();
   const [brand, setBrand] = useState(site.brand.name);
   const [aliases, setAliases] = useState(site.brand.aliases.join(", "));
@@ -356,13 +377,22 @@ function EditForm({ site, onSaved }) {
     site.competitors.map((entity) => entity.host || entity.name).join("\n")
   );
   const [prompts, setPrompts] = useState(site.prompts.map((prompt) => prompt.text).join("\n"));
+  const [personas, setPersonas] = useState((site.personas || []).join("\n"));
+  const [places, setPlaces] = useState((site.places || []).join("\n"));
+  const [facts, setFacts] = useState(site.facts || "");
+  const [repeats, setRepeats] = useState(Math.min(site.repeats || 1, repeatLimit));
+  const chosen = new Set(lines(prompts).map((line) => line.toLowerCase()));
   const save = useMutation({
     mutationFn: () =>
       updateAiVisibilitySite(site.id, {
         brand,
         aliases: lines(aliases.replaceAll(",", "\n")),
         competitors: competitorsFromText(competitors),
-        prompts: lines(prompts)
+        prompts: lines(prompts),
+        personas: lines(personas),
+        places: lines(places),
+        facts,
+        repeats
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -395,6 +425,51 @@ function EditForm({ site, onSaved }) {
         rows={10}
         value={prompts}
       />
+      <PromptIdeas
+        chosen={chosen}
+        id={site.id}
+        onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
+      />
+      <label htmlFor={`aiv-personas-${site.id}`}>Ask as (one buyer type per line, up to 3, optional)</label>
+      <textarea
+        id={`aiv-personas-${site.id}`}
+        onChange={(event) => setPersonas(event.target.value)}
+        placeholder="small agency owner"
+        rows={2}
+        value={personas}
+      />
+      <label htmlFor={`aiv-places-${site.id}`}>Ask from (one city or country per line, up to 3, optional)</label>
+      <textarea
+        id={`aiv-places-${site.id}`}
+        onChange={(event) => setPlaces(event.target.value)}
+        placeholder="Austin, Texas"
+        rows={2}
+        value={places}
+      />
+      <label htmlFor={`aiv-facts-${site.id}`}>Facts answers should get right (optional)</label>
+      <textarea
+        id={`aiv-facts-${site.id}`}
+        onChange={(event) => setFacts(event.target.value)}
+        placeholder="Plans start at $49 a month. Founded in 2021. Works with Shopify and WordPress."
+        rows={3}
+        value={facts}
+      />
+      {repeatLimit > 1 && (
+        <>
+          <label htmlFor={`aiv-repeats-${site.id}`}>Times to ask each question per check</label>
+          <select
+            id={`aiv-repeats-${site.id}`}
+            onChange={(event) => setRepeats(Number(event.target.value))}
+            value={repeats}
+          >
+            {Array.from({ length: repeatLimit }, (_, index) => index + 1).map((count) => (
+              <option key={count} value={count}>
+                {count === 1 ? "Once" : `${count} times, to measure how steady answers are`}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <button className="app-button" disabled={save.isPending} type="submit">
         {save.isPending ? "Saving…" : "Save"}
       </button>

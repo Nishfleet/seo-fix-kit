@@ -230,10 +230,14 @@ jobs:
         run: npx cf d1 migrations apply 887316c4-ca9d-4068-a7fa-1f530b479437
       - id: deploy
         run: npx cf deploy --prebuilt --message "$GITHUB_SHA"
+      # Deep smoke (server/smoke-production.mjs): /api/health fields, /api/deep-health with the
+      # webhook signature self-test, the /check page and the /mcp auth challenge. A failure rolls back.
       - name: Smoke the production site
         id: smoke
-        timeout-minutes: 3
-        run: curl -fsS -o /dev/null --retry 10 --retry-all-errors --retry-delay 6 https://seofixkit.com
+        timeout-minutes: 6
+        env:
+          SMOKE_MCP_TOKEN: ${{ secrets.SMOKE_MCP_TOKEN }}
+        run: node server/smoke-production.mjs deploy
       - name: Roll back to the serving Worker version
         if: always() && steps.deploy.outcome == 'success' && steps.smoke.outcome != 'success'
         run: |

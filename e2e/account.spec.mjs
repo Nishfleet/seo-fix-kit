@@ -968,6 +968,11 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await expect(card.getByText("Answers that name you")).toBeVisible();
   await expect(card.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
   await expect(card.getByText(/Get covered on g2\.com/)).toBeVisible();
+  await expect(card.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
+  await card.getByRole("button", { name: "Edit" }).click();
+  await card.getByLabel(/Ask as/).fill("small cafe owner");
+  await card.getByRole("button", { name: "Suggest questions" }).click();
+  await card.getByRole("button", { name: "Save" }).click();
   await card.getByRole("button", { name: "Show every question and answer" }).click();
   await expect(card.getByRole("table", { name: "Each question, per engine" })).toBeVisible();
   await page.screenshot({
