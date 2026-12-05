@@ -36,7 +36,9 @@ export function StaticRouter({ location: url = "/", children }) {
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
 }
 
-export function Link({ to, replace = false, state, onClick, target, children, ...rest }) {
+/** @param {{ to: string, replace?: boolean, state?: unknown, onClick?: (event: import("react").MouseEvent<HTMLAnchorElement>) => void, target?: string, children?: import("react").ReactNode, [key: string]: unknown }} props
+ */
+export function Link({ to, replace = false, state = null, onClick, target, children, ...rest }) {
   const { navigate } = useRouter();
   const handleClick = (event) => {
     onClick?.(event);
