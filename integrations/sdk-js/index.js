@@ -54,10 +54,6 @@ export class SeoFixKit {
     return parsed;
   }
 
-  listLookerAuditRows(params = {}) {
-    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
-  }
-
   listAudits() {
     return this.request("GET", `/v1/audits`);
   }
