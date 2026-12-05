@@ -285,6 +285,7 @@ for (const path of [
   "/api/reports/:id/share",
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
+  "/api/reports/:id/ignored-issues",
   "/api/reports/:id/log-analysis",
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/link-opportunities",
@@ -306,6 +307,8 @@ app.post("/api/reports/:id/share", route(shares.createReportShare));
 app.get("/api/reports/:id/client.pdf", route(shares.getPrivateReportPdf));
 app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
+app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
+app.delete("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));

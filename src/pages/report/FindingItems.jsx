@@ -3,6 +3,11 @@ import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
+import { Suspense, lazy } from "react";
+
+const IgnoreIssueControl = lazy(() =>
+  import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
+);
 
 const FindingDetails = ({ finding, plan, compact, report }) => (
   <>
@@ -47,6 +52,11 @@ const FindingDetails = ({ finding, plan, compact, report }) => (
           value={findingFixPrompt(finding, report, plan)}
         />
         <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
+        {!report.teaser && (
+          <Suspense fallback={null}>
+            <IgnoreIssueControl finding={finding} reportId={report.id} />
+          </Suspense>
+        )}
       </div>
     )}
   </>

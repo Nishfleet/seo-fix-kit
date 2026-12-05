@@ -9,8 +9,10 @@ import {
 } from "../../shared/search-data.js";
 import {
   SEARCH_CONSOLE_ROW_LIMIT,
+  brandToken,
   buildSearchOpportunities,
   inspectionCandidates,
+  isBrandQuery,
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
@@ -608,6 +610,50 @@ async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
   return link;
 }
 
+export function brandSplitFromSearchConsole(current, previous) {
+  const sum = (rows) => {
+    const split = { branded: { clicks: 0, impressions: 0 }, nonBranded: { clicks: 0, impressions: 0 } };
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const key = String(row?.keys?.[0] || "").toUpperCase();
+      const bucket = key === "BRANDED" ? split.branded : key === "NON_BRANDED" ? split.nonBranded : null;
+      if (!bucket) continue;
+      bucket.clicks += Number(row.clicks) || 0;
+      bucket.impressions += Number(row.impressions) || 0;
+    }
+    return split;
+  };
+  const now = sum(current);
+  if (!now.branded.impressions && !now.nonBranded.impressions) return null;
+  const before = sum(previous);
+  return {
+    source: "search-console-branded-filter",
+    branded: { ...now.branded, previousClicks: before.branded.clicks },
+    nonBranded: { ...now.nonBranded, previousClicks: before.nonBranded.clicks }
+  };
+}
+
+export function brandSplitFromQueries(current, previous, host) {
+  const brand = brandToken(host);
+  if (!brand) return null;
+  const sum = (rows) => {
+    const split = { branded: { clicks: 0, impressions: 0 }, nonBranded: { clicks: 0, impressions: 0 } };
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const bucket = isBrandQuery(String(row?.keys?.[0] || ""), brand) ? split.branded : split.nonBranded;
+      bucket.clicks += Number(row.clicks) || 0;
+      bucket.impressions += Number(row.impressions) || 0;
+    }
+    return split;
+  };
+  const now = sum(current);
+  if (!now.branded.impressions && !now.nonBranded.impressions) return null;
+  const before = sum(previous);
+  return {
+    source: "brand-name-match",
+    branded: { ...now.branded, previousClicks: before.branded.clicks },
+    nonBranded: { ...now.nonBranded, previousClicks: before.nonBranded.clicks }
+  };
+}
+
 export async function searchDataForAudit(env, job) {
   const now = Date.now();
   const none = {
@@ -659,7 +705,9 @@ export async function searchDataForAudit(env, job) {
       longQueries,
       sitemaps,
       aiCurrent,
-      aiPrevious
+      aiPrevious,
+      brandedCurrent,
+      brandedPrevious
     ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
@@ -671,7 +719,13 @@ export async function searchDataForAudit(env, job) {
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["query", "page"]).catch(() => []) : null,
       gsc ? listSitemaps(accessToken, link.gscSiteUrl).catch(() => null) : null,
       ga4 ? analyticsAiReferrals(accessToken, link.ga4PropertyId, ranges.current, host).catch(() => null) : null,
-      ga4 ? analyticsAiReferrals(accessToken, link.ga4PropertyId, ranges.previous, host).catch(() => null) : null
+      ga4 ? analyticsAiReferrals(accessToken, link.ga4PropertyId, ranges.previous, host).catch(() => null) : null,
+      gsc
+        ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["brandedClassification"]).catch(() => null)
+        : null,
+      gsc
+        ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["brandedClassification"]).catch(() => null)
+        : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -684,6 +738,10 @@ export async function searchDataForAudit(env, job) {
       currencyCode: analytics?.currencyCode || ""
     });
     if (aiCurrent) searchPerformance.aiReferrals = { ...aiCurrent, previousSessions: aiPrevious?.sessions ?? null };
+    const brandSplit =
+      brandSplitFromSearchConsole(brandedCurrent, brandedPrevious) ||
+      brandSplitFromQueries(queries, previousQueries, host);
+    if (brandSplit) searchPerformance.brandSplit = brandSplit;
     let searchOpportunities = null;
     const searchConsolePageKeys = new Set();
     if (queries && gscPages) {

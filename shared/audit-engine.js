@@ -23,6 +23,7 @@ import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growt
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
+import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
@@ -199,7 +200,21 @@ export function createAuditEngine({
       }
       return fetchResourceResult(url);
     });
+    const pageSpeedRuns = new Map();
+    const pageSpeedFor = (url) => {
+      if (!pageSpeedRuns.has(url)) {
+        const run = fetchPageSpeedInsights(url, pageSpeedOptions);
+        run.catch(() => {});
+        pageSpeedRuns.set(url, run);
+      }
+      return pageSpeedRuns.get(url);
+    };
     const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, {
+      onPage: (page, count) => {
+        if (count === 1 && shouldRunPageSpeed(startUrl, pageSpeedOptions)) {
+          likelyTopPages(page).forEach((url) => pageSpeedFor(url));
+        }
+      },
       resume,
       stopAt,
       checkUrl,
@@ -254,6 +269,7 @@ export function createAuditEngine({
         return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
       }
       ({ pages, validated } = crawl);
+      if (options.lateOptions) options = { ...options, ...(await options.lateOptions) };
     } catch (error) {
       await browserReleased;
       throw error;
@@ -286,7 +302,7 @@ export function createAuditEngine({
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
       collectPerformanceInsights(pages[0], pageSpeedPending),
-      collectTopPagePerformance(startUrl, pages, pageSpeedOptions),
+      collectTopPagePerformance(startUrl, pages, pageSpeedOptions, pageSpeedFor),
       checkDeclaredImages(pages, checkUrl),
       validated
     ]);
@@ -500,6 +516,21 @@ export function createAuditEngine({
       report.repairPlan = repairPlan;
     }
 
+    const contentRefresh = buildContentRefresh({
+      pages,
+      searchPerformance: report.searchPerformance,
+      findings,
+      now: clock.now()
+    });
+    if (contentRefresh.status === "ready") {
+      report.contentRefresh = contentRefresh;
+      const refreshRepairs = contentRefreshRepairs(contentRefresh);
+      if (refreshRepairs.length) {
+        repairPlan = mergeRepairPlans(repairPlan, refreshRepairs);
+        report.repairPlan = repairPlan;
+      }
+    }
+
     const growthOpportunities = buildGrowthOpportunities(report);
     if (growthOpportunities.status === "ready") report.growthOpportunities = growthOpportunities;
     adopt("geoReadiness", buildGeoReadinessAudit(report));
@@ -549,7 +580,15 @@ export function createAuditEngine({
     tabs,
     extractionRules = [],
     onProgress = null,
-    { resume = null, stopAt = 0, checkUrl, crawlPolicy, robotsSkipped = new Set(), renderAll = false } = {}
+    {
+      resume = null,
+      stopAt = 0,
+      checkUrl,
+      crawlPolicy,
+      robotsSkipped = new Set(),
+      renderAll = false,
+      onPage = null
+    } = {}
   ) {
     let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
@@ -672,6 +711,7 @@ export function createAuditEngine({
         pages.push(page);
         try {
           onProgress?.(pages.length, maxPages);
+          onPage?.(page, pages.length);
         } catch (error) {
           console.error("Audit progress callback failed", error);
         }
@@ -1029,7 +1069,12 @@ export function createAuditEngine({
     }
   }
 
-  async function collectTopPagePerformance(startUrl, pages, options = {}) {
+  async function collectTopPagePerformance(
+    startUrl,
+    pages,
+    options = {},
+    pageSpeedFor = (url) => fetchPageSpeedInsights(url, options)
+  ) {
     const results = new Map();
     if (!shouldRunPageSpeed(startUrl, options)) return results;
     const seenSections = new Set();
@@ -1045,9 +1090,7 @@ export function createAuditEngine({
       })
       .slice(0, PAGESPEED_TOP_PAGES);
     const settled = await Promise.allSettled(
-      candidates.map(async (page) =>
-        parsePageSpeedResult(await fetchPageSpeedInsights(page.finalUrl || page.url, options))
-      )
+      candidates.map(async (page) => parsePageSpeedResult(await pageSpeedFor(page.finalUrl || page.url)))
     );
     settled.forEach((outcome, position) => {
       if (outcome.status === "fulfilled")
@@ -3178,6 +3221,23 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
 }
 
 const PAGESPEED_TOP_PAGES = 6;
+function likelyTopPages(home) {
+  const homeUrl = withoutHash(home.finalUrl || home.url);
+  const homeOrigin = safeOrigin(homeUrl);
+  const sections = new Set();
+  const picked = [];
+  for (const link of home.rendered?.internalLinks || []) {
+    const href = withoutHash(link.href);
+    if (href === homeUrl || safeOrigin(href) !== homeOrigin || !isLikelyHtmlUrl(href)) continue;
+    const section = pathSection(href);
+    if (sections.has(section)) continue;
+    sections.add(section);
+    picked.push(href);
+    if (picked.length === PAGESPEED_TOP_PAGES) break;
+  }
+  return picked;
+}
+
 const pathSection = (url = "") => {
   try {
     const segments = new URL(url).pathname.split("/").filter(Boolean);

@@ -5831,3 +5831,62 @@ a {
   border-radius: 8px;
   padding: 4px 8px;
 }
+
+.ignore-issue-form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.ignore-issue-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.ignore-issue-form .ignore-issue-scope {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.ignore-issue-form > div {
+  display: flex;
+  gap: 12px;
+}
+
+.ignored-issues {
+  margin-top: 16px;
+}
+
+.ignored-issues summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ignored-issues ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.ignored-issues li {
+  align-items: center;
+  border-top: 1px solid rgba(251, 248, 239, 0.1);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+
+.ignored-issues li div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ignored-issues li small {
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}

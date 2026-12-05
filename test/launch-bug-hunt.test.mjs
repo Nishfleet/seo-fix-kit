@@ -300,6 +300,8 @@ test("a running audit reports how many pages it has checked", async () => {
   await processAuditJob({ WAITLIST_DB: db }, jobId, {
     privateAddressResolver: async () => false,
     runAudit: async (_url, _env, options) => {
+      assert.equal(options.keywordRows, undefined);
+      assert.ok(Array.isArray((await options.lateOptions).keywordRows));
       options.onProgress(7, 10);
       await new Promise((resolve) => setImmediate(resolve));
       seen = await (await call(db, `/api/audit/jobs/${jobId}`, session)).json();
