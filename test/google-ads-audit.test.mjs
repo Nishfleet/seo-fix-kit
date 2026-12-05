@@ -613,7 +613,7 @@ test("Microsoft Advertising: audit reads the account that advertises the site, a
   let refreshCount = 0;
   const fetcher = async (url, init = {}) => {
     calls.push({ url, headers: init.headers || {}, body: init.body });
-    if (url.includes("login.microsoftonline.com")) {
+    if (new URL(url).hostname === "login.microsoftonline.com") {
       refreshCount += 1;
       assert.match(
         init.body,
@@ -622,7 +622,7 @@ test("Microsoft Advertising: audit reads the account that advertises the site, a
       );
       return Response.json({ access_token: "token", refresh_token: `refresh-${refreshCount + 1}` });
     }
-    if (url.startsWith("https://download.example/"))
+    if (new URL(url).hostname === "download.example")
       return new Response(zipOf("r.csv", csvText(reports[url.split("/").pop()])));
     const body = JSON.parse(init.body);
     assert.equal(init.headers.developertoken, "dev");
