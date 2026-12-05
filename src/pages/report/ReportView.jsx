@@ -49,6 +49,7 @@ const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
+const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
@@ -151,6 +152,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
+  const storeMarkup = report.storeMarkup || report.store_markup || null;
   const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness || null;
   const growthOpportunities = report.growthOpportunities || report.growth_opportunities || null;
   const geoReadiness = report.geoReadiness || report.geo_readiness || null;
@@ -258,7 +260,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <PaidAdsPanel ads={paidAds} reportId={report.id} />
       </Suspense>
     ),
-    platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />
+    platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />,
+    storeMarkup?.status === "ready" && (
+      <Suspense key="store" fallback={null}>
+        <StoreMarkupPanel audit={storeMarkup} />
+      </Suspense>
+    )
   ].filter(Boolean);
   const tabs = [
     { key: "problems", label: "Problems", count: issues.length },
