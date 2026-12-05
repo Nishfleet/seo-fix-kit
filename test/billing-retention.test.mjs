@@ -368,3 +368,17 @@ test("property: each dunning follow-up fires on exactly one cron window, and ren
     })
   );
 });
+
+test("regional plan products keep their interval and switch to the yearly product of the same price tier", async () => {
+  const { intervalForProduct, matchingProductId } = await import("../worker/lib/retention.js");
+  const env = {
+    ...DODO,
+    DODO_SEOFIXKIT_PRODUCT_MONITORING_T1_ID: "pdt_pro_t1",
+    DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_T1_ID: "pdt_pro_year_t1"
+  };
+  assert.equal(intervalForProduct(env, "proof_monitoring", "pdt_pro_year_t1"), "year");
+  assert.equal(intervalForProduct(env, "proof_monitoring", "pdt_pro_t1"), "month");
+  assert.equal(matchingProductId(env, "proof_monitoring", "year", "pdt_pro_t1"), "pdt_pro_year_t1");
+  assert.equal(matchingProductId(env, "proof_monitoring", "year", "pdt_pro"), "pdt_pro_year");
+  assert.equal(matchingProductId({}, "proof_monitoring", "year", "pdt_pro"), "");
+});

@@ -1,11 +1,5 @@
-import {
-  dodoAgencyAnnualProductId,
-  dodoAgencyProductId,
-  dodoApiKey,
-  dodoBaseUrl,
-  dodoMonitoringAnnualProductId,
-  dodoMonitoringProductId
-} from "../../shared/dodo.js";
+import { dodoApiKey, dodoBaseUrl } from "../../shared/dodo.js";
+import { PRICE_TIERS, planProductIds as regionalProductIds, regionalEnvName } from "../../shared/regional-pricing.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 
 const DAY = 86_400_000;
@@ -127,15 +121,45 @@ export function dodoRetentionReady(env = {}) {
   return Boolean(dodoApiKey(env) && dodoBaseUrl(env));
 }
 
+const PLAN_ENV = {
+  [OFFER_KEYS.MONITORING]: {
+    month: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID",
+    year: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"
+  },
+  [OFFER_KEYS.AGENCY_WORKSPACE]: {
+    month: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ID",
+    year: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID"
+  }
+};
+
+const envText = (env, name) => String(env?.[name] || "").trim();
+
 export function planProductIds(env = {}, offerKey = "") {
-  return offerKey === OFFER_KEYS.AGENCY_WORKSPACE
-    ? { month: dodoAgencyProductId(env), year: dodoAgencyAnnualProductId(env) }
-    : { month: dodoMonitoringProductId(env), year: dodoMonitoringAnnualProductId(env) };
+  const names = PLAN_ENV[offerKey] || PLAN_ENV[OFFER_KEYS.MONITORING];
+  return { month: regionalProductIds(env, names.month), year: regionalProductIds(env, names.year) };
+}
+
+export function allPlanProductIds(env = {}) {
+  return PLAN_KEYS.flatMap((key) => Object.values(planProductIds(env, key)).flat());
 }
 
 export function intervalForProduct(env, offerKey, productId) {
-  const ids = planProductIds(env, offerKey);
-  return ids.year && productId === ids.year ? "year" : "month";
+  return productId && planProductIds(env, offerKey).year.includes(productId) ? "year" : "month";
+}
+
+function productTier(env, names, productId) {
+  return Object.keys(PRICE_TIERS).find(
+    (tier) =>
+      productId && [names.month, names.year].some((name) => envText(env, regionalEnvName(name, tier)) === productId)
+  );
+}
+
+export function matchingProductId(env, offerKey, interval, currentProductId = "") {
+  const names = PLAN_ENV[offerKey] || PLAN_ENV[OFFER_KEYS.MONITORING];
+  const tier = productTier(env, names, currentProductId);
+  const base = envText(env, names[interval]);
+  if (!base) return "";
+  return (tier && envText(env, regionalEnvName(names[interval], tier))) || base;
 }
 
 export function renewalNoticeKey({ interval = "month", periodEnd = "", createdAt = "", now = new Date() } = {}) {
@@ -407,7 +431,7 @@ export async function readOnlyGraceCovers(env, ownerEmail, reportId, now = new D
 }
 
 export async function winBackCheckoutCode(env, ownerEmail, productId, now = new Date()) {
-  const plans = PLAN_KEYS.flatMap((key) => Object.values(planProductIds(env, key))).filter(Boolean);
+  const plans = allPlanProductIds(env);
   if (!ownerEmail || !productId || !plans.includes(productId)) return "";
   const row = await env.WAITLIST_DB.prepare(
     `SELECT discount_code FROM retention_actions

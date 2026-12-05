@@ -21,7 +21,7 @@ import {
   pauseOfferOn,
   pickSaveOffer,
   planName,
-  planProductIds,
+  matchingProductId,
   READ_ONLY_GRACE_DAYS,
   recordRetentionAction,
   resumeDodoSubscription,
@@ -55,7 +55,7 @@ function saveOffersFor(env, row) {
   const input = {
     offerKey: row.offer_key,
     interval,
-    yearlyAvailable: Boolean(planProductIds(env, row.offer_key).year),
+    yearlyAvailable: Boolean(matchingProductId(env, row.offer_key, "year", row.product_id)),
     pauseOn: pauseOfferOn(env),
     discountPercent: saveDiscountPercent(env)
   };
@@ -207,7 +207,9 @@ async function acceptSaveOffer(request, env) {
       await pauseDodoSubscription(env, row.subscription_id);
       resumeAt = addMonths(now.toISOString(), Number(months));
     } else if (offer === "yearly") {
-      await changeDodoPlan(env, row.subscription_id, { productId: planProductIds(env, row.offer_key).year });
+      await changeDodoPlan(env, row.subscription_id, {
+        productId: matchingProductId(env, row.offer_key, "year", row.product_id)
+      });
     } else {
       discountCode = await createDodoPercentDiscount(env, {
         percent: allowed.percent,

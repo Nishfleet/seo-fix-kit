@@ -22,7 +22,7 @@ import {
   latestCancelReason,
   lifecycleEventKind,
   lifecycleStateFromEvents,
-  planProductIds,
+  allPlanProductIds,
   READ_ONLY_GRACE_DAYS,
   recordRetentionAction,
   renewalNoticeKey,
@@ -663,9 +663,7 @@ async function winBackDiscount(env, ownerEmail, reason, now) {
   const percent = winBackDiscountPercent(env);
   if (!percent || reason !== "price" || !dodoRetentionReady(env)) return null;
   try {
-    const productIds = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE].flatMap((key) =>
-      Object.values(planProductIds(env, key))
-    );
+    const productIds = allPlanProductIds(env);
     const code = await createDodoPercentDiscount(env, {
       percent,
       name: "Win-back",
