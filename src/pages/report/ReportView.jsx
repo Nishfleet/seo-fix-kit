@@ -59,6 +59,7 @@ const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
@@ -171,6 +172,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const localDepth = report.localDepth || report.local_depth || null;
   const multiLocation = report.multiLocation || report.multi_location || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
+  const bingOrganic =
+    (report.bingOrganic || report.bing_organic)?.status === "ready" ? report.bingOrganic || report.bing_organic : null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const storeMarkup = report.storeMarkup || report.store_markup || null;
@@ -196,7 +199,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const insightPanels = [
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
     searchPerformance?.status === "ready" && (
-      <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} />
+      <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} bing={bingOrganic} />
+    ),
+    searchPerformance?.status !== "ready" && bingOrganic && (
+      <Suspense key="bing-organic" fallback={null}>
+        <BingOrganicPanel bing={bingOrganic} />
+      </Suspense>
     ),
     report.id && !report.teaser && (
       <Suspense key="callrail" fallback={null}>

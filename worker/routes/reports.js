@@ -4,7 +4,16 @@ import { dodoRepairSprintCheckoutConfigStatus } from "../../shared/dodo.js";
 import { repairSprintEligibilityFromProposals } from "../../shared/offers.js";
 import { buildRepairProposalsFromReport } from "../../shared/repair-execution.js";
 import { buildRemediationBrief } from "../../shared/remediation-brief.js";
-import { betaAccessResponse, betaAccessStatus, revokeOwnedRoute } from "../lib/auth.js";
+import {
+  betaAccessResponse,
+  betaAccessStatus,
+  betaSessionTokenFromRequest,
+  revokeOwnedRoute,
+  setSessionWorkspace,
+  workspacesFor
+} from "../lib/auth.js";
+import { sendTeamEmail, teamAssignedMessage, teamInviteMessage } from "../lib/team-emails.js";
+import { sha256Hex } from "../lib/security.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
@@ -58,6 +67,8 @@ const ContentPolicyBody = body({
     .nullish()
     .transform((value) => value || "")
 });
+
+const WorkspaceBody = body({ owner: text(254) });
 
 const RepairProposalApprovalBody = body({ action: text(40), ownerNote: text(1000), owner_note: text(1000) });
 
@@ -132,7 +143,39 @@ async function createTeamMember(request, env) {
       null
     )
     .run();
-  return jsonNoStore({ ok: true, member: teamMemberResponse(row) });
+  const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
+  const invited = await sendTeamEmail(
+    env,
+    memberEmail,
+    teamInviteMessage({ ownerEmail: access.ownerEmail, role: row.role, appOrigin })
+  );
+  return jsonNoStore({ ok: true, member: teamMemberResponse(row), invited });
+}
+
+async function listWorkspaces(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const userEmail = access.userEmail || access.ownerEmail;
+  const shared = await workspacesFor(env, userEmail);
+  return jsonNoStore({
+    ok: true,
+    current: access.memberEmail ? access.ownerEmail : "",
+    role: access.teamRole || "owner",
+    workspaces: [{ owner: "", role: "owner", own: true }, ...shared.map((item) => ({ ...item, own: false }))]
+  });
+}
+
+async function switchWorkspace(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, WorkspaceBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const token = betaSessionTokenFromRequest(request);
+  if (!token) return jsonNoStore({ error: "Sign in again to switch workspace." }, 401);
+  const userEmail = access.userEmail || access.ownerEmail;
+  const result = await setSessionWorkspace(env, await sha256Hex(token), userEmail, parsed.data.owner);
+  if (!result.ok) return jsonNoStore({ error: result.error }, result.status);
+  return jsonNoStore({ ok: true, current: result.workspace });
 }
 
 const revokeTeamMember = revokeOwnedRoute("/api/team/members/", "team_members", "Teammate not found.");
@@ -379,6 +422,8 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
   const members = await teamMembersForOwner(env, access.ownerEmail);
   const assignees = new Set(members.map((member) => member.email));
   const now = new Date().toISOString();
+  const actor = access.userEmail || access.ownerEmail;
+  const newlyAssigned = new Map();
 
   for (const item of items.slice(0, 50)) {
     const issueId = cleanText(item?.issueId || item?.issue_id || "", 160);
@@ -389,7 +434,7 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       return { ok: false, error: "Pick an active teammate to assign this problem to." };
     }
     const existing = await env.WAITLIST_DB.prepare(
-      `SELECT id, created_at FROM issue_collaboration WHERE report_id = ? AND issue_id = ? LIMIT 1`
+      `SELECT id, created_at, assignee_email FROM issue_collaboration WHERE report_id = ? AND issue_id = ? LIMIT 1`
     )
       .bind(reportId, issueId)
       .first();
@@ -403,8 +448,12 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       note: cleanText(item?.note || "", 1200),
       created_at: existing?.created_at || now,
       updated_at: now,
-      updated_by_email: access.ownerEmail
+      updated_by_email: actor
     };
+    if (assigneeEmail && assigneeEmail !== actor && assigneeEmail !== (existing?.assignee_email || "")) {
+      const issue = issues.find((candidate) => candidate.id === issueId);
+      newlyAssigned.set(assigneeEmail, [...(newlyAssigned.get(assigneeEmail) || []), issue]);
+    }
     await env.WAITLIST_DB.prepare(
       `INSERT INTO issue_collaboration (id, report_id, owner_email, issue_id, assignee_email, status, note, created_at,
         updated_at, updated_by_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(report_id, issue_id) DO UPDATE
@@ -425,7 +474,15 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       )
       .run();
   }
-  return { ok: true };
+  const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
+  for (const [assignee, assigned] of newlyAssigned) {
+    await sendTeamEmail(
+      env,
+      assignee,
+      teamAssignedMessage({ assignerEmail: actor, items: assigned, reportId, appOrigin })
+    );
+  }
+  return { ok: true, notified: [...newlyAssigned.keys()] };
 }
 
 const reportIssuesForCollaboration = (report = {}) =>
@@ -477,7 +534,12 @@ async function getSavedReport(request, env) {
     }
   }
   if (row.owner_email && row.owner_email !== access.ownerEmail) return json({ error: "Report not found." }, 404);
-  if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
     return json({ error: "Report not found." }, 404);
   }
 
@@ -664,6 +726,7 @@ export {
   getSavedReport,
   getTeamMembers,
   issueCollaborationResponse,
+  listWorkspaces,
   reportCollaborationResponse,
   reportIdFromSuffixPath,
   reportIssuesForCollaboration,
@@ -674,6 +737,7 @@ export {
   saveIssueCollaborations,
   saveReportCollaboration,
   summarizeIssuePatterns,
+  switchWorkspace,
   teamMemberResponse,
   teamMembersForOwner,
   updateRepairProposalApproval
