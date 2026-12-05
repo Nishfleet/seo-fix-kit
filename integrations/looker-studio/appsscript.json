@@ -1,0 +1,21 @@
+{
+  "timeZone": "Etc/UTC",
+  "runtimeVersion": "V8",
+  "exceptionLogging": "STACKDRIVER",
+  "oauthScopes": ["https://www.googleapis.com/auth/script.external_request"],
+  "dataStudio": {
+    "name": "SEO Fix Kit",
+    "company": "SEO Fix Kit",
+    "companyUrl": "https://seofixkit.com",
+    "logoUrl": "https://seofixkit.com/brand/app-icon-48.png",
+    "addonUrl": "https://seofixkit.com/docs",
+    "supportUrl": "https://seofixkit.com/support",
+    "privacyPolicyUrl": "https://seofixkit.com/privacy",
+    "termsOfServiceUrl": "https://seofixkit.com/terms",
+    "description": "SEO audit scores, problem counts, open issues and Search Console clicks for the sites in your SEO Fix Kit account. Connect with an SEO Fix Kit API key.",
+    "shortDescription": "SEO audit scores, issues and Search Console data.",
+    "authType": ["KEY"],
+    "feeType": ["FREE_TRIAL"],
+    "sources": []
+  }
+}

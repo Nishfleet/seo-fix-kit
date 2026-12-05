@@ -4,6 +4,7 @@ import { keywordRowsSummary } from "../../shared/keyword-rank-audit.js";
 import { localSeoInputSummary } from "../../shared/local-seo-audit.js";
 import { apiRepairQueueStatusResponse, apiRepairQueueSummary } from "../../shared/repair-queue.js";
 import { renderedCrawlTargetSummary } from "../../shared/rendered-crawl-scale.js";
+import { teaserArea } from "../../shared/report-teaser.js";
 import { parseJson, safeHostname, scheduleCadenceLabel } from "./text.js";
 
 function auditJobResponse(row = {}) {
@@ -111,6 +112,7 @@ function apiIssueResponse(finding = {}, repairQueueItem = null) {
     id: finding.id || "",
     severity: finding.severity || "notice",
     title: finding.title || "",
+    area: teaserArea(finding.title),
     page_url: finding.pageUrl || "",
     page_label: finding.pageLabel || "",
     evidence: finding.evidence || "",

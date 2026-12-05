@@ -163,7 +163,7 @@ export const DOC_SECTIONS = [
     title: "API and MCP",
     body: [
       "Create an API key under Developers in your account and send it as Authorization: Bearer <key>.",
-      "POST /v1/page-check checks one page. POST /v1/audits starts a site audit; GET /v1/audits/{id}, /issues and /report read it. GET and PATCH /v1/audits/{id}/repair-queue manage the repair queue. GET /v1/links returns authority, referring domains and the link gap.",
+      "POST /v1/page-check checks one page. POST /v1/audits starts a site audit; GET /v1/audits/{id}, /issues and /report read it. GET and PATCH /v1/audits/{id}/repair-queue manage the repair queue. GET /v1/links returns authority, referring domains and the link gap. GET /v1/looker/audits returns flat score rows per site for dashboards.",
       "Webhooks: audit.completed, audit.failed and the repair_action.* lifecycle events, signed with an HMAC header.",
       "MCP: run claude mcp add --transport http seofixkit https://seofixkit.com/mcp (or add the URL in Cursor, Codex or Windsurf) and sign in in the browser. No API key and no Google Cloud setup. npx skills add seofixkit.com installs the matching skill.",
       "With Search Console connected, the gsc_ tools find striking-distance pages, CTR leaks, comparison and question searches, cannibalization and unindexed pages, so your coding agent can fix them in your codebase. The same data is at /v1/search-console/*.",
