@@ -128,6 +128,45 @@ test("links Google can't follow, malformed hrefs and retired schema are found wi
     "Structured data for rich results Google has retired"
   ])
     assert.ok(titles.includes(expected), expected);
+  const { retiredMarkup } = await import("../shared/hygiene-rules.js");
+  const markup = (value) => [JSON.stringify(value)];
+  assert.deepEqual(
+    [
+      ...retiredMarkup(
+        markup({
+          "@graph": [
+            { "@type": "Course", name: "A", hasCourseInstance: { "@type": "CourseInstance" } },
+            { "@type": "VideoObject", name: "V", learningResourceType: "lesson" },
+            { "@type": "Car", name: "C", offers: { price: 1 } },
+            { "@type": "Dataset", name: "D" }
+          ]
+        })
+      ).keys()
+    ].sort(),
+    ["Car", "Course", "CourseInstance", "Dataset", "VideoObject"]
+  );
+  assert.equal(
+    retiredMarkup(
+      markup([
+        { "@type": "Course", name: "list item only" },
+        { "@type": "VideoObject", name: "plain video" },
+        { "@type": "Car", name: "no offer" },
+        { "@type": "Product", name: "P" }
+      ])
+    ).size,
+    0
+  );
+  const { structuredDataProblems } = await import("../shared/site-audit-rules.js");
+  assert.deepEqual(structuredDataProblems(markup({ "@type": ["Course", "Dataset"] })), []);
+  const retiredTitles = hygieneFindings({
+    pages: [
+      {
+        ...page("/faq", {}),
+        static: { hygiene: {}, schemaTypes: ["FAQPage"], schemaJson: markup({ "@type": "Dataset", name: "D" }) }
+      }
+    ]
+  }).map((item) => item.title);
+  assert.ok(retiredTitles.includes("Structured data for rich results Google has retired"));
   const clean = htmlHygiene(`<a href="/a">a</a>`, `<a href="/a">a</a>`, "https://shop.example/", "");
   assert.equal(clean.uncrawlableCount + clean.malformedCount, 0);
 });
