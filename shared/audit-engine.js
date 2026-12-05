@@ -4512,7 +4512,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/seo-checklist": "2026-12-04T19:47:40Z"
 };
 
-export const ROOT_UNDATED_PATHS = ["/status"];
+export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];
 
 export function rootSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(
