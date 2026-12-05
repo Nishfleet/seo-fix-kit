@@ -19,7 +19,8 @@ concurrency:
 jobs:
   # Every gate that used to run in one serial job now runs in parallel jobs:
   # static checks, unit tests + build budget, and the e2e suite in 4 shards.
-  # Playwright spent ~140s of the old ~200s job on 2 workers; 4 shards cut that ~4x.
+  # Playwright spent ~140s of the old ~200s job on 2 workers; 4 shards cut that ~4x,
+  # and 4 workers per shard (one per runner vCPU) cut each shard's run by about a quarter.
   static:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
