@@ -12,7 +12,18 @@ import {
   localSeoPackTeaser,
   reviewGap
 } from "../shared/local-seo-pack.js";
-import { gridPoints, localRankGridTeaser, sameBusiness } from "../shared/local-rank-grid.js";
+import {
+  GRID_SIZES,
+  GRID_SPACINGS_KM,
+  MAPS_COST_USD,
+  affordableKeywords,
+  gridPoints,
+  gridSetting,
+  localRankGridTeaser,
+  sameBusiness
+} from "../shared/local-rank-grid.js";
+import { parseLocalSeoInput } from "../shared/local-seo-audit.js";
+import { reviewLink, reviewPolicyProblems, reviewRequestKit } from "../shared/review-requests.js";
 import { keywordDifficulty, parseOrganic, rankSummary, rankTrackingTeaser } from "../shared/rank-tracking.js";
 import { createAllowance, spendMonth } from "../shared/spend-budget.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
@@ -309,6 +320,112 @@ test("the Maps rank grid is a square centred on the listing, one spacing apart",
   );
   assert.ok(sameBusiness({ title: "Joe's Café & Bar" }, { name: "Joes Cafe and Bar" }));
   assert.ok(!sameBusiness({ title: "Joe's Pizza" }, { name: "Joe's Café" }));
+});
+
+test("a chosen grid size and spacing is always a square centred on the listing, and never runs past the allowance", () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom(...GRID_SIZES),
+      fc.constantFrom(...GRID_SPACINGS_KM),
+      fc.double({ min: -60, max: 60, noNaN: true }),
+      (size, spacingKm, lat) => {
+        const points = gridPoints(lat, 10, size, spacingKm);
+        assert.equal(points.length, size * size);
+        const centre = points[(size * size - 1) / 2];
+        assert.ok(Math.abs(centre.lat - lat) < 1e-5 && Math.abs(centre.lng - 10) < 1e-5);
+        assert.equal(centre.row, (size - 1) / 2);
+        assert.ok(Math.abs((points[0].lat - points[size].lat) * 111.32 - spacingKm) < 0.01);
+      }
+    )
+  );
+  fc.assert(
+    fc.property(fc.anything(), fc.anything(), (size, spacing) => {
+      const setting = gridSetting(size, spacing);
+      assert.ok(GRID_SIZES.includes(setting.size) && GRID_SPACINGS_KM.includes(setting.spacingKm));
+    })
+  );
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 1, max: 5 }),
+      fc.constantFrom(...GRID_SIZES),
+      fc.double({ min: 0, max: 50, noNaN: true }),
+      (cap, size, left) => {
+        const count = affordableKeywords(cap, size, left, MAPS_COST_USD);
+        assert.ok(count <= cap);
+        if (count > 1) assert.ok(count * size * size * MAPS_COST_USD + MAPS_COST_USD <= left + 1e-9);
+      }
+    )
+  );
+  assert.deepEqual(gridSetting("13", "0.25"), { size: 13, spacingKm: 0.25 });
+  assert.deepEqual(gridSetting(4, 7), { size: 5, spacingKm: 1 });
+  const parsed = parseLocalSeoInput({ localSeo: { businessName: "Bright", gridSize: 9, gridSpacingKm: 2 } });
+  assert.equal(parsed.input.gridSize, 9);
+  assert.equal(parsed.input.gridSpacingKm, 2);
+});
+
+test("review requests link to Google's review form, never gate or reward, and come with ready copy", () => {
+  assert.equal(
+    reviewLink({ placeId: "ChIJN1t_tDeuEmsRUsoyG83frY4" }),
+    "https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4"
+  );
+  assert.equal(reviewLink({ newReviewUri: "https://g.page/r/abc/review" }), "https://g.page/r/abc/review");
+  assert.equal(reviewLink({ newReviewUri: "https://evil.example/review", placeId: "bad id" }), "");
+  assert.equal(reviewLink({ newReviewUri: "javascript:alert(1)" }), "");
+  assert.deepEqual(
+    reviewPolicyProblems(
+      "If you were happy with us, please review us on Google. Leave a 5-star review and get 10% off for your review."
+    ).map((p) => p.id),
+    ["gating", "incentive", "stars"]
+  );
+  const kit = reviewRequestKit({
+    grid: { business: { placeId: "ChIJN1t_tDeuEmsRUsoyG83frY4", listedName: "Bright Dental" } }
+  });
+  assert.equal(kit.source, "maps");
+  assert.ok(kit.templates.emailBody.includes(kit.link) && kit.templates.sms.includes(kit.link));
+  for (const text of Object.values(kit.templates)) assert.deepEqual(reviewPolicyProblems(text), []);
+  const listed = reviewRequestKit({
+    listing: {
+      title: "Bright",
+      metadata: { newReviewUri: "https://g.page/r/x/review", placeId: "ChIJN1t_tDeuEmsRUsoyG83frY4" }
+    }
+  });
+  assert.equal(listed.source, "business-profile");
+  assert.equal(listed.link, "https://g.page/r/x/review");
+  assert.equal(reviewRequestKit({}), null);
+});
+
+test("a 3 by 3 grid two kilometres apart searches nine points per keyword, zoomed out to match", async () => {
+  const seen = [];
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(String(init.body));
+    seen.push(body);
+    if (String(url).endsWith("/places")) {
+      return Response.json({
+        places: [{ title: "Bright Dental", latitude: 51.5, longitude: -0.12, cid: "42", placeId: "ChIJabcdefghijk" }]
+      });
+    }
+    return Response.json({ places: [{ title: "Bright Dental", cid: "42", position: 1 }] });
+  };
+  const grid = await localRankGridForAudit(
+    { SERPER_API_KEY: "key", REPORTS: memoryBucket() },
+    { access_mode: "founder-override", target_url: "https://brightdental.co.uk/" },
+    {
+      localSeo: {
+        enabled: true,
+        businessName: "Bright Dental",
+        localKeywords: ["dentist"],
+        gridSize: 3,
+        gridSpacingKm: 2
+      },
+      fetcher
+    }
+  );
+  assert.equal(grid.size, 3);
+  assert.equal(grid.spacingKm, 2);
+  assert.equal(grid.business.placeId, "ChIJabcdefghijk");
+  assert.equal(grid.keywords[0].cells.length, 9);
+  assert.equal(seen.length, 1 + 9);
+  assert.ok(seen.slice(1).every((body) => body.ll.endsWith(",13z")));
 });
 
 test("the Maps rank grid finds the listing, ranks it at every point and names who beats it", async () => {
