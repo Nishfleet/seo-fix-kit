@@ -1051,18 +1051,27 @@ async function processAuditJob(env, jobId, context = {}) {
     await submitFixedPagesToBing(env, row, saved).catch((error) =>
       console.error("Bing URL submission failed", jobId, error)
     );
-    await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
-      audit: apiAuditResponse({
-        ...row,
-        status: "completed",
-        report_id: saved.id,
-        completed_at: completedAt,
-        updated_at: completedAt
-      }),
-      report: (await hasFullReportAccess(env, { ownerEmail: row.owner_email }, saved.id))
-        ? apiReportResponse(saved)
-        : teaseReport(saved)
+    const fullAccess = await hasFullReportAccess(env, { ownerEmail: row.owner_email }, saved.id);
+    const completedAudit = apiAuditResponse({
+      ...row,
+      status: "completed",
+      report_id: saved.id,
+      completed_at: completedAt,
+      updated_at: completedAt
     });
+    await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
+      audit: completedAudit,
+      report: fullAccess ? apiReportResponse(saved) : teaseReport(saved)
+    });
+    const pageChanges = saved.reportDelta?.pageChanges;
+    if (fullAccess && Number(pageChanges?.criticalCount || 0) > 0)
+      await deliverApiWebhooks(env, row.owner_email, "page.critical_change", {
+        audit: completedAudit,
+        report_id: saved.id,
+        url: saved.url,
+        critical: pageChanges.critical,
+        critical_count: pageChanges.criticalCount
+      });
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
     if (error?.code === "BROWSER_BUSY" && row.created_at && row.created_at > isoSecondsFromNow(-2 * 60 * 60)) {

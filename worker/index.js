@@ -33,6 +33,7 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
+import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
@@ -284,6 +285,7 @@ for (const path of [
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
   "/api/reports/:id/log-analysis",
+  "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
   "/api/reports/:id/fan-out",
@@ -306,6 +308,8 @@ app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
+app.get("/api/reports/:id/competitor-playbook", route(getCompetitorPlaybook));
+app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));

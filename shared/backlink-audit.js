@@ -1,3 +1,4 @@
+import { isAssetUrl } from "./backlinks.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, splitDelimitedLine } from "./text.js";
 import { absoluteUrl, bareHost, safeOrigin, stripHash } from "./url.js";
@@ -32,6 +33,7 @@ export function parseBacklinkRows(input = {}, targetUrl = "", options = {}) {
   const rows = Array.isArray(raw) ? raw : parseBacklinkText(raw);
   const normalized = [];
   const seen = new Set();
+  let assetLinks = 0;
   const limit = Math.min(Math.max(Number(options.limit || MAX_BACKLINK_ROWS), 1), MAX_BACKLINK_ROWS);
 
   for (const row of rows) {
@@ -52,6 +54,10 @@ export function parseBacklinkRows(input = {}, targetUrl = "", options = {}) {
     if (!options.allowPrivate && (isPrivateHost(sourceUrl) || isPrivateHost(linkTarget))) {
       return { ok: false, error: "Backlink URLs must be public. Remove private or local URLs and try again." };
     }
+    if (isAssetUrl(linkTarget)) {
+      assetLinks += 1;
+      continue;
+    }
     const key = `${sourceUrl}|${linkTarget}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -66,7 +72,7 @@ export function parseBacklinkRows(input = {}, targetUrl = "", options = {}) {
     });
   }
 
-  return { ok: true, rows: normalized };
+  return { ok: true, rows: normalized, assetLinks };
 }
 
 export function backlinkRowsKey(rows = []) {
@@ -98,7 +104,13 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
     limit: options.limit || MAX_BACKLINK_ROWS
   });
   if (!parsed.ok || !parsed.rows.length) {
-    return { status: "skipped", source, summary: { imported: 0 }, rows: [], repairOpportunities: [] };
+    return {
+      status: "skipped",
+      source,
+      summary: { imported: 0, assetLinksFiltered: parsed.assetLinks || 0 },
+      rows: [],
+      repairOpportunities: []
+    };
   }
 
   const targetOrigin = safeOrigin(report.url || report.origin || "");
@@ -122,6 +134,7 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
   const repairOpportunities = backlinkRepairOpportunities(rows, anchorRisks);
   const summary = {
     imported: rows.length,
+    assetLinksFiltered: parsed.assetLinks,
     live: rows.filter((row) => row.live).length,
     lost: rows.filter((row) => row.lost).length,
     toxicRisk: rows.filter((row) => row.riskySignals?.length).length,

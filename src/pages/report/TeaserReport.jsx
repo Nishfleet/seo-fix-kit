@@ -166,6 +166,12 @@ export function TeaserReport({ report }) {
             <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
           </p>
         )}
+        {report.competitorPlaybook && (
+          <p className="teaser-gain">
+            Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you lack. Unlock
+            your content calendar.
+          </p>
+        )}
         {report.linkProfile && (
           <p className="teaser-gain">
             Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}

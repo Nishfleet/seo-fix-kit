@@ -65,6 +65,7 @@ function shouldEmailAudit(job, report) {
   if (job.access_mode === "api") return false;
   if (job.schedule_id) return true;
   if (Number(job.max_pages || 1) > 1) return true;
+  if (Number(report.reportDelta?.pageChanges?.criticalCount || 0) > 0) return true;
   return report.reportDelta?.status !== "ready";
 }
 
@@ -148,11 +149,22 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
   const newTitles = locked ? [] : uniqueTitles(delta?.newIssues);
   const fixHeading = locked ? "Where the problems are" : delta ? "Fix next" : "Fix these first";
 
+  const criticalChanges = delta?.pageChanges?.critical || [];
+  const criticalCount = Number(delta?.pageChanges?.criticalCount || criticalChanges.length);
+  const criticalLines = locked
+    ? []
+    : criticalChanges.slice(0, 5).map((change) => `${change.title}${change.after ? ` (${change.after})` : ""}`);
+
   const milestone = delta && scoreDelta > 0 ? [100, 90].find((mark) => score >= mark && score - scoreDelta < mark) : 0;
 
   let subject;
   let headline;
-  if (milestone) {
+  if (criticalCount) {
+    subject = `${host}: ${plural(criticalCount, "critical change")} since the last check`;
+    headline = locked
+      ? `${plural(criticalCount, "page")} on ${host} changed in a way that can drop it from Google.`
+      : `${criticalChanges[0].title}. Check it before Google recrawls.`;
+  } else if (milestone) {
     subject = milestone === 100 ? `${host} scored a perfect 100` : `${host} crossed 90: score ${score}`;
     headline =
       milestone === 100
@@ -249,6 +261,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     `<p style="color:${GOOD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${kicker}</p>`,
     `<p style="font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 20px">${escapeHtml(headline)}</p>`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr>${statCells}</tr></table>`,
+    listBlock("Critical changes since last check", criticalLines, BAD, "!"),
     listBlock("Fixed since last check", fixedTitles, GOOD, "✓"),
     listBlock("New since last check", newTitles, BAD, "!"),
     fixBlock,
@@ -268,6 +281,9 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     delta
       ? `Fixed: ${fixedCount} · New: ${newCount} · Still open: ${Number(summary.persistentIssuesCount || 0)}`
       : `Problems: ${openCount} · Pages checked: ${pagesScanned}`,
+    ...(criticalLines.length
+      ? ["", "Critical changes since last check:", ...criticalLines.map((line) => `- ${line}`)]
+      : []),
     ...(fixedTitles.length ? ["", "Fixed since last check:", ...fixedTitles.map((title) => `- ${title}`)] : []),
     ...(newTitles.length ? ["", "New since last check:", ...newTitles.map((title) => `- ${title}`)] : []),
     ...(fixes.length ? ["", `${fixHeading}:`, ...fixes.map((fix, index) => `${index + 1}. ${fix.title}`)] : []),
@@ -306,4 +322,4 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
   }
 }
 
-export { emailPreferencesFor, preferencesForToken, sendAuditCompletedEmail, setAuditEmails };
+export { buildAuditEmail, emailPreferencesFor, preferencesForToken, sendAuditCompletedEmail, setAuditEmails };

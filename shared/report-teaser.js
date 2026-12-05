@@ -1,3 +1,4 @@
+import { competitorPlaybookTeaser } from "./competitor-playbook.js";
 import { linkProfileTeaser } from "./link-graph.js";
 import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportunities.js";
 import { localRankGridTeaser } from "./local-rank-grid.js";
@@ -110,9 +111,18 @@ function teaseReport(report = {}, extra = {}) {
     linkProfile: linkProfileTeaser(report.linkProfile),
     linkOpportunities: linkOpportunitiesTeaser(reportLinkOpportunities(report)),
     rankTracking: rankTrackingTeaser(report.rankTracking),
+    competitorPlaybook: competitorPlaybookTeaser(report.competitorPlaybook),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
     paidAds: paidAdsTeaser(report.paidAds),
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
+    pageChanges:
+      report.reportDelta?.pageChanges?.status === "ready"
+        ? {
+            status: "locked",
+            critical: Number(report.reportDelta.pageChanges.criticalCount || 0),
+            changes: Number(report.reportDelta.pageChanges.changesCount || 0)
+          }
+        : null,
     ...extra
   };
 }

@@ -66,6 +66,8 @@ export default function LinkProfilePanel({ profile }) {
             ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
             : ""}
           .
+          {profile.backlinks.assetLinksFiltered > 0 &&
+            ` ${formatCount(profile.backlinks.assetLinksFiltered)} links to images, scripts and CDN hosts are left out because they are embedded files, not backlinks.`}
         </p>
       )}
     </section>

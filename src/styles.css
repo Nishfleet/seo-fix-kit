@@ -1599,6 +1599,39 @@ a {
   overflow-wrap: anywhere;
 }
 
+.page-changes {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.page-changes ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.page-changes li {
+  border-top: 1px solid rgba(251, 248, 239, 0.1);
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.page-changes li small {
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.page-changes summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
 .backlink-row.is-live,
 .rendered-crawl-scale-row.is-live,
 .crawl-intelligence-row.is-live,
@@ -5682,6 +5715,52 @@ a {
 
 .report-language .form-message {
   flex-basis: 100%;
+}
+
+.playbook-competitor h3,
+.playbook-calendar-head h3 {
+  margin: 20px 0 8px;
+}
+
+.playbook-calendar-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.playbook-table td,
+.playbook-table th {
+  text-align: left;
+  vertical-align: top;
+}
+
+.playbook-table .playbook-why {
+  color: var(--ink-soft);
+  min-width: 260px;
+  white-space: normal;
+}
+
+.playbook-table td:nth-child(2) {
+  white-space: normal;
+}
+
+.playbook-panel {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.playbook-panel .log-analysis-results,
+.playbook-competitor {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.playbook-panel li,
+.playbook-panel .quiet-note {
+  overflow-wrap: anywhere;
 }
 
 .rank-grid-list {
