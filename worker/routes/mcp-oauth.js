@@ -299,7 +299,7 @@ function signInHandoff(request, params, url) {
       httpOnly: true,
       sameSite: "lax",
       maxAge: PENDING_TTL_SECONDS,
-      secure: url.protocol === "https:"
+      secure: true
     })
   );
   return new Response(null, { status: 303, headers });
@@ -337,7 +337,10 @@ ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previe
 <p class="small">You'll return to ${escapeHtml(returnsTo)}. Disconnect any time under Developer API in your account.</p>`,
     { formTarget }
   );
-  response.headers.append("set-cookie", serializeCookie(PENDING_COOKIE, "", { path: "/", maxAge: 0 }));
+  response.headers.append(
+    "set-cookie",
+    serializeCookie(PENDING_COOKIE, "", { path: "/", httpOnly: true, sameSite: "lax", maxAge: 0, secure: true })
+  );
   return response;
 }
 
