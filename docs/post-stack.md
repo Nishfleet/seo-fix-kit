@@ -52,4 +52,4 @@ For one keyword (picked by hand or from tracked keywords not yet in the top 3):
 - Same under `/v1/audits/{audit_id}/post-stacks` with an API key (GET returns
   counts only without a paid plan).
 - MCP tools `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts`.
-- Tables `post_stacks`, `post_stack_posts` (migration 0143), deleted with the account.
+- Tables `post_stacks`, `post_stack_posts` (migration 0144), deleted with the account.
