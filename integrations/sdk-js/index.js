@@ -191,6 +191,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/links`, { query: pick(params, ["domain", "competitors"]) });
   }
 
+  listLookerAudits(params = {}) {
+    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   createWebhook(body) {
     return this.request("POST", `/v1/webhooks`, { body });
   }

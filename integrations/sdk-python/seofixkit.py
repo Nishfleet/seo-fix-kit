@@ -204,6 +204,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/links", body=None, query=_pick(params, ['domain','competitors']))
 
+    def list_looker_audits(self, params=None):
+        """List audit scores as flat rows. GET /v1/looker/audits"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+
     def create_webhook(self, body=None):
         """Add a webhook. POST /v1/webhooks"""
         return self.request("POST", f"/v1/webhooks", body=body, query=None)
