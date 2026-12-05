@@ -115,7 +115,11 @@ test("the snippet carries the same fixes and can't break out of its script tag",
 test("the edge worker answers AI agents with Markdown and points the homepage at the sitemap", async () => {
   const script = edgeWorkerScript(OPS, {
     siteHost: "shop.example.com",
-    links: agentLinks({ sitemaps: ["https://shop.example.com/sitemap.xml"], llmsTxt: true, origin: "https://shop.example.com" })
+    links: agentLinks({
+      sitemaps: ["https://shop.example.com/sitemap.xml"],
+      llmsTxt: true,
+      origin: "https://shop.example.com"
+    })
   });
   const upstream =
     '<html><head><title>Old</title></head><body><nav><a href="/x">Menu</a></nav><main><h1>Trail shoes</h1><p>Grip &amp; drop on <a href="/care">care</a>.</p><script>evil()</script></main></body></html>';

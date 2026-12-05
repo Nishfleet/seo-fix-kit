@@ -1,4 +1,3 @@
-
 export const AGENT_DISCOVERY_FILES = [
   { key: "apiCatalog", path: "/.well-known/api-catalog", label: "API catalog (RFC 9727)", tier: "saas" },
   {
@@ -33,7 +32,9 @@ export const HEAVY_PAGE_TOKENS = 100_000;
 
 export const MARKDOWN_WORTH_TOKENS = 5_000;
 const markdownMissing = (check) =>
-  Boolean(check?.markdown?.checked && !check.markdown.served && (check.sampleTokens?.htmlTokens || 0) >= MARKDOWN_WORTH_TOKENS);
+  Boolean(
+    check?.markdown?.checked && !check.markdown.served && (check.sampleTokens?.htmlTokens || 0) >= MARKDOWN_WORTH_TOKENS
+  );
 const DOCS = {
   markdown: "https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/",
   readiness: "https://blog.cloudflare.com/agent-readiness/",
@@ -78,7 +79,10 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
   else body = body.replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, "");
   let text = body
     .replace(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, tag, inner) => {
-      const label = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      const label = inner
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       return label ? `\n\n${"#".repeat(Number(tag[1]))} ${label}\n\n` : "";
     })
     .replace(/<img\b[^>]*>/gi, (tag) => {
@@ -87,14 +91,20 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
       return alt && src ? `![${alt}](${src})` : "";
     })
     .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (tag, attrs, inner) => {
-      const label = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      const label = inner
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       const href = absolute(attr(`<a ${attrs}>`, "href"));
       if (!label) return "";
       return href && !href.startsWith("#") ? `[${label.replace(/[[\]]/g, "")}](${href})` : label;
     })
     .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `**${inner.trim()}**` : ""))
     .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, inner) => (inner.trim() ? `_${inner.trim()}_` : ""))
-    .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner) => `\n\n\`\`\`\n${inner.replace(/<[^>]+>/g, "")}\n\`\`\`\n\n`)
+    .replace(
+      /<pre\b[^>]*>([\s\S]*?)<\/pre>/gi,
+      (_, inner) => `\n\n\`\`\`\n${inner.replace(/<[^>]+>/g, "")}\n\`\`\`\n\n`
+    )
     .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_, inner) => `\`${inner.replace(/<[^>]+>/g, "")}\``)
     .replace(/<li\b[^>]*>/gi, "\n- ")
     .replace(/<br\s*\/?>/gi, "\n")
@@ -117,7 +127,10 @@ export function agentToolFacts(html = "") {
     .filter((form) => !/\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0]))
     .map((form) => {
       const open = form.match(/<form\b[^>]*>/i)[0];
-      if (/type=["']?search|role=["']search|name=["'](q|s|query|search)["']/i.test(form) || /role=["']search/i.test(open))
+      if (
+        /type=["']?search|role=["']search|name=["'](q|s|query|search)["']/i.test(form) ||
+        /role=["']search/i.test(open)
+      )
         return "search";
       if (/action=["'][^"']*\/cart|add[-_ ]?to[-_ ]?cart|name=["'](id|variant_id|product_id|quantity)["']/i.test(form))
         return "cart";
@@ -137,7 +150,10 @@ const LINK_RELS = /rel="?([^";,]+)"?/i;
 export function agentLinkHeader(value = "") {
   return String(value || "")
     .split(/,(?=\s*<)/)
-    .map((part) => ({ href: part.match(/<([^>]+)>/)?.[1] || "", rel: (part.match(LINK_RELS)?.[1] || "").toLowerCase() }))
+    .map((part) => ({
+      href: part.match(/<([^>]+)>/)?.[1] || "",
+      rel: (part.match(LINK_RELS)?.[1] || "").toLowerCase()
+    }))
     .filter(
       (link) =>
         link.href &&
@@ -229,7 +245,10 @@ export function agentReadinessCheck(report = {}, checks = {}) {
   const present = (probes.files || []).filter((file) => file.present);
   const access = checks.crawlerAccess || {};
   const reachable =
-    !access.searchBlocked && !access.answersBlocked && !(access.firewall || []).length && !(access.sections || []).length;
+    !access.searchBlocked &&
+    !access.answersBlocked &&
+    !(access.firewall || []).length &&
+    !(access.sections || []).length;
   const readable = !(checks.jsDependence?.count > 0) && !heavy.length;
   const discoverable = Boolean(checks.discoveryFiles?.sitemapReady) || probes.linkHeader?.length > 0;
   const markdown = Boolean(probes.markdown?.served);
@@ -325,14 +344,15 @@ export function addAgentReadinessRepairs(check = {}, add) {
       why: "AI agents increasingly ask for Markdown, which carries the same text in a fraction of the tokens, so more of your page fits in their answer. Cloudflare found about 4% of sites serve it.",
       fix: "Turn on Markdown for Agents in Cloudflare (AI Crawl Control), or use the edge Worker in this report, which answers Accept: text/markdown with your page as Markdown and adds Vary: Accept. Keep the Markdown the same content as the page.",
       snippet: `curl -sI -H 'Accept: text/markdown' ${check.markdown.url || check.homeUrl || "/"} | grep -i -E 'content-type|vary'`,
-      acceptance: 'GET / with "Accept: text/markdown" returns content-type text/markdown, and the response carries Vary: Accept.',
+      acceptance:
+        'GET / with "Accept: text/markdown" returns content-type text/markdown, and the response carries Vary: Accept.',
       estimatedEffort: "15-30 min",
       workType: "config",
       docsUrl: DOCS.markdown
     });
   }
   const discoverable = check.steps.find((step) => step.level === 3)?.passed;
-  
+
   if (!check.linkHeader?.length && !check.present?.length && (!discoverable || check.kind === "saas")) {
     add({
       issueId: "agent-readiness-discovery",
@@ -352,7 +372,10 @@ export function addAgentReadinessRepairs(check = {}, add) {
       docsUrl: DOCS.apiCatalog
     });
   }
-  if (check.callableForms?.length && (check.kind !== "content" || check.callableForms.some((row) => row.callableForms.includes("search")))) {
+  if (
+    check.callableForms?.length &&
+    (check.kind !== "content" || check.callableForms.some((row) => row.callableForms.includes("search")))
+  ) {
     const kinds = [...new Set(check.callableForms.flatMap((row) => row.callableForms))];
     const lead = kinds[0];
     add({

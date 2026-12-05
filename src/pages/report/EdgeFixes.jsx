@@ -40,8 +40,8 @@ export function EdgeFixes({ candidates, siteHost, agentFiles }) {
         <p>
           If your site runs through Cloudflare, create a Worker, paste this in, and add the route {siteHost}/*. Search
           engines and AI crawlers get the fixed titles, descriptions, canonicals and structured data in the HTML, with
-          no change to your site. AI agents that ask for Markdown get each page as Markdown, and the homepage tells
-          them where your sitemap is. Download a fresh copy after each audit.
+          no change to your site. AI agents that ask for Markdown get each page as Markdown, and the homepage tells them
+          where your sitemap is. Download a fresh copy after each audit.
         </p>
       ) : (
         <p>
