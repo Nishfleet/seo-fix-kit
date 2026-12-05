@@ -77,6 +77,19 @@ needed.
   $299 that day. Raise the regional Fix Pack products too, if set: T1 to $119, T2 to $179
   (`docs/regional-pricing.md`).
 
+## Support inbox and roadmap
+
+The promise we publish lives in `shared/support-promise.js` (chat, /support,
+/pricing and /security all read it). Chat messages land in the Support inbox
+under /beta/admin: reply from your email client (the Reply link), then press
+Mark replied, and Close when it's done. Closing a replied message sends one
+"Did this solve it?" email; a No reopens it. A message with no reply after
+24 hours triggers the urgent alert, and the daily digest's Support line shows
+median first reply, CSAT and chat deflection for the last 30 days. Roadmap
+items are added and moved in the same admin page; moving one to Shipped
+emails everyone who voted for it once, and the changelog date links it to
+that day's /changelog entry.
+
 ## Saved support replies
 
 Reply the same day. Sign with your first name; buyers want a person.
