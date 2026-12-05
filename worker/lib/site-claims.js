@@ -39,14 +39,39 @@ async function insertSiteClaim(env, ownerEmail, host) {
 
 /** @param {Env} env
  * @param {string} ownerEmail
- * @param {unknown} input
- * @returns {Promise<{ error: string } | { row: Record<string, unknown>, created: boolean }>}
+ * @param {number} used
+ * @param {boolean} unlimited
+ * @returns {Promise<number>}
  */
-async function claimSiteForOwner(env, ownerEmail, input) {
+async function siteLimitFor(env, ownerEmail, used, unlimited) {
+  if (unlimited) return Number.POSITIVE_INFINITY;
+  const agency = await agencyWorkspaceAccessForOwner(env, ownerEmail, { clientSites: used });
+  return Number(agency.limits.clientSites || 0);
+}
+
+/** @param {number} limit */
+const siteLimitMessage = (limit) =>
+  `Your plan allows ${limit} sites. Remove one you no longer need, or move to Agency Workspace for more.`;
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {unknown} input
+ * @param {{ unlimited?: boolean }} [options]
+ * @returns {Promise<{ error: string, code?: string } | { row: Record<string, unknown>, created: boolean }>}
+ */
+async function claimSiteForOwner(env, ownerEmail, input, { unlimited = false } = {}) {
   const { host } = claimHostCheck(input);
   if (!host) return { error: "Enter the domain you want to verify, like example.com." };
   const existing = await findSiteClaim(env, ownerEmail, host);
   if (existing?.id) return { row: existing, created: false };
+  const counted = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(DISTINCT host) AS total FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL`
+  )
+    .bind(ownerEmail)
+    .first();
+  const used = Number(counted?.total || 0);
+  const limit = await siteLimitFor(env, ownerEmail, used, unlimited);
+  if (used >= limit) return { error: siteLimitMessage(limit), code: "SITE_LIMIT" };
   return { row: await insertSiteClaim(env, ownerEmail, host), created: true };
 }
 
@@ -83,8 +108,7 @@ async function bulkClaimSites(env, ownerEmail, entries, { unlimited = false } = 
     .bind(ownerEmail)
     .all();
   const byHost = new Map(rows.map((row) => [String(row.host), row]));
-  const agency = await agencyWorkspaceAccessForOwner(env, ownerEmail, { clientSites: byHost.size });
-  const limit = unlimited ? BULK_SITE_MAX_ROWS + byHost.size : Number(agency.limits.clientSites || 0);
+  const limit = await siteLimitFor(env, ownerEmail, byHost.size, unlimited);
   let used = byHost.size;
   const seen = new Set();
   /** @type {BulkSiteResult[]} */
@@ -103,7 +127,7 @@ async function bulkClaimSites(env, ownerEmail, entries, { unlimited = false } = 
         input,
         host,
         status: "over_limit",
-        reason: `Your plan allows ${limit} sites.`,
+        reason: siteLimitMessage(limit),
         row: null
       });
     } else {
@@ -122,7 +146,11 @@ async function bulkClaimSites(env, ownerEmail, entries, { unlimited = false } = 
       invalid: count("invalid"),
       overLimit: count("over_limit")
     },
-    limit: { sites: limit, used, remaining: Math.max(0, limit - used) }
+    limit: {
+      sites: Number.isFinite(limit) ? limit : null,
+      used,
+      remaining: Number.isFinite(limit) ? Math.max(0, limit - used) : null
+    }
   };
 }
 
