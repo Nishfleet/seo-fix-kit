@@ -4,8 +4,9 @@ import { escapeHtml } from "../../shared/audit-engine.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
 import { publicPlans } from "../lib/plan-pricing.js";
-import { CHANGELOG, COMPARISONS, DOC_SECTIONS } from "../../shared/acquisition-pages.js";
+import { CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
+import { HELP_ARTICLES } from "../../shared/help-articles.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -41,7 +42,20 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
 - [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
 - [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
-- [${origin}/status](https://seofixkit.com/status): Live service status.
+- [${origin}/status](https://seofixkit.com/status): Live service status, including each integration.
+- [${origin}/docs](https://seofixkit.com/docs): Searchable help center and API docs.
+- [${origin}/changelog](https://seofixkit.com/changelog): What shipped, newest first.
+- [${origin}/blog](https://seofixkit.com/blog): Guides to technical SEO and AI search readiness.
+
+## Help center
+Every article is also Markdown at the same URL plus .md. All of them in one file: ${origin}/llms-full.txt
+${HELP_ARTICLES.map((article) => `- [${origin}/docs/${article.slug}](https://seofixkit.com/docs/${article.slug}.md): ${article.summary}`).join("\n")}
+
+## Comparisons
+${COMPARISONS.map((item) => `- [${origin}/vs/${item.slug}](https://seofixkit.com/vs/${item.slug}): SEO Fix Kit vs ${item.rival}.`).join("\n")}
+
+## Blog
+${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.com/blog/${post.slug}): ${post.description}`).join("\n")}
 
 ## Free tools
 No account. Each tool runs in the browser and sends nothing to SEO Fix Kit.
@@ -1678,29 +1692,6 @@ ${BLOG_POSTS.map(
 </rss>
 `;
 
-const docsHtml = (origin) =>
-  publicProductPageHtml({
-    origin,
-    path: "/docs",
-    title: "Help and API docs",
-    description:
-      "How to run an audit, read a report, ship fixes, connect Google, Bing and GitHub, manage billing, and use the API and MCP server.",
-    eyebrow: "Docs",
-    heading: "Help and API docs",
-    lead: "The SEO Fix Kit docs cover everything you need to go from first audit to proven fixes. Can't find it? Email support@seofixkit.com.",
-    body: `
-      <nav class="band" aria-label="On this page"><ul class="check-list">${DOC_SECTIONS.map(
-        (section) => `<li><a href="#${section.id}">${escapeHtml(section.title)}</a></li>`
-      ).join("")}</ul></nav>
-      ${DOC_SECTIONS.map(
-        (section) => `
-      <section class="band" id="${section.id}">
-        <h2>${escapeHtml(section.title)}</h2>
-        ${section.body.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
-      </section>`
-      ).join("")}`
-  });
-
 const termsHtml = (origin) =>
   policyPageHtml({
     origin,
@@ -1884,7 +1875,6 @@ export {
   securityTxt,
   comparisonHtml,
   changelogHtml,
-  docsHtml,
   blogIndexHtml,
   blogPostHtml,
   blogFeed,

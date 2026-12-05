@@ -39,7 +39,7 @@ export const SUPPORT_ANSWERS = [
     keywords: ["google", "search console", "gsc", "analytics", "ga4", "business profile", "merchant", "bing"],
     answer:
       "Paid plans can connect Google read-only. Audits then use your real queries, clicks and conversions, and can check your Business Profile and Merchant Center.",
-    link: "/docs"
+    link: "/docs/google-search-console"
   },
   {
     question: "What happens to my data?",
@@ -51,7 +51,8 @@ export const SUPPORT_ANSWERS = [
   {
     question: "Do you offer affiliate commissions?",
     keywords: ["affiliate", "referral", "refer", "commission", "partner", "earn"],
-    answer: "Yes. Share your link and earn 30% of every Fix Pack bought by people you refer.",
-    link: "/affiliates"
+    answer:
+      "Yes: give 20%, get 20%. Friends who use your link get 20% off their first Fix Pack, and you get 20% off your next Fix Pack or first month of Pro. Your link is on the Billing page.",
+    link: "/docs/referrals"
   }
 ];

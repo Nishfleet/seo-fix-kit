@@ -62,6 +62,7 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
+import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
 import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
 import {
   getBillingSummary,
@@ -117,8 +118,11 @@ function originOf(c) {
   return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
 }
 
+const LLMS_LINK = '</llms.txt>; rel="alternate"; type="text/plain"';
+
 function textResponse(body, contentType, extraHeaders = {}) {
-  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...extraHeaders }) });
+  const llms = contentType.startsWith("text/html") ? { link: LLMS_LINK } : {};
+  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...llms, ...extraHeaders }) });
 }
 
 function htmlPage(render) {
@@ -541,6 +545,7 @@ for (const keyPath of indexNowKeyFilePaths()) {
 }
 app.get("/sitemap.xml", (c) => textResponse(rootSitemap(originOf(c)), "application/xml; charset=utf-8"));
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c)), "text/plain; charset=utf-8"));
+app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c)), "text/plain; charset=utf-8"));
 
 app.get("/privacy", htmlPage(pages.privacyHtml));
 app.get("/support", htmlPage(pages.supportHtml));
@@ -549,7 +554,20 @@ app.get("/dpa", htmlPage(pages.dpaHtml));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
-app.get("/docs", htmlPage(pages.docsHtml));
+app.get("/docs", (c) => textResponse(helpIndexHtml(originOf(c), c.req.query("q")), "text/html; charset=utf-8"));
+app.get("/docs/:slug", (c) => {
+  const slug = c.req.param("slug");
+  if (slug.endsWith(".md")) {
+    const markdown = helpMarkdown(originOf(c), slug.slice(0, -3));
+    return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
+  }
+  if ((c.req.header("accept") || "").includes("text/markdown")) {
+    const markdown = helpMarkdown(originOf(c), slug);
+    if (markdown) return textResponse(markdown, "text/markdown; charset=utf-8", { vary: "accept" });
+  }
+  const html = helpArticleHtml(originOf(c), slug);
+  return html ? textResponse(html, "text/html; charset=utf-8", { vary: "accept" }) : c.notFound();
+});
 app.get("/changelog", htmlPage(pages.changelogHtml));
 app.get("/blog", htmlPage(pages.blogIndexHtml));
 app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));

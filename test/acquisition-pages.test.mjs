@@ -20,6 +20,46 @@ test("docs, changelog and every comparison page render and are in the sitemap", 
   assert.match(await (await get("/docs")).text(), /id="api"/);
 });
 
+test("every help article renders as HTML and Markdown, is searchable, and is in the sitemap and llms files", async () => {
+  const { HELP_ARTICLES, HELP_CATEGORIES } = await import("../shared/help-articles.js");
+  const { SUPPORT_ANSWERS } = await import("../shared/support-answers.js");
+  const { structuredDataProblems } = await import("../shared/site-audit-rules.js");
+  const { REFERRAL_PERCENT } = await import("../worker/lib/referrals.js");
+  const slugs = new Set(HELP_ARTICLES.map((article) => article.slug));
+  const categories = new Set(HELP_CATEGORIES.map((category) => category.id));
+  const llms = await (await get("/llms.txt")).text();
+  const full = await (await get("/llms-full.txt")).text();
+  for (const article of HELP_ARTICLES) {
+    const path = `/docs/${article.slug}`;
+    assert.ok(categories.has(article.category), path);
+    for (const slug of article.related || []) assert.ok(slugs.has(slug), `${path} relates to ${slug}`);
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("link"), /<\/llms\.txt>/);
+    const html = await response.text();
+    for (const [, href] of html.matchAll(/href="https:\/\/seofixkit\.com(\/docs\/[^"#.]+)"/g)) {
+      assert.ok(slugs.has(href.slice(6)), `${path} links to ${href}`);
+    }
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.deepEqual(structuredDataProblems(blocks), [], path);
+    const markdown = await get(`${path}.md`);
+    assert.match(markdown.headers.get("content-type"), /text\/markdown/);
+    assert.match(await markdown.text(), new RegExp(`^# ${article.title.replace(/[()]/g, "\\$&")}`));
+    assert.ok(ROOT_PUBLIC_PATHS.includes(path), `${path} is in the sitemap`);
+    assert.ok(llms.includes(`/docs/${article.slug}.md`), `${path} is in llms.txt`);
+    assert.ok(full.includes(`# ${article.title}`), `${path} is in llms-full.txt`);
+  }
+  assert.notEqual((await get("/docs/not-a-page")).status, 200);
+  for (const path of ["/docs", "/blog", "/changelog", "/vs/screaming-frog"]) assert.ok(llms.includes(`${path}]`), path);
+  const search = await (await get("/docs?q=webhook%20signature")).text();
+  const cards = [...search.matchAll(/data-help-card[^>]*>\s*<a href="[^"]*\/docs\/([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(cards, ["webhooks"]);
+  const affiliate = SUPPORT_ANSWERS.find((answer) => answer.keywords.includes("affiliate"));
+  assert.ok(slugs.has(affiliate.link.replace("/docs/", "")));
+  assert.match(affiliate.answer, new RegExp(`${REFERRAL_PERCENT}%`));
+  assert.doesNotMatch(affiliate.answer, /30%/);
+});
+
 test("the blog index, every post and the RSS feed render, and posts carry complete article schema", async () => {
   const { BLOG_POSTS } = await import("../shared/blog-posts.js");
   const { structuredDataProblems } = await import("../shared/site-audit-rules.js");
