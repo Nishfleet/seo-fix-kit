@@ -22,6 +22,76 @@ export const OPENAPI = {
     { name: "Search Console", description: "Read data from your connected Google Search Console account." }
   ],
   paths: {
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listLookerAuditRows",
+        summary: "Audit history for Looker Studio",
+        description:
+          "Returns one flat row per finished audit, oldest first and at most 1,000, for Looker Studio, Sheets or any BI tool. Filter by site and by a from and to day.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          audited_at: { type: "string" },
+                          site: { type: "string" },
+                          url: { type: "string" },
+                          report_id: { type: "string" },
+                          report_available: { type: "boolean" },
+                          score: { type: "number" },
+                          total_issues: { type: "integer" },
+                          critical: { type: ["integer", "null"] },
+                          warnings: { type: ["integer", "null"] },
+                          notices: { type: ["integer", "null"] },
+                          pages_crawled: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/audits": {
       get: {
         operationId: "listAudits",
@@ -1313,79 +1383,6 @@ export const OPENAPI = {
           401: { $ref: "#/components/responses/Unauthorized" },
           502: { $ref: "#/components/responses/UpstreamError" },
           503: { $ref: "#/components/responses/Unavailable" }
-        }
-      }
-    },
-    "/v1/looker/audits": {
-      get: {
-        operationId: "listLookerAudits",
-        summary: "List audit scores as flat rows",
-        description:
-          "Returns one row per saved audit, oldest first, for reporting tools like the Looker Studio connector. Up to 1,000 rows. Issue counts are null when the report has expired.",
-        tags: ["Audits"],
-        parameters: [
-          {
-            name: "site",
-            in: "query",
-            required: false,
-            description: "Only audits of this domain.",
-            schema: { type: "string", maxLength: 300 },
-            example: "example.com"
-          },
-          {
-            name: "from",
-            in: "query",
-            required: false,
-            description: "First day, as YYYY-MM-DD.",
-            schema: { type: "string", format: "date" },
-            example: "2026-11-01"
-          },
-          {
-            name: "to",
-            in: "query",
-            required: false,
-            description: "Last day, as YYYY-MM-DD.",
-            schema: { type: "string", format: "date" },
-            example: "2026-11-30"
-          }
-        ],
-        responses: {
-          200: {
-            description: "Audit score rows.",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["ok", "rows"],
-                  properties: {
-                    ok: { type: "boolean", const: true },
-                    rows: {
-                      type: "array",
-                      items: {
-                        type: "object",
-                        properties: {
-                          date: { type: "string", format: "date" },
-                          audited_at: { type: "string" },
-                          site: { type: "string" },
-                          url: { type: "string" },
-                          report_id: { type: "string" },
-                          report_available: { type: "boolean" },
-                          score: { type: "integer" },
-                          total_issues: { type: "integer" },
-                          critical: { type: ["integer", "null"] },
-                          warnings: { type: ["integer", "null"] },
-                          notices: { type: ["integer", "null"] },
-                          pages_crawled: { type: ["integer", "null"] }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          400: { $ref: "#/components/responses/BadRequest" },
-          401: { $ref: "#/components/responses/Unauthorized" }
         }
       }
     },

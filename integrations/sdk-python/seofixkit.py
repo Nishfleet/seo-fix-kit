@@ -60,6 +60,11 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_looker_audit_rows(self, params=None):
+        """Audit history for Looker Studio. GET /v1/looker/audits"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+
     def list_audits(self):
         """List audits. GET /v1/audits"""
         return self.request("GET", f"/v1/audits", body=None, query=None)
@@ -203,11 +208,6 @@ class SeoFixKit:
         """Get a domain's link profile. GET /v1/links"""
         params = params or {}
         return self.request("GET", f"/v1/links", body=None, query=_pick(params, ['domain','competitors']))
-
-    def list_looker_audits(self, params=None):
-        """List audit scores as flat rows. GET /v1/looker/audits"""
-        params = params or {}
-        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
 
     def create_webhook(self, body=None):
         """Add a webhook. POST /v1/webhooks"""

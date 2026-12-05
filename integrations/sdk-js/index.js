@@ -54,6 +54,10 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listLookerAuditRows(params = {}) {
+    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listAudits() {
     return this.request("GET", `/v1/audits`);
   }
@@ -189,10 +193,6 @@ export class SeoFixKit {
 
   getLinkProfile(params = {}) {
     return this.request("GET", `/v1/links`, { query: pick(params, ["domain", "competitors"]) });
-  }
-
-  listLookerAudits(params = {}) {
-    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
 
   createWebhook(body) {
