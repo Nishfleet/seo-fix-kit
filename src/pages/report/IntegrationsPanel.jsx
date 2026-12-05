@@ -6,7 +6,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 
 const FIELD_LABELS = {
   token: "API token",
-  repo: "Repository (owner/name)",
+  repo: "GitHub repo (owner/name)",
   apiKey: "Personal API key",
   teamId: "Team ID",
   site: "Jira site (acme.atlassian.net)",
