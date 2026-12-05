@@ -405,7 +405,8 @@ const server = http.createServer(async (request, response) => {
         searchPerformance,
         aiAnswerReadiness,
         pages,
-        keywordVolumes
+        keywordVolumes,
+        linkProfile
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -413,6 +414,7 @@ const server = http.createServer(async (request, response) => {
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
         ...(searchPerformance ? { searchPerformance } : {}),
         ...(keywordVolumes ? { keywordVolumes } : {}),
+        ...(linkProfile ? { linkProfile } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
         id,
         reportPath: `/beta/reports/${id}`,
