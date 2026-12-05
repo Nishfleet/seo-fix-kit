@@ -9,12 +9,12 @@ const BATCH_SIZE = 60;
 const PER_RUN = 360;
 const overlayKey = (language) => `ui-translations/${language}.json`;
 
-async function readOverlay(env, language) {
+export async function readOverlay(env, language) {
   const object = await env.REPORTS?.get(overlayKey(language));
   return object ? parseJson(await object.text(), {}) : {};
 }
 
-async function readStatic(env, language) {
+export async function readStatic(env, language) {
   if (!env.ASSETS) return {};
   const response = await env.ASSETS.fetch(new Request(`https://seofixkit.com/i18n/${language}.json`)).catch(() => null);
   return response?.ok ? await response.json().catch(() => ({})) : {};
@@ -34,8 +34,17 @@ function vendorFetch(input, init) {
   return fetch(input, init);
 }
 
-export async function translateMissingUiStrings(env, { fetcher = vendorFetch, strings = UI_STRINGS } = {}) {
+export const PAGE_STRINGS_KEY = "ui-translations/page-strings.json";
+
+async function pageStringList(env) {
+  const object = await env.REPORTS?.get(PAGE_STRINGS_KEY).catch(() => null);
+  const list = object ? parseJson(await object.text(), []) : [];
+  return Array.isArray(list) ? list.filter((item) => typeof item === "string") : [];
+}
+
+export async function translateMissingUiStrings(env, { fetcher = vendorFetch, strings = null } = {}) {
   if (!translatorConfigured(env) || !env.REPORTS) return { translated: 0 };
+  strings ||= [...new Set([...UI_STRINGS, ...(await pageStringList(env))])];
   let translated = 0;
   for (const [language, name] of Object.entries(UI_LANGUAGE_NAMES_EN)) {
     const [base, overlay] = await Promise.all([readStatic(env, language), readOverlay(env, language)]);
