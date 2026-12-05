@@ -21,3 +21,6 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 - **Review replies**: unreplied reviews load live from the Business Profile; the owner drafts replies with AI
   ($0.05 per batch from the plan allowance, `AI_VISIBILITY_ANTHROPIC_API_KEY`), edits, and posts each one.
   Without a connection, a pasted review gets a draft to copy.
+- **Service-area businesses**: from the profile's `serviceArea`, flags a customer-location-only listing that shows
+  a street address, more than 20 service areas, LocalBusiness markup that shows the address the profile hides or
+  lists no `areaServed`, and service areas the site never names.
