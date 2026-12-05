@@ -626,9 +626,21 @@ test("real-visitor speed: a key from the report, beacons from the site only, p75
   await beacon("https://shop.example.com", { p: "/", lcp: 900, r: "chatgpt.com" });
   await beacon("https://shop.example.com", { p: "/", lcp: 900, u: "perplexity.ai" });
   await beacon("https://shop.example.com", { p: "/", lcp: 900, r: "www.google.com" });
+  await beacon("https://shop.example.com", { p: "/gone", lcp: 300, s: 404, r: "news.example.org" });
+  await beacon("https://shop.example.com", { p: "/gone", lcp: 300, s: 404, rp: "/blog" });
   const seen = await (await call(world, `${path}/real-visitors`, { session })).json();
   assert.equal(seen.summary.status, "ready");
-  assert.equal(seen.summary.views, 45);
+  assert.equal(seen.summary.views, 47);
+  assert.deepEqual(seen.missingPages, [
+    {
+      path: "/gone",
+      views: 2,
+      sources: [
+        { kind: "page", from: "/blog", views: 1 },
+        { kind: "site", from: "news.example.org", views: 1 }
+      ]
+    }
+  ]);
   assert.deepEqual(seen.aiVisits.engines, [
     { engine: "ChatGPT", views: 1 },
     { engine: "Perplexity", views: 1 }

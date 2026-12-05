@@ -58,3 +58,13 @@ Copilot, Gemini, Claude, DeepSeek, Grok, Meta AI, Mistral, You.com; list in
 speed cap (up to 10× it), so the panel shows which pages AI answers send
 people to and from which engine. Pages fetched by AI crawlers are a separate
 feature (crawler beacon).
+
+## Visitors landing on missing pages
+
+The beacon also sends the page's HTTP status (`PerformanceNavigationTiming.responseStatus`,
+Chromium browsers). A visit to a 404 or 410 page is counted in `rum_missing`
+(`migrations/0128_missing_pages.sql`) by path and where the visitor came from:
+another site's host, one of the site's own pages (the referrer path, sent only
+for error pages), or direct. The panel lists the missing pages people actually
+reach, so the owner can redirect them and fix their own broken links. Like AI
+visits, these keep counting past the daily speed cap, up to 10× it.

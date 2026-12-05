@@ -128,6 +128,38 @@ function AiVisits({ visits }) {
   );
 }
 
+const SOURCE_LABEL = {
+  site: (from) => `from ${from}`,
+  page: (from) => `from your page ${from}`,
+  direct: () => "typed or bookmarked"
+};
+
+function MissingPages({ pages }) {
+  if (!pages?.length) return null;
+  return (
+    <details open>
+      <summary>Visitors who landed on a missing page (404)</summary>
+      <ul>
+        {pages.map((page) => (
+          <li key={page.path} className="is-lost">
+            <span translate="no">{page.path}</span>{" "}
+            <small>
+              {`${formatCount(page.views)} visits: `}
+              {page.sources
+                .map(
+                  (source) =>
+                    `${(SOURCE_LABEL[source.kind] || SOURCE_LABEL.direct)(source.from)} (${formatCount(source.views)})`
+                )
+                .join(", ")}
+              . Redirect it to the closest live page, and fix the link on any page of yours that points here.
+            </small>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function RealVisitorPanel({ reportId }) {
   const queryClient = useQueryClient();
   const key = ["real-visitors", reportId];
@@ -170,6 +202,7 @@ export default function RealVisitorPanel({ reportId }) {
         </div>
       )}
       {data.data?.connected && <AiVisits visits={data.data.aiVisits} />}
+      {data.data?.connected && <MissingPages pages={data.data.missingPages} />}
       {data.data?.connected && !ready && !setup && (
         <p className="quiet-note">
           Connected. Waiting for at least 20 visits{summary?.views ? ` (${formatCount(summary.views)} so far)` : ""}.
