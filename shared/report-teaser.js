@@ -6,6 +6,7 @@ import { cruxHistoryTeaser } from "./crux-history.js";
 import { paidAdsTeaser } from "./paid-ads.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
+import { clicksAtStake } from "./proof-forecast.js";
 
 const AREAS = [
   [
@@ -55,6 +56,7 @@ function teaserSummary(report = {}) {
   const areas = new Map();
   const counts = { critical: 0, warning: 0, notice: 0 };
   const pages = new Set();
+  const stake = clicksAtStake(findings, report.searchPerformance);
   const locked = findings.map((finding, index) => {
     const severity = String(finding.severity);
     const area = teaserArea(finding.title);
@@ -67,7 +69,8 @@ function teaserSummary(report = {}) {
       id: String(finding.id || `issue-${index + 1}`),
       severity,
       area,
-      scoreGain: Number(plan.find((item) => item.title === finding.title)?.scoreGain || 0)
+      scoreGain: Number(plan.find((item) => item.title === finding.title)?.scoreGain || 0),
+      clicksAtStake: stake.byFinding.get(String(finding.id)) || 0
     };
   });
   const rank = (severity) => SEVERITIES.indexOf(severity);
@@ -76,6 +79,7 @@ function teaserSummary(report = {}) {
     total: findings.length,
     ...counts,
     pages: pages.size,
+    clicksAtStake: stake.total,
     areas: [...areas.values()].sort(
       (a, b) => b.critical - a.critical || b.warning - a.warning || b.notice - a.notice || a.area.localeCompare(b.area)
     ),

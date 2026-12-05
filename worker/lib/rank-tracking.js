@@ -17,7 +17,7 @@ import {
   parseSerperOverview
 } from "../../shared/ai-overviews.js";
 import { parseDataForSeoFeatures, parseSerperFeatures, serpFeatureRow } from "../../shared/serp-features.js";
-import { rankDrops } from "../../shared/serp-insights.js";
+import { rankDrops, searchConsolePositions } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
@@ -192,6 +192,7 @@ export async function rankTrackingForAudit(
     const market = marketFor(domain, env.KEYWORD_VOLUME_COUNTRY);
     const hl = languageCode(KEYWORD_MARKETS[market]?.language);
     const aiModeKeywords = new Set(aiModeOn(env, market, hl) ? keywords.slice(0, AI_MODE_KEYWORDS) : []);
+    const consolePositions = searchConsolePositions(searchConsoleRows);
     const memo = new Map();
     const warnings = [];
     const snapshots = [];
@@ -224,6 +225,7 @@ export async function rankTrackingForAudit(
           })),
           aiOverview: overviewRow(serp.aiOverview, domain, competitors),
           serp: serpFeatureRow(serp.features || null, domain, own.position),
+          gsc: consolePositions.get(keyword) || null,
           aiMode:
             aiModeKeywords.has(keyword) && !budgetSpent
               ? await googleAiMode(env, keyword, market, fetcher, now, allowance)

@@ -434,6 +434,14 @@ export const cmsFixAction = async (reportId, action, body = {}) =>
     body,
     "Your CMS didn’t answer. Nothing was changed. Try again."
   );
+export const loadProof = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/proof`, { fallbackError: "Your results didn’t load. Try again." });
+export const saveGoal = async (reportId, goal) =>
+  send("PUT", `/api/reports/${enc(reportId)}/goals`, goal, "Your goal wasn’t saved. Try again.");
+export const startSplitTest = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/split-tests`, body, "The split test didn’t start. Try again.");
+export const endSplitTest = async (reportId, testId) =>
+  send("POST", `/api/reports/${enc(reportId)}/split-tests/${enc(testId)}/end`, {}, "The test didn’t stop. Try again.");
 export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>

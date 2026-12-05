@@ -51,6 +51,7 @@ const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
+const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
@@ -277,6 +278,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       </Suspense>
     ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />,
+    report.id && (
+      <Suspense key="proof" fallback={null}>
+        <ProofPanel forecast={report.searchForecast || report.search_forecast || null} reportId={report.id} />
+      </Suspense>
+    ),
     storeMarkup?.status === "ready" && (
       <Suspense key="store" fallback={null}>
         <StoreMarkupPanel audit={storeMarkup} />
@@ -391,7 +397,14 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
 
       {report.fixRequest && (
         <Suspense fallback={null}>
-          <CmsFixPanel reportId={report.id} />
+          <CmsFixPanel
+            agentFiles={{
+              sitemaps: report.crawlerAccess?.sitemaps || [],
+              llmsTxt: Boolean(report.llmsTxt?.ok),
+              origin: report.origin || ""
+            }}
+            reportId={report.id}
+          />
         </Suspense>
       )}
 

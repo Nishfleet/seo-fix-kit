@@ -61,7 +61,12 @@ async function cleanupExpiredRows(env) {
     env.WAITLIST_DB.prepare(`DELETE FROM widget_leads WHERE created_at < ?`).bind(
       isoSecondsFromNow(-SCORE_HISTORY_DAYS * 24 * 60 * 60)
     ),
-    env.WAITLIST_DB.prepare(`DELETE FROM server_errors WHERE created_at < ?`).bind(isoSecondsFromNow(-7 * 24 * 60 * 60))
+    env.WAITLIST_DB.prepare(`DELETE FROM server_errors WHERE created_at < ?`).bind(
+      isoSecondsFromNow(-7 * 24 * 60 * 60)
+    ),
+    env.WAITLIST_DB.prepare(`DELETE FROM api_latency WHERE hour < ?`).bind(
+      isoSecondsFromNow(-35 * 24 * 60 * 60).slice(0, 13)
+    )
   ]);
 }
 

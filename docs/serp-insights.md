@@ -12,6 +12,7 @@ insight below from saved pages, so nothing here costs a data call.
 | Above the fold | Estimated pixels of blocks above your result against a 620 px desktop results area |
 | Unanswered People also ask | Questions shown for a keyword your page ranks for, with no heading (60% of words) or sentence (85%) on that page answering it |
 | Wrong page ranking | Another crawled page matches the keyword in title, H1 and URL clearly better (score 4+ of 7, 2+ ahead) than the page Google ranks |
+| Rank check vs Search Console | Each tracked keyword's checked position against its impression-weighted Search Console average. A gap of 3+ places (outside the top 10 both count as agreeing) says which way it disagrees, and a different top page is flagged |
 | Page switches | Google ranked two or more of your URLs for one keyword over the last 180 days |
 | Share of voice | Clicks you would get at each position (CTR curve x monthly searches, or equal weights without volumes) as a share of all top 10 clicks, against named competitors, weekly trend |
 | Competitors found in results | Other domains with the most click-weighted visibility on 2+ of your keywords; big platforms (Wikipedia, Reddit, YouTube...) left out |
