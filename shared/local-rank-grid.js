@@ -31,9 +31,11 @@ export function gridPoints(lat, lng, size = GRID_SIZE, spacingKm = GRID_SPACING_
   return points;
 }
 
+const numberOf = (value) => (typeof value === "number" || typeof value === "string" ? Number(value) : NaN);
+
 export function gridSetting(size, spacingKm) {
-  const wantedSize = Number(size);
-  const wantedSpacing = Number(spacingKm);
+  const wantedSize = numberOf(size);
+  const wantedSpacing = numberOf(spacingKm);
   return {
     size: GRID_SIZES.includes(wantedSize) ? wantedSize : GRID_SIZE,
     spacingKm: GRID_SPACINGS_KM.includes(wantedSpacing) ? wantedSpacing : GRID_SPACING_KM
