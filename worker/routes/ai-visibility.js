@@ -9,6 +9,8 @@ import {
 } from "../../shared/ai-visibility.js";
 import { DEPTH_LIMITS, modelShifts, promptIdeas, repeatLimit, siteFacts } from "../../shared/ai-visibility-depth.js";
 import { configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
+import { registrableDomain } from "../../shared/link-graph.js";
+import { unpackFeatures } from "../../shared/serp-features.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -328,6 +330,27 @@ export async function deleteAiVisibilitySite(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+async function peopleAlsoAsk(env, ownerEmail, host) {
+  const domain = registrableDomain(host);
+  if (!domain) return [];
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT keyword, features_json FROM serp_snapshots WHERE owner_email = ? AND site_domain = ? AND features_json IS
+      NOT NULL ORDER BY checked_at DESC LIMIT 300`
+  )
+    .bind(ownerEmail, domain)
+    .all()
+    .catch(() => ({ results: [] }));
+  const seen = new Set();
+  return (rows.results || []).flatMap((row) => {
+    if (seen.has(row.keyword)) return [];
+    seen.add(row.keyword);
+    return (unpackFeatures(row.features_json)?.questions || []).map((question) => ({
+      text: question.q,
+      keyword: row.keyword
+    }));
+  });
+}
+
 export async function getAiVisibilityIdeas(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -354,7 +377,7 @@ export async function getAiVisibilityIdeas(request, env) {
       impressions: Number(entry.impressions || 0)
     })),
     fanOut,
-    peopleAlsoAsk: report?.rankTracking?.peopleAlsoAsk || []
+    peopleAlsoAsk: await peopleAlsoAsk(env, access.ownerEmail, site.host)
   });
   return jsonNoStore({
     ok: true,

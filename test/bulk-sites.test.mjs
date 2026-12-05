@@ -108,6 +108,13 @@ test("bulk add validates like a single add, dedupes, and stops at the plan's sit
   assert.match(body.results[1].site.metaTag, /seofixkit/);
   assert.equal(w.db.rows("SELECT host FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL", OWNER).length, 5);
 
+  const overSingle = await post(w, "/api/sites/claim", { host: "six.example.com" }, { session });
+  assert.equal(overSingle.status, 402, "a single add keeps the same plan limit as bulk add");
+  assert.equal(overSingle.body.code, "SITE_LIMIT");
+  assert.match(overSingle.body.error, /allows 5 sites/);
+  const existingSingle = await post(w, "/api/sites/claim", { host: "one.example.com" }, { session });
+  assert.equal(existingSingle.status, 200, "re-adding a site you already have still works at the limit");
+
   const empty = await post(w, "/api/sites/claim-bulk", { text: "domain\n\n" }, { session });
   assert.equal(empty.status, 400);
   const tooMany = await post(w, "/api/sites/claim-bulk", { hosts: Array(201).fill("x.example.com") }, { session });
@@ -139,4 +146,7 @@ test("agency workspace gets its larger site limit and the REST API returns proje
   const again = await post(w, "/v1/projects", { host: "site0.example.com" }, { bearer });
   assert.equal(again.status, 200);
   assert.equal(again.body.project.host, "site0.example.com");
+  const overSingle = await post(w, "/v1/projects", { host: "site99.example.com" }, { bearer });
+  assert.equal(overSingle.status, 402);
+  assert.match(overSingle.body.error, /allows 25 sites/);
 });

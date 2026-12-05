@@ -447,8 +447,11 @@ async function createSiteClaim(request, env) {
 
   const parsed = await parseJsonBody(request, SiteClaimBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const claim = await claimSiteForOwner(env, access.ownerEmail, parsed.data.host);
-  if ("error" in claim) return jsonNoStore({ error: claim.error }, 400);
+  const claim = await claimSiteForOwner(env, access.ownerEmail, parsed.data.host, {
+    unlimited: access.accessMode === "founder-override"
+  });
+  if ("error" in claim)
+    return jsonNoStore({ error: claim.error, ...(claim.code ? { code: claim.code } : {}) }, claim.code ? 402 : 400);
   return jsonNoStore({ ok: true, site: siteClaimResponse(claim.row) });
 }
 

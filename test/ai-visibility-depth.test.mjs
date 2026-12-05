@@ -407,3 +407,63 @@ test("a scheduled run asks as personas, repeats within the Pro cap, judges named
   assert.equal(hooks[0].event, "ai_visibility.citation_lost");
   assert.deepEqual(hooks[0].data.lost, summary.lostCitations);
 });
+
+test("suggested questions include People also ask from saved results pages and skip what is tracked", async () => {
+  const { createHash, randomBytes } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const db = createTestD1();
+  const owner = "pro@acme.dev";
+  const at = new Date().toISOString();
+  const token = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(token).digest("hex"),
+    owner_email: owner,
+    created_at: at,
+    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    last_seen_at: at,
+    access_mode: "self-serve"
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const site = "6f1c2b0e-8d4a-4c3b-9e2f-1a2b3c4d5e6f";
+  db.insert("ai_visibility_sites", {
+    id: site,
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: JSON.stringify({ name: "Acme", aliases: [] }),
+    prompts_json: JSON.stringify([{ text: "Which saw lasts longest?" }]),
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("serp_snapshots", {
+    owner_email: owner,
+    site_domain: "acme.com",
+    keyword: "best saw",
+    market: "us",
+    checked_at: at,
+    features_json: JSON.stringify({
+      layout: ["o1", "paa"],
+      questions: [{ q: "Which saw lasts longest?" }, { q: "Is a cordless saw worth it?" }, { q: "Is Acme any good?" }]
+    })
+  });
+  const response = await app.fetch(
+    new Request(`https://seofixkit.com/api/ai-visibility/sites/${site}/ideas`, {
+      headers: { cookie: `sfk_beta_session=${token}` }
+    }),
+    { WAITLIST_DB: db },
+    { waitUntil() {}, passThroughOnException() {} }
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.ideas, [
+    { text: "Is a cordless saw worth it?", source: "people_also_ask", detail: "best saw" }
+  ]);
+});

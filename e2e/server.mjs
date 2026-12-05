@@ -416,7 +416,9 @@ const server = http.createServer(async (request, response) => {
         pages,
         keywordVolumes,
         linkProfile,
-        rankTracking
+        rankTracking,
+        serpInsights,
+        serpSnapshots
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -426,6 +428,7 @@ const server = http.createServer(async (request, response) => {
         ...(keywordVolumes ? { keywordVolumes } : {}),
         ...(linkProfile ? { linkProfile } : {}),
         ...(rankTracking ? { rankTracking } : {}),
+        ...(serpInsights ? { serpInsights } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
         id,
         reportPath: `/beta/reports/${id}`,
@@ -449,6 +452,9 @@ const server = http.createServer(async (request, response) => {
         target_host: new URL(report.url).hostname,
         expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString()
       });
+      for (const row of serpSnapshots || []) {
+        env.WAITLIST_DB.insert("serp_snapshots", { owner_email: ownerEmail, ...row });
+      }
       env.WAITLIST_DB.insert("score_history", {
         owner_email: ownerEmail,
         report_id: id,
