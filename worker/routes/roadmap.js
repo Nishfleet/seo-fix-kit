@@ -1,0 +1,223 @@
+import { escapeHtml } from "../../shared/html.js";
+import { adminAccessStatus, adminDeniedJson, betaAccessStatus, logAdminAction } from "../lib/auth.js";
+import { jsonNoStore, secureHeaders } from "../lib/http.js";
+import { isSafeUuid } from "../lib/text.js";
+import { body, parseJsonBody, text, z } from "../lib/validation.js";
+import { publicProductPageHtml } from "./pages.js";
+
+export const ROADMAP_COLUMNS = [
+  { status: "planned", label: "Planned", empty: "Nothing planned is listed yet." },
+  { status: "in_progress", label: "In progress", empty: "Nothing is being built right now." },
+  { status: "shipped", label: "Shipped", empty: "Shipped items appear here with a link to the changelog." }
+];
+const STATUSES = ROADMAP_COLUMNS.map((column) => column.status);
+
+const statusField = () => z.enum(STATUSES, { error: "Choose planned, in_progress or shipped." });
+const dateField = () =>
+  z
+    .string()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, { error: "Use a changelog date like 2026-12-05, or leave it empty." })
+    .optional();
+const CreateItemBody = body({
+  title: text(120),
+  summary: text(400),
+  status: statusField().default("planned"),
+  changelogDate: dateField()
+});
+const UpdateItemBody = body({
+  title: text(120).optional(),
+  summary: text(400).optional(),
+  status: statusField().optional(),
+  changelogDate: dateField()
+});
+
+async function roadmapItems(env, ownerEmail = "") {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT i.id, i.title, i.summary, i.status, i.changelog_date, i.shipped_at, i.updated_at,
+       (SELECT COUNT(*) FROM roadmap_votes v WHERE v.item_id = i.id) AS votes,
+       EXISTS (SELECT 1 FROM roadmap_votes v WHERE v.item_id = i.id AND v.owner_email = ?) AS voted
+      FROM roadmap_items i
+      ORDER BY CASE i.status WHEN 'shipped' THEN 1 ELSE 0 END, votes DESC, i.updated_at DESC
+      LIMIT 300`
+  )
+    .bind(ownerEmail)
+    .all();
+  return results.map((row) => ({
+    id: row.id,
+    title: row.title,
+    summary: row.summary,
+    status: row.status,
+    changelogDate: row.changelog_date || "",
+    shippedAt: row.shipped_at || "",
+    votes: Number(row.votes || 0),
+    voted: Boolean(row.voted)
+  }));
+}
+
+function itemHtml(origin, item, signedIn) {
+  const votes = `${item.votes} ${item.votes === 1 ? "vote" : "votes"}`;
+  let action = `<span class="roadmap-votes">${votes}</span>`;
+  if (item.status === "shipped") {
+    action = `<a href="${origin}/changelog${item.changelogDate ? `#${escapeHtml(item.changelogDate)}` : ""}">Read the changelog</a>`;
+  } else if (signedIn) {
+    action = `<form method="post" action="${origin}/roadmap/${escapeHtml(item.id)}/vote">
+              <button class="roadmap-vote${item.voted ? " voted" : ""}" type="submit" aria-pressed="${item.voted}">${item.voted ? "Voted" : "Vote"} · ${votes}</button>
+            </form>`;
+  }
+  return `<li class="roadmap-item" id="item-${escapeHtml(item.id)}">
+            <h3>${escapeHtml(item.title)}</h3>${item.summary ? `\n            <p>${escapeHtml(item.summary)}</p>` : ""}
+            ${action}
+          </li>`;
+}
+
+export function roadmapHtml(origin, items, { signedIn = false } = {}) {
+  const columns = ROADMAP_COLUMNS.map((column) => {
+    const entries = items.filter((item) => item.status === column.status);
+    return `
+        <section class="roadmap-column" aria-labelledby="roadmap-${column.status}">
+          <h2 id="roadmap-${column.status}">${column.label}<span>${entries.length}</span></h2>
+          ${
+            entries.length
+              ? `<ul class="roadmap-list">
+          ${entries.map((item) => itemHtml(origin, item, signedIn)).join("\n          ")}
+          </ul>`
+              : `<p class="roadmap-empty">${column.empty}</p>`
+          }
+        </section>`;
+  }).join("");
+  return publicProductPageHtml({
+    origin,
+    path: "/roadmap",
+    title: "Roadmap",
+    description:
+      "What SEO Fix Kit is planning, building and has shipped. Signed-in customers vote on what comes next and hear when it ships.",
+    eyebrow: "Roadmap",
+    heading: "What we’re building next.",
+    lead: signedIn
+      ? "Vote for what matters to you. One vote per item, and we email you when something you voted for ships."
+      : "Sign in to vote for what matters to you. We email voters when an item ships.",
+    body: `
+      <div class="roadmap">${columns}
+      </div>
+      <section class="band">
+        <h2>Something missing?</h2>
+        <p>${signedIn ? "" : `<a href="${origin}/beta">Sign in</a> to vote. `}Ask for it in the chat or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Everything that has already shipped is on the <a href="${origin}/changelog">changelog</a>.</p>
+      </section>`,
+    extraStyle: `
+      .roadmap { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 40px; }
+      .roadmap-column { align-content: start; background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-xl); display: grid; gap: 12px; min-width: 0; padding: 18px; }
+      .roadmap-column h2 { align-items: center; display: flex; font-size: 17px; gap: 8px; justify-content: space-between; margin: 0; }
+      .roadmap-column h2 span { color: var(--ink-muted); font-size: 13px; font-weight: 600; }
+      .roadmap-list { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+      .roadmap-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: grid; gap: 8px; padding: 16px; }
+      .roadmap-item h3 { color: var(--ink); font-size: 16px; margin: 0; }
+      .roadmap-item p { font-size: 14px; margin: 0; }
+      .roadmap-item form { margin: 0; }
+      .roadmap-votes { color: var(--ink-muted); font-size: 13px; }
+      .roadmap-vote { background: var(--surface); border: 1px solid var(--line-accent); border-radius: 999px; color: var(--ink); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 14px; }
+      .roadmap-vote:hover { background: var(--accent-surface); }
+      .roadmap-vote.voted { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+      .roadmap-empty { color: var(--ink-muted); font-size: 14px; margin: 0; }
+      @media (max-width: 860px) { .roadmap { grid-template-columns: 1fr; } }`
+  });
+}
+
+const htmlResponse = (html) =>
+  new Response(html, {
+    headers: secureHeaders({ "cache-control": "private, no-store", "content-type": "text/html; charset=utf-8" })
+  });
+
+async function signedInEmail(request, env) {
+  const access = await betaAccessStatus(request, env).catch(() => ({ ok: false }));
+  return access.ok ? access.ownerEmail : "";
+}
+
+export async function showRoadmap(request, env) {
+  const origin = new URL(request.url).origin;
+  const ownerEmail = await signedInEmail(request, env);
+  return htmlResponse(roadmapHtml(origin, await roadmapItems(env, ownerEmail), { signedIn: Boolean(ownerEmail) }));
+}
+
+const redirect = (location) => new Response(null, { status: 303, headers: secureHeaders({ location }) });
+
+export async function voteRoadmap(request, env, params) {
+  const origin = new URL(request.url).origin;
+  const ownerEmail = await signedInEmail(request, env);
+  if (!ownerEmail) return redirect(`${origin}/beta`);
+  const id = String(params?.id || "");
+  if (!isSafeUuid(id)) return redirect(`${origin}/roadmap`);
+  const item = await env.WAITLIST_DB.prepare(`SELECT status FROM roadmap_items WHERE id = ?`).bind(id).first();
+  if (item && item.status !== "shipped") {
+    const added = await env.WAITLIST_DB.prepare(
+      `INSERT OR IGNORE INTO roadmap_votes (item_id, owner_email, created_at) VALUES (?, ?, ?)`
+    )
+      .bind(id, ownerEmail, new Date().toISOString())
+      .run();
+    if (!added.meta.changes) {
+      await env.WAITLIST_DB.prepare(`DELETE FROM roadmap_votes WHERE item_id = ? AND owner_email = ?`)
+        .bind(id, ownerEmail)
+        .run();
+    }
+  }
+  return redirect(`${origin}/roadmap#item-${id}`);
+}
+
+export async function listRoadmapAdmin(request, env) {
+  const admin = await adminAccessStatus(request, env, "view-roadmap");
+  if (!admin.ok) return adminDeniedJson(admin);
+  return jsonNoStore({ ok: true, items: await roadmapItems(env) });
+}
+
+export async function createRoadmapItem(request, env) {
+  const admin = await adminAccessStatus(request, env, "create-roadmap-item");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const parsed = await parseJsonBody(request, CreateItemBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const { title, summary, status, changelogDate = "" } = parsed.data;
+  if (!title) return jsonNoStore({ error: "Give the item a title." }, 400);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO roadmap_items (id, title, summary, status, changelog_date, created_at, updated_at, shipped_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(id, title, summary, status, changelogDate, now, now, status === "shipped" ? now : null)
+    .run();
+  await logAdminAction(request, env, "create-roadmap-item", true, admin.actorEmail, id);
+  return jsonNoStore({ ok: true, id });
+}
+
+export async function updateRoadmapItem(request, env, params) {
+  const admin = await adminAccessStatus(request, env, "update-roadmap-item");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const parsed = await parseJsonBody(request, UpdateItemBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const id = String(params?.id || "");
+  const { title, summary, status, changelogDate } = parsed.data;
+  const now = new Date().toISOString();
+  const result = await env.WAITLIST_DB.prepare(
+    `UPDATE roadmap_items SET title = COALESCE(NULLIF(?1, ''), title), summary = COALESCE(?2, summary),
+       changelog_date = COALESCE(?3, changelog_date), status = COALESCE(?4, status), updated_at = ?5,
+       shipped_at = CASE WHEN ?4 = 'shipped' AND status <> 'shipped' THEN ?5
+         WHEN ?4 IS NOT NULL AND ?4 <> 'shipped' THEN NULL ELSE shipped_at END
+      WHERE id = ?6`
+  )
+    .bind(title ?? null, summary ?? null, changelogDate ?? null, status ?? null, now, id)
+    .run();
+  await logAdminAction(request, env, "update-roadmap-item", Boolean(result.meta.changes), admin.actorEmail, id);
+  if (!result.meta.changes) return jsonNoStore({ error: "That roadmap item no longer exists." }, 404);
+  return jsonNoStore({ ok: true });
+}
+
+export async function deleteRoadmapItem(request, env, params) {
+  const admin = await adminAccessStatus(request, env, "delete-roadmap-item");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const id = String(params?.id || "");
+  const [, removed] = await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(`DELETE FROM roadmap_votes WHERE item_id = ?`).bind(id),
+    env.WAITLIST_DB.prepare(`DELETE FROM roadmap_items WHERE id = ?`).bind(id)
+  ]);
+  await logAdminAction(request, env, "delete-roadmap-item", Boolean(removed.meta.changes), admin.actorEmail, id);
+  if (!removed.meta.changes) return jsonNoStore({ error: "That roadmap item no longer exists." }, 404);
+  return jsonNoStore({ ok: true });
+}
