@@ -11,7 +11,14 @@ import { hostKey, formatDate, formatShortDate, safeHostnameLabel } from "../../l
 import { queryKeys } from "../../lib/queries.js";
 import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
-import { repairStatusLabel, statusLabel, auditJobDetail, auditScheduleDetail, uptimeDetail } from "../../lib/labels.js";
+import {
+  repairStatusLabel,
+  statusLabel,
+  auditJobDetail,
+  auditScheduleDetail,
+  expiryDetail,
+  uptimeDetail
+} from "../../lib/labels.js";
 
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
@@ -551,6 +558,9 @@ export function SitesPage({
                         : "Add one of these to your site, then click Verify. Most people use the homepage tag."}
                     </p>
                     {verified && monitor && <p className="site-row-uptime">{uptimeDetail(monitor, uptimeIncluded)}</p>}
+                    {verified && monitor && expiryDetail(monitor) && (
+                      <p className="site-row-uptime">{expiryDetail(monitor)}</p>
+                    )}
                   </div>
                   <div className="site-row-actions">
                     {verified ? (
@@ -640,6 +650,7 @@ export function SitesPage({
                       : `Checks ${schedule.targetUrl} every week. Add and verify the site above to check every page.`}
                   </p>
                   <p className="site-row-uptime">{uptimeDetail(schedule, uptimeIncluded)}</p>
+                  {expiryDetail(schedule) && <p className="site-row-uptime">{expiryDetail(schedule)}</p>}
                 </div>
                 <div className="site-row-actions">
                   {schedule.lastReportPath && (
