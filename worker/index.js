@@ -18,6 +18,7 @@ import * as aiFixes from "./routes/ai-fixes.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
 import * as proof from "./routes/proof.js";
 import * as auditWidget from "./routes/audit-widget.js";
+import * as agency from "./routes/agency.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
@@ -50,6 +51,7 @@ import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
 import * as mcpOAuth from "./routes/mcp-oauth.js";
+import { grantReviewerAccess, revokeReviewerAccess } from "./routes/reviewer-access.js";
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
@@ -104,6 +106,7 @@ import {
   securityHtml,
   securityQuestionnaireCsv
 } from "./routes/company-pages.js";
+import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
 import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
@@ -554,6 +557,7 @@ for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth
   app.get(path, route(mcpOAuth.protectedResourceMetadata));
 }
 app.get("/.well-known/oauth-authorization-server", route(mcpOAuth.authorizationServerMetadata));
+app.get("/.well-known/openai-apps-challenge", route(mcpOAuth.openAiAppsChallenge));
 for (const path of [
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-authorization-server",
@@ -584,6 +588,7 @@ app.put("/v1/sites/:host/segments", route(siteSegments.apiPutSiteSegments));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
 app.get("/v1/audits", route(developerApi.apiListAudits));
+app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
@@ -625,6 +630,8 @@ app.get("/admin/funnel", route(admin.getFunnelSummary));
 app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
+app.post("/admin/reviewer-access", route(grantReviewerAccess));
+app.delete("/admin/reviewer-access", route(revokeReviewerAccess));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
 app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
 app.get("/admin/data-requests", route(admin.exportSubjectAdmin));
@@ -700,6 +707,25 @@ app.post("/api/widget", badgeRoute(auditWidget.createAuditWidget));
 app.delete("/api/widget", badgeRoute(auditWidget.revokeAuditWidget));
 app.get("/embed/:id", badgeRoute(auditWidget.showWidgetPage));
 app.post("/api/embed/:id/check", badgeRoute(auditWidget.runWidgetCheck));
+app.get("/api/agency/clients", badgeRoute(agency.listAgencyClients));
+app.patch("/api/agency/clients/:host", badgeRoute(agency.updateAgencyClient));
+app.get("/api/agency/clients/:host/log", badgeRoute(agency.getAgencyWorkLog));
+app.post("/api/agency/clients/:host/log", badgeRoute(agency.addAgencyWorkNote));
+app.post("/api/agency/clients/:host/portal-users", badgeRoute(agency.addPortalUser));
+app.delete("/api/agency/portal-users/:id", badgeRoute(agency.removePortalUser));
+app.get("/api/agency/prospects", badgeRoute(agency.listProspects));
+app.post("/api/agency/prospects", badgeRoute(agency.startProspects));
+app.get("/api/agency/prospects.csv", badgeRoute(agency.downloadProspectsCsv));
+app.get("/api/agency/proposals", badgeRoute(agency.listProposals));
+app.delete("/api/agency/proposals/:id", badgeRoute(agency.revokeProposal));
+app.get("/api/agency/widget", badgeRoute(agency.getWidgetSettings));
+app.put("/api/agency/widget", badgeRoute(agency.saveWidgetSettings));
+app.post("/api/reports/:id/proposals", badgeRoute(agency.createProposal));
+app.get("/api/reports/:id/client-summary", badgeRoute(agency.getClientSummary));
+app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary));
+app.get("/p/:id", badgeRoute(agency.showProposal));
+app.all("/portal", badgeRoute(agency.clientPortal));
+app.all("/portal/*", badgeRoute(agency.clientPortal));
 
 app.get("/fixture/rendered-page", (c) =>
   textResponse(renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
@@ -844,6 +870,7 @@ for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect(
 app.get("/accessibility", htmlPage(accessibilityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
+app.get("/ai-prompts", htmlPage(aiPromptsHtml));
 app.get("/status", async (c) => {
   const [current, history, upstream] = await Promise.all([
     status.serviceStatus(c.env),
@@ -984,6 +1011,9 @@ export default {
       try {
         if (body.kind === "audit-job" && isSafeUuid(String(body.jobId || ""))) {
           await processAuditJob(env, body.jobId, { appOrigin: body.appOrigin || "https://seofixkit.com" });
+        }
+        if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {
+          await agency.processProspect(env, body.id, { appOrigin: body.appOrigin || "https://seofixkit.com" });
         }
         message.ack();
       } catch (error) {

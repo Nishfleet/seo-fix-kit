@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import { AUDIT_TEMPLATES } from "../../../shared/agency-constants.js";
 import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js";
 import {
@@ -55,15 +56,22 @@ const CrawlSettingsFields = lazy(() =>
 const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
+const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
 const AiVisibilityPage = lazy(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
+
+const AUDIT_SCOPES = [
+  ["", "Any site", ""],
+  ...Object.entries(AUDIT_TEMPLATES).map(([key, item]) => [key, item.label, String(item.maxPages)])
+];
 
 const SECTION_TITLES = {
   overview: "Overview",
   reports: "Reports",
   sites: "Sites & monitoring",
   aiVisibility: "AI visibility",
+  agency: "Clients",
   developers: "Alerts & API",
   billing: "Billing",
   admin: "Ops"
@@ -171,6 +179,7 @@ export function BetaApp() {
       : loginMessage;
   const [targetUrl, setTargetUrl] = useState(() => handoffPageUrl(location.search, storageGet(CHECK_URL_KEY)));
   const [maxPages, setMaxPages] = useState(String(DEFAULT_CRAWL_PAGES));
+  const [template, setTemplate] = useState("");
   const [renderedCrawlTarget, setRenderedCrawlTarget] = useState("0");
   const [competitorUrls, setCompetitorUrls] = useState("");
   const [backlinkRows, setBacklinkRows] = useState("");
@@ -533,6 +542,7 @@ export function BetaApp() {
         body: {
           url: targetUrl,
           maxPages: Number(maxPages),
+          template,
           renderedCrawlTarget: Number(renderedCrawlTarget),
           competitorUrls,
           backlinkRows,
@@ -761,6 +771,14 @@ export function BetaApp() {
     );
   }
 
+  if (section === "agency") {
+    return shell(
+      <Suspense fallback={<LoadingAuditState message="Loading clients…" />}>
+        <AgencyPage />
+      </Suspense>
+    );
+  }
+
   if (section === "developers") {
     return shell(
       <div className="app-page">
@@ -819,6 +837,24 @@ export function BetaApp() {
               ))}
             </select>
             <p className="field-note">Up to {formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.</p>
+          </div>
+          <div>
+            <label htmlFor="audit-template">Audit scope</label>
+            <select
+              id="audit-template"
+              onChange={(event) => {
+                const scope = AUDIT_SCOPES.find(([key]) => key === event.target.value);
+                setTemplate(event.target.value);
+                if (scope?.[2]) setMaxPages(scope[2]);
+              }}
+              value={template}
+            >
+              {AUDIT_SCOPES.map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <details className="advanced-inputs">
