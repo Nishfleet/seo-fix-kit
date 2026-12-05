@@ -34,6 +34,7 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
+import * as realVisitors from "./routes/real-visitors.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
@@ -297,6 +298,8 @@ for (const path of [
   "/api/reports/:id/log-analysis",
   "/api/reports/:id/crawler-beacon",
   "/api/reports/:id/crawler-hits",
+  "/api/reports/:id/rum-key",
+  "/api/reports/:id/real-visitors",
   "/api/reports/:id/bing-ai-performance",
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/content-score",
@@ -333,6 +336,11 @@ app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeaco
 app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
 app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
+app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
+app.get("/api/reports/:id/real-visitors", route(realVisitors.getRealVisitors));
+app.post("/api/rum", route(realVisitors.ingestRealVisitor));
+app.options("/api/rum", realVisitors.rumPreflight);
+app.get("/rum.js", realVisitors.rumScript);
 app.get("/api/reports/:id/competitor-playbook", route(getCompetitorPlaybook));
 app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook));
 app.get("/api/reports/:id/content-score", route(getContentScores));

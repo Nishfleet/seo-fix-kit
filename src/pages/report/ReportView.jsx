@@ -36,6 +36,7 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
+const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
@@ -491,6 +492,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               )}
               {report.id && !report.teaser && (
                 <Suspense fallback={null}>
+                  <RealVisitorPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />
                 </Suspense>

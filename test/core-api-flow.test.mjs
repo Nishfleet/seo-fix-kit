@@ -598,6 +598,44 @@ test("an owner connects the AI crawler beacon and sees crawler visits; a wrong t
   assert.equal(stranger.status, 404);
 });
 
+test("real-visitor speed: a key from the report, beacons from the site only, p75 per device and slow pages", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-rum", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-rum";
+  assert.equal((await (await call(world, `${path}/real-visitors`, { session })).json()).connected, false);
+  const setup = await (await call(world, `${path}/rum-key`, { method: "POST", session, body: {} })).json();
+  assert.match(setup.snippet, new RegExp(`data-key="${setup.key}"`));
+  const script = await call(world, "/rum.js");
+  assert.match(script.headers.get("content-type"), /javascript/);
+  const beacon = (origin, view) =>
+    app.fetch(
+      new Request(`${ORIGIN}/api/rum`, {
+        method: "POST",
+        headers: { origin, "content-type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({ k: setup.key, d: "phone", ...view })
+      }),
+      world.env,
+      fakeCtx()
+    );
+  for (let index = 0; index < 30; index += 1)
+    assert.equal((await beacon("https://shop.example.com", { p: "/", lcp: 1200, cls: 0, ttfb: 300 })).status, 204);
+  for (let index = 0; index < 12; index += 1)
+    await beacon("https://www.shop.example.com", { p: "/shoes?x=1", lcp: 5200, cls: 0.3, el: "img#hero" });
+  await beacon("https://evil.example.net", { p: "/", lcp: 59000 });
+  const seen = await (await call(world, `${path}/real-visitors`, { session })).json();
+  assert.equal(seen.summary.status, "ready");
+  assert.equal(seen.summary.views, 42);
+  assert.equal(seen.summary.devices.phone.metrics.lcp.p75, 5000);
+  assert.equal(seen.summary.devices.phone.passes, false);
+  assert.deepEqual(
+    seen.summary.slowPages.map((page) => [page.path, page.lcpPoor, page.clsPoor, page.lcpElement]),
+    [["/shoes", 100, 100, "img#hero"]]
+  );
+  const stranger = await call(world, `${path}/real-visitors`, { session: signIn(world, OTHER) });
+  assert.equal(stranger.status, 404);
+});
+
 test("an owner scores a page against pasted competing pages and the score is kept on the report", async () => {
   const world = createWorld();
   const session = signIn(world, OWNER);

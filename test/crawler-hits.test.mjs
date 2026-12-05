@@ -63,3 +63,36 @@ test("a Bing AI Performance export is read whatever its column names", () => {
   assert.deepEqual(analysis.pages, [{ key: "https://example.com/crm", citations: 1015 }]);
   assert.equal(analyzeBingAiPerformance("Name,Value\na,b\n").status, "unrecognized");
 });
+
+test("real-visitor beacons keep sane numbers only, and p75 comes from the buckets", async () => {
+  const { bucketOf, cleanRumView, originMatches, p75, RUM_SCRIPT } = await import("../shared/real-visitors.js");
+  const view = cleanRumView({
+    k: "sfk_rum_x",
+    p: "/a?q=1#b",
+    d: "tablet",
+    lcp: "2400",
+    inp: -5,
+    cls: 99,
+    el: "<img>#x"
+  });
+  assert.deepEqual(view, {
+    key: "sfk_rum_x",
+    path: "/a",
+    device: "desktop",
+    metrics: { lcp: 2400 },
+    element: "img>#x"
+  });
+  assert.equal(cleanRumView({ k: "other", lcp: 1 }), null);
+  assert.equal(cleanRumView({ k: "sfk_rum_x" }), null);
+  assert.deepEqual([bucketOf("lcp", 2449), bucketOf("lcp", 990), bucketOf("cls", 0.256)], [2400, 975, 25]);
+  const rows = [
+    { bucket: 1000, views: 3 },
+    { bucket: 4000, views: 1 }
+  ];
+  assert.equal(p75(rows, "lcp"), 1000);
+  assert.equal(p75([{ bucket: 25, views: 1 }], "cls"), 0.25);
+  assert.equal(originMatches("https://blog.example.com", "www.example.com"), true);
+  assert.equal(originMatches("https://example.com.evil.net", "example.com"), false);
+  assert.equal(originMatches(null, "example.com"), false);
+  assert.doesNotThrow(() => new Function(RUM_SCRIPT));
+});
