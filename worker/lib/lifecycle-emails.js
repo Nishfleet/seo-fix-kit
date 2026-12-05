@@ -3,6 +3,7 @@ import {
   emailEyebrow,
   emailFootnote,
   emailHeading,
+  emailLink,
   emailList,
   emailText
 } from "../../shared/email-layout.js";
@@ -236,6 +237,47 @@ function buildReferralReward({ appOrigin }) {
   };
 }
 
+function buildSupportCsat({ appOrigin, token }) {
+  const href = (answer) => `${appOrigin}/support/csat/${token}?answer=${answer}`;
+  const subject = "Did this solve it?";
+  const html = [
+    emailEyebrow("SEO Fix Kit support"),
+    emailHeading(subject),
+    emailText("We marked your question as done. One tap tells us whether our reply actually solved it."),
+    emailButton(href("yes"), "Yes, it’s solved"),
+    emailText(emailLink(href("no"), "No, not yet"), { html: true }),
+    emailFootnote("You get this once per question. If it isn’t solved, tapping No reopens it and a person follows up.")
+  ].join("");
+  const text = [
+    subject,
+    "",
+    "We marked your question as done. One tap tells us whether our reply actually solved it.",
+    "",
+    `Yes, it’s solved: ${href("yes")}`,
+    `No, not yet: ${href("no")}`,
+    "",
+    "You get this once per question. If it isn’t solved, tapping No reopens it and a person follows up."
+  ].join("\n");
+  return { subject, html, text, preheader: "One tap: yes or no.", tag: "support-csat" };
+}
+
+function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribeUrl }) {
+  const href = `${appOrigin}/changelog${changelogDate ? `#${changelogDate}` : ""}`;
+  const subject = `Shipped: ${title}`;
+  const body = render({
+    eyebrow: "You voted for this",
+    headline: subject,
+    paragraphs: [
+      `You voted for “${title}” on the SEO Fix Kit roadmap. It’s live now.`,
+      "The changelog has the details. If it doesn’t do what you hoped, reply to this email."
+    ],
+    cta: { href, label: "See what shipped" },
+    why: "You get this once because you voted for this item on the public roadmap.",
+    unsubscribeUrl
+  });
+  return { subject, ...body, preheader: "Something you voted for is live.", tag: "roadmap-shipped" };
+}
+
 async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
   if (!isNudgeableEmail(ownerEmail)) return false;
   const claim = await env.WAITLIST_DB.prepare(
@@ -401,6 +443,28 @@ async function dueLaunchAnnouncements(env, now) {
   return results;
 }
 
+async function dueSupportCsats(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, email, csat_token FROM support_messages
+      WHERE status = 'closed' AND replied_at IS NOT NULL AND csat_token IS NOT NULL AND csat_answer IS NULL
+        AND closed_at >= ? LIMIT 50`
+  )
+    .bind(new Date(now.getTime() - 3 * 24 * HOUR).toISOString())
+    .all();
+  return results;
+}
+
+async function dueRoadmapShipped(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT v.owner_email, i.id, i.title, i.changelog_date FROM roadmap_votes v
+      JOIN roadmap_items i ON i.id = v.item_id
+      WHERE i.status = 'shipped' AND i.shipped_at >= ? LIMIT 200`
+  )
+    .bind(new Date(now.getTime() - 7 * 24 * HOUR).toISOString())
+    .all();
+  return results;
+}
+
 async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
   const sent = [];
   if (!env.EMAIL || !emailSender(env)) return sent;
@@ -461,6 +525,20 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         build: () => buildReferralReward({ appOrigin })
       })),
     async () =>
+      (await dueSupportCsats(env, now)).map((row) => ({
+        ownerEmail: row.email,
+        kind: `support-csat:${row.id}`,
+        marketing: false,
+        build: () => buildSupportCsat({ appOrigin, token: row.csat_token })
+      })),
+    async () =>
+      (await dueRoadmapShipped(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `roadmap-shipped:${row.id}`,
+        build: (unsubscribeUrl) =>
+          buildRoadmapShipped({ appOrigin, title: row.title, changelogDate: row.changelog_date, unsubscribeUrl })
+      })),
+    async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "launch-announcement",
@@ -489,6 +567,8 @@ export {
   buildCheckoutReminder,
   buildLaunchAnnouncement,
   buildPaymentFailed,
+  buildRoadmapShipped,
+  buildSupportCsat,
   buildWelcome,
   sendLifecycleEmails
 };

@@ -130,9 +130,33 @@ async function aiCitations(env, ownerEmail, siteDomain, now) {
   )
     .bind(...ids, new Date(now - AI_CITATION_DAYS * DAY_MS).toISOString())
     .all();
-  return (rows.results || []).flatMap((row) =>
+  const cited = (rows.results || []).flatMap((row) =>
     parseJson(row.cited_hosts_json, []).map((host) => ({ host, provider: row.provider, prompt: row.prompt }))
   );
+  return [...cited, ...(await aiListsWithoutYou(env, ids))];
+}
+
+async function aiListsWithoutYou(env, siteIds) {
+  const out = [];
+  for (const id of siteIds.slice(0, 5)) {
+    const run = await env.WAITLIST_DB.prepare(
+      `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND summary_json IS NOT NULL
+        ORDER BY started_at DESC LIMIT 1`
+    )
+      .bind(id)
+      .first();
+    for (const page of parseJson(run?.summary_json, null)?.listPages || []) {
+      if (page.includesYou !== false) continue;
+      out.push({
+        host: page.host,
+        provider: page.engines?.[0] || "",
+        prompt: page.prompts?.[0] || "",
+        listUrl: page.url,
+        listTitle: page.title || ""
+      });
+    }
+  }
+  return out;
 }
 
 function existingLinkers(report) {

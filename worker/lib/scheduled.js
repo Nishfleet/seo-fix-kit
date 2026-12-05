@@ -20,6 +20,8 @@ import { runTrafficAlerts } from "./traffic-alerts.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
 import { refreshGoogleUpdates } from "./site-notes.js";
+import { recordHeartbeats } from "./reliability.js";
+import { pollUpstreamStatus } from "./upstream-status.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -36,7 +38,8 @@ function scheduledTasks(env) {
     ["rerunFixPackAudits", rerunFixPackAudits],
     ["runUptimeChecks", runUptimeChecks],
     ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
-    ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)]
+    ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)],
+    ["pollUpstreamStatus", (scheduledEnv) => pollUpstreamStatus(scheduledEnv)]
   ];
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],
@@ -59,14 +62,18 @@ function scheduledTasks(env) {
 async function runScheduledTasks(env, tasks) {
   const scheduledEnv = { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) };
   const failures = [];
+  const beats = [];
   for (const [name, task] of tasks) {
     try {
       await task(scheduledEnv);
+      beats.push({ name: `cron:${name}`, ok: true });
     } catch (error) {
       console.error(`Scheduled task ${name} failed`, error);
       failures.push(name);
+      beats.push({ name: `cron:${name}`, ok: false, error: String(error?.message || error) });
     }
   }
+  await recordHeartbeats(scheduledEnv, beats).catch((error) => console.error("Heartbeat write failed", error));
   if (failures.length) throw new Error(`Scheduled tasks failed: ${failures.join(", ")}`);
 }
 

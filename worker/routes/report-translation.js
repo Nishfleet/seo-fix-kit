@@ -6,6 +6,7 @@ import { runBounded } from "../lib/bounded.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
+import { meteredAiFetch } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
 
 const BATCH_SIZE = 50;
@@ -40,7 +41,8 @@ function translatorPrompt(language, strings, audience = REPORT_AUDIENCE) {
 export async function translateBatch(env, language, strings, fetcher, audience = REPORT_AUDIENCE) {
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
-  const response = await fetcher("https://api.anthropic.com/v1/messages", {
+  const metered = meteredAiFetch(env, audience === REPORT_AUDIENCE ? "report-translation" : "ui-translation", fetcher);
+  const response = await metered("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",

@@ -2,6 +2,8 @@
   if (document.getElementById("sfk-chat")) return;
   const started = Date.now();
   let answers = null;
+  const session = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "";
+  const logged = new Set();
 
   const css = document.createElement("link");
   css.rel = "stylesheet";
@@ -41,7 +43,7 @@
         <input class="sfk-chat-trap" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <p class="sfk-chat-status" role="status"></p>
         <button class="sfk-chat-send" type="submit">Send</button>
-        <p class="sfk-chat-note">A person reads every message and replies by email, usually within one business day.</p>
+        <p class="sfk-chat-note">A person reads every message and replies by email.</p>
       </form>`;
     root.append(panel);
     form = panel.querySelector("form");
@@ -68,7 +70,11 @@
     answers = [];
     try {
       const response = await fetch("/api/support/answers");
-      if (response.ok) answers = (await response.json()).answers || [];
+      if (response.ok) {
+        const payload = await response.json();
+        answers = payload.answers || [];
+        if (payload.replyPromise) panel.querySelector(".sfk-chat-note").textContent = payload.replyPromise;
+      }
     } catch {}
     showAnswers();
   }
@@ -86,9 +92,23 @@
       .map((item) => item.entry);
   }
 
+  function logShown(entries) {
+    const fresh = entries.map((entry) => entry.id).filter((id) => id && !logged.has(id));
+    if (!session || !fresh.length) return;
+    fresh.forEach((id) => logged.add(id));
+    fetch("/api/support/answers/shown", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ session, ids: fresh }),
+      keepalive: true
+    }).catch(() => {});
+  }
+
   function showAnswers() {
+    const shown = match(message.value);
+    logShown(shown);
     suggestions.replaceChildren(
-      ...match(message.value).map((entry) => {
+      ...shown.map((entry) => {
         const item = document.createElement("div");
         item.className = "sfk-chat-answer";
         const title = document.createElement("strong");
@@ -134,6 +154,7 @@
           message: message.value,
           company: form.elements.company.value,
           pagePath: location.pathname,
+          chatSession: session,
           timeToSubmitMs: Date.now() - started
         })
       });

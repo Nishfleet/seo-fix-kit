@@ -1,5 +1,17 @@
 import { cleanText } from "./text.js";
 import { parseUrl } from "./url.js";
+import {
+  DEPTH_LIMITS,
+  FORMAT_LABELS,
+  cleanList,
+  contentFormats,
+  depthSummary,
+  inclusionConsistency,
+  listPageCandidates,
+  platformSources,
+  servedModels,
+  variantBreakdown
+} from "./ai-visibility-depth.js";
 
 export const AI_VISIBILITY_LIMITS = Object.freeze({
   prompts: 25,
@@ -14,13 +26,24 @@ export const AI_VISIBILITY_LIMITS = Object.freeze({
 
 export const AI_VISIBILITY_CADENCE_DAYS = 7;
 
-export const PROVIDER_UNIT_COST_USD = Object.freeze({ openai: 0.02, anthropic: 0.05, perplexity: 0.008, gemini: 0.04 });
+export const PROVIDER_UNIT_COST_USD = Object.freeze({
+  openai: 0.02,
+  anthropic: 0.05,
+  perplexity: 0.008,
+  gemini: 0.04,
+  xai: 0.03,
+  brave: 0.005
+});
+
+export const JUDGE_UNIT_COST_USD = 0.002;
 
 export const PROVIDER_LABELS = Object.freeze({
   openai: "ChatGPT",
   anthropic: "Claude",
   perplexity: "Perplexity",
-  gemini: "Gemini"
+  gemini: "Gemini",
+  xai: "Grok",
+  brave: "Brave top 10"
 });
 
 const TWO_PART_SUFFIXES = new Set([
@@ -195,14 +218,28 @@ export function summarizeRun(samples, site) {
   const promptMap = new Map();
   for (const sample of samples) {
     const row = promptMap.get(sample.prompt) || { prompt: sample.prompt, providers: {} };
-    row.providers[sample.provider] = sample.error
-      ? { error: true }
-      : {
-          mentioned: Boolean(sample.mentioned),
-          cited: Boolean(sample.cited),
-          position: sample.position || null,
-          competitors: (sample.competitors || []).filter((entity) => entity.mentioned).map((entity) => entity.name)
-        };
+    const cell = row.providers[sample.provider];
+    if (sample.error) {
+      if (!cell) row.providers[sample.provider] = { error: true };
+    } else {
+      const rivals = (sample.competitors || []).filter((entity) => entity.mentioned).map((entity) => entity.name);
+      const base =
+        cell && !cell.error
+          ? cell
+          : { answers: 0, named: 0, mentioned: false, cited: false, position: null, competitors: [] };
+      base.answers += 1;
+      if (sample.mentioned) {
+        base.named += 1;
+        base.mentioned = true;
+        if (sample.position && (!base.position || sample.position < base.position)) base.position = sample.position;
+      }
+      base.cited ||= Boolean(sample.cited);
+      base.competitors = [...new Set([...base.competitors, ...rivals])];
+      if (sample.depth?.sentiment && !base.sentiment) base.sentiment = sample.depth.sentiment;
+      if (sample.persona || sample.place)
+        Object.assign(base, { persona: sample.persona || "", place: sample.place || "" });
+      row.providers[sample.provider] = base;
+    }
     promptMap.set(sample.prompt, row);
   }
 
@@ -226,7 +263,18 @@ export function summarizeRun(samples, site) {
     shareOfVoice,
     byProvider,
     prompts: [...promptMap.values()],
-    topSources
+    topSources,
+    ...depthSummary(answered),
+    consistency: inclusionConsistency(samples),
+    variants: variantBreakdown(samples),
+    models: servedModels(samples),
+    platforms: platformSources(answered, citationHost),
+    formats: contentFormats(answered, citationHost, { ownHost: site.brand.host, matches: hostMatches }),
+    listPages: listPageCandidates(answered, citationHost, {
+      ownHost: site.brand.host,
+      competitorHosts: competitors.map((entity) => entity.host),
+      matches: hostMatches
+    })
   };
 }
 
@@ -235,6 +283,24 @@ export function aiVisibilityRecommendations(summary, site) {
   const items = [];
   const brand = site.brand.name;
 
+  for (const fact of (summary.wrongFacts || []).slice(0, 2)) {
+    items.push({
+      kind: "wrong_fact",
+      title: `Correct what AI says: “${fact.claim}”`,
+      detail: `${fact.count} answer${fact.count === 1 ? "" : "s"} (${fact.engines.map((key) => PROVIDER_LABELS[key] || key).join(", ")}) said this, but your site says: ${fact.fact}. State the right fact plainly on the page that covers it, in your Organization or Product structured data, and on the directories the answers cite.`
+    });
+  }
+
+  const lostCount = (summary.lostCitations || []).length;
+  if (lostCount) {
+    const first = summary.lostCitations[0];
+    items.push({
+      kind: "citation_lost",
+      title: `Win back ${lostCount} lost citation${lostCount === 1 ? "" : "s"}`,
+      detail: `${CITATION_SOURCE_LABELS[first.source] || PROVIDER_LABELS[first.source] || first.source} stopped citing ${site.brand.host} for “${first.prompt}”${first.replacedBy?.length ? ` and cites ${first.replacedBy.join(", ")} instead` : ""}. Check the page that used to be cited still loads, still answers the question in its first paragraph and was not changed or moved.`
+    });
+  }
+
   const lost = summary.prompts
     .map((row) => {
       const answers = Object.values(row.providers).filter((cell) => !cell.error);
@@ -242,7 +308,7 @@ export function aiVisibilityRecommendations(summary, site) {
       return { prompt: row.prompt, rivals, named: answers.some((cell) => cell.mentioned) };
     })
     .filter((row) => !row.named && row.rivals.length);
-  for (const row of lost.slice(0, 5)) {
+  for (const row of lost.slice(0, 3)) {
     items.push({
       kind: "content_gap",
       title: `Answer “${row.prompt}” on your site`,
@@ -254,12 +320,69 @@ export function aiVisibilityRecommendations(summary, site) {
   const listings = summary.topSources
     .filter((source) => !source.own && !competitorHosts.some((host) => hostMatches(source.host, host)))
     .filter((source) => source.count >= 2)
-    .slice(0, 5);
+    .slice(0, 3);
   for (const source of listings) {
     items.push({
       kind: "source_gap",
       title: `Get covered on ${source.host}`,
       detail: `AI answers cited ${source.host} ${source.count} times in this run. A listing, review or mention there feeds the answers directly.`
+    });
+  }
+
+  for (const page of (summary.listPages || []).filter((row) => row.includesYou === false).slice(0, 3)) {
+    items.push({
+      kind: "list_gap",
+      title: `Get added to “${page.title || page.host}”`,
+      detail: `AI answers cited this list ${page.count} time${page.count === 1 ? "" : "s"} and it leaves ${brand} out${page.rivals?.length ? ` while naming ${page.rivals.join(", ")}` : ""}. It is in your link opportunities: ask the author to review ${brand} for the next update.`,
+      url: page.url
+    });
+  }
+
+  const format = (summary.formats || []).find(
+    (row) =>
+      row.format !== "other" &&
+      row.own === 0 &&
+      row.share >= 20 &&
+      !["forum", "video", "review_site", "encyclopedia"].includes(row.format)
+  );
+  if (format) {
+    items.push({
+      kind: "format_gap",
+      title: `Publish ${FORMAT_LABELS[format.format].toLowerCase()}: they earn ${format.share}% of citations`,
+      detail:
+        `${format.label} are the page type AI answers cite most for your questions (${format.count} citations), and none of the cited ones are yours. ${format.examples[0] ? `For example ${format.examples[0].host}.` : ""} Write one for your top question in that format, with the answer in the first paragraph.`
+          .replace(/\s+/g, " ")
+          .trim(),
+      url: format.examples[0]?.url || ""
+    });
+  }
+
+  const objection = (summary.objections || []).find((row) => row.count >= 2) || (summary.objections || [])[0];
+  if (objection) {
+    items.push({
+      kind: "objection",
+      title: `Answer the objection: “${objection.text}”`,
+      detail: `AI answers raised this about ${brand} ${objection.count} time${objection.count === 1 ? "" : "s"}. Address it head on, with proof, on your pricing, comparison or FAQ page, so the next answer can quote your side.`
+    });
+  }
+
+  const community = (summary.platforms || []).filter(
+    (row) => ["reddit", "youtube", "linkedin", "quora"].includes(row.platform) && row.count >= 2
+  );
+  for (const row of community.slice(0, 2)) {
+    items.push({
+      kind: "platform_gap",
+      title: `Show up on the ${row.label} ${row.platform === "youtube" ? "videos" : row.platform === "reddit" ? "threads" : "posts"} AI cites`,
+      detail: `${row.label} was cited ${row.count} times. Start with ${row.urls[0]?.url || row.label}: answer honestly as ${brand}, without a sales pitch.`,
+      url: row.urls[0]?.url || ""
+    });
+  }
+
+  if (summary.consistency?.sometimes > 0) {
+    items.push({
+      kind: "unsteady",
+      title: `${brand} is named only some of the time`,
+      detail: `Asked the same question again, ${summary.consistency.sometimes} of ${summary.consistency.pairs} question-engine pairs named you only in some answers (inclusion ${summary.consistency.inclusionRate}%). More independent sources saying the same thing about ${brand} make answers steadier.`
     });
   }
 
@@ -289,8 +412,13 @@ export function aiVisibilityRecommendations(summary, site) {
       detail: `Start with the basics answer engines read: an About page that says what ${brand} does and for whom, consistent name and description across directories, and pages that answer the questions above directly.`
     });
   }
-  return items.slice(0, 10);
+  return items.slice(0, 12);
 }
+
+export const CITATION_SOURCE_LABELS = Object.freeze({
+  google_aio: "Google AI Overviews",
+  google_ai_mode: "Google AI Mode"
+});
 
 function sentenceCase(value) {
   const text = cleanText(value, AI_VISIBILITY_LIMITS.promptLength);
@@ -421,7 +549,16 @@ export function cleanSiteSettings(input) {
     competitors.push({ name: competitorName, host: competitorHost });
     if (competitors.length >= AI_VISIBILITY_LIMITS.competitors) break;
   }
-  return { host, brand: { name, aliases, host }, competitors, prompts: cleanPrompts(input.prompts) };
+  return {
+    host,
+    brand: { name, aliases, host },
+    competitors,
+    prompts: cleanPrompts(input.prompts),
+    personas: cleanList(input.personas, DEPTH_LIMITS.personas, DEPTH_LIMITS.personaLength),
+    places: cleanList(input.places, DEPTH_LIMITS.places, DEPTH_LIMITS.placeLength),
+    facts: cleanText(input.facts, DEPTH_LIMITS.facts),
+    repeats: Math.max(1, Math.min(DEPTH_LIMITS.repeats, Math.floor(Number(input.repeats)) || 1))
+  };
 }
 
 function cleanPrompts(list) {

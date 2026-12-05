@@ -10,6 +10,7 @@ import {
   emailText
 } from "./email-layout.js";
 import { OFFER_KEYS } from "./offers.js";
+import { supportStatsLine } from "./support-metrics.js";
 import { hostname } from "./url.js";
 
 export const FIX_REQUEST_STATUSES = new Set([
@@ -341,6 +342,9 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const sources = sourceLines(snapshot.sources);
   const health = healthLines(snapshot.health, snapshot.cancelReasons);
   const engines = aiEngineLines(snapshot.aiEngines);
+  const slos = snapshot.reliability?.slos || [];
+  const upstream = snapshot.reliability?.upstream || [];
+  const spend = snapshot.reliability?.spend || [];
   const text = [
     "SEO Fix Kit daily ops digest.",
     "",
@@ -352,11 +356,16 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     `Email errors: ${snapshot.emailErrors}`,
     `Audits: ${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`,
     `Monitors overdue: ${snapshot.overdueSchedules ?? 0}`,
+    snapshot.support ? `Support: ${supportStatsLine(snapshot.support)}` : "",
     snapshot.oldestOpenCreatedAt ? `Oldest open request: ${snapshot.oldestOpenCreatedAt}` : "",
     ...(sales.length ? ["", "Sales, last 7 days:", ...sales] : []),
     ...(sources.length ? ["", "Where they came from, last 7 days:", ...sources] : []),
     ...(health.length ? ["", "Account health:", ...health] : []),
     ...(engines.length ? ["", "AI answer engines, last 24 hours:", ...engines] : []),
+    ...(snapshot.speed?.length ? ["", "Speed:", ...snapshot.speed] : []),
+    ...(slos.length ? ["", "Service levels:", ...slos] : []),
+    ...(upstream.length ? ["", "Upstream providers not green:", ...upstream] : []),
+    ...(spend.length ? ["", "Spend and backups:", ...spend] : []),
     "",
     `Admin: ${appOrigin}/beta/admin`
   ]
@@ -378,12 +387,17 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
         `${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`
       ],
       ["Monitors overdue", String(snapshot.overdueSchedules ?? 0)],
+      ...(snapshot.support ? [["Support", supportStatsLine(snapshot.support)]] : []),
       ["Oldest open request", snapshot.oldestOpenCreatedAt || ""]
     ]),
     section("Sales, last 7 days", sales),
     section("Where they came from, last 7 days", sources),
     section("AI answer engines, last 24 hours", engines),
     section("Account health", health),
+    section("Speed", snapshot.speed || []),
+    section("Service levels", slos),
+    section("Upstream providers not green", upstream),
+    section("Spend and backups", spend),
     emailButton(`${appOrigin}/beta/admin`, "Open admin queue")
   ].join("");
   return { subject, text, html, preheader: `${snapshot.openPaid} paid open, ${snapshot.overdue} overdue.` };

@@ -66,6 +66,10 @@ interface EnvSecrets {
   PAID_BACKLINKS?: string;
   DATAFORSEO_PASSWORD?: string;
   DATA_SPEND_DAILY_USD?: string;
+  AI_SPEND_DAILY_USD?: string;
+  SYNTHETIC_CHECK_TOKEN?: string;
+  ALERT_NTFY_URL?: string;
+  SLACK_ALERT_WEBHOOK_URL?: string;
   MSADS_CLIENT_ID?: string;
   MSADS_CLIENT_SECRET?: string;
   MSADS_REFRESH_TOKEN?: string;

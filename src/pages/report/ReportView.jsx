@@ -50,6 +50,7 @@ const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
+const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
@@ -61,6 +62,8 @@ const CruxHistoryPanel = lazy(() => import("./CruxHistoryPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
+const QualityAuditPanel = lazy(() => import("./QualityAuditPanel.jsx"));
+const ContentPolicyPanel = lazy(() => import("./ContentPolicyPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
 const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
@@ -188,6 +191,16 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           <ContentRefreshPanel refresh={report.contentRefresh} brandSplit={searchPerformance?.brandSplit || null} />
         </Suspense>
       ),
+    report.qualityAudit?.status === "ready" && (
+      <Suspense key="quality-audit" fallback={null}>
+        <QualityAuditPanel audit={report.qualityAudit} />
+      </Suspense>
+    ),
+    report.id && !report.teaser && (
+      <Suspense key="content-policy" fallback={null}>
+        <ContentPolicyPanel reportId={report.id} lastRun={report.contentPolicy || null} />
+      </Suspense>
+    ),
     competitorBenchmark?.status === "ready" && (
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />
     ),
@@ -269,6 +282,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       </Suspense>
     ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />,
+    report.id && (
+      <Suspense key="proof" fallback={null}>
+        <ProofPanel forecast={report.searchForecast || report.search_forecast || null} reportId={report.id} />
+      </Suspense>
+    ),
     storeMarkup?.status === "ready" && (
       <Suspense key="store" fallback={null}>
         <StoreMarkupPanel audit={storeMarkup} />
@@ -378,7 +396,14 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
 
       {report.fixRequest && (
         <Suspense fallback={null}>
-          <CmsFixPanel reportId={report.id} />
+          <CmsFixPanel
+            agentFiles={{
+              sitemaps: report.crawlerAccess?.sitemaps || [],
+              llmsTxt: Boolean(report.llmsTxt?.ok),
+              origin: report.origin || ""
+            }}
+            reportId={report.id}
+          />
         </Suspense>
       )}
 
