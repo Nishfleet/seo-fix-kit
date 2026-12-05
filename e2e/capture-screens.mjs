@@ -72,6 +72,92 @@ const SEARCH_PERFORMANCE = {
   ]
 };
 
+function serpFixture() {
+  const site = "acme-widgets.example";
+  const day = (ago) => new Date(Date.now() - ago * 86_400_000).toISOString();
+  const top = (own, rivals) => {
+    const urls = rivals.map((domain, index) => `https://${domain}/widgets-${index}`);
+    if (own) urls.splice(own - 1, 0, `https://${site}/pricing`);
+    return urls.slice(0, 10).map((url, index) => [index + 1, url]);
+  };
+  const rivals = ["widgetworld.example", "gizmo.example", "reviews.example", "bestof.example", "shopall.example"];
+  const keywords = [
+    ["widget pricing", 5, 2, ["ai", "fs", "o1", "paa", "o2", "o3", "video"], "reviews.example"],
+    ["cheap widgets", 4, 4, ["shop", "o1", "o2", "paa", "o3", "o4"], ""],
+    ["widget cost", 3, 3, ["ai", "o1", "o2", "o3", "paa"], ""],
+    ["best widgets 2026", 0, 7, ["o1", "o2", "ai", "o3", "o4", "o5", "o6", "o7", "o8"], "bestof.example"]
+  ];
+  const features = (layout, owner) => ({
+    layout,
+    estimated: false,
+    kg: false,
+    snippet: owner ? { domain: owner, url: `https://${owner}/x` } : null,
+    questions: [
+      { q: "How much does a widget cost?", domain: "reviews.example" },
+      { q: "Are cheap widgets worth it?", domain: "" }
+    ],
+    videos: layout.includes("video") ? ["youtube.com"] : [],
+    local: [],
+    related: []
+  });
+  const serpSnapshots = keywords.flatMap(([keyword, now, before, layout, owner]) =>
+    [
+      [day(8), before],
+      [day(1), now]
+    ].map(([checked, position]) => ({
+      site_domain: site,
+      keyword,
+      market: "US",
+      checked_at: checked,
+      position,
+      url: position ? `https://${site}/pricing` : "",
+      results_json: JSON.stringify(top(position, rivals)),
+      ai_sources_json: null,
+      features_json: JSON.stringify(features(layout, owner))
+    }))
+  );
+  return {
+    serpSnapshots,
+    rankTracking: {
+      status: "ready",
+      market: "US",
+      domain: site,
+      competitors: ["widgetworld.example"],
+      checkedAt: day(1),
+      keywords: keywords.map(([keyword, position]) => ({
+        keyword,
+        position,
+        url: position ? `https://${site}/pricing` : "",
+        competitors: { "widgetworld.example": 1 },
+        difficulty: 40,
+        top: []
+      })),
+      summary: { tracked: 4, top3: 2, top10: 3, notInTop10: 1, averageDifficulty: 40 },
+      drops: { threshold: 3, rows: [{ keyword: "widget pricing", from: 2, to: 5, url: `https://${site}/pricing` }] }
+    },
+    serpInsights: {
+      status: "ready",
+      questions: [
+        {
+          keyword: "widget pricing",
+          url: `https://${site}/pricing`,
+          missing: ["How much does a widget cost?"],
+          answered: 1
+        }
+      ],
+      wrongPages: [
+        {
+          keyword: "cheap widgets",
+          position: 4,
+          rankingUrl: `https://${site}/`,
+          betterUrl: `https://${site}/cheap-widgets`,
+          betterTitle: "Cheap widgets"
+        }
+      ]
+    }
+  };
+}
+
 const LINK_PROFILE = {
   status: "ready",
   builtAt: "2026-11-01T00:00:00Z",
@@ -146,7 +232,8 @@ for (const vp of VIEWPORTS) {
     ownerEmail: email,
     score: 72,
     searchPerformance: SEARCH_PERFORMANCE,
-    linkProfile: LINK_PROFILE
+    linkProfile: LINK_PROFILE,
+    ...serpFixture()
   });
   for (const section of [
     "/beta",

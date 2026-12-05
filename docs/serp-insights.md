@@ -1,0 +1,29 @@
+# Google results insights
+
+Every rank check already reads one Google results page per tracked keyword (serper.dev or
+DataForSEO, inside the plan's data allowance). Besides the organic top 10, that same page
+says what else Google showed. We keep it in `serp_snapshots.features_json` and build every
+insight below from saved pages, so nothing here costs a data call.
+
+| Insight | How it is worked out |
+| --- | --- |
+| Result features per keyword | AI Overview, featured snippet (and who owns it), People also ask, videos, local pack, shopping, top stories, images, forums, ads, knowledge panel |
+| AI Overview placement | Top of the page, among the first five results, or lower. DataForSEO gives the real order; serper.dev order is estimated and flagged |
+| Above the fold | Estimated pixels of blocks above your result against a 620 px desktop results area |
+| Unanswered People also ask | Questions shown for a keyword your page ranks for, with no heading (60% of words) or sentence (85%) on that page answering it |
+| Wrong page ranking | Another crawled page matches the keyword in title, H1 and URL clearly better (score 4+ of 7, 2+ ahead) than the page Google ranks |
+| Page switches | Google ranked two or more of your URLs for one keyword over the last 180 days |
+| Share of voice | Clicks you would get at each position (CTR curve x monthly searches, or equal weights without volumes) as a share of all top 10 clicks, against named competitors, weekly trend |
+| Competitors found in results | Other domains with the most click-weighted visibility on 2+ of your keywords; big platforms (Wikipedia, Reddit, YouTube...) left out |
+| Keyword groups | Your own tags (up to 5 a keyword) with keywords, top 3, top 10, average position, searches and share |
+| Topic clusters | Keywords whose top 10 share 3+ URLs: Google treats them as one topic, so one page can rank for all |
+| Rank drop alerts | After each check, keywords that fell by the site's threshold (default 3) or left the top 10 send `rank.dropped` to webhooks, Zapier and Slack/Teams/Discord |
+| Turbulence | Each day, for every keyword any customer re-checked, how far the top 10 URLs moved since its previous check (0 calm, 10 fully reshuffled), averaged per market; only shown for days with 5+ keywords |
+
+Routes: `GET/PUT /api/reports/:id/serp-insights` (signed-in app), `GET/PUT /v1/audits/:id/serp-insights`
+(API key), MCP tools `serp_insights` and `serp_settings`.
+
+Reuse: `worker/lib/serp-snapshots.js` `readSerpSnapshots(env, owner, site, { days, market })`
+returns `{ keyword, market, checkedAt, position, url, results, aiSources, features }` rows, and
+`shared/serp-features.js` parses and unpacks `features` (`questions`, `related`, `snippet`,
+`videos`, `local`, `layout`). Keep these shapes stable: AI visibility work reads them.
