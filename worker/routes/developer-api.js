@@ -364,7 +364,8 @@ async function apiCreateProject(request, env) {
   const parsed = await parseJsonBody(request, ApiProjectBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const claim = await claimSiteForOwner(env, access.ownerEmail, parsed.data.host);
-  if ("error" in claim) return jsonNoStore({ error: claim.error }, 400);
+  if ("error" in claim)
+    return jsonNoStore({ error: claim.error, ...(claim.code ? { code: claim.code } : {}) }, claim.code ? 402 : 400);
   return jsonNoStore({ ok: true, project: apiProjectResponse(claim.row) }, claim.created ? 201 : 200);
 }
 

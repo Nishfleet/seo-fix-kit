@@ -142,7 +142,8 @@ Add sites with `POST /v1/projects` (`{"host":"example.com"}`) or many at once wi
 with one domain or URL per line, up to 200). Each row comes back as `added`, `existing`,
 `duplicate`, `invalid` or `over_limit` with a `reason`, plus the new site's verification
 steps under `project.verification`. Sites past your plan's limit are not added; the
-`limit` field shows how many fit. The same list can be pasted or uploaded as a CSV on
+`limit` field shows how many fit. A single `POST /v1/projects` past the limit answers 402
+with `code: "SITE_LIMIT"`. The same list can be pasted or uploaded as a CSV on
 the Sites page.
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
