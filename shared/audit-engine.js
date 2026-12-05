@@ -48,6 +48,7 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
+import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import {
   AI_PROBE_AGENTS,
   contentSubdomains,
@@ -453,6 +454,12 @@ export function createAuditEngine({
       host: new URL(startUrl).hostname
     });
     if (localSeoPack) report.localSeoPack = localSeoPack;
+    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin });
+    for (const page of pages) delete page.static?.qualityFacts;
+    if (qualityAudit.status === "ready") {
+      report.qualityAudit = { ...qualityAudit };
+      delete report.qualityAudit.findings;
+    }
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
@@ -483,6 +490,7 @@ export function createAuditEngine({
       ...webRiskFindings(options.webRisk),
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
+      ...(qualityAudit.findings || []),
       ...(localSeoPack?.findings || [])
     ];
     compactTechnicalFacts(pages);
@@ -871,7 +879,9 @@ export function createAuditEngine({
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
-    const schemaArticle = articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []));
+    const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
+    const schemaArticle = articleMeta(pageSchemaNodes);
+    const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
@@ -915,7 +925,8 @@ export function createAuditEngine({
       canonicalCheck: null,
       resourceWaterfall,
       schemaProblems,
-      schemaArticle
+      schemaArticle,
+      qualitySchema
     };
   }
 
@@ -2428,6 +2439,14 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
     hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
+    qualityFacts: {
+      sentences: qualityTextFacts(
+        decodeEntities(
+          stripTags(contentMarkup.replace(/<\/(p|li|h[1-6]|div|td|th|tr|dd|dt|blockquote)>|<br\s*\/?>/gi, "\n"))
+        )
+      ),
+      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0
+    },
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
