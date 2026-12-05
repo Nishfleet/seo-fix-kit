@@ -46,6 +46,10 @@ const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
+const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
+const CallRailProofPanel = lazy(() =>
+  import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
+);
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -184,6 +188,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
     searchPerformance?.status === "ready" && (
       <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} />
+    ),
+    report.id && !report.teaser && (
+      <Suspense key="callrail" fallback={null}>
+        <CallRailProofPanel reportId={report.id} />
+      </Suspense>
     ),
     searchOpportunities?.status === "ready" && (
       <Suspense key="search-opportunities" fallback={null}>
@@ -666,6 +675,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <RealVisitorPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />
+                  <CallRailPanel />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">
