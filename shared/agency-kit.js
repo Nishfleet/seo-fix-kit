@@ -1,33 +1,9 @@
+import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
 import { escapeHtml } from "./html.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
 import { brandHeader, fullHtml, metric, normalizeBrandingInput, withAbsoluteLogo } from "./white-label-report.js";
 
-export const AUDIT_TEMPLATES = {
-  store: {
-    label: "Online store",
-    description: "Product and category pages, product markup, speed and Google Shopping.",
-    maxPages: 100,
-    focusAreas: ["Structured data", "Search snippets", "Speed", "Indexing", "Google listings"]
-  },
-  local: {
-    label: "Local business",
-    description: "Business Profile, local markup, contact details and service pages.",
-    maxPages: 10,
-    focusAreas: ["Google listings", "Structured data", "Search snippets", "Page structure"]
-  },
-  saas: {
-    label: "SaaS",
-    description: "Feature and pricing pages, AI answers, AI crawler access and speed.",
-    maxPages: 100,
-    focusAreas: ["AI answers", "AI crawler access", "Search snippets", "Page structure", "Speed"]
-  },
-  publisher: {
-    label: "Publisher",
-    description: "Article indexing, article markup, page structure and speed at scale.",
-    maxPages: 1000,
-    focusAreas: ["Indexing", "Structured data", "Page structure", "Speed", "AI crawler access"]
-  }
-};
+export { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES };
 
 export const WIDGET_AREAS = TEASER_AREAS.filter((area) => area !== "Other");
 
@@ -156,7 +132,6 @@ export function prospectsCsv(rows = []) {
   return `${[header.join(","), ...lines].join("\n")}\n`;
 }
 
-export const PROPOSAL_CURRENCIES = ["USD", "EUR", "GBP", "INR", "AUD", "CAD", "BRL", "SGD", "AED", "ZAR"];
 export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };
 
 export function proposalItems(report = {}, titles = []) {

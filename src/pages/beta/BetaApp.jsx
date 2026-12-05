@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import { AUDIT_TEMPLATES } from "../../../shared/agency-constants.js";
 import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js";
 import { apiFetch, isAbortError } from "../../api.js";
@@ -54,10 +55,7 @@ const AiVisibilityPage = lazy(() =>
 
 const AUDIT_SCOPES = [
   ["", "Any site", ""],
-  ["store", "Online store", "100"],
-  ["local", "Local business", "10"],
-  ["saas", "SaaS", "100"],
-  ["publisher", "Publisher", "1000"]
+  ...Object.entries(AUDIT_TEMPLATES).map(([key, item]) => [key, item.label, String(item.maxPages)])
 ];
 
 const SECTION_TITLES = {

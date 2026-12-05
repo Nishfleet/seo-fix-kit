@@ -4,10 +4,10 @@ import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { safeHostnameLabel } from "../../lib/format.js";
+import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
 import "../beta/agency.css";
 
 const enc = encodeURIComponent;
-const CURRENCIES = ["USD", "EUR", "GBP", "INR", "AUD", "CAD", "BRL", "SGD", "AED", "ZAR"];
 
 export default function AgencyKitPanel({ report }) {
   return (
@@ -176,7 +176,7 @@ function ProposalCard({ report }) {
           <div>
             <label htmlFor="proposal-currency">Currency</label>
             <select id="proposal-currency" {...field("currency")}>
-              {CURRENCIES.map((code) => (
+              {PROPOSAL_CURRENCIES.map((code) => (
                 <option key={code}>{code}</option>
               ))}
             </select>
