@@ -52,6 +52,7 @@ const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
+const ConsentGapPanel = lazy(() => import("./ConsentGapPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
@@ -158,6 +159,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
   const localDepth = report.localDepth || report.local_depth || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
+  const consentGap = report.consentGap || report.consent_gap || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const storeMarkup = report.storeMarkup || report.store_markup || null;
@@ -184,6 +186,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
     searchPerformance?.status === "ready" && (
       <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} />
+    ),
+    ["ready", "needs-google"].includes(consentGap?.status) && (
+      <Suspense key="consent-gap" fallback={null}>
+        <ConsentGapPanel gap={consentGap} />
+      </Suspense>
     ),
     searchOpportunities?.status === "ready" && (
       <Suspense key="search-opportunities" fallback={null}>

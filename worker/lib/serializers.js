@@ -162,6 +162,7 @@ function apiReportResponse(report = {}, options = {}) {
     local_seo_pack: report.localSeoPack || null,
     local_depth: report.localDepth || null,
     search_performance: report.searchPerformance || null,
+    consent_gap: report.consentGap || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
     store_markup: report.storeMarkup || null,
