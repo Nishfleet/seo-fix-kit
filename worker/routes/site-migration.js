@@ -166,8 +166,8 @@ export async function pushShopifyRedirects(request, env, options = {}) {
   let connection;
   try {
     connection = await loadConnection(env, access.ownerEmail, String(input.connectionId || ""));
-  } catch (error) {
-    return jsonNoStore({ error: String(error?.message || error).slice(0, 300) }, 409);
+  } catch {
+    return jsonNoStore({ error: "We couldn’t open your Shopify connection. Reconnect the store and try again." }, 409);
   }
   if (!connection || connection.provider !== "shopify")
     return jsonNoStore({ error: "Connect your Shopify store first." }, 404);
@@ -197,12 +197,11 @@ export async function pushShopifyRedirects(request, env, options = {}) {
           });
         else created += 1;
       } catch (error) {
-        const message = String(error?.message || error);
         failed.push({
           from: row.from,
-          error: /access|scope|denied|403/i.test(message)
+          error: [401, 403].includes(error?.status)
             ? "Reconnect Shopify to allow redirects (the store must grant URL redirect access)."
-            : message.slice(0, 200)
+            : "Shopify didn’t accept this redirect. Try again, or import the Shopify CSV."
         });
       }
     }

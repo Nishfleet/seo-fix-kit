@@ -1,7 +1,7 @@
 const quoteCsv = (value) => (/[",\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
 const regexEscape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const routePattern = (path) => path.replace(/[()[\]{}:*+?!]/g, "\\$&");
+const routePattern = (path) => path.replace(/[\\()[\]{}:*+?!]/g, "\\$&");
 
 export function redirectExport(map = {}, format = "csv") {
   const rows = (map.rows || []).filter((row) => row.to && row.to !== row.from);
