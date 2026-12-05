@@ -364,3 +364,104 @@ test("AI ad copy uses only paid plans, sends page facts and returns only valid a
   assert.equal(result.adGroups[0].path1, "boiler-repair");
   assert.equal(result.finalUrl, "https://acme.example/");
 });
+
+test("approved Google Ads changes: only proposed ids are sent, partial failures are mapped, repeats are skipped", async () => {
+  const { randomBytes } = await import("node:crypto");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const { saveGoogleConnection, GOOGLE_SCOPES } = await import("../worker/lib/google.js");
+  const { applyAdsChanges, listAppliedChanges, negativeOperations, selectChanges } =
+    await import("../worker/lib/ads-changes.js");
+  const audited = auditGoogleAdsAccount(
+    {
+      ...account,
+      account: { id: "123-456-7890", name: "Acme", currency: "USD", loginCustomerId: "999" },
+      searchTerms: account.searchTerms.map((row) => ({ ...row, campaignId: row.campaign === "Brand" ? "22" : "11" }))
+    },
+    { host: "acme.example" }
+  );
+  assert.ok(audited.changes.length >= 1, "wasted search terms propose negative keyword changes");
+  for (const change of audited.changes) {
+    assert.equal(change.type, "add_negative_keyword");
+    assert.ok(change.campaigns.every((campaign) => /^\d+$/.test(campaign.id)));
+  }
+
+  fc.assert(
+    fc.property(
+      fc.array(fc.oneof(fc.constantFrom(...audited.changes.map((c) => c.id)), fc.string()), { maxLength: 60 }),
+      (ids) => {
+        const picked = selectChanges(audited, ids);
+        const proposed = new Set(audited.changes.map((c) => c.id));
+        assert.ok(picked.every((change) => proposed.has(change.id) && ids.includes(change.id)));
+        for (const { operation } of negativeOperations("1234567890", picked)) {
+          assert.equal(operation.create.negative, true);
+          assert.match(operation.create.campaign, /^customers\/1234567890\/campaigns\/\d+$/);
+        }
+      }
+    )
+  );
+
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_OAUTH_CLIENT_ID: "client",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret",
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    GOOGLE_ADS_DEVELOPER_TOKEN: "dev"
+  };
+  const owner = "owner@acme.example";
+  const report = { paidAds: { account: audited } };
+  const ids = audited.changes.map((change) => change.id);
+  const args = { ownerEmail: owner, accessMode: "founder-override", reportId: "r1", report, changeIds: ids };
+  await assert.rejects(applyAdsChanges(env, args), { status: 409, code: "ADS_NOT_CONNECTED" });
+  await saveGoogleConnection(env, owner, {
+    refreshToken: "refresh",
+    scope: `${GOOGLE_SCOPES.searchConsole} ${GOOGLE_SCOPES.ads}`,
+    googleEmail: "o@gmail.com"
+  });
+  await assert.rejects(applyAdsChanges(env, { ...args, changeIds: ["made-up"] }), { status: 400 });
+
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ access_token: "token" }));
+  const sent = [];
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push({ url, headers: init.headers, body });
+    return new Response(
+      JSON.stringify({
+        results: body.operations.map((_, index) => (index === 0 ? {} : { resourceName: `crit/${index}` })),
+        partialFailureError: {
+          details: [
+            {
+              errors: [
+                {
+                  message: "Duplicate negative keyword.",
+                  location: { fieldPathElements: [{ fieldName: "operations", index: 0 }] }
+                }
+              ]
+            }
+          ]
+        }
+      })
+    );
+  };
+  try {
+    const first = await applyAdsChanges(env, args, { fetcher });
+    const total = negativeOperations("1234567890", audited.changes).length;
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].url, /customers\/1234567890\/campaignCriteria:mutate$/);
+    assert.equal(sent[0].headers["login-customer-id"], "999");
+    assert.equal(sent[0].body.partialFailure, true);
+    assert.equal(sent[0].body.operations.length, total);
+    assert.equal(first.failed, 1);
+    assert.equal(first.applied, total - 1);
+    assert.equal(first.results[0].error, "Duplicate negative keyword.");
+
+    const second = await applyAdsChanges(env, { ...args, reportId: "r2" }, { fetcher });
+    assert.equal(second.skippedAlreadyApplied, total - 1, "a newer report never re-adds an applied negative");
+    assert.equal(sent[1].body.operations.length, 1, "only the failed change is retried");
+    const rows = await listAppliedChanges(env, owner, "r1");
+    assert.equal(rows.filter((row) => row.status === "applied").length, total - 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

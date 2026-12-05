@@ -89,7 +89,7 @@ export const ADS_QUERIES = Object.freeze({
     "SELECT customer_client.id, customer_client.descriptive_name, customer_client.manager, customer_client.status FROM customer_client WHERE customer_client.level = 1",
   ads: "SELECT ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad_strength, ad_group_ad.policy_summary.approval_status, ad_group.name, campaign.name FROM ad_group_ad WHERE ad_group_ad.status = 'ENABLED' AND campaign.status = 'ENABLED' AND ad_group.status = 'ENABLED'",
   campaigns: `SELECT campaign.id, campaign.name, campaign.advertising_channel_type, campaign.bidding_strategy_type, campaign_budget.amount_micros, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE campaign.status = 'ENABLED' AND ${LAST_30}`,
-  searchTerms: `SELECT search_term_view.search_term, search_term_view.status, campaign.name, ad_group.name, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE ${LAST_30} AND metrics.cost_micros > 0 ORDER BY metrics.cost_micros DESC`,
+  searchTerms: `SELECT search_term_view.search_term, search_term_view.status, campaign.id, campaign.name, ad_group.name, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE ${LAST_30} AND metrics.cost_micros > 0 ORDER BY metrics.cost_micros DESC`,
   keywordMetrics: `SELECT ad_group.id, ad_group_criterion.criterion_id, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions FROM keyword_view WHERE ${LAST_30} AND metrics.impressions > 0`,
   keywords:
     "SELECT ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.quality_info.quality_score, ad_group_criterion.quality_info.creative_quality_score, ad_group_criterion.quality_info.post_click_quality_score, ad_group_criterion.quality_info.search_predicted_ctr, campaign.name, campaign.bidding_strategy_type FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status = 'ENABLED'",
@@ -131,6 +131,7 @@ export function parseAccountData(raw = {}) {
       term: String(row.searchTermView?.searchTerm || ""),
       status: row.searchTermView?.status || "",
       campaign: String(row.campaign?.name || ""),
+      campaignId: String(row.campaign?.id || ""),
       adGroup: String(row.adGroup?.name || ""),
       cost: microsToMoney(row.metrics?.costMicros),
       clicks: Number(row.metrics?.clicks) || 0,
@@ -249,6 +250,7 @@ export async function readAccount(client, account, ads) {
   return parseAccountData({
     account: {
       id: account.id,
+      loginCustomerId: account.loginCustomerId || "",
       name: String(info?.descriptiveName || account.name),
       currency: info?.currencyCode || account.currency || "USD"
     },

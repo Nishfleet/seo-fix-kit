@@ -46,7 +46,8 @@ MCP tool `get_paid_ads_audit` wraps it. Without a paid plan both return counts.
 
 The Sites card offers "Add Google Ads" once the owner setup below is done. It adds
 the `adwords` scope to the existing Google connection (incremental consent).
-Google only offers this one scope, which allows edits; this phase only reads.
+Google only offers this one scope, which allows edits. Audits only read; the
+only write is the approved-changes flow below.
 
 On each audit (`worker/lib/google-ads.js`, analysis in `shared/google-ads-audit.js`):
 
@@ -99,7 +100,27 @@ allowance (`shared/spend-budget.js`) and the daily ceiling. Needs
 Until the token is set the "Add Google Ads" button stays hidden and audits skip
 the account read.
 
+### Approved changes (paid plans)
+
+The account audit proposes changes in `paidAds.account.changes`; today these
+are the mined negative keywords, each with the campaigns (by id) that wasted
+money on it. Nothing is written to Google Ads until the owner approves:
+
+- Report panel: tick changes, "Apply to Google Ads", then "Yes, apply".
+- `POST /v1/audits/{id}/ads-changes` with `{"change_ids": [...], "confirm": true}`,
+  or the MCP tool `apply_ads_changes` (marked destructive; its description tells
+  the agent to show each change and get the owner's approval first).
+
+Only ids the server itself proposed for that report are applied (at most 50 a
+call), as campaign negative keywords through `campaignCriteria:mutate` with
+`partialFailure`. Each result is stored in `ads_changes` (migration 0123);
+a change already applied to that campaign in the same account is skipped, even
+from a newer report, and a failed one can be retried. `GET .../paid-ads` lists
+what was applied in `appliedChanges`. Code: `worker/lib/ads-changes.js`.
+
 ## Next phase
 
-Apply changes (negatives, paused keywords, budget moves, new ads) through the
-API only after the customer approves each change, from the report and from MCP.
+More change types (pause keywords that never convert, budget moves to
+budget-limited converting campaigns, publishing AI-written ads as paused
+drafts) on the same approve-then-apply path, and a Microsoft Advertising
+account audit.

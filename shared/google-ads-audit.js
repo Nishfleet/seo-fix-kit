@@ -175,6 +175,23 @@ function problem(key, severity, evidence, fix, extra = {}) {
   return { key, title: ADS_ACCOUNT_TITLES[key], severity, evidence, fix, ...extra };
 }
 
+export function proposedChanges(negatives = [], searchTerms = []) {
+  const ids = new Map();
+  for (const row of searchTerms) if (row.campaign && row.campaignId) ids.set(row.campaign, String(row.campaignId));
+  return negatives
+    .map((item) => ({
+      id: `negative:${item.matchType.toLowerCase()}:${item.keyword}`,
+      type: "add_negative_keyword",
+      keyword: item.keyword,
+      matchType: item.matchType,
+      cost: item.cost,
+      campaigns: item.campaigns
+        .filter((name) => /^\d+$/.test(ids.get(name) || ""))
+        .map((name) => ({ id: ids.get(name), name }))
+    }))
+    .filter((change) => change.campaigns.length);
+}
+
 export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [] } = {}) {
   const campaigns = data.campaigns || [];
   const searchTerms = data.searchTerms || [];
@@ -349,6 +366,7 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [] }
       csv: negativesCsv(negatives),
       text: negatives.map((item) => (item.matchType === "EXACT" ? `[${item.keyword}]` : `"${item.keyword}"`)).join("\n")
     },
+    changes: proposedChanges(negatives, searchTerms),
     overlap: overlap.slice(0, TOP),
     converting: searchTerms
       .filter((row) => num(row.conversions) > 0)
