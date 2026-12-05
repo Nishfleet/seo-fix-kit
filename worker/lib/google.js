@@ -25,6 +25,7 @@ import {
   searchHistoryRanges,
   searchPulseRanges
 } from "../../shared/search-pulse.js";
+import { analyticsPagesFromTraffic, trafficSourceForAudit } from "./analytics-sources.js";
 import { latestTrafficAlert, loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { runBounded } from "./bounded.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
@@ -836,6 +837,13 @@ export function yearAgoRange(range) {
   return { startDate: shiftDay(range.startDate), endDate: shiftDay(range.endDate) };
 }
 
+const privacyAnalyticsSource = (source) => ({
+  property: source.provider,
+  displayName: source.label,
+  provider: source.provider,
+  label: source.label
+});
+
 export async function searchDataForAudit(env, job) {
   const now = Date.now();
   const none = {
@@ -847,21 +855,47 @@ export async function searchDataForAudit(env, job) {
     warnings: []
   };
   const ownerEmail = String(job.owner_email || "");
-  if (!googleConfigured(env) || !ownerEmail) return none;
-  const connection = await loadGoogleConnection(env, ownerEmail);
-  if (!connection || connection.status !== "active") return none;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
+  if (!ownerEmail) return none;
   let host;
   try {
     host = new URL(String(job.target_url)).hostname;
   } catch {
     return none;
   }
+  const ranges = searchDataDateRanges(now);
+  const chosen = await trafficSourceForAudit(env, {
+    ownerEmail,
+    host,
+    accessMode: job.access_mode,
+    range: ranges.current
+  }).catch(() => null);
+  const privacy = chosen?.traffic ? chosen : null;
+  const privacyOnly = (warnings = []) => {
+    const all = [...warnings, ...(chosen?.warning ? [chosen.warning] : [])];
+    if (!privacy) return { ...none, warnings: all };
+    const searchPerformance = buildSearchPerformance({
+      host,
+      ranges,
+      analyticsProperty: privacyAnalyticsSource(privacy),
+      ga4Pages: analyticsPagesFromTraffic(privacy.traffic),
+      analyticsDaily: privacy.traffic.daily
+    });
+    return {
+      ...none,
+      searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
+      warnings: all
+    };
+  };
+  if (!googleConfigured(env)) return privacyOnly();
+  const connection = await loadGoogleConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return privacyOnly();
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
   try {
     const accessToken = await accessTokenFor(env, connection);
     const scopes = grantedScopes(connection.scopes);
     const link = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
     if (!link.gscSiteUrl && !link.ga4PropertyId) {
+      if (privacy) return privacyOnly();
       return {
         ...none,
         warnings: [
@@ -869,15 +903,14 @@ export async function searchDataForAudit(env, job) {
         ]
       };
     }
-    const ranges = searchDataDateRanges(now);
-    const warnings = [];
+    const warnings = chosen?.warning ? [chosen.warning] : [];
     const settle = (promise, label) =>
       promise.catch((error) => {
         warnings.push(`${label} data could not be read: ${cleanText(error?.message || "Google error.", 200)}`);
         return null;
       });
     const gsc = link.gscSiteUrl && scopes.searchConsole;
-    const ga4 = link.ga4PropertyId && scopes.analytics;
+    const ga4 = !privacy && link.ga4PropertyId && scopes.analytics;
     const longRange = searchDataDateRanges(now, LONG_WINDOW_DAYS).current;
     const pulseRanges = searchPulseRanges(now);
     const historyRanges = searchHistoryRanges(now);
@@ -945,10 +978,15 @@ export async function searchDataForAudit(env, job) {
       host,
       ranges,
       searchConsoleSite: gscPages ? link.gscSiteUrl : "",
-      analyticsProperty: analytics ? { property: link.ga4PropertyId, displayName: link.ga4PropertyName } : null,
+      analyticsProperty: privacy
+        ? privacyAnalyticsSource(privacy)
+        : analytics
+          ? { property: link.ga4PropertyId, displayName: link.ga4PropertyName }
+          : null,
       gscPages: gscPages || [],
       gscPagesPrevious: gscPagesPrevious || [],
-      ga4Pages: analytics?.pages || [],
+      ga4Pages: privacy ? analyticsPagesFromTraffic(privacy.traffic) : analytics?.pages || [],
+      analyticsDaily: privacy?.traffic.daily,
       currencyCode: analytics?.currencyCode || ""
     });
     if (aiCurrent) searchPerformance.aiReferrals = { ...aiCurrent, previousSessions: aiPrevious?.sessions ?? null };
@@ -987,7 +1025,7 @@ export async function searchDataForAudit(env, job) {
         targetUrl: String(job.target_url),
         host,
         vanished: vanishedPages(gscPages, gscPagesPrevious || [], host),
-        ga4Pages: analytics?.pages || [],
+        ga4Pages: privacy ? analyticsPagesFromTraffic(privacy.traffic) : analytics?.pages || [],
         gscPages
       });
       const inspections = await inspectUrls(accessToken, link.gscSiteUrl, candidates);
@@ -1024,7 +1062,7 @@ export async function searchDataForAudit(env, job) {
       warnings: [...new Set(warnings)]
     };
   } catch (error) {
-    return { ...none, warnings: [cleanText(error?.message || "Google data could not be read.", 240)] };
+    return privacyOnly([cleanText(error?.message || "Google data could not be read.", 240)]);
   }
 }
 
