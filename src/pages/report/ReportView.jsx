@@ -43,6 +43,7 @@ const LogAnalysisPanel = lazy(() =>
 );
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
+const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
@@ -644,6 +645,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share")}>
               <ScoreBadgePanel report={report} />
               <ClientReportPanel report={report} />
+              <Suspense fallback={null}>
+                <AgencyKitPanel report={report} />
+              </Suspense>
             </div>
           </>
         )}

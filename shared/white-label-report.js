@@ -14,6 +14,8 @@ import { bareHost } from "./url.js";
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
 
+export { brandHeader, fullHtml, metric, withAbsoluteLogo };
+
 export function defaultBranding() {
   return normalizeBrandingInput({
     agencyName: "SEO Fix Kit",
@@ -69,7 +71,8 @@ export function buildWhiteLabelReportHtml({
   origin = "",
   locked = false,
   error = "",
-  includeDraftBriefs = false
+  includeDraftBriefs = false,
+  clientSummary = null
 } = {}) {
   const cleanBrand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   const host = bareHost(report.url || report.origin || "");
@@ -138,6 +141,7 @@ export function buildWhiteLabelReportHtml({
             <p class="eyebrow">Client SEO audit report</p>
             <h1>${escapeHtml(host || report.url || "Website audit")}</h1>
             ${clientName ? `<p class="client-line">Prepared for ${escapeHtml(clientName)}</p>` : ""}
+            ${report.auditTemplate?.label ? `<p class="client-line">Scope: ${escapeHtml(report.auditTemplate.label)}</p>` : ""}
             <p>Each problem below comes with what we found on the page, how to fix it, and how to confirm the fix on the next audit.</p>
           </div>
           <aside class="score-card">
@@ -167,6 +171,8 @@ export function buildWhiteLabelReportHtml({
             ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">Download PDF</a>` : ""}
           </div>
         </section>
+
+        ${clientSummarySection(clientSummary)}
 
         ${performance ? performanceSection(performance) : ""}
 
@@ -461,6 +467,24 @@ function fullHtml({ title, branding, body }) {
     </script>
   </body>
 </html>`;
+}
+
+function clientSummarySection(summary) {
+  if (!summary?.headline) return "";
+  const list = (title, items) =>
+    items?.length
+      ? `<h3>${escapeHtml(title)}</h3><ul class="url-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+      : "";
+  return `
+        <section class="section">
+          <div class="section-title">
+            <p class="eyebrow">${escapeHtml(summary.labels?.eyebrow || "Summary")}</p>
+            <h2>${escapeHtml(summary.headline)}</h2>
+          </div>
+          ${list(summary.labels?.wins || "Wins", summary.wins)}
+          ${list(summary.labels?.problems || "Problems", summary.problems)}
+          ${list(summary.labels?.nextSteps || "Next steps", summary.nextSteps)}
+        </section>`;
 }
 
 function withAbsoluteLogo(branding, origin) {

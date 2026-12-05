@@ -3,7 +3,8 @@
  *   audit?: { url?: string, error?: string },
  *   error?: string,
  *   repair_action?: SlackRepairAction,
- *   large_crawl?: { url?: string, target_url?: string }
+ *   large_crawl?: { url?: string, target_url?: string },
+ *   lead?: { url?: string, score?: number, email?: string }
  * }} SlackEventData
  */
 
@@ -193,12 +194,27 @@ function largeCrawl(eventType, data, origin) {
   return { text: header, header, body: "", action: { url: `${origin}/beta`, label: "Open SEO Fix Kit" } };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ */
+function leadCreated(data, origin) {
+  const lead = data.lead || {};
+  const header = `New lead: ${host(lead.url)} scored ${Number(lead.score) || 0}/100`;
+  return {
+    text: header,
+    header,
+    body: esc(lead.email || ""),
+    action: { url: `${origin}/beta/agency`, label: "Open your leads" }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
  */
 function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
+  if (eventType === "lead.created") return leadCreated(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"
