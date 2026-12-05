@@ -162,6 +162,15 @@ class SeoFixKit:
         """Check one page. POST /v1/page-check"""
         return self.request("POST", f"/v1/page-check", body=body, query=None)
 
+    def ask_audit(self, params=None, body=None):
+        """Ask a question about an audit. POST /v1/audits/{audit_id}/ask"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/ask", body=body, query=None)
+
+    def draft_check(self, body=None):
+        """Check a draft before it is published. POST /v1/draft-check"""
+        return self.request("POST", f"/v1/draft-check", body=body, query=None)
+
     def list_projects(self):
         """List sites. GET /v1/projects"""
         return self.request("GET", f"/v1/projects", body=None, query=None)
