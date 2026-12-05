@@ -90,6 +90,7 @@ const RESOURCE_LIMITS = {
   slowRenderMs: 4000
 };
 const RENDER_TABS = 16;
+const FINDINGS_PREVIEW_MS = 2000;
 
 export const GOOGLEBOT_HTML_BYTES = 2 * 1024 * 1024;
 const GOOGLEBOT_LIMIT_DOC = "https://developers.google.com/search/blog/2026/03/crawler-blog-post";
@@ -208,11 +209,24 @@ export function createAuditEngine({
       }
       return pageSpeedRuns.get(url);
     };
+    let robotsSoFar = null;
+    robotsPending.then((robots) => (robotsSoFar = robots)).catch(() => {});
+    let lastPreviewAt = -Infinity;
+    const found = { pages: 0, critical: 0, warning: 0, notice: 0 };
     const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, {
-      onPage: (page, count) => {
+      onPage: (page, crawledPages) => {
+        const count = crawledPages.length;
         if (count === 1 && shouldRunPageSpeed(startUrl, pageSpeedOptions)) {
           likelyTopPages(page).forEach((url) => pageSpeedFor(url));
         }
+        if (!options.onFindings) return;
+        const counts = pageIssueCounts(page, startUrl, robotsSoFar);
+        found.pages = count;
+        for (const severity of ["critical", "warning", "notice"]) found[severity] += counts[severity];
+        const now = clock.now();
+        if (now - lastPreviewAt < FINDINGS_PREVIEW_MS && count !== 1) return;
+        lastPreviewAt = now;
+        options.onFindings({ ...found });
       },
       resume,
       stopAt,
@@ -694,7 +708,7 @@ export function createAuditEngine({
         pages.push(page);
         try {
           onProgress?.(pages.length, maxPages);
-          onPage?.(page, pages.length);
+          onPage?.(page, pages);
         } catch (error) {
           console.error("Audit progress callback failed", error);
         }
@@ -3204,6 +3218,36 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
 }
 
 const PAGESPEED_TOP_PAGES = 6;
+export function pageIssueCounts(page, startUrl, robots = null) {
+  const sample = [
+    {
+      linkChecks: [],
+      imageChecks: [],
+      ...page,
+      indexability: page.indexability || indexabilityOf(page, robotsRules(robots || {})),
+      linkScore: 0,
+      inlinks: 0
+    }
+  ];
+  const counts = { critical: 0, warning: 0, notice: 0 };
+  const findings = buildFindings({
+    pages: sample,
+    startUrl,
+    robots: robots || {},
+    sitemap: {},
+    performance: null,
+    declaredImages: [],
+    pagePerformance: new Map(),
+    notFoundProbe: null,
+    notFoundProbeUrl: "",
+    currentYear: new Date().getUTCFullYear()
+  });
+  for (const finding of findings) {
+    if (finding.type === "issue" && finding.pageUrl && finding.severity in counts) counts[finding.severity] += 1;
+  }
+  return counts;
+}
+
 function likelyTopPages(home) {
   const homeUrl = withoutHash(home.finalUrl || home.url);
   const homeOrigin = safeOrigin(homeUrl);

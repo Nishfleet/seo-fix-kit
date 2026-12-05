@@ -906,6 +906,21 @@ function auditProgressRecorder(env, jobId) {
   };
 }
 
+function auditFindingsRecorder(env, jobId) {
+  let lastWrite = -Infinity;
+  return (/** @type {{ critical: number, warning: number }} */ found) => {
+    const now = Date.now();
+    if (now - lastWrite < PROGRESS_WRITE_MS) return;
+    lastWrite = now;
+    env.WAITLIST_DB.prepare(
+      `UPDATE audit_jobs SET progress_critical = ?, progress_warnings = ? WHERE id = ? AND status = 'running'`
+    )
+      .bind(found.critical, found.warning, jobId)
+      .run()
+      .catch((/** @type {unknown} */ error) => console.error("Audit findings progress write failed", jobId, error));
+  };
+}
+
 async function processAuditJob(env, jobId, context = {}) {
   if (!isSafeUuid(jobId)) return;
 
@@ -955,6 +970,7 @@ async function processAuditJob(env, jobId, context = {}) {
       crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
       maxPages: clampPageLimit(row.max_pages || 10),
       onProgress: auditProgressRecorder(env, jobId),
+      onFindings: auditFindingsRecorder(env, jobId),
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls,
       extractionRules: parseJson(row.extraction_rules_json, []),

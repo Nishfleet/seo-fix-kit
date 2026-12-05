@@ -152,6 +152,7 @@ test(`a ${BENCH_PAGES}-page audit with two competitors, timed end to end`, { ski
   const lookupMs = Number(process.env.AUDIT_BENCH_LOOKUP_MS) || 0;
   const pageSpeedMs = Number(process.env.AUDIT_BENCH_PAGESPEED_MS) || 0;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const previews = [];
   const started = performance.now();
   const lookups = wait(lookupMs).then(() => ({}));
   if (lookupMs && process.env.AUDIT_BENCH_SERIAL === "1") await lookups;
@@ -160,10 +161,18 @@ test(`a ${BENCH_PAGES}-page audit with two competitors, timed end to end`, { ski
     lateOptions: lookups,
     pageSpeed: pageSpeedMs > 0,
     pageSpeedFetcher: () => wait(pageSpeedMs).then(() => ({ lighthouseResult: { categories: {}, audits: {} } })),
-    competitorUrls: rivals.map((origin) => `${origin}/`)
+    competitorUrls: rivals.map((origin) => `${origin}/`),
+    onFindings: (preview) => previews.push({ at: (performance.now() - started) / 1000, ...preview })
   });
   const seconds = (performance.now() - started) / 1000;
   t.diagnostic(`audit wall time ${seconds.toFixed(2)}s`);
+  const finalCounts = { critical: 0, warning: 0, notice: 0 };
+  for (const finding of report.findings) {
+    if (finding.type === "issue" && finding.pageUrl && finding.severity in finalCounts)
+      finalCounts[finding.severity] += 1;
+  }
+  t.diagnostic(`first findings ${JSON.stringify(previews[0])}, last ${JSON.stringify(previews.at(-1))}`);
+  t.diagnostic(`final page issues ${JSON.stringify(finalCounts)}`);
   t.diagnostic(`rendered ${report.renderCoverage?.rendered ?? report.pages.length} of ${report.pages.length} pages`);
   assert.equal(report.pages.length, BENCH_PAGES);
   assert.equal(report.competitorBenchmark?.competitors?.length ?? 0, 2);
@@ -303,13 +312,14 @@ function siteEngine(site, rand, stats, engineOptions = {}) {
   });
 }
 
-test("PageSpeed on likely top pages and the data lookups run during the crawl, not after it", async () => {
+test("first findings, PageSpeed on likely top pages and the data lookups all arrive during the crawl", async () => {
   const sections = ["services", "pricing", "blog", "about"];
   const site = new Map([["/", { rendered: sections.map((name) => `/${name}`), raw: [] }]]);
   for (const name of sections) site.set(`/${name}`, { rendered: [`/${name}/deep`], raw: [] });
   for (const name of sections) site.set(`/${name}/deep`, { rendered: [], raw: [] });
   const stats = { launches: 0, closed: 0, openTabs: 0, maxOpenTabs: 0, renders: [] };
   const pageSpeedStarts = new Map();
+  const previews = [];
   let lookupsDone = false;
   const webRisk = { checked: true, url: `${ORIGIN}/`, threats: ["MALWARE"] };
   const report = await siteEngine(site, random(3), stats, { pagespeedDisabled: false }).auditUrl(`${ORIGIN}/`, {
@@ -323,12 +333,15 @@ test("PageSpeed on likely top pages and the data lookups run during the crawl, n
     },
     crawlInventoryMaxUrls: 1,
     renderedCrawlTarget: 0,
+    onFindings: (found) => previews.push(found),
     lateOptions: new Promise((resolve) => setTimeout(resolve, 20)).then(() => {
       lookupsDone = true;
       return { webRisk };
     })
   });
   assert.ok(lookupsDone);
+  assert.equal(previews[0].pages, 1, "the first findings arrive with the homepage");
+  assert.ok(previews[0].critical + previews[0].warning > 0);
   assert.ok(report.findings.some((finding) => finding.title === "Google lists this site as unsafe"));
   for (const name of sections) {
     assert.ok(pageSpeedStarts.get(`/${name}`) < site.size, `/${name} PageSpeed waited for the whole crawl`);
