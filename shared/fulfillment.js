@@ -359,6 +359,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     ...(sources.length ? ["", "Where they came from, last 7 days:", ...sources] : []),
     ...(health.length ? ["", "Account health:", ...health] : []),
     ...(engines.length ? ["", "AI answer engines, last 24 hours:", ...engines] : []),
+    ...(snapshot.speed?.length ? ["", "Speed:", ...snapshot.speed] : []),
     "",
     `Admin: ${appOrigin}/beta/admin`
   ]
@@ -387,6 +388,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     section("Where they came from, last 7 days", sources),
     section("AI answer engines, last 24 hours", engines),
     section("Account health", health),
+    section("Speed", snapshot.speed || []),
     emailButton(`${appOrigin}/beta/admin`, "Open admin queue")
   ].join("");
   return { subject, text, html, preheader: `${snapshot.openPaid} paid open, ${snapshot.overdue} overdue.` };
