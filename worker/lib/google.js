@@ -16,7 +16,14 @@ import {
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
-import { buildSearchPulse, searchPulseRanges } from "../../shared/search-pulse.js";
+import {
+  buildSearchPulse,
+  buildSearchRanges,
+  rangePageChanges,
+  searchHistoryRanges,
+  searchPulseRanges
+} from "../../shared/search-pulse.js";
+import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { runBounded } from "./bounded.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 import { cleanText, safeHostname } from "./text.js";
@@ -558,6 +565,7 @@ export async function disconnectGoogle(env, ownerEmail) {
     : false;
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ?`).bind(ownerEmail),
+    env.WAITLIST_DB.prepare(`DELETE FROM search_history WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM google_connections WHERE owner_email = ?`).bind(ownerEmail)
   ]);
   return { revokedAtGoogle };
@@ -708,6 +716,9 @@ export async function searchDataForAudit(env, job) {
     const ga4 = link.ga4PropertyId && scopes.analytics;
     const longRange = searchDataDateRanges(now, LONG_WINDOW_DAYS).current;
     const pulseRanges = searchPulseRanges(now);
+    const historyRanges = searchHistoryRanges(now);
+    const pageRange = (range) =>
+      gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, range, ["page"], "all") : null;
     const [
       queries,
       previousQueries,
@@ -722,7 +733,13 @@ export async function searchDataForAudit(env, job) {
       brandedPrevious,
       pulseHours,
       pulseDay,
-      pulseWeekBefore
+      pulseWeekBefore,
+      dailyHistory,
+      storedHistory,
+      weekPages,
+      weekPagesBefore,
+      monthPages,
+      monthPagesBefore
     ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
@@ -743,7 +760,13 @@ export async function searchDataForAudit(env, job) {
         : null,
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, pulseRanges.hours, ["hour"], "hourly_all") : null,
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, pulseRanges.day, ["page"], "all") : null,
-      gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, pulseRanges.weekBefore, ["page"], "all") : null
+      gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, pulseRanges.weekBefore, ["page"], "all") : null,
+      gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, historyRanges.daily, ["date"], "all") : null,
+      gsc ? loadSearchHistory(env, ownerEmail, link.gscSiteUrl).catch(() => []) : null,
+      pageRange(historyRanges.week.current),
+      pageRange(historyRanges.week.previous),
+      pageRange(historyRanges.month.current),
+      pageRange(historyRanges.month.previous)
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -767,6 +790,19 @@ export async function searchDataForAudit(env, job) {
       ranges: pulseRanges
     });
     if (pulse) searchPerformance.pulse = pulse;
+    const history = dailyHistory
+      ? await saveSearchHistory(env, ownerEmail, link.gscSiteUrl, storedHistory || [], dailyHistory, historyRanges)
+      : storedHistory || [];
+    const searchRanges = buildSearchRanges({
+      history,
+      endDay: historyRanges.daily.endDate,
+      pulse,
+      pages: rangePageChanges({
+        week: { current: weekPages, previous: weekPagesBefore },
+        month: { current: monthPages, previous: monthPagesBefore }
+      })
+    });
+    if (searchRanges) searchPerformance.ranges = searchRanges;
     let searchOpportunities = null;
     const searchConsolePageKeys = new Set();
     if (queries && gscPages) {
