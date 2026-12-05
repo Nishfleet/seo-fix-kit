@@ -568,6 +568,18 @@ export const runLinkOutreach = async (reportId, action, body = {}) =>
   send("POST", `/api/reports/${enc(reportId)}/link-outreach/${action}`, body, "That didn’t work. Try again.");
 export const saveOutreach = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
+export const fetchMailbox = async () =>
+  apiFetch("/api/outreach/mailbox", { fallbackError: "Your mailbox didn’t load." });
+export const connectMailbox = async (provider, back) =>
+  send("POST", "/api/outreach/mailbox/connect", { provider, back }, "The mailbox sign-in didn’t start. Try again.");
+export const disconnectMailbox = async () =>
+  send("DELETE", "/api/outreach/mailbox", undefined, "The mailbox wasn’t disconnected. Try again.");
+export const saveOutreachTemplate = async (template) =>
+  send("POST", "/api/outreach/templates", template, "The template didn’t save. Try again.");
+export const sendOutreachEmail = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/outreach/send`, body, "The email didn’t send. Try again.");
+export const fetchOutreachMessages = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/outreach/messages`, { fallbackError: "Sent emails didn’t load." });
 export const fetchSerpInsights = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/serp-insights`, { fallbackError: "Google results insights didn’t load." });
 export const saveSerpSettings = async (reportId, body) =>
