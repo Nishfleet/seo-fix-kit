@@ -35,6 +35,7 @@ import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
+import { buildLocalDepth, reviewGatingFindings } from "./local-depth.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -452,6 +453,16 @@ export function createAuditEngine({
       host: new URL(startUrl).hostname
     });
     if (localSeoPack) report.localSeoPack = localSeoPack;
+    const localDepth = buildLocalDepth({
+      grid: options.localRankGrid,
+      listing: listedBusiness(options, startUrl),
+      googleUpdated: listedBusiness(options, startUrl)?.googleUpdated || [],
+      previous: options.localDepth?.previous || null,
+      aiAnswers: options.localDepth?.aiAnswers || null,
+      host: new URL(startUrl).hostname,
+      now: clock.now()
+    });
+    if (localDepth) report.localDepth = localDepth;
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
@@ -482,7 +493,9 @@ export function createAuditEngine({
       ...webRiskFindings(options.webRisk),
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
-      ...(localSeoPack?.findings || [])
+      ...(localSeoPack?.findings || []),
+      ...(localDepth?.findings || []),
+      ...reviewGatingFindings(pages)
     ];
     compactTechnicalFacts(pages);
     if (siteFindings.length) {
@@ -4405,6 +4418,12 @@ function trimSentence(value, max) {
 }
 
 const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });
+
+function listedBusiness(options, startUrl) {
+  const business = options.googleListings?.business;
+  if (!business?.checked) return null;
+  return pickListing(business.locations || [], new URL(startUrl).hostname).listing || null;
+}
 
 function listedLocalSeo(options, startUrl) {
   const input = options.localSeo || options.localSeoInput || {};

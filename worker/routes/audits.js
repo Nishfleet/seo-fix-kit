@@ -56,6 +56,7 @@ import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { localCitationsForAudit } from "../lib/local-citations.js";
 import { cruxHistoryForAudit } from "../lib/crux-history.js";
+import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
@@ -867,10 +868,12 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
     cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null)
   ]);
+  const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);
   return {
     searchData,
     bingBacklinks,
     links,
+    localDepth,
     keywordVolumes,
     keywordIdeas,
     rankTracking,
@@ -895,6 +898,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     backlinkSource: importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
     localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
     googleListings: inputs.googleListings,
+    localDepth: inputs.localDepth || null,
     keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
     searchPerformance: searchData.searchPerformance,
     searchOpportunities: searchData.searchOpportunities,
