@@ -44,12 +44,12 @@ export function AppShell({ section, ownerEmail, onSignOut, showOps = false, chil
             <UiLanguagePicker />
             <a href="mailto:support@seofixkit.com">
               <Icon name="help" size={16} />
-              Help
+              <span className="app-account-label">Help</span>
             </a>
             {onSignOut && (
               <button className="text-button" onClick={onSignOut} type="button">
                 <Icon name="signOut" size={16} />
-                Sign out
+                <span className="app-account-label">Sign out</span>
               </button>
             )}
           </span>
