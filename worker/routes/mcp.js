@@ -374,6 +374,7 @@ function createServer(request, env, ctx) {
     "serp_insights",
     {
       title: "Google results insights",
+      annotations: { title: "Google results insights", ...READ_ONLY },
       description:
         "What the saved Google results pages for an audit's tracked keywords show, with no new data calls: result features per keyword (AI Overview and where it sits, featured snippet owner, People also ask, videos, local pack, shopping) and whether the site shows above the fold; People also ask questions the ranking page does not answer; keywords where the wrong page ranks or Google switches pages; click-weighted share of voice against named competitors and its weekly trend; competitors found in the results; keyword groups with totals; topic clusters (keywords sharing 3+ result URLs); rank drops past the alert threshold; and a daily turbulence index for the market across all tracked results. Needs an API key and a paid plan; without one it returns counts only.",
       inputSchema: z.object({ audit_id: auditId })
@@ -385,6 +386,13 @@ function createServer(request, env, ctx) {
     "serp_settings",
     {
       title: "Group keywords or set the rank drop alert",
+      annotations: {
+        title: "Group keywords or set the rank drop alert",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
       description:
         "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set how many positions a keyword may fall before a rank.dropped alert goes to the user's webhooks and Slack, Teams or Discord (drop_by, 1-50, default 3). Returns the updated serp_insights. Needs an API key and a paid plan.",
       inputSchema: z.object({
@@ -541,6 +549,7 @@ function registerSearchConsoleTools(server, call) {
     "list_site_notes",
     {
       title: "List chart notes for a site",
+      annotations: { title: "List chart notes for a site", ...READ_ONLY },
       description:
         "Dated notes that explain traffic and score changes on a site: Google core, spam and helpful content updates with their official source, audits run, fixes applied in the CMS, fix pull requests, delivered Fix Packs and the owner's own notes. Optional from/to (YYYY-MM-DD) limit the dates.",
       inputSchema: z.object({
@@ -560,6 +569,13 @@ function registerSearchConsoleTools(server, call) {
     "add_site_note",
     {
       title: "Add a chart note",
+      annotations: {
+        title: "Add a chart note",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
       description:
         'Add a dated note to a site\'s trend charts, like "Launched the new homepage" or "Moved to a new CMS". Shows as a marker on the Search Console and score charts.',
       inputSchema: z.object({
@@ -575,6 +591,13 @@ function registerSearchConsoleTools(server, call) {
     "delete_site_note",
     {
       title: "Delete a chart note",
+      annotations: {
+        title: "Delete a chart note",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
       description:
         "Delete one of the owner's own notes by the id list_site_notes returned. Google updates and events can't be deleted.",
       inputSchema: z.object({ site: noteSite, note_id: z.string().describe("The note's id") })
