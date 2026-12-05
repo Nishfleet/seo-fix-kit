@@ -18,10 +18,10 @@ const STOPWORDS = new Set(
 const decode = (text) =>
   text
     .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
-    .replace(/&[a-z]+;|&#\d+;/gi, " ");
+    .replace(/&(?!amp;)[a-z]+;|&#\d+;/gi, " ")
+    .replace(/&amp;/gi, "&");
 
 const textOf = (html) =>
   decode(html.replace(/<[^>]+>/g, " "))

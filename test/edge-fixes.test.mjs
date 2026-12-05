@@ -99,7 +99,7 @@ test("the edge worker rewrites the title, meta and canonical, drops duplicates a
 
 test("the snippet carries the same fixes and can't break out of its script tag", () => {
   const snippet = edgeSnippetScript(OPS, { siteHost: "shop.example.com" });
-  assert.equal(snippet.match(/<\/script>/g).length, 1);
+  assert.equal(snippet.match(/<\/script\s*>/gi).length, 1);
   assert.match(snippet, /"title": "Trail shoes & boots"/);
-  assert.doesNotThrow(() => new Function(snippet.replace(/^<script>|<\/script>\s*$/g, "")));
+  assert.doesNotThrow(() => new Function(snippet.replace(/^<script>|<\/script\s*>\s*$/gi, "")));
 });

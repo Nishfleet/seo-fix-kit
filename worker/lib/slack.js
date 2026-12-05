@@ -23,13 +23,34 @@
  * @returns {boolean}
  */
 export function isSlackWebhookUrl(value) {
-  try {
-    const url = new URL(String(value));
-    return url.protocol === "https:" && url.hostname === "hooks.slack.com" && url.pathname.startsWith("/services/");
-  } catch {
-    return false;
-  }
+  return chatWebhookKind(value) === "slack";
 }
+
+/** @param {unknown} value
+ * @returns {"" | "slack" | "discord" | "googlechat" | "teams"}
+ */
+export function chatWebhookKind(value) {
+  let url;
+  try {
+    url = new URL(String(value));
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:") return "";
+  const host = url.hostname.toLowerCase();
+  if (host === "hooks.slack.com" && url.pathname.startsWith("/services/")) return "slack";
+  if (/^(?:ptb\.|canary\.)?discord(?:app)?\.com$/.test(host) && url.pathname.startsWith("/api/webhooks/"))
+    return "discord";
+  if (host === "chat.googleapis.com" && /^\/v1\/spaces\/[^/]+\/messages$/.test(url.pathname)) return "googlechat";
+  if (
+    (host.endsWith(".logic.azure.com") || host.endsWith(".api.powerplatform.com")) &&
+    /\/workflows\//.test(url.pathname)
+  )
+    return "teams";
+  return "";
+}
+
+export const CHAT_LABELS = { slack: "Slack", discord: "Discord", googlechat: "Google Chat", teams: "Microsoft Teams" };
 
 // upstream: https://api.slack.com/reference/surfaces/formatting — Slack mrkdwn needs the three control characters escaped, and a link label must not break out of <url|label>.
 /** @param {unknown} value
@@ -176,15 +197,23 @@ function largeCrawl(eventType, data, origin) {
  * @param {SlackEventData} [data]
  * @param {string} [origin]
  */
-export function slackMessage(eventType, data = {}, origin = "https://seofixkit.com") {
+function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
-  const message = eventType.startsWith("repair_action.")
+  return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"
       ? auditCompleted(data, base)
       : eventType === "audit.failed"
         ? auditFailed(data, base)
         : largeCrawl(eventType, data, base);
+}
+
+/** @param {string} eventType
+ * @param {SlackEventData} [data]
+ * @param {string} [origin]
+ */
+export function slackMessage(eventType, data = {}, origin = "https://seofixkit.com") {
+  const message = alertParts(eventType, data, origin);
   /** @type {Array<{ type: string, text?: { type: string, text: string, emoji?: boolean }, elements?: { type: string, text: string }[] }>} */
   const blocks = [{ type: "header", text: { type: "plain_text", text: message.header.slice(0, 150), emoji: false } }];
   if (message.body) blocks.push({ type: "section", text: { type: "mrkdwn", text: message.body } });
@@ -212,4 +241,84 @@ export function slackConnectedMessage(origin = "https://seofixkit.com") {
       { type: "context", elements: [{ type: "mrkdwn", text: `${link(`${base}/beta`, "Open SEO Fix Kit")}` }] }
     ]
   };
+}
+
+/** @param {string} mrkdwn
+ * @param {boolean} doubleStars
+ * @returns {string}
+ */
+function fromMrkdwn(mrkdwn, doubleStars) {
+  const text = String(mrkdwn || "")
+    .replace(/<([^|>]+)\|([^>]+)>/g, "$2 ($1)")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+  return doubleStars ? text.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1**$2**") : text;
+}
+
+/** @param {string} kind
+ * @param {{ text: string, header: string, body: string, action: { url: string, label: string } }} message
+ */
+function chatPayload(kind, message) {
+  if (kind === "discord") {
+    return {
+      content: message.text.slice(0, 1900),
+      allowed_mentions: { parse: [] },
+      embeds: [
+        {
+          title: message.header.slice(0, 250),
+          url: message.action.url,
+          description: fromMrkdwn(message.body, true).slice(0, 4000),
+          footer: { text: "SEO Fix Kit" }
+        }
+      ]
+    };
+  }
+  if (kind === "googlechat") {
+    return {
+      text: `*${message.header}*${message.body ? `\n${fromMrkdwn(message.body, false)}` : ""}\n<${message.action.url}|${message.action.label.replace(/[|>]/g, "")}>`
+    };
+  }
+  return {
+    type: "message",
+    attachments: [
+      {
+        contentType: "application/vnd.microsoft.card.adaptive",
+        content: {
+          $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+          type: "AdaptiveCard",
+          version: "1.4",
+          body: [
+            { type: "TextBlock", text: message.header, weight: "Bolder", size: "Medium", wrap: true },
+            ...(message.body ? [{ type: "TextBlock", text: fromMrkdwn(message.body, true), wrap: true }] : [])
+          ],
+          actions: [{ type: "Action.OpenUrl", title: message.action.label, url: message.action.url }]
+        }
+      }
+    ]
+  };
+}
+
+/** @param {string} kind
+ * @param {string} eventType
+ * @param {SlackEventData} [data]
+ * @param {string} [origin]
+ */
+export function chatMessage(kind, eventType, data = {}, origin = "https://seofixkit.com") {
+  if (kind === "slack") return slackMessage(eventType, data, origin);
+  return chatPayload(kind, alertParts(eventType, data, origin));
+}
+
+/** @param {string} kind
+ * @param {string} [origin]
+ */
+export function chatConnectedMessage(kind, origin = "https://seofixkit.com") {
+  if (kind === "slack") return slackConnectedMessage(origin);
+  const base = String(origin).replace(/\/+$/, "");
+  return chatPayload(kind, {
+    text: "SEO Fix Kit alerts are connected.",
+    header: "SEO Fix Kit alerts are connected",
+    body: "You’ll hear when an audit finishes or fails, when a rerun confirms a fix, and when a fixed problem comes back.",
+    action: { url: `${base}/beta`, label: "Open SEO Fix Kit" }
+  });
 }

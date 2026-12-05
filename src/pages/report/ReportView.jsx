@@ -36,6 +36,7 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
+const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -484,6 +485,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {report.id && !report.teaser && (
                 <Suspense fallback={null}>
                   <AiCrawlerPanel reportId={report.id} />
+                  <IntegrationsPanel reportId={report.id} />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">
