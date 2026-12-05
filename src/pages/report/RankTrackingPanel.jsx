@@ -2,6 +2,7 @@ import "./rank-tracking.css";
 import { useState } from "react";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -73,7 +74,9 @@ export default function RankTrackingPanel({ tracking }) {
     <section className="keyword-rank-panel" aria-labelledby="rank-tracking-title">
       <div className="section-heading">
         <p className="beta-eyebrow">Google rankings · {tracking.market}</p>
-        <h2 id="rank-tracking-title">Where {tracking.domain} ranks on Google</h2>
+        <h2 id="rank-tracking-title">
+          Where {tracking.domain} ranks on Google <HelpLink article="rank-tracking" label="Rank tracking" />
+        </h2>
         <p>
           Top 10 for {summary.top10} of {summary.tracked} keywords, top 3 for {summary.top3}.
           {summary.averageDifficulty !== null && ` Average difficulty ${summary.averageDifficulty}/100.`} Checked{" "}

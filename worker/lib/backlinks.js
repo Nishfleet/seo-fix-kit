@@ -100,7 +100,18 @@ export async function backlinksFor(env, domain, refs = []) {
       lostLinks: file.links
         .filter((link) => ["removed", "page-gone"].includes(checks[link.source]?.status))
         .slice(0, 20)
-        .map((link) => ({ ...link, status: checks[link.source].status, checkedAt: checks[link.source].checkedAt })),
+        .map((link) => ({
+          ...link,
+          status: checks[link.source].status,
+          reason:
+            checks[link.source].reason || (checks[link.source].status === "page-gone" ? "page-gone" : "link-removed"),
+          movedTo: checks[link.source].movedTo || "",
+          checkedAt: checks[link.source].checkedAt
+        })),
+      nofollowedLinks: file.links
+        .filter((link) => checks[link.source]?.reason === "now-nofollow")
+        .slice(0, 20)
+        .map((link) => ({ ...link, status: "live", reason: "now-nofollow", checkedAt: checks[link.source].checkedAt })),
       sourceDomains: Number(file.sourceDomains || 0),
       assetLinksFiltered: Number(file.assetLinks || 0),
       links,

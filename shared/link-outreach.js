@@ -1,0 +1,234 @@
+import { anchorsIn, htmlText, pageDirectives } from "./link-check.js";
+import { registrableDomain } from "./link-graph.js";
+
+const STOP = new Set(
+  "a an and are as at be best by can do for from get how i in is it my near of on or our the to top vs what when where which who why with you your".split(
+    " "
+  )
+);
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const ONE_EMAIL = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
+const CONTACT_PATH =
+  /contact|about|team|press|media|write-for-us|write_for_us|contribute|guest-post|advertis|editorial|submit/i;
+const SOCIAL = /(?:^|\.)(?:linkedin\.com|x\.com|twitter\.com|facebook\.com|instagram\.com|bsky\.app|threads\.net)$/i;
+const JUNK_EMAIL = /\.(?:png|jpe?g|gif|webp|svg)$|^(?:no-?reply|donotreply)@|@(?:example|sentry|wixpress|domain)\./i;
+
+export function safeUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    return /^https?:$/.test(url.protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseGdeltArticles(payload) {
+  return (Array.isArray(payload?.articles) ? payload.articles : [])
+    .map((row) => ({
+      url: String(row?.url || ""),
+      title: String(row?.title || "").slice(0, 200),
+      seenAt: /^\d{8}T/.test(String(row?.seendate || ""))
+        ? `${row.seendate.slice(0, 4)}-${row.seendate.slice(4, 6)}-${row.seendate.slice(6, 8)}`
+        : "",
+      source: "news"
+    }))
+    .filter((row) => safeUrl(row.url));
+}
+
+export function parseHnHits(payload) {
+  return (Array.isArray(payload?.hits) ? payload.hits : [])
+    .map((row) => ({
+      url: String(row?.url || ""),
+      title: String(row?.title || "").slice(0, 200),
+      seenAt: String(row?.created_at || "").slice(0, 10),
+      source: "Hacker News"
+    }))
+    .filter((row) => safeUrl(row.url));
+}
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export function mentionCheck(html, brand, siteDomain) {
+  const text = htmlText(html);
+  const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(brand)}(?=$|[^\\p{L}\\p{N}])`, "iu");
+  const match = brand ? pattern.exec(text) : null;
+  const linked = anchorsIn(html).some((anchor) => {
+    const url = safeUrl(anchor.href);
+    return url && registrableDomain(url.hostname) === siteDomain;
+  });
+  return {
+    mentioned: Boolean(match),
+    linked,
+    snippet: match
+      ? text
+          .slice(Math.max(0, match.index - 80), match.index + brand.length + 100)
+          .replace(/\s+/g, " ")
+          .trim()
+      : ""
+  };
+}
+
+export function topicTerms(report = {}) {
+  const phrases = [
+    ...(report.rankTracking?.keywords || []).map((row) => row.keyword),
+    ...(report.keywordVolumes?.rows || report.keywordVolumes?.keywords || []).map((row) => row.keyword),
+    ...(report.pages || []).slice(0, 10).flatMap((page) => [page.title, ...(page.rendered?.h1s || [])])
+  ].filter(Boolean);
+  const counts = new Map();
+  for (const phrase of phrases) {
+    for (const word of String(phrase)
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)) {
+      if (word.length < 4 || STOP.has(word) || /^\d+$/.test(word)) continue;
+      counts.set(word, (counts.get(word) || 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 40)
+    .map(([word]) => word);
+}
+
+export function parseMastodonStatuses(payload, instance = "") {
+  return (Array.isArray(payload) ? payload : [])
+    .map((row) => ({
+      id: `${instance}:${row?.id || ""}`,
+      url: String(row?.url || row?.uri || ""),
+      postedAt: String(row?.created_at || ""),
+      author: String(row?.account?.display_name || row?.account?.acct || "").slice(0, 80),
+      authorUrl: String(row?.account?.url || ""),
+      text: htmlText(row?.content || "").slice(0, 600)
+    }))
+    .filter((row) => safeUrl(row.url) && row.text);
+}
+
+export function matchJournalistRequests(requests, terms, now = Date.now(), maxAgeDays = 14) {
+  const wanted = new Set(terms);
+  const seen = new Set();
+  return requests
+    .filter((row) => {
+      const age = (now - Date.parse(row.postedAt)) / 86_400_000;
+      if (!(age <= maxAgeDays) || seen.has(row.url)) return false;
+      seen.add(row.url);
+      return true;
+    })
+    .map((row) => {
+      const words = new Set(
+        row.text
+          .toLowerCase()
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter(Boolean)
+      );
+      const matched = [...wanted].filter(
+        (term) => words.has(term) || words.has(`${term}s`) || (term.endsWith("s") && words.has(term.slice(0, -1)))
+      );
+      return { ...row, matched };
+    })
+    .filter((row) => row.matched.length)
+    .sort((a, b) => b.matched.length - a.matched.length || b.postedAt.localeCompare(a.postedAt))
+    .slice(0, 15);
+}
+
+export function contactsFromHtml(html, pageUrl) {
+  const page = safeUrl(pageUrl);
+  if (!page) return { emails: [], pages: [], socials: [], writeForUs: false };
+  const emails = new Set();
+  const pages = new Set();
+  const socials = new Set();
+  let writeForUs = /write for us|guest post|contribut(?:e|or) guidelines|submit (?:a|your) (?:post|article)/i.test(
+    htmlText(html)
+  );
+  for (const anchor of anchorsIn(html)) {
+    if (/^mailto:/i.test(anchor.href)) {
+      const address = decodeURIComponent(anchor.href.slice(7).split("?")[0]).trim().toLowerCase();
+      if (ONE_EMAIL.test(address) && !JUNK_EMAIL.test(address)) emails.add(address);
+      continue;
+    }
+    let url;
+    try {
+      url = new URL(anchor.href, page);
+    } catch {
+      continue;
+    }
+    if (!/^https?:$/.test(url.protocol)) continue;
+    url.hash = "";
+    if (registrableDomain(url.hostname) === registrableDomain(page.hostname)) {
+      if (CONTACT_PATH.test(`${url.pathname} ${anchor.text}`) && url.href !== page.href) pages.add(url.href);
+      if (/write-for-us|guest-post|contribute/i.test(url.pathname)) writeForUs = true;
+    } else if (SOCIAL.test(url.hostname) && url.pathname.length > 1) {
+      socials.add(url.href);
+    }
+  }
+  for (const address of htmlText(html).match(EMAIL) || []) {
+    const clean = address.toLowerCase();
+    if (!JUNK_EMAIL.test(clean)) emails.add(clean);
+  }
+  const ranked = [...emails].sort((a, b) => emailRank(a, page.hostname) - emailRank(b, page.hostname));
+  return {
+    emails: ranked.slice(0, 6),
+    pages: [...pages].slice(0, 4),
+    socials: [...socials].slice(0, 4),
+    writeForUs
+  };
+}
+
+function emailRank(address, host) {
+  const [local, domain] = address.split("@");
+  const own = registrableDomain(domain) === registrableDomain(host) ? 0 : 10;
+  const role = /^(editor|editorial|news|press|media|pitch|tips|content|partnerships?|hello|contact|info)/.test(local)
+    ? 0
+    : 1;
+  return own + role;
+}
+
+export function promisedLinkVerdict(result, siteDomain) {
+  if (!result) return { status: "unreachable" };
+  if (result.status === 404 || result.status === 410) return { status: "page-gone" };
+  if (!result.ok) return { status: "unreachable" };
+  const { noindex, nofollow: pageNofollow } = pageDirectives(result.html, result.robotsHeader || "");
+  const links = anchorsIn(result.html).filter((anchor) => {
+    const url = safeUrl(new URL(anchor.href, result.url || "https://x.invalid/").href);
+    return url && registrableDomain(url.hostname) === siteDomain;
+  });
+  if (!links.length) return { status: "missing" };
+  const followed = links.find((link) => !/\b(nofollow|sponsored|ugc)\b/i.test(link.rel));
+  if (noindex) return { status: "noindex", anchor: links[0].text };
+  if (!followed || pageNofollow) return { status: "nofollow", anchor: links[0].text };
+  return { status: "live", anchor: followed.text };
+}
+
+export const PROMISED_LINK_LABELS = Object.freeze({
+  live: "Live",
+  nofollow: "Live, nofollow",
+  noindex: "On a noindexed page",
+  missing: "Not there yet",
+  "page-gone": "Page gone",
+  unreachable: "Page didn't load"
+});
+
+export const OUTREACH_EMAIL_SCHEMA = {
+  type: "object",
+  properties: { subject: { type: "string" }, body: { type: "string" } },
+  required: ["subject", "body"],
+  additionalProperties: false
+};
+
+export function outreachEmailPrompt({
+  site,
+  prospect,
+  reasons = [],
+  pitchUrl = "",
+  contactName = "",
+  siteSummary = ""
+}) {
+  return [
+    `Write a short outreach email from the team at ${site} to the editor of ${prospect}, asking them to consider linking to ${pitchUrl || `a page on ${site}`}.`,
+    `Why this site: ${reasons.join("; ") || "it covers the same topic"}.`,
+    siteSummary ? `What ${site} does: ${siteSummary}` : "",
+    contactName ? `Address it to ${contactName}.` : "Use a plain greeting without a made-up name.",
+    "Rules: under 120 words; one specific reason their readers benefit; no flattery, no 'I hope this finds you well', no offer of payment or link swaps, no invented facts or statistics; end with a one-line ask they can answer yes or no. Subject under 60 characters, lower-key, not clickbait.",
+    'Return JSON {"subject","body"}.'
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

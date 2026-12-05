@@ -1,4 +1,5 @@
 import { serialize as serializeCookie } from "cookie";
+import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { openSecret, pkcePair, randomState, sealSecret } from "../lib/google.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
@@ -120,6 +121,7 @@ export async function finishMicrosoftAdsConnect(request, env, { fetcher } = {}) 
     );
     if (!grant.refreshToken) return backToSites(request, "error");
     await saveMicrosoftConnection(env, pending.ownerEmail, grant);
+    await recordWorkspaceEvent(env, request, { ownerEmail: pending.ownerEmail, action: "microsoft_ads.connected" });
     return backToSites(request, "connected");
   } catch (error) {
     console.error(
