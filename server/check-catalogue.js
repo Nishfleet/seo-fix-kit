@@ -38,6 +38,7 @@ const FILE_AREAS = {
   "local-depth.js": "local",
   "google-listing-rules.js": "local",
   "security-audit.js": "security",
+  "consent-audit.js": "privacy",
   "speed-rules.js": "speed",
   "resource-waterfall.js": "speed",
   "sitemap-rules.js": "indexing",
@@ -66,6 +67,7 @@ const CATEGORY_AREAS = {
   speed: "speed",
   images: "images",
   security: "security",
+  privacy: "privacy",
   mobile: "accessibility",
   other: "content"
 };

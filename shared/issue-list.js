@@ -8,6 +8,12 @@ const CATEGORY_RULES = [
       /helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve/i
   },
   {
+    key: "privacy",
+    label: "Privacy & consent",
+    pattern:
+      /trackers? (?:load|run|still)|cookie banner|consent tool|global privacy control|do not sell|publisher ads|chat widget loads|tcf\b/i
+  },
+  {
     key: "ai",
     label: "AI search",
     pattern: /\b(llms\.txt|ai (?:crawler|answer|overview|bot)|gptbot|claudebot|perplexity|chatgpt)\b/i
