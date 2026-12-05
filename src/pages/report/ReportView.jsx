@@ -44,6 +44,7 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
+const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
@@ -438,6 +439,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             }}
             reportId={report.id}
           />
+        </Suspense>
+      )}
+      {report.fixRequest && (
+        <Suspense fallback={null}>
+          <ReportAssistant reportId={report.id} />
         </Suspense>
       )}
 
