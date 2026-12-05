@@ -5702,3 +5702,30 @@
   cursor: pointer;
   font-weight: 600;
 }
+
+.traffic-alert {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  font-size: var(--text-14);
+  line-height: 1.5;
+  margin: 16px 0 0;
+  padding: 12px 16px;
+}
+
+.traffic-alert p {
+  margin: 0;
+}
+
+.traffic-alert strong {
+  color: var(--tone);
+}
+
+.traffic-alert ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
