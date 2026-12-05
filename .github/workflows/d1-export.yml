@@ -94,3 +94,16 @@ jobs:
           path: ${{ runner.temp }}/d1-export/*.sql.age
           retention-days: 90
           if-no-files-found: error
+      # Heartbeat for the Worker's stale or failing backup alert (docs/operations.md).
+      - name: Report the backup result to the Worker
+        if: always()
+        env:
+          SYNTHETIC_CHECK_TOKEN: ${{ secrets.SYNTHETIC_CHECK_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          test -n "$SYNTHETIC_CHECK_TOKEN" || { echo "SYNTHETIC_CHECK_TOKEN unset: no heartbeat sent"; exit 0; }
+          ok=false; if [ "$JOB_STATUS" = success ]; then ok=true; fi
+          body=$(printf '{"heartbeat":{"name":"d1-export","ok":%s,"error":"job %s"}}' "$ok" "$JOB_STATUS")
+          headers="$RUNNER_TEMP/ops-headers"; trap 'rm -f "$headers"' EXIT
+          (umask 077 && printf 'x-ops-token: %s\n' "$SYNTHETIC_CHECK_TOKEN" > "$headers")
+          curl -fsS --retry 3 --retry-all-errors -H "@$headers" -H 'content-type: application/json' -d "$body" https://seofixkit.com/api/ops/report || echo "::warning::heartbeat not recorded"

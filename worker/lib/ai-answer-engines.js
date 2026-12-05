@@ -1,5 +1,6 @@
 import { cleanText } from "../../shared/text.js";
 import { AI_VISIBILITY_LIMITS } from "../../shared/ai-visibility.js";
+import { meteredAiFetch } from "./spend-budget.js";
 
 const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
@@ -330,7 +331,7 @@ export function configuredEngines(env) {
 export function askEngine(env, engine, prompt, fetcher = vendorFetch) {
   const definition = ENGINES[engine.key];
   if (!definition) return Promise.reject(new EngineError(`Unknown engine ${engine.key}`));
-  return definition.ask(env, engine.model, prompt, fetcher);
+  return definition.ask(env, engine.model, prompt, meteredAiFetch(env, "ai-visibility", fetcher));
 }
 
 function vendorFetch(input, init) {

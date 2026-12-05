@@ -2,6 +2,7 @@ import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import { VERSION } from "../../shared/audit-engine.js";
 import { esc } from "../../shared/free-tools/render.js";
 import { jsonNoStore } from "../lib/http.js";
+import { readUpstreamStatus, upstreamTrouble } from "../lib/upstream-status.js";
 import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
 
@@ -172,8 +173,49 @@ ${entries}
 }
 
 export async function getStatusJson(_request, env) {
-  const [status, history] = await Promise.all([serviceStatus(env), statusHistory(env)]);
-  return jsonNoStore({ ...status, history });
+  const [status, history, upstream] = await Promise.all([
+    serviceStatus(env),
+    statusHistory(env),
+    readUpstreamStatus(env)
+  ]);
+  return jsonNoStore({
+    ...status,
+    history,
+    upstream: upstreamTrouble(upstream).map(({ key, name, affects, indicator, description, incidents, since }) => ({
+      key,
+      name,
+      affects,
+      indicator,
+      description,
+      incidents,
+      since
+    }))
+  });
+}
+
+function upstreamHtml(upstream = []) {
+  const trouble = upstreamTrouble(upstream);
+  if (!trouble.length) return "";
+  const rows = trouble
+    .map((row) => {
+      const first = row.incidents[0];
+      const title = first?.name || row.description || "Reported problem";
+      const link = first?.url ? ` <a href="${esc(first.url)}" rel="noopener">Details</a>` : "";
+      return `<li class="status-row">
+            <span class="status-dot ${row.indicator === "maintenance" ? "warn" : "down"}" aria-hidden="true"></span>
+            <span><strong>${esc(row.name)}: ${esc(title)}</strong><small>Can affect ${esc(row.affects)}. Reported since ${esc(String(row.since).slice(0, 16).replace("T", " "))} UTC.${link}</small></span>
+            <span class="status-word ${row.indicator === "maintenance" ? "warn" : "down"}">${row.indicator === "maintenance" ? "Maintenance" : "Incident"}</span>
+          </li>`;
+    })
+    .join("\n          ");
+  return `
+      <section class="band" aria-label="Providers we depend on">
+        <h2>Providers we depend on</h2>
+        <p>These providers report a problem on their own status pages right now. It may slow or block the parts named.</p>
+        <ul class="status-list status-upstream">
+          ${rows}
+        </ul>
+      </section>`;
 }
 
 function relativeTime(iso, now = Date.now()) {
@@ -218,7 +260,7 @@ function historyHtml(origin, history) {
       </section>`;
 }
 
-export function statusHtml(origin, status, history = null) {
+export function statusHtml(origin, status, history = null, upstream = []) {
   const rows = status.components
     .map(
       (component) => `<li class="status-row">
@@ -250,7 +292,7 @@ export function statusHtml(origin, status, history = null) {
         <ul class="status-list">
           ${rows}
         </ul>
-      </section>${historyHtml(origin, history)}
+      </section>${upstreamHtml(upstream)}${historyHtml(origin, history)}
       <section class="band">
         <h2>About this page</h2>
         <p>Each part is checked live when you load this page: the services it depends on are connected and the database answers.${
@@ -273,6 +315,9 @@ export function statusHtml(origin, status, history = null) {
       .status-dot { border-radius: 50%; display: inline-block; flex: none; height: 10px; width: 10px; }
       .status-dot.up { background: var(--success); box-shadow: 0 0 0 4px var(--success-surface); }
       .status-dot.down { background: var(--error); box-shadow: 0 0 0 4px var(--error-surface); }
+      .status-dot.warn { background: var(--warning); box-shadow: 0 0 0 4px var(--line); }
+      .status-upstream { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); overflow: hidden; }
+      .status-word.warn { color: var(--ink-muted); }
       .status-word { font-size: 13px; font-weight: 600; }
       .status-days { display: grid; gap: 2px; grid-template-columns: repeat(90, minmax(0, 1fr)); height: 34px; }
       .status-day { border-radius: 2px; }
