@@ -130,7 +130,12 @@ function serpFixture() {
         url: position ? `https://${site}/pricing` : "",
         competitors: { "widgetworld.example": 1 },
         difficulty: 40,
-        top: []
+        top: [],
+        gsc: {
+          position: keyword === "best widgets 2026" ? 6.4 : position + 0.3,
+          impressions: 900,
+          url: `https://${site}/pricing`
+        }
       })),
       summary: { tracked: 4, top3: 2, top10: 3, notInTop10: 1, averageDifficulty: 40 },
       drops: { threshold: 3, rows: [{ keyword: "widget pricing", from: 2, to: 5, url: `https://${site}/pricing` }] }
