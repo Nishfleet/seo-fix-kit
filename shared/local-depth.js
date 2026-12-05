@@ -1,0 +1,662 @@
+import { normalizeName, sameBusiness } from "./local-rank-grid.js";
+
+const DAY_MS = 86_400_000;
+const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+const STREET_WORDS = {
+  street: "st",
+  avenue: "ave",
+  road: "rd",
+  boulevard: "blvd",
+  drive: "dr",
+  lane: "ln",
+  court: "ct",
+  place: "pl",
+  square: "sq",
+  highway: "hwy",
+  parkway: "pkwy",
+  north: "n",
+  south: "s",
+  east: "e",
+  west: "w"
+};
+const UNIT_WORDS = /\b(suite|ste|unit|apt|apartment|floor|fl|room|rm|building|bldg)\b.*$/;
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+
+export function streetKey(address = "") {
+  const line = String(address || "")
+    .split(",")[0]
+    .toLowerCase()
+    .replace(/#.*$/, "")
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(UNIT_WORDS, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => STREET_WORDS[word] || word);
+  return line.length >= 2 && /\d/.test(line.join(" ")) ? line.join(" ") : "";
+}
+
+export function sameAddressBusinesses(places = [], business = {}) {
+  const key = streetKey(business.address);
+  if (!key) return [];
+  const seen = new Map();
+  for (const place of places) {
+    if (!place?.title || streetKey(place.address) !== key) continue;
+    if (sameBusiness(place, business)) continue;
+    const id = place.cid || normalizeName(place.title);
+    if (!seen.has(id)) {
+      seen.set(id, {
+        name: place.title,
+        category: place.category || "",
+        sameCategory: Boolean(place.category && business.category && place.category === business.category)
+      });
+    }
+  }
+  return [...seen.values()].sort((a, b) => Number(b.sameCategory) - Number(a.sameCategory)).slice(0, 10);
+}
+
+export function shareOfLocalVoice(grid) {
+  if (grid?.status !== "ready") return null;
+  const keywords = grid.keywords.map((row) => {
+    const known = row.cells.filter((cell) => cell.rank !== null);
+    const leaders = new Map();
+    for (const cell of known) {
+      for (const name of cell.top3 || []) {
+        if (sameBusiness({ title: name }, grid.business)) continue;
+        leaders.set(name, (leaders.get(name) || 0) + 1);
+      }
+    }
+    const [top] = [...leaders.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return {
+      keyword: row.keyword,
+      points: known.length,
+      share: pct(row.summary.top3, known.length),
+      topCompetitor: top ? { name: top[0], share: pct(top[1], known.length) } : null,
+      cells: known.map((cell) => {
+        const leader = (cell.top3 || [])[0] || "";
+        return {
+          row: cell.row,
+          col: cell.col,
+          rank: cell.rank,
+          leader: leader && !sameBusiness({ title: leader }, grid.business) ? leader : ""
+        };
+      })
+    };
+  });
+  const points = keywords.reduce((sum, row) => sum + row.points, 0);
+  const top3 = grid.keywords.reduce((sum, row) => sum + row.summary.top3, 0);
+  return { share: pct(top3, points), points, keywords };
+}
+
+export function gridSnapshot(grid) {
+  if (grid?.status !== "ready") return null;
+  return {
+    checkedAt: grid.checkedAt,
+    keywords: grid.keywords.map((row) => ({
+      keyword: row.keyword,
+      top3: row.summary.top3,
+      points: row.summary.points,
+      averageRank: row.summary.averageRank,
+      ranks: row.cells.map((cell) => [cell.row, cell.col, cell.rank])
+    }))
+  };
+}
+
+export function compareGridRuns(current, previous) {
+  if (!current || !previous?.keywords?.length) return null;
+  const before = new Map(previous.keywords.map((row) => [row.keyword, row]));
+  const rows = [];
+  for (const row of current.keywords) {
+    const old = before.get(row.keyword);
+    if (!old) continue;
+    const oldRanks = new Map(old.ranks.map(([r, c, rank]) => [`${r}:${c}`, rank]));
+    let better = 0;
+    let worse = 0;
+    for (const [r, c, rank] of row.ranks) {
+      const was = oldRanks.get(`${r}:${c}`);
+      if (rank === null || was === null || was === undefined) continue;
+      const now = rank > 0 ? rank : 21;
+      const then = was > 0 ? was : 21;
+      if (now < then) better += 1;
+      else if (now > then) worse += 1;
+    }
+    rows.push({
+      keyword: row.keyword,
+      shareNow: pct(row.top3, row.points),
+      shareBefore: pct(old.top3, old.points),
+      averageNow: row.averageRank,
+      averageBefore: old.averageRank,
+      better,
+      worse
+    });
+  }
+  return rows.length ? { since: previous.checkedAt, keywords: rows } : null;
+}
+
+const PROFILE_FIELDS = [
+  ["name", "name"],
+  ["phone", "phone"],
+  ["website", "website"],
+  ["address", "address"],
+  ["category", "primary category"],
+  ["hours", "opening hours"]
+];
+
+const hoursKey = (periods = []) =>
+  periods
+    .map((period) =>
+      [
+        period.openDay,
+        period.openTime?.hours ?? 0,
+        period.openTime?.minutes ?? 0,
+        period.closeDay,
+        period.closeTime?.hours ?? 0,
+        period.closeTime?.minutes ?? 0
+      ].join(".")
+    )
+    .sort()
+    .join(" ");
+
+export function profileSnapshot({ listing = null, business = null } = {}) {
+  if (listing) {
+    return {
+      source: "business-profile",
+      name: String(listing.title || ""),
+      phone: String(listing.phoneNumbers?.primaryPhone || ""),
+      website: String(listing.websiteUri || ""),
+      address: [
+        ...(listing.storefrontAddress?.addressLines || []),
+        listing.storefrontAddress?.locality,
+        listing.storefrontAddress?.postalCode
+      ]
+        .filter(Boolean)
+        .join(", "),
+      category: String(listing.categories?.primaryCategory?.displayName || ""),
+      hours: hoursKey(listing.regularHours?.periods || [])
+    };
+  }
+  if (business) {
+    return {
+      source: "maps",
+      name: String(business.listedName || ""),
+      phone: String(business.phone || ""),
+      website: String(business.website || ""),
+      address: String(business.address || ""),
+      category: String(business.category || "")
+    };
+  }
+  return null;
+}
+
+const comparable = (field, value) =>
+  field === "phone"
+    ? String(value || "").replace(/\D/g, "")
+    : field === "website"
+      ? String(value || "")
+          .toLowerCase()
+          .replace(/^https?:\/\/(www\.)?/, "")
+          .replace(/\/$/, "")
+      : normalizeName(value);
+
+export function profileChanges(current, previous) {
+  if (!current || !previous || current.source !== previous.source) return [];
+  return PROFILE_FIELDS.filter(
+    ([field]) =>
+      field in current &&
+      field in previous &&
+      previous[field] &&
+      comparable(field, current[field]) !== comparable(field, previous[field])
+  ).map(([field, label]) => ({
+    field,
+    label,
+    before: field === "hours" ? "" : previous[field],
+    after: field === "hours" ? "" : current[field]
+  }));
+}
+
+export function askMapsReadiness(listing, now = Date.now()) {
+  if (!listing) return null;
+  const description = String(listing.profile?.description || "").trim();
+  const services = (listing.serviceItems || []).length;
+  const attributes = listing.attributeCount ?? null;
+  const media = listing.media || null;
+  const posts = listing.posts || null;
+  const reviews = listing.reviews?.reviews || [];
+  const replied = reviews.filter((review) => review.replied).length;
+  const total = listing.reviews?.totalReviewCount || reviews.length;
+  const daysSince = (stamp) => {
+    const time = Date.parse(stamp || "");
+    return Number.isFinite(time) ? Math.floor((now - time) / DAY_MS) : Infinity;
+  };
+  const checks = [
+    {
+      key: "description",
+      label: "A full description",
+      ok: description.length >= 250,
+      detail: description
+        ? `${description.length} characters; Ask Maps quotes it, so say what you do, for whom and where in 250 to 750.`
+        : "No description."
+    },
+    {
+      key: "categories",
+      label: "Extra categories",
+      ok: (listing.categories?.additionalCategories || []).length > 0,
+      detail: `${plural((listing.categories?.additionalCategories || []).length, "additional category")}.`
+    },
+    {
+      key: "services",
+      label: "Services listed",
+      ok: services >= 3,
+      detail: `${plural(services, "service")} on the profile; Ask Maps answers "do they do X" from this list.`
+    },
+    {
+      key: "hours",
+      label: "Opening hours",
+      ok: Boolean(listing.regularHours?.periods?.length),
+      detail: listing.regularHours?.periods?.length ? "Regular hours set." : "No regular hours."
+    },
+    {
+      key: "attributes",
+      label: "Attributes",
+      ok: attributes === null ? null : attributes >= 5,
+      detail:
+        attributes === null
+          ? "Not readable."
+          : `${plural(attributes, "attribute")} set (accessibility, payments, amenities and the like).`
+    },
+    {
+      key: "photos",
+      label: "Recent photos",
+      ok: media === null ? null : media.count >= 10 && daysSince(media.latest) <= 90,
+      detail:
+        media === null
+          ? "Not readable."
+          : `${plural(media.count, "photo")}${media.latest ? `, newest ${daysSince(media.latest)} days old` : ""}.`
+    },
+    {
+      key: "updates",
+      label: "Updates posted",
+      ok: posts === null ? null : daysSince(posts.latest) <= 30,
+      detail:
+        posts === null
+          ? "Not readable."
+          : posts.latest
+            ? `Last Update ${daysSince(posts.latest)} days ago.`
+            : "No Updates posted."
+    },
+    {
+      key: "reviews",
+      label: "Reviews answered",
+      ok: total >= 10 && (!reviews.length || replied / reviews.length >= 0.8),
+      detail: `${plural(total, "review")}, ${pct(replied, reviews.length)}% of the latest ${reviews.length} answered.`
+    }
+  ];
+  const known = checks.filter((check) => check.ok !== null);
+  return { score: pct(known.filter((check) => check.ok).length, known.length), checks };
+}
+
+const GATING = [
+  /\bif (?:you(?:'re| are| were)|you had) (?:happy|satisfied|pleased|delighted|a (?:great|good|positive|5[- ]star|five[- ]star) experience)[^.!?]{0,160}\b(?:review|rate us)/i,
+  /\b(?:not (?:happy|satisfied)|unhappy|dissatisfied|negative experience|less than (?:5|five)[- ]stars?|anything less)[^.!?]{0,160}\b(?:contact|email|call|tell|let) us\b/i
+];
+const INCENTIVE = [
+  /\b(?:leave|write|post|give)(?: us)? an? (?:\w+ )?review[^.!?]{0,100}\b(?:\d+% off|discount|gift card|coupon|voucher|free \w+|prize draw|entry|reward|points)\b/i,
+  /\b(?:\d+% off|discount|gift card|coupon|voucher|free \w+|prize draw|reward|points)\b[^.!?]{0,100}\b(?:for|when you|if you)\b[^.!?]{0,40}\breview\b/i
+];
+const FIVE_STAR = /\b(?:leave|give|write)(?: us)? an? (?:5|five)[- ]star review\b/i;
+
+function quote(text, pattern) {
+  const match = pattern.exec(text);
+  if (!match) return "";
+  const start = Math.max(0, match.index - 20);
+  return text
+    .slice(start, match.index + match[0].length + 20)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function reviewGatingFindings(pages = []) {
+  const hits = { gating: [], incentive: [], fiveStar: [] };
+  for (const page of pages) {
+    const text = page.rendered?.bodyText || page.static?.bodyText || "";
+    if (!text || !/review|rate us/i.test(text)) continue;
+    const gate = GATING.every((pattern) => pattern.test(text)) ? quote(text, GATING[0]) : "";
+    if (gate) hits.gating.push({ url: page.url, quote: gate });
+    const pattern = INCENTIVE.find((item) => item.test(text));
+    if (pattern) hits.incentive.push({ url: page.url, quote: quote(text, pattern) });
+    if (!gate && FIVE_STAR.test(text)) hits.fiveStar.push({ url: page.url, quote: quote(text, FIVE_STAR) });
+  }
+  const evidence = (rows) =>
+    rows
+      .slice(0, 3)
+      .map((row) => `${row.url}: "${row.quote}"`)
+      .join("; ");
+  const findings = [];
+  if (hits.gating.length) {
+    findings.push({
+      type: "issue",
+      severity: "critical",
+      title: "Your site only asks happy customers for reviews",
+      why: "Steering unhappy customers away from public reviews is review gating. Google's policy forbids it and can remove your reviews, and the US FTC rule on fake reviews (16 CFR 465) treats it as review suppression, with fines per violation.",
+      evidence: evidence(hits.gating),
+      fix: "Ask every customer for a review in the same way, whatever their experience. Offer a support contact as well, never instead of the review link.",
+      acceptance: "No page sends unhappy customers somewhere other than the review link.",
+      source: "https://support.google.com/contributionpolicy/answer/7400114",
+      workType: "content",
+      effort: "15 min"
+    });
+  }
+  if (hits.incentive.length) {
+    findings.push({
+      type: "issue",
+      severity: "critical",
+      title: "Your site offers a reward for reviews",
+      why: "Google removes incentivised reviews and can restrict the listing, and the FTC rule bans rewards that depend on the review being positive.",
+      evidence: evidence(hits.incentive),
+      fix: "Remove the reward from every review request. You can still ask for reviews, just with nothing in return.",
+      acceptance: "No page ties a discount, gift or entry to leaving a review.",
+      source: "https://support.google.com/contributionpolicy/answer/7400114",
+      workType: "content",
+      effort: "15 min"
+    });
+  }
+  if (hits.fiveStar.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Your site asks for 5-star reviews",
+      why: "Asking for a particular rating is selective soliciting under Google's review policy, and it reads as pressure to customers.",
+      evidence: evidence(hits.fiveStar),
+      fix: 'Ask for "a review" or "your honest feedback" instead of a star rating.',
+      acceptance: "No page asks for a specific star rating.",
+      source: "https://support.google.com/contributionpolicy/answer/7400114",
+      workType: "content",
+      effort: "10 min"
+    });
+  }
+  return findings;
+}
+
+export function unansweredReviews(reviews = [], limit = 10) {
+  return reviews
+    .filter((review) => !review.replied && review.id)
+    .sort((a, b) => (STARS[a.starRating] || 5) - (STARS[b.starRating] || 5))
+    .slice(0, limit);
+}
+
+export function localAiPrompts(keywords = [], city = "", cap = 2) {
+  if (!city) return [];
+  return [...new Set(keywords.map((keyword) => String(keyword || "").trim()).filter(Boolean))]
+    .slice(0, cap)
+    .map((keyword) =>
+      new RegExp(`\\b${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(keyword)
+        ? `Who are the best ${keyword}?`
+        : `Who are the best ${keyword} in ${city}?`
+    );
+}
+
+export function namedInAnswer(text = "", name = "") {
+  const haystack = ` ${normalizeName(text)} `;
+  const needle = normalizeName(name);
+  return Boolean(needle && haystack.includes(` ${needle} `));
+}
+
+function depthFindings(depth, host) {
+  const findings = [];
+  const { askMaps, sameAddress, aiAnswers, changes, googleUpdated, voice } = depth;
+  if (askMaps && askMaps.score < 80) {
+    const missing = askMaps.checks.filter((check) => check.ok === false);
+    findings.push({
+      type: "issue",
+      severity: askMaps.score < 50 ? "warning" : "notice",
+      title: `Your Google profile is ${askMaps.score}% ready for Ask Maps`,
+      why: "Google Maps now answers questions with Gemini (Ask Maps) from your profile's description, services, attributes, photos, Updates and reviews. Missing details mean it answers from other sites, or names a competitor.",
+      evidence: missing.map((check) => `${check.label}: ${check.detail}`).join(" "),
+      fix: "In Google Business Profile, fill in each missing part: a 250 to 750 character description, every service you offer, the attributes that apply, fresh photos, a weekly Update, and a reply to every review.",
+      acceptance: "A rerun scores the profile 80% or more.",
+      source: "https://support.google.com/business/answer/3038177",
+      workType: "listing",
+      effort: "1 hour"
+    });
+  }
+  if (voice && voice.points >= 5) {
+    const leader = voice.keywords
+      .map((row) => row.topCompetitor)
+      .filter(Boolean)
+      .sort((a, b) => b.share - a.share)[0];
+    if (leader && leader.share > voice.share) {
+      findings.push({
+        type: "issue",
+        severity: "notice",
+        title: `${leader.name} takes more of the map pack around you (${leader.share}% vs your ${voice.share}%)`,
+        why: "Share of local voice is how often you are in the top 3 on Google Maps across the area around your business. The local pack gets most of the calls.",
+        evidence: voice.keywords
+          .map(
+            (row) =>
+              `"${row.keyword}": you ${row.share}%${row.topCompetitor ? `, ${row.topCompetitor.name} ${row.topCompetitor.share}%` : ""}`
+          )
+          .join("; "),
+        fix: "Close the gaps the local pack findings list (reviews, category, citations), and add a page for each service and nearby area where you drop out.",
+        acceptance: "Your share of local voice beats the top competitor's on a rerun.",
+        workType: "listing",
+        effort: "ongoing"
+      });
+    }
+  }
+  const sameCategory = (sameAddress || []).filter((row) => row.sameCategory);
+  if (sameAddress?.length) {
+    findings.push({
+      type: "issue",
+      severity: sameCategory.length ? "warning" : "notice",
+      title: `${plural(sameAddress.length, "other business")} ${sameAddress.length === 1 ? "is" : "are"} listed at your address`,
+      why: "Google filters listings that share an address and category, so only one of them shows in the local pack. Old listings at your address can also pull your calls and reviews.",
+      evidence: sameAddress.map((row) => `${row.name}${row.category ? ` (${row.category})` : ""}`).join(", "),
+      fix: sameCategory.length
+        ? "Add your suite or unit number to the address on your profile, your site and every directory. If one of these is an old or duplicate listing of yours, ask Google to mark it closed or merge it."
+        : "Check none of these is an old or duplicate listing of yours. Add your suite or unit number if you share the building.",
+      acceptance: "No duplicate or competing listing shares your exact address.",
+      source: "https://support.google.com/business/answer/4569145",
+      workType: "listing",
+      effort: "15 min"
+    });
+  }
+  if (aiAnswers?.prompts?.length && !aiAnswers.prompts.some((row) => row.named)) {
+    const rivals = [...new Set(aiAnswers.prompts.flatMap((row) => row.rivalsNamed))];
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "AI answers don't name you for local searches",
+      why: "People now ask ChatGPT, Perplexity and Gemini for local recommendations. These answers lean on reviews, directories and local press that mention you by name.",
+      evidence:
+        `${aiAnswers.prompts.map((row) => `${row.engine}: "${row.prompt}"`).join("; ")}. ${rivals.length ? `Named instead: ${rivals.join(", ")}.` : ""}`.trim(),
+      fix: "Get listed and reviewed on the directories and local roundups these answers cite, keep your name, address and phone identical everywhere, and state your services and area plainly on your site.",
+      acceptance: "A rerun shows your business named in at least one answer.",
+      workType: "content",
+      effort: "ongoing"
+    });
+  }
+  for (const change of changes || []) {
+    findings.push({
+      type: "issue",
+      severity: ["name", "phone", "website", "address"].includes(change.field) ? "warning" : "notice",
+      title: `Your Google profile's ${change.label} changed`,
+      why: "Anyone can suggest edits to a Google listing, and Google applies some without asking. A changed name, phone, website or address sends customers and rankings elsewhere.",
+      evidence: change.before
+        ? `Was "${change.before}", now "${change.after}" (since ${String(depth.previousAt || "").slice(0, 10)}).`
+        : `Changed since ${String(depth.previousAt || "").slice(0, 10)}.`,
+      fix: "If you didn't make this change, correct it in Google Business Profile today and check the Google updates panel there.",
+      acceptance: "The profile shows the details you chose.",
+      source: "https://support.google.com/business/answer/7550702",
+      workType: "listing",
+      effort: "5 min"
+    });
+  }
+  if (googleUpdated?.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Google changed your profile and is waiting for you to review it",
+      why: "Google applies edits from users and other sources to your listing. Until you accept or reject them, customers may see the changed details.",
+      evidence: `Fields with Google updates: ${googleUpdated.join(", ")}.`,
+      fix: `Open Google Business Profile, review the Google updates, and keep only what is true for ${host}.`,
+      acceptance: "No Google updates are waiting on the profile.",
+      source: "https://support.google.com/business/answer/7550702",
+      workType: "listing",
+      effort: "5 min"
+    });
+  }
+  return findings;
+}
+
+export function buildLocalDepth({
+  grid = null,
+  listing = null,
+  googleUpdated = [],
+  previous = null,
+  aiAnswers = null,
+  host = "",
+  now = Date.now()
+} = {}) {
+  const gridReady = grid?.status === "ready";
+  const askMaps = askMapsReadiness(listing, now);
+  const voice = gridReady ? shareOfLocalVoice(grid) : null;
+  const snapshot = profileSnapshot({ listing, business: gridReady ? grid.business : null });
+  const changes = profileChanges(snapshot, previous?.profile);
+  const compare = gridReady ? compareGridRuns(gridSnapshot(grid), previous?.grid) : null;
+  const sameAddress = gridReady ? grid.sameAddress || [] : [];
+  const ready = askMaps || voice || changes.length || googleUpdated.length || aiAnswers?.prompts?.length;
+  if (!ready) return null;
+  const depth = {
+    status: "ready",
+    askMaps,
+    voice,
+    compare,
+    sameAddress,
+    aiAnswers: aiAnswers?.prompts?.length ? aiAnswers : null,
+    changes,
+    googleUpdated,
+    previousAt: previous?.checkedAt || ""
+  };
+  depth.findings = depthFindings(depth, host);
+  return depth;
+}
+
+export function localDepthTeaser(depth) {
+  if (depth?.status !== "ready") return null;
+  return {
+    status: "locked",
+    share: depth.voice?.share ?? null,
+    askMapsScore: depth.askMaps?.score ?? null,
+    changes: depth.changes.length + (depth.googleUpdated.length ? 1 : 0)
+  };
+}
+
+const LOCAL_TYPES =
+  /^(localbusiness|homeandconstructionbusiness|professionalservice|plumber|electrician|locksmith|roofingcontractor|hvacbusiness|movingcompany|housepainter|generalcontractor|cleaningservice|pestcontrol|autorepair|emergencyservice|medicalbusiness|legalservice|financialservice|realestateagent|store|restaurant|dentist)$/;
+
+export function localBusinessSchema(nodes = []) {
+  const local = nodes.filter((item) => item.types.some((type) => LOCAL_TYPES.test(type)));
+  if (!local.length) return null;
+  const names = (value) =>
+    (Array.isArray(value) ? value : value ? [value] : [])
+      .map((item) => (typeof item === "string" ? item : item?.name || item?.address?.addressLocality || ""))
+      .map((item) => String(item).trim())
+      .filter(Boolean);
+  return {
+    streetAddress: local.some((item) => {
+      const address = item.node.address;
+      return Boolean(typeof address === "string" ? /\d/.test(address) : address?.streetAddress);
+    }),
+    areaServed: [...new Set(local.flatMap((item) => names(item.node.areaServed || item.node.serviceArea)))].slice(0, 30)
+  };
+}
+
+export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
+  const places = (listing?.serviceArea?.places?.placeInfos || [])
+    .map((place) => String(place?.placeName || "").trim())
+    .filter(Boolean);
+  if (!listing || (!places.length && !listing.serviceArea?.businessType)) return [];
+  const name = listing.title || "Your listing";
+  const showsAddress = Boolean((listing.storefrontAddress?.addressLines || []).filter(Boolean).length);
+  const visitsOnly = listing.serviceArea?.businessType === "CUSTOMER_LOCATION_ONLY";
+  const schema = pages.map((page) => page.localSchema).filter(Boolean);
+  const findings = [];
+  if (visitsOnly && showsAddress) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Your service-area listing shows a street address",
+      why: "Google's rules say a business that serves customers at their location, and doesn't take visitors, must hide its address. Listings that break this get suspended.",
+      evidence: `${name} is set to serve customers at their location but shows ${listing.storefrontAddress.addressLines.join(", ")}.`,
+      fix: "In Google Business Profile, open Business information, Location, and clear the business address. Keep the service areas.",
+      acceptance: "The profile lists service areas and no street address.",
+      source: "https://support.google.com/business/answer/9157481",
+      workType: "listing",
+      effort: "5 min"
+    });
+  }
+  if (places.length > 20) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `Your profile lists ${places.length} service areas`,
+      why: "Google allows up to 20 service areas and says they should not reach more than about two hours' drive from your base.",
+      evidence: `${name}: ${places.slice(0, 25).join(", ")}.`,
+      fix: "Keep the 20 cities or postcodes you most want work from, and cover the rest on your site.",
+      acceptance: "The profile lists 20 or fewer service areas.",
+      source: "https://support.google.com/business/answer/9157481",
+      workType: "listing",
+      effort: "10 min"
+    });
+  }
+  if (!showsAddress && schema.some((item) => item.streetAddress)) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Your site's LocalBusiness markup shows the address your Google profile hides",
+      why: "When the profile hides your address, publishing it in structured data tells Google and AI answers a location that customers can't visit, and the two sources disagree.",
+      evidence: `${name} hides its address, but the LocalBusiness JSON-LD on your site has a streetAddress.`,
+      fix: "In the JSON-LD, drop streetAddress (keep locality, region and postcode if you like) and list your service areas in areaServed.",
+      acceptance: "The markup has areaServed and no street address.",
+      source: "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+      workType: "technical",
+      effort: "15 min"
+    });
+  }
+  if (places.length && !schema.some((item) => item.areaServed.length)) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Your site's markup doesn't list the areas you serve",
+      why: "areaServed in LocalBusiness markup tells search engines and AI answers where you work, matching the service areas on your profile.",
+      evidence: `${name} serves ${places.slice(0, 6).join(", ")}${places.length > 6 ? " and more" : ""}; no LocalBusiness markup on the pages checked lists areaServed.`,
+      fix: `Add "areaServed": [${places
+        .slice(0, 4)
+        .map((place) => `"${place}"`)
+        .join(", ")}${places.length > 4 ? ", …" : ""}] to your LocalBusiness JSON-LD.`,
+      acceptance: "The LocalBusiness markup lists your service areas in areaServed.",
+      source: "https://schema.org/areaServed",
+      workType: "technical",
+      effort: "15 min"
+    });
+  }
+  const text = pages.map((page) => (page.rendered?.bodyText || page.static?.bodyText || "").toLowerCase()).join(" ");
+  const missing = places.filter((place) => {
+    const town = place.split(",")[0].trim().toLowerCase();
+    return town.length > 2 && !text.includes(town);
+  });
+  if (places.length && missing.length) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `${missing.length} of your ${places.length} service areas aren't mentioned on your site`,
+      why: "Google and AI answers match a service-area business to a town partly from the site. Areas you never mention rank worst in the local pack.",
+      evidence: `Not found in the pages crawled: ${missing.slice(0, 10).join(", ")}.`,
+      fix: "Say which towns you cover on your service pages, and add a page for each main area with real local detail: jobs done there, travel times and reviews from customers there.",
+      acceptance: "Each service area is named on at least one page.",
+      workType: "content",
+      effort: missing.length > 5 ? "half a day" : "1 hour"
+    });
+  }
+  return findings;
+}

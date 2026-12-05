@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -15,6 +15,10 @@ import { formatDate } from "../../lib/format.js";
 import { statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
+import { HelpLink } from "../../components/HelpLink.jsx";
+
+const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
+const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 
 const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
 
@@ -64,7 +68,9 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
     <section className="app-card" aria-labelledby="delete-account-title">
       <div className="app-card-head">
         <div>
-          <h2 id="delete-account-title">Delete account</h2>
+          <h2 id="delete-account-title">
+            Delete account <HelpLink article="delete-account" label="Delete your account" />
+          </h2>
           <p className="app-card-subtle">
             Deletes your reports, sites, checks, alerts, API keys, settings and sign-in right away. Payment records we
             must keep for accounting and tax stay, with your email, site and notes removed. This can’t be undone.
@@ -120,7 +126,7 @@ function ReferralCard({ referral }) {
     <section className="app-card" aria-labelledby="referral-title">
       <div className="app-card-head">
         <h2 id="referral-title">
-          Give {referral.percent}%, get {referral.percent}%
+          Give {referral.percent}%, get {referral.percent}% <HelpLink article="referrals" label="Referrals" />
         </h2>
       </div>
       <p className="app-card-text">
@@ -146,7 +152,7 @@ function YearlyToggle({ checked, onChange }) {
   );
 }
 
-export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) {
+export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
   const billingQuery = useQuery({ queryKey: queryKeys.billing, queryFn: fetchBillingSummary });
   const billing = billingQuery.data || null;
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
@@ -251,7 +257,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
         <>
           <section className="app-card" aria-labelledby="plan-title">
             <div className="app-card-head">
-              <h2 id="plan-title">Your plan</h2>
+              <h2 id="plan-title">
+                Your plan <HelpLink article="plans" label="Plans" />
+              </h2>
               <Badge tone={monitoringActive || agencyActive ? "good" : "info"}>{planName}</Badge>
             </div>
             <p className="app-card-text">
@@ -278,7 +286,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
           {(agencyOffer?.checkoutLive || agencyActive) && (
             <section className="app-card" aria-labelledby="agency-title">
               <div className="app-card-head">
-                <h2 id="agency-title">Agency Workspace</h2>
+                <h2 id="agency-title">
+                  Agency Workspace <HelpLink article="agency-white-label" label="Agency white label" />
+                </h2>
                 {agencyActive && <Badge tone="good">Active</Badge>}
               </div>
               <p className="app-card-text">{agencyOffer.description}</p>
@@ -383,7 +393,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
 
           <section className="app-card" aria-labelledby="payments-title">
             <div className="app-card-head">
-              <h2 id="payments-title">Payment history</h2>
+              <h2 id="payments-title">
+                Payment history <HelpLink article="billing" label="Billing" />
+              </h2>
             </div>
             {payments.length ? (
               <div className="app-table" role="table" aria-label="Payments">
@@ -428,6 +440,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {} }) 
           </section>
         </>
       )}
+      <Suspense fallback={null}>
+        <SecurityCard onSignedOut={onSignedOut} />
+        <ActivityCard />
+      </Suspense>
       <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
     </div>
   );

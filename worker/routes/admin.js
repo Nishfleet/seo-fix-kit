@@ -28,6 +28,7 @@ import {
 } from "../lib/text.js";
 import { body, email, isoDateSchema, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
+import { eraseSubjectData, exportSubjectData } from "../lib/subject-data.js";
 import { adminAccessStatus, adminDeniedJson, createBetaSession, logAdminAction } from "../lib/auth.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
@@ -146,7 +147,12 @@ async function createAdminBetaSession(request, env) {
   const { ownerEmail } = parsed.data;
   if (!ownerEmail) return jsonNoStore({ error: "Enter a valid owner email." }, 400);
 
-  const session = await createBetaSession(request, env, { ownerEmail, inviteId: null, accessMode: "founder-override" });
+  const session = await createBetaSession(request, env, {
+    ownerEmail,
+    inviteId: null,
+    accessMode: "founder-override",
+    signInMethod: "founder"
+  });
   await logAdminAction(request, env, "create-beta-proof-session", true, admin.actorEmail, ownerEmail);
 
   const response = jsonNoStore({ ok: true, ownerEmail, accessMode: "founder-override", expiresAt: session.expiresAt });
@@ -911,7 +917,48 @@ async function deleteAccountAdmin(request, env) {
   return jsonNoStore(result);
 }
 
+async function exportSubjectAdmin(request, env) {
+  const admin = await adminAccessStatus(request, env, "dsar-export");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const email = normalizeEmail(new URL(request.url).searchParams.get("email") || "");
+  if (!email) return jsonNoStore({ error: "Add ?email= with the address the request came from." }, 400);
+  const payload = await exportSubjectData(env, email);
+  await logAdminAction(
+    request,
+    env,
+    "dsar-export",
+    true,
+    admin.actorEmail,
+    `${Object.keys(payload.tables).length} tables`
+  );
+  return new Response(JSON.stringify(payload, null, 2), {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "content-disposition": `attachment; filename="data-request-${payload.exportedAt.slice(0, 10)}.json"`
+    }
+  });
+}
+
+async function eraseSubjectAdmin(request, env) {
+  const admin = await adminAccessStatus(request, env, "dsar-erase");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const parsed = await parseJsonBody(request, AccountDeletionBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const email = normalizeEmail(parsed.data.email);
+  if (!email || normalizeEmail(parsed.data.confirmEmail) !== email) {
+    return jsonNoStore({ error: "Type the email exactly to confirm." }, 400);
+  }
+  const result = await eraseSubjectData(env, email, { actor: admin.actorEmail });
+  if (!result.ok)
+    return jsonNoStore({ error: deletionBlockedMessage(result.blockers), blockers: result.blockers }, 409);
+  await logAdminAction(request, env, "dsar-erase", true, admin.actorEmail, result.deletionId || "no account");
+  return jsonNoStore(result);
+}
+
 export {
+  eraseSubjectAdmin,
+  exportSubjectAdmin,
   createAdminBetaSession,
   deleteAccountAdmin,
   createInvite,

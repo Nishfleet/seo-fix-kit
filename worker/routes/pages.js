@@ -26,14 +26,14 @@ const llmsText = (origin) => `# SEO Fix Kit
 
 SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a real browser, shows the evidence for each problem, and ships the fixes as ready-to-ship files or, where the owner connects them, as a GitHub pull request or a previewed WordPress, Shopify or Webflow change that can be undone. A rerun confirms what got fixed.
 
-How buying works: the audit is free and shows a site's score and how many problems it found by area and severity. A one-time Fix Pack unlocks one report with every problem, its evidence and fix files. Pro (monthly) unlocks every report you run, plus weekly re-audits, AI visibility tracking, keyword and rank data. Agency Workspace (monthly) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
+How buying works: the audit is free and shows a site's score and how many problems it found by area and severity. A one-time Fix Pack unlocks one report with every problem, its evidence and fix files. Pro (monthly or yearly) unlocks every report you run, plus weekly re-audits, AI visibility tracking, keyword and rank data. Agency Workspace (monthly or yearly) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
 
 ## Pages
 - [${origin}/](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
 - [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
 - [${origin}/demo](https://seofixkit.com/demo): Public sample report showing rendered-vs-static false-positive guards and repair briefs.
 - [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No ranking or citation guarantees.
-- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace monthly plans. Dodo checkout is the price source of truth.
+- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans, billed monthly or yearly. Dodo checkout is the price source of truth.
 - [${origin}/proof](https://seofixkit.com/proof): Case study: a before/after repair proof receipt, published with consent.
 - [${origin}/small-business-seo-audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
 - [${origin}/rendered-vs-static-seo-audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
@@ -41,11 +41,15 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
 - [${origin}/support](https://seofixkit.com/support): Support and contact page.
 - [${origin}/agencies](https://seofixkit.com/agencies): Agency Workspace: white-label client reports, client sites, team seats and the lead-capture audit widget.
-- [${origin}/security](https://seofixkit.com/security): Security: sign-in, encrypted tokens, site verification, retention, deletion and vulnerability reporting.
+- [${origin}/security](https://seofixkit.com/security): Security and trust: sign-in, encrypted tokens, site verification, how we build and scan the code, compliance, incident response, a security questionnaire (CSV at /security/questionnaire.csv) and vulnerability reporting.
+- [${origin}/accessibility](https://seofixkit.com/accessibility): Accessibility statement: WCAG 2.2 AA target, automated axe checks, known gaps and how to report a barrier.
 - [${origin}/press](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
 - [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
 - [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
 - [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
+- [${origin}/docs/api](https://seofixkit.com/docs/api): API reference: every REST endpoint with parameters, curl examples and responses.
+- [${origin}/openapi.json](https://seofixkit.com/openapi.json): OpenAPI 3.1 spec for the REST API. Official JavaScript (@seofixkit/sdk) and Python (seofixkit) clients are generated from it.
+- [${origin}/issues](https://seofixkit.com/issues): Issue library: what each audit check means, why it matters and how to fix it. Each page also has a .md version.
 - [${origin}/status](https://seofixkit.com/status): Live service status, including each integration.
 - [${origin}/docs](https://seofixkit.com/docs): Searchable help center and API docs.
 - [${origin}/changelog](https://seofixkit.com/changelog): What shipped, newest first.
@@ -68,7 +72,7 @@ ${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.co
 - [${origin}/vs](https://seofixkit.com/vs): Honest comparisons with ${COMPARISONS.map((item) => item.rival).join(", ")}.
 
 ## Free tools
-No account. Each tool runs in the browser and sends nothing to SEO Fix Kit.
+No account. Generators run in the browser and send nothing to SEO Fix Kit; live URL checks fetch the address you enter once and keep no copy.
 - [${origin}/tools](https://seofixkit.com/tools): Index of the free SEO tools.
 ${FREE_TOOLS.map((tool) => `- [${origin}/tools/${tool.slug}](https://seofixkit.com/tools/${tool.slug}): ${tool.description}`).join("\n")}
 
@@ -111,8 +115,8 @@ Agent-readable acquisition and action surfaces:
 - Public context for agents: ${origin}/llms.txt, ${origin}/.well-known/skill.md, ${origin}/demo, ${origin}/methodology, ${origin}/pricing, ${origin}/proof, ${origin}/support, and ${origin}/terms.
 - Anyone can check one page at ${origin}/check without an account. Signing in with an email link unlocks multi-page site audits on sites you verify.
 - Self-serve API setup is owner-scoped at ${origin}/api/developer, with API keys from ${origin}/api/developer/tokens and lifecycle webhooks from ${origin}/api/developer/webhooks.
-- Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET/POST /v1/projects, POST /v1/projects/bulk, POST /v1/content-briefs, POST /v1/content-briefs/{brief_id}/score, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to audit.completed, audit.failed, page.critical_change, rank.dropped, repair, traffic.dropped and site.expiring events; used by the Zapier app).
-- Webhook events agents can subscribe to today: audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped (search clicks fell well below normal), site.expiring (a monitored domain or SSL certificate is close to expiring), and ai_visibility.citation_lost (an AI answer or Google AI Overview stopped citing a tracked site).
+- Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET/POST /v1/projects, POST /v1/projects/bulk, POST /v1/content-briefs, POST /v1/content-briefs/{brief_id}/score, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to audit.completed, audit.failed, page.critical_change, rank.dropped, repair, traffic.dropped, site.expiring and crawlers.silent events; used by the Zapier app).
+- Webhook events agents can subscribe to today: audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped (search clicks fell well below normal), site.expiring (a monitored domain or SSL certificate is close to expiring), ai_visibility.citation_lost (an AI answer or Google AI Overview stopped citing a tracked site), and crawlers.silent (Googlebot, Bingbot or an AI answer crawler stopped visiting).
 - Worker-only large-crawl batch claim/process/proof endpoints require x-seofixkit-worker-token and are not available to normal bearer API keys.
 - MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, get_paid_ads_audit, write_ad_copy, apply_ads_changes, publish_ad_draft, domain_links, link_opportunities, record_outreach, serp_insights, serp_settings, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
 
@@ -443,6 +447,17 @@ function methodologyHtml(origin) {
         </ul>
         <p><a class="cta" href="${origin}/check">Check a page</a></p>
       </section>
+      <section class="band" id="ai">
+        <h2>Where we use AI</h2>
+        <ul class="check-list">
+          <li><strong>Not for findings.</strong> Every audit problem comes from a fixed, published check run against your rendered pages, with the evidence attached. No AI decides what is wrong.</li>
+          <li><strong>Writing you approve.</strong> Ad drafts and other suggested text are written by an AI model (Anthropic's Claude). They are labelled AI-generated in the app and inside downloaded files, and nothing reaches your site or ad account until you review and approve it.</li>
+          <li><strong>Translation.</strong> Translated screens and reports are machine-translated, and say so. Evidence, URLs and code stay exactly as they are on your site.</li>
+          <li><strong>AI answer tracking.</strong> AI visibility asks ChatGPT, Claude, Gemini and Perplexity your questions and shows their answers as they gave them, so you can see what they say about you.</li>
+          <li><strong>People, not bots, answer support.</strong> The support chat is answered by a person.</li>
+          <li><strong>Your data stays yours.</strong> We never train AI on your data, and Google data you connect is never sent to an AI provider.</li>
+        </ul>
+      </section>
       <section class="band">
         <h2>What it does not do</h2>
         <div class="grid two">
@@ -705,7 +720,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       },
       {
         q: "Can I cancel or get a refund?",
-        a: "Yes. Pro and Agency Workspace renew monthly and you can cancel any time under Billing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
+        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel any time under Billing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
       },
       {
         q: "Do you guarantee rankings or traffic?",
@@ -1514,7 +1529,7 @@ const privacyHtml = (origin) =>
       <h2>Google user data</h2>
       <p>When you connect Google, we ask for read-only access to Search Console (<code>webmasters.readonly</code>) and Google Analytics (<code>analytics.readonly</code>), plus your email address to match the connection to your account. If you choose to add them, we also read your Google Business Profile, Merchant Center and Google Ads accounts; Google only offers edit-level permissions for these (<code>business.manage</code>, <code>content</code>, <code>adwords</code>), and we only read them, except that you can approve specific Google Ads changes (adding negative keywords, pausing keywords, changing a budget or adding a paused ad) for us to make. We use that data only to show your clicks, queries, indexing status, pages, organic traffic and ad performance inside your own reports, rank the problems we find by the traffic they affect, and track changes over time. We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models or send it to AI providers.</p>
       <p>SEO Fix Kit's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is kept with your reports and your keyword history so you can see change over time, and all of it is deleted when you delete your account. You can revoke access any time from your account or at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
-      <h2>Retention, deletion and access</h2>
+      <h2 id="your-data">Retention, deletion and access</h2>
       <ul>
         <li>Retention: reports expire after 30 days, except reports tied to a paid Fix Pack, which stay available while we operate the service. To show your progress over time, we keep each report’s page address, score, problem count and date for 12 months. Admin logs, payment records, and notification logs are kept for operating, support, abuse prevention, and payment reconciliation. Rate-limit counters expire automatically.</li>
         <li>We do not sell your personal data and do not send unrelated promotions.</li>
@@ -1522,6 +1537,8 @@ const privacyHtml = (origin) =>
         <li>Access: download a copy of your data any time with Download my data under Billing in your account, or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> (or reply to any email we send). We answer verified requests within 30 days.</li>
         <li>Correction: you can change your email and site details in your account, or ask us to correct anything else we hold.</li>
       </ul>
+      <h2 id="no-account">If you don't have an account</h2>
+      <p>We may hold a little data about people who never signed up: an email on the waitlist, a message sent through the support chat, an address entered in someone's audit widget, or a visit to a shared report. To get a copy of it, correct it or delete it, email <a href="mailto:support@seofixkit.com?subject=Data%20request">support@seofixkit.com</a> from that address with the subject "Data request" and say what you want. We confirm the address is yours by replying to it, then answer within 30 days and send a copy as a file you can read. We never ask for more data than we need to find yours.</p>
       <h2>Your rights where you live</h2>
       <ul>
         <li>EU, UK and similar laws: you can ask for access, correction, deletion, a portable copy, or a restriction of processing, and object to processing based on our legitimate interests. You can also complain to your local data protection authority.</li>
@@ -1546,7 +1563,7 @@ const supportHtml = (origin) =>
       <h2>Plans, cancellation and refunds</h2>
       <ul>
         <li>The Fix Pack covers one repair pass on one report, plus reruns that confirm what got fixed.</li>
-        <li>Pro and Agency Workspace renew monthly until you cancel. Cancel any time under Billing in your account; you are not charged again.</li>
+        <li>Pro and Agency Workspace are billed monthly or yearly, whichever you pick at checkout, and renew until you cancel. Cancel any time under Billing in your account; you are not charged again.</li>
         <li>Refunds: a full Fix Pack refund on request within 14 days of payment if the repair pass has not started, and a full refund of your first Pro or Agency Workspace payment on request within 14 days. The full terms are on the <a href="${origin}/terms">terms page</a>.</li>
         <li>No ranking, traffic, or revenue promise is made.</li>
       </ul>
@@ -1772,7 +1789,7 @@ const termsHtml = (origin) =>
 
       <h2>The service</h2>
       <ul>
-        <li>SEO Fix Kit provides SEO audits, a one-time Fix Pack (one repair pass on the confirmed problems in one report, plus reruns that confirm the fixes), and monthly plans: Pro, which unlocks every report you run, and Agency Workspace, which adds client branding, the audit widget and more client sites. The <a href="${origin}/pricing">pricing page</a> lists what each includes.</li>
+        <li>SEO Fix Kit provides SEO audits, a one-time Fix Pack (one repair pass on the confirmed problems in one report, plus reruns that confirm the fixes), and plans billed monthly or yearly: Pro, which unlocks every report you run, and Agency Workspace, which adds client branding, the audit widget and more client sites. The <a href="${origin}/pricing">pricing page</a> lists what each includes.</li>
         <li>Fixes reach your site only when you approve them: a previewed CMS change you can undo, or a GitHub pull request you merge yourself.</li>
         <li>Reports are diagnostic. They reflect what the crawl and browser render could observe at scan time and may miss issues outside that scope.</li>
         <li>No ranking, indexing, traffic, revenue, or search-engine outcome is promised or implied, before or after repairs.</li>
@@ -1798,8 +1815,8 @@ const termsHtml = (origin) =>
 
       <h2>Pro and Agency Workspace plans</h2>
       <ul>
-        <li>Plans are billed monthly in advance and renew automatically on the same day each month until you cancel.</li>
-        <li>Cancel any time under Billing in your account, or by emailing support. Cancelling stops all future charges. Payments already made for a started month are not refunded, except as below or where the law requires.</li>
+        <li>Plans are billed in advance, monthly or yearly as you choose at checkout, and renew automatically on the same day each month or year until you cancel. Where yearly billing is offered it costs less than twelve monthly payments; the <a href="${origin}/pricing">pricing page</a> shows the prices.</li>
+        <li>Cancel any time under Billing in your account, or by emailing support. Cancelling stops all future charges. Payments already made for a started month or year are not refunded, except as below or where the law requires.</li>
         <li>You may request a full refund of your first plan payment within 14 days of paying.</li>
         <li>We refund in full any charge made after you cancelled, and any duplicate charge.</li>
         <li>If a renewal price goes up, we email you at least 30 days before the higher price applies, so you can cancel first.</li>

@@ -38,11 +38,11 @@
 }
 
 .landing main {
-  margin-left: auto;
-  margin-right: auto;
+  margin-inline-start: auto;
+  margin-inline-end: auto;
   max-width: var(--container);
-  padding-left: var(--gutter);
-  padding-right: var(--gutter);
+  padding-inline-start: var(--gutter);
+  padding-inline-end: var(--gutter);
 }
 
 .sr-only {
@@ -74,6 +74,12 @@
   right: calc(50% - 50vw);
   top: calc((var(--header-height) + 40px) * -1);
   z-index: -1;
+}
+
+[dir="rtl"] .hero-art {
+  left: calc(50% - 50vw);
+  right: 44%;
+  transform: scaleX(-1);
 }
 
 .proof-field {
@@ -333,7 +339,7 @@
   margin: clamp(56px, 8vw, 88px) 0 0;
   overflow: hidden;
   position: relative;
-  text-align: left;
+  text-align: start;
   width: 100%;
 }
 
@@ -385,7 +391,7 @@
   display: flex;
   font-size: 13px;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .shot-tabs span {
@@ -414,11 +420,11 @@
 }
 
 .shot-side {
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 
 .shot-detail {
-  border-left: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
 }
 
 .shot-main {
@@ -690,7 +696,7 @@
   font: inherit;
   gap: 4px;
   padding: 16px 0 0;
-  text-align: left;
+  text-align: start;
   transition:
     border-color var(--duration) var(--ease-out),
     color var(--duration) var(--ease-out);
@@ -761,7 +767,7 @@
 }
 
 .landing-facts div + div {
-  border-left: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
 }
 
 .landing-facts strong {
@@ -1059,7 +1065,7 @@
 .landing-final-form .landing-form {
   margin-top: 32px;
   scroll-margin-top: calc(var(--header-height) + 96px);
-  text-align: left;
+  text-align: start;
 }
 
 .landing-final .landing-form p {
@@ -1097,7 +1103,7 @@
   }
 
   .landing-facts div:nth-child(3) {
-    border-left: 0;
+    border-inline-start: 0;
   }
 
   .landing-facts div:nth-child(n + 3) {
@@ -1118,7 +1124,7 @@
   .shot-side {
     align-items: center;
     border-bottom: 1px solid var(--line);
-    border-right: 0;
+    border-inline-end: 0;
     grid-template-columns: auto minmax(0, 1fr);
   }
 
@@ -1198,6 +1204,11 @@
     position: relative;
     right: auto;
     top: auto;
+  }
+
+  [dir="rtl"] .hero-art {
+    left: auto;
+    right: auto;
   }
 
   .platforms {

@@ -1,0 +1,315 @@
+import robotsParser from "robots-parser";
+import { brandFromHost } from "../../shared/ai-visibility.js";
+import { CRAWLER_AGENT_TOKEN, CRAWLER_USER_AGENT } from "../../shared/link-check.js";
+import { registrableDomain } from "../../shared/link-graph.js";
+import {
+  OUTREACH_EMAIL_SCHEMA,
+  contactsFromHtml,
+  matchJournalistRequests,
+  mentionCheck,
+  outreachEmailPrompt,
+  parseGdeltArticles,
+  parseHnHits,
+  parseMastodonStatuses,
+  promisedLinkVerdict,
+  safeUrl,
+  topicTerms
+} from "../../shared/link-outreach.js";
+import { cleanText } from "../../shared/text.js";
+import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { runBounded } from "./bounded.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { parseJson } from "./text.js";
+
+const TIMEOUT_MS = 8000;
+const MAX_HTML = 400_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+const MENTION_PAGES = 15;
+const PROMISED_CHECKS = 30;
+const JOURNO_INSTANCES = ["mastodon.social", "journa.host"];
+export const OUTREACH_DRAFT_COST_USD = 0.03;
+
+export class LinkOutreachError extends Error {
+  constructor(message, status, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- public pages and fixed open APIs, guarded by fetchPublicUrl
+  return fetch(input, init);
+}
+
+async function cached(env, key, maxAgeMs, now, load) {
+  const hit = await env.REPORTS?.get(key).catch(() => null);
+  if (hit) {
+    const value = await hit.json().catch(() => null);
+    if (value && now - Date.parse(value.checkedAt) < maxAgeMs) return value;
+  }
+  const fresh = { checkedAt: new Date(now).toISOString(), ...(await load()) };
+  await env.REPORTS?.put(key, JSON.stringify(fresh), { httpMetadata: { contentType: "application/json" } }).catch(
+    () => {}
+  );
+  return fresh;
+}
+
+async function getJson(fetcher, url) {
+  const response = await fetcher(url, {
+    headers: { accept: "application/json", "user-agent": CRAWLER_USER_AGENT },
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  return response.ok ? response.json().catch(() => null) : null;
+}
+
+export function politeFetcher(fetcher = vendorFetch, privateAddressResolver = resolvesToPrivateAddress) {
+  const robots = new Map();
+  const allowed = async (url) => {
+    const origin = url.origin;
+    if (!robots.has(origin)) {
+      robots.set(
+        origin,
+        (async () => {
+          try {
+            const { response } = await fetchPublicUrl(
+              fetcher,
+              `${origin}/robots.txt`,
+              { headers: { "user-agent": CRAWLER_USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT_MS) },
+              { privateAddressResolver }
+            );
+            const text = response.ok ? (await response.text()).slice(0, 200_000) : "";
+            return robotsParser(`${origin}/robots.txt`, text);
+          } catch {
+            return robotsParser(`${origin}/robots.txt`, "");
+          }
+        })()
+      );
+    }
+    return (await robots.get(origin)).isAllowed(url.href, CRAWLER_AGENT_TOKEN) !== false;
+  };
+  return async (value) => {
+    const url = safeUrl(value);
+    if (!url || !(await allowed(url))) return null;
+    try {
+      const { response, finalUrl } = await fetchPublicUrl(
+        fetcher,
+        url.href,
+        {
+          headers: { accept: "text/html,application/xhtml+xml", "user-agent": CRAWLER_USER_AGENT },
+          signal: AbortSignal.timeout(TIMEOUT_MS)
+        },
+        { privateAddressResolver }
+      );
+      const type = response.headers.get("content-type") || "";
+      const html = /html/i.test(type) ? (await response.text()).slice(0, MAX_HTML) : "";
+      return {
+        ok: response.ok,
+        status: response.status,
+        url: finalUrl,
+        html,
+        robotsHeader: response.headers.get("x-robots-tag") || ""
+      };
+    } catch {
+      return null;
+    }
+  };
+}
+
+export function brandFor(report, override = "") {
+  return (
+    cleanText(override, 80) ||
+    cleanText(report?.localSeoAudit?.input?.businessName || "", 80) ||
+    brandFromHost(report?.url || "")
+  );
+}
+
+export async function unlinkedMentionsFor(
+  env,
+  report,
+  { brand = "", fetcher = vendorFetch, privateAddressResolver, now = Date.now() } = {}
+) {
+  const site = registrableDomain(report?.url || "");
+  const name = brandFor(report, brand);
+  if (!site || name.length < 3) return { status: "empty", site, brand: name, mentions: [] };
+  const key = `link-outreach/mentions/${site}/${encodeURIComponent(name.toLowerCase())}.json`;
+  return cached(env, key, DAY_MS, now, async () => {
+    const quoted = encodeURIComponent(`"${name}"`);
+    const [news, hn] = await Promise.all([
+      getJson(
+        fetcher,
+        `https://api.gdeltproject.org/api/v2/doc/doc?query=${quoted}&mode=artlist&format=json&maxrecords=40&timespan=3months&sort=datedesc`
+      ).catch(() => null),
+      getJson(fetcher, `https://hn.algolia.com/api/v1/search_by_date?query=${quoted}&tags=story&hitsPerPage=20`).catch(
+        () => null
+      )
+    ]);
+    const seen = new Set();
+    const candidates = [...parseGdeltArticles(news), ...parseHnHits(hn)].filter((row) => {
+      const domain = registrableDomain(row.url);
+      if (!domain || domain === site || seen.has(row.url)) return false;
+      seen.add(row.url);
+      return true;
+    });
+    const get = politeFetcher(fetcher, privateAddressResolver);
+    const checked = await runBounded(candidates.slice(0, MENTION_PAGES), 4, async (row) => {
+      const page = await get(row.url);
+      if (!page?.ok || !page.html) return null;
+      const check = mentionCheck(page.html, name, site);
+      return check.mentioned ? { ...row, domain: registrableDomain(row.url), ...check } : null;
+    });
+    const mentions = checked.filter(Boolean);
+    return {
+      status: "ready",
+      site,
+      brand: name,
+      searched: candidates.length,
+      mentions: mentions.filter((row) => !row.linked),
+      linked: mentions.filter((row) => row.linked).length
+    };
+  });
+}
+
+export async function journalistRequestsFor(env, report, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const terms = topicTerms(report);
+  const feed = await cached(env, "link-outreach/journorequests.json", HOUR_MS, now, async () => {
+    const lists = await Promise.all(
+      JOURNO_INSTANCES.flatMap((instance) =>
+        ["journorequest", "prrequest"].map((tag) =>
+          getJson(fetcher, `https://${instance}/api/v1/timelines/tag/${tag}?limit=40`)
+            .then((payload) => parseMastodonStatuses(payload, instance))
+            .catch(() => [])
+        )
+      )
+    );
+    return { requests: lists.flat() };
+  });
+  return {
+    status: "ready",
+    checkedAt: feed.checkedAt,
+    terms: terms.slice(0, 12),
+    requests: matchJournalistRequests(feed.requests || [], terms, now)
+  };
+}
+
+export async function contactsFor(
+  env,
+  domainInput,
+  { fetcher = vendorFetch, privateAddressResolver, now = Date.now() } = {}
+) {
+  const domain = registrableDomain(domainInput);
+  if (!domain) throw new LinkOutreachError("Pass a site, like blog.com.", 400, "BAD_DOMAIN");
+  return cached(env, `link-outreach/contacts/${domain}.json`, 30 * DAY_MS, now, async () => {
+    const get = politeFetcher(fetcher, privateAddressResolver);
+    const home = (await get(`https://${domain}/`)) || (await get(`https://www.${domain}/`));
+    if (!home?.ok) return { domain, emails: [], pages: [], socials: [], writeForUs: false, reachable: false };
+    const first = contactsFromHtml(home.html, home.url);
+    const more = await runBounded(first.pages.slice(0, 3), 3, async (url) => {
+      const page = await get(url);
+      return page?.ok ? contactsFromHtml(page.html, page.url) : null;
+    });
+    const all = [first, ...more.filter(Boolean)];
+    const unique = (key, limit) => [...new Set(all.flatMap((row) => row[key]))].slice(0, limit);
+    return {
+      domain,
+      reachable: true,
+      emails: unique("emails", 6),
+      pages: unique("pages", 4),
+      socials: unique("socials", 4),
+      writeForUs: all.some((row) => row.writeForUs)
+    };
+  });
+}
+
+export async function checkPromisedLinks(
+  env,
+  ownerEmail,
+  site,
+  { fetcher = vendorFetch, privateAddressResolver, now = Date.now() } = {}
+) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT prospect_domain, link_url FROM outreach_prospects WHERE owner_email = ? AND site_domain = ?
+      AND link_url != '' AND status IN ('replied', 'won', 'lost') ORDER BY updated_at DESC LIMIT ?`
+  )
+    .bind(ownerEmail, site, PROMISED_CHECKS)
+    .all();
+  const get = politeFetcher(fetcher, privateAddressResolver);
+  const stamp = new Date(now).toISOString();
+  return runBounded(rows.results || [], 4, async (row) => {
+    const verdict = promisedLinkVerdict(await get(row.link_url), site);
+    await env.WAITLIST_DB.prepare(
+      `UPDATE outreach_prospects SET link_status = ?, link_checked_at = ?,
+        status = CASE WHEN ? = 'live' AND status = 'replied' THEN 'won' ELSE status END,
+        won_at = CASE WHEN ? = 'live' AND won_at IS NULL THEN ? ELSE won_at END
+        WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
+    )
+      .bind(verdict.status, stamp, verdict.status, verdict.status, stamp, ownerEmail, site, row.prospect_domain)
+      .run();
+    return { domain: row.prospect_domain, linkUrl: row.link_url, ...verdict, checkedAt: stamp };
+  });
+}
+
+export async function draftOutreachEmail(
+  env,
+  { ownerEmail, accessMode, report, opportunity, contactName = "" },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  if (!env?.AI_VISIBILITY_ANTHROPIC_API_KEY)
+    throw new LinkOutreachError("AI outreach drafts aren't switched on yet.", 503, "OUTREACH_DRAFTS_OFF");
+  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  if (!plan)
+    throw new LinkOutreachError(
+      "AI outreach drafts come with the Fix Pack and the Pro and Agency Workspace plans.",
+      402,
+      "PAID_FEATURE_LOCKED"
+    );
+  const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+  if (!allowance.take(OUTREACH_DRAFT_COST_USD))
+    throw new LinkOutreachError(
+      "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
+      429,
+      "ALLOWANCE_USED"
+    );
+  const site = registrableDomain(report?.url || "");
+  const home = (report?.pages || [])[0] || {};
+  const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
+  let payload;
+  try {
+    const response = await fetcher("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1500,
+        output_config: { effort: "low", format: { type: "json_schema", schema: OUTREACH_EMAIL_SCHEMA } },
+        messages: [
+          {
+            role: "user",
+            content: outreachEmailPrompt({
+              site,
+              prospect: opportunity.domain,
+              reasons: opportunity.reasons || [],
+              pitchUrl: opportunity.pitchUrl || "",
+              contactName: cleanText(contactName, 60),
+              siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300)
+            })
+          }
+        ]
+      }),
+      signal: AbortSignal.timeout(60_000)
+    });
+    payload = response.ok ? await response.json().catch(() => null) : null;
+  } finally {
+    await recordSpend(env, ownerEmail, "anthropic-outreach-drafts", allowance, now);
+  }
+  const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
+  const draft = parseJson(text, null);
+  if (!draft?.subject || !draft?.body)
+    throw new LinkOutreachError("The email writer didn't return a usable draft. Try again.", 502, "DRAFT_FAILED");
+  return { subject: cleanText(draft.subject, 120), body: String(draft.body).slice(0, 3000) };
+}

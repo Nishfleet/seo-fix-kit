@@ -4,7 +4,7 @@ export const SUPPORT_ANSWERS = [
     question: "How much does it cost?",
     keywords: ["price", "pricing", "cost", "pay", "plan", "plans", "fix pack", "pro", "agency", "cheap", "expensive"],
     answer:
-      "The Fix Pack is a one-time payment for one repair pass on one report, plus reruns that prove what got fixed. Pro and Agency Workspace are monthly plans with scheduled audits and monitoring.",
+      "The Fix Pack is a one-time payment for one repair pass on one report, plus reruns that prove what got fixed. Pro and Agency Workspace are plans, billed monthly or yearly, with scheduled audits and monitoring.",
     link: "/pricing"
   },
   {
