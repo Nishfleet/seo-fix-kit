@@ -97,6 +97,7 @@ import {
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { complianceFindings } from "./compliance-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
   MARKDOWN_ACCEPT,
@@ -568,6 +569,7 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
+      ...complianceFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),

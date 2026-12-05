@@ -1,4 +1,5 @@
 import { technicalFacts } from "./technical-rules.js";
+import { complianceFacts } from "./compliance-rules.js";
 
 const LIST = 4;
 const LONG_H1 = 70;
@@ -177,7 +178,8 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
     uncrawlableCount: uncrawlable.length,
     malformedLinks: malformed.slice(0, 10).map((item) => `${item.href.trim().slice(0, 80)} (${item.reason})`),
     malformedCount: malformed.length,
-    technical: technicalFacts(html, markup, base)
+    technical: technicalFacts(html, markup, base),
+    compliance: complianceFacts(html, bodyText)
   };
 }
 

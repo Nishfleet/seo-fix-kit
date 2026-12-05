@@ -966,6 +966,20 @@
     "issue": ""
   },
   {
+    "title": "Ad pixels run on health treatment, condition or product pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Age-gated pages show search engines only the gate",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Duplicate IDs break labels for assistive tech",
     "severity": "warning",
     "area": "content",
@@ -1036,6 +1050,20 @@
     "issue": "noindex"
   },
   {
+    "title": "Prices may leave out mandatory fees",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Right-to-left pages don\\",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Several pages share the same H1",
     "severity": "warning",
     "area": "content",
@@ -1068,6 +1096,13 @@
     "severity": "warning",
     "area": "content",
     "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "Adult pages don't carry the adult rating tag",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
@@ -1183,6 +1218,13 @@
     "issue": ""
   },
   {
+    "title": "The reviews shown look more positive than the overall rating",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Broken images",
     "severity": "warning",
     "area": "images",
@@ -1215,6 +1257,13 @@
     "severity": "notice",
     "area": "images",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "An age gate redirects every page to one address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
