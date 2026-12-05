@@ -120,6 +120,15 @@ function teaseReport(report = {}, extra = {}) {
     localRankGrid: localRankGridTeaser(report.localRankGrid),
     cruxHistory: cruxHistoryTeaser(report.cruxHistory),
     paidAds: paidAdsTeaser(report.paidAds),
+    storeMarkup:
+      report.storeMarkup?.status === "ready"
+        ? {
+            status: "locked",
+            score: report.storeMarkup.score,
+            grade: report.storeMarkup.grade,
+            products: report.storeMarkup.products
+          }
+        : null,
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"

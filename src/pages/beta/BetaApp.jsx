@@ -381,6 +381,37 @@ export function BetaApp() {
     }
   }
 
+  async function createAllSchedules(urls) {
+    const room = Math.max(0, Number(accountData?.monitoring?.limit || 5) - (accountData?.schedules?.length || 0));
+    const batch = urls.slice(0, room);
+    if (!batch.length) {
+      setScheduleStatus("error");
+      setScheduleMessage("You’ve used all your weekly checks. Pause one to add another.");
+      return;
+    }
+    setScheduleStatus("loading");
+    setScheduleMessage(`Turning on weekly checks for ${batch.length} sites…`);
+    let failed = 0;
+    for (const url of batch) {
+      await postAuditSchedule(url).catch(() => {
+        failed += 1;
+      });
+    }
+    const skipped = urls.length - batch.length;
+    const done = batch.length - failed;
+    setScheduleStatus(failed || skipped ? "error" : "success");
+    setScheduleMessage(
+      [
+        `Weekly checks are on for ${done} ${done === 1 ? "site" : "sites"}.`,
+        failed ? `${failed} didn’t turn on. Try those again.` : "",
+        skipped ? `${skipped} skipped because you’ve used all your weekly checks.` : ""
+      ]
+        .filter(Boolean)
+        .join(" ")
+    );
+    await refreshAccount();
+  }
+
   async function deleteSchedule(scheduleId) {
     setScheduleStatus("loading");
     setScheduleMessage("Pausing weekly checks…");
@@ -682,6 +713,7 @@ export function BetaApp() {
         accountData={accountData}
         message={accountMessage}
         onRetry={retryAccount}
+        onScheduleAll={createAllSchedules}
         onScheduleCreate={createSchedule}
         onScheduleDelete={deleteSchedule}
         onSiteClaim={claimSite}

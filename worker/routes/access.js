@@ -6,13 +6,14 @@ import {
   clearSessionCookies,
   createBetaSession
 } from "../lib/auth.js";
-import { emailButton } from "../../shared/email-layout.js";
+import { emailButton, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "../lib/security.js";
 import { siteClaimResponse, siteVerificationText } from "../lib/serializers.js";
+import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import {
   claimHostFromInput,
   cleanAccessToken,
@@ -77,6 +78,10 @@ const BetaLoginBody = body(
 );
 
 const SiteClaimBody = body({ host: text(500), id: text(80) }, { url: "host", claimId: "id" });
+const SiteClaimBulkBody = body({
+  text: z.string().max(20_000).optional(),
+  hosts: z.array(z.unknown()).max(500).optional()
+});
 
 const funnelKeyFromRequest = (request, body) =>
   cleanText(body?.funnelKey || request?.headers?.get?.("x-seofixkit-funnel-key") || "", 64);
@@ -283,10 +288,13 @@ async function sendAccessLinkEmail(env, { ownerEmail, accessUrl }) {
     "If you didn't ask for this, ignore this email. No one can sign in without the link."
   ].join("\n");
   const html = [
-    '<p style="font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 8px">Sign in to SEO Fix Kit</p>',
-    `<p style="margin:0">You asked to sign in as ${escapeHtml(ownerEmail)}. The link works once and expires in ${expiresMinutes} minutes.</p>`,
+    emailHeading("Sign in to SEO Fix Kit"),
+    emailText(
+      `You asked to sign in as <strong style="font-weight:600">${escapeHtml(ownerEmail)}</strong>. The link works once and expires in ${expiresMinutes} minutes.`,
+      { html: true }
+    ),
     emailButton(accessUrl, "Sign in"),
-    '<p style="color:#6b6f6c;font-size:13px;line-height:20px;margin:0">If you didn&rsquo;t ask for this, ignore this email. No one can sign in without the link.</p>'
+    emailFootnote("If you didn’t ask for this, ignore this email. No one can sign in without the link.")
   ].join("");
 
   return sendWorkerEmail(env, {
@@ -439,30 +447,30 @@ async function createSiteClaim(request, env) {
 
   const parsed = await parseJsonBody(request, SiteClaimBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const host = claimHostFromInput(parsed.data.host);
-  if (!host) return jsonNoStore({ error: "Enter the domain you want to verify, like example.com." }, 400);
+  const claim = await claimSiteForOwner(env, access.ownerEmail, parsed.data.host);
+  if ("error" in claim) return jsonNoStore({ error: claim.error }, 400);
+  return jsonNoStore({ ok: true, site: siteClaimResponse(claim.row) });
+}
 
-  const existing = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM site_claims WHERE owner_email = ? AND host = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT
-      1`
-  )
-    .bind(access.ownerEmail, host)
-    .first();
-  if (existing?.id) return jsonNoStore({ ok: true, site: siteClaimResponse(existing) });
+async function createSiteClaimsBulk(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
 
-  const now = new Date().toISOString();
-  const token = `sfk-${randomToken()}`;
-  const id = crypto.randomUUID();
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO site_claims (id, owner_email, host, verification_token, status, verification_method, created_at,
-      updated_at, verified_at, last_checked_at, revoked_at) VALUES (?, ?, ?, ?, 'pending', NULL, ?, ?, NULL, NULL,
-      NULL)`
-  )
-    .bind(id, access.ownerEmail, host, token, now, now)
-    .run();
-
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(id).first();
-  return jsonNoStore({ ok: true, site: siteClaimResponse(row) });
+  const parsed = await parseJsonBody(request, SiteClaimBulkBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const entries = parseSiteList(parsed.data.text, parsed.data.hosts);
+  if (!entries.length) return jsonNoStore({ error: "Add at least one domain, one per line." }, 400);
+  if (entries.length > BULK_SITE_MAX_ROWS)
+    return jsonNoStore({ error: `Add up to ${BULK_SITE_MAX_ROWS} domains at a time.` }, 400);
+  const outcome = await bulkClaimSites(env, access.ownerEmail, entries, {
+    unlimited: access.accessMode === "founder-override"
+  });
+  return jsonNoStore({
+    ok: true,
+    results: outcome.results.map(({ row, ...result }) => ({ ...result, site: row ? siteClaimResponse(row) : null })),
+    summary: outcome.summary,
+    limit: outcome.limit
+  });
 }
 
 async function verifySiteClaim(request, env) {
@@ -841,6 +849,7 @@ export {
   betaLogout,
   betaSession,
   createSiteClaim,
+  createSiteClaimsBulk,
   inviteAccessStatus,
   joinWaitlist,
   listSiteClaims,

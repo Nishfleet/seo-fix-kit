@@ -201,6 +201,29 @@ test("an owner turns on a live score badge and its public score page", async ({ 
   await expect(page.getByRole("link", { name: "Check your site free" })).toBeVisible();
 });
 
+test("an agency pastes a list of client sites and gets a result for each", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "bulk");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  await page.goto("/beta/sites");
+  await page.getByText("Add many sites at once").click();
+  await page
+    .getByLabel("Domains, one per line")
+    .fill("domain\nclient-one.example.com\nhttps://client-two.example.com/\nclient-one.example.com\nlocalhost");
+  await page.getByRole("button", { name: "Add all" }).click();
+  const results = page.getByRole("list", { name: "Results" });
+  await expect(results.getByRole("listitem")).toHaveCount(4);
+  await expect(results.getByText("Listed twice")).toBeVisible();
+  await expect(results.getByText("Not added")).toBeVisible();
+  await expect(page.getByText("2 added, 1 not valid.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "client-two.example.com" })).toBeVisible();
+});
+
 test("an owner embeds the audit widget and a visitor gets a score", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "widget");
   await page.goto("/beta");
@@ -813,6 +836,68 @@ test("a paid report shows monthly Google searches with ranges and confidence", a
   await expect(panel).toContainText("low confidence");
   await expect(panel).toContainText("Peaks in November");
   await panel.screenshot({ path: testInfo.outputPath("keyword-volumes.png") });
+  if (isMobile) {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow, "no horizontal scroll on a phone").toBe(false);
+  }
+});
+
+test("a report shows each keyword's ranking trend and compares periods", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "ranks");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const day = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  const keyword = (name, position, history) => ({
+    keyword: name,
+    position,
+    url: "https://acme-widgets.example/",
+    competitors: {},
+    difficulty: 30,
+    top: [{ position: 1, domain: "rival.example", authority: 40 }],
+    history,
+    previousPosition: history.at(-2)?.[1] ?? null
+  });
+  const rankTracking = {
+    status: "ready",
+    market: "US",
+    domain: "acme-widgets.example",
+    competitors: [],
+    checkedAt: new Date().toISOString(),
+    keywords: [
+      keyword("widget pricing", 3, [
+        [day(45), 14],
+        [day(21), 8],
+        [day(0), 3]
+      ]),
+      keyword("buy widgets", 0, [
+        [day(45), 6],
+        [day(0), 0]
+      ])
+    ],
+    summary: { tracked: 2, top10: 1, top3: 1, averageDifficulty: 30 },
+    warnings: []
+  };
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, rankTracking } })).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", { name: "Where acme-widgets.example ranks on Google" });
+  await expect(panel.getByText("▲ 5", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Dropped out")).toBeVisible();
+  await expect(panel.getByRole("img", { name: /widget pricing: #14 on .*#3 on/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByText("▼ 7 vs previous")).toBeVisible();
+  await panel.getByRole("button", { name: "90 days" }).click();
+  await expect(panel.getByText("The comparison starts once there are checks from before this period.")).toBeVisible();
+  await panel.screenshot({ path: testInfo.outputPath("rank-history.png") });
   if (isMobile) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow, "no horizontal scroll on a phone").toBe(false);

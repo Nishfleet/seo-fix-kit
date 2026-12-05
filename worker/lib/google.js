@@ -471,7 +471,15 @@ async function merchantProducts(accessToken) {
         (payload) =>
           (payload?.products || []).map((product) => ({
             name: String(product?.name || ""),
-            productAttributes: { link: String(product?.productAttributes?.link || "") },
+            productAttributes: {
+              link: String(product?.productAttributes?.link || ""),
+              title: String(product?.productAttributes?.title || "").slice(0, 150),
+              availability: String(product?.productAttributes?.availability || ""),
+              price: {
+                amountMicros: product?.productAttributes?.price?.amountMicros ?? null,
+                currencyCode: String(product?.productAttributes?.price?.currencyCode || "")
+              }
+            },
             productStatus: { itemLevelIssues: product?.productStatus?.itemLevelIssues || [] }
           })),
         () => []

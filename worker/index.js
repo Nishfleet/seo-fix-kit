@@ -19,6 +19,7 @@ import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
+import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
@@ -214,6 +215,7 @@ app.get("/api/beta/session", route(access.betaSession));
 app.post("/api/beta/logout", route(access.betaLogout));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
+app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
 app.post("/api/sites/verify", route(access.verifySiteClaim));
 app.get("/api/google", route(google.getGoogleStatus));
 app.post("/api/google/connect", route(google.startGoogleConnect));
@@ -411,6 +413,7 @@ app.post("/v1/page-check", route(developerApi.apiPageCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
+app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
 app.get("/v1/audits", route(developerApi.apiListAudits));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
@@ -555,7 +558,11 @@ app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
 app.get("/pricing", async (c) =>
-  textResponse(pages.pricingHtml(originOf(c), await loadPublicPlans(c.env)), "text/html; charset=utf-8")
+  textResponse(
+    pages.pricingHtml(originOf(c), await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) })),
+    "text/html; charset=utf-8",
+    { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
+  )
 );
 app.get("/small-business-seo-audit", htmlPage(pages.smallBusinessSeoAuditHtml));
 app.get("/wordpress-seo-audit", (c) =>

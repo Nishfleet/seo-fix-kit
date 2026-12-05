@@ -1,4 +1,4 @@
-import { dodoAgencyAnnualProductId, dodoMonitoringAnnualProductId } from "../../shared/dodo.js";
+import { planProductIds } from "../../shared/regional-pricing.js";
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 
 const MAX_SOURCES = 8;
@@ -89,20 +89,20 @@ const monthlyPrice = (offerKey) => {
 };
 
 export async function subscriptionSummary(env, sinceIso) {
+  const annualIds = [
+    ...planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"),
+    ...planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID")
+  ];
+  const yearlyIds = annualIds.length ? annualIds : ["-"];
   const [active, ended] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT offer_key, COUNT(*) AS n,
-              SUM(CASE WHEN product_id IN (?, ?) THEN 1 ELSE 0 END) AS yearly
+              SUM(CASE WHEN product_id IN (${yearlyIds.map(() => "?").join(", ")}) THEN 1 ELSE 0 END) AS yearly
          FROM offer_entitlements
        WHERE status = 'active' AND revoked_at IS NULL AND provider IN ('dodo', 'shopify') AND offer_key IN (?, ?)
        GROUP BY offer_key`
     )
-      .bind(
-        dodoMonitoringAnnualProductId(env) || "-",
-        dodoAgencyAnnualProductId(env) || "-",
-        OFFER_KEYS.MONITORING,
-        OFFER_KEYS.AGENCY_WORKSPACE
-      )
+      .bind(...yearlyIds, OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE)
       .all(),
     env.WAITLIST_DB.prepare(
       `SELECT COUNT(*) AS n FROM offer_entitlement_events
