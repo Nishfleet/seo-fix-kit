@@ -36,7 +36,14 @@ import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForR
 import { sha256Hex } from "../lib/security.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
-import { isSafeReportId, isSafeUuid, isoSecondsFromNow, parseJson, randomHex } from "../lib/text.js";
+import {
+  claimHostFromInput,
+  isSafeReportId,
+  isSafeUuid,
+  isoSecondsFromNow,
+  parseJson,
+  randomHex
+} from "../lib/text.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -183,7 +190,7 @@ async function getDeveloperApiSummary(request, env) {
       createContentBrief: "POST /v1/content-briefs",
       scoreContentDraft: "POST /v1/content-briefs/{brief_id}/score",
       webhookEvents:
-        "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, ai_visibility.citation_lost, crawlers.silent"
+        "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, ai_visibility.citation_lost, crawlers.silent, connection.broken"
     },
     issueFields: {
       repair_queue:
@@ -523,6 +530,49 @@ async function apiListAudits(request, env) {
     .bind(access.ownerEmail, new Date().toISOString())
     .all();
   return jsonNoStore({ ok: true, audits: rows.results.map(apiAuditResponse) });
+}
+
+const LOOKER_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+async function apiLookerAudits(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput) : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT h.report_id, h.url, h.target_host, h.score, h.total_findings, h.created_at, r.summary_json FROM
+      score_history h LEFT JOIN audit_reports r ON r.id = h.report_id AND r.owner_email = h.owner_email AND
+      (r.expires_at IS NULL OR r.expires_at > ?) WHERE h.owner_email = ? AND (? = '' OR h.target_host = ?) AND
+      h.created_at >= ? AND h.created_at <= ? ORDER BY h.created_at ASC LIMIT 1000`
+  )
+    .bind(new Date().toISOString(), access.ownerEmail, site, site, from || "0000", to ? `${to}T23:59:59.999Z` : "9999")
+    .all();
+  return jsonNoStore({ ok: true, rows: rows.results.map(lookerAuditRow) });
+}
+
+function lookerAuditRow(row) {
+  const summary = row.summary_json ? parseJson(row.summary_json, null) : null;
+  const count = (value) => (summary && Number.isFinite(Number(value)) ? Number(value) : null);
+  return {
+    date: String(row.created_at || "").slice(0, 10),
+    audited_at: row.created_at || "",
+    site: row.target_host || "",
+    url: row.url || "",
+    report_id: row.report_id || "",
+    report_available: Boolean(summary),
+    score: Number(row.score || 0),
+    total_issues: Number(row.total_findings || 0),
+    critical: count(summary?.critical),
+    warnings: count(summary?.warnings),
+    notices: count(summary?.notices),
+    pages_crawled: count(summary?.pagesScanned)
+  };
 }
 
 async function apiGetAudit(request, env) {
@@ -1098,6 +1148,7 @@ export {
   apiSaveRepairQueue,
   apiUpdateRepairAction,
   apiListAudits,
+  apiLookerAudits,
   apiListProjects,
   apiTokenResponse,
   apiWebhookResponse,

@@ -332,13 +332,23 @@ async function getClientReport(request, env) {
     .bind(new Date().toISOString(), share.id)
     .run();
 
-  return new Response(buildWhiteLabelReportHtml({ report, branding, share: shareToCamel(share), origin: url.origin }), {
-    headers: secureHeaders({
-      "cache-control": "no-store",
-      "content-type": "text/html; charset=utf-8",
-      "x-robots-tag": "noindex, nofollow"
-    })
-  });
+  const summaryRow = await env.WAITLIST_DB.prepare(
+    `SELECT result_json FROM report_client_summaries WHERE report_id = ? AND status = 'ready' ORDER BY updated_at DESC
+      LIMIT 1`
+  )
+    .bind(share.report_id)
+    .first();
+  const clientSummary = parseJson(summaryRow?.result_json, null);
+  return new Response(
+    buildWhiteLabelReportHtml({ report, branding, share: shareToCamel(share), origin: url.origin, clientSummary }),
+    {
+      headers: secureHeaders({
+        "cache-control": "no-store",
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex, nofollow"
+      })
+    }
+  );
 }
 
 async function unlockClientReport(request, env) {

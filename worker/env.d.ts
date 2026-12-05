@@ -39,6 +39,7 @@ interface EnvSecrets {
   WEBFLOW_CLIENT_ID?: string;
   WEBFLOW_CLIENT_SECRET?: string;
   DODO_SEOFIXKIT_WEBHOOK_KEY?: string;
+  OPENAI_APPS_CHALLENGE?: string;
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_TOKEN_KEY?: string;

@@ -846,6 +846,64 @@ test("an API key subscribes a Zapier hook to critical changes and removes it", a
   assert.equal((await removed.json()).status, "revoked");
 });
 
+test("an API key reads flat audit score rows for Looker Studio, filtered by site and date", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  seedReport(world, { id: "shop-example-com-looker-1", ownerEmail: OWNER });
+  seedReport(world, { id: "blog-example-com-looker-1", ownerEmail: OWNER, url: "https://blog.example.com/" });
+  const history = [
+    ["shop-example-com-looker-1", "shop.example.com", OWNER, "2026-11-02T10:00:00.000Z"],
+    ["shop-example-com-gone", "shop.example.com", OWNER, "2026-10-01T10:00:00.000Z"],
+    ["blog-example-com-looker-1", "blog.example.com", OWNER, "2026-11-03T10:00:00.000Z"],
+    ["rival-example-org-looker", "rival.example.org", OTHER, "2026-11-02T10:00:00.000Z"]
+  ];
+  for (const [reportId, host, ownerEmail, createdAt] of history)
+    world.db.insert("score_history", {
+      owner_email: ownerEmail,
+      report_id: reportId,
+      url: `https://${host}/`,
+      target_host: host,
+      score: 72,
+      total_findings: 1,
+      created_at: createdAt
+    });
+
+  assert.equal((await call(world, "/v1/looker/audits")).status, 401);
+  const all = await (await call(world, "/v1/looker/audits", { bearer })).json();
+  assert.deepEqual(
+    all.rows.map((row) => row.report_id),
+    ["shop-example-com-gone", "shop-example-com-looker-1", "blog-example-com-looker-1"]
+  );
+  assert.deepEqual(all.rows[1], {
+    date: "2026-11-02",
+    audited_at: "2026-11-02T10:00:00.000Z",
+    site: "shop.example.com",
+    url: "https://shop.example.com/",
+    report_id: "shop-example-com-looker-1",
+    report_available: true,
+    score: 72,
+    total_issues: 1,
+    critical: 1,
+    warnings: 0,
+    notices: 0,
+    pages_crawled: 1
+  });
+  assert.equal(all.rows[0].report_available, false);
+  assert.equal(all.rows[0].critical, null);
+
+  const filtered = await (
+    await call(world, "/v1/looker/audits?site=https://shop.example.com/&from=2026-11-01&to=2026-11-02", { bearer })
+  ).json();
+  assert.deepEqual(
+    filtered.rows.map((row) => row.report_id),
+    ["shop-example-com-looker-1"]
+  );
+  assert.equal((await call(world, "/v1/looker/audits?from=11/01/2026", { bearer })).status, 400);
+
+  const issues = await (await call(world, "/v1/audits/shop-example-com-looker-1/issues", { bearer })).json();
+  assert.equal(issues.issues[0].area, "Search snippets");
+});
+
 test("an owner saves content policy rules for a site; bad rules are refused and strangers can't read them", async () => {
   const world = createWorld();
   const session = signIn(world, OWNER);

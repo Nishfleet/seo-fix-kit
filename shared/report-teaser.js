@@ -44,6 +44,8 @@ const AREAS = [
 
 const SEVERITIES = ["critical", "warning", "notice"];
 
+const TEASER_AREAS = [...AREAS.map(([name]) => name), "Other"];
+
 function teaserArea(title) {
   const text = String(title || "");
   return AREAS.find(([, pattern]) => pattern.test(text))?.[0] || "Other";
@@ -160,4 +162,4 @@ function teaseReport(report = {}, extra = {}) {
   };
 }
 
-export { SEVERITIES, teaseReport, teaserArea, teaserSummary };
+export { SEVERITIES, TEASER_AREAS, teaseReport, teaserArea, teaserSummary };

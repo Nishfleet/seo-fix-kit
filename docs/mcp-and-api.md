@@ -114,6 +114,9 @@ curl -X POST https://seofixkit.com/v1/search-console/query \
 Search Console endpoints: `GET /v1/search-console/properties`, `GET /v1/search-console/opportunities?site=`,
 `GET /v1/search-console/intent?kind=comparison|question&site=`, `POST /v1/search-console/query`,
 `POST /v1/search-console/inspect` (`{"urls": [...]}`) and `GET /v1/search-console/sitemaps?site=`.
+The query endpoint takes `searchType` `web`, `image`, `video`, `news`, `discover`, `googleNews` or
+`webMultimodal` (Google Lens, Circle to Search and image uploads, which carry no query text), and the
+`brandedClassification` dimension to split branded from non-branded searches.
 
 Chart notes: `GET /v1/sites/{host}/notes?from=2026-01-01&to=2026-12-31`,
 `POST /v1/sites/{host}/notes` (`{"day":"2026-11-30","text":"Launched the new homepage"}`) and
@@ -196,3 +199,8 @@ The registry feeds GitHub's MCP list, PulseMCP and other directories.
 Smithery: sign in at smithery.ai/new, enter `https://seofixkit.com/mcp`, and finish the
 publish flow. It scans the tools on its own, and reads the server card if the scan
 cannot finish. Then complete Settings, Verification on the server page.
+
+The server also lists four prompts (`audit_site`, `quick_wins`, `search_console_opportunities`,
+`compare_competitors`) from `shared/mcp-prompts.js`; the public `/ai-prompts` page shows them with
+example questions. The Claude connector directory and ChatGPT app submissions, with the reviewer
+test account, are in `docs/ai-directories.md`.
