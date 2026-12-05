@@ -1,0 +1,217 @@
+import { stripRawTextBlocks } from "./html.js";
+
+export const CONTENT_SCORE_MAX_COMPETITORS = 5;
+
+const STOPWORDS = new Set(
+  (
+    "a about above after again against all also am an and any are as at be because been before being below between both " +
+    "but by can could did do does doing down during each few for from further get got had has have having he her here " +
+    "hers him his how i if in into is it its itself just let like make many may me might more most much must my no " +
+    "nor not now of off on once one only or other our ours out over own per same she should so some such than that " +
+    "the their theirs them then there these they this those through to too two under until up upon us use used using " +
+    "very via was we well were what when where which while who whom why will with within without would yes yet you " +
+    "your yours new get also way ways need needs best top make makes made see read click learn home menu close skip " +
+    "content cookie cookies privacy policy terms login sign subscribe newsletter copyright reserved rights"
+  ).split(" ")
+);
+
+const decode = (text) =>
+  text
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
+    .replace(/&[a-z]+;|&#\d+;/gi, " ");
+
+const textOf = (html) =>
+  decode(html.replace(/<[^>]+>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+
+function mainHtml(html) {
+  const body = stripRawTextBlocks(String(html || ""), ["script", "style", "noscript", "svg", "template"]);
+  const main = body.match(/<main[\s>][\s\S]*?<\/main>/i) || body.match(/<article[\s>][\s\S]*?<\/article>/i);
+  if (main && textOf(main[0]).split(" ").length > 150) return main[0];
+  return body.replace(/<(nav|header|footer|aside|form)[\s>][\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
+}
+
+export const words = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 1 && !/^\d+$/.test(word));
+
+function phrases(tokens) {
+  const counts = new Map();
+  const add = (key) => counts.set(key, (counts.get(key) || 0) + 1);
+  for (let index = 0; index < tokens.length; index += 1) {
+    const word = tokens[index];
+    if (!STOPWORDS.has(word) && word.length > 2) add(word);
+    const next = tokens[index + 1];
+    if (next && !STOPWORDS.has(word) && !STOPWORDS.has(next)) add(`${word} ${next}`);
+  }
+  return counts;
+}
+
+export function extractContentFacts(html = "", url = "") {
+  const raw = String(html || "");
+  const main = mainHtml(raw);
+  const text = textOf(main);
+  const tokens = words(text);
+  const headings = [...main.matchAll(/<h([2-3])[^>]*>([\s\S]*?)<\/h\1>/gi)]
+    .map((match) => textOf(match[2]))
+    .filter(Boolean)
+    .slice(0, 60);
+  const title = textOf(raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "");
+  const h1 = textOf(raw.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "");
+  const schemaTypes = [...new Set([...raw.matchAll(/"@type"\s*:\s*"([^"]+)"/g)].map((match) => match[1]).slice(0, 30))];
+  return {
+    url,
+    title,
+    h1,
+    wordCount: tokens.length,
+    headings,
+    questions: headings.filter((heading) => heading.endsWith("?")).length,
+    images: (main.match(/<img\b/gi) || []).length,
+    lists: (main.match(/<(ul|ol)\b/gi) || []).length,
+    tables: (main.match(/<table\b/gi) || []).length,
+    schemaTypes,
+    intro: tokens.slice(0, 100).join(" "),
+    terms: phrases(tokens)
+  };
+}
+
+const median = (values) => {
+  const sorted = values.filter((value) => value > 0).sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+};
+
+const per1000 = (count, wordCount) => (wordCount ? (count * 1000) / wordCount : 0);
+
+function keywordPlacement(facts, keyword) {
+  const wanted = words(keyword).filter((word) => !STOPWORDS.has(word));
+  const has = (text) => wanted.length > 0 && wanted.every((word) => words(text).includes(word));
+  return {
+    title: has(facts.title),
+    h1: has(facts.h1),
+    intro: has(facts.intro),
+    headings: facts.headings.some((heading) => has(heading))
+  };
+}
+
+export function buildContentScore({ keyword = "", page, competitors = [] } = {}) {
+  const rivals = competitors.filter((facts) => facts && facts.wordCount >= 50).slice(0, CONTENT_SCORE_MAX_COMPETITORS);
+  if (!page || !rivals.length) return { status: "empty", keyword };
+  const needed = Math.max(2, Math.ceil(rivals.length / 2));
+  const usage = new Map();
+  for (const facts of rivals) {
+    for (const [term, count] of facts.terms) {
+      const entry = usage.get(term) || { term, pages: 0, rates: [] };
+      entry.pages += 1;
+      entry.rates.push(per1000(count, facts.wordCount));
+      usage.set(term, entry);
+    }
+  }
+  const common = [...usage.values()]
+    .filter((entry) => entry.pages >= Math.min(needed, rivals.length))
+    .map((entry) => ({
+      term: entry.term,
+      competitors: entry.pages,
+      typical: Math.max(1, Math.round((median(entry.rates) * median(rivals.map((facts) => facts.wordCount))) / 1000)),
+      yours: page.terms.get(entry.term) || 0,
+      bigram: entry.term.includes(" ")
+    }))
+    .sort((a, b) => b.competitors - a.competitors || Number(b.bigram) - Number(a.bigram) || b.typical - a.typical)
+    .slice(0, 150);
+  const missing = common.filter((entry) => entry.yours === 0);
+  const thin = common.filter((entry) => entry.yours > 0 && entry.yours * 3 < entry.typical);
+  const covered = common.length ? (common.length - missing.length - thin.length / 2) / common.length : 1;
+  const targetWords = median(rivals.map((facts) => facts.wordCount));
+  const lengthRatio = targetWords ? Math.min(1, page.wordCount / (targetWords * 0.8)) : 1;
+  const placement = keywordPlacement(page, keyword);
+  const placementScore = keyword
+    ? [placement.title, placement.h1, placement.intro, placement.headings].filter(Boolean).length / 4
+    : 1;
+  const score = Math.round(covered * 60 + lengthRatio * 25 + placementScore * 15);
+  const rivalHeadings = new Map();
+  for (const facts of rivals)
+    for (const heading of new Set(facts.headings.map((text) => text.toLowerCase())))
+      rivalHeadings.set(heading, (rivalHeadings.get(heading) || 0) + 1);
+  const pageWords = new Set(page.terms.keys());
+  const headingGaps = [...rivalHeadings.entries()]
+    .filter(([heading]) => {
+      const key = words(heading).filter((word) => !STOPWORDS.has(word) && word.length > 2);
+      return key.length && key.filter((word) => pageWords.has(word)).length / key.length < 0.5;
+    })
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([heading, count]) => ({ heading, competitors: count }));
+  const rivalSchema = new Map();
+  for (const facts of rivals)
+    for (const type of facts.schemaTypes) rivalSchema.set(type, (rivalSchema.get(type) || 0) + 1);
+  const schemaGaps = [...rivalSchema.entries()]
+    .filter(([type, count]) => count >= needed && !page.schemaTypes.includes(type))
+    .map(([type, count]) => ({ type, competitors: count }));
+  const typical = (field) => median(rivals.map((facts) => facts[field]));
+  const actions = [];
+  if (page.wordCount < targetWords * 0.8)
+    actions.push(`Grow the page from ${page.wordCount} to about ${targetWords} words, covering the topics below.`);
+  if (missing.length)
+    actions.push(
+      `Cover these terms the competing pages all use: ${missing
+        .slice(0, 8)
+        .map((entry) => entry.term)
+        .join(", ")}.`
+    );
+  if (keyword && !placement.title) actions.push(`Put "${keyword}" in the title tag.`);
+  if (keyword && !placement.h1) actions.push(`Put "${keyword}" in the H1.`);
+  if (keyword && !placement.intro) actions.push(`Mention "${keyword}" in the first 100 words.`);
+  if (headingGaps.length)
+    actions.push(
+      `Add sections like "${headingGaps[0].heading}", which ${headingGaps[0].competitors} competing pages have.`
+    );
+  if (typical("questions") >= 2 && page.questions < 2)
+    actions.push("Answer the common questions in question-style headings, as the competing pages do.");
+  if (schemaGaps.length) actions.push(`Add ${schemaGaps.map((gap) => gap.type).join(", ")} structured data.`);
+  return {
+    status: "ready",
+    keyword,
+    score,
+    grade: score >= 80 ? "strong" : score >= 60 ? "close" : "behind",
+    page: {
+      url: page.url,
+      wordCount: page.wordCount,
+      headings: page.headings.length,
+      questions: page.questions,
+      images: page.images,
+      placement
+    },
+    benchmark: {
+      competitors: rivals.map((facts) => ({
+        url: facts.url,
+        wordCount: facts.wordCount,
+        headings: facts.headings.length
+      })),
+      wordCount: targetWords,
+      headings: median(rivals.map((facts) => facts.headings.length)),
+      questions: typical("questions"),
+      images: typical("images")
+    },
+    terms: [...missing, ...thin, ...common.filter((entry) => !missing.includes(entry) && !thin.includes(entry))]
+      .slice(0, 40)
+      .map((entry) => ({
+        term: entry.term,
+        competitors: entry.competitors,
+        typical: entry.typical,
+        yours: entry.yours,
+        status: entry.yours === 0 ? "missing" : entry.yours * 3 < entry.typical ? "thin" : "covered"
+      })),
+    missingCount: missing.length,
+    headingGaps,
+    schemaGaps,
+    actions
+  };
+}

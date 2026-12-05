@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
+import { scoreContent } from "../worker/routes/content-score.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
 import serverJson from "../server.json" with { type: "json" };
@@ -594,4 +595,46 @@ test("an owner connects the AI crawler beacon and sees crawler visits; a wrong t
   assert.equal(seen.summary.totals.ai, 2);
   const stranger = await call(world, `${path}/crawler-hits`, { session: signIn(world, OTHER) });
   assert.equal(stranger.status, 404);
+});
+
+test("an owner scores a page against pasted competing pages and the score is kept on the report", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-content", ownerEmail: OWNER });
+  const words = (seed) => Array.from({ length: 300 }, (_, i) => `w${seed}q${i}`).join(" ");
+  const pages = {
+    "https://shop.example.com/shoes": "<main><h1>Shoes</h1><p>Road running shoes for everyone.</p></main>",
+    "https://a.example.net/": `<title>Trail running shoes</title><main><h2>Heel drop</h2><p>heel drop grip ${words(1)}</p></main>`,
+    "https://b.example.org/": `<title>Trail running shoes</title><main><h2>Heel drop</h2><p>heel drop grip ${words(2)}</p></main>`
+  };
+  const fetcher = async (url) =>
+    pages[url]
+      ? new Response(pages[url], { headers: { "content-type": "text/html" } })
+      : new Response("", { status: 404 });
+  const ask = (body) =>
+    scoreContent(
+      new Request(`${ORIGIN}/api/reports/shop-example-com-content/content-score`, {
+        method: "POST",
+        headers: { cookie: `sfk_beta_session=${session}`, "content-type": "application/json" },
+        body: JSON.stringify(body)
+      }),
+      world.env,
+      { fetcher, privateAddressResolver: async () => false }
+    );
+  const offSite = await ask({ keyword: "trail running shoes", pageUrl: "https://a.example.net/" });
+  assert.equal(offSite.status, 400);
+  const noRivals = await ask({ keyword: "trail running shoes", pageUrl: "https://shop.example.com/shoes" });
+  assert.equal(noRivals.status, 422);
+
+  const response = await ask({
+    keyword: "trail running shoes",
+    pageUrl: "https://shop.example.com/shoes",
+    competitorUrls: ["https://a.example.net/", "https://b.example.org/", "https://gone.example.com/"]
+  });
+  assert.equal(response.status, 200);
+  const { score } = await response.json();
+  assert.equal(score.terms.find((term) => term.term === "heel drop").status, "missing");
+  assert.deepEqual(score.unreadable, [{ url: "https://gone.example.com/", reason: "HTTP 404" }]);
+  const kept = await (await call(world, "/api/reports/shop-example-com-content/content-score", { session })).json();
+  assert.equal(kept.scores[0].keyword, "trail running shoes");
 });

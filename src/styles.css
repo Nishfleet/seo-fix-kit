@@ -5890,3 +5890,29 @@ a {
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }
+.content-score-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.content-score-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.content-score-card {
+  border-top: 1px solid var(--line, #ddd);
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+}
+
+.content-score-card h3 small {
+  display: block;
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.content-score-actions {
+  margin: 0.75rem 0;
+}
