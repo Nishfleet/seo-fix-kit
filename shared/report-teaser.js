@@ -6,6 +6,7 @@ import { cruxHistoryTeaser } from "./crux-history.js";
 import { paidAdsTeaser } from "./paid-ads.js";
 import { postStackTeaser } from "./post-stack.js";
 import { localDepthTeaser } from "./local-depth.js";
+import { multiLocationTeaser } from "./multi-location.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 import { clicksAtStake } from "./proof-forecast.js";
@@ -152,6 +153,7 @@ function teaseReport(report = {}, extra = {}) {
         : null,
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
     localDepth: localDepthTeaser(report.localDepth),
+    multiLocation: multiLocationTeaser(report.multiLocation),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"
         ? {
