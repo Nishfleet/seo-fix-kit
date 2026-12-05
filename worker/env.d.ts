@@ -52,6 +52,7 @@ interface EnvSecrets {
   SERPER_API_KEY?: string;
   DATAFORSEO_LOGIN?: string;
   DATAFORSEO_PASSWORD?: string;
+  DATA_SPEND_DAILY_USD?: string;
   MSADS_CLIENT_ID?: string;
   MSADS_CLIENT_SECRET?: string;
   MSADS_REFRESH_TOKEN?: string;

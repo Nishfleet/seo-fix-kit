@@ -71,3 +71,11 @@ counts against a monthly allowance per customer, stored in `vendor_spend`
 
 Cached answers are free. When the allowance runs out, the audit still
 finishes and says which keywords were not checked; it resets on the 1st.
+
+Worst case for a Pro customer is $5 a month, 5% of the $99 price, however
+many audits they run.
+
+On top of that, all customers together stop at a daily ceiling,
+`DATA_SPEND_DAILY_USD` (default $20, UTC day). The first call that crosses
+it emails support@seofixkit.com once; no more paid calls run until midnight
+UTC.

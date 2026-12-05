@@ -171,24 +171,27 @@ test("DataForSEO answers carry AI Overview citations for the site and its rivals
   assert.deepEqual(rankTrackingTeaser(result).aiOverviews, { shown: 2, cited: 1 });
 });
 
-test("a plan's monthly data allowance stops paid calls once it is spent", async () => {
+function spendDb(spend) {
+  return {
+    prepare: (sql) => ({
+      bind: (...args) => ({
+        all: async () => ({ results: /offer_entitlements/.test(sql) ? [{ offer_key: "proof_monitoring" }] : [] }),
+        first: async () => (/vendor_spend/.test(sql) ? { usd: spend.get(`${args[0]}|${args[1]}`) || 0 } : null),
+        run: async () => {
+          const key = `${args[0]}|${args[1]}`;
+          spend.set(key, (spend.get(key) || 0) + args[4]);
+        }
+      })
+    })
+  };
+}
+
+async function trackFiveKeywords(env) {
   let calls = 0;
   const fetcher = async () => {
     calls += 1;
     return Response.json({ organic: [{ link: "https://site.com/", position: 1 }] });
   };
-  const spent = { usd: 4.998 };
-  const writes = [];
-  const db = {
-    prepare: (sql) => ({
-      bind: (...args) => ({
-        all: async () => ({ results: /offer_entitlements/.test(sql) ? [{ offer_key: "proof_monitoring" }] : [] }),
-        first: async () => (/vendor_spend/.test(sql) ? spent : null),
-        run: async () => writes.push(args)
-      })
-    })
-  };
-  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: db };
   const result = await rankTrackingForAudit(
     env,
     { owner_email: "pro@x.co", target_url: "https://site.com/" },
@@ -199,11 +202,37 @@ test("a plan's monthly data allowance stops paid calls once it is spent", async 
       fetcher
     }
   );
+  return { calls, result };
+}
+
+test("a plan's monthly data allowance stops paid calls once it is spent", async () => {
+  const spend = new Map([[`pro@x.co|${spendMonth()}`, 4.998]]);
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: spendDb(spend) };
+  const { calls, result } = await trackFiveKeywords(env);
   assert.equal(calls, 2, "only $0.002 of the $5 Pro allowance was left");
   assert.equal(result.cost.calls, 2);
   assert.match(result.warnings.join(" "), /allowance for your plan is used up/);
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0][1], spendMonth());
+  assert.ok(Math.abs(spend.get(`pro@x.co|${spendMonth()}`) - 5) < 1e-6);
+  assert.ok(Math.abs(spend.get(`*|${new Date().toISOString().slice(0, 10)}`) - 0.002) < 1e-6);
+});
+
+test("the daily ceiling across all customers stops paid calls and emails one alert", async () => {
+  const sent = [];
+  const env = {
+    SERPER_API_KEY: "key",
+    DATA_SPEND_DAILY_USD: "0.003",
+    SEOFIXKIT_EMAIL_FROM: "app@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) },
+    REPORTS: memoryBucket(),
+    WAITLIST_DB: spendDb(new Map())
+  };
+  const { calls } = await trackFiveKeywords(env);
+  assert.equal(calls, 3);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /daily ceiling/);
+  const again = await trackFiveKeywords({ ...env, REPORTS: memoryBucket() });
+  assert.equal(again.calls, 0, "nothing more runs today");
+  assert.equal(sent.length, 1, "the alert is sent once");
 });
 
 test("an allowance never spends more than its budget, whatever the order of costs", () => {
