@@ -252,6 +252,7 @@ async function fakeAnswerEngine(url, init) {
 
 const sentEmails = [];
 const env = {
+  ADMIN_EXPORT_TOKEN: "e2e-admin-token",
   DODO_SEOFIXKIT_API_KEY: "dodo-e2e-key",
   DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix_pack",
   DODO_SEOFIXKIT_BRAND_ID: "brand-e2e",
