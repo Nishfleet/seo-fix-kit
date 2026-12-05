@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
+import { EdgeFixes } from "./EdgeFixes.jsx";
 
 const PROVIDERS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
 const STATUS_LABELS = {
@@ -386,6 +387,7 @@ export default function CmsFixPanel({ reportId }) {
           )}
         </div>
       )}
+      <EdgeFixes candidates={data.candidates} siteHost={data.siteHost} />
       {data.applications?.length > 0 && (
         <ul className="cms-applications">
           {data.applications.map((application) => (
