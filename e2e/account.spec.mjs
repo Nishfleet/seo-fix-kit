@@ -328,6 +328,39 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await expect(page.getByRole("switch", { name: "Email updates" })).toHaveAttribute("aria-checked", "false");
 });
 
+test("an owner's dated note shows as a marker on the score trend with a readable list under it", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "notes");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  const link = await signInLinkFor(request, email);
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 12, daysAgo: 30 } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email } });
+  await page.goto(link);
+  await expect(page.getByRole("region", { name: "Your progress" })).toBeVisible();
+  const day = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
+  const saved = await page.request.post("/api/sites/acme-widgets.example/notes", {
+    data: { day, text: "Launched the new homepage" }
+  });
+  expect(saved.status()).toBe(201);
+  await page.reload();
+
+  const progress = page.getByRole("region", { name: "Your progress" });
+  await progress.getByText(/notes? on this trend/).click();
+  await expect(progress.locator(".spark-notes-details li", { hasText: "Launched the new homepage" })).toBeVisible();
+  if (!testInfo.project.name.includes("mobile")) {
+    const marker = progress.getByRole("button", { name: /Launched the new homepage/ });
+    await marker.focus();
+    await expect(progress.getByRole("tooltip").filter({ hasText: "Launched the new homepage" })).toBeVisible();
+  }
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
 test("Check again reruns a report and leads with what changed", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "rerun");
   await page.goto("/beta");
