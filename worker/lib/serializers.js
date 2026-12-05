@@ -1,3 +1,4 @@
+import { scheduleClientResponse } from "./client-reports.js";
 import { crawlDepthSummary } from "../../shared/crawl-depth.js";
 import { fixRequestStatusLabel, repairDeliveryReadiness } from "../../shared/fulfillment.js";
 import { keywordRowsSummary } from "../../shared/keyword-rank-audit.js";
@@ -54,6 +55,7 @@ function auditScheduleResponse(row = {}) {
     createdAt: row.created_at || "",
     updatedAt: row.updated_at || "",
     pausedAt: row.paused_at || "",
+    ...scheduleClientResponse(row),
     uptime: {
       status: row.uptime_status || "",
       checkedAt: row.uptime_checked_at || "",

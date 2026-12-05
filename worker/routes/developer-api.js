@@ -157,7 +157,9 @@ async function getDeveloperApiSummary(request, env) {
         "publish_ad_draft",
         "domain_links",
         "link_opportunities",
-        "record_outreach"
+        "record_outreach",
+        "serp_insights",
+        "serp_settings"
       ]
     },
     docs: {
@@ -177,7 +179,7 @@ async function getDeveloperApiSummary(request, env) {
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
       webhookEvents:
-        "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, site.expiring"
+        "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring"
     },
     issueFields: {
       repair_queue:
@@ -364,7 +366,8 @@ async function apiCreateProject(request, env) {
   const parsed = await parseJsonBody(request, ApiProjectBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const claim = await claimSiteForOwner(env, access.ownerEmail, parsed.data.host);
-  if ("error" in claim) return jsonNoStore({ error: claim.error }, 400);
+  if ("error" in claim)
+    return jsonNoStore({ error: claim.error, ...(claim.code ? { code: claim.code } : {}) }, claim.code ? 402 : 400);
   return jsonNoStore({ ok: true, project: apiProjectResponse(claim.row) }, claim.created ? 201 : 200);
 }
 
