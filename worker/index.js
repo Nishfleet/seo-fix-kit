@@ -405,6 +405,8 @@ app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebh
 app.get("/api/team", route(reports.getTeamMembers));
 app.post("/api/team/members", route(reports.createTeamMember));
 app.delete("/api/team/members/:id", route(reports.revokeTeamMember));
+app.get("/api/team/workspaces", route(reports.listWorkspaces));
+app.post("/api/team/workspace", route(reports.switchWorkspace));
 app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
 app.get("/api/report-domains", route(shares.listReportDomains));
