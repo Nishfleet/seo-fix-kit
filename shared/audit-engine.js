@@ -76,6 +76,15 @@ import {
   structuredDataProblems
 } from "./site-audit-rules.js";
 import { headMetadata, platformFindings, platformProbeTargets } from "./platform-rules.js";
+import {
+  appLookupUrl,
+  appProbeTargets,
+  feedProbeTarget,
+  mediaAppFindings,
+  podcastFeedFacts,
+  videoProbeTargets,
+  youtubeOembedUrl
+} from "./media-app-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
@@ -107,6 +116,7 @@ import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } f
 import {
   ampProbeTargets,
   docsProbeHosts,
+  carbonSummary,
   experienceFindings,
   pdfFacts,
   pdfProbeTargets,
@@ -520,6 +530,14 @@ export function createAuditEngine({
       report.qualityAudit = { ...qualityAudit };
       delete report.qualityAudit.findings;
     }
+    const carbon = carbonSummary(pages, { sessions28: options.searchPerformance?.totals?.sessions || 0 });
+    if (carbon) {
+      const { heaviest, ...stored } = carbon;
+      report.carbon = {
+        ...stored,
+        heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
+      };
+    }
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
@@ -546,7 +564,11 @@ export function createAuditEngine({
       ...hygieneFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
-      ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...experienceFindings({
+        pages,
+        probes: { ...(siteProbes.signalProbes || {}), sessions28: options.searchPerformance?.totals?.sessions || 0 }
+      }),
+      ...mediaAppFindings({ probes: siteProbes.signalProbes || {}, emailDns: siteProbes.emailDns }),
       ...platformFindings({
         pages,
         probes: { ...(siteProbes.signalProbes || {}), aiHeads: siteProbes.aiReach?.aiHeads || [] }
@@ -1077,11 +1099,14 @@ export function createAuditEngine({
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
     const pdfTargets = pdfProbeTargets(pages);
+    const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
     const hreflangTargets = hreflangProbeTargets(pages);
+    const videoTargets = checkGreenHost ? videoProbeTargets(pages) : [];
+    const appTargets = checkGreenHost ? appProbeTargets(pages) : [];
+    const feedTarget = feedProbeTarget(pages);
     const platformTargets = home
       ? platformProbeTargets(JSON.stringify(home.static || {}).slice(0, 500_000), hostname)
       : [];
-    const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
     const docsHosts = docsProbeHosts(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
@@ -1107,7 +1132,10 @@ export function createAuditEngine({
       pdfResults,
       greenResult,
       hreflangResults,
-      platformResults
+      platformResults,
+      videoResults,
+      appResults,
+      feedResult
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1142,7 +1170,10 @@ export function createAuditEngine({
           })
         : null,
       Promise.all(hreflangTargets.map((url) => fetchText(url))),
-      Promise.all(platformTargets.map((host) => fetchText(`https://${host}/`)))
+      Promise.all(platformTargets.map((host) => fetchText(`https://${host}/`))),
+      Promise.all(videoTargets.map((video) => fetchText(youtubeOembedUrl(video.id), { anyType: true }))),
+      Promise.all(appTargets.map((id) => fetchText(appLookupUrl(id), { anyType: true }))),
+      feedTarget ? fetchText(feedTarget, { anyType: true }) : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1210,6 +1241,22 @@ export function createAuditEngine({
       };
     });
     const signalProbes = {
+      videos: videoTargets.map((video, position) => ({ ...video, status: videoResults[position].status })),
+      apps: appTargets.map((id, position) => {
+        const result = appResults[position];
+        try {
+          return { id, found: result.status === 200 ? JSON.parse(result.body).resultCount > 0 : null };
+        } catch {
+          return { id, found: null };
+        }
+      }),
+      podcast:
+        feedResult?.status === 200
+          ? (() => {
+              const facts = podcastFeedFacts(feedResult.body);
+              return facts ? { url: feedTarget, ...facts } : null;
+            })()
+          : null,
       platformHosts: platformTargets.map((host, position) => {
         const result = platformResults[position];
         const facts = factsFor(result, `https://${host}/`);

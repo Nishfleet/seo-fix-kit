@@ -149,6 +149,7 @@ function apiReportResponse(report = {}, options = {}) {
     crawl_intelligence: report.crawlIntelligence || null,
     report_delta: report.reportDelta || null,
     segment_baseline: report.segmentBaseline || null,
+    carbon: report.carbon || null,
     performance: report.performance || null,
     resource_waterfall: report.resourceWaterfall || report.pages?.[0]?.resourceWaterfall || null,
     competitor_benchmark: report.competitorBenchmark || null,

@@ -143,6 +143,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     reportUrl: `${origin}/beta/reports/${id}`,
     reportDelta,
     segmentBaseline: segmentBaseline(previousReport),
+    ...(current.carbon ? { carbon: { ...current.carbon, previousAvg: previousReport?.carbon?.avgGrams ?? null } } : {}),
     repairBrief: appendReportDeltaBrief(current.repairBrief || "", reportDelta),
     owner: { email: access.ownerEmail, inviteId: access.inviteId || null, accessMode: access.accessMode || "invite" },
     retention: { expiresAt, days: REPORT_RETENTION_DAYS }
