@@ -42,6 +42,17 @@ CSV rows still work and win over Search Console rows for the keyword checks.
 - Gate: `hasPaidFixPack` (the `paid_owners` view) at connect, at callback and on
   every audit, so a refund stops the pulls.
 
+## Last 24 hours (fresh data)
+
+Search Console's period comparisons use `dataState: "final"`, which lags two to
+three days. Each audit also asks for the last 10 days by `hour` with
+`dataState: "hourly_all"` (the API's hourly data; the newest hours are partial)
+and for yesterday's and the same weekday's clicks by page with `dataState:
+"all"`. `shared/search-pulse.js` turns that into `searchPerformance.pulse`:
+clicks and impressions for the latest 24 hours against the same hours a week
+earlier, and the pages that gained or lost 3+ clicks. Days are Pacific time, as
+in Search Console. A property without hourly data simply has no pulse.
+
 ## Owner setup (Google Cloud)
 
 1. In Google Cloud console, pick or create a project for SEO Fix Kit.

@@ -71,11 +71,25 @@ function parseAnthropic(payload) {
 }
 
 function parsePerplexity(payload) {
-  const text = String(payload?.choices?.[0]?.message?.content || "");
-  const results = (payload?.search_results || []).map((row) => citation(row?.url, row?.title));
-  const urls = (payload?.citations || []).map((url) => citation(url));
-  return { text, citations: uniqueCitations([...results, ...urls]) };
+  if (payload?.status && payload.status !== "completed") {
+    throw new EngineError(String(payload?.error?.message || `Perplexity run ${payload.status}.`));
+  }
+  const output = Array.isArray(payload?.output) ? payload.output : [];
+  const text = output
+    .filter((item) => item?.type === "message")
+    .flatMap((item) => item.content || [])
+    .filter((part) => part?.type === "output_text")
+    .map((part) => String(part.text || ""))
+    .join("");
+  const results = output
+    .filter((item) => item?.type === "search_results")
+    .flatMap((item) => item.results || [])
+    .map((row) => citation(row?.url, row?.title));
+  return { text, citations: uniqueCitations(results) };
 }
+
+export const perplexityModel = (model) =>
+  String(model || "").includes("/") ? model : `perplexity/${model || "sonar"}`;
 
 function parseGemini(payload) {
   const candidate = payload?.candidates?.[0];
@@ -138,18 +152,18 @@ const ENGINES = {
   perplexity: {
     keys: ["AI_VISIBILITY_PERPLEXITY_API_KEY"],
     modelVar: "AI_VISIBILITY_PERPLEXITY_MODEL",
-    defaultModel: "sonar",
+    defaultModel: "perplexity/sonar",
     async ask(env, model, prompt, fetcher) {
       const payload = await postJson(
         fetcher,
-        "https://api.perplexity.ai/chat/completions",
+        "https://api.perplexity.ai/v1/agent",
         { authorization: `Bearer ${env.AI_VISIBILITY_PERPLEXITY_API_KEY}` },
         {
-          model,
-          messages: [
-            { role: "system", content: SYSTEM_HINT },
-            { role: "user", content: prompt }
-          ]
+          model: perplexityModel(model),
+          instructions: SYSTEM_HINT,
+          input: prompt,
+          tools: [{ type: "web_search" }],
+          tool_choice: { type: "web_search" }
         }
       );
       return parsePerplexity(payload);

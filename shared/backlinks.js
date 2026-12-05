@@ -145,3 +145,76 @@ export function diverseLinks(links, cap) {
   }
   return { links: out, sourceDomains: bySource.size };
 }
+
+export const VENDOR_BACKLINKS_LIMIT = 100;
+const VENDOR_NEW_DAYS = 30;
+
+const vendorDate = (value) => {
+  const at = Date.parse(
+    String(value || "")
+      .replace(" +00:00", "Z")
+      .replace(" ", "T")
+  );
+  return Number.isFinite(at) ? new Date(at).toISOString() : "";
+};
+
+export function parseDataForSeoBacklinks(payload, now = Date.now()) {
+  const result = payload?.tasks?.[0]?.result?.[0];
+  if (!result) return null;
+  const links = (Array.isArray(result.items) ? result.items : [])
+    .map((item) => {
+      const source = cleanUrl(item?.url_from)?.href;
+      const target = cleanUrl(item?.url_to)?.href;
+      if (!source || !target) return null;
+      const firstSeen = vendorDate(item.first_seen);
+      const rank = Number(item.domain_from_rank);
+      return {
+        source,
+        target,
+        anchor: String(item.anchor || "").slice(0, 200),
+        nofollow: item.dofollow === false,
+        vendorRank: Number.isFinite(rank) ? Math.round(rank) : null,
+        firstSeen,
+        isNew: Boolean(firstSeen) && now - Date.parse(firstSeen) < VENDOR_NEW_DAYS * 86_400_000,
+        vendor: true
+      };
+    })
+    .filter(Boolean);
+  return { total: Math.max(0, Number(result.total_count) || 0), links };
+}
+
+const rankOf = (link) => link.authority ?? link.vendorRank ?? -1;
+
+export function mergeVendorBacklinks(backlinks, vendor) {
+  if (!vendor?.links) return backlinks;
+  const base = backlinks || {
+    crawl: "",
+    previousCrawl: "",
+    builtAt: "",
+    total: 0,
+    freshLinks: [],
+    newsUpdatedAt: "",
+    checkedAt: "",
+    liveCounts: null,
+    lostLinks: [],
+    sourceDomains: 0,
+    assetLinksFiltered: 0,
+    links: [],
+    lostSourceDomains: [],
+    topTargets: []
+  };
+  const known = new Set(base.links.map((link) => link.source));
+  const added = vendor.links.filter((link) => !known.has(link.source));
+  return {
+    ...base,
+    links: [...base.links, ...added].sort((a, b) => rankOf(b) - rankOf(a)).slice(0, BACKLINKS_SHOWN),
+    vendor: {
+      provider: "DataForSEO",
+      total: vendor.total,
+      referringDomains: vendor.links.length,
+      added: added.length,
+      newLast30: vendor.links.filter((link) => link.isNew).length,
+      checkedAt: vendor.checkedAt
+    }
+  };
+}

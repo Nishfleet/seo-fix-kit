@@ -57,9 +57,20 @@ npx cf secret put DATAFORSEO_LOGIN
 npx cf secret put DATAFORSEO_PASSWORD
 ```
 
+## Google AI Mode
+
+With DataForSEO set, the first 20 tracked keywords of an audit are also asked
+in Google's AI Mode (`POST /v3/serp/google/ai_mode/live/advanced`, $0.004 a
+keyword, cached 6 days like rank checks). AI Mode answers come back in the
+same shape as the AI Overview item, so the same parser lists the cited sites.
+DataForSEO serves AI Mode for English in the US, UK and India, so other
+markets are skipped. The AI Overviews panel adds who AI Mode cites per
+keyword. Each call counts against the customer's monthly allowance below.
+Set `AI_MODE_TRACKING` to `false` to turn it off.
+
 ## Monthly data allowance per customer
 
-Every paid Google data call (rank checks, AI Overviews, the Maps rank grid)
+Every paid data call (rank checks, AI Overviews, AI Mode, the Maps rank grid, DataForSEO backlinks)
 counts against a monthly allowance per customer, stored in `vendor_spend`
 (migration 0118) and set in `shared/spend-budget.js`:
 

@@ -59,6 +59,18 @@ export function parseDataForSeoSerp(payload) {
   };
 }
 
+export function parseDataForSeoAiMode(payload) {
+  const items = payload?.tasks?.[0]?.result?.[0]?.items;
+  const rows = Array.isArray(items) ? items : [];
+  if (!rows.length) return { shown: false, text: "", references: [] };
+  const answer = rows.find((row) => row?.type === "ai_overview") || rows[0];
+  return {
+    shown: true,
+    text: overviewText(answer),
+    references: uniqueReferences(rows.flatMap(collectDataForSeoReferences))
+  };
+}
+
 export function parseSerperOverview(payload) {
   const block = payload?.aiOverview || payload?.ai_overview || null;
   if (!block) return null;

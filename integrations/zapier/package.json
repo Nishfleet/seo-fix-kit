@@ -1,0 +1,14 @@
+{
+  "name": "seo-fix-kit-zapier",
+  "version": "1.0.0",
+  "description": "SEO Fix Kit for Zapier: alerts when audits finish or pages break, and start audits from any Zap.",
+  "type": "module",
+  "exports": "./index.js",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.3.0"
+  }
+}

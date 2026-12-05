@@ -50,7 +50,10 @@ interface EnvSecrets {
   // Keyword search volumes (worker/lib/keyword-volumes.js, docs/keyword-volumes.md).
   MSADS_DEVELOPER_TOKEN?: string;
   SERPER_API_KEY?: string;
+  CRUX_API_KEY?: string;
   DATAFORSEO_LOGIN?: string;
+  AI_MODE_TRACKING?: string;
+  PAID_BACKLINKS?: string;
   DATAFORSEO_PASSWORD?: string;
   DATA_SPEND_DAILY_USD?: string;
   MSADS_CLIENT_ID?: string;

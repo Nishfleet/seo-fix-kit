@@ -73,7 +73,10 @@ export function politeFetcher({ fetcher, now = Date.now, wait = sleep }) {
   const request = (url) =>
     fetcher(url, {
       redirect: "manual",
-      headers: { "user-agent": CRAWLER_USER_AGENT, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1" },
+      headers: {
+        "user-agent": CRAWLER_USER_AGENT,
+        accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.1"
+      },
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
 
@@ -108,7 +111,7 @@ export function politeFetcher({ fetcher, now = Date.now, wait = sleep }) {
     };
   }
 
-  return async function get(url) {
+  return async function get(url, { types = /html/i } = {}) {
     let current = url;
     for (let hop = 0; hop <= 3; hop += 1) {
       if (!crawlable(current)) return { status: "error" };
@@ -130,7 +133,7 @@ export function politeFetcher({ fetcher, now = Date.now, wait = sleep }) {
         continue;
       }
       if (response.status === 404 || response.status === 410) return { status: "gone", url: current };
-      if (!response.ok || !/html/i.test(response.headers.get("content-type") || "")) {
+      if (!response.ok || !types.test(response.headers.get("content-type") || "")) {
         await response.body?.cancel().catch(() => {});
         return { status: "error" };
       }

@@ -61,7 +61,7 @@ import {
   cleanWebhookEvents,
   publicWebhookUrlStatus
 } from "../lib/webhooks.js";
-import { isSlackWebhookUrl, slackConnectedMessage } from "../lib/slack.js";
+import { CHAT_LABELS, chatConnectedMessage, chatWebhookKind } from "../lib/slack.js";
 import {
   activeAuditJobCount,
   activeAuditJobForTarget,
@@ -255,10 +255,10 @@ async function createDeveloperApiToken(request, env) {
 
 const revokeDeveloperApiToken = revokeOwnedRoute("/api/developer/tokens/", "api_tokens", "API key not found.");
 
-async function createDeveloperWebhook(request, env) {
+async function createDeveloperWebhook(request, env, { api = false } = {}) {
   const parsed = await parseJsonBody(request, DeveloperWebhookBody);
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
+  const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
+  if (!access.ok) return api ? apiAccessResponse(access) : betaAccessResponse(access);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   const urlCheck = publicWebhookUrlStatus(body.url || "");
@@ -272,21 +272,21 @@ async function createDeveloperWebhook(request, env) {
     return jsonNoStore({ error: "You already have 5 active webhooks. Revoke one before adding another." }, 429);
   }
 
-  const slack = isSlackWebhookUrl(urlCheck.url);
-  const events = !body.events?.length && slack ? SLACK_ALERT_EVENTS : cleanWebhookEvents(body.events);
+  const chat = chatWebhookKind(urlCheck.url);
+  const events = !body.events?.length && chat ? SLACK_ALERT_EVENTS : cleanWebhookEvents(body.events);
   const id = crypto.randomUUID();
-  if (slack) {
+  if (chat) {
     const hello = await deliverApiWebhook(
       env,
       { id, url: urlCheck.url },
       "webhook.connected",
-      JSON.stringify(slackConnectedMessage(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")),
+      JSON.stringify(chatConnectedMessage(chat, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")),
       { unsigned: true, maxAttempts: 1 }
     );
     if (hello.status !== "delivered") {
       return jsonNoStore(
         {
-          error: `Slack didn’t accept this URL${hello.httpStatus ? ` (HTTP ${hello.httpStatus})` : ""}. Copy the webhook URL again from your Slack app’s Incoming Webhooks page.`
+          error: `${CHAT_LABELS[chat]} didn’t accept this URL${hello.httpStatus ? ` (HTTP ${hello.httpStatus})` : ""}. Copy the webhook URL again and paste it here.`
         },
         400
       );
@@ -326,11 +326,11 @@ async function createDeveloperWebhook(request, env) {
     )
     .run();
 
-  if (slack) {
+  if (chat) {
     return jsonNoStore({
       ok: true,
       webhook: apiWebhookResponse(row),
-      message: "Slack connected. A test message is in the channel."
+      message: `${CHAT_LABELS[chat]} connected. A test message is in the channel.`
     });
   }
   return jsonNoStore({
@@ -342,6 +342,8 @@ async function createDeveloperWebhook(request, env) {
 }
 
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
+const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
+const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
 
 async function apiListProjects(request, env) {
   const access = await apiAccessStatus(request, env);
@@ -907,7 +909,7 @@ const apiTokenResponse = (row = {}) => ({
 const apiWebhookResponse = (row = {}) => ({
   id: row.id || "",
   url: row.url || "",
-  kind: isSlackWebhookUrl(row.url) ? "slack" : "webhook",
+  kind: chatWebhookKind(row.url) || "webhook",
   events: parseJson(row.events_json, []),
   status: row.status || "active",
   createdAt: row.created_at || "",
@@ -1093,6 +1095,8 @@ export {
   apiWebhookResponse,
   createDeveloperApiToken,
   createDeveloperWebhook,
+  apiCreateWebhook,
+  apiRevokeWebhook,
   getDeveloperApiSummary,
   insertApiToken,
   randomApiTokenSecret,

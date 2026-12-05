@@ -4,6 +4,7 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
 import { scoreContent } from "../worker/routes/content-score.js";
+import { pushToTracker } from "../worker/routes/integrations.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
 import serverJson from "../server.json" with { type: "json" };
@@ -597,6 +598,63 @@ test("an owner connects the AI crawler beacon and sees crawler visits; a wrong t
   assert.equal(stranger.status, 404);
 });
 
+test("real-visitor speed: a key from the report, beacons from the site only, p75 per device and slow pages", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-rum", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-rum";
+  assert.equal((await (await call(world, `${path}/real-visitors`, { session })).json()).connected, false);
+  const setup = await (await call(world, `${path}/rum-key`, { method: "POST", session, body: {} })).json();
+  assert.match(setup.snippet, new RegExp(`data-key="${setup.key}"`));
+  const script = await call(world, "/rum.js");
+  assert.match(script.headers.get("content-type"), /javascript/);
+  const beacon = (origin, view) =>
+    app.fetch(
+      new Request(`${ORIGIN}/api/rum`, {
+        method: "POST",
+        headers: { origin, "content-type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({ k: setup.key, d: "phone", ...view })
+      }),
+      world.env,
+      fakeCtx()
+    );
+  for (let index = 0; index < 30; index += 1)
+    assert.equal((await beacon("https://shop.example.com", { p: "/", lcp: 1200, cls: 0, ttfb: 300 })).status, 204);
+  for (let index = 0; index < 12; index += 1)
+    await beacon("https://www.shop.example.com", { p: "/shoes?x=1", lcp: 5200, cls: 0.3, el: "img#hero" });
+  await beacon("https://evil.example.net", { p: "/", lcp: 59000 });
+  await beacon("https://shop.example.com", { p: "/", lcp: 900, r: "chatgpt.com" });
+  await beacon("https://shop.example.com", { p: "/", lcp: 900, u: "perplexity.ai" });
+  await beacon("https://shop.example.com", { p: "/", lcp: 900, r: "www.google.com" });
+  await beacon("https://shop.example.com", { p: "/gone", lcp: 300, s: 404, r: "news.example.org" });
+  await beacon("https://shop.example.com", { p: "/gone", lcp: 300, s: 404, rp: "/blog" });
+  const seen = await (await call(world, `${path}/real-visitors`, { session })).json();
+  assert.equal(seen.summary.status, "ready");
+  assert.equal(seen.summary.views, 47);
+  assert.deepEqual(seen.missingPages, [
+    {
+      path: "/gone",
+      views: 2,
+      sources: [
+        { kind: "page", from: "/blog", views: 1 },
+        { kind: "site", from: "news.example.org", views: 1 }
+      ]
+    }
+  ]);
+  assert.deepEqual(seen.aiVisits.engines, [
+    { engine: "ChatGPT", views: 1 },
+    { engine: "Perplexity", views: 1 }
+  ]);
+  assert.equal(seen.summary.devices.phone.metrics.lcp.p75, 5000);
+  assert.equal(seen.summary.devices.phone.passes, false);
+  assert.deepEqual(
+    seen.summary.slowPages.map((page) => [page.path, page.lcpPoor, page.clsPoor, page.lcpElement]),
+    [["/shoes", 100, 100, "img#hero"]]
+  );
+  const stranger = await call(world, `${path}/real-visitors`, { session: signIn(world, OTHER) });
+  assert.equal(stranger.status, 404);
+});
+
 test("an owner scores a page against pasted competing pages and the score is kept on the report", async () => {
   const world = createWorld();
   const session = signIn(world, OWNER);
@@ -637,4 +695,84 @@ test("an owner scores a page against pasted competing pages and the score is kep
   assert.deepEqual(score.unreadable, [{ url: "https://gone.example.com/", reason: "HTTP 404" }]);
   const kept = await (await call(world, "/api/reports/shop-example-com-content/content-score", { session })).json();
   assert.equal(kept.scores[0].keyword, "trail running shoes");
+});
+
+test("an owner sends problems to GitHub Issues once, and a Sheets feed serves the latest audit", async () => {
+  const world = createWorld();
+  world.env.FIX_APPLY_ENCRYPTION_KEY = Buffer.from(randomBytes(32)).toString("base64url");
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-trackers", ownerEmail: OWNER });
+  const saved = await call(world, "/api/trackers", {
+    method: "POST",
+    session,
+    body: { provider: "github", config: { token: "ghp_secret", repo: "acme/site" } }
+  });
+  assert.equal((await saved.json()).tracker.label, "acme/site");
+  const stored = await world.env.WAITLIST_DB.prepare("SELECT config_sealed FROM tracker_connections").first();
+  assert.doesNotMatch(stored.config_sealed, /ghp_secret/);
+
+  const sent = [];
+  const fetcher = async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body), auth: init.headers.authorization });
+    return Response.json(
+      { html_url: `https://github.com/acme/site/issues/${sent.length}`, number: sent.length },
+      { status: 201 }
+    );
+  };
+  const push = () =>
+    pushToTracker(
+      new Request(`${ORIGIN}/api/reports/shop-example-com-trackers/tracker-push`, {
+        method: "POST",
+        headers: { cookie: `sfk_beta_session=${session}`, "content-type": "application/json" },
+        body: JSON.stringify({ provider: "github" })
+      }),
+      world.env,
+      { id: "shop-example-com-trackers" },
+      { fetcher }
+    );
+  const first = await (await push()).json();
+  assert.equal(first.created.length, 1);
+  assert.equal(sent[0].auth, "Bearer ghp_secret");
+  assert.match(sent[0].body.body, /\/beta\/reports\/shop-example-com-trackers/);
+  const again = await (await push()).json();
+  assert.equal(again.created.length, 0);
+  assert.equal(sent.length, 1);
+
+  const feed = await (
+    await call(world, "/api/reports/shop-example-com-trackers/feed", { method: "POST", session, body: {} })
+  ).json();
+  const path = new URL(feed.issuesUrl).pathname;
+  const issues = await call(world, path);
+  assert.match(issues.headers.get("content-type"), /text\/csv/);
+  const rows = (await issues.text()).trim().split("\n");
+  assert.equal(rows[0], "priority,severity,issue,page,fix,status,audited_at,report_id");
+  assert.equal(rows.length, 2);
+  const history = await (await call(world, new URL(feed.historyUrl).pathname)).text();
+  assert.match(history, /^date,score,critical/);
+  assert.equal((await call(world, "/api/feeds/sfk_feed_wrong/issues.csv")).status, 404);
+});
+
+test("an API key subscribes a Zapier hook to critical changes and removes it", async () => {
+  const world = createWorld();
+  world.env.SEOFIXKIT_API_WEBHOOK_SECRET = "test-webhook-seed";
+  const bearer = seedApiKey(world, OWNER);
+  const created = await call(world, "/v1/webhooks", {
+    method: "POST",
+    bearer,
+    body: { url: "https://hooks.zapier.com/hooks/standard/1/abc/", events: ["page.critical_change"] }
+  });
+  assert.equal(created.status, 200);
+  const { webhook } = await created.json();
+  assert.deepEqual(webhook.events, ["page.critical_change"]);
+  assert.equal(
+    (await call(world, "/v1/webhooks", { method: "POST", body: { url: "https://x.example/" } })).status,
+    401
+  );
+  const stranger = await call(world, `/v1/webhooks/${webhook.id}`, {
+    method: "DELETE",
+    bearer: seedApiKey(world, OTHER)
+  });
+  assert.equal(stranger.status, 404);
+  const removed = await call(world, `/v1/webhooks/${webhook.id}`, { method: "DELETE", bearer });
+  assert.equal((await removed.json()).status, "revoked");
 });

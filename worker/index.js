@@ -34,9 +34,11 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
+import * as realVisitors from "./routes/real-visitors.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
+import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
@@ -296,9 +298,14 @@ for (const path of [
   "/api/reports/:id/log-analysis",
   "/api/reports/:id/crawler-beacon",
   "/api/reports/:id/crawler-hits",
+  "/api/reports/:id/rum-key",
+  "/api/reports/:id/real-visitors",
   "/api/reports/:id/bing-ai-performance",
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/content-score",
+  "/api/reports/:id/tracker-push",
+  "/api/reports/:id/tracker-pushes",
+  "/api/reports/:id/feed",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
   "/api/reports/:id/fan-out",
@@ -330,6 +337,11 @@ app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeaco
 app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
 app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
+app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
+app.get("/api/reports/:id/real-visitors", route(realVisitors.getRealVisitors));
+app.post("/api/rum", route(realVisitors.ingestRealVisitor));
+app.options("/api/rum", realVisitors.rumPreflight);
+app.get("/rum.js", realVisitors.rumScript);
 app.get("/api/reports/:id/competitor-playbook", route(getCompetitorPlaybook));
 app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook));
 app.get("/api/reports/:id/content-score", route(getContentScores));
@@ -400,6 +412,8 @@ app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.get("/v1/audits", route(developerApi.apiListAudits));
+app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
+app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
 app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
@@ -473,6 +487,13 @@ app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/api/shopify/billing/return", route(finishShopifyCharge));
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.get("/api/trackers", route(integrations.listTrackers));
+app.post("/api/trackers", route(integrations.saveTracker));
+app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
+app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPushes));
+app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
+app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
+app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
 app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));

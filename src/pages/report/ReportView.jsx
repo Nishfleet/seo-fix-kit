@@ -36,6 +36,8 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
+const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
+const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -46,6 +48,7 @@ const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
+const CruxHistoryPanel = lazy(() => import("./CruxHistoryPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
@@ -104,6 +107,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const rankTracking = report.rankTracking || report.rank_tracking || null;
   const competitorPlaybook = report.competitorPlaybook?.status === "ready" ? report.competitorPlaybook : null;
   const localRankGrid = report.localRankGrid || report.local_rank_grid || null;
+  const cruxHistory = report.cruxHistory || report.crux_history || null;
   const paidAds = report.paidAds || report.paid_ads || null;
   const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
@@ -167,11 +171,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <RankTrackingPanel tracking={rankTracking} />
       </Suspense>
     ),
-    rankTracking?.status === "ready" && rankTracking.aiOverviews?.checked > 0 && (
-      <Suspense key="ai-overviews" fallback={null}>
-        <AiOverviewsPanel tracking={rankTracking} />
-      </Suspense>
-    ),
+    rankTracking?.status === "ready" &&
+      (rankTracking.aiOverviews?.checked > 0 || rankTracking.aiModes?.checked > 0) && (
+        <Suspense key="ai-overviews" fallback={null}>
+          <AiOverviewsPanel tracking={rankTracking} />
+        </Suspense>
+      ),
     linkProfile?.status === "ready" && (
       <Suspense key="links" fallback={null}>
         <LinkProfilePanel profile={linkProfile} />
@@ -184,6 +189,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
+    cruxHistory?.status === "ready" && (
+      <Suspense key="crux-history" fallback={null}>
+        <CruxHistoryPanel history={cruxHistory} />
+      </Suspense>
+    ),
     localRankGrid?.status === "ready" && (
       <Suspense key="rank-grid" fallback={null}>
         <LocalRankGridPanel grid={localRankGrid} />
@@ -483,7 +493,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               )}
               {report.id && !report.teaser && (
                 <Suspense fallback={null}>
+                  <RealVisitorPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
+                  <IntegrationsPanel reportId={report.id} />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">

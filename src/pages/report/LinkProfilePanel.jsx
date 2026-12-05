@@ -43,13 +43,31 @@ export default function LinkProfilePanel({ profile }) {
           { label: "Link graph", at: profile.builtAt },
           { label: "Backlinks crawl", at: profile.backlinks?.builtAt },
           { label: "Links re-checked", at: profile.backlinks?.checkedAt },
-          { label: "News links", at: profile.backlinks?.newsUpdatedAt }
+          { label: "News links", at: profile.backlinks?.newsUpdatedAt },
+          { label: "DataForSEO links", at: profile.backlinks?.vendor?.checkedAt }
         ]}
       />
       <div className="keyword-rank-grid">
         <SiteRow row={profile.target} label="Your site" />
         {profile.competitors.map((row) => (
           <SiteRow key={row.domain} row={row} label="Competitor" />
+        ))}
+        {profile.siteActivity?.map((site) => (
+          <KeywordRankRow
+            key={`activity-${site.domain}`}
+            label={`New pages · ${formatCount(site.newLast7)} this week, ${formatCount(site.newLast30)} in 30 days`}
+            title={site.domain === profile.target.domain ? `${site.domain} (you)` : site.domain}
+            detail={
+              site.pages.length
+                ? site.pages
+                    .slice(0, 3)
+                    .map((page) => `${page.title || page.url} (${page.firstSeen})`)
+                    .join(" · ")
+                : "No new pages seen lately."
+            }
+            proof={`Read daily from its sitemaps and feed, ${formatCount(site.urlCount)} pages known, last checked ${site.checkedAt}.`}
+            tone={site.newLast30 > 0 && site.domain !== profile.target.domain ? "is-lost" : ""}
+          />
         ))}
         {profile.linkGap.slice(0, 10).map((row) => (
           <KeywordRankRow
@@ -64,11 +82,25 @@ export default function LinkProfilePanel({ profile }) {
         {profile.backlinks?.links.slice(0, 20).map((link) => (
           <KeywordRankRow
             key={`backlink-${link.source} ${link.target}`}
-            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : ""}${link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
+            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : link.vendorRank != null ? ` · DataForSEO rank ${link.vendorRank}` : ""}${link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
             title={link.source}
             detail={`→ ${link.target}`}
             proof={link.anchor ? `Anchor text: "${link.anchor}"` : "No anchor text (image or empty link)."}
             tone={link.isNew ? "is-live" : ""}
+          />
+        ))}
+        {profile.backlinks?.brokenTargets?.map((target) => (
+          <KeywordRankRow
+            key={`broken-${target.url}`}
+            label={`Backlinked page answers ${target.status} · ${formatCount(target.sourceDomains.length)} linking site${target.sourceDomains.length === 1 ? "" : "s"}`}
+            title={target.url}
+            detail={
+              target.archivedAt
+                ? `Last archived ${target.archivedAt}${target.archivedTitle ? `: "${target.archivedTitle}"` : ""}`
+                : `Linked from ${target.sourceDomains.slice(0, 3).join(", ")}`
+            }
+            proof={`Add a 301 redirect from this URL to the live page that covers the same topic${target.archiveUrl ? ` (old copy: ${target.archiveUrl})` : ""}, so the links count again.`}
+            tone="is-lost"
           />
         ))}
         {profile.backlinks?.lostLinks?.slice(0, 10).map((link) => (
@@ -84,12 +116,14 @@ export default function LinkProfilePanel({ profile }) {
       </div>
       {profile.backlinks && (
         <p>
-          {formatCount(profile.backlinks.total)} backlinks from {formatCount(profile.backlinks.sourceDomains)} domains
-          in Common Crawl's {profile.backlinks.crawl} sample
-          {profile.backlinks.lostSourceDomains.length
-            ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
-            : ""}
-          .
+          {profile.backlinks.crawl &&
+            `${formatCount(profile.backlinks.total)} backlinks from ${formatCount(profile.backlinks.sourceDomains)} domains in Common Crawl's ${profile.backlinks.crawl} sample${
+              profile.backlinks.lostSourceDomains.length
+                ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
+                : ""
+            }.`}
+          {profile.backlinks.vendor &&
+            ` DataForSEO counts ${formatCount(profile.backlinks.vendor.total)} live backlinks (checked ${day(profile.backlinks.vendor.checkedAt)}); the strongest link from each of ${formatCount(profile.backlinks.vendor.referringDomains)} sites is checked here, ${formatCount(profile.backlinks.vendor.newLast30)} of them first seen in the last 30 days.`}
           {profile.backlinks.liveCounts &&
             ` Our crawler re-checked them on ${day(profile.backlinks.checkedAt)}: ${formatCount(profile.backlinks.liveCounts.live)} still link, ${formatCount(profile.backlinks.liveCounts.removed + profile.backlinks.liveCounts["page-gone"])} were removed.`}
           {profile.backlinks.assetLinksFiltered > 0 &&

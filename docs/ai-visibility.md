@@ -5,7 +5,7 @@ Weekly check of how answer engines answer your buyers' questions: whether they n
 ## How it works
 
 - **Questions** (`shared/ai-visibility.js` `buildBuyerPrompts`): up to 20 per site, from the latest audit's keyword rows (imported CSV or Search Console once #458 is merged), page titles and H1s, the competitor benchmark, plus one branded question. Owners can edit them (max 25) and the competitor list (max 5).
-- **Engines** (`worker/lib/ai-answer-engines.js`): ChatGPT (OpenAI Responses API + `web_search`), Claude (Messages API + `web_search`), Perplexity (Sonar), Gemini (Google Search grounding). All have live web search on, so answers and sources match what buyers see.
+- **Engines** (`worker/lib/ai-answer-engines.js`): ChatGPT (OpenAI Responses API + `web_search`), Claude (Messages API + `web_search`), Perplexity (Agent API + `web_search`), Gemini (Google Search grounding). All have live web search on, so answers and sources match what buyers see.
 - **Runs** (`worker/lib/ai-visibility.js`): the 15-minute cron starts due runs, freezes the questions, brand, competitors and engines in `plan_json`, samples 64 answers per tick (claimed with a compare-and-set on the cursor so overlapping ticks never ask twice), then writes one summary per run: mention rate, citation rate, share of voice, average rank, per-engine and per-question grids, top cited sources and recommendations. Samples are kept 180 days; summaries stay for the trend.
 
 ## Switching it on
@@ -16,7 +16,7 @@ Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed unt
 | --- | --- | --- |
 | ChatGPT | `AI_VISIBILITY_OPENAI_API_KEY` | `gpt-5-mini` (`AI_VISIBILITY_OPENAI_MODEL`) |
 | Claude | `AI_VISIBILITY_ANTHROPIC_API_KEY` | `claude-opus-5-5` (`AI_VISIBILITY_ANTHROPIC_MODEL`; `claude-haiku-5-5` is about 5x cheaper) |
-| Perplexity | `AI_VISIBILITY_PERPLEXITY_API_KEY` | `sonar` (`AI_VISIBILITY_PERPLEXITY_MODEL`) |
+| Perplexity | `AI_VISIBILITY_PERPLEXITY_API_KEY` | `perplexity/sonar` on the Agent API, `/v1/agent`, with web search forced (`AI_VISIBILITY_PERPLEXITY_MODEL`; a bare `sonar` is read as `perplexity/sonar`) |
 | Gemini | `AI_VISIBILITY_GEMINI_API_KEY` | `gemini-2.5-flash` (`AI_VISIBILITY_GEMINI_MODEL`) |
 
 ```sh

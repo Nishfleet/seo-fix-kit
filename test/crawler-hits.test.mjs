@@ -63,3 +63,94 @@ test("a Bing AI Performance export is read whatever its column names", () => {
   assert.deepEqual(analysis.pages, [{ key: "https://example.com/crm", citations: 1015 }]);
   assert.equal(analyzeBingAiPerformance("Name,Value\na,b\n").status, "unrecognized");
 });
+
+test("real-visitor beacons keep sane numbers only, and p75 comes from the buckets", async () => {
+  const { bucketOf, cleanRumView, originMatches, p75, RUM_SCRIPT } = await import("../shared/real-visitors.js");
+  const view = cleanRumView({
+    k: "sfk_rum_x",
+    p: "/a?q=1#b",
+    d: "tablet",
+    lcp: "2400",
+    inp: -5,
+    cls: 99,
+    el: "<img>#x"
+  });
+  assert.deepEqual(view, {
+    key: "sfk_rum_x",
+    path: "/a",
+    device: "desktop",
+    metrics: { lcp: 2400 },
+    element: "img>#x",
+    aiEngine: "",
+    missing: ""
+  });
+  assert.equal(cleanRumView({ k: "other", lcp: 1 }), null);
+  assert.equal(cleanRumView({ k: "sfk_rum_x" }), null);
+  assert.deepEqual([bucketOf("lcp", 2449), bucketOf("lcp", 990), bucketOf("cls", 0.256)], [2400, 975, 25]);
+  const rows = [
+    { bucket: 1000, views: 3 },
+    { bucket: 4000, views: 1 }
+  ];
+  assert.equal(p75(rows, "lcp"), 1000);
+  assert.equal(p75([{ bucket: 25, views: 1 }], "cls"), 0.25);
+  assert.equal(originMatches("https://blog.example.com", "www.example.com"), true);
+  assert.equal(originMatches("https://example.com.evil.net", "example.com"), false);
+  assert.equal(originMatches(null, "example.com"), false);
+  assert.doesNotThrow(() => new Function(RUM_SCRIPT));
+});
+
+test("visits from AI answers are told apart by referrer or utm_source, and look-alike hosts are not", async () => {
+  const { aiEngineOf, summarizeAiVisits } = await import("../shared/real-visitors.js");
+  assert.equal(aiEngineOf("chatgpt.com", ""), "ChatGPT");
+  assert.equal(aiEngineOf("www.perplexity.ai", ""), "Perplexity");
+  assert.equal(aiEngineOf("", "chatgpt.com"), "ChatGPT");
+  assert.equal(aiEngineOf("notchatgpt.com", "newsletter"), "");
+  assert.equal(aiEngineOf("gemini.google.com.evil.net", ""), "");
+  const visits = summarizeAiVisits([
+    { engine: "ChatGPT", path: "/a", views: 3 },
+    { engine: "Claude", path: "/a", views: 1 },
+    { engine: "ChatGPT", path: "/b", views: 2 }
+  ]);
+  assert.equal(visits.total, 6);
+  assert.deepEqual(visits.engines[0], { engine: "ChatGPT", views: 5 });
+  assert.deepEqual(visits.pages[0].engines, [
+    { engine: "ChatGPT", views: 3 },
+    { engine: "Claude", views: 1 }
+  ]);
+});
+
+test("the Search Console pulse compares the last 24 hours with the same hours a week earlier", async () => {
+  const { buildSearchPulse, pacificDate } = await import("../shared/search-pulse.js");
+  const start = Date.parse("2026-11-26T00:00:00-08:00");
+  const hours = Array.from({ length: 9 * 24 }, (_, index) => {
+    const at = new Date(start + index * 3_600_000).toISOString().replace(".000Z", "+00:00");
+    const recent = index >= 8 * 24;
+    return { keys: [at], clicks: recent ? 2 : 1, impressions: 10 };
+  });
+  const pulse = buildSearchPulse({
+    hours,
+    day: [
+      { keys: ["https://x.example/a"], clicks: 10 },
+      { keys: ["https://x.example/b"], clicks: 1 }
+    ],
+    weekBefore: [
+      { keys: ["https://x.example/a"], clicks: 2 },
+      { keys: ["https://x.example/b"], clicks: 9 },
+      { keys: ["https://x.example/c"], clicks: 2 }
+    ],
+    ranges: { day: { startDate: "2026-12-04" }, weekBefore: { startDate: "2026-11-27" } }
+  });
+  assert.deepEqual(pulse.last24, { clicks: 48, impressions: 240 });
+  assert.deepEqual(pulse.weekAgo24, { clicks: 24, impressions: 240 });
+  assert.equal(pulse.hours.length, 48);
+  assert.deepEqual(
+    pulse.pages.rising.map((row) => [row.page, row.change]),
+    [["https://x.example/a", 8]]
+  );
+  assert.deepEqual(
+    pulse.pages.falling.map((row) => [row.page, row.change]),
+    [["https://x.example/b", -8]]
+  );
+  assert.equal(buildSearchPulse({ hours: [{ keys: ["not a time"] }] }), null);
+  assert.equal(pacificDate(Date.parse("2026-12-05T07:00:00Z")), "2026-12-04");
+});

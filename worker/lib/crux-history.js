@@ -1,0 +1,98 @@
+import { CRUX_METRICS, parseCruxHistory, siteTrend } from "../../shared/crux-history.js";
+import { registrableDomain } from "../../shared/link-graph.js";
+import { cleanText } from "../../shared/text.js";
+import { paidPlanKey } from "./spend-budget.js";
+
+const ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord";
+const CACHE_MS = 3 * 86_400_000;
+const TIMEOUT_MS = 15_000;
+const MAX_SITES = 4;
+
+export const cruxKey = (env) =>
+  String(env?.CRUX_API_KEY || env?.GOOGLE_PAGESPEED_API_KEY || env?.PAGESPEED_API_KEY || "").trim();
+
+function originOf(url) {
+  try {
+    const parsed = new URL(url);
+    return /^https?:$/.test(parsed.protocol) ? parsed.origin : "";
+  } catch {
+    return "";
+  }
+}
+
+async function originHistory(env, origin, fetcher, now) {
+  const key = `crux-history/${encodeURIComponent(origin)}.json`;
+  const cached = await env.REPORTS?.get(key);
+  if (cached) {
+    const hit = await cached.json().catch(() => null);
+    if (hit && now - Date.parse(hit.checkedAt) < CACHE_MS) return hit.history;
+  }
+  const response = await fetcher(`${ENDPOINT}?key=${encodeURIComponent(cruxKey(env))}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      origin,
+      formFactor: "PHONE",
+      metrics: Object.keys(CRUX_METRICS),
+      collectionPeriodCount: 40
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  if (response.status !== 404 && !response.ok) throw new Error(`Chrome UX Report answered ${response.status}`);
+  const history = response.status === 404 ? null : parseCruxHistory(await response.json());
+  await env.REPORTS?.put(key, JSON.stringify({ history, checkedAt: new Date(now).toISOString() }), {
+    httpMetadata: { contentType: "application/json" }
+  });
+  return history;
+}
+
+export async function cruxHistoryForAudit(
+  env,
+  job,
+  { competitorUrls = [], fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  if (!cruxKey(env)) return null;
+  try {
+    const plan = await paidPlanKey(env, String(job?.owner_email || ""), String(job?.access_mode || ""));
+    if (!plan) return null;
+    const own = originOf(job.target_url);
+    const origins = [...new Set([own, ...competitorUrls.map(originOf)].filter(Boolean))].slice(0, MAX_SITES);
+    const histories = await Promise.all(
+      origins.map((origin) => originHistory(env, origin, fetcher, now).catch(() => null))
+    );
+    const sites = origins
+      .map((origin, index) => ({ origin, history: histories[index] }))
+      .filter((row) => row.history)
+      .map(({ origin, history }) => ({
+        origin,
+        domain: registrableDomain(origin),
+        own: origin === own,
+        periods: history.periods,
+        series: history.series,
+        trend: siteTrend(history)
+      }));
+    if (!sites.some((site) => site.own)) {
+      return {
+        status: "skipped",
+        warnings: ["Chrome has too few real visitors on your site to publish field speed data yet."]
+      };
+    }
+    return {
+      status: "ready",
+      checkedAt: new Date(now).toISOString(),
+      provider: "Chrome UX Report History API (phones, 75th percentile, weekly)",
+      updatedThrough: sites[0].periods.at(-1) || "",
+      sites: [...sites.filter((site) => site.own), ...sites.filter((site) => !site.own)]
+    };
+  } catch (error) {
+    return {
+      status: "skipped",
+      warnings: [`Chrome's field speed history could not be read: ${cleanText(error?.message || "error", 200)}.`]
+    };
+  }
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
+  return fetch(input, init);
+}
