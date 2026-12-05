@@ -40,6 +40,7 @@ const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
+const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -127,6 +128,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     rankTracking?.status === "ready" && (
       <Suspense key="ranks" fallback={null}>
         <RankTrackingPanel tracking={rankTracking} />
+      </Suspense>
+    ),
+    rankTracking?.status === "ready" && rankTracking.aiOverviews?.checked > 0 && (
+      <Suspense key="ai-overviews" fallback={null}>
+        <AiOverviewsPanel tracking={rankTracking} />
       </Suspense>
     ),
     linkProfile?.status === "ready" && (

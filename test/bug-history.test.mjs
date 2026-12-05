@@ -51,7 +51,10 @@ const OWNER = "owner@example.com";
 const RUNS = { numRuns: 200 };
 const domain = fc
   .tuple(
-    fc.array(fc.stringMatching(/^[a-z0-9]([a-z0-9-]{0,8}[a-z0-9])?$/), { minLength: 1, maxLength: 2 }),
+    fc.array(
+      fc.stringMatching(/^[a-z0-9]([a-z0-9-]{0,8}[a-z0-9])?$/).filter((label) => label.slice(2, 4) !== "--"),
+      { minLength: 1, maxLength: 2 }
+    ),
     fc.constantFrom("com", "org", "dev")
   )
   .map(([labels, tld]) => `${labels.join(".")}.${tld}`);

@@ -73,5 +73,12 @@ export function rankSummary(rows) {
 export function rankTrackingTeaser(tracking) {
   if (tracking?.status !== "ready") return null;
   const { tracked, top3, top10 } = tracking.summary;
-  return { status: "locked", tracked, top3, top10 };
+  const overviews = tracking.aiOverviews;
+  return {
+    status: "locked",
+    tracked,
+    top3,
+    top10,
+    aiOverviews: overviews ? { shown: overviews.shown, cited: overviews.cited } : null
+  };
 }
