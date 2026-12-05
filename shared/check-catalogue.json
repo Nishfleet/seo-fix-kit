@@ -693,6 +693,13 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "robots.txt blocks OpenAI's ad checker",
+    "severity": "notice",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "robots-txt"
+  },
+  {
     "title": "Google lists this site as unsafe",
     "severity": "critical",
     "area": "ai",
@@ -945,6 +952,13 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "A Googlebot-only meta tag keeps this page out of Google",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "A popup covers the page as soon as it opens",
     "severity": "warning",
     "area": "content",
@@ -964,6 +978,13 @@
     "area": "content",
     "source": "audit-engine.js",
     "issue": "multiple-h1"
+  },
+  {
+    "title": "Hidden instructions aimed at AI assistants",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": ""
   },
   {
     "title": "HTML has more than one head or body",
@@ -1225,6 +1246,13 @@
     "issue": "robots-txt"
   },
   {
+    "title": "Robots.txt returns a server error, so Google may stop crawling",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
     "title": "Sitemap is over the size limit",
     "severity": "critical",
     "area": "indexing",
@@ -1393,10 +1421,24 @@
     "issue": ""
   },
   {
+    "title": "Robots.txt could not be loaded",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
     "title": "robots.txt has lines search engines can't read",
     "severity": "warning",
     "area": "indexing",
     "source": "sitemap-rules.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Robots.txt is larger than Google reads",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
     "issue": "robots-txt"
   },
   {
@@ -1519,6 +1561,13 @@
     "issue": "sitemap"
   },
   {
+    "title": "indexifembedded does nothing without noindex",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Inventory was truncated before large-crawl planning finished",
     "severity": "notice",
     "area": "indexing",
@@ -1554,6 +1603,13 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "noimageindex keeps this page's images out of Google Images",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Organization profiles differ between pages",
     "severity": "notice",
     "area": "indexing",
@@ -1587,6 +1643,13 @@
     "area": "indexing",
     "source": "crawl-intelligence.js",
     "issue": "parameter-urls"
+  },
+  {
+    "title": "Robots meta limits how Microsoft Copilot can use this page",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
   },
   {
     "title": "Robots.txt does not list your sitemap",
@@ -1643,6 +1706,13 @@
     "area": "indexing",
     "source": "sitemap-rules.js",
     "issue": "sitemap"
+  },
+  {
+    "title": "Your no-AI-training signal is overridden by robots.txt",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
   },
   {
     "title": "Ad pixels run on health appointment pages",
@@ -1972,6 +2042,13 @@
     "area": "links",
     "source": "nav-rules.js",
     "issue": "javascript-content"
+  },
+  {
+    "title": "Summarize-with-AI links carry biasing prompts",
+    "severity": "warning",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": ""
   },
   {
     "title": "Anchor text over-optimization risk: \"…\"",
