@@ -4,9 +4,11 @@ Paid reports, `GET /v1/links` with a paid key and the MCP tool `domain_links`
 list page-level backlinks (`linkProfile.backlinks`): the 50 strongest linking
 pages with the exact URL they link to, the anchor text, a nofollow flag
 (`rel` nofollow, ugc or sponsored), which source domains are new since the
-previous crawl and which were no longer seen. It extends the domain-level
-[link graph](link-graph.md); the source is Common Crawl's monthly crawl, so no
-data subscription.
+previous crawl and which were no longer seen. Our own crawler re-checks those
+pages every week, so each link shows when it was last seen live, removed links
+are listed apart, and links it finds on those pages and their links pages are
+added. It extends the domain-level [link graph](link-graph.md); the sources are
+Common Crawl's crawls and our own crawler, so no data subscription.
 
 ## Whose domains are tracked
 
@@ -20,32 +22,44 @@ once a week per domain. Two audits finishing in the same instant can drop one
 of their updates; the next audit adds it back. The repo variable
 `BACKLINKS_EXTRA_TARGETS` (comma-separated domains) adds more by hand.
 
-A site appears in a report from the first monthly build after its first paid
+A site appears in a report from the first weekly build after its first paid
 audit. Teasers and unpaid keys get the backlink count only, never URLs or
 anchors.
 
 ## How it is built
 
-`server/build-backlinks.js`, run monthly by `.github/workflows/backlinks.yml`:
+`server/build-backlinks.js`, run every Monday by `.github/workflows/backlinks.yml`:
 
 1. `prepare` picks the crawl: the workflow input, else the repo variable
    `BACKLINKS_CRAWL`, else the newest `CC-MAIN-*` in
    `index.commoncrawl.org/collinfo.json`.
-2. 20 `scan` jobs read `targets.json`, take an evenly spaced sample of
-   `max_files` (default 4,000) WAT files from the crawl's `wat.paths.gz`, and
-   each stream their share. A WAT record's
+2. 20 `scan` jobs of 4 processes each (80 shards) read `targets.json` and the
+   crawl's `wat.paths.gz` (about 100,000 WAT files). Files are taken in a
+   spread order (a stride coprime to the count), so any prefix is an even
+   sample of the crawl, skipping the ones `backlinks/<crawl>/progress.json`
+   marks done. A WAT record's
    `Envelope.WARC-Header-Metadata.WARC-Target-URI` is the linking page and
    `Envelope.Payload-Metadata.HTTP-Response-Metadata.HTML-Metadata.Links[]`
    (`path` `A@/href` or `AREA@/href`, `url`, `text`, `rel`; field names from
    webarchive-commons, which writes Common Crawl's WAT files) are its links,
    resolved against `Head.Base`. Only links to another registrable domain in
    the target set are kept, at most 20 per source domain and 5,000 per target
-   per shard. Each job stops starting new files after 290 minutes and uploads
-   its part to `backlinks/<crawl>/parts/`.
-3. `publish` merges the parts, keeps 1,000 links per target (one per source
-   domain first, then a second, and so on), writes
-   `backlinks/<crawl>/<domain>.json.gz` for every target, then the pointer
-   `backlinks/current.json` last, and deletes the parts.
+   per shard. Each process stops starting new files after 290 minutes and
+   uploads its part, with the list of files it finished, to
+   `backlinks/<crawl>/parts/`.
+3. `publish` merges the parts with everything earlier runs found for the same
+   crawl (`parts/merged.json.gz`, up to 5,000 links per target plus a count of
+   the rest), keeps 1,000 links per target (one per source domain first, then
+   a second, and so on), writes `backlinks/<crawl>/<domain>.json.gz` for every
+   target, then the pointer `backlinks/current.json` last, and updates
+   `progress.json`. The next Monday continues where this run stopped, so a
+   crawl is read in full over a few weeks (more runs by hand go faster). When
+   a newer crawl appears the build moves to it; the crawl before is kept for
+   "new" and "no longer seen", and the one before that is deleted.
+
+"New" and "no longer seen" are only shown while the two crawls were read to a
+similar depth (within 80% to 125% of the files), so a crawl that is only a few
+weeks into its scan does not make every link look new.
 
 The Worker (`worker/lib/backlinks.js`) reads the pointer once per 10 minutes
 and one small file per lookup (plus the previous crawl's file for new and lost
@@ -61,22 +75,50 @@ echo '{"domains":{"example.com":"2026-12-01"}}' > targets.json
 node server/build-backlinks.js scan --crawl CC-MAIN-2026-34 --targets targets.json --files a.warc.wat.gz,b.warc.wat.gz
 ```
 
+## Our link crawler
+
+`server/crawl-links.js`, run every Thursday by `.github/workflows/link-check.yml`,
+fetches up to 150 linking pages per target (one per source domain first) plus
+the pages its own earlier runs found, and up to 2 links pages one hop away on
+each (URLs or anchors like resources, partners, sponsors, links, directory).
+It sends `SEOFixKitBot/1.0` with a link to this page and is polite:
+
+- reads `robots.txt` once per site and obeys it for `SEOFixKitBot` (else
+  `*`); an unreachable `robots.txt` (5xx, 429, timeout) means stay out,
+- waits at least 2 seconds between requests to a host, longer if
+  `Crawl-delay` asks (a delay over 30 seconds skips the site), at most 30
+  pages per host and 60,000 per run,
+- never fetches IP addresses, ports or local names, reads at most 2 MB of
+  HTML, and never fetches Google.
+
+For each linking page it records `live` (the page still links to the site,
+with the current anchor and nofollow), `removed`, `page-gone` (404 or 410) or
+`unchecked` (blocked or failed; the last verdict is kept), and new links to the
+site on the pages it read, to `backlinks/live/<domain>.json.gz`. A page with
+a `nofollow` robots meta tag or `X-Robots-Tag` counts its links as nofollow.
+Reports show "live" with the check date, list removed links apart, and add the
+new ones (at most 300 per site) as found by our crawler.
+
+Site owners can block it with `User-agent: SEOFixKitBot` / `Disallow: /`.
+
 ## Switching it on
 
 1. The `production` environment's `CLOUDFLARE_API_TOKEN` already needs
    **Workers R2 Storage: Edit** for the link graph; nothing new.
 2. Deploy, then let paid audits fill `targets.json` (or set
-   `BACKLINKS_EXTRA_TARGETS`), and run the workflow once by hand.
+   `BACKLINKS_EXTRA_TARGETS`), and run the Backlinks workflow once by hand; the Link check crawl runs
+   after it on Thursday (or by hand) with the same secrets.
 
 ## Cost and limits
 
 - Build: free GitHub Actions minutes (public repo, 20 concurrent jobs), about 5
-  hours wall time a month. A crawl has about 100,000 WAT files; the default
-  4,000 is a 4% sample, so expect the stronger, more-crawled links rather than
-  every link. Raise `max_files` only as far as the 290-minute budget allows
-  (about 200 files per job with the default).
-- Storage: a few KB per target per month in R2. Delete
-  `backlinks/<crawl>/` folders older than the previous crawl.
+  hours wall time a week, plus one 5-hour crawler job. A crawl has about
+  100,000 WAT files; each run reads as many as fit in 290 minutes and the next
+  run continues, so coverage grows each week until the whole crawl is read.
+  `backlinks/current.json` shows `files` read out of `crawlFiles`.
+- Storage: a few KB per target per crawl in R2, plus the merged parts of the
+  crawl being read. Domain files two crawls old are deleted when a new crawl
+  is published.
 - "New" and "no longer seen" compare two samples, so treat them as hints.
 - Check Common Crawl's terms of use (commoncrawl.org/terms-of-use) before
   marketing the data as a standalone product.

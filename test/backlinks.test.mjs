@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import fc from "fast-check";
-import { mergeBacklinkParts, pickFiles, scanWatFiles } from "../server/build-backlinks.js";
+import { mergeBacklinkParts, scanWatFiles, shareOf } from "../server/build-backlinks.js";
 import {
   BACKLINKS_POINTER_KEY,
   BACKLINKS_TARGETS_KEY,
@@ -104,7 +104,7 @@ test("builds page-level backlinks from WAT files and serves them from R2", async
     for (const shard of ["0/2", "1/2"]) {
       parts.push(
         await scanWatFiles({
-          files: pickFiles(files, 0, shard),
+          files: shareOf(files, shard),
           targets: TARGETS,
           crawl: "test-1",
           shard,
@@ -117,7 +117,7 @@ test("builds page-level backlinks from WAT files and serves them from R2", async
       3
     );
     const out = join(dir, "out");
-    const pointer = mergeBacklinkParts({ parts, crawl: "test-1", previous: "test-0", out });
+    const { pointer } = mergeBacklinkParts({ parts, crawl: "test-1", previous: "test-0", out });
     assert.equal(pointer.targets, 3);
     assert.equal(pointer.withLinks, 3);
 

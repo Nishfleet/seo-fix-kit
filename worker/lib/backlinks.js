@@ -3,6 +3,7 @@ import {
   BACKLINKS_SHOWN,
   BACKLINKS_TARGETS_KEY,
   backlinksKey,
+  backlinksLiveKey,
   mergeBacklinkTargets
 } from "../../shared/backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
@@ -22,11 +23,19 @@ async function currentPointer(env, now = Date.now()) {
   return state.pointer;
 }
 
-async function readDomainFile(env, crawl, domain) {
-  if (!crawl || !env.REPORTS) return null;
-  const object = await env.REPORTS.get(backlinksKey(crawl, domain));
+async function readGzip(env, key) {
+  const object = await env.REPORTS.get(key);
   if (!object) return null;
   return JSON.parse(await new Response(object.body.pipeThrough(new DecompressionStream("gzip"))).text());
+}
+
+const readDomainFile = (env, crawl, domain) =>
+  crawl && env.REPORTS ? readGzip(env, backlinksKey(crawl, domain)) : null;
+
+export function comparableSamples(pointer) {
+  const before = Number(pointer?.previousFiles || 0);
+  const now = Number(pointer?.files || 0);
+  return !before || !now || (now >= before * 0.8 && now <= before * 1.25);
 }
 
 const sourceDomainOf = (url) => registrableDomain(url);
@@ -35,26 +44,47 @@ export async function backlinksFor(env, domain, refs = []) {
   try {
     const pointer = await currentPointer(env);
     if (!pointer || !domain) return null;
-    const [file, previous] = await Promise.all([
+    const [file, previous, live] = await Promise.all([
       readDomainFile(env, pointer.crawl, domain),
-      readDomainFile(env, pointer.previous, domain).catch(() => null)
+      comparableSamples(pointer) ? readDomainFile(env, pointer.previous, domain)?.catch(() => null) : null,
+      readGzip(env, backlinksLiveKey(domain)).catch(() => null)
     ]);
     if (!file) return null;
     const authority = new Map(refs);
     const before = previous ? new Set(previous.links.map((link) => sourceDomainOf(link.source))) : null;
     const now = new Set(file.links.map((link) => sourceDomainOf(link.source)));
-    const links = file.links
+    const checks = live?.pages || {};
+    const knownSources = new Set(file.links.map((link) => link.source));
+    const discovered = (live?.discovered || []).filter((link) => !knownSources.has(link.source));
+    const links = [...file.links, ...discovered.map((link) => ({ ...link, discovered: true }))]
       .map((link) => {
         const source = sourceDomainOf(link.source);
-        return { ...link, authority: authority.get(source) ?? null, isNew: before ? !before.has(source) : false };
+        const check = checks[link.source];
+        return {
+          ...link,
+          ...(check?.status === "live"
+            ? { anchor: check.anchor ?? link.anchor, nofollow: check.nofollow ?? link.nofollow }
+            : {}),
+          authority: authority.get(source) ?? null,
+          isNew: link.discovered ? true : before ? !before.has(source) : false,
+          verified: link.discovered ? "live" : check?.status || null,
+          verifiedAt: link.discovered ? live.checkedAt : check?.checkedAt || null
+        };
       })
+      .filter((link) => link.verified !== "removed" && link.verified !== "page-gone")
       .sort((a, b) => (b.authority ?? -1) - (a.authority ?? -1))
       .slice(0, BACKLINKS_SHOWN);
     return {
       crawl: pointer.crawl,
       previousCrawl: before ? pointer.previous : "",
       builtAt: pointer.builtAt,
-      total: Number(file.total || 0),
+      total: Number(file.total || 0) + discovered.length,
+      checkedAt: live?.checkedAt || "",
+      liveCounts: live?.counts || null,
+      lostLinks: file.links
+        .filter((link) => ["removed", "page-gone"].includes(checks[link.source]?.status))
+        .slice(0, 20)
+        .map((link) => ({ ...link, status: checks[link.source].status, checkedAt: checks[link.source].checkedAt })),
       sourceDomains: Number(file.sourceDomains || 0),
       assetLinksFiltered: Number(file.assetLinks || 0),
       links,

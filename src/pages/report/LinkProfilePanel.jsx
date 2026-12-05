@@ -18,6 +18,11 @@ const SiteRow = ({ row, label }) => (
   />
 );
 
+const day = (value) =>
+  value ? new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(new Date(value)) : "";
+
+const LOST_LABEL = { removed: "Link removed", "page-gone": "Linking page deleted" };
+
 export default function LinkProfilePanel({ profile }) {
   const month = profile.builtAt
     ? new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(profile.builtAt))
@@ -50,11 +55,21 @@ export default function LinkProfilePanel({ profile }) {
         {profile.backlinks?.links.slice(0, 20).map((link) => (
           <KeywordRankRow
             key={`backlink-${link.source} ${link.target}`}
-            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : ""}${link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}`}
+            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : ""}${link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
             title={link.source}
             detail={`→ ${link.target}`}
             proof={link.anchor ? `Anchor text: "${link.anchor}"` : "No anchor text (image or empty link)."}
             tone={link.isNew ? "is-live" : ""}
+          />
+        ))}
+        {profile.backlinks?.lostLinks?.slice(0, 10).map((link) => (
+          <KeywordRankRow
+            key={`lost-${link.source} ${link.target}`}
+            label={`${LOST_LABEL[link.status]} · checked ${day(link.checkedAt)}`}
+            title={link.source}
+            detail={`→ ${link.target}`}
+            proof="Ask the site to put the link back, or point it at the page that replaced the old one."
+            tone="is-lost"
           />
         ))}
       </div>
@@ -66,6 +81,8 @@ export default function LinkProfilePanel({ profile }) {
             ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
             : ""}
           .
+          {profile.backlinks.liveCounts &&
+            ` Our crawler re-checked them on ${day(profile.backlinks.checkedAt)}: ${formatCount(profile.backlinks.liveCounts.live)} still link, ${formatCount(profile.backlinks.liveCounts.removed + profile.backlinks.liveCounts["page-gone"])} were removed.`}
           {profile.backlinks.assetLinksFiltered > 0 &&
             ` ${formatCount(profile.backlinks.assetLinksFiltered)} links to images, scripts and CDN hosts are left out because they are embedded files, not backlinks.`}
         </p>

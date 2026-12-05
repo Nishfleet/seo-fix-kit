@@ -1,22 +1,22 @@
-name: Backlinks monthly build
+name: Backlinks weekly build
 
-# Scans a sample of a Common Crawl monthly crawl's WAT files for links to paying
+# Scans the newest Common Crawl crawl's WAT files for links to paying
 # customers' sites and their competitors, published to R2 for
-# worker/lib/backlinks.js (docs/backlinks.md). 20 parallel jobs of up to 5 hours
-# on free public-repo runners, no paid data.
+# worker/lib/backlinks.js (docs/backlinks.md). Each weekly run continues where
+# the last one stopped (backlinks/<crawl>/progress.json) until the whole crawl is
+# read: 20 jobs of 4 processes for up to 5 hours on free public-repo runners.
 
 on:
   schedule:
-    - cron: "41 3 20 * *"
+    - cron: "41 3 * * 1"
   workflow_dispatch:
     inputs:
       crawl:
         description: "Common Crawl crawl id, like CC-MAIN-2026-34 (blank = the BACKLINKS_CRAWL variable, else the newest crawl)"
         required: false
       max_files:
-        description: "WAT files to scan across all shards (about 100,000 make a full crawl)"
+        description: "Most WAT files per process this run (blank = as many as fit in 290 minutes)"
         required: false
-        default: "4000"
 
 concurrency:
   group: backlinks
@@ -27,6 +27,7 @@ permissions:
 
 env:
   SHARDS: 20
+  PROCS: 4
 
 jobs:
   prepare:
@@ -59,7 +60,7 @@ jobs:
     env:
       CRAWL: ${{ needs.prepare.outputs.crawl }}
       SHARD: ${{ matrix.shard }}
-      MAX_FILES: ${{ inputs.max_files || '4000' }}
+      MAX_FILES: ${{ inputs.max_files || '0' }}
       BACKLINKS_EXTRA_TARGETS: ${{ vars.BACKLINKS_EXTRA_TARGETS }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -72,7 +73,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Scan shard ${{ matrix.shard }} of ${{ needs.prepare.outputs.crawl }}
         run: >-
-          node --max-old-space-size=8192 server/build-backlinks.js scan --crawl "$CRAWL" --shard "$SHARD/$SHARDS"
+          node server/build-backlinks.js scan --crawl "$CRAWL" --shard "$SHARD/$SHARDS" --procs "$PROCS"
           --max-files "$MAX_FILES" --minutes 290 --run "$GITHUB_RUN_ID" --out "$RUNNER_TEMP/backlinks" --upload
 
   publish:
@@ -95,5 +96,5 @@ jobs:
           node-version-file: .nvmrc
       - name: Merge shards and publish ${{ needs.prepare.outputs.crawl }}
         run: >-
-          node --max-old-space-size=8192 server/build-backlinks.js publish --crawl "$CRAWL" --shards "$SHARDS"
+          node --max-old-space-size=8192 server/build-backlinks.js publish --crawl "$CRAWL" --shards "$((SHARDS * PROCS))"
           --run "$GITHUB_RUN_ID" --out "$RUNNER_TEMP/backlinks"
