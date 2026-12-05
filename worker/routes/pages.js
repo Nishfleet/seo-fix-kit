@@ -87,7 +87,7 @@ Agent-readable acquisition and action surfaces:
 - Public context for agents: ${origin}/llms.txt, ${origin}/.well-known/skill.md, ${origin}/demo, ${origin}/methodology, ${origin}/pricing, ${origin}/proof, ${origin}/support, and ${origin}/terms.
 - Anyone can check one page at ${origin}/check without an account. Signing in with an email link unlocks multi-page site audits on sites you verify.
 - Self-serve API setup is owner-scoped at ${origin}/api/developer, with API keys from ${origin}/api/developer/tokens and lifecycle webhooks from ${origin}/api/developer/webhooks.
-- Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET /v1/projects, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to audit.completed, audit.failed, page.critical_change and repair events; used by the Zapier app).
+- Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET/POST /v1/projects, POST /v1/projects/bulk, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to audit.completed, audit.failed, page.critical_change and repair events; used by the Zapier app).
 - Webhook events agents can subscribe to today: audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, and repair_action.regressed.
 - Worker-only large-crawl batch claim/process/proof endpoints require x-seofixkit-worker-token and are not available to normal bearer API keys.
 - MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, get_paid_ads_audit, write_ad_copy, apply_ads_changes, publish_ad_draft, domain_links, link_opportunities, record_outreach, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
@@ -220,14 +220,25 @@ function siteHeader(origin, currentPath = "") {
     </header>`;
 }
 
-const siteCtaBand = (origin) => `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
-        <h2 id="site-cta-title">See what’s wrong with your site.</h2>
-        <p>Check one page free with no account, or audit the whole site and fix what it finds.</p>
+const siteCtaBand = (
+  origin,
+  {
+    title = "See what’s wrong with your site.",
+    text = "Check one page free with no account, or audit the whole site and fix what it finds.",
+    primary = { href: "/check", label: "Check a page" },
+    secondary = { href: "/#get-started", label: "Create an account" }
+  } = {}
+) => `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
+        <h2 id="site-cta-title">${escapeHtml(title)}</h2>
+        <p>${escapeHtml(text)}</p>
         <div class="site-cta-actions">
-          <a class="btn btn-primary btn-lg" href="${origin}/check">Check a page <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn btn-secondary btn-lg" href="${origin}/#get-started">Create an account</a>
+          <a class="btn btn-primary btn-lg" href="${origin}${primary.href}">${escapeHtml(primary.label)} <span class="arrow" aria-hidden="true">→</span></a>
+          ${secondary ? `<a class="btn btn-secondary btn-lg" href="${origin}${secondary.href}">${escapeHtml(secondary.label)}</a>` : ""}
         </div>
       </section>`;
+
+const faqList = (items) =>
+  `<div class="faq">${items.map(({ q, a }) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("")}</div>`;
 
 function siteFooter(origin) {
   const link = ({ href, label }) => `<a href="${href.startsWith("/") ? origin + href : href}">${label}</a>`;
@@ -1146,9 +1157,7 @@ function publicProductPageHtml({
       ? `
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
-        <div class="faq-list">
-          ${faq.map(({ q, a }) => `<article class="faq-item"><h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p></article>`).join("")}
-        </div>
+        ${faqList(faq)}
       </section>
     `
       : "";
@@ -1192,9 +1201,6 @@ ${extraLd.join("\n")}
       .package-card a:hover { background: var(--accent-surface); border-color: var(--accent); text-decoration: none; }
       .check-list { display: grid; gap: 12px; list-style: none; margin: 0 0 16px; padding-left: 0; }
       .check-list li { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; min-width: 0; }
-      .faq-list { display: grid; gap: 12px; }
-      .faq-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; min-width: 0; }
-      .faq-item p { margin: 0; }
       .table-scroll { overflow-x: auto; }
       .view-compare { border-collapse: collapse; min-width: 520px; width: 100%; }
       .view-compare caption { color: var(--ink-muted); font-size: 14px; padding-bottom: 10px; text-align: left; }
@@ -1865,6 +1871,7 @@ export {
   SOCIAL_IMAGE_WIDTH,
   aiAnswerReadinessHtml,
   demoHtml,
+  faqList,
   homeMarkdown,
   llmsText,
   methodologyHtml,
@@ -1885,6 +1892,7 @@ export {
   publicAssetHead,
   publicProductPageHtml,
   renderedVsStaticAuditHtml,
+  siteCtaBand,
   siteFooter,
   siteHeader,
   shopifySeoAuditHtml,

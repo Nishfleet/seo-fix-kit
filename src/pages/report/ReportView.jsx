@@ -5,6 +5,14 @@ import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { translateReport } from "../../../shared/report-language.js";
 import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
+import {
+  ISSUE_CATEGORIES,
+  ISSUE_SORTS,
+  affectedUrls,
+  issueCategory,
+  issuesCsv,
+  visibleIssueList
+} from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { findingAnchor, formatCount } from "../../lib/format.js";
@@ -90,7 +98,37 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     count: filter.key === "all" ? issues.length : issues.filter((issue) => issue.severity === filter.key).length
   }));
   const showSeverityFilter = severityFilters.filter((filter) => filter.key !== "all" && filter.count).length > 1;
-  const visibleIssues = severityFilter === "all" ? issues : issues.filter((issue) => issue.severity === severityFilter);
+  const [issueQuery, setIssueQuery] = useState("");
+  const [issueCategoryFilter, setIssueCategoryFilter] = useState("all");
+  const [issueSort, setIssueSort] = useState("priority");
+  const issueCategories = useMemo(() => {
+    const counts = new Map();
+    for (const issue of issues) counts.set(issueCategory(issue), (counts.get(issueCategory(issue)) || 0) + 1);
+    return ISSUE_CATEGORIES.filter((item) => counts.has(item.key)).map((item) => ({
+      ...item,
+      count: counts.get(item.key)
+    }));
+  }, [issues]);
+  const visibleIssues = useMemo(
+    () =>
+      visibleIssueList(issues, {
+        query: issueQuery,
+        category: issueCategoryFilter,
+        severity: severityFilter,
+        sort: issueSort,
+        plan: report.repairPlan || []
+      }),
+    [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, report.repairPlan]
+  );
+  const issueFiltersOn = Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all";
+  const downloadIssuesCsv = () => {
+    const blob = new Blob([issuesCsv(visibleIssues, report.repairPlan || [])], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${(report.domain || report.url || "report").replace(/^https?:\/\//, "").replace(/[^a-z0-9.-]+/gi, "-")}-problems.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
@@ -252,6 +290,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {formatCount(pagesScanned)} of {formatCount(maxPages)} pages
               {report.summary?.crawlLimitHit ? " (page limit reached)" : ""}
             </span>
+            {report.crawlSettings?.summary?.length > 0 && (
+              <span>Crawled with {report.crawlSettings.summary.join(", ")}</span>
+            )}
             {expiresAt && <span>Kept until {expiresAt}</span>}
             {report.storageNote && <span>{report.storageNote}</span>}
           </p>
@@ -352,7 +393,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                             <a
                               href={`#${anchor}`}
                               onClick={() => {
-                                flushSync(() => setSeverityFilter("all"));
+                                flushSync(() => {
+                                  setSeverityFilter("all");
+                                  setIssueQuery("");
+                                  setIssueCategoryFilter("all");
+                                });
                                 openFinding(anchor);
                               }}
                             >
@@ -417,9 +462,70 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                     </div>
                   )}
                 </div>
+                {issues.length > 3 && (
+                  <div className="issue-toolbar" role="search" aria-label="Search and sort problems">
+                    <label>
+                      <span className="visually-hidden">Search problems</span>
+                      <input
+                        onChange={(event) => setIssueQuery(event.target.value)}
+                        placeholder="Search problems, pages or fixes"
+                        type="search"
+                        value={issueQuery}
+                      />
+                    </label>
+                    {issueCategories.length > 1 && (
+                      <label>
+                        <span className="visually-hidden">Category</span>
+                        <select
+                          onChange={(event) => setIssueCategoryFilter(event.target.value)}
+                          value={issueCategoryFilter}
+                        >
+                          <option value="all">All categories</option>
+                          {issueCategories.map((item) => (
+                            <option key={item.key} value={item.key}>
+                              {item.label} ({item.count})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <label>
+                      <span className="visually-hidden">Sort by</span>
+                      <select onChange={(event) => setIssueSort(event.target.value)} value={issueSort}>
+                        {ISSUE_SORTS.map((item) => (
+                          <option key={item.key} value={item.key}>
+                            Sort: {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {!report.teaser && (
+                      <button className="app-button-secondary" onClick={downloadIssuesCsv} type="button">
+                        Download CSV{issueFiltersOn ? ` (${visibleIssues.length})` : ""}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {issueFiltersOn && (
+                  <p className="quiet-note" aria-live="polite">
+                    Showing {visibleIssues.length} of {issues.length}.{" "}
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        setIssueQuery("");
+                        setIssueCategoryFilter("all");
+                        setSeverityFilter("all");
+                      }}
+                      type="button"
+                    >
+                      Clear filters
+                    </button>
+                  </p>
+                )}
                 <div className="finding-list">
                   {visibleIssues.map((finding, index) => (
                     <FindingItem
+                      affected={report.teaser ? [] : affectedUrls(finding, issues)}
                       collapsible
                       defaultOpen={index === 0}
                       key={finding.id}
