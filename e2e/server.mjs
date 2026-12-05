@@ -396,7 +396,10 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/ai-visibility/tick" && request.method === "POST") {
-      const result = await runAiVisibility(env, { fetcher: fakeAnswerEngine });
+      const result = await runAiVisibility(env, {
+        fetcher: fakeAnswerEngine,
+        pageFetcher: async () => new Response("", { status: 404 })
+      });
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify(result));
       return;

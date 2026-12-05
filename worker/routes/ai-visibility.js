@@ -7,7 +7,9 @@ import {
   estimateMonthlyCost,
   normalizeHost
 } from "../../shared/ai-visibility.js";
-import { configuredEngines, engineStatus } from "../lib/ai-answer-engines.js";
+import { DEPTH_LIMITS, modelShifts, promptIdeas, repeatLimit, siteFacts } from "../../shared/ai-visibility-depth.js";
+import { configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
+import { paidPlanKey } from "../lib/spend-budget.js";
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -40,14 +42,18 @@ async function ownedSite(env, access, id) {
     .first();
 }
 
-async function latestReport(env, access, host) {
-  const row = await env.WAITLIST_DB.prepare(
+async function latestReportRow(env, access, host) {
+  return env.WAITLIST_DB.prepare(
     `SELECT id FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY created_at DESC LIMIT 1`
   )
     .bind(access.ownerEmail, host, `www.${host}`)
     .first();
+}
+
+async function latestReport(env, access, host) {
+  const row = await latestReportRow(env, access, host);
   const full = row ? await ownerReportRow(env, row.id, access) : null;
-  return full ? parseJson(full.report_json, null) : null;
+  return full ? { ...(parseJson(full.report_json, null) || {}), id: row.id } : null;
 }
 
 async function recentRuns(env, siteId, limit) {
@@ -76,7 +82,9 @@ function trendPoint(run) {
     at: run.finishedAt || run.startedAt,
     mentionRate: run.summary?.mentionRate ?? 0,
     citationRate: run.summary?.citationRate ?? 0,
-    share: brand?.share ?? 0
+    share: brand?.share ?? 0,
+    positiveRate: run.summary?.sentiment?.positiveRate ?? null,
+    models: run.summary?.models || {}
   };
 }
 
@@ -90,10 +98,12 @@ async function siteView(env, row, { detail = false } = {}) {
     running: running ? { startedAt: running.startedAt, progress: running.progress } : null,
     canRunNow: !running && !recentlyStarted(runs[0]),
     latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: latest.summary } : null,
-    trend: runs
-      .filter((run) => run.status === "done")
-      .reverse()
-      .map(trendPoint)
+    trend: modelShifts(
+      runs
+        .filter((run) => run.status === "done")
+        .reverse()
+        .map(trendPoint)
+    )
   };
   if (detail && latest) view.answers = await runSamples(env, latest.id);
   return view;
@@ -106,11 +116,13 @@ export async function getAiVisibility(request, env) {
   const founder = access.accessMode === "founder-override";
   const engines = engineStatus(env).map(({ secrets, ...engine }) => (founder ? { ...engine, secrets } : engine));
   const on = configuredEngines(env).map((engine) => engine.key);
+  const tier = plan.included ? await paidPlanKey(env, access.ownerEmail, access.accessMode) : "";
   const base = {
     ok: true,
-    plan,
+    plan: { ...plan, repeatLimit: plan.included ? repeatLimit(tier) : 1 },
     engines,
     ready: on.length > 0,
+    judge: Boolean(judgeEngine(env)),
     costPerSite: estimateMonthlyCost({
       prompts: AI_VISIBILITY_LIMITS.defaultPrompts,
       providers: on,
@@ -172,7 +184,11 @@ export async function createAiVisibilitySite(request, env) {
     aliases: input.aliases,
     competitors:
       Array.isArray(input.competitors) && input.competitors.length ? input.competitors : benchmarkCompetitors,
-    prompts: input.prompts
+    prompts: input.prompts,
+    personas: input.personas,
+    places: input.places,
+    facts: input.facts,
+    repeats: input.repeats
   });
   const prompts = settings.prompts?.length
     ? settings.prompts
@@ -187,8 +203,8 @@ export async function createAiVisibilitySite(request, env) {
   const firstRunAt = Number(recent?.n || 0) >= plan.siteLimit ? new Date(Date.parse(now) + DAY_MS).toISOString() : now;
   const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_sites (id, owner_email, access_mode, target_host, brand_json,
-      competitors_json, prompts_json, status, cadence_days, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?,
-      ?, ?, ?, 'active', ?, ?, ?, ?)`
+      competitors_json, prompts_json, personas_json, places_json, facts, auto_facts, repeats, status, cadence_days,
+      next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -198,6 +214,11 @@ export async function createAiVisibilitySite(request, env) {
       JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
       JSON.stringify(settings.competitors),
       JSON.stringify(prompts),
+      JSON.stringify(settings.personas),
+      JSON.stringify(settings.places),
+      settings.facts,
+      siteFacts(report, settings.brand),
+      settings.repeats,
       AI_VISIBILITY_CADENCE_DAYS,
       firstRunAt,
       now,
@@ -222,18 +243,29 @@ export async function updateAiVisibilitySite(request, env) {
     brand: input.brand ?? current.brand.name,
     aliases: input.aliases ?? current.brand.aliases,
     competitors: input.competitors ?? current.competitors,
-    prompts: input.prompts ?? current.prompts
+    prompts: input.prompts ?? current.prompts,
+    personas: input.personas ?? current.personas,
+    places: input.places ?? current.places,
+    facts: input.facts ?? current.facts,
+    repeats: input.repeats ?? current.repeats
   });
   if (!settings.prompts?.length) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
   const status = input.status === "paused" || input.status === "active" ? input.status : current.status;
+  const settingsChanged = ["brand", "facts", "prompts", "competitors"].some((key) => input[key] !== undefined);
+  const report = settingsChanged ? await latestReport(env, access, current.host) : null;
   await env.WAITLIST_DB.prepare(
-    `UPDATE ai_visibility_sites SET brand_json = ?, competitors_json = ?, prompts_json = ?, status = ?, updated_at = ?
-      WHERE id = ? AND owner_email = ?`
+    `UPDATE ai_visibility_sites SET brand_json = ?, competitors_json = ?, prompts_json = ?, personas_json = ?,
+      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, status = ?, updated_at = ? WHERE id = ? AND owner_email = ?`
   )
     .bind(
       JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
       JSON.stringify(settings.competitors),
       JSON.stringify(settings.prompts),
+      JSON.stringify(settings.personas),
+      JSON.stringify(settings.places),
+      settings.facts,
+      report ? siteFacts(report, settings.brand) || current.autoFacts : current.autoFacts,
+      settings.repeats,
       status,
       new Date().toISOString(),
       row.id,
@@ -294,4 +326,40 @@ export async function deleteAiVisibilitySite(request, env) {
     db.prepare(`DELETE FROM ai_visibility_sites WHERE id = ?`).bind(row.id)
   ]);
   return jsonNoStore({ ok: true });
+}
+
+export async function getAiVisibilityIdeas(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const site = siteFromRow(row);
+  const report = await latestReport(env, access, site.host);
+  const fanOutRow = report?.id
+    ? await env.WAITLIST_DB.prepare(
+        `SELECT result_json FROM report_fan_outs WHERE report_id = ? AND owner_email = ? AND status = 'ready' LIMIT 1`
+      )
+        .bind(report.id, access.ownerEmail)
+        .first()
+    : null;
+  const fanOut = (parseJson(fanOutRow?.result_json, null)?.rows || []).flatMap((page) =>
+    (page.questions || []).map((question) => ({ query: question.query, seed: page.seed }))
+  );
+  const ideas = promptIdeas({
+    tracked: site.prompts.map((prompt) => prompt.text),
+    brandNames: [site.brand.name, ...site.brand.aliases, site.host],
+    searchQueries: (report?.keywordRankAudit?.rows || []).map((entry) => ({
+      query: entry.query || entry.normalizedQuery || "",
+      impressions: Number(entry.impressions || 0)
+    })),
+    fanOut,
+    peopleAlsoAsk: report?.rankTracking?.peopleAlsoAsk || []
+  });
+  return jsonNoStore({
+    ok: true,
+    ideas,
+    room: Math.max(0, AI_VISIBILITY_LIMITS.prompts - site.prompts.length),
+    limit: DEPTH_LIMITS.ideas
+  });
 }

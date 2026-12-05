@@ -1,0 +1,391 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  buildRunItems,
+  findObjections,
+  inclusionConsistency,
+  listPageMentions,
+  lostCitations,
+  lostOverviewCitations,
+  modelShifts,
+  parseJudgeReply,
+  planItem,
+  promptIdeas,
+  promptVariants,
+  askedPrompt,
+  scoreSentiment
+} from "../shared/ai-visibility-depth.js";
+import { aiVisibilityRecommendations, summarizeRun } from "../shared/ai-visibility.js";
+import { askEngine } from "../worker/lib/ai-answer-engines.js";
+import { runAiVisibility } from "../worker/lib/ai-visibility.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const engines = (...keys) => keys.map((key) => ({ key, model: `${key}-m` }));
+
+test("run items: every question reaches every engine once, repeats stay inside the cap and skip ranking engines", () => {
+  for (let prompts = 1; prompts <= 25; prompts += 3) {
+    for (const list of [engines("openai"), engines("openai", "brave", "gemini"), engines("brave")]) {
+      for (const repeats of [1, 2, 3]) {
+        for (const cap of [0, 10, 120, 300]) {
+          const items = buildRunItems({ prompts, engines: list, repeats, cap });
+          const base = items.filter((item) => item.r === 0);
+          assert.equal(base.length, prompts * list.length, "the base pass is never cut");
+          assert.ok(items.length <= Math.max(cap, prompts * list.length), "repeats never pass the cap");
+          const keys = items.map((item) => `${item.p}:${item.e}:${item.r}`);
+          assert.equal(new Set(keys).size, keys.length, "no answer is asked twice");
+          assert.ok(items.every((item) => item.r < repeats));
+          assert.ok(items.filter((item) => item.r > 0).every((item) => list[item.e].key !== "brave"));
+        }
+      }
+    }
+  }
+  const plan = { prompts: ["a", "b"], engines: engines("openai", "gemini") };
+  assert.deepEqual(
+    [0, 1, 2, 3].map((index) => [planItem(plan, index).prompt, planItem(plan, index).engine.key]),
+    [
+      ["a", "openai"],
+      ["a", "gemini"],
+      ["b", "openai"],
+      ["b", "gemini"]
+    ],
+    "runs started before items existed map indexes the old way"
+  );
+});
+
+test("personas and places rotate across questions without adding answers", () => {
+  const variants = promptVariants(5, ["agency owner", "an in-house marketer"], ["Austin"]);
+  assert.equal(variants.length, 5);
+  assert.deepEqual(variants[1], { persona: "an in-house marketer", place: "Austin" });
+  assert.equal(askedPrompt("Best SEO tool?", variants[0]), "I'm an agency owner based in Austin. Best SEO tool?");
+  assert.equal(askedPrompt("Best SEO tool?", variants[1]), "I'm an in-house marketer based in Austin. Best SEO tool?");
+  assert.equal(askedPrompt("Best SEO tool?", { persona: "", place: "" }), "Best SEO tool?");
+});
+
+test("tone, objections and judge replies are read from the brand's own sentences", () => {
+  const text =
+    "Acme is the best pick for small teams and easy to set up. Rival is cheaper. However, Acme is expensive for agencies.";
+  assert.equal(scoreSentiment(text, ["Acme"]), "mixed");
+  assert.equal(scoreSentiment("Rival is great.", ["Acme"]), null);
+  assert.equal(scoreSentiment("Acme is a trusted, reliable choice.", ["Acme"]), "positive");
+  assert.deepEqual(findObjections(text, ["Acme"]), ["However, Acme is expensive for agencies."]);
+  assert.deepEqual(
+    parseJudgeReply(
+      'Sure: {"sentiment":"negative","objections":["Pricey"],"wrongFacts":[{"claim":"No free trial","fact":"14-day free trial"},{"claim":"x"}]}'
+    ),
+    {
+      sentiment: "negative",
+      objections: ["Pricey"],
+      wrongFacts: [{ claim: "No free trial", fact: "14-day free trial" }]
+    }
+  );
+  assert.equal(parseJudgeReply("no json here"), null);
+  assert.equal(parseJudgeReply('{"sentiment":"ecstatic"}').sentiment, null);
+});
+
+test("lost citations: engine pairs that stopped citing, and AI Overview sources dropped since the last run", () => {
+  const before = [
+    { provider: "openai", prompt: "q1", cited: true },
+    { provider: "gemini", prompt: "q1", cited: true },
+    { provider: "openai", prompt: "q2", cited: false }
+  ];
+  const now = [
+    { provider: "openai", prompt: "q1", cited: false, citedHosts: ["rival.com"] },
+    { provider: "openai", prompt: "q1", cited: true, citedHosts: [] },
+    { provider: "gemini", prompt: "q1", cited: false, citedHosts: ["g2.com", "rival.com"] },
+    { provider: "openai", prompt: "q2", cited: false }
+  ];
+  assert.deepEqual(lostCitations(before, now), [
+    { source: "gemini", prompt: "q1", replacedBy: ["g2.com", "rival.com"] }
+  ]);
+  assert.deepEqual(
+    lostCitations(before, [{ provider: "gemini", prompt: "q1", error: "timeout" }]),
+    [],
+    "a failed answer is not a loss"
+  );
+  const snapshots = [
+    { keyword: "saw", market: "us", checkedAt: "2026-12-01", aiSources: ["acme.com", "wiki.org"] },
+    { keyword: "saw", market: "us", checkedAt: "2026-12-08", aiSources: ["wiki.org", "rival.com"] },
+    { keyword: "drill", market: "us", checkedAt: "2026-12-01", aiSources: ["acme.com"] },
+    { keyword: "drill", market: "us", checkedAt: "2026-12-02", aiSources: [] }
+  ];
+  assert.deepEqual(lostOverviewCitations(snapshots, "acme.com", "2026-12-05"), [
+    { source: "google_aio", prompt: "saw", replacedBy: ["rival.com"] }
+  ]);
+});
+
+test("summaries add tone, consistency, platforms, best-of lists and model shifts; recommendations act on them", () => {
+  const site = { brand: { name: "Acme", host: "acme.com" }, competitors: [{ name: "Rival", host: "rival.com" }] };
+  const sample = (provider, prompt, mentioned, extra = {}) => ({
+    provider,
+    prompt,
+    mentioned,
+    cited: false,
+    position: mentioned ? 1 : null,
+    competitors: [{ name: "Rival", mentioned: !mentioned }],
+    citedHosts: [],
+    citations: [],
+    model: `${provider}-1`,
+    ...extra
+  });
+  const samples = [
+    sample("openai", "best saw", true, {
+      depth: {
+        sentiment: "negative",
+        objections: ["Too pricey"],
+        wrongFacts: [{ claim: "No trial", fact: "Free trial" }]
+      }
+    }),
+    sample("openai", "best saw", false, {
+      citations: [
+        { url: "https://www.reddit.com/r/tools/comments/1/best_saw", title: "Best saw?" },
+        { url: "https://blog.example/best-saws-2026", title: "The 10 best saws of 2026" }
+      ],
+      citedHosts: ["reddit.com", "blog.example"]
+    }),
+    sample("gemini", "best saw", true, { depth: { sentiment: "positive", objections: [], wrongFacts: [] } })
+  ];
+  const summary = summarizeRun(samples, site);
+  assert.deepEqual(summary.prompts[0].providers.openai.answers, 2);
+  assert.equal(summary.prompts[0].providers.openai.named, 1);
+  assert.equal(summary.sentiment.negative, 1);
+  assert.equal(summary.wrongFacts[0].claim, "No trial");
+  assert.deepEqual(summary.consistency, { pairs: 1, answers: 2, inclusionRate: 50, always: 0, sometimes: 1, never: 0 });
+  assert.equal(summary.platforms[0].platform, "reddit");
+  assert.deepEqual(
+    summary.listPages.map((page) => page.url),
+    ["https://blog.example/best-saws-2026"],
+    "Reddit threads are platform sources, not list pages"
+  );
+  assert.deepEqual(summary.models, { gemini: ["gemini-1"], openai: ["openai-1"] });
+
+  summary.listPages[0] = { ...summary.listPages[0], includesYou: false, rivals: ["Rival"] };
+  summary.lostCitations = [{ source: "google_aio", prompt: "best saw", replacedBy: ["rival.com"] }];
+  const kinds = aiVisibilityRecommendations(summary, site).map((item) => item.kind);
+  for (const kind of ["wrong_fact", "citation_lost", "list_gap", "objection", "unsteady"])
+    assert.ok(kinds.includes(kind), kind);
+
+  const points = modelShifts([
+    { at: "1", models: { openai: ["gpt-a"] } },
+    { at: "2", models: { openai: ["gpt-b"], gemini: ["g"] } }
+  ]);
+  assert.deepEqual(points[1].shifts, [{ provider: "openai", from: "gpt-a", to: "gpt-b" }]);
+  assert.deepEqual(points[0].shifts, []);
+});
+
+test("list pages and prompt ideas", () => {
+  assert.deepEqual(
+    listPageMentions(
+      "<h2>1. Rival</h2><script>Acme</script><p>2. Other</p>",
+      ["Acme"],
+      [{ name: "Rival", host: "rival.com" }]
+    ),
+    { includesYou: false, rivals: ["Rival"] }
+  );
+  const ideas = promptIdeas({
+    tracked: ["What is the best saw?"],
+    brandNames: ["Acme"],
+    peopleAlsoAsk: [{ text: "Which saw lasts longest?", keyword: "saw" }],
+    searchQueries: [
+      { query: "best saw", impressions: 10 },
+      { query: "acme saw review", impressions: 99 },
+      { query: "how to sharpen a saw", impressions: 50 },
+      { query: "saw blades", impressions: 70 }
+    ],
+    fanOut: [{ query: "cordless vs corded saw", seed: "best saw" }]
+  });
+  assert.deepEqual(
+    ideas.map((idea) => [idea.text, idea.source]),
+    [
+      ["Which saw lasts longest?", "people_also_ask"],
+      ["how to sharpen a saw?", "search"],
+      ["cordless vs corded saw?", "fan_out"]
+    ]
+  );
+  assert.equal(inclusionConsistency([{ provider: "a", prompt: "q", mentioned: true }]), null);
+});
+
+test("Grok and Brave answer through their own APIs", async () => {
+  let sent;
+  const grok = await askEngine(
+    { AI_VISIBILITY_XAI_API_KEY: "x" },
+    { key: "xai", model: "grok-4.7" },
+    "best saw?",
+    async (url, init) => {
+      sent = { url, body: JSON.parse(init.body) };
+      return Response.json({
+        model: "grok-4.7-0901",
+        output: [
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: "Acme",
+                annotations: [{ type: "url_citation", url: "https://a.com/x", title: "A" }]
+              }
+            ]
+          }
+        ],
+        citations: ["https://b.com/y"]
+      });
+    }
+  );
+  assert.equal(sent.url, "https://api.x.ai/v1/responses");
+  assert.deepEqual(sent.body.tools, [{ type: "web_search" }]);
+  assert.equal(grok.model, "grok-4.7-0901");
+  assert.deepEqual(
+    grok.citations.map((row) => row.url),
+    ["https://a.com/x", "https://b.com/y"]
+  );
+
+  const brave = await askEngine(
+    { BRAVE_SEARCH_API_KEY: "b" },
+    { key: "brave", model: "brave-web-search" },
+    "best saw?",
+    async (url, init) => {
+      sent = { url, headers: init.headers };
+      return Response.json({
+        web: { results: [{ title: "<strong>Acme</strong> saws", url: "https://acme.com/", description: "Top saws" }] }
+      });
+    }
+  );
+  assert.match(sent.url, /^https:\/\/api\.search\.brave\.com\/res\/v1\/web\/search\?q=best\+saw%3F&count=10/);
+  assert.equal(sent.headers["x-subscription-token"], "b");
+  assert.deepEqual(brave, {
+    text: "1. Acme saws: Top saws",
+    citations: [{ url: "https://acme.com/", title: "Acme saws" }],
+    model: "brave-web-search"
+  });
+});
+
+test("a scheduled run asks as personas, repeats within the Pro cap, judges named answers and alerts on a lost citation", async () => {
+  const db = createTestD1();
+  const owner = "pro@acme.dev";
+  const at = "2026-12-01T00:00:00.000Z";
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("api_webhooks", {
+    id: "w1",
+    owner_email: owner,
+    url: "https://hooks.example/seo",
+    events_json: JSON.stringify(["ai_visibility.citation_lost"]),
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("ai_visibility_sites", {
+    id: "s1",
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: JSON.stringify({ name: "Acme", aliases: [] }),
+    competitors_json: JSON.stringify([{ name: "Rival", host: "rival.com" }]),
+    prompts_json: JSON.stringify([{ text: "Best saw?" }, { text: "Saw for decks?" }]),
+    personas_json: JSON.stringify(["deck builder"]),
+    facts: "Acme has a 14-day free trial.",
+    repeats: 2,
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("ai_visibility_runs", {
+    id: "old",
+    site_id: "s1",
+    owner_email: owner,
+    status: "done",
+    plan_json: "{}",
+    total: 1,
+    cursor: 1,
+    summary_json: "{}",
+    started_at: "2026-11-20T00:00:00.000Z",
+    finished_at: "2026-11-20T01:00:00.000Z"
+  });
+  db.insert("ai_visibility_samples", {
+    run_id: "old",
+    item_index: 0,
+    site_id: "s1",
+    provider: "openai",
+    prompt: "Best saw?",
+    cited: 1,
+    created_at: "2026-11-20T00:30:00.000Z"
+  });
+
+  const asked = [];
+  const hooks = [];
+  const fetcher = async (url, init) => {
+    if (String(url).startsWith("https://hooks.example")) {
+      hooks.push(JSON.parse(init.body));
+      return new Response("ok");
+    }
+    const body = JSON.parse(init.body);
+    if (!body.tools) {
+      return Response.json({
+        output: [
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: '{"sentiment":"mixed","objections":["Costs more"],"wrongFacts":[{"claim":"Acme has no trial","fact":"Acme has a 14-day free trial."}]}'
+              }
+            ]
+          }
+        ]
+      });
+    }
+    asked.push(body.input);
+    return Response.json({
+      model: "gpt-5-mini-2026",
+      output: [
+        {
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text: "Acme is popular but Acme has no trial. Rival is cheaper.",
+              annotations: [{ type: "url_citation", url: "https://rival.com/saws", title: "Rival" }]
+            }
+          ]
+        }
+      ]
+    });
+  };
+  const env = {
+    WAITLIST_DB: db,
+    AI_VISIBILITY_OPENAI_API_KEY: "k",
+    SEOFIXKIT_API_WEBHOOK_SECRET: "s"
+  };
+  const result = await runAiVisibility(env, {
+    fetcher,
+    pageFetcher: fetcher,
+    webhookOptions: { fetcher, resolvesToPrivateAddress: async () => false }
+  });
+  assert.equal(result.started, 1);
+  assert.equal(result.sampled, 4, "2 questions, 1 engine, asked twice under the Pro repeat limit");
+  assert.equal(result.finished, 1);
+  assert.ok(asked.every((input) => input.startsWith("I'm a deck builder. ")));
+  const rows = db.rows(
+    `SELECT repeat_index, persona, sentiment, analysis_json, model FROM ai_visibility_samples WHERE run_id != 'old' ORDER BY item_index`
+  );
+  assert.deepEqual(
+    rows.map((row) => row.repeat_index),
+    [0, 0, 1, 1]
+  );
+  assert.ok(
+    rows.every((row) => row.persona === "deck builder" && row.sentiment === "mixed" && row.model === "gpt-5-mini-2026")
+  );
+  const run = db.rows(`SELECT summary_json FROM ai_visibility_runs WHERE id != 'old'`)[0];
+  const summary = JSON.parse(run.summary_json);
+  assert.equal(summary.wrongFacts[0].claim, "Acme has no trial");
+  assert.equal(summary.consistency.inclusionRate, 100);
+  assert.deepEqual(summary.lostCitations, [{ source: "openai", prompt: "Best saw?", replacedBy: ["rival.com"] }]);
+  assert.equal(hooks.length, 1);
+  assert.equal(hooks[0].event, "ai_visibility.citation_lost");
+  assert.deepEqual(hooks[0].data.lost, summary.lostCitations);
+});

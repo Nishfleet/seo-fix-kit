@@ -5,7 +5,8 @@ const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
   "Answer the question the way you would for a buyer researching options. Name specific companies or products where relevant and cite your sources.";
 
-const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini"];
+const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini", "xai", "brave"];
+const JUDGE_ORDER = ["openai", "gemini", "anthropic", "xai"];
 
 class EngineError extends Error {
   constructor(message, status = 0) {
@@ -55,8 +56,13 @@ function parseOpenAi(payload) {
       }
     }
   }
-  return { text: parts.join("\n"), citations: uniqueCitations(citations) };
+  for (const url of Array.isArray(payload?.citations) ? payload.citations : []) {
+    citations.push(typeof url === "string" ? citation(url) : citation(url?.url, url?.title));
+  }
+  return { text: parts.join("\n"), citations: uniqueCitations(citations), model: servedModel(payload?.model) };
 }
+
+const servedModel = (value) => cleanText(value, 80);
 
 function parseAnthropic(payload) {
   const parts = [];
@@ -67,7 +73,7 @@ function parseAnthropic(payload) {
       for (const note of block.citations || []) citations.push(citation(note.url, note.title));
     }
   }
-  return { text: parts.join(""), citations: uniqueCitations(citations) };
+  return { text: parts.join(""), citations: uniqueCitations(citations), model: servedModel(payload?.model) };
 }
 
 function parsePerplexity(payload) {
@@ -85,7 +91,7 @@ function parsePerplexity(payload) {
     .filter((item) => item?.type === "search_results")
     .flatMap((item) => item.results || [])
     .map((row) => citation(row?.url, row?.title));
-  return { text, citations: uniqueCitations(results) };
+  return { text, citations: uniqueCitations(results), model: servedModel(payload?.model) };
 }
 
 export const perplexityModel = (model) =>
@@ -97,7 +103,17 @@ function parseGemini(payload) {
   const citations = (candidate?.groundingMetadata?.groundingChunks || []).map((chunk) =>
     citation(chunk?.web?.uri, chunk?.web?.title)
   );
-  return { text, citations: uniqueCitations(citations) };
+  return { text, citations: uniqueCitations(citations), model: servedModel(payload?.modelVersion) };
+}
+
+export function parseBrave(payload) {
+  const results = (Array.isArray(payload?.web?.results) ? payload.web.results : []).slice(0, 10);
+  const strip = (value) => String(value || "").replace(/<[^>]+>/g, "");
+  return {
+    text: results.map((row, index) => `${index + 1}. ${strip(row?.title)}: ${strip(row?.description)}`).join("\n"),
+    citations: uniqueCitations(results.map((row) => citation(row?.url, strip(row?.title)))),
+    model: "brave-web-search"
+  };
 }
 
 const ENGINES = {
@@ -188,6 +204,110 @@ const ENGINES = {
     }
   }
 };
+
+ENGINES.xai = {
+  keys: ["AI_VISIBILITY_XAI_API_KEY"],
+  modelVar: "AI_VISIBILITY_XAI_MODEL",
+  defaultModel: "grok-4.7",
+  async ask(env, model, prompt, fetcher) {
+    const payload = await postJson(
+      fetcher,
+      "https://api.x.ai/v1/responses",
+      { authorization: `Bearer ${env.AI_VISIBILITY_XAI_API_KEY}` },
+      { model, instructions: SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }], store: false }
+    );
+    return parseOpenAi(payload);
+  }
+};
+
+ENGINES.brave = {
+  keys: ["BRAVE_SEARCH_API_KEY"],
+  modelVar: "",
+  defaultModel: "brave-web-search",
+  async ask(env, _model, prompt, fetcher) {
+    const params = new URLSearchParams({ q: cleanText(prompt, 400), count: "10", safesearch: "moderate" });
+    const country = cleanText(env.BRAVE_SEARCH_COUNTRY, 2).toUpperCase();
+    if (/^[A-Z]{2}$/.test(country)) params.set("country", country);
+    const response = await fetcher(`https://api.search.brave.com/res/v1/web/search?${params}`, {
+      headers: { accept: "application/json", "x-subscription-token": env.BRAVE_SEARCH_API_KEY },
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload) throw new EngineError(`HTTP ${response.status}`, response.status);
+    return parseBrave(payload);
+  }
+};
+
+const JUDGES = {
+  openai: {
+    modelVar: "AI_VISIBILITY_JUDGE_OPENAI_MODEL",
+    defaultModel: "gpt-5-mini",
+    async ask(env, model, { system, user }, fetcher) {
+      const payload = await postJson(
+        fetcher,
+        "https://api.openai.com/v1/responses",
+        { authorization: `Bearer ${env.AI_VISIBILITY_OPENAI_API_KEY}` },
+        { model, instructions: system, input: user, store: false }
+      );
+      return parseOpenAi(payload).text;
+    }
+  },
+  gemini: {
+    modelVar: "AI_VISIBILITY_JUDGE_GEMINI_MODEL",
+    defaultModel: "gemini-2.5-flash",
+    async ask(env, model, { system, user }, fetcher) {
+      const payload = await postJson(
+        fetcher,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { "x-goog-api-key": env.AI_VISIBILITY_GEMINI_API_KEY },
+        {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: user }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        }
+      );
+      return parseGemini(payload).text;
+    }
+  },
+  anthropic: {
+    modelVar: "AI_VISIBILITY_JUDGE_ANTHROPIC_MODEL",
+    defaultModel: "claude-haiku-5-5",
+    async ask(env, model, { system, user }, fetcher) {
+      const payload = await postJson(
+        fetcher,
+        "https://api.anthropic.com/v1/messages",
+        { "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+        { model, max_tokens: 1024, system, messages: [{ role: "user", content: user }] }
+      );
+      return parseAnthropic(payload).text;
+    }
+  },
+  xai: {
+    modelVar: "AI_VISIBILITY_JUDGE_XAI_MODEL",
+    defaultModel: "grok-4.7",
+    async ask(env, model, { system, user }, fetcher) {
+      const payload = await postJson(
+        fetcher,
+        "https://api.x.ai/v1/responses",
+        { authorization: `Bearer ${env.AI_VISIBILITY_XAI_API_KEY}` },
+        { model, instructions: system, input: user, store: false }
+      );
+      return parseOpenAi(payload).text;
+    }
+  }
+};
+
+export function judgeEngine(env) {
+  const on = new Set(configuredEngines(env).map((engine) => engine.key));
+  const key = JUDGE_ORDER.find((name) => on.has(name));
+  return key ? { key, model: cleanText(env[JUDGES[key].modelVar], 80) || JUDGES[key].defaultModel } : null;
+}
+
+export function askJudge(env, judge, prompt, fetcher = vendorFetch) {
+  const definition = JUDGES[judge?.key];
+  if (!definition) return Promise.reject(new EngineError(`Unknown judge ${judge?.key}`));
+  return definition.ask(env, judge.model, prompt, fetcher);
+}
 
 export function engineStatus(env) {
   return ENGINE_KEYS.map((key) => ({

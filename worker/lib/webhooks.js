@@ -11,6 +11,7 @@ const WEBHOOK_EVENT_LOG_MAX_CHARS = 100_000;
 
 function cleanWebhookEvents(events) {
   const allowed = new Set([
+    "ai_visibility.citation_lost",
     "audit.completed",
     "audit.failed",
     "large_crawl.created",
@@ -26,7 +27,13 @@ function cleanWebhookEvents(events) {
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
 }
 
-const SLACK_ALERT_EVENTS = ["audit.completed", "audit.failed", "repair_action.fixed", "repair_action.regressed"];
+const SLACK_ALERT_EVENTS = [
+  "audit.completed",
+  "audit.failed",
+  "repair_action.fixed",
+  "repair_action.regressed",
+  "ai_visibility.citation_lost"
+];
 
 async function apiWebhookSigningSecret(env, webhookId) {
   const seed = String(env.SEOFIXKIT_API_WEBHOOK_SECRET || "");

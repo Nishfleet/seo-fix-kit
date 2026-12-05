@@ -1,0 +1,562 @@
+import { cleanText } from "./text.js";
+
+export const DEPTH_LIMITS = Object.freeze({
+  personas: 3,
+  places: 3,
+  personaLength: 60,
+  placeLength: 60,
+  facts: 1200,
+  autoFacts: 1200,
+  objections: 3,
+  objectionLength: 160,
+  wrongFacts: 3,
+  claimLength: 200,
+  repeats: 3,
+  listPages: 10,
+  platformUrls: 5,
+  ideas: 30
+});
+
+export const RUN_ANSWER_CAP = Object.freeze({ proof_monitoring: 120, agency_workspace: 180, founder: 300 });
+export const REPEAT_LIMIT = Object.freeze({ proof_monitoring: 2, agency_workspace: 3, founder: 3 });
+
+export const RANKING_ENGINES = new Set(["brave"]);
+
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function namePattern(names) {
+  const clean = names.map((name) => cleanText(name, 80)).filter((name) => name.length >= 2);
+  if (!clean.length) return null;
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${clean.map(escape).join("|")})(?![\\p{L}\\p{N}])`, "iu");
+}
+
+export function sentences(text) {
+  return String(text || "")
+    .replace(/\[(\d+)\]/g, "")
+    .replace(/\*\*|__|`/g, "")
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((part) => part.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, "").trim())
+    .filter(Boolean);
+}
+
+export function brandSentences(text, names) {
+  const pattern = namePattern(names);
+  return pattern ? sentences(text).filter((sentence) => pattern.test(sentence)) : [];
+}
+
+const POSITIVE =
+  /\b(best|great|excellent|outstanding|recommend(?:ed)?|top(?:-rated| pick| choice)?|leading|popular|trusted|reliable|easy|intuitive|powerful|affordable|fast|strong|standout|favou?rite|loved|praised|well[- ]reviewed|solid|robust|ideal|perfect|impressive|generous|accurate)\b/gi;
+const NEGATIVE =
+  /\b(expensive|pricey|overpriced|costly|limited|lacks?|lacking|missing|slow|buggy|clunky|confusing|complicated|difficult|hard to|poor|weak|outdated|unreliable|complaints?|critici[sz]ed|issues?|problems?|drawbacks?|downsides?|cons?\b|steep|frustrat\w*|worse|worst|avoid|scam|not recommended|no longer|discontinued|shut down|hidden fees?)\b/gi;
+const CAVEAT = /\b(however|but|although|though|downside|drawback|cons?\b|caveat|keep in mind|note that|criticism)\b/i;
+
+function hits(pattern, text) {
+  return (String(text).match(pattern) || []).length;
+}
+
+export function scoreSentiment(text, names) {
+  const own = brandSentences(text, names);
+  if (!own.length) return null;
+  let positive = 0;
+  let negative = 0;
+  for (const sentence of own) {
+    const lowered = sentence.replace(/\bnot (?:the )?(?:best|great|cheap|easy|ideal)\b/gi, " limited ");
+    positive += hits(POSITIVE, lowered);
+    negative += hits(NEGATIVE, lowered);
+  }
+  if (positive && negative)
+    return positive >= negative * 3 ? "positive" : negative >= positive * 3 ? "negative" : "mixed";
+  if (positive) return "positive";
+  if (negative) return "negative";
+  return "neutral";
+}
+
+export function findObjections(text, names) {
+  const out = [];
+  const seen = new Set();
+  for (const sentence of brandSentences(text, names)) {
+    if (!CAVEAT.test(sentence) && !hits(NEGATIVE, sentence)) continue;
+    const clean = cleanText(sentence, DEPTH_LIMITS.objectionLength);
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= DEPTH_LIMITS.objections) break;
+  }
+  return out;
+}
+
+export const SENTIMENTS = ["positive", "neutral", "mixed", "negative"];
+
+export function judgePrompt({ brand, facts, answer }) {
+  const system =
+    "You review what an AI answer says about one brand. Reply with one JSON object only, no prose, in this shape: " +
+    '{"sentiment":"positive|neutral|mixed|negative","objections":["..."],"wrongFacts":[{"claim":"...","fact":"..."}]}. ' +
+    "sentiment is the answer's tone toward the brand. objections are concerns or drawbacks the answer raises about " +
+    "the brand, each under 15 words. wrongFacts lists only statements about the brand that contradict the facts " +
+    "given; leave it empty when the facts do not cover a claim. Never invent facts.";
+  const user = [
+    `Brand: ${brand.name}${brand.host ? ` (${brand.host})` : ""}`,
+    `Facts from the brand's own site:\n${facts ? facts : "None given."}`,
+    `AI answer:\n${cleanText(answer, 6000)}`
+  ].join("\n\n");
+  return { system, user };
+}
+
+export function parseJudgeReply(text) {
+  const raw = String(text || "");
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const sentiment = SENTIMENTS.includes(parsed.sentiment) ? parsed.sentiment : null;
+  const objections = [
+    ...new Set(
+      (Array.isArray(parsed.objections) ? parsed.objections : [])
+        .map((item) => cleanText(item, DEPTH_LIMITS.objectionLength))
+        .filter((item) => item.length >= 3)
+    )
+  ].slice(0, DEPTH_LIMITS.objections);
+  const wrongFacts = (Array.isArray(parsed.wrongFacts) ? parsed.wrongFacts : [])
+    .map((item) => ({
+      claim: cleanText(item?.claim, DEPTH_LIMITS.claimLength),
+      fact: cleanText(item?.fact, DEPTH_LIMITS.claimLength)
+    }))
+    .filter((item) => item.claim && item.fact)
+    .slice(0, DEPTH_LIMITS.wrongFacts);
+  return { sentiment, objections, wrongFacts };
+}
+
+export function answerDepth(text, names, judged = null) {
+  const fallbackSentiment = scoreSentiment(text, names);
+  if (fallbackSentiment === null) return { sentiment: null, objections: [], wrongFacts: [], judged: false };
+  if (judged) {
+    return {
+      sentiment: judged.sentiment || fallbackSentiment,
+      objections: judged.objections.length ? judged.objections : findObjections(text, names),
+      wrongFacts: judged.wrongFacts,
+      judged: true
+    };
+  }
+  return { sentiment: fallbackSentiment, objections: findObjections(text, names), wrongFacts: [], judged: false };
+}
+
+export function siteFacts(report, brand) {
+  const pages = Array.isArray(report?.pageSummaries) ? report.pageSummaries : [];
+  const pick = (pattern) => pages.find((page) => pattern.test(String(page.path || page.url || "")));
+  const chosen = [
+    pages.find((page) => /^\/?$/.test(String(page.path || "")) || page.path === "Home") || pages[0],
+    pick(/about|company|team/i),
+    pick(/pric|plans?\b/i),
+    pick(/features?|product|services?/i),
+    pick(/faq|help/i)
+  ].filter(Boolean);
+  const lines = [];
+  const seen = new Set();
+  for (const page of chosen) {
+    if (seen.has(page.url)) continue;
+    seen.add(page.url);
+    const parts = [page.title, page.h1, page.description].map((part) => cleanText(part, 300)).filter(Boolean);
+    if (parts.length) lines.push(`${page.path || page.url}: ${[...new Set(parts)].join(" · ")}`);
+  }
+  const text = lines.join("\n");
+  return text ? `${brand?.name ? `${brand.name} site pages\n` : ""}${text}`.slice(0, DEPTH_LIMITS.autoFacts) : "";
+}
+
+export function combinedFacts(ownerFacts, autoFacts) {
+  return [cleanText(ownerFacts, DEPTH_LIMITS.facts), String(autoFacts || "").slice(0, DEPTH_LIMITS.autoFacts)]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+export function cleanList(list, max, length) {
+  const out = [];
+  const seen = new Set();
+  for (const entry of Array.isArray(list) ? list : []) {
+    const clean = cleanText(entry, length);
+    const key = clean.toLowerCase();
+    if (clean.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function promptVariants(count, personas = [], places = []) {
+  const who = personas.length ? personas : [""];
+  const where = places.length ? places : [""];
+  const combos = who.flatMap((persona) => where.map((place) => ({ persona, place })));
+  return Array.from({ length: count }, (_, index) => combos[index % combos.length]);
+}
+
+export function askedPrompt(prompt, variant) {
+  const persona = cleanText(variant?.persona, DEPTH_LIMITS.personaLength);
+  const place = cleanText(variant?.place, DEPTH_LIMITS.placeLength);
+  if (!persona && !place) return prompt;
+  const article = /^[aeiou]/i.test(persona) ? "an" : "a";
+  const who = persona ? `I'm ${/^(a|an|the|my)\s/i.test(persona) ? persona : `${article} ${persona}`}` : "I'm";
+  return `${who}${place ? ` based in ${place}` : ""}. ${prompt}`;
+}
+
+export function repeatLimit(plan) {
+  return REPEAT_LIMIT[plan] || 1;
+}
+
+export function buildRunItems({ prompts, engines, repeats = 1, cap = Infinity }) {
+  const items = [];
+  for (let p = 0; p < prompts; p += 1) for (let e = 0; e < engines.length; e += 1) items.push({ p, e, r: 0 });
+  const sampled = engines
+    .map((engine, index) => ({ engine, index }))
+    .filter(({ engine }) => !RANKING_ENGINES.has(engine.key));
+  for (let r = 1; r < Math.max(1, Math.floor(repeats) || 1); r += 1) {
+    for (let p = 0; p < prompts; p += 1) {
+      for (const { index } of sampled) {
+        if (items.length >= cap) return items;
+        items.push({ p, e: index, r });
+      }
+    }
+  }
+  return items;
+}
+
+export function planItem(plan, index) {
+  if (Array.isArray(plan?.items) && plan.items[index]) {
+    const item = plan.items[index];
+    return { prompt: plan.prompts[item.p], promptIndex: item.p, engine: plan.engines[item.e], repeat: item.r };
+  }
+  const engines = plan?.engines?.length || 1;
+  const promptIndex = Math.floor(index / engines);
+  return { prompt: plan?.prompts?.[promptIndex], promptIndex, engine: plan?.engines?.[index % engines], repeat: 0 };
+}
+
+export function inclusionConsistency(samples) {
+  const pairs = new Map();
+  for (const sample of samples) {
+    if (sample.error) continue;
+    const key = `${sample.provider}\u0000${sample.prompt}`;
+    const row = pairs.get(key) || { answers: 0, named: 0 };
+    row.answers += 1;
+    if (sample.mentioned) row.named += 1;
+    pairs.set(key, row);
+  }
+  const repeated = [...pairs.values()].filter((row) => row.answers > 1);
+  if (!repeated.length) return null;
+  const always = repeated.filter((row) => row.named === row.answers).length;
+  const never = repeated.filter((row) => row.named === 0).length;
+  const answers = repeated.reduce((sum, row) => sum + row.answers, 0);
+  const named = repeated.reduce((sum, row) => sum + row.named, 0);
+  return {
+    pairs: repeated.length,
+    answers,
+    inclusionRate: Math.round((named * 100) / answers),
+    always,
+    sometimes: repeated.length - always - never,
+    never
+  };
+}
+
+const PLATFORMS = [
+  { key: "reddit", label: "Reddit", pattern: /(^|\.)reddit\.com$|(^|\.)redd\.it$/ },
+  { key: "youtube", label: "YouTube", pattern: /(^|\.)youtube\.com$|(^|\.)youtu\.be$/ },
+  { key: "linkedin", label: "LinkedIn", pattern: /(^|\.)linkedin\.com$|(^|\.)lnkd\.in$/ },
+  { key: "quora", label: "Quora", pattern: /(^|\.)quora\.com$/ },
+  { key: "x", label: "X", pattern: /(^|\.)(x|twitter)\.com$/ },
+  { key: "facebook", label: "Facebook", pattern: /(^|\.)facebook\.com$/ },
+  { key: "medium", label: "Medium", pattern: /(^|\.)medium\.com$/ },
+  { key: "wikipedia", label: "Wikipedia", pattern: /(^|\.)wikipedia\.org$/ },
+  { key: "g2", label: "G2", pattern: /(^|\.)g2\.com$/ },
+  { key: "capterra", label: "Capterra", pattern: /(^|\.)capterra\.com$/ },
+  { key: "trustpilot", label: "Trustpilot", pattern: /(^|\.)trustpilot\.com$/ },
+  { key: "github", label: "GitHub", pattern: /(^|\.)github\.com$/ },
+  { key: "tiktok", label: "TikTok", pattern: /(^|\.)tiktok\.com$/ }
+];
+
+export const PLATFORM_LABELS = Object.freeze(Object.fromEntries(PLATFORMS.map(({ key, label }) => [key, label])));
+
+export function sourcePlatform(host) {
+  const clean = String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+  const found = PLATFORMS.find(({ pattern }) => pattern.test(clean));
+  return found ? found.key : "";
+}
+
+function citationRows(samples, hostOf) {
+  const rows = [];
+  for (const sample of samples) {
+    if (sample.error) continue;
+    for (const citation of sample.citations || []) {
+      const host = hostOf(citation);
+      if (host) rows.push({ url: citation.url, title: citation.title || "", host, sample });
+    }
+  }
+  return rows;
+}
+
+export function platformSources(samples, hostOf) {
+  const byPlatform = new Map();
+  for (const row of citationRows(samples, hostOf)) {
+    const key = sourcePlatform(row.host);
+    if (!key) continue;
+    const entry = byPlatform.get(key) || { platform: key, label: PLATFORM_LABELS[key], count: 0, urls: new Map() };
+    entry.count += 1;
+    const link = entry.urls.get(row.url) || {
+      url: row.url,
+      title: cleanText(row.title, 160),
+      count: 0,
+      prompts: new Set()
+    };
+    link.count += 1;
+    link.prompts.add(row.sample.prompt);
+    entry.urls.set(row.url, link);
+    byPlatform.set(key, entry);
+  }
+  return [...byPlatform.values()]
+    .sort((a, b) => b.count - a.count || a.platform.localeCompare(b.platform))
+    .map((entry) => ({
+      platform: entry.platform,
+      label: entry.label,
+      count: entry.count,
+      urls: [...entry.urls.values()]
+        .sort((a, b) => b.count - a.count || a.url.localeCompare(b.url))
+        .slice(0, DEPTH_LIMITS.platformUrls)
+        .map((link) => ({
+          url: link.url,
+          title: link.title,
+          count: link.count,
+          prompts: [...link.prompts].slice(0, 3)
+        }))
+    }));
+}
+
+const LIST_PATTERN =
+  /\b(best|top[ -]?\d+|top (?:picks|tools|apps|options|choices)|alternatives?|vs\.?|versus|compared|comparison|reviews?|ranked|ranking)\b/i;
+
+export function looksLikeList(citation) {
+  let path;
+  try {
+    path = decodeURIComponent(new URL(citation.url).pathname).replace(/[-_/]+/g, " ");
+  } catch {
+    path = "";
+  }
+  return LIST_PATTERN.test(`${citation.title || ""} ${path}`);
+}
+
+export function listPageCandidates(samples, hostOf, { ownHost, competitorHosts = [], matches }) {
+  const pages = new Map();
+  for (const row of citationRows(samples, hostOf)) {
+    if (matches(row.host, ownHost) || competitorHosts.some((host) => host && matches(row.host, host))) continue;
+    if (sourcePlatform(row.host) && !["medium", "g2", "capterra"].includes(sourcePlatform(row.host))) continue;
+    if (!looksLikeList(row)) continue;
+    const entry = pages.get(row.url) || {
+      url: row.url,
+      host: row.host,
+      title: cleanText(row.title, 160),
+      count: 0,
+      prompts: new Set(),
+      engines: new Set()
+    };
+    entry.count += 1;
+    entry.prompts.add(row.sample.prompt);
+    entry.engines.add(row.sample.provider);
+    pages.set(row.url, entry);
+  }
+  return [...pages.values()]
+    .sort((a, b) => b.count - a.count || a.url.localeCompare(b.url))
+    .slice(0, DEPTH_LIMITS.listPages)
+    .map((entry) => ({ ...entry, prompts: [...entry.prompts].slice(0, 3), engines: [...entry.engines].sort() }));
+}
+
+export function listPageMentions(html, brandNames, competitors = []) {
+  const text = String(html || "")
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/\s+/g, " ");
+  const brand = namePattern(brandNames);
+  return {
+    includesYou: Boolean(brand && brand.test(text)),
+    rivals: competitors
+      .filter((entity) => {
+        const pattern = namePattern([entity.name, entity.host].filter(Boolean));
+        return pattern ? pattern.test(text) : false;
+      })
+      .map((entity) => entity.name)
+  };
+}
+
+export function depthSummary(samples) {
+  const answered = samples.filter((sample) => !sample.error && sample.mentioned);
+  const counts = Object.fromEntries(SENTIMENTS.map((key) => [key, 0]));
+  const objections = new Map();
+  const wrongFacts = new Map();
+  for (const sample of answered) {
+    const depth = sample.depth || {};
+    if (depth.sentiment && counts[depth.sentiment] !== undefined) counts[depth.sentiment] += 1;
+    for (const objection of depth.objections || []) {
+      const key = objection.toLowerCase();
+      const row = objections.get(key) || { text: objection, count: 0, engines: new Set(), prompts: new Set() };
+      row.count += 1;
+      row.engines.add(sample.provider);
+      row.prompts.add(sample.prompt);
+      objections.set(key, row);
+    }
+    for (const fact of depth.wrongFacts || []) {
+      const key = fact.claim.toLowerCase();
+      const row = wrongFacts.get(key) || { ...fact, count: 0, engines: new Set(), prompts: new Set() };
+      row.count += 1;
+      row.engines.add(sample.provider);
+      row.prompts.add(sample.prompt);
+      wrongFacts.set(key, row);
+    }
+  }
+  const scored = SENTIMENTS.reduce((sum, key) => sum + counts[key], 0);
+  const flatten = (map, limit) =>
+    [...map.values()]
+      .sort((a, b) => b.count - a.count || String(a.text || a.claim).localeCompare(String(b.text || b.claim)))
+      .slice(0, limit)
+      .map((row) => ({ ...row, engines: [...row.engines].sort(), prompts: [...row.prompts].slice(0, 3) }));
+  return {
+    sentiment: scored
+      ? {
+          ...counts,
+          scored,
+          positiveRate: Math.round((counts.positive * 100) / scored),
+          negativeRate: Math.round(((counts.negative + counts.mixed) * 100) / scored)
+        }
+      : null,
+    objections: flatten(objections, 8),
+    wrongFacts: flatten(wrongFacts, 8)
+  };
+}
+
+export function variantBreakdown(samples) {
+  const tally = (key) => {
+    const rows = new Map();
+    for (const sample of samples) {
+      if (sample.error || !sample[key]) continue;
+      const row = rows.get(sample[key]) || { name: sample[key], answers: 0, named: 0 };
+      row.answers += 1;
+      if (sample.mentioned) row.named += 1;
+      rows.set(sample[key], row);
+    }
+    return [...rows.values()]
+      .map((row) => ({ ...row, mentionRate: Math.round((row.named * 100) / row.answers) }))
+      .sort((a, b) => b.mentionRate - a.mentionRate || a.name.localeCompare(b.name));
+  };
+  const personas = tally("persona");
+  const places = tally("place");
+  return personas.length || places.length ? { personas, places } : null;
+}
+
+export function servedModels(samples) {
+  const out = {};
+  for (const sample of samples) {
+    if (sample.error || !sample.model) continue;
+    (out[sample.provider] ||= new Set()).add(sample.model);
+  }
+  return Object.fromEntries(Object.entries(out).map(([key, set]) => [key, [...set].sort()]));
+}
+
+export function modelShifts(points) {
+  return points.map((point, index) => {
+    const before = index ? points[index - 1].models || {} : null;
+    const shifts = [];
+    if (before) {
+      for (const [provider, models] of Object.entries(point.models || {})) {
+        const prior = before[provider];
+        if (!prior?.length || !models.length) continue;
+        if (prior.join(",") !== models.join(","))
+          shifts.push({ provider, from: prior.join(", "), to: models.join(", ") });
+      }
+    }
+    return { ...point, shifts };
+  });
+}
+
+export function lostCitations(previous, current) {
+  const key = (sample) => `${sample.provider}\u0000${sample.prompt}`;
+  const cited = new Map();
+  for (const sample of previous) if (!sample.error && sample.cited) cited.set(key(sample), sample);
+  const answeredNow = new Map();
+  for (const sample of current) {
+    if (sample.error) continue;
+    const row = answeredNow.get(key(sample)) || { cited: false, sample };
+    row.cited ||= Boolean(sample.cited);
+    answeredNow.set(key(sample), row);
+  }
+  const out = [];
+  for (const [pair, before] of cited) {
+    const now = answeredNow.get(pair);
+    if (!now || now.cited) continue;
+    out.push({
+      source: before.provider,
+      prompt: before.prompt,
+      replacedBy: [...new Set(now.sample.citedHosts || [])].slice(0, 3)
+    });
+  }
+  return out;
+}
+
+export function lostOverviewCitations(snapshots, domain, since = "") {
+  const byKeyword = new Map();
+  for (const row of snapshots) {
+    if (!Array.isArray(row.aiSources)) continue;
+    const key = `${row.keyword}\u0000${row.market || ""}`;
+    const list = byKeyword.get(key) || [];
+    list.push(row);
+    byKeyword.set(key, list);
+  }
+  const out = [];
+  for (const list of byKeyword.values()) {
+    list.sort((a, b) => String(b.checkedAt).localeCompare(String(a.checkedAt)));
+    const [latest, prior] = list;
+    if (!prior || (since && String(latest.checkedAt) <= since)) continue;
+    const had = prior.aiSources.includes(domain);
+    const has = latest.aiSources.includes(domain);
+    if (had && !has) {
+      out.push({
+        source: "google_aio",
+        prompt: latest.keyword,
+        replacedBy: latest.aiSources.filter((source) => !prior.aiSources.includes(source)).slice(0, 3)
+      });
+    }
+  }
+  return out.sort((a, b) => a.prompt.localeCompare(b.prompt));
+}
+
+const QUESTION =
+  /^(who|what|which|where|when|why|how|is|are|can|should|do|does|best|top)\b|\b(vs\.?|versus|alternatives?|best|review)\b/i;
+const ideaKey = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [], fanOut = [], peopleAlsoAsk = [] }) {
+  const brand = namePattern(brandNames);
+  const seen = new Set(tracked.map(ideaKey));
+  const out = [];
+  const add = (text, source, detail = "") => {
+    const clean = cleanText(text, 200).replace(/\s+\?$/, "?");
+    const key = ideaKey(clean);
+    if (!key || key.split(" ").length < 3 || seen.has(key) || (brand && brand.test(clean))) return;
+    seen.add(key);
+    out.push({ text: /[?]$/.test(clean) || !QUESTION.test(clean) ? clean : `${clean}?`, source, detail });
+  };
+  for (const question of peopleAlsoAsk) add(question.text || question, "people_also_ask", question.keyword || "");
+  for (const row of [...searchQueries].sort((a, b) => Number(b.impressions || 0) - Number(a.impressions || 0))) {
+    if (QUESTION.test(row.query || ""))
+      add(row.query, "search", row.impressions ? `${row.impressions} impressions` : "");
+  }
+  for (const row of fanOut) add(row.query || row, "fan_out", row.seed || "");
+  return out.slice(0, DEPTH_LIMITS.ideas);
+}

@@ -8,9 +8,22 @@ Weekly check of how answer engines answer your buyers' questions: whether they n
 - **Engines** (`worker/lib/ai-answer-engines.js`): ChatGPT (OpenAI Responses API + `web_search`), Claude (Messages API + `web_search`), Perplexity (Agent API + `web_search`), Gemini (Google Search grounding). All have live web search on, so answers and sources match what buyers see.
 - **Runs** (`worker/lib/ai-visibility.js`): the 15-minute cron starts due runs, freezes the questions, brand, competitors and engines in `plan_json`, samples 64 answers per tick (claimed with a compare-and-set on the cursor so overlapping ticks never ask twice), then writes one summary per run: mention rate, citation rate, share of voice, average rank, per-engine and per-question grids, top cited sources and recommendations. Samples are kept 180 days; summaries stay for the trend.
 
+## Deeper reads (build 6)
+
+`shared/ai-visibility-depth.js` (pure) and `worker/lib/ai-visibility-alerts.js`:
+
+- **Tone, objections, wrong facts.** Every answer that names the brand is read once by the cheapest configured model without web search (OpenAI, then Gemini, Anthropic, xAI; about $0.002 a read, `JUDGE_UNIT_COST_USD`), which returns its tone, the objections it raises and the claims that contradict the site's facts. The facts are what the owner writes on the site (Edit, "Facts answers should get right") plus the title, H1 and description of the home, about, pricing, product and FAQ pages from the latest audit, refreshed when the site's settings are saved. With no judge key a word-list read covers tone and objections; wrong facts need the judge.
+- **Model versions.** Each sample stores the model the engine says answered (`model` in the response, `modelVersion` for Gemini). Each run's summary lists them, and the trend marks the run where an engine's model changed.
+- **Personas and places.** Up to 3 buyer types and 3 places. They rotate across the questions ("I'm a deck builder based in Austin. ..."), so they never add answers or cost; the summary shows the mention rate for each.
+- **Inclusion from repeat asks.** Owners can ask each question up to 2 times per check (Pro) or 3 (Agency). The base pass (each question once per engine) always runs; repeats fill up to the plan's answer cap per run (`RUN_ANSWER_CAP`: Pro 120, Agency 180) and skip Brave, whose ranking does not vary. The summary reports how many question-engine pairs named the brand every time, some of the time or never.
+- **Platforms.** Citations on Reddit, YouTube, LinkedIn, Quora, X, Facebook, Medium, Wikipedia, G2, Capterra, Trustpilot, GitHub and TikTok are counted per platform with the exact threads and videos.
+- **Best-of lists without you.** Cited pages that look like lists or comparisons (title or path) are fetched once per run, politely (robots.txt, 10 s, 600 KB, `SEOFixKitBot`), to see whether they name the brand and which competitors they name. Those that leave the brand out go into the report's link opportunities with the reason, and into the recommendations.
+- **Lost citations.** When a run finishes, a question-engine pair that cited the site last run and does not now, and a Google AI Overview that cited the site in a keyword's previous stored result and not in the latest (`serp_snapshots.ai_sources_json`), are listed. One alert goes out per run: the `ai_visibility.citation_lost` webhook (and Slack, Teams or Discord channels) and an email unless the owner stopped audit emails.
+- **Prompt ideas.** `GET /api/ai-visibility/sites/:id/ideas` suggests questions from Search Console questions in the latest audit, the AI follow-up searches (fan-out) for the report and, once stored results keep them, People Also Ask. No paid calls.
+
 ## Switching it on
 
-Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed until a key is set, and only sites of owners with an active paid plan are ever sampled (Pro: 3 sites, Agency: 25; 25 questions per site; weekly; one manual re-check a day). Google AI Overviews need a SERP data provider and are left out for now. Each engine turns on independently:
+Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed until a key is set, and only sites of owners with an active paid plan are ever sampled (Pro: 3 sites, Agency: 25; 25 questions per site; weekly; one manual re-check a day). Google AI Overviews come from rank tracking (DataForSEO, see docs/rank-tracking.md); lost AI Overview citations are read from its stored results. Each engine turns on independently:
 
 | Engine | Secret | Default model (override) |
 | --- | --- | --- |
@@ -18,6 +31,10 @@ Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed unt
 | Claude | `AI_VISIBILITY_ANTHROPIC_API_KEY` | `claude-opus-5-5` (`AI_VISIBILITY_ANTHROPIC_MODEL`; `claude-haiku-5-5` is about 5x cheaper) |
 | Perplexity | `AI_VISIBILITY_PERPLEXITY_API_KEY` | `perplexity/sonar` on the Agent API, `/v1/agent`, with web search forced (`AI_VISIBILITY_PERPLEXITY_MODEL`; a bare `sonar` is read as `perplexity/sonar`) |
 | Gemini | `AI_VISIBILITY_GEMINI_API_KEY` | `gemini-2.5-flash` (`AI_VISIBILITY_GEMINI_MODEL`) |
+| Grok | `AI_VISIBILITY_XAI_API_KEY` | `grok-4.7` on the xAI Responses API with `web_search` (`AI_VISIBILITY_XAI_MODEL`) |
+| Brave top 10 | `BRAVE_SEARCH_API_KEY` | Brave Web Search, top 10 results read as the answer (`BRAVE_SEARCH_COUNTRY`, two letters, optional). Brave's index feeds several AI engines' web search. |
+
+The judge models can be changed with `AI_VISIBILITY_JUDGE_OPENAI_MODEL` (default `gpt-5-mini`), `AI_VISIBILITY_JUDGE_GEMINI_MODEL` (`gemini-2.5-flash`), `AI_VISIBILITY_JUDGE_ANTHROPIC_MODEL` (`claude-haiku-5-5`) and `AI_VISIBILITY_JUDGE_XAI_MODEL` (`grok-4.7`).
 
 ```sh
 npx cf secret put AI_VISIBILITY_OPENAI_API_KEY
@@ -33,8 +50,10 @@ npx cf secret put AI_VISIBILITY_OPENAI_API_KEY
 | Claude (Opus 5.5) | ~$0.05 | ~$4.29 |
 | Perplexity | ~$0.008 | ~$0.69 |
 | Gemini | ~$0.04 | ~$3.43 (first 1,500 grounded calls a day are free) |
+| Grok | ~$0.03 | ~$2.57 |
+| Brave top 10 | ~$0.005 ($5 per 1,000 searches) | ~$0.43 |
 
-All four LLM engines: about **$10 per site per month**. The page shows the live estimate for the engines that are on.
+All four original LLM engines: about **$10 per site per month**; Grok and Brave add about $3. Judge reads add at most about $0.70 (one per named answer). Repeat asks are capped per run by plan. The page shows the live estimate for the engines that are on.
 
 ## AI follow-up searches (fan-out) on a report
 
