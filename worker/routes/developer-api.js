@@ -20,7 +20,7 @@ import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.
 import { teaseReport, teaserSummary } from "../../shared/report-teaser.js";
 import { PAID_ADS_TITLES, paidAdsTeaser } from "../../shared/paid-ads.js";
 import { AdCopyError, writeAdCopy } from "../lib/ad-copy.js";
-import { AdsChangeError, applyAdsChanges, listAppliedChanges } from "../lib/ads-changes.js";
+import { AdsChangeError, applyAdsChanges, listAppliedChanges, publishAdDraft } from "../lib/ads-changes.js";
 import {
   apiAccessResponse,
   apiAccessStatus,
@@ -92,6 +92,17 @@ const ApiAdsChangesBody = body({
   confirm: z.literal(true)
 });
 
+const ApiAdDraftBody = body({
+  ad_group_id: z.string().max(40),
+  headlines: z.array(z.string().max(60)).min(3).max(15),
+  descriptions: z.array(z.string().max(120)).min(2).max(4),
+  path1: z.string().max(30).optional(),
+  path2: z.string().max(30).optional(),
+  final_url: z.string().max(2000).optional(),
+  platform: z.enum(["google", "microsoft"]).optional(),
+  confirm: z.literal(true)
+});
+
 const ApiProjectBody = body({ host: text(500) }, { url: "host" });
 
 const ApiAuditBody = body(
@@ -142,6 +153,7 @@ async function getDeveloperApiSummary(request, env) {
         "get_paid_ads_audit",
         "write_ad_copy",
         "apply_ads_changes",
+        "publish_ad_draft",
         "domain_links",
         "link_opportunities",
         "record_outreach"
@@ -673,6 +685,51 @@ async function apiApplyAdsChanges(request, env) {
   }
 }
 
+async function apiPublishAdDraft(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const parsed = await parseJsonBody(request, ApiAdDraftBody);
+  if (parsed.error)
+    return jsonNoStore(
+      {
+        ...parsed.error,
+        hint: "Send ad_group_id from paidAds.account.adGroups, the ad text and confirm: true after the owner approves it."
+      },
+      400
+    );
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/ad-drafts");
+  const resolved = await resolveApiAuditReport(env, access, id);
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
+  try {
+    const result = await publishAdDraft(env, {
+      ownerEmail: access.ownerEmail,
+      accessMode: access.accessMode,
+      reportId: resolved.report.id,
+      report: resolved.report,
+      platform: parsed.data.platform || "google",
+      draft: {
+        adGroupId: parsed.data.ad_group_id,
+        headlines: parsed.data.headlines,
+        descriptions: parsed.data.descriptions,
+        path1: parsed.data.path1 || "",
+        path2: parsed.data.path2 || "",
+        finalUrl: parsed.data.final_url || ""
+      }
+    });
+    return jsonNoStore({ ok: true, reportId: resolved.report.id, ...result });
+  } catch (error) {
+    if (error instanceof AdsChangeError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore(
+      { error: `The ad account didn't take the ad: ${String(error?.message || "error").slice(0, 200)}` },
+      502
+    );
+  }
+}
+
 async function apiGetRepairQueue(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -1026,6 +1083,7 @@ export {
   apiGetPaidAds,
   apiWriteAdCopy,
   apiApplyAdsChanges,
+  apiPublishAdDraft,
   apiGetRepairActionImplementationPack,
   apiGetRepairActionProofReceipt,
   apiGetRepairQueue,

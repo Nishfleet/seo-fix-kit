@@ -172,11 +172,11 @@ function apiErrorMessage(payload) {
 }
 
 export function microsoftClient(env, accessToken, fetcher = vendorFetch) {
-  const request = async (url, body, { customerId = "", accountId = "" } = {}) => {
+  const request = async (url, body, { customerId = "", accountId = "", method = "POST" } = {}) => {
     let response;
     try {
       response = await fetcher(url, {
-        method: "POST",
+        method,
         headers: {
           authorization: `Bearer ${accessToken}`,
           developertoken: String(env.MICROSOFT_ADS_DEVELOPER_TOKEN || ""),
@@ -300,8 +300,11 @@ export const REPORTS = Object.freeze({
     Type: "KeywordPerformanceReportRequest",
     Columns: [
       "AccountId",
+      "CampaignId",
       "CampaignName",
+      "AdGroupId",
       "AdGroupName",
+      "KeywordId",
       "Keyword",
       "BidMatchType",
       "BidStrategyType",
@@ -451,6 +454,10 @@ export function parseMicrosoftReports({ accountId, campaigns = [], searchTerms =
       })),
     keywords: mine(keywords).map((row) => ({
       text: String(row.Keyword || ""),
+      adGroupId: digits(row.AdGroupId),
+      criterionId: digits(row.KeywordId),
+      campaignId: digits(row.CampaignId),
+      finalUrl: String(row.FinalUrl || ""),
       matchType: String(row.BidMatchType || "").toUpperCase(),
       qualityScore: number(row.QualityScore),
       creative: QUALITY_PARTS[number(row.AdRelevance)] || "",
@@ -465,7 +472,12 @@ export function parseMicrosoftReports({ accountId, campaigns = [], searchTerms =
     })),
     ads: mine(keywords)
       .filter((row) => row.FinalUrl)
-      .map((row) => ({ type: "", finalUrls: [row.FinalUrl], adGroup: row.AdGroupName })),
+      .map((row) => ({
+        type: "",
+        finalUrls: [row.FinalUrl],
+        adGroup: row.AdGroupName,
+        adGroupId: digits(row.AdGroupId)
+      })),
     conversionActions: null
   };
 }
@@ -509,6 +521,8 @@ export async function microsoftAdsAccountForAudit(env, job, { keywordRows = [], 
       };
     const picked = accounts.find((account) => account.id === best[0]);
     const data = parseMicrosoftReports({ accountId: best[0], ...reports });
+    const budgets = await microsoftBudgets(client, { customerId: picked?.customerId || "", accountId: best[0] });
+    data.campaigns = data.campaigns.map((row) => ({ ...row, ...(budgets.get(row.id) || {}) }));
     data.account = { ...data.account, name: picked?.name || data.account.name, customerId: picked?.customerId || "" };
     return auditGoogleAdsAccount(data, { host, keywordRows, platform: "microsoft" });
   } catch (error) {
@@ -517,6 +531,26 @@ export async function microsoftAdsAccountForAudit(env, job, { keywordRows = [], 
       warnings: [`Microsoft Advertising could not be read: ${cleanText(error?.message || "error", 200)}`]
     };
   }
+}
+
+export async function microsoftBudgets(client, { customerId, accountId }) {
+  const payload = await client
+    .request(
+      `${API.campaign}/Campaigns/QueryByAccountId`,
+      { AccountId: String(accountId), CampaignType: "Search" },
+      { customerId, accountId }
+    )
+    .catch(() => ({ Campaigns: [] }));
+  return new Map(
+    (payload.Campaigns || []).map((campaign) => [
+      digits(campaign.Id),
+      {
+        budget: number(campaign.DailyBudget),
+        budgetId: digits(campaign.BudgetId),
+        sharedBudget: Boolean(digits(campaign.BudgetId))
+      }
+    ])
+  );
 }
 
 export async function addMicrosoftNegatives(client, { customerId, accountId }, items) {
@@ -550,6 +584,81 @@ export async function addMicrosoftNegatives(client, { customerId, accountId }, i
     error: failed.get(index) || "",
     resourceName: failed.has(index) ? "" : String(payload.NegativeKeywordIds?.[index]?.Ids?.[0] || "")
   }));
+}
+
+const partialErrors = (payload, fallback) => {
+  const failed = new Map();
+  for (const error of payload?.PartialErrors || []) {
+    const index = Number(error?.Index);
+    if (Number.isInteger(index)) failed.set(index, cleanText(error.Message || error.ErrorCode || fallback, 200));
+  }
+  return failed;
+};
+
+export async function pauseMicrosoftKeywords(client, { customerId, accountId }, items) {
+  const results = new Array(items.length);
+  const byGroup = new Map();
+  items.forEach((item, index) =>
+    byGroup.set(item.adGroupId, [...(byGroup.get(item.adGroupId) || []), { ...item, index }])
+  );
+  for (const [adGroupId, group] of byGroup) {
+    const payload = await client.request(
+      `${API.campaign}/Keywords`,
+      {
+        AdGroupId: String(adGroupId),
+        Keywords: group.map((item) => ({ Id: String(item.criterionId), Status: "Paused" }))
+      },
+      { customerId, accountId, method: "PUT" }
+    );
+    const failed = partialErrors(payload, "Microsoft Advertising refused this change.");
+    group.forEach((item, position) => {
+      results[item.index] = {
+        error: failed.get(position) || "",
+        resourceName: failed.has(position) ? "" : `keyword:${item.criterionId}`
+      };
+    });
+  }
+  return results;
+}
+
+export async function setMicrosoftBudgets(client, { customerId, accountId }, items) {
+  const payload = await client.request(
+    `${API.campaign}/Campaigns`,
+    {
+      AccountId: String(accountId),
+      Campaigns: items.map((item) => ({ Id: String(item.campaignId), DailyBudget: item.amount }))
+    },
+    { customerId, accountId, method: "PUT" }
+  );
+  const failed = partialErrors(payload, "Microsoft Advertising refused this change.");
+  return items.map((item, index) => ({
+    error: failed.get(index) || "",
+    resourceName: failed.has(index) ? "" : `campaign:${item.campaignId}`
+  }));
+}
+
+export async function addMicrosoftAd(client, { customerId, accountId }, ad) {
+  const text = (value) => ({ Asset: { Type: "TextAsset", Text: value } });
+  const payload = await client.request(
+    `${API.campaign}/Ads`,
+    {
+      AdGroupId: String(ad.adGroupId),
+      Ads: [
+        {
+          Type: "ResponsiveSearch",
+          Status: "Paused",
+          FinalUrls: [ad.finalUrl],
+          Headlines: ad.headlines.map(text),
+          Descriptions: ad.descriptions.map(text),
+          ...(ad.path1 ? { Path1: ad.path1 } : {}),
+          ...(ad.path2 ? { Path2: ad.path2 } : {})
+        }
+      ]
+    },
+    { customerId, accountId }
+  );
+  const failed = partialErrors(payload, "Microsoft Advertising refused this ad.");
+  return { error: failed.get(0) || "", resourceName: failed.has(0) ? "" : String(payload.AdIds?.[0] || "") };
 }
 
 function vendorFetch(input, init) {

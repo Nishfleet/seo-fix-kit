@@ -701,3 +701,210 @@ test("a Microsoft account that recorded no conversions is flagged with Microsoft
   assert.match(missing.title, /Microsoft Advertising/);
   assert.match(missing.fix, /UET/);
 });
+
+test("property: pause and budget proposals only touch money that bought nothing, and move no more than was wasted", async () => {
+  const { budgetMoveChanges, pauseKeywordChanges } = await import("../shared/google-ads-audit.js");
+  const id = fc.integer({ min: 1, max: 99999 }).map(String);
+  const keyword = fc.record({
+    text: fc.constantFrom("a", "b", "c", "d"),
+    adGroupId: id,
+    criterionId: id,
+    cost: fc.integer({ min: 0, max: 500 }),
+    clicks: fc.integer({ min: 0, max: 50 }),
+    conversions: fc.constantFrom(0, 0, 1, 3)
+  });
+  const campaign = fc.record({
+    id,
+    name: fc.constantFrom("A", "B", "C"),
+    cost: fc.integer({ min: 1, max: 3000 }),
+    conversions: fc.integer({ min: 0, max: 40 }),
+    budget: fc.integer({ min: 0, max: 200 }),
+    budgetLost: fc.double({ min: 0, max: 1, noNaN: true }),
+    sharedBudget: fc.boolean()
+  });
+  fc.assert(
+    fc.property(
+      fc.array(keyword, { maxLength: 20 }),
+      fc.array(campaign, { maxLength: 8 }),
+      fc.integer({ min: 0, max: 5000 }),
+      fc.integer({ min: 0, max: 50 }),
+      (keywords, campaigns, wastedCost, conversions) => {
+        const totals = { cost: 3000, conversions, cpa: conversions ? 3000 / conversions : null };
+        const pauses = pauseKeywordChanges(keywords, totals);
+        if (!conversions) assert.equal(pauses.length, 0, "never pause anything while conversions aren't tracked");
+        for (const change of pauses) {
+          const source = keywords.find((row) => `pause:${row.adGroupId}:${row.criterionId}` === change.id);
+          assert.equal(source.conversions, 0);
+          assert.ok(source.clicks >= 10 && source.cost >= totals.cpa);
+        }
+        const moves = budgetMoveChanges(campaigns, { wastedCost, totals });
+        const added = moves.reduce((sum, change) => sum + change.to - change.from, 0);
+        assert.ok(added <= wastedCost / 30 + 0.01, "a budget move never adds more than the daily waste it replaces");
+        for (const change of moves) {
+          const source = campaigns.find((row) => row.id === change.campaignId);
+          assert.ok(source.conversions > 0 && !source.sharedBudget && source.budgetLost >= 0.1);
+          assert.ok(change.to > change.from && change.to <= change.from * 1.5 + 0.01);
+        }
+      }
+    )
+  );
+});
+
+test("approved pauses, budget moves and paused ads go to the right Google Ads and Microsoft endpoints", async () => {
+  const { randomBytes } = await import("node:crypto");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const { saveGoogleConnection, GOOGLE_SCOPES } = await import("../worker/lib/google.js");
+  const { saveMicrosoftConnection } = await import("../worker/lib/microsoft-ads.js");
+  const { applyAdsChanges, publishAdDraft } = await import("../worker/lib/ads-changes.js");
+  const data = {
+    ...account,
+    account: { id: "1234567890", name: "Acme", currency: "USD", customerId: "500" },
+    campaigns: [
+      {
+        ...account.campaigns[0],
+        conversions: 14,
+        id: "11",
+        budget: 50,
+        budgetId: "customers/1234567890/campaignBudgets/77",
+        sharedBudget: false
+      },
+      {
+        ...account.campaigns[1],
+        conversions: 1,
+        id: "22",
+        budget: 10,
+        budgetId: "customers/1234567890/campaignBudgets/78"
+      }
+    ],
+    searchTerms: account.searchTerms.map((row) => ({ ...row, campaignId: row.campaign === "Brand" ? "22" : "11" })),
+    keywords: [
+      ...account.keywords.map((row, index) => ({
+        ...row,
+        adGroupId: "300",
+        adGroup: "Boilers",
+        criterionId: String(900 + index),
+        campaign: "Search",
+        campaignId: "11",
+        clicks: 40,
+        conversions: 3,
+        finalUrl: "https://acmeplumbing.example/boilers"
+      })),
+      {
+        text: "boiler parts",
+        matchType: "PHRASE",
+        adGroupId: "300",
+        adGroup: "Boilers",
+        criterionId: "999",
+        campaign: "Search",
+        campaignId: "11",
+        cost: 180,
+        clicks: 30,
+        conversions: 0
+      }
+    ]
+  };
+  const audited = auditGoogleAdsAccount(data, { host: "acmeplumbing.example" });
+  const pause = audited.changes.find((change) => change.type === "pause_keyword");
+  const budget = audited.changes.find((change) => change.type === "raise_budget");
+  assert.equal(pause?.id, "pause:300:999");
+  assert.equal(budget?.campaignId, "11");
+  assert.ok(budget.to > 50 && budget.to <= 75);
+  assert.match(pause.label, /Pause keyword "boiler parts"/);
+  assert.deepEqual(
+    audited.adGroups.map((group) => group.id),
+    ["300"]
+  );
+
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_OAUTH_CLIENT_ID: "client",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret",
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    GOOGLE_ADS_ENABLED: "true",
+    MICROSOFT_ADS_CLIENT_ID: "client",
+    MICROSOFT_ADS_CLIENT_SECRET: "secret",
+    MICROSOFT_ADS_DEVELOPER_TOKEN: "dev"
+  };
+  const owner = "owner@acmeplumbing.example";
+  await saveGoogleConnection(env, owner, {
+    refreshToken: "refresh",
+    scope: `${GOOGLE_SCOPES.searchConsole} ${GOOGLE_SCOPES.ads}`,
+    googleEmail: "o@gmail.com"
+  });
+  await saveMicrosoftConnection(env, owner, { refreshToken: "refresh", email: "o@outlook.com" });
+  const report = {
+    url: "https://acmeplumbing.example/",
+    paidAds: { account: audited, microsoftAccount: { ...audited, platform: "microsoft" } }
+  };
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ access_token: "token" });
+  const fetcher = async (url, init = {}) => {
+    if (new URL(url).hostname === "login.microsoftonline.com") return Response.json({ access_token: "token" });
+    const body = JSON.parse(init.body);
+    sent.push({ url, method: init.method, body });
+    if (new URL(url).hostname === "googleads.googleapis.com")
+      return Response.json({ results: body.operations.map((_, index) => ({ resourceName: `r/${index}` })) });
+    if (url.endsWith("/Ads")) return Response.json({ AdIds: ["5"], PartialErrors: [] });
+    return Response.json({ PartialErrors: [] });
+  };
+  const args = {
+    ownerEmail: owner,
+    accessMode: "founder-override",
+    reportId: "r1",
+    report,
+    changeIds: [pause.id, budget.id]
+  };
+  const ad = {
+    adGroupId: "300",
+    headlines: ["Boiler Repair Today", "Same-Day Boiler Repair", "Book a Boiler Engineer"],
+    descriptions: ["Same-day boiler repair across Austin.", "Book online in two minutes."],
+    path1: "boilers"
+  };
+  try {
+    const google = await applyAdsChanges(env, args, { fetcher });
+    assert.equal(google.applied, 2);
+    const pauseCall = sent.find((call) => call.url.endsWith("/adGroupCriteria:mutate"));
+    assert.deepEqual(pauseCall.body.operations, [
+      {
+        update: { resourceName: "customers/1234567890/adGroupCriteria/300~999", status: "PAUSED" },
+        updateMask: "status"
+      }
+    ]);
+    const budgetCall = sent.find((call) => call.url.endsWith("/campaignBudgets:mutate"));
+    assert.equal(budgetCall.body.operations[0].update.resourceName, "customers/1234567890/campaignBudgets/77");
+    assert.equal(budgetCall.body.operations[0].update.amountMicros, String(Math.round(budget.to * 100) * 10_000));
+
+    await assert.rejects(
+      publishAdDraft(env, { ...args, draft: { ...ad, finalUrl: "https://evil.example/" } }, { fetcher }),
+      { code: "INVALID_FINAL_URL" }
+    );
+    await assert.rejects(publishAdDraft(env, { ...args, draft: { ...ad, adGroupId: "1" } }, { fetcher }), {
+      code: "UNKNOWN_AD_GROUP"
+    });
+    const published = await publishAdDraft(env, { ...args, draft: ad }, { fetcher });
+    assert.equal(published.status, "published_paused");
+    const adCall = sent.find((call) => call.url.endsWith("/adGroupAds:mutate"));
+    assert.equal(adCall.body.operations[0].create.status, "PAUSED");
+    assert.equal(adCall.body.operations[0].create.ad.finalUrls[0], "https://acmeplumbing.example/boilers");
+    assert.equal((await publishAdDraft(env, { ...args, draft: ad }, { fetcher })).status, "already_published");
+
+    sent.length = 0;
+    const microsoft = await applyAdsChanges(env, { ...args, platform: "microsoft" }, { fetcher });
+    assert.equal(microsoft.applied, 2);
+    const keywordCall = sent.find((call) => call.url.endsWith("/Keywords"));
+    assert.equal(keywordCall.method, "PUT");
+    assert.deepEqual(keywordCall.body, { AdGroupId: "300", Keywords: [{ Id: "999", Status: "Paused" }] });
+    const campaignCall = sent.find((call) => call.url.endsWith("/Campaigns"));
+    assert.equal(campaignCall.method, "PUT");
+    assert.deepEqual(campaignCall.body.Campaigns, [{ Id: "11", DailyBudget: budget.to }]);
+    await publishAdDraft(env, { ...args, platform: "microsoft", draft: ad }, { fetcher });
+    const msAd = sent.find((call) => call.url.endsWith("/Ads")).body.Ads[0];
+    assert.equal(msAd.Type, "ResponsiveSearch");
+    assert.equal(msAd.Status, "Paused");
+    assert.deepEqual(msAd.Headlines[0], { Asset: { Type: "TextAsset", Text: "Boiler Repair Today" } });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

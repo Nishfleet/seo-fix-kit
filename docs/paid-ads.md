@@ -148,8 +148,33 @@ change): from the panel, `POST /v1/audits/{id}/ads-changes` with
 
 Until all three are set the card stays hidden and audits skip the read.
 
+## More approved changes (Google Ads and Microsoft Advertising)
+
+Besides negatives, each account audit proposes, in `changes` (each with a
+`label` to show the owner):
+
+- `pause_keyword`: keywords with 10+ clicks, no conversions and spend at or
+  above the account's cost per conversion. Never proposed while the account
+  records no conversions (tracking may be broken). Google:
+  `adGroupCriteria:mutate` status `PAUSED`; Microsoft: `PUT Keywords`.
+- `raise_budget`: campaigns losing 10%+ of impressions to budget whose cost per
+  conversion is at most 1.2x the account's, not on a shared budget. The money
+  comes from the wasted spend the negatives stop: the increases add up to at
+  most the daily waste, and none is more than +50%. The id holds the exact new
+  amount. Google: `campaignBudgets:mutate`; Microsoft: `PUT Campaigns`
+  `DailyBudget` (budgets read with `Campaigns/QueryByAccountId`).
+
+`adGroups` lists the account's ad groups (id, campaign, top keywords, landing
+pages). An AI-written ad, or any ad the owner approves, can be added to one of
+them **paused**: "Add as a paused ad" under each written ad group in the panel,
+`POST /v1/audits/{id}/ad-drafts` (`ad_group_id`, `headlines`, `descriptions`,
+`path1`, `path2`, `final_url`, `platform`, `confirm: true`) or the MCP tool
+`publish_ad_draft`. The text is checked against the 30/90/15 character limits,
+the final URL must be on the audited site, and the same ad is never added to
+the same ad group twice. Google: `adGroupAds:mutate`; Microsoft: `POST Ads`
+(`ResponsiveSearch`, status `Paused`).
+
 ## Next phase
 
-More change types (pause keywords that never convert, budget moves to
-budget-limited converting campaigns, publishing AI-written ads as paused
-drafts) on the same approve-then-apply path, and Meta ads if its API stays free.
+Meta ads only if its API stays free; bid changes once conversion value data is
+reliable enough to act on.
