@@ -54,6 +54,10 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listLookerAudits(params = {}) {
+    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listAudits() {
     return this.request("GET", `/v1/audits`);
   }
@@ -197,10 +201,6 @@ export class SeoFixKit {
 
   deleteWebhook(params = {}) {
     return this.request("DELETE", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}`);
-  }
-
-  listLookerAudits(params = {}) {
-    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
 
   listLargeCrawls() {
