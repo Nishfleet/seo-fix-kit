@@ -7,6 +7,7 @@ import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
 import { sendWorkerEmail } from "../lib/email.js";
+import { pushGhlLead } from "../lib/gohighlevel.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, requestIpHash } from "../lib/security.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
@@ -201,7 +202,10 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     title: item.title,
     scoreGain: item.scoreGain || 0
   }));
-  const sending = notifyOwner(env, origin, widget, lead, problems).catch(() => {});
+  const sending = Promise.all([
+    notifyOwner(env, origin, widget, lead, problems).catch(() => {}),
+    pushGhlLead(env, widget.owner_email, lead, problems, origin).catch(() => {})
+  ]);
   if (ctx?.waitUntil) ctx.waitUntil(sending);
   else await sending;
   const teaser = teaserReportsOn(env);
