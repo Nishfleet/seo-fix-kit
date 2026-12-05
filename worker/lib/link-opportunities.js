@@ -1,0 +1,224 @@
+import { registrableDomain } from "../../shared/link-graph.js";
+import { buildLinkOpportunities, outreachStatus, serpMovement } from "../../shared/link-opportunities.js";
+import { cleanText } from "../../shared/text.js";
+import { runBounded } from "./bounded.js";
+import { lookupDomain } from "./link-graph.js";
+import { parseJson } from "./text.js";
+
+const DAY_MS = 86_400_000;
+const SERP_HISTORY_DAYS = 180;
+const SERP_LATEST_DAYS = 90;
+const AI_CITATION_DAYS = 45;
+const AUTHORITY_LOOKUPS = 60;
+
+const INSERT_SNAPSHOT = `INSERT OR IGNORE INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at,
+  position, url, results_json, ai_sources_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+export async function recordSerpSnapshots(env, ownerEmail, siteDomain, market, snapshots) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain || !snapshots?.length) return;
+  try {
+    await env.WAITLIST_DB.batch(
+      snapshots.map((row) =>
+        env.WAITLIST_DB.prepare(INSERT_SNAPSHOT).bind(
+          ownerEmail,
+          siteDomain,
+          cleanText(row.keyword, 200),
+          market,
+          row.checkedAt,
+          Number(row.position) || 0,
+          String(row.url || "").slice(0, 500),
+          JSON.stringify((row.organic || []).map((hit) => [hit.position, String(hit.url).slice(0, 500)])),
+          Array.isArray(row.aiSources) ? JSON.stringify(row.aiSources.slice(0, 20)) : null
+        )
+      )
+    );
+  } catch (error) {
+    console.error("SERP snapshots could not be saved", error);
+  }
+}
+
+async function serpRows(env, ownerEmail, siteDomain, now) {
+  const since = new Date(now - SERP_HISTORY_DAYS * DAY_MS).toISOString();
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT keyword, market, checked_at, position, url, results_json, ai_sources_json FROM serp_snapshots
+      WHERE owner_email = ? AND site_domain = ? AND checked_at >= ? ORDER BY checked_at DESC LIMIT 3000`
+  )
+    .bind(ownerEmail, siteDomain, since)
+    .all();
+  return rows.results || [];
+}
+
+function latestSerps(rows, now) {
+  const since = new Date(now - SERP_LATEST_DAYS * DAY_MS).toISOString();
+  const latest = new Map();
+  for (const row of rows) {
+    if (row.checked_at < since || latest.has(row.keyword)) continue;
+    latest.set(row.keyword, {
+      keyword: row.keyword,
+      position: Number(row.position) || 0,
+      url: row.url || "",
+      results: parseJson(row.results_json, []).map(([position, url]) => ({ position, url })),
+      aiSources: row.ai_sources_json === null ? null : parseJson(row.ai_sources_json, [])
+    });
+  }
+  return [...latest.values()];
+}
+
+export async function saveLogSignals(env, ownerEmail, siteDomain, analysis, now = new Date().toISOString()) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain || !analysis?.links) return;
+  try {
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO log_signals (owner_email, site_domain, log_from, log_to, signals_json, analyzed_at)
+        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (owner_email, site_domain) DO UPDATE SET log_from = excluded.log_from,
+        log_to = excluded.log_to, signals_json = excluded.signals_json, analyzed_at = excluded.analyzed_at`
+    )
+      .bind(
+        ownerEmail,
+        siteDomain,
+        analysis.summary?.from || "",
+        analysis.summary?.to || "",
+        JSON.stringify(analysis.links),
+        now
+      )
+      .run();
+  } catch (error) {
+    console.error("Log signals could not be saved", error);
+  }
+}
+
+export async function saveOutreach(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
+  const prospect = registrableDomain(input?.domain);
+  const status = outreachStatus(input?.status);
+  if (!prospect || prospect === siteDomain) return { ok: false, error: "Pass the prospect's domain, like blog.com." };
+  if (!status) return { ok: false, error: "Status must be contacted, replied, won, lost or skipped." };
+  const linkUrl = String(input?.linkUrl || input?.link_url || "").trim();
+  if (linkUrl && !/^https?:\/\/[^\s]+$/i.test(linkUrl)) {
+    return { ok: false, error: "The link URL must start with http:// or https://." };
+  }
+  const stamp = (step) => (["contacted", "replied", "won"].indexOf(status) >= step ? now : null);
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO outreach_prospects (owner_email, site_domain, prospect_domain, status, note, link_url, contacted_at,
+      replied_at, won_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (owner_email, site_domain, prospect_domain) DO UPDATE SET status = excluded.status,
+      note = CASE WHEN excluded.note = '' THEN outreach_prospects.note ELSE excluded.note END,
+      link_url = CASE WHEN excluded.link_url = '' THEN outreach_prospects.link_url ELSE excluded.link_url END,
+      contacted_at = COALESCE(outreach_prospects.contacted_at, excluded.contacted_at),
+      replied_at = COALESCE(outreach_prospects.replied_at, excluded.replied_at),
+      won_at = COALESCE(outreach_prospects.won_at, excluded.won_at),
+      updated_at = excluded.updated_at`
+  )
+    .bind(
+      ownerEmail,
+      siteDomain,
+      prospect,
+      status,
+      cleanText(input?.note || "", 500),
+      linkUrl.slice(0, 500),
+      stamp(0),
+      stamp(1),
+      stamp(2),
+      now,
+      now
+    )
+    .run();
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
+  )
+    .bind(ownerEmail, siteDomain, prospect)
+    .first();
+  return {
+    ok: true,
+    outreach: {
+      domain: row.prospect_domain,
+      status: row.status,
+      note: row.note,
+      linkUrl: row.link_url,
+      contactedAt: row.contacted_at,
+      repliedAt: row.replied_at,
+      wonAt: row.won_at,
+      updatedAt: row.updated_at
+    }
+  };
+}
+
+async function aiCitations(env, ownerEmail, siteDomain, now) {
+  const sites = await env.WAITLIST_DB.prepare(`SELECT id, target_host FROM ai_visibility_sites WHERE owner_email = ?`)
+    .bind(ownerEmail)
+    .all();
+  const ids = (sites.results || [])
+    .filter((row) => registrableDomain(row.target_host) === siteDomain)
+    .map((row) => row.id);
+  if (!ids.length) return [];
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT provider, prompt, cited_hosts_json FROM ai_visibility_samples WHERE site_id IN
+      (${ids.map(() => "?").join(", ")}) AND created_at >= ? AND error IS NULL AND cited_hosts_json != '[]'
+      ORDER BY created_at DESC LIMIT 2000`
+  )
+    .bind(...ids, new Date(now - AI_CITATION_DAYS * DAY_MS).toISOString())
+    .all();
+  return (rows.results || []).flatMap((row) =>
+    parseJson(row.cited_hosts_json, []).map((host) => ({ host, provider: row.provider, prompt: row.prompt }))
+  );
+}
+
+function existingLinkers(report) {
+  const profile = report?.linkProfile;
+  return [
+    ...(profile?.target?.topReferringDomains || []).map((ref) => ref.domain),
+    ...(profile?.backlinks?.links || []).map((link) => link.source),
+    ...(report?.backlinkAudit?.rows || []).filter((row) => row.live !== false).map((row) => row.sourceUrl)
+  ];
+}
+
+function competitorDomains(report) {
+  return [
+    ...(report?.linkProfile?.competitors || []).map((row) => row.domain),
+    ...(report?.rankTracking?.competitors || [])
+  ];
+}
+
+export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.now()) {
+  const site = registrableDomain(report?.url || report?.origin || "");
+  if (!site) return { status: "empty", site: "" };
+  const [snapshots, citations, logRow, outreachRows] = await Promise.all([
+    serpRows(env, ownerEmail, site, now),
+    aiCitations(env, ownerEmail, site, now),
+    env.WAITLIST_DB.prepare(`SELECT * FROM log_signals WHERE owner_email = ? AND site_domain = ?`)
+      .bind(ownerEmail, site)
+      .first(),
+    env.WAITLIST_DB.prepare(
+      `SELECT * FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? ORDER BY updated_at DESC LIMIT 1000`
+    )
+      .bind(ownerEmail, site)
+      .all()
+  ]);
+  const input = {
+    site,
+    competitors: competitorDomains(report),
+    linkGap: report?.linkProfile?.linkGap || [],
+    existing: existingLinkers(report),
+    serp: latestSerps(snapshots, now),
+    aiCitations: citations,
+    logSignals: logRow ? parseJson(logRow.signals_json, null) : null,
+    outreach: outreachRows.results || []
+  };
+  const first = buildLinkOpportunities(input);
+  const missing = first.opportunities
+    .filter((row) => row.authority === null)
+    .slice(0, AUTHORITY_LOOKUPS)
+    .map((row) => row.domain);
+  const authority = new Map();
+  await runBounded(missing, 8, async (domain) => {
+    const row = await lookupDomain(env, domain).catch(() => null);
+    if (row) authority.set(domain, row.found ? row.authority : 0);
+  });
+  const result = authority.size ? buildLinkOpportunities({ ...input, authority }) : first;
+  return {
+    ...result,
+    site,
+    logWindow: logRow ? { from: logRow.log_from, to: logRow.log_to, analyzedAt: logRow.analyzed_at } : null,
+    serpHistory: serpMovement(
+      snapshots.map((row) => ({ keyword: row.keyword, checkedAt: row.checked_at, position: row.position }))
+    ).slice(0, 50)
+  };
+}

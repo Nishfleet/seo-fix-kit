@@ -480,6 +480,7 @@ a {
 .metric-strip,
 .performance-panel,
 .log-analysis-panel,
+.link-engine-panel,
 .fan-out-panel,
 .resource-waterfall-panel,
 .finding-item,
@@ -1081,6 +1082,7 @@ a {
 
 .performance-panel,
 .log-analysis-panel,
+.link-engine-panel,
 .fan-out-panel {
   display: grid;
   gap: 18px;
@@ -1089,6 +1091,8 @@ a {
 
 .performance-panel .section-heading,
 .log-analysis-panel .section-heading,
+.link-engine-panel .section-heading,
+.link-engine-panel h3,
 .fan-out-panel .section-heading,
 .resource-waterfall-panel .section-heading {
   margin: 0;
@@ -5060,7 +5064,19 @@ a {
   align-self: start;
 }
 
-.log-file-input:focus-visible + .log-upload {
+.log-file-input:focus-visible + .link-engine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link-engine-actions .app-button-secondary {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.log-upload {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -5725,4 +5741,14 @@ a {
   overflow: auto;
   white-space: pre-wrap;
   font-size: 14px;
+}
+
+.ui-language select {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
 }

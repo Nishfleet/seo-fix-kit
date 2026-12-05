@@ -32,7 +32,7 @@ export function LogAnalysisPanel({ reportId }) {
         <p>
           Upload an access log (Apache or Nginx combined format, Cloudflare JSON, or a .gz of either, up to 25 MB).
           Crawlers are checked against Google, Bing, OpenAI and Perplexity&apos;s published IP ranges, so fake bots
-          don&apos;t count. The log is read once and not stored.
+          don&apos;t count. The log itself is not stored; only the counts are kept, to rank your link opportunities.
         </p>
       </div>
       <input

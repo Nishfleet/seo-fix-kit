@@ -11,6 +11,8 @@ import {
   apiListAudits,
   apiPageCheck
 } from "./developer-api.js";
+import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
+import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
 import { runPublicCheck } from "./public-check.js";
 
@@ -153,6 +155,38 @@ function createServer(request, env, ctx) {
       });
       return call(`/v1/links?${query}`, apiLinkProfile);
     }
+  );
+
+  server.registerTool(
+    "link_opportunities",
+    {
+      title: "Link opportunities",
+      description:
+        "One ranked list of sites to ask for a link, for the site of a finished audit. Joins sites that link to your competitors but not to you (Common Crawl), sites ranking in Google for your tracked keywords (saved results pages), sites ChatGPT, Claude, Perplexity, Gemini and Google AI Overviews cite for your buyers' questions, and your uploaded server logs (sites already sending visits are left out; pages AI crawlers read most are listed). Sites you already contacted are moved to outreach. Also returns each tracked keyword's Google position over time (serpHistory). Needs an API key and a paid plan; without one it returns counts only.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/link-opportunities`, apiGetLinkOpportunities)
+  );
+
+  server.registerTool(
+    "record_outreach",
+    {
+      title: "Record link outreach",
+      description:
+        "Record a step of link outreach to one site for the audited site, so link_opportunities stops suggesting it and tracks the result: contacted, replied, won (they linked; pass link_url), lost or skipped. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        domain: z.string().describe("The prospect site's domain, like blog.com"),
+        status: z.enum(OUTREACH_STATUSES),
+        note: z.string().max(500).optional().describe("Who you wrote to, what you pitched"),
+        link_url: z.string().optional().describe("The page that now links to you, when status is won")
+      })
+    },
+    ({ audit_id, domain, status, note, link_url }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/outreach`, apiSaveOutreach, {
+        method: "PUT",
+        body: { domain, status, ...(note ? { note } : {}), ...(link_url ? { linkUrl: link_url } : {}) }
+      })
   );
 
   return server;

@@ -1,0 +1,276 @@
+import { registrableDomain } from "./link-graph.js";
+
+export const OUTREACH_STATUSES = Object.freeze(["contacted", "replied", "won", "lost", "skipped"]);
+export const LINK_OPPORTUNITIES_SHOWN = 50;
+
+const NOT_PITCHABLE = new Set([
+  "google.com",
+  "bing.com",
+  "yahoo.com",
+  "duckduckgo.com",
+  "baidu.com",
+  "yandex.ru",
+  "chatgpt.com",
+  "openai.com",
+  "perplexity.ai",
+  "claude.ai",
+  "anthropic.com",
+  "gemini.google.com",
+  "youtube.com",
+  "facebook.com",
+  "instagram.com",
+  "x.com",
+  "twitter.com",
+  "t.co",
+  "linkedin.com",
+  "reddit.com",
+  "quora.com",
+  "pinterest.com",
+  "tiktok.com",
+  "wikipedia.org",
+  "wikimedia.org",
+  "amazon.com",
+  "ebay.com",
+  "apple.com",
+  "bit.ly"
+]);
+
+const AI_REFERRERS = new Map([
+  ["chatgpt.com", "ChatGPT"],
+  ["openai.com", "ChatGPT"],
+  ["perplexity.ai", "Perplexity"],
+  ["claude.ai", "Claude"],
+  ["gemini.google.com", "Gemini"],
+  ["copilot.microsoft.com", "Copilot"]
+]);
+
+export const ENGINE_LABELS = Object.freeze({
+  openai: "ChatGPT",
+  anthropic: "Claude",
+  perplexity: "Perplexity",
+  gemini: "Gemini",
+  google_aio: "Google AI Overviews"
+});
+
+export function pitchable(domain) {
+  return Boolean(domain) && !NOT_PITCHABLE.has(domain);
+}
+
+export function aiReferrerName(host) {
+  const clean = String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+  return AI_REFERRERS.get(clean) || AI_REFERRERS.get(registrableDomain(clean)) || "";
+}
+
+export function outreachStatus(value) {
+  const status = String(value || "")
+    .trim()
+    .toLowerCase();
+  return OUTREACH_STATUSES.includes(status) ? status : "";
+}
+
+const listText = (items, limit = 2) =>
+  items.length <= limit ? items.join(" and ") : `${items.slice(0, limit).join(", ")} and ${items.length - limit} more`;
+
+const capped = (count, cap) => Math.min(count, cap) / cap;
+
+export function opportunityScore({ competitors = 0, engines = 0, keywords = 0, authority = null }) {
+  const score =
+    30 * capped(competitors, 3) +
+    25 * capped(engines, 3) +
+    20 * capped(keywords, 3) +
+    25 * (Math.max(0, Math.min(100, Number(authority) || 0)) / 100);
+  return Math.round(score);
+}
+
+function candidate(map, domain) {
+  if (!map.has(domain)) {
+    map.set(domain, {
+      domain,
+      authority: null,
+      linksTo: new Set(),
+      engines: new Set(),
+      prompts: new Set(),
+      keywords: new Map()
+    });
+  }
+  return map.get(domain);
+}
+
+export function buildLinkOpportunities(input) {
+  const site = registrableDomain(input.site);
+  const competitors = new Set((input.competitors || []).map(registrableDomain).filter(Boolean));
+  const excluded = (domain) => !domain || domain === site || competitors.has(domain) || !pitchable(domain);
+  const existing = new Set(
+    [...(input.existing || []), ...(input.logSignals?.referrers || []).map((row) => row.domain)]
+      .map(registrableDomain)
+      .filter(Boolean)
+  );
+
+  const found = new Map();
+  for (const row of input.linkGap || []) {
+    const domain = registrableDomain(row.domain);
+    if (excluded(domain)) continue;
+    const entry = candidate(found, domain);
+    if (Number.isFinite(row.authority)) entry.authority = row.authority;
+    for (const rival of row.linksTo || []) entry.linksTo.add(rival);
+  }
+  for (const snapshot of input.serp || []) {
+    for (const result of snapshot.results || []) {
+      const domain = registrableDomain(result.url);
+      if (excluded(domain)) continue;
+      const entry = candidate(found, domain);
+      const best = entry.keywords.get(snapshot.keyword);
+      if (!best || result.position < best.position) {
+        entry.keywords.set(snapshot.keyword, { position: result.position, url: result.url });
+      }
+    }
+    for (const source of snapshot.aiSources || []) {
+      const domain = registrableDomain(source);
+      if (excluded(domain)) continue;
+      const entry = candidate(found, domain);
+      entry.engines.add("google_aio");
+      entry.prompts.add(snapshot.keyword);
+    }
+  }
+  for (const citation of input.aiCitations || []) {
+    const domain = registrableDomain(citation.host);
+    if (excluded(domain)) continue;
+    const entry = candidate(found, domain);
+    entry.engines.add(citation.provider);
+    if (citation.prompt) entry.prompts.add(citation.prompt);
+  }
+  const authority = input.authority || new Map();
+  const outreach = new Map(
+    (input.outreach || [])
+      .filter((row) => outreachStatus(row.status))
+      .map((row) => [registrableDomain(row.prospect_domain), row])
+  );
+  const pitchFor = new Map(
+    (input.serp || []).filter((row) => row.position > 0 && row.url).map((row) => [row.keyword, row.url])
+  );
+
+  const rows = [];
+  let alreadyLinking = 0;
+  for (const entry of found.values()) {
+    const record = outreach.get(entry.domain);
+    if (existing.has(entry.domain) && record?.status !== "won") {
+      alreadyLinking += 1;
+      continue;
+    }
+    const known = authority.has(entry.domain) ? authority.get(entry.domain) : entry.authority;
+    const keywords = [...entry.keywords.entries()]
+      .map(([keyword, hit]) => ({ keyword, position: hit.position, url: hit.url }))
+      .sort((a, b) => a.position - b.position || a.keyword.localeCompare(b.keyword));
+    const engines = [...entry.engines].sort();
+    const linksTo = [...entry.linksTo].sort();
+    const signals = [linksTo.length > 0, engines.length > 0, keywords.length > 0].filter(Boolean).length;
+    if (!signals) continue;
+    const reasons = [];
+    if (linksTo.length) reasons.push(`Links to ${listText(linksTo)}, not to you`);
+    if (engines.length) {
+      const prompts = entry.prompts.size;
+      reasons.push(
+        `Cited by ${listText(engines.map((key) => ENGINE_LABELS[key] || key))}${prompts ? ` for ${prompts} question${prompts === 1 ? "" : "s"} your buyers ask` : ""}`
+      );
+    }
+    if (keywords.length) {
+      const [first] = keywords;
+      reasons.push(
+        `Ranks #${first.position} for "${first.keyword}"${keywords.length > 1 ? ` and ${keywords.length - 1} more of your keywords` : ""}`
+      );
+    }
+    const pitchKeyword = keywords.find((row) => pitchFor.has(row.keyword));
+    rows.push({
+      domain: entry.domain,
+      score: opportunityScore({
+        competitors: linksTo.length,
+        engines: engines.length,
+        keywords: keywords.length,
+        authority: known
+      }),
+      signals,
+      authority: known ?? null,
+      linksTo,
+      engines,
+      prompts: [...entry.prompts].slice(0, 5),
+      keywords: keywords.slice(0, 5),
+      reasons,
+      pitchUrl: pitchKeyword ? pitchFor.get(pitchKeyword.keyword) : "",
+      outreach: record?.status || ""
+    });
+  }
+  rows.sort((a, b) => b.score - a.score || b.signals - a.signals || a.domain.localeCompare(b.domain));
+
+  const counts = Object.fromEntries(OUTREACH_STATUSES.map((status) => [status, 0]));
+  for (const record of outreach.values()) counts[record.status] += 1;
+  const fresh = rows.filter((row) => !row.outreach);
+  const scored = new Map(rows.map((row) => [row.domain, row]));
+  const pipeline = [...outreach.entries()]
+    .map(([domain, record]) => ({
+      domain,
+      status: record.status,
+      note: record.note || "",
+      linkUrl: record.link_url || "",
+      contactedAt: record.contacted_at || null,
+      repliedAt: record.replied_at || null,
+      wonAt: record.won_at || null,
+      updatedAt: record.updated_at || "",
+      score: scored.get(domain)?.score ?? null,
+      reasons: scored.get(domain)?.reasons || []
+    }))
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+
+  return {
+    status: rows.length || outreach.size ? "ready" : "empty",
+    summary: {
+      found: rows.length,
+      new: fresh.length,
+      multiSignal: fresh.filter((row) => row.signals >= 2).length,
+      alreadyLinking,
+      outreach: counts,
+      sources: {
+        competitorLinks: (input.linkGap || []).length > 0,
+        serpKeywords: new Set((input.serp || []).map((row) => row.keyword)).size,
+        aiAnswers: (input.aiCitations || []).length > 0,
+        aiOverviews: (input.serp || []).some((row) => Array.isArray(row.aiSources)),
+        serverLogs: Boolean(input.logSignals)
+      }
+    },
+    opportunities: fresh.slice(0, LINK_OPPORTUNITIES_SHOWN),
+    outreach: pipeline,
+
+    aiReadPages: (input.logSignals?.aiPaths || []).slice(0, 10),
+    aiReferrals: input.logSignals?.aiReferrals || []
+  };
+}
+
+export function linkOpportunitiesTeaser(result) {
+  if (result?.status !== "ready") return null;
+  return { status: "locked", found: result.summary.found, multiSignal: result.summary.multiSignal };
+}
+
+export function serpMovement(rows) {
+  const byKeyword = new Map();
+  for (const row of rows || []) {
+    if (!byKeyword.has(row.keyword)) byKeyword.set(row.keyword, []);
+    byKeyword.get(row.keyword).push({ checkedAt: row.checkedAt, position: Number(row.position) || 0 });
+  }
+  return [...byKeyword.entries()]
+    .map(([keyword, points]) => {
+      points.sort((a, b) => (a.checkedAt < b.checkedAt ? -1 : a.checkedAt > b.checkedAt ? 1 : 0));
+      const latest = points.at(-1);
+      const first = points[0];
+
+      const rank = (value) => value || 11;
+      return {
+        keyword,
+        position: latest.position,
+        since: first.checkedAt,
+        change: points.length > 1 ? rank(first.position) - rank(latest.position) : 0,
+        points
+      };
+    })
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change) || a.keyword.localeCompare(b.keyword));
+}

@@ -127,7 +127,9 @@ async function getDeveloperApiSummary(request, env) {
         "get_audit_issues",
         "get_audit_report",
         "get_paid_ads_audit",
-        "domain_links"
+        "domain_links",
+        "link_opportunities",
+        "record_outreach"
       ]
     },
     docs: {
@@ -921,6 +923,7 @@ const teaserLock = (request) => ({
 const randomApiTokenSecret = () => `sfk_live_${randomHex(24)}`;
 
 export {
+  teaserLock,
   apiAuditIdFromPath,
   apiLinkProfile,
   apiPageCheck,

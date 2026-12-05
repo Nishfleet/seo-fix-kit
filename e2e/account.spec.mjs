@@ -522,6 +522,42 @@ test("a report owner uploads a server log and sees what Googlebot crawled", asyn
   await panel.screenshot({ path: testInfo.outputPath("log-analysis.png") });
 });
 
+test("a report owner sees who to ask for a link and tracks outreach", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "links");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const linkProfile = {
+    status: "ready",
+    builtAt: "2026-11-01T00:00:00Z",
+    source: "Common Crawl web graph",
+    target: { domain: "acme-widgets.example", authority: 21, referringDomains: 40, rank: 0, topReferringDomains: [] },
+    competitors: [
+      { domain: "rival-widgets.com", authority: 48, referringDomains: 300, rank: 0, topReferringDomains: [] },
+      { domain: "widgetworld.io", authority: 35, referringDomains: 120, rank: 0, topReferringDomains: [] }
+    ],
+    linkGap: [
+      { domain: "widget-reviews.net", authority: 62, linksTo: ["rival-widgets.com", "widgetworld.io"] },
+      { domain: "makers-weekly.org", authority: 44, linksTo: ["rival-widgets.com"] }
+    ]
+  };
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, linkProfile } })).json();
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", { name: "Who to ask for a link next" });
+  const first = panel.getByRole("article").filter({ hasText: "widget-reviews.net" });
+  await expect(first.getByText("Links to rival-widgets.com and widgetworld.io, not to you.")).toBeVisible();
+  await first.getByRole("button", { name: "Contacted" }).click();
+  const talking = panel.getByRole("article").filter({ hasText: "widget-reviews.net" });
+  await expect(talking.getByText(/^Contacted /)).toBeVisible();
+  await expect(talking.getByRole("button", { name: "Contacted" })).toHaveCount(0);
+  await panel.screenshot({ path: testInfo.outputPath("link-opportunities.png") });
+});
+
 const SEARCH_PERFORMANCE = {
   status: "ready",
   windowDays: 28,

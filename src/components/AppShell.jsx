@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { Icon } from "./Icon.jsx";
+import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 
 export function AppShell({ section, ownerEmail, onSignOut, showOps = false, children }) {
   const active = section === "report" ? "reports" : section;
@@ -40,6 +41,7 @@ export function AppShell({ section, ownerEmail, onSignOut, showOps = false, chil
             </span>
           )}
           <span className="app-account-actions">
+            <UiLanguagePicker />
             <a href="mailto:support@seofixkit.com">
               <Icon name="help" size={16} />
               Help

@@ -4,10 +4,12 @@ import {
   MAX_LOG_BYTES,
   rangesFromPublishedJson
 } from "../../shared/log-file-analysis.js";
+import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { fetchPublicUrl } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
+import { saveLogSignals } from "../lib/link-opportunities.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 
@@ -62,6 +64,7 @@ async function analyzeReportLogs(request, env) {
       422
     );
   }
+  await saveLogSignals(env, row.owner_email || access.ownerEmail, registrableDomain(report.url || row.url), analysis);
   return jsonNoStore({ ok: true, reportId, analysis });
 }
 

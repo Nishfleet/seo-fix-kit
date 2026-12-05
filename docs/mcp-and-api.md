@@ -53,7 +53,9 @@ Leave the header out to use only `page_check` without an account.
 | `get_audit_issues` | Yes | Returns a finished audit's problems |
 | `get_audit_report` | Yes | Returns a finished audit's report |
 | `get_paid_ads_audit` | Yes | Paid ads checks, keyword plan, negative keywords and an ad draft |
-| `domain_links` | Yes | Authority score, referring domains and link gap against competitors |
+| `domain_links` | Yes | Authority, referring domains and link gap for any domain |
+| `link_opportunities` | Yes | Ranked sites to ask for a link, joined from every link signal (see below) |
+| `record_outreach` | Yes | Marks a prospect contacted, replied, won, lost or skipped |
 
 Each tool returns the JSON of the matching API endpoint below.
 
@@ -76,6 +78,10 @@ curl https://seofixkit.com/v1/audits/$AUDIT_ID/paid-ads -H "Authorization: Beare
 Add `"extraction_rules": ["Price | .price", "GA ID | /G-[A-Z0-9]+/"]` to pull your own
 fields from every page (CSS selector, optional `@attribute`, or `/regex/`); results come
 back in the report's `custom_extraction`. `start_audit` takes the same list.
+
+`GET /v1/audits/{audit_id}/link-opportunities` and `PUT /v1/audits/{audit_id}/outreach`
+(`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
+link tools. See [link-engine.md](link-engine.md).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. The full list of

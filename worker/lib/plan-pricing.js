@@ -130,6 +130,13 @@ const KEYED_FEATURES = [
     }
   },
   {
+    key: "localSeoPack",
+    on: localRankGridOn,
+    label:
+      "Local SEO pack: which key directories list you, a citation checklist with your details filled in, and the review count to beat",
+    values: { fix_pack: "This report", proof_monitoring: "Every report", agency_workspace: "Every report" }
+  },
+  {
     key: "githubPullRequests",
     on: githubAppConfigured,
     label: "Fixes opened as a GitHub pull request",

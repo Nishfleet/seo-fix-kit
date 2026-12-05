@@ -2,10 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { aiOverviewSummary, parseDataForSeoSerp, parseSerperOverview } from "../shared/ai-overviews.js";
+import { directoriesFor, tradesFor } from "../shared/citation-directories.js";
+import {
+  buildLocalSeoPack,
+  citationChecklistRows,
+  citationQuery,
+  citationResult,
+  cityOf,
+  localSeoPackTeaser,
+  reviewGap
+} from "../shared/local-seo-pack.js";
 import { gridPoints, localRankGridTeaser, sameBusiness } from "../shared/local-rank-grid.js";
 import { keywordDifficulty, parseOrganic, rankSummary, rankTrackingTeaser } from "../shared/rank-tracking.js";
 import { createAllowance, spendMonth } from "../shared/spend-budget.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
+import { localCitationsForAudit } from "../worker/lib/local-citations.js";
 import { localRankGridForAudit } from "../worker/lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
 
@@ -373,4 +384,122 @@ test("the Maps rank grid makes no calls without a key, a business name or a paid
     ),
     null
   );
+});
+
+test("directory listings are found by name on the right site, and a different phone is flagged", () => {
+  const localSeo = { businessName: "Bright Dental", phone: "(512) 555-0199", address: "1 High St, Austin, TX 78701" };
+  assert.equal(cityOf(localSeo.address), "Austin");
+  assert.equal(citationQuery(localSeo, "yelp.com"), '"Bright Dental" Austin site:yelp.com');
+  const listed = citationResult(
+    [
+      { url: "https://www.yelp.com/biz/other", title: "Other Dental", snippet: "" },
+      {
+        url: "https://www.yelp.com/biz/bright-dental-austin",
+        title: "Bright Dental - Austin",
+        snippet: "Call 512-555-0199"
+      }
+    ],
+    "yelp.com",
+    localSeo
+  );
+  assert.deepEqual(listed, { status: "listed", url: "https://www.yelp.com/biz/bright-dental-austin", nap: "match" });
+  const differs = citationResult(
+    [{ url: "https://www.bbb.org/x", title: "Bright Dental | BBB", snippet: "Phone (512) 555-7777" }],
+    "bbb.org",
+    localSeo
+  );
+  assert.equal(differs.nap, "phone-differs");
+  assert.equal(
+    citationResult([{ url: "https://evil.com/yelp.com", title: "Bright Dental" }], "yelp.com", localSeo).status,
+    "missing"
+  );
+  assert.ok(directoriesFor("US", tradesFor("Kitchen Remodel Pros")).some((row) => row.id === "houzz"));
+  assert.ok(!directoriesFor("US", []).some((row) => row.id === "houzz"));
+  assert.ok(directoriesFor("GB", []).some((row) => row.id === "yell"));
+});
+
+test("the review target always beats every local leader and never asks for fewer reviews than you have", () => {
+  const count = fc.option(fc.integer({ min: 0, max: 5000 }), { nil: null });
+  fc.assert(
+    fc.property(count, fc.array(count, { minLength: 1, maxLength: 6 }), (yours, leaders) => {
+      const gap = reviewGap(
+        { ratingCount: yours, rating: 4.5 },
+        leaders.map((ratingCount, index) => ({ name: `R${index}`, ratingCount, points: 1 }))
+      );
+      const known = leaders.slice(0, 3).filter((value) => value !== null);
+      if (!known.length) return assert.equal(gap, null);
+      assert.ok(gap.target > Math.max(...known) || gap.target >= (yours ?? 0));
+      assert.ok(gap.target >= (yours ?? 0));
+      assert.equal(gap.behind, (yours ?? 0) <= Math.max(...known));
+    })
+  );
+});
+
+test("the local SEO pack turns grid and directory data into listing fixes and a prefilled checklist", async () => {
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(String(init.body));
+    if (String(url).endsWith("/search")) {
+      const domain = body.q.match(/site:(\S+)/)[1];
+      return Response.json({
+        organic:
+          domain === "facebook.com"
+            ? [{ link: "https://www.facebook.com/brightdental", title: "Bright Dental", snippet: "512-555-0199" }]
+            : []
+      });
+    }
+    return Response.json({ places: [] });
+  };
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket() };
+  const localSeo = {
+    enabled: true,
+    businessName: "Bright Dental",
+    phone: "512-555-0199",
+    address: "1 High St, Austin, TX"
+  };
+  const citations = await localCitationsForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://brightdental.com/" },
+    { localSeo, fetcher }
+  );
+  assert.equal(citations.status, "ready");
+  assert.equal(citations.directories.find((row) => row.id === "facebook").status, "listed");
+  assert.equal(
+    citations.directories.find((row) => row.id === "bing").status,
+    "unchecked",
+    "Bing Places cannot be searched"
+  );
+  assert.ok(citations.cost.calls > 10);
+
+  const grid = {
+    status: "ready",
+    business: {
+      name: "Bright Dental",
+      listedName: "Bright Dental Austin Best Dentist",
+      rating: 4.8,
+      ratingCount: 12,
+      category: "Dentist",
+      website: "https://other-site.com/"
+    },
+    rivals: [
+      { name: "Smile Co", rating: 4.9, ratingCount: 140, category: "Cosmetic dentist", points: 20 },
+      { name: "Tooth Hub", rating: 4.7, ratingCount: 60, category: "Cosmetic dentist", points: 12 }
+    ]
+  };
+  const pack = buildLocalSeoPack({ grid, citations, localSeo, host: "brightdental.com" });
+  const titles = pack.findings.map((finding) => finding.title);
+  assert.ok(titles.some((title) => /missing from \d+ key directories/.test(title)));
+  assert.ok(titles.some((title) => /more Google reviews than you \(12 vs 140\)/.test(title)));
+  assert.ok(titles.some((title) => /different name/.test(title)));
+  assert.ok(titles.some((title) => /Cosmetic dentist/.test(title)));
+  assert.ok(titles.some((title) => /links to a different website/.test(title)));
+  assert.equal(pack.reviews.target, 141);
+  const rows = citationChecklistRows(pack, { website: "https://brightdental.com/" });
+  assert.equal(rows[1][2], "Missing");
+  assert.ok(rows.every((row, index) => index === 0 || row[5] === "Bright Dental"));
+  assert.deepEqual(localSeoPackTeaser(pack), {
+    status: "locked",
+    missing: pack.citations.missing.length,
+    reviewTarget: 141
+  });
+  assert.equal(buildLocalSeoPack({}), null);
 });

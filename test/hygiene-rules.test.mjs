@@ -84,3 +84,70 @@ test("URL hygiene flags repeated folders and internal search result URLs", async
   assert.ok(urlHygieneProblems("https://shop.example/search?q=red").includes("internal-search"));
   assert.deepEqual(urlHygieneProblems("https://shop.example/shoes/red-shoes"), []);
 });
+
+test("links Google can't follow, malformed hrefs and retired schema are found without false alarms", async () => {
+  const { uncrawlableTarget, malformedHref } = await import("../shared/hygiene-rules.js");
+  assert.equal(uncrawlableTarget(`<a href="javascript:window.location='/pricing'">`), "/pricing");
+  assert.equal(uncrawlableTarget(`<span onclick="window.open('https://a.example/y')">`), "https://a.example/y");
+  assert.equal(uncrawlableTarget(`<a href="#" data-href="/z">`), "/z");
+  for (const fine of [
+    `<a href="/ok" onclick="location='/q'">`,
+    `<a href="javascript:void(0)">`,
+    `<button onclick="toggle()">`,
+    `<div data-url="/share">`,
+    `<a onclick="track('/a')">`
+  ])
+    assert.equal(uncrawlableTarget(fine), "", fine);
+  for (const [href, bad] of [
+    ["https://https://a.example", true],
+    ["htps://a.example", true],
+    ["http:/a.example", true],
+    ["https//a.example", true],
+    ["www.a.example/x", true],
+    ["/a b", true],
+    ["/a\\b", true],
+    ["/a%zz", true],
+    ["https://a.example/x?q=1#top", false],
+    ["../x", false],
+    [" /x ", false],
+    ["mailto:a@b.example", false],
+    ["{{ url }}", false]
+  ])
+    assert.equal(Boolean(malformedHref(href)), bad, href);
+
+  const html = `<html><head></head><body><a href="www.other.example">x</a><a onclick="location.href='/hidden'">y</a><a href="/fine">z</a></body></html>`;
+  const facts = htmlHygiene(html, html, "https://shop.example/", "");
+  assert.deepEqual(facts.uncrawlableLinks, ["/hidden"]);
+  assert.equal(facts.malformedCount, 1);
+  const titles = hygieneFindings({
+    pages: [{ ...page("/", facts), static: { hygiene: facts, schemaTypes: ["HowTo", "Product"] } }]
+  }).map((item) => item.title);
+  for (const expected of [
+    "Links Google can't follow",
+    "Malformed link URLs",
+    "Structured data for rich results Google has retired"
+  ])
+    assert.ok(titles.includes(expected), expected);
+  const clean = htmlHygiene(`<a href="/a">a</a>`, `<a href="/a">a</a>`, "https://shop.example/", "");
+  assert.equal(clean.uncrawlableCount + clean.malformedCount, 0);
+});
+
+test("HTML past Googlebot's 2 MB cut-off is measured even without a Content-Length, while parsing keeps only 1 MB", async () => {
+  const { readTextLimited, GOOGLEBOT_HTML_BYTES } = await import("../shared/audit-engine.js");
+  const chunk = new Uint8Array(256 * 1024).fill(97);
+  const stream = (chunks) =>
+    new Response(
+      new ReadableStream({
+        pull(controller) {
+          if (chunks-- > 0) controller.enqueue(chunk);
+          else controller.close();
+        }
+      })
+    );
+  const big = await readTextLimited(stream(12), 1_000_000, GOOGLEBOT_HTML_BYTES + 1);
+  assert.ok(big.bytes > GOOGLEBOT_HTML_BYTES);
+  assert.equal(big.text.length, 1_000_000);
+  const small = await readTextLimited(stream(2), 1_000_000, GOOGLEBOT_HTML_BYTES + 1);
+  assert.equal(small.bytes, 512 * 1024);
+  assert.equal(small.text.length, 512 * 1024);
+});

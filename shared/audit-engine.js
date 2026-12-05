@@ -26,6 +26,7 @@ import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
+import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import {
@@ -87,6 +88,9 @@ const RESOURCE_LIMITS = {
   slowRenderMs: 4000
 };
 const RENDER_TABS = 16;
+
+export const GOOGLEBOT_HTML_BYTES = 2 * 1024 * 1024;
+const GOOGLEBOT_LIMIT_DOC = "https://developers.google.com/search/blog/2026/03/crawler-blog-post";
 const CRAWLER_AGENT = "SEOFixKit";
 const MAX_CRAWL_DELAY_MS = 10_000;
 const NETWORK_IDLE_WAIT_MS = 10_000;
@@ -350,6 +354,13 @@ export function createAuditEngine({
 
     const siteProbes = await siteProbesPending;
     if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
+    const localSeoPack = buildLocalSeoPack({
+      grid: options.localRankGrid,
+      citations: options.localCitations,
+      localSeo: options.localSeo || {},
+      host: new URL(startUrl).hostname
+    });
+    if (localSeoPack) report.localSeoPack = localSeoPack;
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
@@ -376,7 +387,8 @@ export function createAuditEngine({
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") }),
       ...webRiskFindings(options.webRisk),
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
-      ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes })
+      ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
+      ...(localSeoPack?.findings || [])
     ];
     if (siteFindings.length) {
       findings = [
@@ -749,6 +761,7 @@ export function createAuditEngine({
       redirectChain: rawUnavailable ? [] : staticFetch.redirectChain,
       responseTimeMs: staticFetch.responseTimeMs || null,
       transferSize: rawUnavailable ? null : staticFetch.contentLength || byteLength(staticFetch.body),
+      htmlBytes: rawUnavailable ? null : staticFetch.htmlBytes || null,
       isHtml,
       static: pageStatic,
       rendered,
@@ -1233,10 +1246,11 @@ export function createAuditEngine({
       );
 
       const contentType = response.headers.get("content-type") || "";
-      const body =
+      const read =
         contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
-          ? await readTextLimited(response, 1_000_000)
-          : "";
+          ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
+          : { text: "", bytes: 0 };
+      const body = read.text;
       return {
         ok: response.ok,
         status: response.status,
@@ -1246,7 +1260,8 @@ export function createAuditEngine({
         headers: headersToObject(response.headers),
         redirectChain,
         responseTimeMs: clock.now() - started,
-        contentLength: Number(response.headers.get("content-length")) || byteLength(body)
+        contentLength: Number(response.headers.get("content-length")) || byteLength(body),
+        htmlBytes: read.bytes
       };
     } catch (error) {
       return failed(error.message);
@@ -2463,7 +2478,16 @@ function buildFindings({
         { source: DOCS.javascript, confidence: "needs-review" }
       );
 
-    if (page.transferSize > RESOURCE_LIMITS.largeHtmlBytes)
+    if (page.htmlBytes > GOOGLEBOT_HTML_BYTES)
+      issue(
+        "warning",
+        "HTML is over Google's 2 MB limit",
+        "Googlebot reads only the first 2 MB of a page's HTML and indexes nothing after that point. Text, links and structured data near the end of this page can be invisible to Google.",
+        `The uncompressed HTML runs past ${formatBytes(GOOGLEBOT_HTML_BYTES)}, where Googlebot stops reading.`,
+        "Move inline images (base64), large inline scripts, styles and JSON data into separate files, and split very long pages. Keep the main content, links and JSON-LD well inside the first 2 MB.",
+        { source: GOOGLEBOT_LIMIT_DOC, confidence: "verified" }
+      );
+    else if (page.transferSize > RESOURCE_LIMITS.largeHtmlBytes)
       issue(
         "notice",
         "Large HTML response",
@@ -3759,31 +3783,35 @@ function isLikelyHtmlUrl(value) {
   }
 }
 
-async function readTextLimited(response, maxBytes) {
-  if (!response.body) return "";
+export async function readTextLimited(response, maxBytes, countUpTo = maxBytes) {
+  if (!response.body) return { text: "", bytes: 0 };
   const reader = response.body.getReader();
   const chunks = [];
   let total = 0;
+  let kept = 0;
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > maxBytes) {
+    if (kept < maxBytes) {
+      chunks.push(value);
+      kept += value.byteLength;
+    }
+    if (total > countUpTo) {
       await reader.cancel("HTML byte limit exceeded");
       break;
     }
-    chunks.push(value);
   }
 
-  const merged = new Uint8Array(total > maxBytes ? maxBytes : total);
+  const merged = new Uint8Array(Math.min(kept, maxBytes));
   let offset = 0;
   for (const chunk of chunks) {
     merged.set(chunk.slice(0, Math.max(0, merged.length - offset)), offset);
     offset += chunk.byteLength;
     if (offset >= merged.length) break;
   }
-  return new TextDecoder().decode(merged);
+  return { text: new TextDecoder().decode(merged), bytes: total };
 }
 
 function buildPageSummaries(pages, findings, startUrl) {

@@ -43,6 +43,7 @@ const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
+const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
@@ -50,6 +51,9 @@ const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
 const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
 const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
+const LinkOpportunitiesPanel = lazy(() =>
+  import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
+);
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
 export function ReportView({ report: original, onRerun, rerunStatus, rerunMessage }) {
@@ -91,6 +95,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const rankTracking = report.rankTracking || report.rank_tracking || null;
   const localRankGrid = report.localRankGrid || report.local_rank_grid || null;
   const paidAds = report.paidAds || report.paid_ads || null;
+  const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
@@ -144,11 +149,21 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LinkProfilePanel profile={linkProfile} />
       </Suspense>
     ),
+    report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
+      <Suspense key="link-engine" fallback={null}>
+        <LinkOpportunitiesPanel reportId={report.id} />
+      </Suspense>
+    ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     localRankGrid?.status === "ready" && (
       <Suspense key="rank-grid" fallback={null}>
         <LocalRankGridPanel grid={localRankGrid} />
+      </Suspense>
+    ),
+    localSeoPack?.status === "ready" && (
+      <Suspense key="local-pack" fallback={null}>
+        <LocalSeoPackPanel pack={localSeoPack} />
       </Suspense>
     ),
     keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,

@@ -50,6 +50,7 @@ import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-vol
 import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
+import { localCitationsForAudit } from "../lib/local-citations.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
@@ -777,14 +778,13 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
   ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
-  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid] = await Promise.all([
+  const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
+  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid, localCitations] = await Promise.all([
     keywordVolumesForAudit(env, row, keywordInput),
     keywordIdeasForAudit(env, row, keywordInput),
     rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls }),
-    localRankGridForAudit(env, row, {
-      ...keywordInput,
-      localSeo: parseJson(row.local_seo_input_json, { enabled: false })
-    })
+    localRankGridForAudit(env, row, { ...keywordInput, localSeo }),
+    localCitationsForAudit(env, row, { localSeo })
   ]);
   return {
     searchData,
@@ -794,6 +794,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     keywordIdeas,
     rankTracking,
     localRankGrid,
+    localCitations,
     webRisk,
     googleListings
   };
@@ -932,6 +933,7 @@ async function processAuditJob(env, jobId, context = {}) {
       keywordIdeas,
       rankTracking,
       localRankGrid,
+      localCitations,
       webRisk,
       googleListings
     } = inputs;
@@ -946,6 +948,7 @@ async function processAuditJob(env, jobId, context = {}) {
       webRisk: webRisk || null,
       rankTracking,
       localRankGrid,
+      localCitations,
       backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
       backlinkSource:
         importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
@@ -982,7 +985,8 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(keywordIdeas?.warnings || []),
       ...(links?.warnings || []),
       ...(rankTracking?.warnings || []),
-      ...(localRankGrid?.warnings || [])
+      ...(localRankGrid?.warnings || []),
+      ...(localCitations?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
