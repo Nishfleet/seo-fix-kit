@@ -71,6 +71,7 @@ import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/compet
 import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as integrations from "./routes/integrations.js";
+import * as bigquery from "./routes/bigquery.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
@@ -690,6 +691,10 @@ app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPu
 app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
+app.get("/api/bigquery", route(bigquery.getBigQueryExport));
+app.post("/api/bigquery", route(bigquery.saveBigQueryExport));
+app.delete("/api/bigquery", route(bigquery.deleteBigQueryExport));
+app.post("/api/bigquery/export", route(bigquery.exportBigQueryNow));
 app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
