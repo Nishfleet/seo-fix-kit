@@ -10,6 +10,7 @@ import {
 } from "./fix-patterns.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
+import { HELP_PATHS } from "./help-articles.js";
 import { GROWTH_PATHS } from "./growth-paths.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { articleMeta, schemaNodes } from "./aeo-signals.js";
@@ -4744,6 +4745,7 @@ export const ROOT_PUBLIC_PATHS = [
   "/security",
   "/press",
   "/docs",
+  ...HELP_PATHS,
   "/changelog",
   "/vs/ahrefs-webmaster-tools",
   "/vs/semrush-site-audit",
@@ -4785,7 +4787,36 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/agencies": "2026-12-05T11:23:17Z",
   "/security": "2026-12-05T16:12:12Z",
   "/press": "2026-12-04T20:20:42Z",
-  "/docs": "2026-12-05T11:23:17Z",
+  "/docs": "2026-12-05T16:17:01Z",
+  "/docs/first-audit": "2026-12-05T16:17:01Z",
+  "/docs/verify-site": "2026-12-05T16:17:01Z",
+  "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
+  "/docs/read-report": "2026-12-05T16:17:01Z",
+  "/docs/share-report": "2026-12-05T16:17:01Z",
+  "/docs/fix-files": "2026-12-05T16:17:01Z",
+  "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
+  "/docs/cms-fixes": "2026-12-05T16:17:01Z",
+  "/docs/repair-queue": "2026-12-05T16:17:01Z",
+  "/docs/google-search-console": "2026-12-05T16:17:01Z",
+  "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
+  "/docs/ads-accounts": "2026-12-05T16:17:01Z",
+  "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
+  "/docs/chrome-extension": "2026-12-05T16:17:01Z",
+  "/docs/ai-visibility": "2026-12-05T16:17:01Z",
+  "/docs/rank-tracking": "2026-12-05T16:17:01Z",
+  "/docs/backlinks": "2026-12-05T16:17:01Z",
+  "/docs/agency-white-label": "2026-12-05T16:17:01Z",
+  "/docs/report-domains": "2026-12-05T16:17:01Z",
+  "/docs/audit-widget": "2026-12-05T16:17:01Z",
+  "/docs/teammates": "2026-12-05T16:17:01Z",
+  "/docs/plans": "2026-12-05T16:17:01Z",
+  "/docs/billing": "2026-12-05T16:17:01Z",
+  "/docs/refunds": "2026-12-05T16:17:01Z",
+  "/docs/referrals": "2026-12-05T16:17:01Z",
+  "/docs/delete-account": "2026-12-05T16:17:01Z",
+  "/docs/api-keys": "2026-12-05T16:17:01Z",
+  "/docs/webhooks": "2026-12-05T16:17:01Z",
+  "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
   "/vs/ahrefs-webmaster-tools": "2026-12-05T11:23:17Z",
   "/vs/semrush-site-audit": "2026-12-05T11:23:17Z",
