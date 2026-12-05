@@ -229,6 +229,7 @@ and otherwise once a year.
 | Payments | `DODO_SEOFIXKIT_API_KEY`, `DODO_SEOFIXKIT_WEBHOOK_SECRET`, `DODO_SEOFIXKIT_WEBHOOK_KEY`, `DODO_SEOFIXKIT_BRAND_ID`, `DODO_SEOFIXKIT_BUSINESS_ID`, `DODO_SEOFIXKIT_PRODUCT_*_ID`, `DODO_SEOFIXKIT_ENVIRONMENT` | Dodo dashboard, Developer: new key, update secret, delete old key. |
 | GitHub fix PRs | `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` | GitHub App settings: new private key or client secret, update, revoke old. |
 | Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `GOOGLE_WEB_RISK_API_KEY` | Google Cloud console, Credentials. |
+| Channels | `GITLAB_CLIENT_ID`, `GITLAB_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`, `ETSY_KEYSTRING`, `ETSY_SHARED_SECRET`, `AMAZON_SPAPI_CLIENT_ID`, `AMAZON_SPAPI_CLIENT_SECRET`, `AMAZON_SPAPI_APP_ID` | Each vendor's developer console ([docs/channel-integrations.md](channel-integrations.md)). Customers reconnect after a client secret change. |
 | CMS apps | `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `WEBFLOW_CLIENT_ID`, `WEBFLOW_CLIENT_SECRET` | Each app's partner dashboard. |
 | AI visibility | `AI_VISIBILITY_{OPENAI,ANTHROPIC,PERPLEXITY,GEMINI}_API_KEY`, optional `_MODEL` overrides | Each provider console. Set a hard monthly spend cap there too. |
 | Keyword volumes | `MSADS_*`, `GOOGLE_ADS_*`, `KEYWORD_VOLUME_COUNTRY`, `KEYWORD_PLANNER_ENABLED`, `SERPER_API_KEY` | Each provider console. |

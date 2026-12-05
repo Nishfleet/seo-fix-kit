@@ -1396,6 +1396,7 @@ function workerAuditEngine(env) {
     launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
+    youtubeApiKey: env.YOUTUBE_API_KEY || "",
     privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname),
     axeSource: env.SEOFIXKIT_AXE_DISABLED === "1" ? "" : axeSource
   });
