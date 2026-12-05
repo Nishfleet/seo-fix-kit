@@ -5,6 +5,12 @@ export const SEARCH_CRAWLERS = [
   { agent: "Bingbot", product: "Bing" }
 ];
 
+export const GOOGLE_PRODUCT_CRAWLERS = [
+  { agent: "Googlebot-Image", product: "Google Images" },
+  { agent: "Storebot-Google", product: "Google Shopping", store: true },
+  { agent: "Google-CloudVertexBot", product: "Vertex AI Search" }
+];
+
 export const AI_CRAWLERS = [
   { agent: "OAI-SearchBot", product: "ChatGPT search", purpose: "answers" },
   { agent: "ChatGPT-User", product: "ChatGPT", purpose: "answers" },
@@ -43,12 +49,16 @@ export function robotsAccess(robots, pageUrl) {
   };
   const search = SEARCH_CRAWLERS.map(check);
   const ai = AI_CRAWLERS.map(check);
+  const google = GOOGLE_PRODUCT_CRAWLERS.map(check);
   return {
     path: `${target.pathname}${target.search}`,
     sitemaps: parser.getSitemaps(),
     search,
     ai,
     blockedSearch: search.filter((bot) => !bot.allowed),
+    blockedGoogleProducts: search.some((bot) => bot.agent === "Googlebot" && !bot.allowed)
+      ? []
+      : google.filter((bot) => !bot.allowed),
     blockedAnswerBots: ai.filter((bot) => bot.purpose === "answers" && !bot.allowed),
     blockedTrainingBots: ai.filter((bot) => bot.purpose === "training" && !bot.allowed)
   };
@@ -155,4 +165,14 @@ export const AI_PROBE_AGENTS = [
 
 export function describeBlocked(bots = []) {
   return bots.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` by "${bot.rule}"` : ""}`).join("; ");
+}
+
+export function contentUsageOf(robots, homeHeaders = {}) {
+  const lines = [];
+  if (robots?.ok && typeof robots.body === "string")
+    for (const match of robots.body.matchAll(/^\s*content-usage\s*:\s*(.+?)\s*$/gim)) lines.push(match[1]);
+  const header = Object.entries(homeHeaders || {}).find(([name]) => name.toLowerCase() === "content-usage")?.[1];
+  if (header) lines.push(String(header));
+  const text = lines.join(", ").toLowerCase();
+  return { declared: lines.length > 0, lines, noTraining: /\btrain-ai\s*=\s*n\b/.test(text) };
 }

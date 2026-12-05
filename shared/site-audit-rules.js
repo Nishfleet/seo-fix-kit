@@ -36,6 +36,67 @@ function headerValue(headers = {}, name) {
   return key ? String(headers[key] || "") : "";
 }
 
+const ROBOTS_META_DOC = "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag";
+const BING_AI_DOC =
+  "https://blogs.bing.com/webmaster/september-2023/Announcing-new-options-for-webmasters-to-control-usage-of-their-content-in-Bing-Chat";
+
+export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", header = "", now = Date.now() } = {}) {
+  const general = `${robots || ""} ${header || ""}`.toLowerCase();
+  const google = `${general} ${googlebot || ""}`.toLowerCase();
+  const bing = `${general} ${bingbot || ""}`.toLowerCase();
+  const notes = [];
+  if (hasNoindex(googlebot) && !hasNoindex(general))
+    notes.push({
+      severity: "warning",
+      title: "A Googlebot-only meta tag keeps this page out of Google",
+      why: "Google obeys a meta tag named googlebot as well as the general robots tag, so this page is noindexed for Google while other search engines index it.",
+      evidence: `<meta name="googlebot" content="${googlebot}">`,
+      fix: "If the page should be in Google, remove noindex from the googlebot meta tag.",
+      source: ROBOTS_META_DOC
+    });
+  const after = google.match(/unavailable_after\s*:\s*([^,]+?)(?=\s*(?:,|$))/i)?.[1]?.trim() || "";
+  const afterMs = after ? Date.parse(after) : NaN;
+  if (Number.isFinite(afterMs))
+    notes.push({
+      severity: afterMs <= now ? "warning" : "notice",
+      title:
+        afterMs <= now ? "The page's unavailable_after date has passed" : "The page is set to leave Google on a date",
+      why: "unavailable_after tells Google to drop the page from results after that date. Left over from an old event or offer, it quietly removes a page that is still live.",
+      evidence: `Robots meta says unavailable_after: ${after}.`,
+      fix: "Remove unavailable_after if the page should stay in search, or update the date.",
+      source: ROBOTS_META_DOC
+    });
+  if (/\bnoimageindex\b/.test(google))
+    notes.push({
+      severity: "notice",
+      title: "noimageindex keeps this page's images out of Google Images",
+      why: "With noimageindex, Google won't index images on this page, so they can't bring Google Images traffic or show beside the result.",
+      evidence: `Robots meta includes noimageindex.`,
+      fix: "Remove noimageindex unless you deliberately want these images out of Google Images.",
+      source: ROBOTS_META_DOC
+    });
+  if (/\bindexifembedded\b/.test(google) && !hasNoindex(google))
+    notes.push({
+      severity: "notice",
+      title: "indexifembedded does nothing without noindex",
+      why: "indexifembedded only lets Google index content embedded in other pages when the page itself says noindex. On its own it has no effect.",
+      evidence: `Robots meta includes indexifembedded but not noindex.`,
+      fix: "Add noindex alongside indexifembedded if this is an embeddable widget or media page, or remove indexifembedded.",
+      source: ROBOTS_META_DOC
+    });
+  const copilot = [/\bnoarchive\b/.test(bing) && "noarchive", /\bnocache\b/.test(bing) && "nocache"].filter(Boolean);
+  if (copilot.length)
+    notes.push({
+      severity: "notice",
+      title: "Robots meta limits how Microsoft Copilot can use this page",
+      why: "Bing reads NOARCHIVE as keep this page out of Copilot answers, and NOCACHE as show only the URL, title and snippet. Both cut how often Copilot and Bing AI cite you.",
+      evidence: `Robots meta includes ${copilot.join(" and ")}.`,
+      fix: "Remove noarchive and nocache unless you mean to keep this page out of Copilot answers.",
+      source: BING_AI_DOC
+    });
+  return notes;
+}
+
 export function indexabilityOf(page = {}, rules = null) {
   const rendered = page.rendered || {};
   const staticFacts = page.static || {};
@@ -49,6 +110,8 @@ export function indexabilityOf(page = {}, rules = null) {
   const robotsHeader = headerValue(page.headers, "x-robots-tag");
   if (hasNoindex(staticFacts.robots) || hasNoindex(rendered.robots)) {
     reasons.push({ code: "noindex", label: "Robots meta tag says noindex" });
+  } else if (hasNoindex(staticFacts.botRobots?.googlebot) || hasNoindex(rendered.googlebotRobots)) {
+    reasons.push({ code: "noindex", label: "Googlebot meta tag says noindex" });
   } else if (hasNoindex(robotsHeader)) reasons.push({ code: "noindex", label: "X-Robots-Tag header says noindex" });
   const canonical = comparableUrl(rendered.canonical || staticFacts.canonical || "");
   if (canonical && canonical !== comparableUrl(finalUrl)) {
