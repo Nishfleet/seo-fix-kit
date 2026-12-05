@@ -240,7 +240,7 @@ function AiAdCopy({ reportId, accounts = [] }) {
       <h3>Ads written for your keywords</h3>
       <p>
         AI writes ad groups from what your page actually says. Your Search Console and Google Ads data are never sent to
-        it.
+        it. Each ad is labelled AI-generated here and in the download, so review it before you publish.
       </p>
       <button className="app-button-secondary" disabled={state.status === "loading"} onClick={run} type="button">
         {state.status === "loading" ? "Writing…" : state.status === "ready" ? "Write again" : "Write ads"}

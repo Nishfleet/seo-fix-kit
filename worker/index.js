@@ -88,9 +88,16 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
+import { apiReferenceHtml, openApiDocument } from "./routes/api-reference.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
 import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
-import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
+import {
+  accessibilityHtml,
+  agenciesHtml,
+  pressHtml,
+  securityHtml,
+  securityQuestionnaireCsv
+} from "./routes/company-pages.js";
 import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
@@ -392,6 +399,7 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/link-outreach/*",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
   "/api/reports/:id/ads-changes",
@@ -440,6 +448,8 @@ app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReview
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
+app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
+app.post("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
@@ -666,6 +676,13 @@ app.get("/dpa", htmlPage(pages.dpaHtml));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
+app.get("/docs/api", htmlPage(apiReferenceHtml));
+app.get("/openapi.json", (c) =>
+  textResponse(JSON.stringify(openApiDocument(originOf(c)), null, 2), "application/json; charset=utf-8", {
+    "access-control-allow-origin": "*",
+    "cache-control": "public, max-age=3600"
+  })
+);
 app.get("/docs", (c) => textResponse(helpIndexHtml(originOf(c), c.req.query("q")), "text/html; charset=utf-8"));
 app.get("/docs/:slug", (c) => {
   const slug = c.req.param("slug");
@@ -748,6 +765,13 @@ app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
 app.get("/tools", htmlPage(toolsIndexHtml));
 app.get("/about", htmlPage(pages.aboutHtml));
 app.get("/security", htmlPage(securityHtml));
+app.get("/security/questionnaire.csv", () =>
+  textResponse(securityQuestionnaireCsv(), "text/csv; charset=utf-8", {
+    "content-disposition": 'attachment; filename="seo-fix-kit-security-questionnaire.csv"'
+  })
+);
+for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect("/security", 301));
+app.get("/accessibility", htmlPage(accessibilityHtml));
 app.get("/agencies", htmlPage(agenciesHtml));
 app.get("/press", htmlPage(pressHtml));
 app.get("/status", async (c) => {
