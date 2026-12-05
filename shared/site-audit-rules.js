@@ -719,6 +719,11 @@ export function internalLinkSuggestions(pages = []) {
   const graph = linkGraph(pages);
   const linked = graph.edges.map((targets) => new Set(targets));
   const suggestions = [];
+  const bodies = new Map();
+  const bodyOf = (index, page) => {
+    if (!bodies.has(index)) bodies.set(index, normalizeText(page.rendered?.bodyText || ""));
+    return bodies.get(index);
+  };
   const candidates = pages
     .map((page, index) => ({ page, index }))
     .filter(({ page }) => page.indexability?.indexable !== false && Number.isFinite(page.linkScore))
@@ -732,7 +737,7 @@ export function internalLinkSuggestions(pages = []) {
       if (perTarget >= 3 || suggestions.length >= SUGGESTION_LIMIT) break;
       if (sourceIndex === targetIndex || linked[sourceIndex].has(targetIndex)) continue;
       if (source.linkScore <= target.linkScore) continue;
-      const body = normalizeText(source.rendered?.bodyText || "");
+      const body = bodyOf(sourceIndex, source);
       const anchor = phrases.find((phrase) => body.includes(` ${phrase} `));
       if (!anchor) continue;
       suggestions.push({
