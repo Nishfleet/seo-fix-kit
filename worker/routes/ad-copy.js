@@ -1,5 +1,6 @@
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { AdCopyError, writeAdCopy } from "../lib/ad-copy.js";
+import { AdsChangeError, applyAdsChanges } from "../lib/ads-changes.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -27,5 +28,34 @@ export async function runReportAdCopy(request, env) {
   } catch (error) {
     if (error instanceof AdCopyError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The ad writer didn't answer. Try again." }, 502);
+  }
+}
+
+export async function runReportAdsChanges(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const reportId = decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
+  const row = await ownerReportRow(env, reportId, access);
+  const parsed = row ? parseJson(row.report_json, null) : null;
+  if (!parsed) return jsonNoStore({ error: "Report not found." }, 404);
+  const body = await request.json().catch(() => ({}));
+  const changeIds = Array.isArray(body?.changeIds) ? body.changeIds.filter((item) => typeof item === "string") : [];
+  if (body?.confirm !== true || !changeIds.length)
+    return jsonNoStore({ error: "Pick the changes to apply and confirm them." }, 400);
+  try {
+    const result = await applyAdsChanges(env, {
+      ownerEmail: access.ownerEmail,
+      accessMode: access.accessMode,
+      reportId,
+      report: reportWithAuditRow(parsed, row, reportId),
+      changeIds
+    });
+    return jsonNoStore({ ok: true, ...result });
+  } catch (error) {
+    if (error instanceof AdsChangeError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore(
+      { error: `Google Ads didn't take the changes: ${String(error?.message || "error").slice(0, 200)}` },
+      502
+    );
   }
 }

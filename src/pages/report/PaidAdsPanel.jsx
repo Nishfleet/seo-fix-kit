@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { apiFetch } from "../../api.js";
 import { writeAdCopy } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { formatCount } from "../../lib/format.js";
@@ -16,7 +17,7 @@ function checkLine(ok, good, bad) {
   return <li className={ok ? "is-live" : "is-lost"}>{ok ? good : bad}</li>;
 }
 
-function AdsAccountSection({ account }) {
+function AdsAccountSection({ account, reportId }) {
   const money = (value) =>
     new Intl.NumberFormat(undefined, { style: "currency", currency: account.currency || "USD" }).format(value || 0);
   return (
@@ -51,7 +52,92 @@ function AdsAccountSection({ account }) {
           >
             Download for Google Ads Editor
           </button>
+          {reportId && account.changes?.length > 0 && <ApplyChanges account={account} reportId={reportId} />}
         </>
+      )}
+    </>
+  );
+}
+
+function ApplyChanges({ account, reportId }) {
+  const [picked, setPicked] = useState(() => new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [state, setState] = useState(
+    /** @type {{ status: string, result?: { applied: number, failed: number, skippedAlreadyApplied: number, results: any[] }, message?: string }} */ ({
+      status: "idle"
+    })
+  );
+  const money = (value) =>
+    new Intl.NumberFormat(undefined, { style: "currency", currency: account.currency || "USD" }).format(value || 0);
+  const toggle = (id) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const apply = () => {
+    setState({ status: "loading" });
+    apiFetch(`/api/reports/${encodeURIComponent(reportId)}/ads-changes`, {
+      method: "POST",
+      body: { changeIds: [...picked], confirm: true },
+      fallbackError: "Google Ads didn’t take the changes. Try again."
+    }).then(
+      (result) => {
+        setState({ status: "ready", result });
+        setConfirming(false);
+      },
+      (error) => setState({ status: "error", message: error?.message || "Google Ads didn’t take the changes." })
+    );
+  };
+  return (
+    <>
+      <h4>Add these negatives to your campaigns for you</h4>
+      <p>Tick the ones you want. Nothing changes in Google Ads until you confirm.</p>
+      <ul className="paid-ads-checks">
+        {account.changes.map((change) => (
+          <li key={change.id}>
+            <label>
+              <input checked={picked.has(change.id)} onChange={() => toggle(change.id)} type="checkbox" />{" "}
+              <strong>{change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`}</strong> in{" "}
+              {change.campaigns.map((campaign) => campaign.name).join(", ")}
+              {change.cost > 0 && ` (${money(change.cost)} spent, no conversions)`}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {!confirming ? (
+        <button
+          className="app-button-secondary"
+          disabled={!picked.size}
+          onClick={() => setConfirming(true)}
+          type="button"
+        >
+          Apply {picked.size || ""} to Google Ads
+        </button>
+      ) : (
+        <p>
+          Add {picked.size} negative {picked.size === 1 ? "keyword" : "keywords"} to{" "}
+          {account.account?.name || "your account"}?{" "}
+          <button className="app-button-secondary" disabled={state.status === "loading"} onClick={apply} type="button">
+            {state.status === "loading" ? "Applying…" : "Yes, apply"}
+          </button>{" "}
+          <button className="action-link" onClick={() => setConfirming(false)} type="button">
+            Cancel
+          </button>
+        </p>
+      )}
+      {state.status === "error" && <StatusMessage tone="error">{state.message}</StatusMessage>}
+      {state.status === "ready" && (
+        <StatusMessage tone={state.result.failed ? "error" : "success"}>
+          {`Added ${state.result.applied}` +
+            (state.result.skippedAlreadyApplied
+              ? `, ${state.result.skippedAlreadyApplied} were already in place`
+              : "") +
+            (state.result.failed
+              ? `. ${state.result.failed} failed: ${state.result.results.find((item) => item.error)?.error}`
+              : ".")}
+        </StatusMessage>
       )}
     </>
   );
@@ -140,7 +226,7 @@ export default function PaidAdsPanel({ ads, reportId }) {
           )}
       </ul>
 
-      {ads.account && <AdsAccountSection account={ads.account} />}
+      {ads.account && <AdsAccountSection account={ads.account} reportId={reportId} />}
 
       {plan.alreadyWinning.length > 0 && (
         <>
