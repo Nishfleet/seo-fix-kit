@@ -1,0 +1,83 @@
+export const GO_TARGETS = Object.freeze({
+  h: { label: "Overview", path: "/beta" },
+  l: { label: "Reports", path: "/beta/reports" },
+  s: { label: "Sites", path: "/beta/sites" },
+  v: { label: "AI visibility", path: "/beta/ai-visibility" },
+  c: { label: "Clients", path: "/beta/agency" },
+  a: { label: "Alerts & API", path: "/beta/developers" },
+  b: { label: "Billing", path: "/beta/billing" },
+  p: { label: "Problems tab", tab: "problems" },
+  r: { label: "Repair board tab", tab: "repair" },
+  e: { label: "Pages tab", tab: "pages" },
+  i: { label: "Insights tab", tab: "insights" }
+});
+
+export const ROW_KEYS = Object.freeze({ a: "Assign", s: "Set status", i: "Ignore" });
+
+export const SHORTCUT_GROUPS = Object.freeze([
+  {
+    title: "Anywhere",
+    items: [
+      [["Mod", "K"], "Jump to a site, report or page"],
+      [["?"], "Show these shortcuts"],
+      [["/"], "Search this list"],
+      [["Esc"], "Leave a field or close a menu"]
+    ]
+  },
+  {
+    title: "Go to",
+    items: Object.entries(GO_TARGETS).map(([key, target]) => [["G", key.toUpperCase()], target.label])
+  },
+  {
+    title: "Lists of problems",
+    items: [
+      [["J"], "Next problem"],
+      [["K"], "Previous problem"],
+      [["Enter"], "Open or close it"],
+      ...Object.entries(ROW_KEYS).map(([key, label]) => [[key.toUpperCase()], label])
+    ]
+  }
+]);
+
+export const SEQUENCE_MS = 1200;
+
+export function resolveShortcut({ key, meta = false, ctrl = false, alt = false, typing = false, pending = "" }) {
+  const name = String(key || "");
+  if ((meta || ctrl) && !alt && name.toLowerCase() === "k") return { type: "jump" };
+  if (name === "Escape") return { type: "escape" };
+  if (typing || meta || ctrl || alt) return null;
+  if (pending === "g") {
+    const target = GO_TARGETS[name.toLowerCase()];
+    return target ? { type: "go", ...target } : { type: "cancel" };
+  }
+  if (name === "?") return { type: "help" };
+  if (name === "/") return { type: "search" };
+  if (name === "g" || name === "G") return { type: "pending", pending: "g" };
+  if (name === "j") return { type: "move", step: 1 };
+  if (name === "k") return { type: "move", step: -1 };
+  if (Object.hasOwn(ROW_KEYS, name)) return { type: "row", key: name };
+  return null;
+}
+
+export function nextIndex(current, step, length) {
+  if (length <= 0) return -1;
+  if (current < 0) return step > 0 ? 0 : length - 1;
+  return Math.min(length - 1, Math.max(0, current + step));
+}
+
+export function filterJumpItems(items, query, limit = 12) {
+  const words = String(query || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const scored = [];
+  for (const [index, item] of items.entries()) {
+    const haystack = `${item.label} ${item.hint || ""} ${item.keywords || ""}`.toLowerCase();
+    if (!words.every((word) => haystack.includes(word))) continue;
+    const label = item.label.toLowerCase();
+    const rank = !words.length ? 2 : label.startsWith(words[0]) ? 0 : label.includes(words[0]) ? 1 : 2;
+    scored.push({ item, rank, index });
+  }
+  scored.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  return scored.slice(0, limit).map((entry) => entry.item);
+}

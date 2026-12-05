@@ -1,0 +1,206 @@
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { APP_SECTIONS } from "../lib/app-sections.js";
+import { formatDate, safeHostnameLabel } from "../lib/format.js";
+import { queryKeys } from "../lib/queries.js";
+import { fetchAccountSummary } from "../lib/requests.js";
+import { useLocation, useNavigate } from "../lib/router-hooks.js";
+import { SHORTCUT_GROUPS, filterJumpItems } from "../lib/shortcuts.js";
+
+const isMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || "");
+
+function keyLabel(key) {
+  if (key === "Mod") return isMac() ? "⌘" : "Ctrl";
+  return key;
+}
+
+const REPORT_TABS = [
+  ["problems", "Problems"],
+  ["repair", "Repair board"],
+  ["pages", "Pages"],
+  ["insights", "Insights"],
+  ["share", "Share"]
+];
+
+function jumpItems(account, onReport) {
+  const items = [];
+  if (onReport) {
+    for (const [key, label] of REPORT_TABS) {
+      if (document.getElementById(`report-tab-${key}`))
+        items.push({ id: `tab-${key}`, label, hint: "This report", tab: key });
+    }
+  }
+  items.push({ id: "new-audit", label: "New audit", hint: "Action", path: "/beta#new-audit", keywords: "run check" });
+  for (const section of APP_SECTIONS)
+    items.push({ id: `section-${section.key}`, label: section.label, hint: "Go to", path: section.path });
+  const reports = account?.recentReports || [];
+  const latestByHost = new Map();
+  for (const report of reports) {
+    const host = report.targetHost || safeHostnameLabel(report.url);
+    if (!latestByHost.has(host)) latestByHost.set(host, report);
+    items.push({
+      id: `report-${report.id}`,
+      label: host,
+      hint: `Report · ${Number.isFinite(Number(report.score)) ? `score ${report.score} · ` : ""}${formatDate(report.createdAt)}`,
+      keywords: report.url,
+      path: report.reportPath || `/beta/reports/${report.id}`
+    });
+  }
+  for (const site of account?.sites || []) {
+    if (!site.host) continue;
+    const latest = latestByHost.get(site.host);
+    items.push({
+      id: `site-${site.id || site.host}`,
+      label: site.host,
+      hint: latest ? "Site · latest report" : "Site",
+      keywords: "site domain",
+      path: latest ? latest.reportPath || `/beta/reports/${latest.id}` : "/beta/sites"
+    });
+  }
+  items.push({ id: "shortcuts", label: "Keyboard shortcuts", hint: "Help", mode: "help", keywords: "keys hotkeys" });
+  items.push({ id: "docs", label: "Help center", hint: "Help", href: "/docs", keywords: "docs support" });
+  return items;
+}
+
+function ShortcutSheet() {
+  return (
+    <div className="command-sheet">
+      {SHORTCUT_GROUPS.map((group) => (
+        <section key={group.title}>
+          <h3>{group.title}</h3>
+          <dl>
+            {group.items.map(([keys, label]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  {keys.map((key) => (
+                    <kbd key={key}>{keyLabel(key)}</kbd>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export default function CommandMenu({ mode, onClose, onMode }) {
+  const dialogRef = useRef(null);
+  const inputRef = useRef(null);
+  const listId = useId();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary });
+  const onReport = location.pathname.startsWith("/beta/reports/");
+  const all = useMemo(() => jumpItems(account.data, onReport), [account.data, onReport]);
+  const results = useMemo(() => filterJumpItems(all, query), [all, query]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    if (mode === "jump") inputRef.current?.focus();
+  }, [mode]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const onBackdrop = (event) => event.target === dialog && onClose();
+    dialog?.addEventListener("click", onBackdrop);
+    return () => dialog?.removeEventListener("click", onBackdrop);
+  }, [onClose]);
+
+  function choose(item) {
+    if (!item) return;
+    if (item.mode) return onMode(item.mode);
+    onClose();
+    if (item.tab) document.getElementById(`report-tab-${item.tab}`)?.click();
+    else if (item.href) window.location.assign(item.href);
+    else navigate(item.path);
+  }
+
+  function onKeyDown(event) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((index) => (results.length ? (index + step + results.length) % results.length : 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      choose(results[active]);
+    }
+  }
+
+  const optionId = (index) => `${listId}-option-${index}`;
+
+  return (
+    <dialog
+      aria-label={mode === "help" ? "Keyboard shortcuts" : "Jump to"}
+      className={mode === "help" ? "command-menu is-help" : "command-menu"}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      ref={dialogRef}
+    >
+      {mode === "help" ? (
+        <>
+          <div className="command-menu-head">
+            <h2>Keyboard shortcuts</h2>
+            <button className="text-button" onClick={onClose} type="button">
+              Close
+            </button>
+          </div>
+          <ShortcutSheet />
+        </>
+      ) : (
+        <>
+          <input
+            aria-activedescendant={results.length ? optionId(active) : undefined}
+            aria-autocomplete="list"
+            aria-controls={listId}
+            aria-expanded="true"
+            aria-label="Jump to a site, report or page"
+            className="command-menu-input"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(0);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="Jump to a site, report or page"
+            ref={inputRef}
+            role="combobox"
+            value={query}
+          />
+          <ul className="command-menu-list" id={listId} role="listbox">
+            {results.map((item, index) => (
+              <li
+                aria-selected={index === active}
+                id={optionId(index)}
+                key={item.id}
+                onClick={() => choose(item)}
+                onKeyDown={onKeyDown}
+                onMouseMove={() => setActive(index)}
+                role="option"
+              >
+                <span>{item.label}</span>
+                <small>{item.hint}</small>
+              </li>
+            ))}
+          </ul>
+          {!results.length && <p className="command-menu-empty">Nothing matches “{query}”.</p>}
+          <p className="command-menu-foot">
+            <span>
+              <kbd>↑</kbd>
+              <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open
+            </span>
+            <button className="text-button" onClick={() => onMode("help")} type="button">
+              All shortcuts <kbd>?</kbd>
+            </button>
+          </p>
+        </>
+      )}
+    </dialog>
+  );
+}
