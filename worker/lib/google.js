@@ -403,6 +403,55 @@ async function analyticsLandingPages(accessToken, property, range, host) {
   return { pages, currencyCode: String(payload?.metadata?.currencyCode || "") };
 }
 
+export function organicGoogleSessions(rows = [], host = "") {
+  const wanted = hostKey(host);
+  let sessions = 0;
+  for (const row of rows) {
+    const hostName = String(row?.dimensionValues?.[0]?.value || "");
+    if (wanted && hostKey(hostName) !== wanted) continue;
+    sessions += Number(row?.metricValues?.[0]?.value || 0) || 0;
+  }
+  return sessions;
+}
+
+async function analyticsConsentGap(accessToken, property, range, host) {
+  const [organic, daily] = await Promise.all([
+    googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
+      dateRanges: [range],
+      dimensions: [{ name: "hostName" }],
+      metrics: [{ name: "sessions" }],
+      dimensionFilter: {
+        andGroup: {
+          expressions: [
+            {
+              filter: {
+                fieldName: "sessionDefaultChannelGroup",
+                stringFilter: { matchType: "EXACT", value: "Organic Search" }
+              }
+            },
+            { filter: { fieldName: "sessionSource", stringFilter: { matchType: "EXACT", value: "google" } } }
+          ]
+        }
+      },
+      limit: 100
+    }),
+    googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
+      dateRanges: [range],
+      dimensions: [{ name: "date" }],
+      metrics: [{ name: "activeUsers" }, { name: "eventCount" }],
+      limit: 100
+    })
+  ]);
+  return {
+    organicGoogleSessions: organicGoogleSessions(organic?.rows || [], host),
+    daily: (daily?.rows || []).map((row) => ({
+      date: String(row?.dimensionValues?.[0]?.value || ""),
+      activeUsers: Number(row?.metricValues?.[0]?.value || 0) || 0,
+      eventCount: Number(row?.metricValues?.[1]?.value || 0) || 0
+    }))
+  };
+}
+
 export const AI_ASSISTANT_SOURCES = [
   ["ChatGPT", /(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com)$/],
   ["Perplexity", /(^|\.)perplexity\.ai$/],
@@ -830,6 +879,7 @@ export async function searchDataForAudit(env, job) {
     searchOpportunities: null,
     searchConsolePageKeys: null,
     searchQualityPages: null,
+    consentGapData: null,
     warnings: []
   };
   const ownerEmail = String(job.owner_email || "");
@@ -894,7 +944,8 @@ export async function searchDataForAudit(env, job) {
       monthPages,
       monthPagesBefore,
       longPages,
-      yearAgoPages
+      yearAgoPages,
+      consentGap
     ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
@@ -925,7 +976,8 @@ export async function searchDataForAudit(env, job) {
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["page"]).catch(() => null) : null,
       gsc
         ? searchAnalytics(accessToken, link.gscSiteUrl, yearAgoRange(ranges.current), ["page"]).catch(() => null)
-        : null
+        : null,
+      ga4 && gsc ? analyticsConsentGap(accessToken, link.ga4PropertyId, ranges.current, host).catch(() => null) : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -1007,6 +1059,16 @@ export async function searchDataForAudit(env, job) {
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
       searchOpportunities: searchOpportunities?.status === "ready" ? searchOpportunities : null,
       searchConsolePageKeys: gscPages && gscPages.length < SEARCH_CONSOLE_ROW_LIMIT ? searchConsolePageKeys : null,
+      consentGapData:
+        consentGap && gscPages && analytics
+          ? {
+              ...consentGap,
+              range: ranges.current,
+              gscClicks: searchPerformance.totals.clicks,
+              gscPages,
+              ga4Pages: analytics.pages
+            }
+          : null,
       warnings: [...new Set(warnings)]
     };
   } catch (error) {

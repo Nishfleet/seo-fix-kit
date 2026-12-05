@@ -40,6 +40,7 @@ import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPag
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
+import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -656,6 +657,12 @@ export function createAuditEngine({
     }
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
+    const consentGap = buildConsentGap({
+      host: new URL(startUrl).hostname,
+      data: options.consentGapData || null,
+      crawl: consentCrawlSignals(pages)
+    });
+    if (consentGap) report.consentGap = consentGap;
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
