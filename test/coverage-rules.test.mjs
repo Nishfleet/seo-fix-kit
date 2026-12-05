@@ -156,3 +156,138 @@ test("a target keyword with no search data is checked against its page's title a
     /"japanese pull saw" on \/saws, which is missing from the title, H1 or description and body text/
   );
 });
+
+test("store markup: policies, loyalty, variants, expired prices, certifications, self-ratings, pros/cons, Shopify copies and Merchant drift", async () => {
+  const { storeMarkupFacts, storeMarkupFindings, buildStoreMarkupAudit, storeFeedFiles, normalizeAvailability } =
+    await import("../shared/store-markup.js");
+  const product = (extra = {}) => ({
+    "@type": "Product",
+    name: "Oak table",
+    sku: "OAK-1",
+    image: "https://shop.example/oak.jpg",
+    description: "A solid oak dining table that seats six people and lasts for decades of family dinners.",
+    offers: {
+      "@type": "Offer",
+      price: "499.00",
+      priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+      priceValidUntil: "2020-01-01"
+    },
+    hasEnergyConsumptionDetails: { "@type": "EnergyConsumptionDetails" },
+    ...extra
+  });
+  const graph = {
+    "@graph": [
+      product(),
+      { "@type": "Organization", name: "Oak Co", aggregateRating: { ratingValue: 5, ratingCount: 9 } },
+      { "@type": "ProductGroup", name: "Chairs", hasVariant: [product({ sku: "CH-1" })] }
+    ]
+  };
+  const facts = storeMarkupFacts([JSON.stringify(graph)]);
+  assert.equal(facts.products.length, 2);
+  assert.equal(facts.products[1].inGroup, true);
+  assert.equal(facts.org.selfRated, "Organization");
+  assert.equal(storeMarkupFacts(['{"@type":"WebSite"}']), null);
+  assert.equal(normalizeAvailability("IN_STOCK"), "in_stock");
+  assert.equal(normalizeAvailability("https://schema.org/OutOfStock"), "out_of_stock");
+
+  const pages = [
+    page(
+      "/products/oak",
+      {
+        bodyText: "Join our rewards program and earn points.",
+        canonical: "https://shop.example/products/oak",
+        links: []
+      },
+      { storeFacts: facts }
+    ),
+    page("/collections/all/products/oak", {
+      bodyText: "",
+      links: [{ href: "https://shop.example/collections/all/products/chair" }]
+    })
+  ];
+  const googleListings = {
+    merchant: {
+      checked: true,
+      products: [
+        {
+          productAttributes: {
+            link: "https://shop.example/products/oak",
+            availability: "OUT_OF_STOCK",
+            price: { amountMicros: 459000000, currencyCode: "USD" }
+          }
+        }
+      ]
+    }
+  };
+  const titles = storeMarkupFindings({ pages, googleListings, now: Date.parse("2026-12-05") }).map(
+    (item) => item.title
+  );
+  assert.deepEqual(titles, [
+    "No shipping policy in your store markup",
+    "No return policy in your store markup",
+    "Loyalty program is not marked up",
+    "Product variants are only partly marked up",
+    "Product prices have expired in the markup",
+    "Product certification markup is outdated or incomplete",
+    "Star ratings about your own business won't show",
+    "Collection product URLs duplicate your product pages",
+    "Merchant Center price or stock differs from the page"
+  ]);
+
+  const audit = buildStoreMarkupAudit({ pages }, { googleListings });
+  assert.equal(audit.status, "ready");
+  assert.ok(audit.score >= 0 && audit.score <= 100);
+  assert.equal(audit.parts.find((part) => part.id === "feed").points, 0);
+  assert.equal(buildStoreMarkupAudit({ pages: [page("/", {})] }).status, "skipped");
+
+  const feeds = storeFeedFiles({ url: "https://shop.example/", pages });
+  assert.deepEqual(
+    feeds.map((file) => file.path),
+    ["feeds/chatgpt-products.tsv", "feeds/perplexity-products.tsv"]
+  );
+  const [header, first] = feeds[0].content
+    .trim()
+    .split("\n")
+    .map((line) => line.split("\t"));
+  assert.equal(first[header.indexOf("price")], "499.00 USD");
+  assert.equal(first[header.indexOf("seller_name")], "Oak Co");
+  assert.equal(first[header.indexOf("target_countries")], "US");
+  assert.equal(feeds[1].content.split("\n")[1].split("\t")[5], "in stock");
+});
+
+test("store markup: editorial pros and cons and merchant-page pros and cons", async () => {
+  const { storeMarkupFacts, storeMarkupFindings } = await import("../shared/store-markup.js");
+  const review = {
+    "@type": "Review",
+    itemReviewed: { "@type": "Product", name: "Blender" },
+    author: { "@type": "Person", name: "Sam" }
+  };
+  const merchant = {
+    "@type": "Product",
+    name: "Blender",
+    offers: {
+      "@type": "Offer",
+      price: "9",
+      priceCurrency: "USD",
+      availability: "InStock",
+      shippingDetails: {},
+      hasMerchantReturnPolicy: {}
+    },
+    review: { "@type": "Review", positiveNotes: { "@type": "ItemList" } }
+  };
+  const titles = storeMarkupFindings({
+    pages: [
+      page(
+        "/review",
+        { bodyText: "Pros: quiet. Cons: loud lid." },
+        { storeFacts: storeMarkupFacts([JSON.stringify(review)]) }
+      ),
+      page("/products/blender", { bodyText: "" }, { storeFacts: storeMarkupFacts([JSON.stringify(merchant)]) })
+    ]
+  }).map((item) => item.title);
+  assert.deepEqual(titles, [
+    "Pros and cons markup on product pages won't show",
+    "Review pages list pros and cons without markup"
+  ]);
+});
