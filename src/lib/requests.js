@@ -23,8 +23,12 @@ export async function fetchSession() {
   }
   storageSet(BETA_SESSION_KEY, "1");
   storageSet(BETA_EMAIL_KEY, payload.ownerEmail || "");
-  return { ownerEmail: payload.ownerEmail || "" };
+  return { ownerEmail: payload.ownerEmail || "", userEmail: payload.userEmail || payload.ownerEmail || "" };
 }
+
+export const fetchWorkspaces = () => apiFetch("/api/team/workspaces", { fallbackError: "Couldn’t load workspaces." });
+
+export const switchWorkspace = (owner) => send("POST", "/api/team/workspace", { owner }, "Couldn’t switch workspace.");
 
 export async function postAccessRequest({ email, company = "", source, formStartedAt, returnTo = "", funnelKey = "" }) {
   return apiFetch("/api/access/request", {
@@ -530,6 +534,21 @@ export const writeAdCopy = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/ad-copy`, {}, "The ads weren’t written. Try again.");
 export const fetchLinkOpportunities = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
+export const fetchPostStacks = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/post-stacks`, { fallbackError: "Post stacks didn’t load." });
+export const createPostStack = async (reportId, input) =>
+  send("POST", `/api/reports/${enc(reportId)}/post-stacks`, input, "The posts weren’t drafted. Try again.");
+export const recordPostStackPost = async (reportId, stackId, input) =>
+  send("PUT", `/api/reports/${enc(reportId)}/post-stacks/${enc(stackId)}`, input, "That wasn’t saved. Try again.");
+export const checkPostStackLinks = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/post-stacks/check`, {}, "The posts weren’t checked. Try again.");
+export const nudgePostStackIndexing = async (reportId, stackId) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/post-stacks/${enc(stackId)}/index`,
+    {},
+    "That didn’t go through. Try again."
+  );
 export const fetchReviews = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
 export const draftReviewReplies = async (reportId, reviews) =>

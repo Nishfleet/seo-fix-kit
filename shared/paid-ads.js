@@ -179,8 +179,20 @@ export function adsBotGroups(body = "") {
 }
 
 export function adsBotAccess(robots, urls = []) {
-  if (!robots?.ok || typeof robots.body !== "string") return { checked: false, blocked: [] };
+  if (!robots?.ok || typeof robots.body !== "string") return { checked: false, blocked: [], openai: [] };
   const blocked = [];
+  const openai = [];
+  const named = /^\s*user-agent:\s*oai-?adsbot\s*$/im.test(robots.body);
+  const full = robotsParser(robots.url || "https://example.com/robots.txt", robots.body);
+  for (const url of urls) {
+    let probe;
+    try {
+      probe = `${new URL(robots.url).origin}${new URL(url).pathname}${new URL(url).search}`;
+    } catch {
+      continue;
+    }
+    if (full.isAllowed(probe, "OAI-AdsBot") === false) openai.push({ agent: "OAI-AdsBot", url, path: pathOf(url) });
+  }
   for (const { agent, lines } of adsBotGroups(robots.body)) {
     if (!lines.length) continue;
     const parser = robotsParser(
@@ -197,7 +209,7 @@ export function adsBotAccess(robots, urls = []) {
       if (parser.isAllowed(probe, agent) === false) blocked.push({ agent, url, path: pathOf(url) });
     }
   }
-  return { checked: true, blocked };
+  return { checked: true, blocked, openai, openaiNamed: named };
 }
 
 export function adTagsOf(page) {
@@ -286,6 +298,24 @@ export function paidAdsFindings(input = {}) {
         "Remove the Disallow lines from the User-agent: AdsBot-Google group, or delete that group, for every page your ads link to.",
         {
           source: "https://developers.google.com/search/docs/crawling-indexing/google-special-case-crawlers",
+          effort: "5 min"
+        }
+      )
+    );
+  }
+
+  if (signals.adsBot.openai?.length && (running || signals.adsBot.openaiNamed)) {
+    const paths = uniq(signals.adsBot.openai.map((item) => item.path));
+    findings.push(
+      finding(
+        "notice",
+        "robots.txt blocks OpenAI's ad checker",
+        "OAI-AdsBot visits the landing pages of ChatGPT ads to check they follow OpenAI's ad policies. OpenAI asks advertisers to allow it, so a block can get ChatGPT ads that point here rejected.",
+        `robots.txt disallows OAI-AdsBot on ${listed(paths)}.`,
+        "If you run or plan ChatGPT ads, add a User-agent: OAI-AdsBot group with Allow: / for your landing pages.",
+        {
+          source: "https://help.openai.com/en/articles/20001243",
+          snippet: "User-agent: OAI-AdsBot\nAllow: /",
           effort: "5 min"
         }
       )

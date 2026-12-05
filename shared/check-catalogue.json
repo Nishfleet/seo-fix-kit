@@ -1,5 +1,390 @@
 [
   {
+    "title": "Accessibility: [role=\"img\"] and [role=\"image\"] elements must have alternative text",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <audio> elements must have a captions track",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <blink> elements are deprecated and must not be used",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <dt> and <dd> elements must be contained by a <dl>",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <html> element must have a valid value for the lang attribute",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <li> elements must be contained in a <ul> or <ol>",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <marquee> elements are deprecated and must not be used",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <object> elements must have alternative text",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <svg> elements with an img or image role must have alternative text",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <video> elements must have captions",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: <video> or <audio> elements must not play automatically",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Active <area> elements must have alternative text",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA attributes must be used as specified for the element's role",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA attributes must conform to valid names",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA attributes must conform to valid values",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA commands must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA hidden element must not be focusable or contain focusable elements",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA input fields must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA meter nodes must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA progressbar nodes must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA roles used must conform to valid values",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA tab nodes must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA toggle fields must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA tooltip nodes must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: aria-braille attributes must have a non-braille equivalent",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: aria-hidden=\"true\" must not be present on the document body",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: aria-roledescription must be on elements with a semantic role",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: autocomplete attribute must be used correctly",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Certain ARIA roles must be contained by particular parents",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Certain ARIA roles must contain particular children",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Delayed refresh under 20 hours must not be used",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Deprecated ARIA roles must not be used",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Elements must have their visible text as part of their accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Elements must only use permitted ARIA attributes",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Elements must only use supported ARIA attributes",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Form field must not have multiple label elements",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Frames must have a unique title attribute",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Frames with focusable content must not have tabindex=-1",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: HTML elements with lang and xml:lang must have the same base language",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Image buttons must have alternative text",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Inline text spacing must be adjustable with custom stylesheets",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Input buttons must have discernible text",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Interactive controls must not be nested",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: lang attribute must have a valid value",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Links must be distinguishable without relying on color",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Page must have means to bypass repeated blocks",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Required ARIA attributes must be provided",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Scrollable region must have keyboard access",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Select element must have an accessible name",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Server-side image maps must not be used",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Summary elements must have discernible text",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Table cell headers attributes must refer to other <th> elements in the same table",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Table headers in a data table must refer to data cells",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
     "title": "An accessibility overlay widget is installed",
     "severity": "warning",
     "area": "accessibility",
@@ -53,6 +438,181 @@
     "severity": "warning",
     "area": "accessibility",
     "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: \"role=text\" should have no focusable descendants",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: accesskey attribute value should be unique",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: All page content should be contained by landmarks",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Alternative text of images should not be repeated as text",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA dialog and alertdialog nodes should have an accessible name",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA role should be appropriate for the element",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: ARIA treeitem nodes should have an accessible name",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Aside should not be contained in another landmark",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Banner landmark should not be contained in another landmark",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Contentinfo landmark should not be contained in another landmark",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Document should not have more than one banner landmark",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Document should not have more than one contentinfo landmark",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Document should not have more than one main landmark",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Elements marked as presentational should be consistently ignored",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Form elements should have a visible label",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Frames should be tested with axe-core",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Heading levels should only increase by one",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Main landmark should not be contained in another landmark",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Page should contain a level-one heading",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: scope attribute should be used correctly",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Table header text should not be empty",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Tables should not have the same summary and caption",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: The skip-link target should exist and be focusable",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Accessibility: Users should be able to zoom and scale the text up to 500%",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "axe-core",
     "issue": ""
   },
   {
@@ -131,6 +691,13 @@
     "area": "ads",
     "source": "paid-ads.js",
     "issue": "tracking-tags"
+  },
+  {
+    "title": "robots.txt blocks OpenAI's ad checker",
+    "severity": "notice",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "robots-txt"
   },
   {
     "title": "Google lists this site as unsafe",
@@ -385,6 +952,13 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "A Googlebot-only meta tag keeps this page out of Google",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "A popup covers the page as soon as it opens",
     "severity": "warning",
     "area": "content",
@@ -404,6 +978,13 @@
     "area": "content",
     "source": "audit-engine.js",
     "issue": "multiple-h1"
+  },
+  {
+    "title": "Hidden instructions aimed at AI assistants",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": ""
   },
   {
     "title": "HTML has more than one head or body",
@@ -665,6 +1246,13 @@
     "issue": "robots-txt"
   },
   {
+    "title": "Robots.txt returns a server error, so Google may stop crawling",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
     "title": "Sitemap is over the size limit",
     "severity": "critical",
     "area": "indexing",
@@ -833,10 +1421,24 @@
     "issue": ""
   },
   {
+    "title": "Robots.txt could not be loaded",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
     "title": "robots.txt has lines search engines can't read",
     "severity": "warning",
     "area": "indexing",
     "source": "sitemap-rules.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "Robots.txt is larger than Google reads",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
     "issue": "robots-txt"
   },
   {
@@ -959,6 +1561,13 @@
     "issue": "sitemap"
   },
   {
+    "title": "indexifembedded does nothing without noindex",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Inventory was truncated before large-crawl planning finished",
     "severity": "notice",
     "area": "indexing",
@@ -994,6 +1603,13 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "noimageindex keeps this page's images out of Google Images",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Organization profiles differ between pages",
     "severity": "notice",
     "area": "indexing",
@@ -1027,6 +1643,13 @@
     "area": "indexing",
     "source": "crawl-intelligence.js",
     "issue": "parameter-urls"
+  },
+  {
+    "title": "Robots meta limits how Microsoft Copilot can use this page",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
   },
   {
     "title": "Robots.txt does not list your sitemap",
@@ -1083,6 +1706,13 @@
     "area": "indexing",
     "source": "sitemap-rules.js",
     "issue": "sitemap"
+  },
+  {
+    "title": "Your no-AI-training signal is overridden by robots.txt",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
   },
   {
     "title": "Ad pixels run on health appointment pages",
@@ -1412,6 +2042,13 @@
     "area": "links",
     "source": "nav-rules.js",
     "issue": "javascript-content"
+  },
+  {
+    "title": "Summarize-with-AI links carry biasing prompts",
+    "severity": "warning",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": ""
   },
   {
     "title": "Anchor text over-optimization risk: \"…\"",
@@ -2049,6 +2686,13 @@
     "area": "speed",
     "source": "speed-rules.js",
     "issue": "page-weight"
+  },
+  {
+    "title": "Key images load only as CSS backgrounds",
+    "severity": "notice",
+    "area": "speed",
+    "source": "background-image-rules.js",
+    "issue": ""
   },
   {
     "title": "Large total page payload",

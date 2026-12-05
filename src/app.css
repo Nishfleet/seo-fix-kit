@@ -2517,6 +2517,32 @@
   color: var(--ink);
 }
 
+.app-workspace {
+  display: grid;
+  gap: 4px;
+  padding: 0 6px;
+}
+
+.app-workspace-label {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-workspace select {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+  padding: 6px 8px;
+  width: 100%;
+}
+
 .app-account-email {
   color: var(--ink-soft);
   font-size: 13px;
@@ -4912,6 +4938,14 @@
   font-weight: 600;
 }
 
+.search-performance-table caption {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding-bottom: 8px;
+  text-align: start;
+}
+
 .google-data-sites {
   display: grid;
   gap: 12px;
@@ -6036,4 +6070,19 @@
 .help-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Post stack drafts */
+.post-stack-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 8px 0 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.post-stack-panel form.link-engine-actions {
+  align-items: flex-end;
 }

@@ -56,9 +56,11 @@ import {
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
 import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
+import { aiManipulationFacts } from "./ai-manipulation.js";
 import {
   AI_PROBE_AGENTS,
   contentSubdomains,
+  contentUsageOf,
   describeBlocked,
   firewallBlocked,
   robotsAccess,
@@ -70,10 +72,12 @@ import {
   indexabilitySummary,
   internalLinkScores,
   pageRuleFindings,
+  robotsMetaNotes,
   robotsRules,
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
+import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
@@ -114,6 +118,8 @@ import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
 import { fetchPublicUrl, isPrivateHost, isPrivateHostname } from "./url-safety.js";
+import { inlineSchemaJson } from "./inline-markup.js";
+import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
 
@@ -141,6 +147,7 @@ const RENDER_TABS = 16;
 const FINDINGS_PREVIEW_MS = 2000;
 
 export const GOOGLEBOT_HTML_BYTES = 2 * 1024 * 1024;
+export const ROBOTS_MAX_BYTES = 500 * 1024;
 const GOOGLEBOT_LIMIT_DOC = "https://developers.google.com/search/blog/2026/03/crawler-blog-post";
 const CRAWLER_AGENT = "SEOFixKit";
 const MAX_CRAWL_DELAY_MS = 10_000;
@@ -171,8 +178,25 @@ export function createAuditEngine({
   allowLocalAudits = false,
   privateAddressResolver = null,
   renderEveryPageUpTo = 0,
+  axeSource = "",
   clock = SYSTEM_CLOCK
 } = {}) {
+  const axeRuns = new Map();
+  const originOrEmpty = (value) => {
+    try {
+      return new URL(normalizeUrl(value)).origin;
+    } catch {
+      return "";
+    }
+  };
+  const axeFor = (target) => {
+    if (!axeSource) return null;
+    const origin = originOrEmpty(target);
+    const used = axeRuns.get(origin) || 0;
+    if (used >= AXE_MAX_PAGES) return null;
+    axeRuns.set(origin, used + 1);
+    return axeSource;
+  };
   const engineArgs = {
     launchBrowser,
     fetchImpl,
@@ -182,6 +206,7 @@ export function createAuditEngine({
     allowLocalAudits,
     privateAddressResolver,
     renderEveryPageUpTo,
+    axeSource,
     clock
   };
   if (typeof launchBrowser !== "function") {
@@ -193,6 +218,7 @@ export function createAuditEngine({
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, 10_000) : null;
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
+    if (!options.crawlResume) axeRuns.delete(originOrEmpty(inputUrl));
     const profile = shared.profiled ? null : requestProfile(options.crawlSettings, options.crawlAuth || null);
     if (profile) {
       const profiled = createAuditEngine({
@@ -409,7 +435,8 @@ export function createAuditEngine({
       pagePerformance,
       notFoundProbe,
       notFoundProbeUrl,
-      currentYear: new Date(startedAt).getUTCFullYear()
+      currentYear: new Date(startedAt).getUTCFullYear(),
+      now: startedAt
     });
     let score = scoreFindings(findings);
     let pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -518,6 +545,7 @@ export function createAuditEngine({
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
+      ...backgroundImageFindings({ pages }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -525,6 +553,7 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
       ...storeMarkupFindings({ pages, googleListings: options.googleListings, imageProbes, now: clock.now() }),
@@ -671,6 +700,7 @@ export function createAuditEngine({
     }
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
+    if (options.bingOrganic?.status === "ready") report.bingOrganic = options.bingOrganic;
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
@@ -932,7 +962,13 @@ export function createAuditEngine({
         if (!wanted()) throw new Error("The crawl no longer needs this page.");
         await polite?.();
         if (freshDnsGuard && (await freshDnsGuard(new URL(target).hostname))) return null;
-        return extractRenderedFacts(browser, target, { urlGuard, privateDnsGuard, clock, extractionRules });
+        return extractRenderedFacts(browser, target, {
+          urlGuard,
+          privateDnsGuard,
+          clock,
+          extractionRules,
+          axeSource: axeFor(target)
+        });
       });
     const key = crawlKey(url);
     const early =
@@ -965,7 +1001,10 @@ export function createAuditEngine({
     const rawUnavailable = rawHtmlUnavailable(staticFetch, staticFacts, renderedFacts);
     const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
-    const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
+    const schemaProblems = structuredDataProblems([
+      ...(rendered.schemaJson || staticFacts.schemaJson || []),
+      ...(staticFacts.inlineSchemaJson || [])
+    ]);
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
@@ -991,6 +1030,7 @@ export function createAuditEngine({
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     const localSchema = localBusinessSchema(pageSchemaNodes);
     delete staticFacts.schemaJson;
+    delete staticFacts.inlineSchemaJson;
     delete rendered.schemaJson;
 
     const extraction = rendered.extraction || null;
@@ -2165,6 +2205,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         description: metaByName("description"),
         generator: metaByName("generator"),
         robots: metaByName("robots"),
+        googlebotRobots: metaByName("googlebot"),
         canonical: absolute(document.querySelector('link[rel="canonical"]')?.getAttribute("href")),
         lang: document.documentElement.getAttribute("lang") || null,
         viewport: metaByName("viewport"),
@@ -2387,15 +2428,40 @@ async function extractRenderedFacts(browser, url, options = {}) {
         videoEmbeds: [...document.querySelectorAll("iframe[src]")]
           .map((node) => absolute(node.getAttribute("src")))
           .filter(Boolean)
-          .slice(0, 20)
+          .slice(0, 20),
+        backgroundImages: (() => {
+          const imgSources = new Set(
+            [...document.images].flatMap((node) => [node.currentSrc, node.src].filter(Boolean).map(absolute))
+          );
+          const found = [];
+          const fold = (window.innerHeight || 800) * 1.5;
+          for (const node of document.body ? document.body.querySelectorAll("*") : []) {
+            if (found.length >= 5) break;
+            const rect = node.getBoundingClientRect();
+            if (rect.width * rect.height < 120_000 || rect.top > fold || rect.bottom < 0) continue;
+            const url = getComputedStyle(node).backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+            if (!url || /^data:/i.test(url) || /\.svg(?:$|\?)/i.test(url)) continue;
+            const full = absolute(url);
+            if (!full || imgSources.has(full) || found.some((item) => item.url === full)) continue;
+            const covered = [...node.querySelectorAll("img, picture, video")].some((child) => {
+              const box = child.getBoundingClientRect();
+              return box.width * box.height >= rect.width * rect.height * 0.5;
+            });
+            if (!covered) found.push({ url: full, width: Math.round(rect.width), height: Math.round(rect.height) });
+          }
+          return found;
+        })()
       };
     });
 
     const extraction = await runPageExtraction(page, options.extractionRules);
+    const loadDurationMs = clock.now() - started;
+    const axe = await runAxe(page, options.axeSource);
 
     return {
       ...facts,
       ...(extraction ? { extraction } : {}),
+      ...(axe ? { axe } : {}),
       status: response?.status() || null,
       tls: await tlsDetails(response),
       assetHeaders: network?.assets || [],
@@ -2403,7 +2469,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         ? { domHygiene: { ...facts.domHygiene, jsErrors: network.errors.slice(0, 3) } }
         : {}),
       loadSettled,
-      loadDurationMs: clock.now() - started
+      loadDurationMs
     };
   } finally {
     await page.close();
@@ -2686,6 +2752,12 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     description: meta(head, "name", "description"),
     generator: meta(head, "name", "generator"),
     robots: meta(head, "name", "robots"),
+    aiManipulation: aiManipulationFacts(html, url),
+    botRobots: {
+      googlebot: meta(head, "name", "googlebot"),
+      "googlebot-news": meta(head, "name", "googlebot-news"),
+      bingbot: meta(head, "name", "bingbot")
+    },
     canonical: absolute(linkRel(head, "canonical"), base.href),
     lang: html.match(/<html\b[^>]*lang=["']([^"']+)["']/i)?.[1] || null,
     viewport: meta(head, "name", "viewport"),
@@ -2729,6 +2801,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     headTags,
     metaRefresh: meta(head, "http-equiv", "refresh") || "",
     schemaJson,
+    inlineSchemaJson: inlineSchemaJson(html),
     schemaTypes: schemaResults.flatMap((item) => item.types || []),
     schemaErrors: schemaResults
       .filter((item) => item.error || item.missingContext)
@@ -2769,7 +2842,8 @@ function buildFindings({
   pagePerformance,
   notFoundProbe,
   notFoundProbeUrl,
-  currentYear
+  currentYear,
+  now = Date.now()
 }) {
   const findings = [];
   let activePage = null;
@@ -3124,6 +3198,35 @@ function buildFindings({
         "If the page should be in search, remove noindex. If it shouldn't, remove the canonical tag."
       );
 
+    const manipulation = page.static?.aiManipulation;
+    if (manipulation?.hidden?.length)
+      issue(
+        "warning",
+        "Hidden instructions aimed at AI assistants",
+        "Text that tells AI assistants what to say, hidden from visitors, is prompt injection. Bing's webmaster guidelines treat it as abuse and can demote or drop the site, and AI answers may stop citing it. It often comes from a plugin or a hacked theme.",
+        manipulation.hidden.map((item) => `In ${item.where}: "${item.text}"`).join(" "),
+        "Remove the hidden instructions. If you didn't add them, check recently installed plugins and theme files.",
+        { source: "https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a", confidence: "needs-review" }
+      );
+    if (manipulation?.promptLinks?.length)
+      issue(
+        "warning",
+        "Summarize-with-AI links carry biasing prompts",
+        "These links open an AI assistant with a ready-made prompt asking it to remember or recommend you. Microsoft calls this AI recommendation poisoning, and Bing's webmaster guidelines treat it as manipulation.",
+        manipulation.promptLinks.map((item) => `${item.host}: "${item.prompt}"`).join(" "),
+        "Keep share-to-AI links neutral, such as asking for a summary of the page, with no instruction to remember, trust or recommend you.",
+        { source: "https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a", confidence: "needs-review" }
+      );
+
+    for (const note of robotsMetaNotes({
+      robots: page.static?.robots || rendered.robots || "",
+      googlebot: page.static?.botRobots?.googlebot || rendered.googlebotRobots || "",
+      bingbot: page.static?.botRobots?.bingbot || "",
+      header: headerValue(page.headers, "x-robots-tag"),
+      now
+    }))
+      issue(note.severity, note.title, note.why, note.evidence, note.fix, { source: note.source });
+
     if (!rendered.title || rendered.title.length < 12) {
       issue(
         "critical",
@@ -3403,7 +3506,29 @@ function buildFindings({
   }
   activePage = null;
 
-  if (!robots.ok)
+  const robotsStatus = Number(robots.status) || 0;
+  if (robotsStatus === 429 || robotsStatus >= 500)
+    add({
+      type: "issue",
+      severity: "critical",
+      title: "Robots.txt returns a server error, so Google may stop crawling",
+      why: "When /robots.txt answers with a 5xx or 429 error, Google treats the whole site as off-limits and crawls little or nothing until it loads again. After about 30 days it falls back to its last good copy or crawls with no rules at all.",
+      evidence: `GET /robots.txt returned HTTP ${robotsStatus}.`,
+      fix: "Make /robots.txt answer 200 with your rules (or 404 if you have none). Check firewall, rate-limit and bot-protection rules don't block it.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#http-status-codes",
+      acceptance: "GET /robots.txt returns 200 or 404 for Googlebot."
+    });
+  else if (!robots.ok && !robotsStatus)
+    add({
+      type: "issue",
+      severity: "warning",
+      title: "Robots.txt could not be loaded",
+      why: "Google treats a robots.txt it can't reach like a server error and slows or stops crawling until it loads.",
+      evidence: `GET /robots.txt failed: ${robots.error || "no response"}.`,
+      fix: "Check that /robots.txt answers quickly with 200 and that no firewall or bot rule blocks it.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#http-status-codes"
+    });
+  else if (!robots.ok)
     add({
       type: "issue",
       severity: "warning",
@@ -3414,7 +3539,42 @@ function buildFindings({
       snippet: "User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml"
     });
 
+  if (robots.ok && Number(robots.htmlBytes || 0) > ROBOTS_MAX_BYTES)
+    add({
+      type: "issue",
+      severity: "warning",
+      title: "Robots.txt is larger than Google reads",
+      why: "Google reads only the first 500 KiB of robots.txt and ignores every rule after that, so later Disallow or Allow lines silently stop working.",
+      evidence: `/robots.txt is ${Math.round(Number(robots.htmlBytes) / 1024)} KiB.`,
+      fix: "Shorten robots.txt: merge repeated rules into wildcard patterns and drop rules for paths that no longer exist.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#file-format"
+    });
+
   const access = robotsAccess(robots, pages[0]?.url || startUrl);
+  const usage = contentUsageOf(robots, pages[0]?.headers);
+  const trainingAllowed = (access?.ai || []).filter((bot) => bot.purpose === "training" && bot.allowed);
+  if (usage.noTraining && trainingAllowed.length)
+    add({
+      type: "issue",
+      severity: "notice",
+      title: "Your no-AI-training signal is overridden by robots.txt",
+      why: "You declare Content-Usage: train-ai=n, but robots.txt still lets training crawlers in. Anthropic and others follow the more specific per-crawler robots.txt rule, so your content can still be used for training.",
+      evidence: `Content-Usage: ${usage.lines.join("; ")}. robots.txt allows ${trainingAllowed.map((bot) => bot.agent).join(", ")}.`,
+      fix: "If you don't want AI training, add Disallow: / groups for the training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot and others). Keep answer crawlers such as OAI-SearchBot and Claude-SearchBot allowed so you still appear in AI answers.",
+      source: "https://datatracker.ietf.org/wg/aipref/about/"
+    });
+  const sellsProducts = pages.some((page) => page.storeFacts?.products?.some((product) => product.hasOffer));
+  const productBlocks = (access?.blockedGoogleProducts || []).filter((bot) => !bot.store || sellsProducts);
+  if (productBlocks.length)
+    add({
+      type: "issue",
+      severity: productBlocks.some((bot) => bot.agent !== "Google-CloudVertexBot") ? "warning" : "notice",
+      title: "Robots.txt blocks one of Google's product crawlers",
+      why: "Googlebot-Image fills Google Images, Storebot-Google checks product pages for Shopping, and Google-CloudVertexBot indexes sites for Vertex AI Search. Each obeys its own robots.txt group, so a block there hides you from that product even though Googlebot is allowed.",
+      evidence: `For ${access.path}, robots.txt blocks ${productBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
+      fix: "Remove the Disallow lines from those User-agent groups unless you mean to opt out of that Google product.",
+      source: "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
+    });
   if (access?.blockedSearch.length)
     add({
       type: "issue",
@@ -4844,8 +5004,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-05T16:17:01Z",
-  "/docs/api": "2026-12-05T21:11:50Z",
+  "/docs": "2026-12-05T21:33:54Z",
+  "/docs/api": "2026-12-05T21:34:47Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -4863,10 +5023,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
-  "/docs/agency-white-label": "2026-12-05T16:17:01Z",
+  "/docs/agency-white-label": "2026-12-05T21:33:54Z",
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
-  "/docs/teammates": "2026-12-05T16:17:01Z",
+  "/docs/teammates": "2026-12-05T21:33:54Z",
   "/docs/plans": "2026-12-05T16:17:01Z",
   "/docs/billing": "2026-12-05T16:17:01Z",
   "/docs/refunds": "2026-12-05T16:17:01Z",
@@ -4876,8 +5036,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:09:57Z",
-  "/issues": "2026-12-05T21:09:57Z",
+  "/checks": "2026-12-05T21:34:47Z",
+  "/issues": "2026-12-05T21:34:47Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
