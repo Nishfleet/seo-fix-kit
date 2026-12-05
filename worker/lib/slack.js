@@ -13,6 +13,7 @@
  *   domain?: string,
  *   expires_at?: string,
  *   days_left?: number,
+ *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
  *   lost?: { prompt?: string }[]
  * }} SlackEventData
  */
@@ -299,6 +300,35 @@ function siteExpiring(data, origin) {
   return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "See your sites" } };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function crawlersSilent(data, origin) {
+  const crawlers = data.crawlers || [];
+  const site = data.site?.host || host(data.site?.url) || "your site";
+  const header =
+    crawlers.length === 1
+      ? `${crawlers[0].crawler} stopped visiting ${site}`
+      : `${crawlers.length} crawlers stopped visiting ${site}`;
+  const lines = crawlers.map(
+    (row) =>
+      `• *${esc(row.crawler || "")}*: about ${row.daily_before ?? 0} visits a day before, none since ${esc(row.last_day || "")}.`
+  );
+  lines.push(
+    "",
+    crawlers.some((row) => row.snippet_still_sending)
+      ? "Other crawlers still arrive, so check firewall or bot rules, robots.txt and server errors."
+      : "No crawler visits arrived at all, so check the snippet is still installed."
+  );
+  return {
+    text: header,
+    header,
+    body: lines.join("\n"),
+    action: { url: `${origin}/beta/sites`, label: "See crawler visits" }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -308,6 +338,7 @@ function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
   if (eventType === "rank.dropped") return rankDropped(data, base);
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
+  if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

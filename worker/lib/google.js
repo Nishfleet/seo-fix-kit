@@ -53,7 +53,7 @@ const MAX_ANALYTICS_PROPERTIES = 25;
 const BUSINESS_ACCOUNTS_API = "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
 const BUSINESS_INFO_API = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const BUSINESS_READ_MASK =
-  "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata";
+  "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata,serviceItems";
 const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const MAX_LISTING_ACCOUNTS = 5;
@@ -482,8 +482,11 @@ async function businessLocations(accessToken) {
   return { checked: true, locations: pages.flat() };
 }
 
-async function businessReviews(accessToken, listing) {
-  if (!/^accounts\/\d+$/.test(listing?.account || "") || !/^locations\/\d+$/.test(listing?.name || "")) return null;
+const listingPathOk = (listing) =>
+  /^accounts\/\d+$/.test(listing?.account || "") && /^locations\/\d+$/.test(listing?.name || "");
+
+async function businessReviews(accessToken, listing, withText = false) {
+  if (!listingPathOk(listing)) return null;
   const payload = await googleApi(
     accessToken,
     `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}/reviews?pageSize=50&orderBy=updateTime%20desc`
@@ -492,11 +495,94 @@ async function businessReviews(accessToken, listing) {
     averageRating: Number(payload?.averageRating || 0),
     totalReviewCount: Number(payload?.totalReviewCount || 0),
     reviews: (payload?.reviews || []).map((review) => ({
+      id: String(review?.reviewId || ""),
       starRating: String(review?.starRating || ""),
       createTime: String(review?.createTime || ""),
-      replied: Boolean(review?.reviewReply?.comment)
+      replied: Boolean(review?.reviewReply?.comment),
+      ...(withText
+        ? {
+            reviewer: cleanText(review?.reviewer?.displayName || "", 80),
+            comment: cleanText(review?.comment || "", 2000)
+          }
+        : {})
     }))
   };
+}
+
+const newest = (items, field) =>
+  items
+    .map((item) => String(item?.[field] || ""))
+    .filter(Boolean)
+    .sort()
+    .at(-1) || "";
+
+async function listingExtras(accessToken, listing) {
+  const base = `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}`;
+  const [attributes, media, posts, updated] = await Promise.all([
+    googleApi(accessToken, `${BUSINESS_INFO_API}/${listing.name}/attributes`).catch(() => null),
+    googleApi(accessToken, `${base}/media?pageSize=100`).catch(() => null),
+    googleApi(accessToken, `${base}/localPosts?pageSize=10`).catch(() => null),
+    listing.metadata?.hasGoogleUpdated
+      ? googleApi(
+          accessToken,
+          `${BUSINESS_INFO_API}/${listing.name}:getGoogleUpdated?readMask=${encodeURIComponent("title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories")}`
+        ).catch(() => null)
+      : null
+  ]);
+  return {
+    attributeCount: attributes ? (attributes.attributes || []).length : null,
+    media: media
+      ? {
+          count: Number(media.totalMediaItemCount || (media.mediaItems || []).length),
+          latest: newest(media.mediaItems || [], "createTime")
+        }
+      : null,
+    posts: posts ? { latest: newest(posts.localPosts || [], "createTime") } : null,
+    googleUpdated: String(updated?.diffMask || "")
+      .split(",")
+      .map((field) => field.trim())
+      .filter(Boolean)
+  };
+}
+
+async function businessListingFor(env, ownerEmail, host) {
+  if (!googleConfigured(env) || !ownerEmail) return { error: "Connect Google Business Profile first." };
+  const connection = await loadGoogleConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active" || !grantedScopes(connection.scopes).business) {
+    return { error: "Connect Google Business Profile first." };
+  }
+  const accessToken = await accessTokenFor(env, connection);
+  const business = await businessLocations(accessToken);
+  const { listing } = pickListing(business.locations || [], host);
+  if (!listing || !listingPathOk(listing)) return { error: "No Business Profile for this site was found." };
+  return { accessToken, listing };
+}
+
+export async function unansweredBusinessReviews(env, ownerEmail, host) {
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { connected: false, error: found.error, reviews: [] };
+  const reviews = await businessReviews(found.accessToken, found.listing, true);
+  return {
+    connected: true,
+    business: String(found.listing.title || ""),
+    reviews: (reviews?.reviews || []).filter((review) => !review.replied && review.id)
+  };
+}
+
+export async function replyToBusinessReview(env, ownerEmail, host, reviewId, comment) {
+  if (!/^[A-Za-z0-9_-]{4,200}$/.test(reviewId)) return { ok: false, error: "Unknown review." };
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { ok: false, error: found.error };
+  const response = await googleFetch(
+    `${BUSINESS_REVIEWS_API}/${found.listing.account}/${found.listing.name}/reviews/${reviewId}/reply`,
+    {
+      method: "PUT",
+      headers: { authorization: `Bearer ${found.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ comment })
+    }
+  );
+  if (!response.ok) return { ok: false, error: (await googleError(response)).message };
+  return { ok: true };
 }
 
 async function merchantProducts(accessToken) {
@@ -544,7 +630,13 @@ export async function googleListingsForAudit(env, job) {
       scopes.merchant ? merchantProducts(accessToken).catch(() => null) : null
     ]);
     const { listing } = pickListing(business?.locations || [], safeHostname(job.target_url));
-    if (listing) listing.reviews = await businessReviews(accessToken, listing).catch(() => null);
+    if (listing) {
+      const [reviews, extras] = await Promise.all([
+        businessReviews(accessToken, listing).catch(() => null),
+        listingPathOk(listing) ? listingExtras(accessToken, listing).catch(() => null) : null
+      ]);
+      Object.assign(listing, { reviews }, extras || {});
+    }
     return { business, merchant };
   } catch {
     return null;

@@ -10,6 +10,7 @@ import {
 } from "./fix-patterns.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
+import { ISSUE_PATHS } from "./issue-library.js";
 import { HELP_PATHS } from "./help-articles.js";
 import { GROWTH_PATHS } from "./growth-paths.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
@@ -38,6 +39,7 @@ import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
+import { buildLocalDepth, reviewGatingFindings } from "./local-depth.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -487,6 +489,16 @@ export function createAuditEngine({
       host: new URL(startUrl).hostname
     });
     if (localSeoPack) report.localSeoPack = localSeoPack;
+    const localDepth = buildLocalDepth({
+      grid: options.localRankGrid,
+      listing: listedBusiness(options, startUrl),
+      googleUpdated: listedBusiness(options, startUrl)?.googleUpdated || [],
+      previous: options.localDepth?.previous || null,
+      aiAnswers: options.localDepth?.aiAnswers || null,
+      host: new URL(startUrl).hostname,
+      now: clock.now()
+    });
+    if (localDepth) report.localDepth = localDepth;
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
@@ -540,7 +552,9 @@ export function createAuditEngine({
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(qualityAudit.findings || []),
       ...(contentPolicy?.findings || []),
-      ...(localSeoPack?.findings || [])
+      ...(localSeoPack?.findings || []),
+      ...(localDepth?.findings || []),
+      ...reviewGatingFindings(pages)
     ];
     compactTechnicalFacts(pages);
     if (siteFindings.length) {
@@ -4716,6 +4730,12 @@ function trimSentence(value, max) {
 
 const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });
 
+function listedBusiness(options, startUrl) {
+  const business = options.googleListings?.business;
+  if (!business?.checked) return null;
+  return pickListing(business.locations || [], new URL(startUrl).hostname).listing || null;
+}
+
 function listedLocalSeo(options, startUrl) {
   const input = options.localSeo || options.localSeoInput || {};
   const business = options.googleListings?.business;
@@ -4747,6 +4767,7 @@ export const ROOT_PUBLIC_PATHS = [
   "/docs",
   ...HELP_PATHS,
   "/changelog",
+  ...ISSUE_PATHS,
   "/vs/ahrefs-webmaster-tools",
   "/vs/semrush-site-audit",
   "/vs/screaming-frog",
@@ -4818,6 +4839,43 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
+  "/issues": "2026-12-05T16:19:20Z",
+  "/issues/missing-title": "2026-12-05T16:19:20Z",
+  "/issues/long-title": "2026-12-05T16:19:20Z",
+  "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
+  "/issues/missing-meta-description": "2026-12-05T16:19:20Z",
+  "/issues/missing-h1": "2026-12-05T16:19:20Z",
+  "/issues/multiple-h1": "2026-12-05T16:19:20Z",
+  "/issues/thin-content": "2026-12-05T16:19:20Z",
+  "/issues/near-duplicate-content": "2026-12-05T16:19:20Z",
+  "/issues/noindex": "2026-12-05T16:19:20Z",
+  "/issues/missing-canonical": "2026-12-05T16:19:20Z",
+  "/issues/robots-txt": "2026-12-05T16:19:20Z",
+  "/issues/sitemap": "2026-12-05T16:19:20Z",
+  "/issues/soft-404": "2026-12-05T16:19:20Z",
+  "/issues/javascript-content": "2026-12-05T16:19:20Z",
+  "/issues/viewport-and-basics": "2026-12-05T16:19:20Z",
+  "/issues/internal-links": "2026-12-05T16:19:20Z",
+  "/issues/broken-links": "2026-12-05T16:19:20Z",
+  "/issues/parameter-urls": "2026-12-05T16:19:20Z",
+  "/issues/hreflang": "2026-12-05T16:19:20Z",
+  "/issues/social-preview": "2026-12-05T16:19:20Z",
+  "/issues/core-web-vitals": "2026-12-05T16:19:20Z",
+  "/issues/page-weight": "2026-12-05T16:19:20Z",
+  "/issues/ai-crawlers-blocked": "2026-12-05T16:19:20Z",
+  "/issues/llms-txt": "2026-12-05T16:19:20Z",
+  "/issues/ai-answer-readiness": "2026-12-05T16:19:20Z",
+  "/issues/security-headers": "2026-12-05T16:19:20Z",
+  "/issues/unsafe-site": "2026-12-05T16:19:20Z",
+  "/issues/accessibility": "2026-12-05T16:19:20Z",
+  "/issues/local-seo": "2026-12-05T16:19:20Z",
+  "/issues/product-markup": "2026-12-05T16:19:20Z",
+  "/issues/mobile-parity": "2026-12-05T16:19:20Z",
+  "/issues/link-attributes": "2026-12-05T16:19:20Z",
+  "/issues/tracking-tags": "2026-12-05T16:19:20Z",
+  "/issues/site-hygiene": "2026-12-05T16:19:20Z",
+  "/issues/structured-data": "2026-12-05T16:19:20Z",
+  "/issues/search-console-signals": "2026-12-05T16:19:20Z",
   "/vs/ahrefs-webmaster-tools": "2026-12-05T11:23:17Z",
   "/vs/semrush-site-audit": "2026-12-05T11:23:17Z",
   "/vs/screaming-frog": "2026-12-05T11:23:17Z",
@@ -4849,6 +4907,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/keyword-density": "2026-12-05T11:23:17Z",
   "/tools/disavow": "2026-12-05T11:23:17Z",
   "/tools/seo-checklist": "2026-12-05T11:23:17Z",
+  "/tools/redirect-checker": "2026-12-05T16:19:14Z",
+  "/tools/http-header-checker": "2026-12-05T16:19:14Z",
+  "/tools/indexability-checker": "2026-12-05T16:19:14Z",
+  "/tools/ai-crawler-checker": "2026-12-05T16:19:14Z",
+  "/tools/structured-data-validator": "2026-12-05T16:19:14Z",
+  "/tools/core-web-vitals": "2026-12-05T16:19:14Z",
   "/integrations": "2026-12-05T11:26:04Z",
   "/integrations/google-search-console": "2026-12-05T16:05:30Z",
   "/integrations/google-analytics-4": "2026-12-05T16:05:30Z",

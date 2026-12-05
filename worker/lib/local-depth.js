@@ -1,0 +1,120 @@
+import { PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from "../../shared/ai-visibility.js";
+import { gridSnapshot, localAiPrompts, namedInAnswer, profileSnapshot } from "../../shared/local-depth.js";
+import { pickListing } from "../../shared/google-listing-rules.js";
+import { cityOf } from "../../shared/local-seo-pack.js";
+import { cleanText } from "../../shared/text.js";
+import { askEngine, configuredEngines } from "./ai-answer-engines.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { parseJson, safeHostname } from "./text.js";
+
+export const LOCAL_AI_PROMPT_CAPS = Object.freeze({
+  founder: 3,
+  agency_workspace: 3,
+  proof_monitoring: 2,
+  fix_pack: 1
+});
+const KEEP_SNAPSHOTS = 12;
+
+export function listingForJob(googleListings, job) {
+  const business = googleListings?.business;
+  if (!business?.checked) return null;
+  return pickListing(business.locations || [], safeHostname(job.target_url)).listing || null;
+}
+
+async function previousLocalSnapshot(env, ownerEmail, site) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT checked_at, profile_json, grid_json FROM local_snapshots WHERE owner_email = ? AND site = ?
+     ORDER BY checked_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, site)
+    .first()
+    .catch(() => null);
+  if (!row) return null;
+  return {
+    checkedAt: row.checked_at,
+    profile: parseJson(row.profile_json, null),
+    grid: parseJson(row.grid_json, null)
+  };
+}
+
+async function saveLocalSnapshot(env, ownerEmail, site, profile, grid, now) {
+  const stamp = new Date(now).toISOString();
+  await env.WAITLIST_DB.prepare(
+    `INSERT OR REPLACE INTO local_snapshots (owner_email, site, checked_at, profile_json, grid_json) VALUES (?, ?, ?, ?, ?)`
+  )
+    .bind(ownerEmail, site, stamp, profile ? JSON.stringify(profile) : null, grid ? JSON.stringify(grid) : null)
+    .run();
+  await env.WAITLIST_DB.prepare(
+    `DELETE FROM local_snapshots WHERE owner_email = ? AND site = ? AND checked_at NOT IN
+     (SELECT checked_at FROM local_snapshots WHERE owner_email = ? AND site = ? ORDER BY checked_at DESC LIMIT ?)`
+  )
+    .bind(ownerEmail, site, ownerEmail, site, KEEP_SNAPSHOTS)
+    .run();
+}
+
+async function localAiAnswers(env, job, { localSeo, grid, plan, fetcher, now }) {
+  const engines = configuredEngines(env).sort(
+    (a, b) => (PROVIDER_UNIT_COST_USD[a.key] ?? 1) - (PROVIDER_UNIT_COST_USD[b.key] ?? 1)
+  );
+  const name = localSeo?.businessName || grid?.business?.name || "";
+  if (!engines.length || !name) return null;
+  const city = cityOf(localSeo?.address || grid?.business?.address || "");
+  const keywords = grid?.status === "ready" ? grid.keywords.map((row) => row.keyword) : localSeo?.localKeywords || [];
+  const prompts = localAiPrompts(keywords, city, LOCAL_AI_PROMPT_CAPS[plan] || 0);
+  if (!prompts.length) return null;
+  const engine = engines[0];
+  const ownerEmail = String(job.owner_email || "");
+  const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+  const rivals = (grid?.rivals || []).map((rival) => rival.name).filter(Boolean);
+  const host = safeHostname(job.target_url).replace(/^www\./, "");
+  const rows = [];
+  try {
+    for (const prompt of prompts) {
+      if (!allowance.take(PROVIDER_UNIT_COST_USD[engine.key] ?? 0.05)) break;
+      const answer = await askEngine(env, engine, prompt, fetcher).catch(() => null);
+      if (!answer) continue;
+      rows.push({
+        prompt,
+        engine: PROVIDER_LABELS[engine.key] || engine.key,
+        named: namedInAnswer(answer.text, name),
+        citesSite: (answer.citations || []).some((item) => safeHostname(item.url).replace(/^www\./, "") === host),
+        rivalsNamed: rivals.filter((rival) => namedInAnswer(answer.text, rival)).slice(0, 5),
+        excerpt: cleanText(answer.text, 400)
+      });
+    }
+  } finally {
+    await recordSpend(env, ownerEmail, "ai-local-answers", allowance, now);
+  }
+  return rows.length ? { checkedAt: new Date(now).toISOString(), prompts: rows } : null;
+}
+
+export async function localDepthForAudit(
+  env,
+  job,
+  { localSeo, localRankGrid, googleListings, fetcher, now = Date.now() } = {}
+) {
+  const ownerEmail = String(job?.owner_email || "");
+  const site = safeHostname(job?.target_url || "").replace(/^www\./, "");
+  if (!ownerEmail || !site || !env?.WAITLIST_DB) return null;
+  const listing = listingForJob(googleListings, job);
+  const gridReady = localRankGrid?.status === "ready";
+  if (!listing && !gridReady && !localSeo?.enabled) return null;
+  try {
+    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""));
+    if (!plan) return null;
+    const previous = await previousLocalSnapshot(env, ownerEmail, site);
+    const profile = profileSnapshot({ listing, business: gridReady ? localRankGrid.business : null });
+    const grid = gridReady ? gridSnapshot(localRankGrid) : null;
+    const aiAnswers = await localAiAnswers(env, job, {
+      localSeo,
+      grid: localRankGrid,
+      plan,
+      fetcher,
+      now
+    }).catch(() => null);
+    if (profile || grid) await saveLocalSnapshot(env, ownerEmail, site, profile, grid, now).catch(() => {});
+    return { previous, aiAnswers };
+  } catch {
+    return null;
+  }
+}

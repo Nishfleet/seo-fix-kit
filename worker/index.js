@@ -45,6 +45,7 @@ import * as mcpOAuth from "./routes/mcp-oauth.js";
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
+import { runLiveTool } from "./routes/live-tools.js";
 import * as status from "./routes/status.js";
 import { recordOpsReport } from "./lib/reliability.js";
 import { readUpstreamStatus } from "./lib/upstream-status.js";
@@ -62,6 +63,7 @@ import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
+import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
@@ -84,6 +86,7 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
+import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
 import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
 import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
 import * as growth from "./routes/growth-pages.js";
@@ -353,6 +356,7 @@ app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
 app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
 app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
+app.post("/api/tools/live", route(runLiveTool));
 
 const requireFullReport = async (c, next) => {
   if (!teaserReportsOn(c.env)) return next();
@@ -382,6 +386,9 @@ for (const path of [
   "/api/reports/:id/feed",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
+  "/api/reports/:id/reviews",
+  "/api/reports/:id/review-drafts",
+  "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
@@ -426,6 +433,9 @@ app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
+app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
+app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
+app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
@@ -661,6 +671,16 @@ app.get("/docs/:slug", (c) => {
     : c.notFound();
 });
 app.get("/changelog", htmlPage(pages.changelogHtml));
+app.get("/issues", htmlPage(issuesIndexHtml));
+app.get("/issues/:slug", (c) => {
+  const slug = c.req.param("slug");
+  if (slug.endsWith(".md")) {
+    const markdown = issueMarkdownText(originOf(c), slug.slice(0, -3));
+    return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
+  }
+  const html = issueHtml(originOf(c), slug);
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+});
 app.get("/blog", htmlPage(pages.blogIndexHtml));
 app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));
 app.get("/blog/:slug", (c) => {
