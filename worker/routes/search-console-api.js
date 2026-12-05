@@ -29,7 +29,16 @@ import {
 } from "../../shared/search-opportunities.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 
-export const GSC_DIMENSIONS = ["query", "page", "date", "country", "device", "searchAppearance"];
+export const GSC_DIMENSIONS = [
+  "query",
+  "page",
+  "date",
+  "country",
+  "device",
+  "searchAppearance",
+  "brandedClassification"
+];
+export const GSC_SEARCH_TYPES = ["web", "image", "video", "news", "discover", "googleNews", "webMultimodal"];
 export const GSC_PERIODS = { "7d": 7, "28d": 28, "90d": 90, "12m": 365, "16m": 486 };
 export const GSC_MAX_ROWS = 5000;
 export const GSC_MAX_INSPECT = 25;
@@ -79,7 +88,7 @@ export const GscQueryShape = {
   endDate: z.string().max(10).optional(),
   dimensions: z.array(z.enum(GSC_DIMENSIONS)).max(4).optional(),
   filters: z.array(FilterSchema).max(10).optional(),
-  searchType: z.enum(["web", "image", "video", "news", "discover", "googleNews"]).optional(),
+  searchType: z.enum(GSC_SEARCH_TYPES).optional(),
   limit: z.number().int().min(1).max(GSC_MAX_ROWS).optional(),
   offset: z.number().int().min(0).max(100000).optional()
 };
