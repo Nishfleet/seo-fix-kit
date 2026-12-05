@@ -17,6 +17,7 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import { buildSiteProgress } from "../../shared/site-progress.js";
+import { withProgressNotes } from "../lib/site-notes.js";
 
 async function getAccountSummary(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -100,6 +101,20 @@ async function getAccountSummary(request, env) {
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, schedules.length);
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail);
   const uptimeAlerts = { included: await uptimeAlertsIncluded(env, access.ownerEmail, access) };
+  const progress = await withProgressNotes(
+    env,
+    access.ownerEmail,
+    buildSiteProgress(
+      progressReports.results.map((row) => ({
+        url: row.url,
+        score: row.score,
+        totalFindings: row.total_findings,
+        createdAt: row.created_at,
+        reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
+      })),
+      schedules
+    )
+  );
 
   return jsonNoStore({
     ok: true,
@@ -120,16 +135,7 @@ async function getAccountSummary(request, env) {
       regressedRepairs: repairAgent.counts.regressed + repairAgent.counts.monitorRegressions
     },
     recentReports,
-    progress: buildSiteProgress(
-      progressReports.results.map((row) => ({
-        url: row.url,
-        score: row.score,
-        totalFindings: row.total_findings,
-        createdAt: row.created_at,
-        reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
-      })),
-      schedules
-    ),
+    progress,
     recentAuditJobs,
     sites,
     schedules,
