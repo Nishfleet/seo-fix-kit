@@ -53,6 +53,7 @@ import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { localCitationsForAudit } from "../lib/local-citations.js";
+import { cruxHistoryForAudit } from "../lib/crux-history.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
@@ -782,16 +783,25 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
   const adsKeywordRows = importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows;
-  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid, localCitations, adsAccount, microsoftAdsAccount] =
-    await Promise.all([
-      keywordVolumesForAudit(env, row, keywordInput),
-      keywordIdeasForAudit(env, row, keywordInput),
-      rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls }),
-      localRankGridForAudit(env, row, { ...keywordInput, localSeo }),
-      localCitationsForAudit(env, row, { localSeo }),
-      googleAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
-      microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null)
-    ]);
+  const [
+    keywordVolumes,
+    keywordIdeas,
+    rankTracking,
+    localRankGrid,
+    localCitations,
+    adsAccount,
+    microsoftAdsAccount,
+    cruxHistory
+  ] = await Promise.all([
+    keywordVolumesForAudit(env, row, keywordInput),
+    keywordIdeasForAudit(env, row, keywordInput),
+    rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls }),
+    localRankGridForAudit(env, row, { ...keywordInput, localSeo }),
+    localCitationsForAudit(env, row, { localSeo }),
+    googleAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
+    microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
+    cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null)
+  ]);
   return {
     searchData,
     bingBacklinks,
@@ -803,6 +813,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     localCitations,
     adsAccount,
     microsoftAdsAccount,
+    cruxHistory,
     webRisk,
     googleListings
   };
@@ -826,7 +837,8 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     keywordVolumes,
     keywordIdeas,
     adsAccount: inputs.adsAccount || null,
-    microsoftAdsAccount: inputs.microsoftAdsAccount || null
+    microsoftAdsAccount: inputs.microsoftAdsAccount || null,
+    cruxHistory: inputs.cruxHistory || null
   };
 }
 
@@ -1025,7 +1037,8 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(localRankGrid?.warnings || []),
       ...(localCitations?.warnings || []),
       ...(adsAccount?.warnings || []),
-      ...(microsoftAdsAccount?.warnings || [])
+      ...(microsoftAdsAccount?.warnings || []),
+      ...(inputs.cruxHistory?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)

@@ -30,6 +30,7 @@ import { googleListingFindings, localSeoFromListing, pickListing } from "./googl
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
+import { cruxHistoryFindings } from "./crux-history.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import {
@@ -419,6 +420,7 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
       ...hygieneFindings({ pages }),
       ...writingFindings({ pages }),
@@ -489,6 +491,7 @@ export function createAuditEngine({
     if (options.linkProfile?.status === "ready") report.linkProfile = options.linkProfile;
     if (options.rankTracking?.status === "ready") report.rankTracking = options.rankTracking;
     if (options.localRankGrid?.status === "ready") report.localRankGrid = options.localRankGrid;
+    if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
