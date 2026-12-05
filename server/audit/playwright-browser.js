@@ -10,8 +10,22 @@ const WAIT_UNTIL_MAP = {
 export async function launchAuditBrowser() {
   const browser = await chromium.launch({ headless: true });
   return {
-    async newPage() {
-      const page = await browser.newPage();
+    async newPage(profile = null) {
+      const context = profile
+        ? await browser.newContext({
+            ...(profile.userAgent ? { userAgent: profile.userAgent } : {}),
+            ...(profile.auth
+              ? {
+                  httpCredentials: {
+                    username: profile.auth.username,
+                    password: profile.auth.password,
+                    origin: profile.auth.origin
+                  }
+                }
+              : {})
+          })
+        : null;
+      const page = await (context || browser).newPage();
       return {
         goto: (url, options = {}) =>
           page.goto(url, {
@@ -22,7 +36,7 @@ export async function launchAuditBrowser() {
         on: (event, handler) => page.on(event, handler),
         route: (pattern, handler) => page.route(pattern, handler),
         evaluate: (pageFunction, ...args) => page.evaluate(pageFunction, ...args),
-        close: () => page.close()
+        close: () => (context ? context.close() : page.close())
       };
     },
     close: () => browser.close()

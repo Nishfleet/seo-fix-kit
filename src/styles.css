@@ -5958,3 +5958,29 @@ a {
   color: var(--ink-muted);
   text-align: right;
 }
+
+.crawl-settings {
+  border: 1px solid rgba(251, 248, 239, 0.12);
+  border-radius: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 12px 14px;
+}
+
+.crawl-settings legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.crawl-auth-row {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.checkbox-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}

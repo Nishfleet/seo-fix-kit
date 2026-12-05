@@ -11,6 +11,8 @@ import {
 } from "../../shared/audit-engine.js";
 import { backlinkRowsKey, parseBacklinkRows } from "../../shared/backlink-audit.js";
 import { extractionRulesKey, parseExtractionRules } from "../../shared/custom-extraction.js";
+import { crawlSettingsActive, crawlSettingsKey, parseCrawlSettings } from "../../shared/crawl-settings.js";
+import { openJson, sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { keywordRowsKey, parseKeywordRows } from "../../shared/keyword-rank-audit.js";
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { localSeoInputKey, parseLocalSeoInput } from "../../shared/local-seo-audit.js";
@@ -68,6 +70,7 @@ function fieldsOf(keys, schema) {
 const auditInputFields = {
   ...fieldsOf(["competitorUrls", "competitor_urls", "competitors"], listInput),
   ...fieldsOf(["extractionRules", "extraction_rules"], listInput),
+  ...fieldsOf(["crawlSettings", "crawl_settings"], objectInput),
   ...fieldsOf(["backlinks", "backlinkRows", "backlink_rows", "backlinkCsv", "backlink_csv"], listInput),
   ...fieldsOf(["localSeo", "localSEO", "local_seo", "localSeoInput", "location"], objectInput),
   ...fieldsOf(
@@ -179,6 +182,21 @@ async function runPrivateAudit(request, env, ctx) {
     return jsonNoStore({ error: extractionInput.error }, 400);
   }
   const extractionRules = extractionInput.rules;
+  const crawlInput = parseCrawlSettings(body.crawlSettings ?? body.crawl_settings ?? null, targetUrl);
+  if (!crawlInput.ok) {
+    return jsonNoStore({ error: crawlInput.error }, 400);
+  }
+  if (crawlInput.auth && !secretBoxConfigured(env)) {
+    return jsonNoStore(
+      { error: "Password-protected sites aren't available yet. Contact support to turn them on." },
+      400
+    );
+  }
+  const crawlSettings = crawlInput.settings;
+  const reusedAuth =
+    !crawlInput.auth && (body.crawlSettings ?? body.crawl_settings)?.reuseAuth === true
+      ? await lastCrawlAuthSealed(env, access.ownerEmail, targetUrl)
+      : "";
   const renderedCrawlTarget = normalizeRenderedCrawlTarget(
     body.renderedCrawlTarget || body.rendered_crawl_target || body.crawlScaleTarget || 0
   );
@@ -190,6 +208,8 @@ async function runPrivateAudit(request, env, ctx) {
     !backlinkRows.length &&
     !keywordRows.length &&
     !extractionRules.length &&
+    !crawlSettingsActive(crawlSettings) &&
+    !crawlInput.auth &&
     !localSeo?.enabled &&
     !renderedCrawlTarget;
   const authorization = await auditAuthorizationStatus(env, access, targetUrl, { allowLite: liteEligible });
@@ -214,7 +234,8 @@ async function runPrivateAudit(request, env, ctx) {
     keywordRows,
     renderedCrawlTarget,
     maxPages,
-    extractionRules
+    extractionRules,
+    crawlSettings
   );
   if (existingJob) {
     return jsonNoStore(
@@ -252,7 +273,10 @@ async function runPrivateAudit(request, env, ctx) {
     localSeo,
     keywordRows,
     renderedCrawlTarget,
-    extractionRules
+    extractionRules,
+    crawlSettings,
+    crawlAuth: crawlInput.auth,
+    crawlAuthSealed: reusedAuth
   });
   await enqueueAuditJob(env, ctx, job.id, new URL(request.url).origin);
   await recordAccessEvent(env, {
@@ -444,8 +468,10 @@ async function activeAuditJobForTarget(
   keywordRows = [],
   renderedCrawlTarget = 0,
   maxPages = 10,
-  extractionRules = []
+  extractionRules = [],
+  crawlSettings = null
 ) {
+  const crawlKey = crawlSettingsKey(crawlSettings || undefined);
   const competitorKey = competitorUrlsKey(competitorUrls);
   const backlinkKey = backlinkRowsKey(backlinkRows);
   const localSeoKey = localSeoInputKey(localSeo);
@@ -472,10 +498,38 @@ async function activeAuditJobForTarget(
       localSeoInputKey(parseJson(item.local_seo_input_json, { enabled: false })) === localSeoKey &&
       keywordRowsKey(parseJson(item.keyword_rows_json, [])) === keywordKey &&
       extractionRulesKey(parseJson(item.extraction_rules_json, [])) === extractionKey &&
+      crawlSettingsKey(parseJson(item.crawl_settings_json, undefined)) === crawlKey &&
       normalizeRenderedCrawlTarget(item.rendered_crawl_target || 0) === renderedTarget &&
       clampPageLimit(item.max_pages || 10) === pageLimit
   );
   return row?.id ? row : null;
+}
+
+function lastCrawlSettingsRow(env, ownerEmail, targetUrl) {
+  return env.WAITLIST_DB.prepare(
+    `SELECT crawl_settings_json, crawl_auth_sealed FROM audit_jobs
+     WHERE owner_email = ? AND target_url = ? AND (crawl_settings_json != '' OR crawl_auth_sealed != '')
+     ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, targetUrl)
+    .first();
+}
+
+async function lastCrawlAuthSealed(env, ownerEmail, targetUrl) {
+  return (await lastCrawlSettingsRow(env, ownerEmail, targetUrl))?.crawl_auth_sealed || "";
+}
+
+const crawlAuthAad = (row) => `crawl-auth:${row.owner_email}:${row.target_url}`;
+
+async function crawlAuthFor(env, row) {
+  if (!row.crawl_auth_sealed) return null;
+  try {
+    return await openJson(env, row.crawl_auth_sealed, crawlAuthAad(row));
+  } catch (error) {
+    throw new Error("The saved staging password can't be read any more. Run the audit again with the password.", {
+      cause: error
+    });
+  }
 }
 
 async function activeAuditJobCount(env, access) {
@@ -514,6 +568,8 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
       parseKeywordRows({ keywordRows: options.keywordRows || [] }, targetUrl, { allowPrivate: false }).rows || []
     ),
     extraction_rules_json: extractionRulesKey(options.extractionRules || []),
+    crawl_settings_json: crawlSettingsActive(options.crawlSettings) ? crawlSettingsKey(options.crawlSettings) : "",
+    crawl_auth_sealed: "",
     rendered_crawl_target: normalizeRenderedCrawlTarget(options.renderedCrawlTarget || 0),
     max_pages: maxPages,
     status: "queued",
@@ -527,10 +583,12 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
     expires_at: isoDaysFromNow(REPORT_RETENTION_DAYS)
   };
 
+  if (options.crawlAuthSealed) job.crawl_auth_sealed = options.crawlAuthSealed;
+  else if (options.crawlAuth) job.crawl_auth_sealed = await sealJson(env, options.crawlAuth, crawlAuthAad(job));
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_jobs
-      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, extraction_rules_json, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, extraction_rules_json, crawl_settings_json, crawl_auth_sealed, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       job.id,
@@ -545,6 +603,8 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
       job.local_seo_input_json,
       job.keyword_rows_json,
       job.extraction_rules_json,
+      job.crawl_settings_json,
+      job.crawl_auth_sealed,
       job.rendered_crawl_target,
       job.max_pages,
       job.status,
@@ -684,6 +744,8 @@ async function runAuditSchedule(env, schedule) {
     .bind(access.ownerEmail, schedule.target_url)
     .first();
   const extractionRules = parseJson(lastRules?.extraction_rules_json, []);
+  const lastCrawl = await lastCrawlSettingsRow(env, access.ownerEmail, schedule.target_url);
+  const crawlSettings = parseJson(lastCrawl?.crawl_settings_json, null);
   const existing = await activeAuditJobForTarget(
     env,
     access,
@@ -694,7 +756,8 @@ async function runAuditSchedule(env, schedule) {
     [],
     0,
     schedule.max_pages || 10,
-    extractionRules
+    extractionRules,
+    crawlSettings
   );
   if (existing?.id) {
     const retryAt = isoDaysFromDate(now, 1);
@@ -711,7 +774,9 @@ async function runAuditSchedule(env, schedule) {
   try {
     const job = await createAuditJob(env, access, schedule.target_url, clampPageLimit(schedule.max_pages || 10), {
       scheduleId: schedule.id,
-      extractionRules
+      extractionRules,
+      crawlSettings,
+      crawlAuthSealed: lastCrawl?.crawl_auth_sealed || ""
     });
     await env.WAITLIST_DB.prepare(
       `UPDATE audit_schedules
@@ -996,6 +1061,8 @@ async function processAuditJob(env, jobId, context = {}) {
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls,
       extractionRules: parseJson(row.extraction_rules_json, []),
+      crawlSettings: parseJson(row.crawl_settings_json, null),
+      crawlAuth: await crawlAuthFor(env, row),
       renderedCrawlTarget: row.rendered_crawl_target || 0,
       lateOptions
     });

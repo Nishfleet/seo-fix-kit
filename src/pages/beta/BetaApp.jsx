@@ -1,3 +1,4 @@
+import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
@@ -38,6 +39,9 @@ import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
 import { ReportView } from "../report/ReportView.jsx";
 
+const CrawlSettingsFields = lazy(() =>
+  import("./CrawlSettingsFields.jsx").then((module) => ({ default: module.CrawlSettingsFields }))
+);
 const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
@@ -162,6 +166,7 @@ export function BetaApp() {
   const [backlinkRows, setBacklinkRows] = useState("");
   const [keywordRows, setKeywordRows] = useState("");
   const [extractionRules, setExtractionRules] = useState("");
+  const [crawlForm, setCrawlForm] = useState(EMPTY_CRAWL_FORM);
   const [localBusinessName, setLocalBusinessName] = useState("");
   const [localPhone, setLocalPhone] = useState("");
   const [localAddress, setLocalAddress] = useState("");
@@ -468,6 +473,7 @@ export function BetaApp() {
         backlinkRows.trim() ||
         keywordRows.trim() ||
         extractionRules.trim() ||
+        crawlFormChanged(crawlForm) ||
         Object.values(localSeo).some((value) => value.trim())
         ? "Loading your pages in a browser and checking the extra data you added…"
         : "Loading your pages in a browser and following links on your site…"
@@ -487,7 +493,8 @@ export function BetaApp() {
           backlinkRows,
           keywordRows,
           extractionRules,
-          localSeo
+          localSeo,
+          ...(crawlFormChanged(crawlForm) ? { crawlSettings: crawlSettingsPayload(crawlForm) } : {})
         },
         requireOkFlag: false,
         fallbackError: "The audit didn’t finish. Try again."
@@ -524,7 +531,8 @@ export function BetaApp() {
         body: {
           url: source.url,
           maxPages: Number(source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
-          extractionRules: source.customExtraction?.rules || []
+          extractionRules: source.customExtraction?.rules || [],
+          ...(source.crawlSettings ? { crawlSettings: { ...source.crawlSettings, reuseAuth: true } } : {})
         },
         requireOkFlag: false,
         fallbackError: "The check didn’t start. Try again."
@@ -792,6 +800,9 @@ export function BetaApp() {
             Pull anything from every page: a CSS selector for the text, add @attribute for an attribute, or a /regex/ on
             the page HTML. Up to 10 rules. Results show in the report and download as extraction.csv.
           </p>
+          <Suspense fallback={null}>
+            <CrawlSettingsFields onChange={setCrawlForm} value={crawlForm} />
+          </Suspense>
           <label htmlFor="backlink-rows">Backlinks (CSV rows)</label>
           <textarea
             id="backlink-rows"

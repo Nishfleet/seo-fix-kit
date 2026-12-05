@@ -106,13 +106,36 @@ function createServer(request, env, ctx) {
           .optional()
           .describe(
             'Custom extraction rules, one per item, like "Price | .price", "Canonical | link[rel=canonical] @href" or "GA ID | /G-[A-Z0-9]+/". Results appear in the report\'s custom_extraction.'
-          )
+          ),
+        crawl_settings: z
+          .object({
+            include: z.array(z.string()).max(20).optional().describe('Only crawl paths matching these, like "/blog/*"'),
+            exclude: z.array(z.string()).max(20).optional().describe('Skip paths matching these, like "/tag/*"'),
+            stripParams: z.enum(["none", "all", "listed"]).optional().describe("Drop URL parameters before crawling"),
+            paramNames: z
+              .array(z.string())
+              .max(20)
+              .optional()
+              .describe('Parameters to drop when stripParams is "listed"'),
+            userAgent: z
+              .enum(["seofixkit", "googlebot-smartphone", "googlebot-desktop", "bingbot", "chrome"])
+              .optional(),
+            urlList: z.array(z.string()).max(500).optional().describe("Audit exactly these URLs on the site"),
+            followLinks: z.boolean().optional().describe("With urlList, also follow their links")
+          })
+          .optional()
+          .describe("Crawl scope and user agent. Staging passwords are only accepted on the web app and REST API.")
       })
     },
-    ({ url, max_pages, extraction_rules }) =>
+    ({ url, max_pages, extraction_rules, crawl_settings }) =>
       call("/v1/audits", apiCreateAudit, {
         method: "POST",
-        body: { url, ...(max_pages ? { max_pages } : {}), ...(extraction_rules?.length ? { extraction_rules } : {}) }
+        body: {
+          url,
+          ...(max_pages ? { max_pages } : {}),
+          ...(extraction_rules?.length ? { extraction_rules } : {}),
+          ...(crawl_settings ? { crawl_settings } : {})
+        }
       })
   );
 
