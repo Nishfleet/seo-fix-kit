@@ -42,6 +42,7 @@ import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/compet
 import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
+import * as serpInsights from "./routes/serp-insights.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
 import { runReportAdCopy, runReportAdDraft, runReportAdsChanges } from "./routes/ad-copy.js";
@@ -324,6 +325,7 @@ for (const path of [
   "/api/reports/:id/feed",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
+  "/api/reports/:id/serp-insights",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
   "/api/reports/:id/ads-changes",
@@ -364,6 +366,8 @@ app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
+app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
+app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
@@ -446,6 +450,8 @@ app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));
+app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
+app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
 app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
 app.get(
