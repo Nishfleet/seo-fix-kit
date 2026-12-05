@@ -16,6 +16,10 @@ const AREAS = [
     "Security",
     /\b(https|hsts|security|ssl|tls|certificate|spf|dmarc|cookies|vulnerabilit(y|ies)|private files|plain http|localhost|protocol-relative|noopener)\b/i
   ],
+  [
+    "Content quality",
+    /\b(helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve|noindexed pages still show)\b/i
+  ],
   ["Google listings", /\b(Business Profile|Google Shopping|Google reviews?|Google rating)\b/],
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
   ["AI answers", /\bAI Answer Readiness\b/],
