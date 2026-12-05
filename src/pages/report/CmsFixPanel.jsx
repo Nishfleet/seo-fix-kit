@@ -3,6 +3,7 @@ import { useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
+import UninstallCheck from "./UninstallCheck.jsx";
 
 const PROVIDERS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
 const STATUS_LABELS = {
@@ -357,6 +358,7 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
               Disconnect
             </button>
           </p>
+          <UninstallCheck connectionId={connection.id} onReverted={refresh} />
           {!preview && (
             <button
               className="app-button"

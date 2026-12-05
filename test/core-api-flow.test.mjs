@@ -354,6 +354,23 @@ test("the MCP directory listing matches the live server and its tools", async ()
     card.tools.map((tool) => tool.name),
     names
   );
+  for (const tool of body.result.tools) {
+    const { annotations } = tool;
+    assert.equal(annotations?.title, tool.title, tool.name);
+    for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
+      assert.equal(typeof annotations[hint], "boolean", `${tool.name} ${hint}`);
+    }
+    assert.ok(!(annotations.readOnlyHint && annotations.destructiveHint), tool.name);
+    assert.equal(
+      annotations.readOnlyHint,
+      /^(page_check|list_|get_|domain_links|link_opportunities|serp_insights|gsc_)/.test(tool.name),
+      tool.name
+    );
+  }
+  assert.deepEqual(
+    card.tools.map((tool) => tool.annotations),
+    body.result.tools.map((tool) => tool.annotations)
+  );
   assert.equal(card.serverInfo.version, VERSION);
   assert.equal(serverJson.version, VERSION);
   assert.equal(serverJson.remotes[0].url, `${ORIGIN}/mcp`);
@@ -775,4 +792,24 @@ test("an API key subscribes a Zapier hook to critical changes and removes it", a
   assert.equal(stranger.status, 404);
   const removed = await call(world, `/v1/webhooks/${webhook.id}`, { method: "DELETE", bearer });
   assert.equal((await removed.json()).status, "revoked");
+});
+
+test("an owner saves content policy rules for a site; bad rules are refused and strangers can't read them", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-policy", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-policy/content-policy";
+  const bad = await call(world, path, { method: "PUT", session, body: { rules: "never say: cheap" } });
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /ban:, require: or brand:/);
+  const saved = await call(world, path, {
+    method: "PUT",
+    session,
+    body: { rules: "# ours\nBAN: guaranteed results\nrequire /blog/ : Affiliate links\nbrand: Shop Example" }
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).count, 3);
+  const read = await (await call(world, path, { session })).json();
+  assert.equal(read.rules, "ban: guaranteed results\nrequire /blog/: Affiliate links\nbrand: Shop Example");
+  assert.equal((await call(world, path, { session: signIn(world, OTHER) })).status, 404);
 });

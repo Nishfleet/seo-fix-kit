@@ -169,6 +169,7 @@ function apiReportResponse(report = {}, options = {}) {
     growth_opportunities: report.growthOpportunities || null,
     geo_readiness: report.geoReadiness || null,
     quality_audit: report.qualityAudit || null,
+    content_policy: report.contentPolicy || null,
     custom_extraction: report.customExtraction || null,
     findings: (report.findings || []).map((finding) => apiIssueResponse(finding, queueByIssue.get(finding.id))),
     repair_queue: repairQueue,

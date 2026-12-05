@@ -14,6 +14,7 @@ import {
 } from "../../shared/audit-engine.js";
 import { backlinkRowsKey, parseBacklinkRows } from "../../shared/backlink-audit.js";
 import { extractionRulesKey, parseExtractionRules } from "../../shared/custom-extraction.js";
+import { contentPolicyFor } from "../lib/content-policy.js";
 import { crawlSettingsActive, crawlSettingsKey, parseCrawlSettings } from "../../shared/crawl-settings.js";
 import { openJson, sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { keywordRowsKey, parseKeywordRows } from "../../shared/keyword-rank-audit.js";
@@ -46,6 +47,7 @@ import {
   safeHostname
 } from "../lib/text.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
+import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
@@ -1112,6 +1114,7 @@ async function processAuditJob(env, jobId, context = {}) {
       appOrigin: context.appOrigin || "https://seofixkit.com",
       competitorUrls,
       extractionRules: parseJson(row.extraction_rules_json, []),
+      contentPolicy: await contentPolicyFor(env, row.owner_email, row.target_host),
       crawlSettings: parseJson(row.crawl_settings_json, null),
       crawlAuth: await crawlAuthFor(env, row),
       renderedCrawlTarget: row.rendered_crawl_target || 0,
@@ -1374,7 +1377,7 @@ async function runPrivateDemoAudit(request, env) {
 
 function workerAuditEngine(env) {
   return createAuditEngine({
-    launchBrowser: () => puppeteer.launch(env.BROWSER),
+    launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
     privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname)

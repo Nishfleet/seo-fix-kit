@@ -1,0 +1,46 @@
+.aiv-depth {
+  display: grid;
+  gap: 4px;
+}
+
+.aiv-depth ul,
+.aiv-shifts,
+.aiv-ideas {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.aiv-depth li span,
+.aiv-shifts span,
+.aiv-ideas small {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.aiv-depth p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 2px 0 0;
+}
+
+.aiv-tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aiv-shifts,
+.aiv-ideas {
+  list-style: none;
+  padding: 0;
+}
+
+.aiv-ideas li {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
