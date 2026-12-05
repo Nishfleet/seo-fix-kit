@@ -53,7 +53,7 @@ function scheduledTasks(env) {
     ["sendDailyOpsDigest", sendDailyOpsDigest],
     ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
   );
-  if (String(env.SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED || "").toLowerCase() === "true") {
+  if (String(env.SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED || "").toLowerCase() !== "false") {
     tasks.push(["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]);
   }
   tasks.push(["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)]);

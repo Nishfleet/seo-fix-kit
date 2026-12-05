@@ -61,6 +61,7 @@ const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
 const LocalDepthPanel = lazy(() => import("./LocalDepthPanel.jsx"));
+const LocationsPanel = lazy(() => import("./LocationsPanel.jsx"));
 const CruxHistoryPanel = lazy(() => import("./CruxHistoryPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
@@ -158,6 +159,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const paidAds = report.paidAds || report.paid_ads || null;
   const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
   const localDepth = report.localDepth || report.local_depth || null;
+  const multiLocation = report.multiLocation || report.multi_location || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
@@ -274,6 +276,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     (localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready")) && (
       <Suspense key="local-depth" fallback={null}>
         <LocalDepthPanel depth={localDepth} reportId={report.teaser ? "" : report.id} />
+      </Suspense>
+    ),
+    multiLocation?.status === "ready" && (
+      <Suspense key="locations" fallback={null}>
+        <LocationsPanel audit={multiLocation} />
       </Suspense>
     ),
     keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
