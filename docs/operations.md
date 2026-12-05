@@ -74,7 +74,8 @@ needed.
   check the notice wording and the 72-hour breach report to the Data
   Protection Board.
 - 13 January 2027: the Fix Pack early-bird price ends. Raise the Dodo price to
-  $299 that day.
+  $299 that day. Raise the regional Fix Pack products too, if set: T1 to $119, T2 to $179
+  (`docs/regional-pricing.md`).
 
 ## Saved support replies
 

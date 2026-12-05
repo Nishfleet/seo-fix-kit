@@ -59,6 +59,11 @@ function auditScheduleResponse(row = {}) {
       checkedAt: row.uptime_checked_at || "",
       downSince: row.uptime_down_since || "",
       lastError: row.uptime_status === "down" ? row.uptime_last_error || "" : ""
+    },
+    expiry: {
+      domainExpiresAt: row.domain_expires_at || "",
+      certExpiresAt: row.cert_expires_at || "",
+      checkedAt: row.expiry_checked_at || ""
     }
   };
 }
