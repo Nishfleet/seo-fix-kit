@@ -134,10 +134,21 @@ function productFacts(node, inGroup) {
   };
 }
 
+export const EBOOK_A11Y_FIELDS = ["accessibilityFeature", "accessMode", "accessibilitySummary", "accessibilityHazard"];
+
+function ebookFacts(node) {
+  return {
+    name: text(node.name, 150),
+    id: text(node["@id"] || "", 300),
+    missingA11y: EBOOK_A11Y_FIELDS.filter((field) => !present(node[field]))
+  };
+}
+
 export function storeMarkupFacts(jsonTexts = []) {
   const products = [];
   const groups = [];
   const org = { name: "", country: "", shipping: false, returns: false, memberProgram: false, tiers: 0, selfRated: "" };
+  const ebooks = [];
   let editorialReviews = 0;
   let editorialProsCons = false;
   let sawStoreNode = false;
@@ -160,6 +171,10 @@ export function storeMarkupFacts(jsonTexts = []) {
       sawStoreNode = true;
       if (products.length < MAX_PRODUCTS_PER_PAGE)
         products.push(productFacts(node, inGroup || present(node.inProductGroupWithID) || present(node.isVariantOf)));
+    }
+    if (isType(node, /^Book$|^Product$/) && asList(node.bookFormat).some((value) => /EBook/i.test(String(value)))) {
+      sawStoreNode = true;
+      if (ebooks.length < MAX_PRODUCTS_PER_PAGE) ebooks.push(ebookFacts(node));
     }
     if (
       isType(node, /^Review$/) &&
@@ -198,6 +213,7 @@ export function storeMarkupFacts(jsonTexts = []) {
   if (!sawStoreNode && !products.length && !orgUsed && !editorialReviews) return null;
   return {
     products,
+    ...(ebooks.length ? { ebooks } : {}),
     groups,
     org,
     editorialReviews,
@@ -295,7 +311,13 @@ export function smallProductImages(imageProbes = []) {
   );
 }
 
-export function storeMarkupFindings({ pages = [], googleListings = null, imageProbes = [], now = Date.now() } = {}) {
+export function storeMarkupFindings({
+  pages = [],
+  googleListings = null,
+  imageProbes = [],
+  priceHistory = [],
+  now = Date.now()
+} = {}) {
   const findings = [];
   const { rows, products, org, label } = siteStore(pages);
   const offered = products.filter((product) => product.hasOffer);
@@ -552,6 +574,9 @@ export function storeMarkupFindings({ pages = [], googleListings = null, imagePr
   }
   findings.push(
     ...expiredItemFindings(products),
+    ...saleClaimFindings(pages, priceHistory, now, label),
+    ...reviewVerificationFindings(pages, label),
+    ...ebookAccessibilityFindings(pages, label),
     ...localePriceFindings(pages, label),
     ...leftoverCodeFindings(pages, label)
   );
@@ -917,4 +942,211 @@ export function buildStoreMarkupAudit(report = {}, { googleListings = null } = {
     merchantChecked: mismatches != null,
     parts: parts.map(({ id, label, max, points }) => ({ id, label, max, points }))
   };
+}
+
+const EU_REGIONS = new Set(
+  "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ")
+);
+const EU_LANGUAGES = new Set("de fr it es nl pl pt sv da fi cs sk hu ro bg el hr sl et lv lt mt ga lb".split(" "));
+const STRUCK_PRICE =
+  /<(s|del|strike)\b[^>]*>([\s\S]{0,240}?)<\/\1>|<[a-z]+\b[^>]*class=["'][^"']*\b(?:compare[-_]?at|was[-_]?price|old[-_]?price|price--compare|original[-_]?price|price[-_]?was)\b[^"']*["'][^>]*>([\s\S]{0,240}?)<\//gi;
+const PERCENT_OFF =
+  /(?:^|[\s(])[-−–]\s?\d{1,2}\s?%|\b\d{1,2}\s?%\s?(?:off|rabatt|de descuento|de réduction|de remise|korting|sconto|zniżki|desconto|rabat)\b/i;
+const LOWEST_PRICE_TEXT =
+  /lowest price|lowest.{0,40}30|niedrigste[rn]?\s+(?:gesamt)?preis|tiefstpreis|prix le plus bas|precio más bajo|prezzo più basso|laagste prijs|najniższa cena|preço mais baixo|lägsta pris|laveste pris|alhaisin hinta|nejnižší cena|najnižšia cena|legalacsonyabb ár|cel mai mic preț|30[- ](?:days|tage[n]?|jours|días|giorni|dagen|dni|dias|dagar|dage|päivän|dní)/i;
+const REVIEW_WIDGETS = [
+  ["Judge.me", /judge\.me|jdgm-/i],
+  ["Yotpo", /yotpo/i],
+  ["Trustpilot", /trustpilot/i],
+  ["Okendo", /okendo/i],
+  ["Reviews.io", /reviews\.io|reviewsio/i],
+  ["Stamped", /stamped\.io/i],
+  ["Loox", /loox\.io/i]
+];
+const REVIEW_VERIFICATION =
+  /verified (?:buyer|purchase|purchaser|customer|owner|review)|reviews? (?:are|is) (?:checked|verified|moderated|collected)|how (?:we|reviews are) (?:verif|check|collect|moderat)|review (?:policy|guidelines)|verifizierte?[rns]? (?:kauf|käufer|bewertung)|avis vérifiés?|achat vérifié|compra verificada|acquisto verificato|geverifieerde|zweryfikowan/i;
+
+const moneyAmount = (value = "") => {
+  const match = String(value)
+    .replace(/<[^>]+>/g, " ")
+    .match(/\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/);
+  if (!match) return null;
+  let raw = match[0].replace(/\s/g, "");
+  const decimal = raw.match(/[.,](\d{1,2})$/);
+  raw = decimal ? `${raw.slice(0, -decimal[0].length).replace(/[.,]/g, "")}.${decimal[1]}` : raw.replace(/[.,]/g, "");
+  const amount = Number(raw);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+};
+
+export function isEuLocale(lang = "", currency = "") {
+  const [primary = "", region = ""] = String(lang || "")
+    .toLowerCase()
+    .split(/[-_]/);
+  if (region) return EU_REGIONS.has(region.toUpperCase());
+  return EU_LANGUAGES.has(primary) || String(currency).toUpperCase() === "EUR";
+}
+
+export function storeLegalFacts({ html = "", bodyText = "", lang = "", links = [] } = {}) {
+  const source = String(html || "").slice(0, 1_500_000);
+  const struck = [];
+  for (const match of source.matchAll(STRUCK_PRICE)) {
+    const inner = match[2] ?? match[3] ?? "";
+    if (!/\d/.test(inner) || !/[$€£¥]|\b(?:EUR|USD|GBP|SEK|DKK|PLN|CZK|HUF|RON|kr|zł)\b|\d[.,]\d{2}\b/i.test(inner))
+      continue;
+    const amount = moneyAmount(inner);
+    if (amount) struck.push(amount);
+    if (struck.length >= 5) break;
+  }
+  const textValue = String(bodyText || "");
+  const percentOff = PERCENT_OFF.test(textValue);
+  const reviewWidgets = REVIEW_WIDGETS.filter(([, pattern]) => pattern.test(source)).map(([name]) => name);
+  const epubLinks = (links || []).filter((link) => /\.epub(?:$|[?#])/i.test(String(link?.href || ""))).length;
+  const facts = {
+    lang: String(lang || "").slice(0, 20),
+    ...(struck.length || percentOff
+      ? { sale: { struck, percentOff, lowestPriceText: LOWEST_PRICE_TEXT.test(textValue) } }
+      : {}),
+    ...(reviewWidgets.length ? { reviewWidgets } : {}),
+    ...(REVIEW_VERIFICATION.test(
+      `${textValue} ${source.match(/<a\b[^>]*>[^<]{0,80}review[^<]{0,80}<\/a>/gi)?.join(" ") || ""}`
+    )
+      ? { reviewVerification: true }
+      : {}),
+    ...(epubLinks ? { epubLinks } : {})
+  };
+  return Object.keys(facts).length > 1 ? facts : null;
+}
+
+function saleClaimFindings(pages, priceHistory, now, label) {
+  const findings = [];
+  const saleRows = pages
+    .filter((page) => page.storeLegal?.sale)
+    .map((page) => {
+      const product = page.storeFacts?.products?.find((item) => item.hasOffer) || null;
+      return { page, product, sale: page.storeLegal.sale };
+    })
+    .filter(({ product, sale }) => product || (sale.struck.length && sale.percentOff));
+  const euMissing = saleRows.filter(
+    ({ page, product, sale }) => !sale.lowestPriceText && isEuLocale(page.storeLegal.lang, product?.currency)
+  );
+  if (euMissing.length)
+    findings.push(
+      finding(
+        "warning",
+        "Sale prices don't show the lowest price of the last 30 days",
+        "EU price rules (the Omnibus Directive) say a struck-through or percentage discount must be based on the lowest price in the 30 days before the sale, and that price must be shown. Missing it can lead to fines and to takedowns of sale ads.",
+        `${listed(euMissing.map(({ page }) => label(page)))} ${euMissing.length === 1 ? "shows" : "show"} a sale price or % off badge with no "lowest price in the last 30 days" text.`,
+        'Next to each sale price, show the lowest price from the 30 days before the sale (for example "Lowest price in the last 30 days: €49.99"), and work out the discount from that price. Most store apps and themes have a setting or an app for this.',
+        { source: "https://eur-lex.europa.eu/eli/dir/2019/2161/oj", effort: "30-90 min", workType: "content" }
+      )
+    );
+  const cutoff = now - 30 * 86_400_000;
+  const history = new Map();
+  for (const row of priceHistory || []) {
+    const key = urlKey(row?.url || "");
+    const price = Number(row?.price);
+    if (!key || !(price > 0) || !(Date.parse(row.at) >= cutoff)) continue;
+    if (!history.has(key)) history.set(key, []);
+    history.get(key).push(price);
+  }
+  const inflated = [];
+  for (const { page, product, sale } of saleRows) {
+    const reference = Math.max(0, ...sale.struck);
+    const current = Number(String(product?.price || "").replace(/[^\d.]/g, ""));
+    if (!reference || !(current > 0) || reference <= current) continue;
+    const seen = (history.get(urlKey(page.finalUrl || page.url)) || []).filter((price) => price > current + 0.005);
+    if (!seen.length) continue;
+    const lowest = Math.min(...seen);
+    if (lowest < reference - 0.005) inflated.push({ page, reference, lowest, currency: product.currency || "" });
+  }
+  if (inflated.length)
+    findings.push(
+      finding(
+        "warning",
+        "Struck-through prices are higher than your recent prices",
+        "The was price on a sale must be the lowest price of the last 30 days in the EU, and the UK's price rules (DMCC Act) ban reference prices that mislead. Our earlier crawls saw these products at a lower price than the was price now shown.",
+        `${listed(inflated.map(({ page, reference, lowest, currency }) => `${label(page)} (was ${reference} shown, ${lowest} seen in the last 30 days${currency ? ` ${currency}` : ""})`))}.`,
+        "Set the struck-through price to the lowest price of the 30 days before the sale, or remove it and show only the sale price.",
+        { source: "https://eur-lex.europa.eu/eli/dir/2019/2161/oj", effort: "15-30 min", workType: "content" }
+      )
+    );
+  return findings;
+}
+
+export const REVIEW_POLICY_DRAFT = `How we check reviews
+Every review on this site comes from a customer who bought the product from us. We send a review request only after an order is delivered, and each review is linked to that order.
+We publish all reviews, good and bad, unless they break our rules: abuse, personal data, spam or content unrelated to the product. We never pay for reviews or offer discounts for good ones.
+Reviews marked "Verified buyer" are tied to an order. Reviews that were imported from another site or received as part of a free sample say so.
+To report a review, email us at [your email].`;
+
+function reviewVerificationFindings(pages, label) {
+  const withReviews = pages.filter(
+    (page) =>
+      page.storeLegal?.reviewWidgets?.length ||
+      page.storeFacts?.products?.some((product) => product.rated || product.reviewCount)
+  );
+  if (!withReviews.length || pages.some((page) => page.storeLegal?.reviewVerification)) return [];
+  const widgets = [...new Set(withReviews.flatMap((page) => page.storeLegal?.reviewWidgets || []))];
+  return [
+    finding(
+      "warning",
+      "Reviews don't say how they are verified",
+      "EU rules (the Omnibus Directive) require shops that show customer reviews to say whether and how they check that reviews come from real customers. The UK DMCC Act bans fake reviews and expects reasonable steps to stop them.",
+      `${listed(withReviews.map((page) => label(page)))} ${withReviews.length === 1 ? "shows" : "show"} customer reviews${widgets.length ? ` (${widgets.join(", ")})` : ""}, but no page says how reviews are checked.`,
+      'Publish a short review policy page, link it next to your reviews, and turn on the "Verified buyer" badge in your review app. A draft you can edit is below.',
+      {
+        snippet: REVIEW_POLICY_DRAFT,
+        source: "https://eur-lex.europa.eu/eli/dir/2019/2161/oj",
+        effort: "15-30 min",
+        workType: "content"
+      }
+    )
+  ];
+}
+
+const jsonLdScript = (json) =>
+  `<script type="application/ld+json">\n${JSON.stringify(json, null, 2).replace(/</g, "\\u003c")}\n</script>`;
+
+function ebookAccessibilityFindings(pages, label) {
+  const rows = [];
+  for (const page of pages) {
+    const url = page.finalUrl || page.url;
+    const ebooks = page.storeFacts?.ebooks || [];
+    const missing = ebooks.filter((book) => book.missingA11y.length);
+    if (missing.length) rows.push({ page, url, book: missing[0], fields: missing[0].missingA11y });
+    else if (!ebooks.length && page.storeLegal?.epubLinks)
+      rows.push({
+        page,
+        url,
+        book: { name: page.rendered?.title || page.static?.title || "" },
+        fields: EBOOK_A11Y_FIELDS
+      });
+  }
+  return rows.slice(0, 25).map(({ page, url, book, fields }) =>
+    finding(
+      "warning",
+      "E-book has no accessibility information",
+      "The European Accessibility Act (in force since June 2025) covers e-books sold in the EU. Stores are expected to show each e-book's accessibility features, and schema.org accessibility markup is how search engines and reading apps read them.",
+      `${book.name ? `"${book.name}" on ` : ""}${label(page)} has no ${fields.join(", ")} in its markup.`,
+      "Add the accessibility properties to the e-book's markup with values that match the file (check them against the EPUB's own accessibility metadata), and show the same summary on the page. The block below can be applied as is once the values are right.",
+      {
+        pageUrl: url,
+        snippet: jsonLdScript({
+          "@context": "https://schema.org",
+          "@type": "Book",
+          "@id": book.id || `${String(url).split("#")[0]}#ebook`,
+          ...(book.name ? { name: book.name } : {}),
+          bookFormat: "https://schema.org/EBook",
+          accessMode: ["textual", "visual"],
+          accessModeSufficient: ["textual"],
+          accessibilityFeature: ["structuralNavigation", "tableOfContents", "readingOrder", "alternativeText"],
+          accessibilityHazard: ["none"],
+          accessibilitySummary:
+            "This e-book has a table of contents, headings for navigation, a logical reading order and text descriptions for images."
+        }),
+        source: "https://www.w3.org/community/reports/publishingcg/CG-FINAL-crosswalk-20260128/",
+        effort: "15-30 min"
+      }
+    )
+  );
 }

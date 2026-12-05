@@ -10,7 +10,7 @@ import {
 } from "./google.js";
 import { json, jsonNoStore } from "./http.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
-import { latestSavedReportForDelta, ownerReportRow } from "./report-data.js";
+import { hydrateReportRow, latestSavedReportForDelta, ownerReportRow } from "./report-data.js";
 import { runBounded } from "./bounded.js";
 import { cleanText, parseJson, safeHostname } from "./text.js";
 
@@ -29,6 +29,31 @@ export async function previousVerticalPagesForAudit(env, row) {
       dateModified: page.verticalFacts.dateModified,
       fingerprint: page.verticalFacts.fingerprint
     }));
+}
+
+const PRICE_HISTORY_REPORTS = 8;
+
+export async function storePriceHistoryForAudit(env, row, now = Date.now()) {
+  const ownerEmail = String(row?.owner_email || "");
+  const host = safeHostname(row?.target_url || "");
+  if (!ownerEmail || !host) return [];
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT report_json, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? AND created_at >= ?
+      ORDER BY created_at DESC LIMIT ?`
+  )
+    .bind(ownerEmail, host, new Date(now - 31 * 86_400_000).toISOString(), PRICE_HISTORY_REPORTS)
+    .all();
+  const history = [];
+  for (const saved of rows.results || []) {
+    const report = parseJson((await hydrateReportRow(env, { ...saved }))?.report_json, null);
+    for (const page of report?.pages || []) {
+      const product = page?.storeFacts?.products?.find((item) => item?.hasOffer && item.price);
+      const price = Number(String(product?.price || "").replace(/[^\d.]/g, ""));
+      if (price > 0) history.push({ url: page.finalUrl || page.url, price, at: saved.created_at });
+      if (history.length >= 5000) return history;
+    }
+  }
+  return history;
 }
 
 function reportIdFromPath(rawUrl) {

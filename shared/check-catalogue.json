@@ -2751,6 +2751,13 @@
     "issue": "product-markup"
   },
   {
+    "title": "E-book has no accessibility information",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
     "title": "Ecommerce product pages are missing Product schema",
     "severity": "warning",
     "area": "stores",
@@ -2807,7 +2814,28 @@
     "issue": "product-markup"
   },
   {
+    "title": "Reviews don't say how they are verified",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
+    "title": "Sale prices don't show the lowest price of the last 30 days",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
     "title": "Star ratings about your own business won't show",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
+    "title": "Struck-through prices are higher than your recent prices",
     "severity": "warning",
     "area": "stores",
     "source": "store-markup.js",

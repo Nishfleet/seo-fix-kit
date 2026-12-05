@@ -83,7 +83,13 @@ import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./securi
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
-import { buildStoreMarkupAudit, leftoverAppCode, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
+import {
+  buildStoreMarkupAudit,
+  leftoverAppCode,
+  storeLegalFacts,
+  storeMarkupFacts,
+  storeMarkupFindings
+} from "./store-markup.js";
 import {
   IMAGE_PROBE_BYTES,
   buildVerticalAudit,
@@ -556,7 +562,13 @@ export function createAuditEngine({
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
-      ...storeMarkupFindings({ pages, googleListings: options.googleListings, imageProbes, now: clock.now() }),
+      ...storeMarkupFindings({
+        pages,
+        googleListings: options.googleListings,
+        imageProbes,
+        priceHistory: options.storePriceHistory || [],
+        now: clock.now()
+      }),
       ...verticalFindings({
         pages,
         inventoryUrls,
@@ -1036,6 +1048,14 @@ export function createAuditEngine({
     delete rendered.extraction;
     const assets = assetSummary(rendered, finalUrl);
     const leftoverCode = leftoverAppCode(rendered);
+    const storeLegal = isHtml
+      ? storeLegalFacts({
+          html: staticFetch.body || "",
+          bodyText: rendered.bodyText || staticFacts.bodyText || "",
+          lang: rendered.lang || staticFacts.lang || "",
+          links: rendered.links || staticFacts.links || []
+        })
+      : null;
     delete rendered.assetHeaders;
 
     return {
@@ -1049,6 +1069,7 @@ export function createAuditEngine({
       ...(storeFacts ? { storeFacts } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
+      ...(storeLegal ? { storeLegal } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
