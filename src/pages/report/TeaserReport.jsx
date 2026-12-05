@@ -154,17 +154,12 @@ export function TeaserReport({ report }) {
             instead.
           </p>
         )}
-        {report.paidAds &&
-          (report.paidAds.problems > 0 || report.paidAds.bidGaps > 0 || report.paidAds.alreadyWinning > 0) && (
-            <p className="teaser-gain">
-              Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> that waste ad spend or lose
-              conversions
-              {report.paidAds.alreadyWinning > 0 &&
-                `, ${plural(report.paidAds.alreadyWinning, "search")} you may be paying for while ranking top 3`}
-              {report.paidAds.bidGaps > 0 && `, ${plural(report.paidAds.bidGaps, "keyword")} worth bidding on`}. Unlock
-              the keyword plan, negative keywords and a ready ad draft.
-            </p>
-          )}
+        {report.paidAds?.problems + report.paidAds?.bidGaps > 0 && (
+          <p className="teaser-gain">
+            Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
+            {plural(report.paidAds.bidGaps, "keyword")} to bid on. Unlock the fixes and a ready ad draft.
+          </p>
+        )}
         {report.keywordIdeas && (
           <p className="teaser-gain">
             We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
