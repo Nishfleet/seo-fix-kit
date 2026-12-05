@@ -19,6 +19,18 @@ const NEXT_LABELS = {
   done: "Live and in Google results"
 };
 
+const OPEN_LABELS = {
+  linkedin: "LinkedIn",
+  facebook: "Facebook",
+  google_doc: "Google Docs",
+  github_gist: "Gist",
+  youtube: "YouTube",
+  reddit: "Reddit",
+  instagram: "Instagram",
+  medium: "Medium",
+  x: "X"
+};
+
 function PostCard({ post, busy, onRecord }) {
   const [url, setUrl] = useState(post.postUrl || "");
   const [copied, setCopied] = useState(false);
@@ -49,7 +61,7 @@ function PostCard({ post, busy, onRecord }) {
             {copied ? "Copied" : "Copy text"}
           </button>
           <a className="app-button-secondary" href={post.composeUrl} target="_blank" rel="noreferrer">
-            Open {post.label.split(" ")[0]}
+            Open {OPEN_LABELS[post.channel] || post.label}
           </a>
           {post.status === "draft" && (
             <button
