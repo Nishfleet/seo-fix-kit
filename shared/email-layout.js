@@ -49,7 +49,7 @@ a{text-decoration:none}
   .trim();
 
 /** @param {string} value */
-const toneColor = (value) => TONES[value] || value || INK;
+const toneColor = (value) => TONES[/** @type {keyof typeof TONES} */ (value)] || value || INK;
 
 /** @param {string} text
  * @param {"accent" | "bad"} [tone]
@@ -102,7 +102,9 @@ export function emailList(items, { mark = "&bull;", tone = "accent" } = {}) {
 /** @param {Array<[string, string] | [string, string, { html?: boolean }] | null | false | undefined | "">} rows
  */
 export function emailDetails(rows) {
-  const kept = rows.filter((row) => Array.isArray(row) && row[1] !== "" && row[1] != null);
+  const kept = /** @type {Array<[string, string, { html?: boolean }?]>} */ (
+    rows.filter((row) => Array.isArray(row) && row[1] !== "" && row[1] != null)
+  );
   if (!kept.length) return "";
   const body = kept
     .map(([label, value, options], index) => {
