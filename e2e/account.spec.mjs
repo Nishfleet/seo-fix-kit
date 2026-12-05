@@ -201,6 +201,29 @@ test("an owner turns on a live score badge and its public score page", async ({ 
   await expect(page.getByRole("link", { name: "Check your site free" })).toBeVisible();
 });
 
+test("an agency pastes a list of client sites and gets a result for each", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "bulk");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  await page.goto("/beta/sites");
+  await page.getByText("Add many sites at once").click();
+  await page
+    .getByLabel("Domains, one per line")
+    .fill("domain\nclient-one.example.com\nhttps://client-two.example.com/\nclient-one.example.com\nlocalhost");
+  await page.getByRole("button", { name: "Add all" }).click();
+  const results = page.getByRole("list", { name: "Results" });
+  await expect(results.getByRole("listitem")).toHaveCount(4);
+  await expect(results.getByText("Listed twice")).toBeVisible();
+  await expect(results.getByText("Not added")).toBeVisible();
+  await expect(page.getByText("2 added, 1 not valid.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "client-two.example.com" })).toBeVisible();
+});
+
 test("an owner embeds the audit widget and a visitor gets a score", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "widget");
   await page.goto("/beta");
