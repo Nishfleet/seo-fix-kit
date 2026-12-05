@@ -402,6 +402,8 @@ app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.get("/v1/audits", route(developerApi.apiListAudits));
+app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
+app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
 app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));

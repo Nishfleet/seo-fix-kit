@@ -694,3 +694,28 @@ test("an owner sends problems to GitHub Issues once, and a Sheets feed serves th
   assert.match(history, /^date,score,critical/);
   assert.equal((await call(world, "/api/feeds/sfk_feed_wrong/issues.csv")).status, 404);
 });
+
+test("an API key subscribes a Zapier hook to critical changes and removes it", async () => {
+  const world = createWorld();
+  world.env.SEOFIXKIT_API_WEBHOOK_SECRET = "test-webhook-seed";
+  const bearer = seedApiKey(world, OWNER);
+  const created = await call(world, "/v1/webhooks", {
+    method: "POST",
+    bearer,
+    body: { url: "https://hooks.zapier.com/hooks/standard/1/abc/", events: ["page.critical_change"] }
+  });
+  assert.equal(created.status, 200);
+  const { webhook } = await created.json();
+  assert.deepEqual(webhook.events, ["page.critical_change"]);
+  assert.equal(
+    (await call(world, "/v1/webhooks", { method: "POST", body: { url: "https://x.example/" } })).status,
+    401
+  );
+  const stranger = await call(world, `/v1/webhooks/${webhook.id}`, {
+    method: "DELETE",
+    bearer: seedApiKey(world, OTHER)
+  });
+  assert.equal(stranger.status, 404);
+  const removed = await call(world, `/v1/webhooks/${webhook.id}`, { method: "DELETE", bearer });
+  assert.equal((await removed.json()).status, "revoked");
+});
