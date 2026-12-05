@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link } from "../../lib/router.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { copyText } from "../../lib/browser.js";
@@ -94,7 +94,7 @@ export function AdminDashboard({
           </div>
           <div className="ops-table">
             {(adminData?.recentAudits || []).map((audit) => (
-              <Link discover="none" className="ops-row" to={audit.reportPath} key={audit.id}>
+              <Link className="ops-row" to={audit.reportPath} key={audit.id}>
                 <span>{audit.targetHost || new URL(audit.url).hostname}</span>
                 <span>{audit.ownerEmail || "unknown"}</span>
                 <strong>{audit.score}</strong>

@@ -88,6 +88,7 @@ const ApiAdCopyBody = body({
 
 const ApiAdsChangesBody = body({
   change_ids: z.array(z.string().max(200)).min(1).max(50),
+  platform: z.enum(["google", "microsoft"]).optional(),
   confirm: z.literal(true)
 });
 
@@ -591,7 +592,10 @@ async function apiGetPaidAds(request, env) {
   const issues = (resolved.report.findings || [])
     .filter((finding) => PAID_ADS_TITLES.includes(finding.title))
     .map((finding) => apiIssueResponse(finding));
-  const applied = paidAds.account ? await listAppliedChanges(env, access.ownerEmail, resolved.report.id) : [];
+  const applied =
+    paidAds.account || paidAds.microsoftAccount
+      ? await listAppliedChanges(env, access.ownerEmail, resolved.report.id)
+      : [];
   return jsonNoStore({
     ok: true,
     auditId: resolved.job?.id || "",
@@ -654,7 +658,8 @@ async function apiApplyAdsChanges(request, env) {
       accessMode: access.accessMode,
       reportId: resolved.report.id,
       report: resolved.report,
-      changeIds: parsed.data.change_ids
+      changeIds: parsed.data.change_ids,
+      platform: parsed.data.platform || "google"
     });
     return jsonNoStore({ ok: true, reportId: resolved.report.id, ...result });
   } catch (error) {

@@ -9,7 +9,7 @@ const dist = new URL("../.cloudflare/output/v0/workers/default/assets/", import.
 const BUDGETS = [
   { label: "Homepage HTML (prerendered)", match: /^index\.html$/, kb: 10 },
   { label: "Shared design tokens and components", match: /^tokens\.css$/, kb: 6 },
-  { label: "Entry JavaScript", match: /^assets\/index-[\w-]+\.js$/, kb: 110 },
+  { label: "Entry JavaScript", match: /^assets\/index-[\w-]+\.js$/, kb: 98 },
   { label: "Entry CSS", match: /^assets\/index-[\w-]+\.css$/, kb: 22 },
   { label: "Signed-in app JavaScript", match: /^assets\/BetaApp-[\w-]+\.js$/, kb: 50 },
   { label: "Not-found page", match: /^404\.html$/, kb: 4 },

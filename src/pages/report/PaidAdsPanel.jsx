@@ -17,12 +17,15 @@ function checkLine(ok, good, bad) {
   return <li className={ok ? "is-live" : "is-lost"}>{ok ? good : bad}</li>;
 }
 
-function AdsAccountSection({ account, reportId }) {
+function AdsAccountSection({ account, reportId, platform = "google" }) {
   const money = (value) =>
     new Intl.NumberFormat(undefined, { style: "currency", currency: account.currency || "USD" }).format(value || 0);
   return (
     <>
-      <h3>Google Ads account{account.account?.name ? `: ${account.account.name}` : ""}</h3>
+      <h3>
+        {platform === "microsoft" ? "Microsoft Advertising" : "Google Ads"} account
+        {account.account?.name ? `: ${account.account.name}` : ""}
+      </h3>
       <p>
         Last 30 days: {money(account.totals.cost)} spent, {formatCount(account.totals.conversions)} conversions
         {account.totals.cpa ? `, ${money(account.totals.cpa)} each` : ""}. {money(account.wasted.cost)} went to searches
@@ -52,14 +55,16 @@ function AdsAccountSection({ account, reportId }) {
           >
             Download for Google Ads Editor
           </button>
-          {reportId && account.changes?.length > 0 && <ApplyChanges account={account} reportId={reportId} />}
+          {reportId && account.changes?.length > 0 && (
+            <ApplyChanges account={account} reportId={reportId} platform={platform} />
+          )}
         </>
       )}
     </>
   );
 }
 
-function ApplyChanges({ account, reportId }) {
+function ApplyChanges({ account, reportId, platform }) {
   const [picked, setPicked] = useState(() => new Set());
   const [confirming, setConfirming] = useState(false);
   const [state, setState] = useState(
@@ -80,14 +85,14 @@ function ApplyChanges({ account, reportId }) {
     setState({ status: "loading" });
     apiFetch(`/api/reports/${encodeURIComponent(reportId)}/ads-changes`, {
       method: "POST",
-      body: { changeIds: [...picked], confirm: true },
-      fallbackError: "Google Ads didn’t take the changes. Try again."
+      body: { changeIds: [...picked], confirm: true, platform },
+      fallbackError: "The ad account didn’t take the changes. Try again."
     }).then(
       (result) => {
         setState({ status: "ready", result });
         setConfirming(false);
       },
-      (error) => setState({ status: "error", message: error?.message || "Google Ads didn’t take the changes." })
+      (error) => setState({ status: "error", message: error?.message || "The ad account didn’t take the changes." })
     );
   };
   return (
@@ -113,7 +118,7 @@ function ApplyChanges({ account, reportId }) {
           onClick={() => setConfirming(true)}
           type="button"
         >
-          Apply {picked.size || ""} to Google Ads
+          Apply {picked.size || ""} to {platform === "microsoft" ? "Microsoft Advertising" : "Google Ads"}
         </button>
       ) : (
         <p>
@@ -204,7 +209,9 @@ export default function PaidAdsPanel({ ads, reportId }) {
           {ads.running
             ? `Ad tags found: ${ads.platforms.join(", ")}.`
             : "No ad tags found yet. Fix these before your first campaign so every click is tracked."}{" "}
-          {!ads.account && "Connect Google Ads on Sites to check spend, search terms and Quality Score too."}
+          {!ads.account &&
+            !ads.microsoftAccount &&
+            "Connect Google Ads or Microsoft Advertising on Sites to check spend, search terms and Quality Score too."}
         </p>
       </div>
       <ul className="paid-ads-checks">
@@ -227,6 +234,9 @@ export default function PaidAdsPanel({ ads, reportId }) {
       </ul>
 
       {ads.account && <AdsAccountSection account={ads.account} reportId={reportId} />}
+      {ads.microsoftAccount && (
+        <AdsAccountSection account={ads.microsoftAccount} reportId={reportId} platform="microsoft" />
+      )}
 
       {plan.alreadyWinning.length > 0 && (
         <>

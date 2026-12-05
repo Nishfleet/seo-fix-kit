@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { deflateRawSync } from "node:zlib";
 import test from "node:test";
 import fc from "fast-check";
 import { AD_LIMITS, adGroupsCsv, validAdGroups } from "../shared/ad-copy.js";
@@ -464,4 +465,238 @@ test("approved Google Ads changes: only proposed ids are sent, partial failures 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+function zipOf(name, text) {
+  const data = deflateRawSync(Buffer.from(text));
+  const nameBytes = Buffer.from(name);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(Buffer.byteLength(text), 22);
+  local.writeUInt16LE(nameBytes.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(Buffer.byteLength(text), 24);
+  central.writeUInt16LE(nameBytes.length, 28);
+  const centralOffset = local.length + nameBytes.length + data.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + nameBytes.length, 12);
+  end.writeUInt32LE(centralOffset, 16);
+  return new Uint8Array(Buffer.concat([local, nameBytes, data, central, nameBytes, end]));
+}
+
+const csvText = (rows) =>
+  `\uFEFF${rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\r\n")}\r\n`;
+
+test("Microsoft Advertising reports unzip and parse back to the rows that were written", async () => {
+  const { reportRows, unzipFirstFile } = await import("../worker/lib/microsoft-ads.js");
+  const cell = fc.string({ maxLength: 20 }).filter((text) => !/[\r\n]/.test(text) && text.trim() === text && text);
+  await fc.assert(
+    fc.asyncProperty(fc.array(fc.tuple(cell, cell, cell), { minLength: 1, maxLength: 20 }), async (rows) => {
+      const parsed = reportRows(await unzipFirstFile(zipOf("report.csv", csvText([["A", "B", "C"], ...rows]))));
+      assert.deepEqual(
+        parsed.map((row) => [row.A, row.B, row.C]),
+        rows
+      );
+    }),
+    { numRuns: 50 }
+  );
+});
+
+test("Microsoft Advertising: audit reads the account that advertises the site, and approved negatives are applied", async () => {
+  const { randomBytes } = await import("node:crypto");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const { microsoftAdsAccountForAudit, saveMicrosoftConnection } = await import("../worker/lib/microsoft-ads.js");
+  const { applyAdsChanges } = await import("../worker/lib/ads-changes.js");
+  const env = {
+    WAITLIST_DB: createTestD1(),
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    MICROSOFT_ADS_CLIENT_ID: "client",
+    MICROSOFT_ADS_CLIENT_SECRET: "secret",
+    MICROSOFT_ADS_DEVELOPER_TOKEN: "dev"
+  };
+  const owner = "owner@acme.example";
+  const job = { owner_email: owner, access_mode: "founder-override", target_url: "https://acme.example/" };
+  assert.equal(await microsoftAdsAccountForAudit(env, job), null, "nothing runs before the owner connects");
+  await saveMicrosoftConnection(env, owner, { refreshToken: "refresh-1", email: "o@outlook.com" });
+
+  const reports = {
+    campaigns: [
+      [
+        "AccountId",
+        "AccountName",
+        "CurrencyCode",
+        "CampaignId",
+        "CampaignName",
+        "CampaignStatus",
+        "Spend",
+        "Conversions",
+        "ImpressionLostToBudgetPercent",
+        "ImpressionLostToRankAggPercent"
+      ],
+      ["7", "Acme", "USD", "11", "Search", "Active", "1,000.00", "10", "30.00%", "10.00%"],
+      ["8", "Other", "USD", "99", "Other", "Active", "500.00", "1", "0", "0"]
+    ],
+    searchTerms: [
+      [
+        "AccountId",
+        "CampaignId",
+        "CampaignName",
+        "AdGroupName",
+        "SearchQuery",
+        "DestinationUrl",
+        "Spend",
+        "Clicks",
+        "Conversions"
+      ],
+      ...account.searchTerms.map((row) => [
+        "7",
+        "11",
+        "Search",
+        "Boilers",
+        row.term,
+        "https://acme.example/",
+        row.cost,
+        row.clicks,
+        row.conversions
+      ]),
+      ["8", "99", "Other", "x", "other jobs", "https://other.example/", "500", "9", "0"]
+    ],
+    keywords: [
+      [
+        "AccountId",
+        "CampaignName",
+        "AdGroupName",
+        "Keyword",
+        "BidMatchType",
+        "BidStrategyType",
+        "QualityScore",
+        "ExpectedCtr",
+        "AdRelevance",
+        "LandingPageExperience",
+        "FinalUrl",
+        "Spend",
+        "Clicks",
+        "Conversions"
+      ],
+      [
+        "7",
+        "Search",
+        "Boilers",
+        "boiler repair",
+        "Broad",
+        "ManualCpc",
+        "3",
+        "2",
+        "2",
+        "1",
+        "https://www.acme.example/boilers",
+        "400",
+        "50",
+        "3"
+      ]
+    ]
+  };
+  const kindOf = {
+    CampaignPerformanceReportRequest: "campaigns",
+    SearchQueryPerformanceReportRequest: "searchTerms",
+    KeywordPerformanceReportRequest: "keywords"
+  };
+  const calls = [];
+  let refreshCount = 0;
+  const fetcher = async (url, init = {}) => {
+    calls.push({ url, headers: init.headers || {}, body: init.body });
+    if (new URL(url).hostname === "login.microsoftonline.com") {
+      refreshCount += 1;
+      assert.match(
+        init.body,
+        new RegExp(`refresh_token=refresh-${refreshCount}`),
+        "a rotated refresh token is used next time"
+      );
+      return Response.json({ access_token: "token", refresh_token: `refresh-${refreshCount + 1}` });
+    }
+    if (new URL(url).hostname === "download.example")
+      return new Response(zipOf("r.csv", csvText(reports[url.split("/").pop()])));
+    const body = JSON.parse(init.body);
+    assert.equal(init.headers.developertoken, "dev");
+    if (url.endsWith("/User/Query")) return Response.json({ CustomerRoles: [{ CustomerId: "500", AccountIds: [] }] });
+    if (url.endsWith("/AccountsInfo/Query"))
+      return Response.json({
+        AccountsInfo: [
+          { Id: "7", Name: "Acme", AccountLifeCycleStatus: "Active" },
+          { Id: "8", Name: "Other", AccountLifeCycleStatus: "Active" },
+          { Id: "9", Name: "Closed", AccountLifeCycleStatus: "Inactive" }
+        ]
+      });
+    if (url.endsWith("/GenerateReport/Submit")) {
+      assert.deepEqual(body.ReportRequest.Scope.AccountIds, ["7", "8"]);
+      assert.equal(body.ReportRequest.Time.PredefinedTime, "Last30Days");
+      return Response.json({ ReportRequestId: kindOf[body.ReportRequest.Type] });
+    }
+    if (url.endsWith("/GenerateReport/Poll"))
+      return Response.json({
+        ReportRequestStatus: {
+          Status: "Success",
+          ReportDownloadUrl: `https://download.example/${body.ReportRequestId}`
+        }
+      });
+    if (url.endsWith("/EntityNegativeKeywords")) {
+      assert.equal(init.headers.customerid, "500");
+      assert.equal(init.headers.customeraccountid, "7");
+      for (const entity of body.EntityNegativeKeywords) {
+        assert.equal(entity.EntityType, "Campaign");
+        assert.equal(entity.EntityId, "11");
+        assert.match(entity.NegativeKeywords[0].MatchType, /^(Phrase|Exact)$/);
+      }
+      return Response.json({
+        NegativeKeywordIds: body.EntityNegativeKeywords.map((_, index) => ({ Ids: [String(1000 + index)] })),
+        NestedPartialErrors: [{ Index: 0, BatchErrors: [{ Index: 0, Message: "Duplicate negative keyword." }] }]
+      });
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+
+  const audited = await microsoftAdsAccountForAudit(env, job, { fetcher, wait: async () => {} });
+  assert.equal(audited.status, "ready");
+  assert.equal(audited.platform, "microsoft");
+  assert.equal(audited.account.id, "7", "the account whose ads point at the audited site is picked");
+  assert.equal(audited.account.customerId, "500");
+  assert.equal(audited.totals.cost, 1000);
+  assert.ok(audited.problems.some((item) => item.key === "wasted"));
+  assert.ok(audited.problems.some((item) => item.key === "budgetLimited"));
+  assert.ok(audited.problems.some((item) => item.key === "broadManual"));
+  assert.ok(audited.problems.some((item) => item.key === "lowQuality" && /landing page/.test(item.evidence)));
+  assert.ok(!audited.problems.some((item) => item.key === "noConversions"), "conversions were recorded");
+  assert.doesNotMatch(JSON.stringify(audited.problems), /Google Ads|Tag Assistant/);
+  assert.ok(!audited.wasted.terms.some((row) => row.term === "other jobs"), "another account's search terms stay out");
+  assert.ok(audited.changes.length > 0);
+
+  const report = { paidAds: { microsoftAccount: audited } };
+  const ids = audited.changes.map((change) => change.id);
+  const args = { ownerEmail: owner, accessMode: "founder-override", reportId: "r1", report, changeIds: ids };
+  await assert.rejects(applyAdsChanges(env, args, { fetcher }), { code: "NO_ADS_ACCOUNT" }, "defaults to Google");
+  const result = await applyAdsChanges(env, { ...args, platform: "microsoft" }, { fetcher });
+  assert.equal(result.failed, 1);
+  assert.equal(result.applied, ids.length - 1);
+  assert.equal(result.results[0].error, "Duplicate negative keyword.");
+  const again = await applyAdsChanges(env, { ...args, platform: "microsoft", reportId: "r2" }, { fetcher });
+  assert.equal(again.skippedAlreadyApplied, ids.length - 1);
+});
+
+test("a Microsoft account that recorded no conversions is flagged with Microsoft wording", () => {
+  const audited = auditGoogleAdsAccount(
+    { ...account, conversionActions: null, campaigns: account.campaigns.map((row) => ({ ...row, conversions: 0 })) },
+    { host: "acme.example", platform: "microsoft" }
+  );
+  const missing = audited.problems.find((item) => item.key === "noConversions");
+  assert.ok(missing);
+  assert.match(missing.title, /Microsoft Advertising/);
+  assert.match(missing.fix, /UET/);
 });

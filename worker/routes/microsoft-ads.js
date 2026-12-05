@@ -1,0 +1,138 @@
+import { serialize as serializeCookie } from "cookie";
+import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { openSecret, pkcePair, randomState, sealSecret } from "../lib/google.js";
+import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
+import {
+  MICROSOFT_CALLBACK_PATH,
+  MICROSOFT_STATE_COOKIE,
+  MicrosoftAdsError,
+  deleteMicrosoftConnection,
+  exchangeMicrosoftCode,
+  loadMicrosoftConnection,
+  microsoftAdsConfigured,
+  microsoftAuthorizationUrl,
+  microsoftStateContext,
+  saveMicrosoftConnection
+} from "../lib/microsoft-ads.js";
+import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { constantTimeEqual } from "../lib/security.js";
+
+const STATE_TTL_SECONDS = 600;
+const SITES_PATH = "/beta/sites";
+
+const stateCookie = (request, value, maxAge) =>
+  serializeCookie(MICROSOFT_STATE_COOKIE, value, {
+    path: MICROSOFT_CALLBACK_PATH,
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge,
+    secure: new URL(request.url).protocol === "https:"
+  });
+
+const redirectUri = (request) => `${new URL(request.url).origin}${MICROSOFT_CALLBACK_PATH}`;
+
+function backToSites(request, outcome) {
+  const location = `${new URL(request.url).origin}${SITES_PATH}?microsoft=${encodeURIComponent(outcome)}`;
+  const headers = secureHeaders({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
+  headers.append("set-cookie", stateCookie(request, "", 0));
+  return new Response(null, { status: 303, headers });
+}
+
+export async function getMicrosoftAdsStatus(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const configured = microsoftAdsConfigured(env);
+  const connection = configured ? await loadMicrosoftConnection(env, access.ownerEmail) : null;
+  return jsonNoStore({
+    configured,
+    eligible: await hasAnyPaidPlan(env, access.ownerEmail || "", access),
+    lockedMessage: DATA_CONNECTION_MESSAGE,
+    connection: connection
+      ? {
+          email: connection.microsoft_email || "",
+          status: connection.status,
+          lastError: connection.status === "active" ? "" : connection.last_error || "",
+          connectedAt: connection.created_at,
+          lastUsedAt: connection.last_used_at || null
+        }
+      : null
+  });
+}
+
+export async function startMicrosoftAdsConnect(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  if (!microsoftAdsConfigured(env))
+    return jsonNoStore(
+      { error: "Microsoft Advertising isn't switched on yet.", code: "MICROSOFT_NOT_CONFIGURED" },
+      503
+    );
+  if (!(await hasAnyPaidPlan(env, access.ownerEmail || "", access)))
+    return jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
+  const state = randomState();
+  const { verifier, challenge } = await pkcePair();
+  const sealed = await sealSecret(
+    env,
+    JSON.stringify({
+      state,
+      verifier,
+      ownerEmail: access.ownerEmail,
+      accessMode: access.accessMode,
+      expiresAt: Date.now() + STATE_TTL_SECONDS * 1000
+    }),
+    microsoftStateContext()
+  );
+  const response = jsonNoStore({
+    ok: true,
+    url: microsoftAuthorizationUrl(env, { redirectUri: redirectUri(request), state, challenge })
+  });
+  response.headers.append("set-cookie", stateCookie(request, sealed, STATE_TTL_SECONDS));
+  return response;
+}
+
+export async function finishMicrosoftAdsConnect(request, env, { fetcher } = {}) {
+  if (!microsoftAdsConfigured(env)) return backToSites(request, "unavailable");
+  const params = new URL(request.url).searchParams;
+  const opened = await openSecret(env, cookieValue(request, MICROSOFT_STATE_COOKIE), microsoftStateContext());
+  let pending;
+  try {
+    pending = opened ? JSON.parse(opened) : null;
+  } catch {
+    pending = null;
+  }
+  if (
+    !pending?.ownerEmail ||
+    !pending.verifier ||
+    Number(pending.expiresAt || 0) < Date.now() ||
+    !constantTimeEqual(params.get("state") || "", pending.state || "")
+  )
+    return backToSites(request, "expired");
+  if (params.get("error")) return backToSites(request, "denied");
+  const code = params.get("code") || "";
+  if (!code) return backToSites(request, "expired");
+  if (!(await hasAnyPaidPlan(env, pending.ownerEmail, { accessMode: pending.accessMode })))
+    return backToSites(request, "locked");
+  try {
+    const grant = await exchangeMicrosoftCode(
+      env,
+      { code, verifier: pending.verifier, redirectUri: redirectUri(request) },
+      fetcher
+    );
+    if (!grant.refreshToken) return backToSites(request, "error");
+    await saveMicrosoftConnection(env, pending.ownerEmail, grant);
+    return backToSites(request, "connected");
+  } catch (error) {
+    console.error(
+      "Microsoft Ads connect failed",
+      error instanceof MicrosoftAdsError ? error.code || error.status : "unknown"
+    );
+    return backToSites(request, "error");
+  }
+}
+
+export async function deleteMicrosoftAdsConnection(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  await deleteMicrosoftConnection(env, access.ownerEmail);
+  return jsonNoStore({ ok: true });
+}

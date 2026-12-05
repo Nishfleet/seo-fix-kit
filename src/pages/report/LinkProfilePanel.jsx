@@ -1,3 +1,4 @@
+import DataAge from "../../components/DataAge.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 
@@ -37,6 +38,14 @@ export default function LinkProfilePanel({ profile }) {
           monthly.
         </p>
       </div>
+      <DataAge
+        sources={[
+          { label: "Link graph", at: profile.builtAt },
+          { label: "Backlinks crawl", at: profile.backlinks?.builtAt },
+          { label: "Links re-checked", at: profile.backlinks?.checkedAt },
+          { label: "News links", at: profile.backlinks?.newsUpdatedAt }
+        ]}
+      />
       <div className="keyword-rank-grid">
         <SiteRow row={profile.target} label="Your site" />
         {profile.competitors.map((row) => (
@@ -55,7 +64,7 @@ export default function LinkProfilePanel({ profile }) {
         {profile.backlinks?.links.slice(0, 20).map((link) => (
           <KeywordRankRow
             key={`backlink-${link.source} ${link.target}`}
-            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : ""}${link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
+            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : ""}${link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
             title={link.source}
             detail={`→ ${link.target}`}
             proof={link.anchor ? `Anchor text: "${link.anchor}"` : "No anchor text (image or empty link)."}

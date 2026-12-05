@@ -505,7 +505,8 @@ export function createAuditEngine({
       robots,
       clickIdProbes: siteProbes.clickIdProbes,
       keywordRows: keywordInput,
-      account: options.adsAccount
+      account: options.adsAccount,
+      microsoftAccount: options.microsoftAdsAccount
     });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
 

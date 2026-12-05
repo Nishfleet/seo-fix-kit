@@ -78,8 +78,9 @@ node server/build-backlinks.js scan --crawl CC-MAIN-2026-34 --targets targets.js
 ## Our link crawler
 
 `server/crawl-links.js`, run every Thursday by `.github/workflows/link-check.yml`,
-fetches up to 150 linking pages per target (one per source domain first) plus
-the pages its own earlier runs found, and up to 2 links pages one hop away on
+fetches up to 300 linking pages per target that are due (one per source
+domain first), from Common Crawl, the news links below and its own earlier
+finds, and up to 2 links pages one hop away on
 each (URLs or anchors like resources, partners, sponsors, links, directory).
 It sends `SEOFixKitBot/1.0` with a link to this page and is polite:
 
@@ -99,7 +100,31 @@ a `nofollow` robots meta tag or `X-Robots-Tag` counts its links as nofollow.
 Reports show "live" with the check date, list removed links apart, and add the
 new ones (at most 300 per site) as found by our crawler.
 
+Pages that give the same answer are re-checked less often: after 1, 2 and 3
+unchanged checks a page waits 2, 4 and then 8 weeks, and any change brings it
+back to weekly. A page not fetched in a run keeps its last answer and date.
+
 Site owners can block it with `User-agent: SEOFixKitBot` / `Disallow: /`.
+
+## Links from the news
+
+`server/build-news-links.js`, run daily by `.github/workflows/news-links.yml`
+(4 jobs, up to 110 minutes), reads Common Crawl's CC-NEWS WARC files
+(`crawl-data/CC-NEWS/YYYY/MM/warc.paths.gz`, news pages fetched within hours,
+new files all day), newest first, skipping the ones
+`backlinks/news/progress.json` lists for this month and last. Only `200`
+HTML responses are read; links are taken the same way as by our crawler (a
+`nofollow` robots tag or header makes them nofollow), at most 20 per source
+domain per target and run. `publish` merges them into
+`backlinks/news/<domain>.json.gz`: the first date each link was seen, kept
+for 120 days, newest 1,000. Reports add them as "in the news <date>" and list
+them as fresh links; the link crawler re-checks them like any other.
+
+## Data age
+
+Report panels say how old each source is (link graph, backlinks crawl, last
+re-check, news links, the oldest Google result read for AI Overviews), so
+nothing stale passes as fresh.
 
 ## Switching it on
 

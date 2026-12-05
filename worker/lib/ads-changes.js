@@ -1,6 +1,13 @@
 import { cleanText } from "../../shared/text.js";
 import { adsClient, adsAccountReady } from "./google-ads.js";
 import { accessTokenFor, grantedScopes, loadGoogleConnection } from "./google.js";
+import {
+  addMicrosoftNegatives,
+  loadMicrosoftConnection,
+  microsoftAccessToken,
+  microsoftAdsConfigured,
+  microsoftClient
+} from "./microsoft-ads.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 
 export const MAX_CHANGES_PER_CALL = 50;
@@ -45,7 +52,8 @@ export function negativeOperations(customerId, changes = []) {
 export async function listAppliedChanges(env, ownerEmail, reportId) {
   if (!env?.WAITLIST_DB) return [];
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT change_id, campaign_id, status, error, applied_at FROM ads_changes WHERE owner_email = ? AND report_id = ?`
+    `SELECT change_id, customer_id, campaign_id, status, error, applied_at FROM ads_changes WHERE owner_email = ? AND
+      report_id = ?`
   )
     .bind(ownerEmail, reportId)
     .all()
@@ -64,26 +72,16 @@ async function appliedInAccount(env, ownerEmail, customerId) {
   return rows.results || [];
 }
 
-export async function applyAdsChanges(env, { ownerEmail, accessMode, reportId, report, changeIds }, { fetcher } = {}) {
+export const ADS_PLATFORMS = Object.freeze(["google", "microsoft"]);
+
+const accountKey = (platform, customerId) => (platform === "microsoft" ? `ms:${customerId}` : customerId);
+
+async function googleWriter(env, ownerEmail, account, customerId, fetcher) {
   if (!adsAccountReady(env)) throw new AdsChangeError("Google Ads isn't switched on yet.", 503, "ADS_OFF");
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode })))
-    throw new AdsChangeError("Applying ad changes comes with the paid plans.", 402, "PAID_FEATURE_LOCKED");
-  const account = report?.paidAds?.account;
-  const customerId = digits(account?.account?.id);
-  if (!customerId) throw new AdsChangeError("This report has no Google Ads account audit.", 409, "NO_ADS_ACCOUNT");
-  const changes = selectChanges(account, changeIds);
-  if (!changes.length)
-    throw new AdsChangeError("None of those changes are proposed in this report.", 400, "UNKNOWN_CHANGES");
   const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active" || !grantedScopes(connection.scopes).ads)
     throw new AdsChangeError("Reconnect Google Ads on Sites first.", 409, "ADS_NOT_CONNECTED");
-
-  const already = new Set(
-    (await appliedInAccount(env, ownerEmail, customerId)).map((row) => `${row.change_id}|${row.campaign_id}`)
-  );
-  const ops = negativeOperations(customerId, changes).filter((op) => !already.has(`${op.change.id}|${op.campaign.id}`));
-  const results = [];
-  if (ops.length) {
+  return async (ops) => {
     const client = adsClient(env, await accessTokenFor(env, connection), fetcher);
     const payload = await client.request(`customers/${customerId}/campaignCriteria:mutate`, {
       body: { operations: ops.map((op) => op.operation), partialFailure: true },
@@ -96,15 +94,68 @@ export async function applyAdsChanges(env, { ownerEmail, accessMode, reportId, r
         if (Number.isInteger(index))
           failed.set(index, cleanText(error.message || "Google Ads refused this change.", 200));
       }
+    return ops.map((_, index) => ({
+      error: failed.get(index) || "",
+      resourceName: failed.has(index) ? "" : String(payload.results?.[index]?.resourceName || "")
+    }));
+  };
+}
+
+async function microsoftWriter(env, ownerEmail, account, customerId, fetcher) {
+  if (!microsoftAdsConfigured(env))
+    throw new AdsChangeError("Microsoft Advertising isn't switched on yet.", 503, "ADS_OFF");
+  const connection = await loadMicrosoftConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active")
+    throw new AdsChangeError("Reconnect Microsoft Advertising on Sites first.", 409, "ADS_NOT_CONNECTED");
+  return async (ops) => {
+    const client = microsoftClient(env, await microsoftAccessToken(env, connection, fetcher), fetcher);
+    return addMicrosoftNegatives(
+      client,
+      { customerId: account.account.customerId || "", accountId: customerId },
+      ops.map((op) => ({ campaignId: op.campaign.id, keyword: op.change.keyword, matchType: op.change.matchType }))
+    );
+  };
+}
+
+export async function applyAdsChanges(
+  env,
+  { ownerEmail, accessMode, reportId, report, changeIds, platform = "google" },
+  { fetcher } = {}
+) {
+  if (!ADS_PLATFORMS.includes(platform)) throw new AdsChangeError("Unknown ads platform.", 400, "UNKNOWN_PLATFORM");
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode })))
+    throw new AdsChangeError("Applying ad changes comes with the paid plans.", 402, "PAID_FEATURE_LOCKED");
+  const account = platform === "microsoft" ? report?.paidAds?.microsoftAccount : report?.paidAds?.account;
+  const label = platform === "microsoft" ? "Microsoft Advertising" : "Google Ads";
+  const customerId = digits(account?.account?.id);
+  if (!customerId) throw new AdsChangeError(`This report has no ${label} account audit.`, 409, "NO_ADS_ACCOUNT");
+  const changes = selectChanges(account, changeIds);
+  if (!changes.length)
+    throw new AdsChangeError("None of those changes are proposed in this report.", 400, "UNKNOWN_CHANGES");
+  const write = await (platform === "microsoft" ? microsoftWriter : googleWriter)(
+    env,
+    ownerEmail,
+    account,
+    customerId,
+    fetcher
+  );
+  const storedId = accountKey(platform, customerId);
+  const already = new Set(
+    (await appliedInAccount(env, ownerEmail, storedId)).map((row) => `${row.change_id}|${row.campaign_id}`)
+  );
+  const ops = negativeOperations(customerId, changes).filter((op) => !already.has(`${op.change.id}|${op.campaign.id}`));
+  const results = [];
+  if (ops.length) {
+    const outcomes = await write(ops);
     const now = new Date().toISOString();
     ops.forEach((op, index) => {
-      const error = failed.get(index) || "";
+      const { error = "", resourceName = "" } = outcomes[index] || { error: `${label} didn't confirm this change.` };
       results.push({
         changeId: op.change.id,
         campaign: op.campaign.name,
         status: error ? "failed" : "applied",
         error,
-        resourceName: error ? "" : String(payload.results?.[index]?.resourceName || "")
+        resourceName
       });
     });
     if (env.WAITLIST_DB)
@@ -119,7 +170,7 @@ export async function applyAdsChanges(env, { ownerEmail, accessMode, reportId, r
             ownerEmail,
             reportId,
             result.changeId,
-            customerId,
+            storedId,
             ops[index].campaign.id,
             result.status,
             result.error || null,

@@ -9,6 +9,13 @@ export const BACKLINK_TARGETS_MAX = 5000;
 export const BACKLINK_TARGET_DAYS = 120;
 
 export const BACKLINKS_LIVE_PREFIX = `${BACKLINKS_PREFIX}/live`;
+export const NEWS_PROGRESS_KEY = `${BACKLINKS_PREFIX}/news/progress.json`;
+export const NEWS_LINKS_DAYS = 120;
+export const NEWS_LINKS_KEEP = 1000;
+
+export function newsLinksKey(domain) {
+  return `${BACKLINKS_PREFIX}/news/${domain}.json.gz`;
+}
 
 export function backlinksProgressKey(crawl) {
   return `${BACKLINKS_PREFIX}/${crawl}/progress.json`;

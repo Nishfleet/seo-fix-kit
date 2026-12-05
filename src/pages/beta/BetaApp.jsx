@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link } from "../../lib/router.jsx";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js";
 import { apiFetch, isAbortError } from "../../api.js";
@@ -622,9 +623,7 @@ export function BetaApp() {
     return shell(
       <div className="app-page app-page-wide">
         <nav className="app-breadcrumb" aria-label="Breadcrumb">
-          <Link discover="none" to="/beta/reports">
-            Reports
-          </Link>
+          <Link to="/beta/reports">Reports</Link>
           <span aria-hidden="true">/</span>
           <span>{report?.url ? safeHostnameLabel(report.url) : "Report"}</span>
         </nav>
@@ -636,7 +635,7 @@ export function BetaApp() {
               message={reportQuery.error?.message || "This report didn’t load."}
               title="Report unavailable"
             >
-              <Link className="app-button-secondary" discover="none" to="/beta/reports">
+              <Link className="app-button-secondary" to="/beta/reports">
                 Back to reports
               </Link>
             </ErrorAuditState>

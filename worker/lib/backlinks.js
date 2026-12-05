@@ -4,6 +4,7 @@ import {
   BACKLINKS_TARGETS_KEY,
   backlinksKey,
   backlinksLiveKey,
+  newsLinksKey,
   mergeBacklinkTargets
 } from "../../shared/backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
@@ -44,19 +45,27 @@ export async function backlinksFor(env, domain, refs = []) {
   try {
     const pointer = await currentPointer(env);
     if (!pointer || !domain) return null;
-    const [file, previous, live] = await Promise.all([
+    const [crawled, previous, live, news] = await Promise.all([
       readDomainFile(env, pointer.crawl, domain),
       comparableSamples(pointer) ? readDomainFile(env, pointer.previous, domain)?.catch(() => null) : null,
-      readGzip(env, backlinksLiveKey(domain)).catch(() => null)
+      readGzip(env, backlinksLiveKey(domain)).catch(() => null),
+      readGzip(env, newsLinksKey(domain)).catch(() => null)
     ]);
-    if (!file) return null;
+    if (!crawled && !news?.links?.length) return null;
+    const file = crawled || { links: [], total: 0, sourceDomains: 0 };
     const authority = new Map(refs);
     const before = previous ? new Set(previous.links.map((link) => sourceDomainOf(link.source))) : null;
     const now = new Set(file.links.map((link) => sourceDomainOf(link.source)));
     const checks = live?.pages || {};
     const knownSources = new Set(file.links.map((link) => link.source));
     const discovered = (live?.discovered || []).filter((link) => !knownSources.has(link.source));
-    const links = [...file.links, ...discovered.map((link) => ({ ...link, discovered: true }))]
+    for (const link of discovered) knownSources.add(link.source);
+    const fresh = (news?.links || []).filter((link) => !knownSources.has(link.source));
+    const links = [
+      ...file.links,
+      ...discovered.map((link) => ({ ...link, discovered: true })),
+      ...fresh.map((link) => ({ ...link, news: true }))
+    ]
       .map((link) => {
         const source = sourceDomainOf(link.source);
         const check = checks[link.source];
@@ -66,7 +75,7 @@ export async function backlinksFor(env, domain, refs = []) {
             ? { anchor: check.anchor ?? link.anchor, nofollow: check.nofollow ?? link.nofollow }
             : {}),
           authority: authority.get(source) ?? null,
-          isNew: link.discovered ? true : before ? !before.has(source) : false,
+          isNew: link.discovered || link.news ? true : before ? !before.has(source) : false,
           verified: link.discovered ? "live" : check?.status || null,
           verifiedAt: link.discovered ? live.checkedAt : check?.checkedAt || null
         };
@@ -78,7 +87,9 @@ export async function backlinksFor(env, domain, refs = []) {
       crawl: pointer.crawl,
       previousCrawl: before ? pointer.previous : "",
       builtAt: pointer.builtAt,
-      total: Number(file.total || 0) + discovered.length,
+      total: Number(file.total || 0) + discovered.length + fresh.length,
+      freshLinks: fresh.slice(0, 20),
+      newsUpdatedAt: news?.updatedAt || "",
       checkedAt: live?.checkedAt || "",
       liveCounts: live?.counts || null,
       lostLinks: file.links

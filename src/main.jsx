@@ -1,7 +1,7 @@
 import React from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createRoot, hydrateRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
+import { BrowserRouter } from "./lib/router.jsx";
 import App from "./App.jsx";
 import { captureFirstTouch } from "./lib/browser.js";
 import { startUiTranslation } from "./lib/ui-language.js";

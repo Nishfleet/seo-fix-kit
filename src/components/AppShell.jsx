@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { Icon } from "./Icon.jsx";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
@@ -14,7 +14,7 @@ export function AppShell({ section, ownerEmail, onSignOut, showOps = false, chil
         Skip to content
       </a>
       <aside className="app-sidebar">
-        <Link discover="none" className="app-brand" to="/beta">
+        <Link className="app-brand" to="/beta">
           SEO Fix Kit
         </Link>
         <nav aria-label="App">
@@ -22,7 +22,7 @@ export function AppShell({ section, ownerEmail, onSignOut, showOps = false, chil
             <Link
               aria-current={active === item.key ? "page" : undefined}
               className={active === item.key ? "active" : ""}
-              discover="none"
+
               key={item.key}
               to={item.path}
             >

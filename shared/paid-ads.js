@@ -591,7 +591,7 @@ export function adCopyDraft({ home = null, host = "", keywords = [] } = {}) {
 
 export function buildPaidAds(
   report = {},
-  { pages = [], robots = null, clickIdProbes = [], keywordRows = [], account = null } = {}
+  { pages = [], robots = null, clickIdProbes = [], keywordRows = [], account = null, microsoftAccount = null } = {}
 ) {
   const signals = siteAdsSignals({ pages, robots, clickIdProbes });
   const host = hostOf(report.url || pages[0]?.url || "");
@@ -637,7 +637,8 @@ export function buildPaidAds(
     keywordPlan: plan,
     negatives,
     adCopy,
-    account: account?.status === "ready" ? account : null
+    account: account?.status === "ready" ? account : null,
+    microsoftAccount: microsoftAccount?.status === "ready" ? microsoftAccount : null
   };
 }
 
@@ -651,7 +652,8 @@ export function paidAdsTeaser(paidAds) {
     bidGaps: paidAds.keywordPlan.bidGaps.length,
     alreadyWinning: paidAds.keywordPlan.alreadyWinning.length,
     negatives: paidAds.negatives.keywords.length,
-    account: adsAccountTeaser(paidAds.account)
+    account: adsAccountTeaser(paidAds.account),
+    microsoftAccount: adsAccountTeaser(paidAds.microsoftAccount)
   };
 }
 
@@ -678,12 +680,15 @@ export function paidAdsBriefLines(paidAds) {
   if (paidAds.negatives?.keywords?.length) {
     lines.push("", "Negative keyword list (paste into a shared list):", "", "```text", paidAds.negatives.text, "```");
   }
-  const account = paidAds.account;
-  if (account?.status === "ready") {
+  for (const [label, account] of [
+    ["Google Ads", paidAds.account],
+    ["Microsoft Advertising", paidAds.microsoftAccount]
+  ]) {
+    if (account?.status !== "ready") continue;
     const money = (value) => `${Number(value).toFixed(2)} ${account.currency}`;
     lines.push(
       "",
-      `### Google Ads account ${account.account?.name || ""} (last 30 days)`,
+      `### ${label} account ${account.account?.name || ""} (last 30 days)`,
       "",
       `- Spend ${money(account.totals.cost)}, ${account.totals.conversions} conversions${account.totals.cpa ? `, ${money(account.totals.cpa)} per conversion` : ""}.`,
       `- Spend on search terms with no conversions: ${money(account.wasted.cost)}.`

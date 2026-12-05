@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
-import { Link } from "react-router";
+import { Link } from "../../lib/router.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -18,6 +18,9 @@ const GoogleDataCard = lazy(() =>
 );
 const BingWebmasterCard = lazy(() =>
   import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
+);
+const MicrosoftAdsCard = lazy(() =>
+  import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
@@ -117,7 +120,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
                     {step.cta}
                   </a>
                 ) : (
-                  <Link discover="none" className="app-button" to={step.to}>
+                  <Link className="app-button" to={step.to}>
                     {step.cta}
                   </Link>
                 )}
@@ -148,7 +151,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
           <section className="app-card" aria-labelledby="recent-reports-title">
             <div className="app-card-head">
               <h2 id="recent-reports-title">Recent reports</h2>
-              <Link discover="none" className="app-card-link" to="/beta/reports">
+              <Link className="app-card-link" to="/beta/reports">
                 View all
               </Link>
             </div>
@@ -193,7 +196,7 @@ function Change({ value, goodWhen, unit = "" }) {
 
 const ProgressRowLink = ({ to, children }) =>
   to ? (
-    <Link discover="none" className="progress-row" to={to}>
+    <Link className="progress-row" to={to}>
       {children}
     </Link>
   ) : (
@@ -279,7 +282,7 @@ function ReportRows({ reports, detailed = false }) {
       {reports.map((item) => (
         <div className={`${rowClass} app-table-linkrow`} role="row" key={item.id}>
           <span role="cell" className="app-table-primary">
-            <Link discover="none" className="app-table-rowlink" to={item.reportPath}>
+            <Link className="app-table-rowlink" to={item.reportPath}>
               {reportLabel(item)}
             </Link>
           </span>
@@ -349,7 +352,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         title="Reports"
         description="Every audit you run is saved here for 30 days."
         actions={
-          <Link discover="none" className="app-button" to="/beta#new-audit">
+          <Link className="app-button" to="/beta#new-audit">
             New audit
           </Link>
         }
@@ -405,7 +408,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         <section className="app-card" aria-labelledby="fix-packs-title">
           <div className="app-card-head">
             <h2 id="fix-packs-title">Fix Packs</h2>
-            <Link discover="none" className="app-card-link" to="/beta/billing">
+            <Link className="app-card-link" to="/beta/billing">
               Billing
             </Link>
           </div>
@@ -419,7 +422,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
               {fixRequests.map((request) => (
                 <div className="app-table-row app-table-linkrow" role="row" key={request.id}>
                   <span role="cell" className="app-table-primary">
-                    <Link discover="none" className="app-table-rowlink" to={request.reportPath || "/beta/billing"}>
+                    <Link className="app-table-rowlink" to={request.reportPath || "/beta/billing"}>
                       {request.targetHost || request.targetUrl || "Fix Pack"}
                     </Link>
                   </span>
@@ -554,7 +557,7 @@ export function SitesPage({
                       monitor ? (
                         <>
                           {monitor.lastReportPath && (
-                            <Link discover="none" className="app-button-secondary" to={monitor.lastReportPath}>
+                            <Link className="app-button-secondary" to={monitor.lastReportPath}>
                               Latest report
                             </Link>
                           )}
@@ -640,7 +643,7 @@ export function SitesPage({
                 </div>
                 <div className="site-row-actions">
                   {schedule.lastReportPath && (
-                    <Link discover="none" className="app-button-secondary" to={schedule.lastReportPath}>
+                    <Link className="app-button-secondary" to={schedule.lastReportPath}>
                       Latest report
                     </Link>
                   )}
@@ -664,6 +667,7 @@ export function SitesPage({
       <Suspense fallback={null}>
         <GoogleDataCard sites={sites} />
         <BingWebmasterCard />
+        <MicrosoftAdsCard />
       </Suspense>
     </div>
   );
