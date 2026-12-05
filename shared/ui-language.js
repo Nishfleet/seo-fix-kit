@@ -9,7 +9,14 @@ export const UI_LANGUAGE_NAMES_EN = Object.freeze({
   it: "Italian",
   nl: "Dutch",
   ja: "Japanese",
-  hi: "Hindi"
+  hi: "Hindi",
+  pl: "Polish",
+  sv: "Swedish",
+  tr: "Turkish",
+  id: "Indonesian",
+  ko: "Korean",
+  zh: "Simplified Chinese",
+  ar: "Arabic"
 });
 
 const LETTER = /\p{L}/u;
