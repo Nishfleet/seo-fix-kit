@@ -199,7 +199,7 @@ export const RICH_RESULT_RULES = {
   QAPage: { doc: "qapage", required: ["mainEntity"] },
   ProfilePage: { doc: "profile-page", required: ["mainEntity"] },
   Movie: { doc: "movie", required: ["name", "image"] },
-  Course: { doc: "course", required: ["name", "description"] },
+  Course: { doc: "course", required: ["name", "description"], onlyUnder: ["ItemList"] },
   MathSolver: { doc: "math-solvers", required: ["url", "usageInfo", "potentialAction"] },
   EmployerAggregateRating: {
     doc: "employer-rating",

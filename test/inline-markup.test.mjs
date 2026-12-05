@@ -32,7 +32,11 @@ test("forum, Q&A, profile, movie, course, math solver, employer rating and speak
       { "@type": "QAPage", mainEntity: { "@type": "Question", name: "Why?", answerCount: 1 } },
       { "@type": "ProfilePage", mainEntity: { "@type": "Person" } },
       { "@type": "Movie", name: "Film" },
-      { "@type": "Course", name: "SEO 101" },
+      { "@type": "Course", name: "Standalone course info, retired" },
+      {
+        "@type": "ItemList",
+        itemListElement: [{ "@type": "ListItem", position: 1, item: { "@type": "Course", name: "SEO 101" } }]
+      },
       {
         "@type": ["MathSolver", "LearningResource"],
         url: "https://a.example/",
