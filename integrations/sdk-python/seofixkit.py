@@ -162,6 +162,11 @@ class SeoFixKit:
         """Check one page. POST /v1/page-check"""
         return self.request("POST", f"/v1/page-check", body=body, query=None)
 
+    def looker_audits(self, params=None):
+        """List audit scores as flat rows. GET /v1/looker/audits"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+
     def list_projects(self):
         """List sites. GET /v1/projects"""
         return self.request("GET", f"/v1/projects", body=None, query=None)

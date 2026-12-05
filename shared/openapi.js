@@ -951,6 +951,58 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/audits": {
+      get: {
+        operationId: "lookerAudits",
+        summary: "List audit scores as flat rows",
+        description:
+          "One flat row per audit, oldest first, for Looker Studio and spreadsheets. Up to 1,000 rows. Filter by site and a date range.",
+        tags: ["Audits"],
+        parameters: [
+          { name: "site", in: "query", schema: { type: "string" }, description: "A domain, like example.com." },
+          { name: "from", in: "query", schema: { type: "string", format: "date" } },
+          { name: "to", in: "query", schema: { type: "string", format: "date" } }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string", format: "date" },
+                          audited_at: { type: "string", format: "date-time" },
+                          site: { type: "string" },
+                          url: { type: "string" },
+                          report_id: { type: "string" },
+                          report_available: { type: "boolean" },
+                          score: { type: "integer" },
+                          total_issues: { type: "integer" },
+                          critical: { type: ["integer", "null"] },
+                          warnings: { type: ["integer", "null"] },
+                          notices: { type: ["integer", "null"] },
+                          pages_crawled: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/projects": {
       get: {
         operationId: "listProjects",

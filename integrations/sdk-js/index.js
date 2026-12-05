@@ -150,6 +150,10 @@ export class SeoFixKit {
     return this.request("POST", `/v1/page-check`, { body });
   }
 
+  lookerAudits(params = {}) {
+    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listProjects() {
     return this.request("GET", `/v1/projects`);
   }
