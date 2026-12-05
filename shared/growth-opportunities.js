@@ -107,7 +107,7 @@ function addSearchValueBriefs(performance = {}, repairPlan = [], add) {
     });
   }
   const leaky = pages.find((page) => page.sessions >= 50 && page.keyEvents === 0);
-  if (leaky && performance.sources?.analytics) {
+  if (leaky && performance.sources?.analytics && performance.sources.analytics.keyEvents !== false) {
     add({
       id: "growth-convert-organic-traffic",
       sourceKind: "search_data",

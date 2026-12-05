@@ -75,7 +75,9 @@ import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as callrail from "./routes/callrail.js";
 import * as integrations from "./routes/integrations.js";
+import * as analyticsSources from "./routes/analytics-sources.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
+import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
@@ -403,6 +405,8 @@ app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebh
 app.get("/api/team", route(reports.getTeamMembers));
 app.post("/api/team/members", route(reports.createTeamMember));
 app.delete("/api/team/members/:id", route(reports.revokeTeamMember));
+app.get("/api/team/workspaces", route(reports.listWorkspaces));
+app.post("/api/team/workspace", route(reports.switchWorkspace));
 app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
 app.get("/api/report-domains", route(shares.listReportDomains));
@@ -472,6 +476,8 @@ for (const path of [
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/link-outreach/*",
+  "/api/reports/:id/post-stacks",
+  "/api/reports/:id/post-stacks/*",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
   "/api/reports/:id/ads-changes",
@@ -522,6 +528,11 @@ app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsigh
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.post("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
+app.get("/api/reports/:id/post-stacks", route(reportPostStacks));
+app.post("/api/reports/:id/post-stacks", route(reportPostStacks));
+app.post("/api/reports/:id/post-stacks/check", route(reportPostStacks));
+app.put("/api/reports/:id/post-stacks/:stackId", route(reportPostStacks));
+app.post("/api/reports/:id/post-stacks/:stackId/index", route(reportPostStacks));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
@@ -609,6 +620,11 @@ app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));
+app.get("/v1/audits/:id/post-stacks", route(apiPostStacks));
+app.post("/v1/audits/:id/post-stacks", route(apiPostStacks));
+app.post("/v1/audits/:id/post-stacks/check", route(apiPostStacks));
+app.put("/v1/audits/:id/post-stacks/:stack_id", route(apiPostStacks));
+app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
@@ -702,6 +718,9 @@ app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
 app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
 app.post("/api/reports/:id/split-tests", paramRoute(proof.startSplitTest));
 app.post("/api/reports/:id/split-tests/:testId/end", paramRoute(proof.endSplitTest));
+app.get("/api/analytics-sources", route(analyticsSources.listSources));
+app.put("/api/analytics-sources", route(analyticsSources.saveSource));
+app.delete("/api/analytics-sources/:host", paramRoute(analyticsSources.deleteSource));
 app.get("/api/trackers", route(integrations.listTrackers));
 app.post("/api/trackers", route(integrations.saveTracker));
 app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));

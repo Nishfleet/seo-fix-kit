@@ -155,6 +155,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM ignored_issues WHERE owner_email = ?`, e),
     run(`DELETE FROM content_policies WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM analytics_sources WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_pushes WHERE owner_email = ?`, e),
     run(`DELETE FROM report_feeds WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_connections WHERE owner_email = ?`, e),
@@ -169,6 +170,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM rum_ai_visits WHERE owner_email = ?`, e),
     run(`DELETE FROM rum_missing WHERE owner_email = ?`, e),
     run(`DELETE FROM search_history WHERE owner_email = ?`, e),
+    run(`DELETE FROM bing_search_history WHERE owner_email = ?`, e),
     run(`DELETE FROM traffic_alerts WHERE owner_email = ?`, e),
     run(`DELETE FROM site_notes WHERE owner_email = ?`, e),
     run(`DELETE FROM site_segments WHERE owner_email = ?`, e),
@@ -210,6 +212,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM serp_keyword_tags WHERE owner_email = ?`, e),
     run(`DELETE FROM rank_alert_rules WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_prospects WHERE owner_email = ?`, e),
+    run(`DELETE FROM post_stack_posts WHERE stack_id IN (SELECT id FROM post_stacks WHERE owner_email = ?)`, e),
+    run(`DELETE FROM post_stacks WHERE owner_email = ?`, e),
     run(`DELETE FROM log_signals WHERE owner_email = ?`, e),
 
     run(
