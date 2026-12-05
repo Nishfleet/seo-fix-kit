@@ -232,12 +232,13 @@ export const RUM_SCRIPT = `(function () {
     if (!e.interactionId) return;
     if (!seen[e.interactionId] || e.duration > seen[e.interactionId]) seen[e.interactionId] = e.duration;
   }
-  watch("event", interaction, { durationThreshold: 40 });
+  var events = watch("event", interaction, { durationThreshold: 40 });
   watch("first-input", interaction);
   var sent = false;
   function send(force) {
     if (sent || (!force && document.visibilityState !== "hidden")) return;
     sent = true;
+    if (events) events.takeRecords().forEach(interaction);
     var list = Object.keys(seen).map(function (k) { return seen[k]; }).sort(function (a, b) { return b - a; });
     if (list.length) v.inp = Math.round(list[Math.min(list.length - 1, Math.floor(list.length / 50))]);
     navigator.sendBeacon(endpoint, JSON.stringify(v));

@@ -21,3 +21,29 @@ Interaction to Next Paint and Cumulative Layout Shift, now and 12 weeks ago
 Use a Google Cloud API key with the **Chrome UX Report API** enabled:
 `CRUX_API_KEY`, or the existing `GOOGLE_PAGESPEED_API_KEY` if the same project
 has the CrUX API enabled too.
+
+# Your own visitors' speed (first-party beacon)
+
+CrUX only covers sites with enough Chrome traffic and lags by up to a month.
+For same-day numbers on any site, a paid report's "Your visitors’ speed" panel
+hands out a script tag:
+
+```html
+<script async src="https://seofixkit.com/rum.js" data-key="sfk_rum_…"></script>
+```
+
+- `/rum.js` (`RUM_SCRIPT` in `shared/real-visitors.js`) measures LCP (with the
+  element that loaded last), INP (worst interaction, skipping one per 50),
+  CLS (session windows), FCP and TTFB the way Google's `web-vitals` library
+  does, and sends one beacon to `POST /api/rum` when the page is hidden.
+  Prerendered and back/forward-cache loads are skipped. No cookies, no
+  identifiers. `data-sample="0.25"` measures one visit in four.
+- The key only lets a page add speed numbers for its own site: beacons whose
+  `Origin` is not the report's host (or a subdomain of it) are dropped.
+- Stored in D1 (`migrations/0126_real_visitor_speed.sql`) as daily histograms
+  per device and metric (`rum_buckets`) plus per-page counts of poor visits
+  (`rum_pages`). At most 2,000 visits per site per day are counted; rows are
+  deleted after 60 days and with the account.
+- `GET /api/reports/:id/real-visitors` returns p75 per device over 28 days,
+  the last 7 days against the 21 before, a daily series, and the pages where
+  at least a quarter of visits were "poor" (10+ visits).
