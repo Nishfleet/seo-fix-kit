@@ -173,7 +173,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const tabsRef = useRef(null);
   const insightPanels = [
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
-    searchPerformance?.status === "ready" && <SearchPerformancePanel key="search" performance={searchPerformance} />,
+    searchPerformance?.status === "ready" && (
+      <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} />
+    ),
     searchOpportunities?.status === "ready" && (
       <Suspense key="search-opportunities" fallback={null}>
         <SearchOpportunitiesPanel opportunities={searchOpportunities} />
