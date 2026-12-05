@@ -5730,6 +5730,14 @@
   padding-left: 18px;
 }
 
+.bot-purpose-funnel {
+  margin: 20px 0 0;
+}
+
+.bot-purpose-funnel h3 {
+  margin: 0 0 8px;
+}
+
 /* Final pass: one style per role. Measured across every signed-in screen; each rule below replaces 2-4 drifted
    variants (h1 26/28px at 600/700, h3 left at the browser's 18.7px, 12-16px labels, caps vs sentence-case pills,
    three metric tile looks). */

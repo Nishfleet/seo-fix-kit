@@ -16,6 +16,7 @@ import { runUptimeChecks } from "./uptime.js";
 import { runExpiryChecks } from "./expiry.js";
 import { runAiVisibility } from "./ai-visibility.js";
 import { recordSerpTurbulence } from "./serp-snapshots.js";
+import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
@@ -54,6 +55,7 @@ function scheduledTasks(env) {
   tasks.push(["runAiVisibility", runAiVisibility]);
   tasks.push(["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)]);
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
+  tasks.push(["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
   tasks.push(["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)]);
   return tasks;
