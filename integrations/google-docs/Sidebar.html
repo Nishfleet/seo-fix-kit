@@ -1,0 +1,125 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top" />
+    <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css" />
+    <style>
+      body {
+        padding: 12px;
+      }
+      .score {
+        font-size: 32px;
+        font-weight: 600;
+        margin: 12px 0 0;
+      }
+      .muted {
+        color: #5f6368;
+      }
+      li.covered {
+        color: #5f6368;
+      }
+      ul,
+      ol {
+        padding-left: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="key" style="display: none">
+      <p>Paste an API key from your SEO Fix Kit account (Developers). It stays in your Google account.</p>
+      <input id="key-input" type="password" style="width: 100%" placeholder="sfk_live_..." />
+      <p><button class="action" onclick="saveKey()">Save key</button></p>
+    </div>
+    <div id="main" style="display: none">
+      <div class="form-group">
+        <label for="keyword">Search term</label>
+        <input id="keyword" type="text" style="width: 100%" />
+      </div>
+      <p>
+        <button class="action" id="start" onclick="start()">Score this document</button>
+        <button id="rescore" onclick="rescore()" disabled>Rescore</button>
+      </p>
+      <p class="muted">Rescores every 10 seconds while this sidebar is open.</p>
+      <div id="result"></div>
+    </div>
+    <p id="error" class="error"></p>
+    <script>
+      var briefId = "";
+      function show(id) {
+        document.getElementById("key").style.display = id === "key" ? "block" : "none";
+        document.getElementById("main").style.display = id === "main" ? "block" : "none";
+      }
+      function fail(error) {
+        document.getElementById("error").textContent = error.message || String(error);
+        document.getElementById("start").disabled = false;
+      }
+      function esc(text) {
+        var div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+      function render(score) {
+        document.getElementById("error").textContent = "";
+        if (!score || score.status !== "ready") return;
+        var html = '<p class="score">' + score.score + "/100</p>";
+        html +=
+          '<p class="muted">' +
+          score.page.wordCount +
+          " words, typical " +
+          score.benchmark.wordCount +
+          ". " +
+          score.missingCount +
+          " terms missing.</p>";
+        html +=
+          "<ol>" +
+          score.actions
+            .slice(0, 5)
+            .map(function (a) {
+              return "<li>" + esc(a) + "</li>";
+            })
+            .join("") +
+          "</ol>";
+        html +=
+          "<ul>" +
+          score.terms
+            .slice(0, 30)
+            .map(function (t) {
+              return '<li class="' + t.status + '">' + esc(t.term) + " (" + t.yours + "/" + t.typical + ")</li>";
+            })
+            .join("") +
+          "</ul>";
+        document.getElementById("result").innerHTML = html;
+      }
+      function saveKey() {
+        google.script.run
+          .withSuccessHandler(function () {
+            show("main");
+          })
+          .withFailureHandler(fail)
+          .saveKey(document.getElementById("key-input").value);
+      }
+      function start() {
+        document.getElementById("start").disabled = true;
+        google.script.run
+          .withSuccessHandler(function (data) {
+            briefId = data.brief.id;
+            document.getElementById("start").disabled = false;
+            document.getElementById("rescore").disabled = false;
+            render(data.score);
+          })
+          .withFailureHandler(fail)
+          .startBrief(document.getElementById("keyword").value);
+      }
+      function rescore() {
+        if (!briefId) return;
+        google.script.run.withSuccessHandler(render).withFailureHandler(fail).scoreDocument(briefId);
+      }
+      setInterval(rescore, 10000);
+      google.script.run
+        .withSuccessHandler(function (has) {
+          show(has ? "main" : "key");
+        })
+        .hasKey();
+    </script>
+  </body>
+</html>

@@ -146,6 +146,22 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/outreach`, { body });
   }
 
+  listContentBriefs() {
+    return this.request("GET", `/v1/content-briefs`);
+  }
+
+  createContentBrief(body) {
+    return this.request("POST", `/v1/content-briefs`, { body });
+  }
+
+  getContentBrief(params = {}) {
+    return this.request("GET", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}`);
+  }
+
+  scoreContentDraft(params = {}, body) {
+    return this.request("POST", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}/score`, { body });
+  }
+
   pageCheck(body) {
     return this.request("POST", `/v1/page-check`, { body });
   }

@@ -62,6 +62,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
+| `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days) |
+| `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
 | `gsc_comparison_queries` | vs, alternatives and switch-from searches, with update-or-create advice |
@@ -147,6 +149,13 @@ steps under `project.verification`. Sites past your plan's limit are not added; 
 `limit` field shows how many fit. A single `POST /v1/projects` past the limit answers 402
 with `code: "SITE_LIMIT"`. The same list can be pasted or uploaded as a CSV on
 the Sites page.
+
+Content briefs back the live content editor, the WordPress block editor sidebar and the
+Google Docs add-on: `POST /v1/content-briefs` (`{"keyword":"trail running shoes","site":"example.com"}`,
+optional `country`, `competitorUrls` (up to 5) and a draft as `title` + `html` or Markdown to
+score at once), `GET /v1/content-briefs`, `GET /v1/content-briefs/{brief_id}` and
+`POST /v1/content-briefs/{brief_id}/score` (`{"title":"...","html":"..."}`). See
+[content-editor.md](content-editor.md).
 
 `GET /v1/audits/{audit_id}/serp-insights` and `PUT /v1/audits/{audit_id}/serp-insights`
 (`{"keyword":"crm pricing","tags":["pricing"]}` or `{"dropBy":5}`) back the results

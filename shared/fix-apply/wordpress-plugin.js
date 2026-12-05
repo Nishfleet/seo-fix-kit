@@ -1,11 +1,11 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.3.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.4.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
 /**
  * Plugin Name: SEO Fix Kit Connector
  * Plugin URI: https://seofixkit.com/
- * Description: Check your site's SEO score from wp-admin, and let SEO Fix Kit apply the fixes you approve (titles, meta descriptions, canonical URLs, social share tags and structured data). Writes into Yoast SEO, Rank Math, SEOPress or All in One SEO when one is active.
+ * Description: Check your site's SEO score from wp-admin, score posts live against the pages that outrank them in the block editor, and let SEO Fix Kit apply the fixes you approve (titles, meta descriptions, canonical URLs, social share tags and structured data). Writes into Yoast SEO, Rank Math, SEOPress or All in One SEO when one is active.
  * Version: ${WORDPRESS_PLUGIN_VERSION}
  * Requires at least: 5.6
  * Requires PHP: 7.4
@@ -26,11 +26,15 @@ final class SEOFixKit_Connector {
 	const SERVICE = 'https://seofixkit.com';
 	const PAGE = 'seo-fix-kit';
 	const RESULT = 'seofixkit_last_check';
+	const KEY_OPTION = 'seofixkit_api_key';
+	const VERSION_TAG = '${WORDPRESS_PLUGIN_VERSION}';
 
 	public static function boot() {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
 		add_action('admin_menu', array(__CLASS__, 'menu'));
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
+		add_action('admin_post_seofixkit_key', array(__CLASS__, 'save_key'));
+		add_action('enqueue_block_editor_assets', array(__CLASS__, 'editor_assets'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
 		add_action('send_headers', array(__CLASS__, 'agent_headers'));
@@ -123,6 +127,133 @@ final class SEOFixKit_Connector {
 				),
 			),
 		));
+		register_rest_route(self::NS, '/editor/brief', array(
+			'methods' => 'POST',
+			'callback' => array(__CLASS__, 'editor_brief'),
+			'permission_callback' => array(__CLASS__, 'can_write'),
+			'args' => array('keyword' => array('required' => true, 'type' => 'string')),
+		));
+		register_rest_route(self::NS, '/editor/score', array(
+			'methods' => 'POST',
+			'callback' => array(__CLASS__, 'editor_score'),
+			'permission_callback' => array(__CLASS__, 'can_write'),
+			'args' => array('brief' => array('required' => true, 'type' => 'string')),
+		));
+	}
+
+	public static function can_write() {
+		return current_user_can('edit_posts') || current_user_can('edit_pages');
+	}
+
+	private static function service($path, $body) {
+		$key = (string) get_option(self::KEY_OPTION, '');
+		if ('' === $key) {
+			return new WP_Error('seofixkit_no_key', __('Add your SEO Fix Kit API key under Tools > SEO Fix Kit first.', 'seo-fix-kit-connector'), array('status' => 400));
+		}
+		$response = wp_remote_post(self::SERVICE . $path, array(
+			'timeout' => 90,
+			'headers' => array('content-type' => 'application/json', 'authorization' => 'Bearer ' . $key),
+			'body' => wp_json_encode($body),
+		));
+		if (is_wp_error($response)) {
+			return new WP_Error('seofixkit_unreachable', $response->get_error_message(), array('status' => 502));
+		}
+		$data = json_decode(wp_remote_retrieve_body($response), true);
+		$code = (int) wp_remote_retrieve_response_code($response);
+		if ($code >= 400 || !is_array($data)) {
+			$message = is_array($data) && !empty($data['error']) ? (string) $data['error'] : __('SEO Fix Kit could not score this right now.', 'seo-fix-kit-connector');
+			return new WP_Error('seofixkit_error', $message, array('status' => $code >= 400 ? $code : 502));
+		}
+		return $data;
+	}
+
+	public static function editor_brief($request) {
+		return self::service('/v1/content-briefs', array(
+			'keyword' => sanitize_text_field((string) $request['keyword']),
+			'site' => wp_parse_url(home_url('/'), PHP_URL_HOST),
+		));
+	}
+
+	public static function editor_score($request) {
+		$brief = preg_replace('/[^a-f0-9]/', '', (string) $request['brief']);
+		return self::service('/v1/content-briefs/' . $brief . '/score', array(
+			'title' => sanitize_text_field((string) $request['title']),
+			'html' => wp_kses_post((string) $request['html']),
+		));
+	}
+
+	public static function editor_assets() {
+		if (!current_user_can('edit_posts')) {
+			return;
+		}
+		wp_register_script('seofixkit-editor', false, array('wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch'), self::VERSION_TAG, true);
+		wp_enqueue_script('seofixkit-editor');
+		wp_add_inline_script('seofixkit-editor', self::editor_script());
+	}
+
+	private static function editor_script() {
+		return <<<'JS'
+(function (wp) {
+	var el = wp.element.createElement;
+	var useState = wp.element.useState;
+	var useEffect = wp.element.useEffect;
+	var C = wp.components;
+	var Sidebar = (wp.editor && wp.editor.PluginSidebar) || wp.editPost.PluginSidebar;
+	function Panel() {
+		var s = useState(''), keyword = s[0], setKeyword = s[1];
+		var b = useState(null), brief = b[0], setBrief = b[1];
+		var r = useState(null), score = r[0], setScore = r[1];
+		var e = useState(''), error = e[0], setError = e[1];
+		var l = useState(false), busy = l[0], setBusy = l[1];
+		var post = wp.data.useSelect(function (select) {
+			var ed = select('core/editor');
+			return { title: ed.getEditedPostAttribute('title') || '', html: ed.getEditedPostContent() || '' };
+		}, []);
+		useEffect(function () {
+			if (!brief) return undefined;
+			var timer = setTimeout(function () {
+				wp.apiFetch({ path: '/seofixkit/v1/editor/score', method: 'POST', data: { brief: brief.id, title: post.title, html: post.html } })
+					.then(function (res) { setScore(res.score); setError(''); })
+					.catch(function (err) { setError(err.message || 'Scoring failed.'); });
+			}, 800);
+			return function () { clearTimeout(timer); };
+		}, [brief, post.title, post.html]);
+		function start() {
+			setBusy(true);
+			wp.apiFetch({ path: '/seofixkit/v1/editor/brief', method: 'POST', data: { keyword: keyword } })
+				.then(function (res) { setBrief(res.brief); setError(''); })
+				.catch(function (err) { setError(err.message || 'That did not work.'); })
+				.then(function () { setBusy(false); });
+		}
+		var children = [
+			el(C.TextControl, { key: 'k', label: 'Search term', value: keyword, onChange: setKeyword }),
+			el(C.Button, { key: 'b', variant: 'secondary', isBusy: busy, disabled: busy || !keyword, onClick: start }, brief ? 'Switch search term' : 'Score this post')
+		];
+		if (error) children.push(el(C.Notice, { key: 'e', status: 'error', isDismissible: false }, error));
+		if (score && score.status === 'ready') {
+			children.push(el('h2', { key: 's', style: { fontSize: '28px', margin: '16px 0 4px' } }, score.score + '/100'));
+			children.push(el('p', { key: 'w' }, score.page.wordCount + ' words, typical ' + score.benchmark.wordCount + '. ' + score.missingCount + ' terms missing.'));
+			children.push(el('ol', { key: 'a' }, score.actions.slice(0, 5).map(function (a) { return el('li', { key: a }, a); })));
+			children.push(el('ul', { key: 't' }, score.terms.slice(0, 25).map(function (t) {
+				return el('li', { key: t.term, style: { opacity: t.status === 'covered' ? 0.6 : 1 } }, t.term + ' (' + t.yours + '/' + t.typical + ')');
+			})));
+		}
+		return el(Sidebar, { name: 'seofixkit-content-score', title: 'SEO Fix Kit content score', icon: 'chart-bar' }, el(C.PanelBody, null, children));
+	}
+	wp.plugins.registerPlugin('seofixkit-content-score', { render: Panel });
+})(window.wp);
+JS;
+	}
+
+	public static function save_key() {
+		if (!current_user_can('manage_options')) {
+			wp_die(esc_html__('You are not allowed to change this.', 'seo-fix-kit-connector'));
+		}
+		check_admin_referer('seofixkit_key');
+		$key = isset($_POST['seofixkit_api_key']) ? sanitize_text_field(wp_unslash($_POST['seofixkit_api_key'])) : '';
+		update_option(self::KEY_OPTION, $key, false);
+		wp_safe_redirect(admin_url('tools.php?page=' . self::PAGE));
+		exit;
 	}
 
 	public static function can_edit($request) {
@@ -433,6 +564,15 @@ final class SEOFixKit_Connector {
 		submit_button(__('Check my home page', 'seo-fix-kit-connector'), 'primary', 'submit', false);
 		echo ' <span class="description">' . esc_html__('Takes up to a minute.', 'seo-fix-kit-connector') . '</span>';
 		echo '</form>';
+		echo '<h2>' . esc_html__('Live content score in the block editor', 'seo-fix-kit-connector') . '</h2>';
+		echo '<p>' . esc_html__('Paste an API key from your SEO Fix Kit account (Developers) to score posts as you write, against the pages that rank for your search term. The key stays on this server.', 'seo-fix-kit-connector') . '</p>';
+		echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+		echo '<input type="hidden" name="action" value="seofixkit_key" />';
+		wp_nonce_field('seofixkit_key');
+		$has_key = '' !== (string) get_option(self::KEY_OPTION, '');
+		echo '<input type="password" class="regular-text" name="seofixkit_api_key" autocomplete="off" placeholder="' . esc_attr($has_key ? __('Key saved. Paste a new one to replace it.', 'seo-fix-kit-connector') : 'sfk_live_...') . '" /> ';
+		submit_button(__('Save key', 'seo-fix-kit-connector'), 'secondary', 'submit', false);
+		echo '</form>';
 		if (is_array($result)) {
 			echo '<hr />';
 			if (!empty($result['error'])) {
@@ -611,16 +751,18 @@ With this plugin you can:
 * Check your home page from Tools > SEO Fix Kit and see its score and problems by severity.
 * Approve a fix in SEO Fix Kit and have it written into WordPress: titles and meta descriptions, canonical URLs, social share title, description and image, structured data (JSON-LD) and image alt text.
 * Undo any applied fix.
+* Score a post as you write it: the "SEO Fix Kit content score" sidebar in the block editor compares your draft with the pages that rank for your search term and lists missing terms, sections and length, updating as you type. Needs an SEO Fix Kit API key.
 
 If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
 
-The plugin has no paid features. Everything in it works for free.
+The page check and fix apply work for free. The live content score needs an SEO Fix Kit API key from a paid account.
 
 == External services ==
 
 This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit service.
 
 * Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
+* Live content score: only after an administrator saves an API key under Tools > SEO Fix Kit and an editor presses "Score this post" in the block editor, the plugin sends the search term, your site's host name, and then the post title and content to https://seofixkit.com/v1/content-briefs about once a second while you type. SEO Fix Kit reads the pages ranking for that term and returns a score. The key stays in your WordPress options and is never sent to the browser.
 * Applying fixes: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
 
 SEO Fix Kit terms: https://seofixkit.com/terms
@@ -647,6 +789,9 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.4.0 =
+* New: live content score sidebar in the block editor.
 
 = 1.3.0 =
 * New: approved image alt text is written into the page content, or the media library for images outside it.
