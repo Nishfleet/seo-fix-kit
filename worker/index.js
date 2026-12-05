@@ -73,7 +73,11 @@ import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
+<<<<<<< HEAD
 import { buildSiteMigration, pushShopifyRedirects } from "./routes/site-migration.js";
+=======
+import * as callrail from "./routes/callrail.js";
+>>>>>>> origin/main
 import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as reviewReplies from "./routes/review-replies.js";
@@ -713,6 +717,12 @@ app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPu
 app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
+app.get("/api/callrail", route(callrail.getCallRail));
+app.post("/api/callrail/check", route(callrail.checkCallRail));
+app.post("/api/callrail", route(callrail.saveCallRail));
+app.post("/api/callrail/sync", route(callrail.syncCallRailNow));
+app.delete("/api/callrail", route(callrail.deleteCallRail));
+app.get("/api/reports/:id/callrail", paramRoute(callrail.reportCallRail));
 app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
