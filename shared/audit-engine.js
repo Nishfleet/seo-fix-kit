@@ -10,6 +10,7 @@ import {
 } from "./fix-patterns.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { TOOL_PATHS } from "./free-tools/catalog.js";
+import { HELP_PATHS } from "./help-articles.js";
 import { GROWTH_PATHS } from "./growth-paths.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { articleMeta, schemaNodes } from "./aeo-signals.js";
@@ -75,6 +76,16 @@ import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
 import { buildStoreMarkupAudit, leftoverAppCode, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
+import {
+  IMAGE_PROBE_BYTES,
+  buildVerticalAudit,
+  discoverNewsFindings,
+  imageProbeTargets,
+  readImageMetadata,
+  summarizeDiscoverNews,
+  verticalFacts,
+  verticalFindings
+} from "./vertical-rules.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -467,6 +478,7 @@ export function createAuditEngine({
     delete report.crawlInventory.urls;
 
     const siteProbes = await siteProbesPending;
+    const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
     if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
@@ -497,6 +509,16 @@ export function createAuditEngine({
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
       ...storeMarkupFindings({ pages, googleListings: options.googleListings, now: clock.now() }),
+      ...verticalFindings({
+        pages,
+        inventoryUrls,
+        sitemaps: crawlInventory.sitemaps || [],
+        previousPages: options.previousVerticalPages || [],
+        imageProbes,
+        hostname: new URL(startUrl).hostname,
+        now: clock.now()
+      }),
+      ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
@@ -599,6 +621,13 @@ export function createAuditEngine({
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
     const storeMarkup = buildStoreMarkupAudit(report, { googleListings: options.googleListings });
     if (storeMarkup.status === "ready") report.storeMarkup = storeMarkup;
+    const verticalAudit = buildVerticalAudit(report, {
+      discoverNews: options.discoverNews,
+      newsEntries: inventoryUrls.filter((item) => item.news).length,
+      imageProbes,
+      now: clock.now()
+    });
+    if (verticalAudit.status === "ready") report.verticalAudit = verticalAudit;
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
       llmsTxt: report.llmsTxt,
@@ -910,6 +939,12 @@ export function createAuditEngine({
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
     const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
+    const pageVerticalFacts = isHtml
+      ? verticalFacts(rendered.schemaJson || staticFacts.schemaJson || [], {
+          html: staticFetch.body || "",
+          bodyText: rendered.bodyText || staticFacts.bodyText || ""
+        })
+      : null;
     const policyHits =
       isHtml && policyRules.length
         ? matchContentPolicy(
@@ -941,6 +976,7 @@ export function createAuditEngine({
       ...(merchantGaps.length ? { merchantGaps } : {}),
       ...(orgSameAs ? { orgSameAs } : {}),
       ...(storeFacts ? { storeFacts } : {}),
+      ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
@@ -1532,6 +1568,53 @@ export function createAuditEngine({
     } catch (error) {
       return { ...failed, error: error.message };
     }
+  }
+
+  async function probeImageMetadata(targets = []) {
+    return Promise.all(
+      targets.map(async (target) => {
+        try {
+          if (!urlGuard(target.url).ok) return null;
+          const { response } = await fetchPublicUrl(
+            fetchImpl,
+            target.url,
+            {
+              headers: {
+                range: `bytes=0-${IMAGE_PROBE_BYTES - 1}`,
+                "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)`
+              },
+              signal: AbortSignal.timeout(8000)
+            },
+            { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
+          );
+          if (!response.ok || !/^image\//i.test(response.headers.get("content-type") || "")) {
+            await response.body?.cancel().catch(() => {});
+            return null;
+          }
+          const reader = response.body?.getReader();
+          const chunks = [];
+          let size = 0;
+          while (reader && size < IMAGE_PROBE_BYTES) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            size += value.length;
+          }
+          await reader?.cancel().catch(() => {});
+          const bytes = new Uint8Array(Math.min(size, IMAGE_PROBE_BYTES));
+          let offset = 0;
+          for (const chunk of chunks) {
+            const part = chunk.subarray(0, bytes.length - offset);
+            bytes.set(part, offset);
+            offset += part.length;
+            if (offset >= bytes.length) break;
+          }
+          return { ...target, ok: true, meta: readImageMetadata(bytes) };
+        } catch {
+          return null;
+        }
+      })
+    );
   }
 
   async function fetchText(url, { userAgent = "", headers = null, anyType = false } = {}) {
@@ -4662,6 +4745,7 @@ export const ROOT_PUBLIC_PATHS = [
   "/security",
   "/press",
   "/docs",
+  ...HELP_PATHS,
   "/changelog",
   "/vs/ahrefs-webmaster-tools",
   "/vs/semrush-site-audit",
@@ -4703,7 +4787,36 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/agencies": "2026-12-05T11:23:17Z",
   "/security": "2026-12-05T16:12:12Z",
   "/press": "2026-12-04T20:20:42Z",
-  "/docs": "2026-12-05T11:23:17Z",
+  "/docs": "2026-12-05T16:17:01Z",
+  "/docs/first-audit": "2026-12-05T16:17:01Z",
+  "/docs/verify-site": "2026-12-05T16:17:01Z",
+  "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
+  "/docs/read-report": "2026-12-05T16:17:01Z",
+  "/docs/share-report": "2026-12-05T16:17:01Z",
+  "/docs/fix-files": "2026-12-05T16:17:01Z",
+  "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
+  "/docs/cms-fixes": "2026-12-05T16:17:01Z",
+  "/docs/repair-queue": "2026-12-05T16:17:01Z",
+  "/docs/google-search-console": "2026-12-05T16:17:01Z",
+  "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
+  "/docs/ads-accounts": "2026-12-05T16:17:01Z",
+  "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
+  "/docs/chrome-extension": "2026-12-05T16:17:01Z",
+  "/docs/ai-visibility": "2026-12-05T16:17:01Z",
+  "/docs/rank-tracking": "2026-12-05T16:17:01Z",
+  "/docs/backlinks": "2026-12-05T16:17:01Z",
+  "/docs/agency-white-label": "2026-12-05T16:17:01Z",
+  "/docs/report-domains": "2026-12-05T16:17:01Z",
+  "/docs/audit-widget": "2026-12-05T16:17:01Z",
+  "/docs/teammates": "2026-12-05T16:17:01Z",
+  "/docs/plans": "2026-12-05T16:17:01Z",
+  "/docs/billing": "2026-12-05T16:17:01Z",
+  "/docs/refunds": "2026-12-05T16:17:01Z",
+  "/docs/referrals": "2026-12-05T16:17:01Z",
+  "/docs/delete-account": "2026-12-05T16:17:01Z",
+  "/docs/api-keys": "2026-12-05T16:17:01Z",
+  "/docs/webhooks": "2026-12-05T16:17:01Z",
+  "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
   "/vs/ahrefs-webmaster-tools": "2026-12-05T11:23:17Z",
   "/vs/semrush-site-audit": "2026-12-05T11:23:17Z",
