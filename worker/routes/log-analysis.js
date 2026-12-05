@@ -17,14 +17,20 @@ const RANGE_TIMEOUT_MS = 5000;
 
 async function loadCrawlerRanges() {
   const entries = await Promise.all(
-    Object.entries(CRAWLER_RANGE_SOURCES).map(async ([key, url]) => {
-      try {
-        const { response } = await fetchPublicUrl(undefined, url, { signal: AbortSignal.timeout(RANGE_TIMEOUT_MS) });
-        if (!response.ok) return [key, []];
-        return [key, rangesFromPublishedJson(await response.json())];
-      } catch {
-        return [key, []];
-      }
+    Object.entries(CRAWLER_RANGE_SOURCES).map(async ([key, source]) => {
+      const lists = await Promise.all(
+        [source].flat().map(async (url) => {
+          try {
+            const { response } = await fetchPublicUrl(undefined, url, {
+              signal: AbortSignal.timeout(RANGE_TIMEOUT_MS)
+            });
+            return response.ok ? rangesFromPublishedJson(await response.json()) : [];
+          } catch {
+            return [];
+          }
+        })
+      );
+      return [key, lists.flat()];
     })
   );
   return Object.fromEntries(entries);
