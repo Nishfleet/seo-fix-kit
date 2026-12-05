@@ -1008,6 +1008,45 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listLookerAuditRows",
+        summary: "Audit history rows for Looker Studio",
+        description:
+          "One flat row per audit (score, problem counts, date) for dashboards such as Looker Studio or Sheets, oldest first, up to 1,000 rows. Filter by site and a from/to date range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date" } }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: { type: "array", items: { type: "object", additionalProperties: true } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/page-check": {
       post: {
         operationId: "pageCheck",

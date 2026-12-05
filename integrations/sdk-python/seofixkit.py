@@ -176,6 +176,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/content-briefs/{_need(params, 'brief_id')}/score", body=body, query=None)
 
+    def list_looker_audit_rows(self, params=None):
+        """Audit history rows for Looker Studio. GET /v1/looker/audits"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+
     def page_check(self, body=None):
         """Check one page. POST /v1/page-check"""
         return self.request("POST", f"/v1/page-check", body=body, query=None)
