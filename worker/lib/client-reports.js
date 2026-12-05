@@ -1,0 +1,155 @@
+import { emailButton } from "../../shared/email-layout.js";
+import { escapeHtml } from "../../shared/html.js";
+import { randomToken } from "./security.js";
+import { normalizeEmail, parseJson, safeHostname } from "./text.js";
+import { emailSender, sendWorkerEmail } from "./email.js";
+import { hasAgencyExtras } from "./paid-features.js";
+
+export const CLIENT_RECIPIENT_LIMIT = 5;
+const SHARE_DAYS = 30;
+
+export function parseClientEmails(input) {
+  const list = (Array.isArray(input) ? input : String(input ?? "").split(/[\s,;]+/))
+    .map((value) => String(value ?? "").trim())
+    .filter(Boolean);
+  const emails = [];
+  for (const value of list) {
+    const email = normalizeEmail(value);
+    if (!email) return { ok: false, error: `This isn't an email address: ${value}` };
+    if (!emails.includes(email)) emails.push(email);
+  }
+  if (emails.length > CLIENT_RECIPIENT_LIMIT)
+    return { ok: false, error: `Send to at most ${CLIENT_RECIPIENT_LIMIT} client addresses.` };
+  return { ok: true, emails };
+}
+
+export function clientRecipients(row = {}) {
+  const list = parseJson(row.client_emails_json, []);
+  return Array.isArray(list) ? list.filter((item) => item?.email && item?.token) : [];
+}
+
+export function mergeRecipients(existing = [], emails = []) {
+  const tokens = new Map(existing.map((item) => [item.email, item.token]));
+  return emails.map((email) => ({ email, token: tokens.get(email) || randomToken() }));
+}
+
+export function scheduleClientResponse(row = {}) {
+  return { clientEmails: clientRecipients(row).map((item) => item.email), clientName: row.client_name || "" };
+}
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+export function buildClientReportEmail({ report, branding, clientName, shareUrl, pdfUrl, unsubscribeUrl }) {
+  const host = safeHostname(report.url || "") || "your site";
+  const agency = branding.agencyName || "Your SEO team";
+  const score = Math.round(Number(report.score || 0));
+  const delta = report.reportDelta?.status === "ready" ? report.reportDelta.summary || {} : null;
+  const scoreDelta = Number(delta?.scoreDelta || 0);
+  const fixed = Number(delta?.fixedIssuesCount || 0);
+  const open = (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
+  const change = delta && scoreDelta ? ` (${scoreDelta > 0 ? "up" : "down"} ${Math.abs(scoreDelta)})` : "";
+  const subject = `${host} SEO report: score ${score}${change}`;
+  const lines = [
+    `Hi${clientName ? ` ${clientName}` : ""},`,
+    `Here is this week's SEO report for ${host}. The site scores ${score} out of 100${change}.`,
+    delta && fixed ? `${plural(fixed, "problem")} fixed since the last report.` : "",
+    `${plural(open, "item")} still open, in priority order in the report.`
+  ].filter(Boolean);
+  const html = [
+    ...lines.map((line) => `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`),
+    emailButton(shareUrl, "Open the report"),
+    `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">Download the PDF</a></p>`,
+    `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">Sent by ${escapeHtml(agency)}. Reply to this email to reach them. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">Stop these reports</a>.</p>`
+  ].join("");
+  const text = [
+    ...lines,
+    "",
+    `Open the report: ${shareUrl}`,
+    `PDF: ${pdfUrl}`,
+    "",
+    `Sent by ${agency}. Reply to reach them. Stop these reports: ${unsubscribeUrl}`
+  ].join("\n");
+  return { subject, html, text, preheader: lines[1], tag: "client-report" };
+}
+
+async function createScheduledShare(env, { reportId, ownerEmail, clientName, now }) {
+  const share = {
+    id: crypto.randomUUID(),
+    expires_at: new Date(Date.parse(now) + SHARE_DAYS * 86_400_000).toISOString()
+  };
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO report_share_links (id, report_id, owner_email, client_name, status, password_hash, password_hint,
+      expires_at, created_at, updated_at, last_viewed_at) VALUES (?, ?, ?, ?, 'active', NULL, NULL, ?, ?, ?, NULL)`
+  )
+    .bind(share.id, reportId, ownerEmail, clientName || null, share.expires_at, now, now)
+    .run();
+  return share;
+}
+
+export async function sendClientReports(
+  env,
+  { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "" }
+) {
+  const recipients = clientRecipients(schedule);
+  if (!recipients.length || !report?.id) return { sent: 0, reason: "no-recipients" };
+  if (!env.EMAIL || !emailSender(env)) return { sent: 0, reason: "email-not-configured" };
+  if (!(await hasAgencyExtras(env, schedule.owner_email))) return { sent: 0, reason: "not-agency" };
+  const share = await createScheduledShare(env, {
+    reportId: report.id,
+    ownerEmail: schedule.owner_email,
+    clientName: schedule.client_name || safeHostname(report.url || ""),
+    now
+  });
+  const base = shareOrigin || appOrigin;
+  const brand = {
+    name: branding.agencyName,
+    logoUrl: /^https:\/\//.test(branding.logoUrl || "") ? branding.logoUrl : "",
+    color: branding.brandColor,
+    footer: branding.footerText
+  };
+  let sent = 0;
+  for (const recipient of recipients) {
+    const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
+    const message = buildClientReportEmail({
+      report,
+      branding,
+      clientName: schedule.client_name || "",
+      shareUrl: `${base}/r/${share.id}`,
+      pdfUrl: `${base}/r/${share.id}.pdf`,
+      unsubscribeUrl
+    });
+    try {
+      await sendWorkerEmail(env, {
+        to: recipient.email,
+        ...message,
+        unsubscribeUrl,
+        replyTo: schedule.owner_email,
+        brand
+      });
+      sent += 1;
+    } catch (error) {
+      console.error("Client report email failed", schedule.id, error);
+    }
+  }
+  return { sent, shareId: share.id };
+}
+
+export async function scheduleForClientToken(env, token) {
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(String(token || ""))) return null;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT s.* FROM audit_schedules s, json_each(s.client_emails_json) e
+      WHERE json_extract(e.value, '$.token') = ? LIMIT 1`
+  )
+    .bind(token)
+    .first();
+  if (!row) return null;
+  const recipient = clientRecipients(row).find((item) => item.token === token);
+  return recipient ? { schedule: row, recipient } : null;
+}
+
+export async function removeClientRecipient(env, schedule, token) {
+  const remaining = clientRecipients(schedule).filter((item) => item.token !== token);
+  await env.WAITLIST_DB.prepare(`UPDATE audit_schedules SET client_emails_json = ?, updated_at = ? WHERE id = ?`)
+    .bind(JSON.stringify(remaining), new Date().toISOString(), schedule.id)
+    .run();
+}

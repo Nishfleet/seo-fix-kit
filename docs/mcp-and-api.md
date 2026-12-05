@@ -69,6 +69,9 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `gsc_query` | Raw Search Analytics rows, any dimensions, up to 5,000 rows a call |
 | `gsc_inspect_url` | URL Inspection for up to 25 URLs |
 | `gsc_list_sitemaps` | Sitemaps with submitted and indexed counts |
+| `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
+| `add_site_note` | Adds your own dated note to a site ("Launched the new homepage") |
+| `delete_site_note` | Deletes one of your own notes |
 
 Each tool returns the JSON of the matching API endpoint below. The `gsc_*` tools need
 Search Console connected under Sites (read-only Google sign-in) and a Fix Pack, Pro or
@@ -110,6 +113,13 @@ Search Console endpoints: `GET /v1/search-console/properties`, `GET /v1/search-c
 `GET /v1/search-console/intent?kind=comparison|question&site=`, `POST /v1/search-console/query`,
 `POST /v1/search-console/inspect` (`{"urls": [...]}`) and `GET /v1/search-console/sitemaps?site=`.
 
+Chart notes: `GET /v1/sites/{host}/notes?from=2026-01-01&to=2026-12-31`,
+`POST /v1/sites/{host}/notes` (`{"day":"2026-11-30","text":"Launched the new homepage"}`) and
+`DELETE /v1/sites/{host}/notes/{note_id}`. Each note has `kind` (`google`, `audit`, `fix`, `pr`,
+`fixpack` or `note`), `day`, `text` and, where there is one, a source `url`. Google updates
+come from a dated list checked against Google's Search Status Dashboard and refreshed weekly.
+Only `note` rows can be deleted.
+
 Add `"extraction_rules": ["Price | .price", "GA ID | /G-[A-Z0-9]+/"]` to pull your own
 fields from every page (CSS selector, optional `@attribute`, or `/regex/`); results come
 back in the report's `custom_extraction`. `start_audit` takes the same list.
@@ -125,6 +135,9 @@ origin). Scheduled re-audits reuse the last settings for the same site.
 `GET /v1/audits/{audit_id}/link-opportunities` and `PUT /v1/audits/{audit_id}/outreach`
 (`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
 link tools. See [link-engine.md](link-engine.md).
+
+To check every pull request's preview deploy for new SEO problems, use the GitHub Action in
+[github-action.md](github-action.md).
 
 Add sites with `POST /v1/projects` (`{"host":"example.com"}`) or many at once with
 `POST /v1/projects/bulk` (`{"hosts":["example.com","client.com"]}`, or `{"text":"..."}`

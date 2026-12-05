@@ -11,13 +11,23 @@ import { hostKey, formatDate, formatShortDate, safeHostnameLabel } from "../../l
 import { queryKeys } from "../../lib/queries.js";
 import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
-import { repairStatusLabel, statusLabel, auditJobDetail, auditScheduleDetail, uptimeDetail } from "../../lib/labels.js";
+import {
+  repairStatusLabel,
+  statusLabel,
+  auditJobDetail,
+  auditScheduleDetail,
+  expiryDetail,
+  uptimeDetail
+} from "../../lib/labels.js";
 
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
 );
 const BingWebmasterCard = lazy(() =>
   import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
+);
+const ClientReportRecipients = lazy(() =>
+  import("./ClientReportRecipients.jsx").then((module) => ({ default: module.ClientReportRecipients }))
 );
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
@@ -164,6 +174,9 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
   );
 }
 
+const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
+const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
+
 function Sparkline({ points }) {
   const width = 120;
   const height = 32;
@@ -217,39 +230,51 @@ function ProgressCard({ sites }) {
       <ul className="progress-list">
         {sites.map((site) => (
           <li key={site.host}>
-            <ProgressRowLink to={site.reportPath}>
-              <span className="progress-site">
-                <strong>{site.host}</strong>
-                <span>
-                  {site.checks > 1
-                    ? `${site.checks} checks since ${formatShortDate(site.since)}`
-                    : site.nextCheckAt
-                      ? `Next check ${formatShortDate(site.nextCheckAt)}`
-                      : `Checked ${formatShortDate(site.since)}`}
+            <div className={site.notes?.length ? "spark-notes-wrap" : undefined}>
+              <ProgressRowLink to={site.reportPath}>
+                <span className="progress-site">
+                  <strong>{site.host}</strong>
+                  <span>
+                    {site.checks > 1
+                      ? `${site.checks} checks since ${formatShortDate(site.since)}`
+                      : site.nextCheckAt
+                        ? `Next check ${formatShortDate(site.nextCheckAt)}`
+                        : `Checked ${formatShortDate(site.since)}`}
+                  </span>
                 </span>
-              </span>
-              {site.checks > 1 ? (
-                <Sparkline points={site.points} />
-              ) : (
-                <span className="progress-first">
-                  {site.nextCheckAt ? "Your trend starts after the next weekly check." : "Rerun to start your trend."}
+                {site.checks > 1 ? (
+                  <Sparkline points={site.points} />
+                ) : (
+                  <span className="progress-first">
+                    {site.nextCheckAt ? "Your trend starts after the next weekly check." : "Rerun to start your trend."}
+                  </span>
+                )}
+                <span className="progress-stat">
+                  <strong>
+                    {site.scoreNow}
+                    {site.checks > 1 && <Change goodWhen="up" value={site.scoreChange} />}
+                  </strong>
+                  <span>score</span>
                 </span>
+                <span className="progress-stat">
+                  <strong>
+                    {site.issuesNow}
+                    {site.checks > 1 && <Change goodWhen="down" value={site.issuesChange} />}
+                  </strong>
+                  <span>problems</span>
+                </span>
+              </ProgressRowLink>
+              {site.notes?.length > 0 && (
+                <Suspense fallback={null}>
+                  <SparkNotes notes={site.notes} points={site.points} />
+                </Suspense>
               )}
-              <span className="progress-stat">
-                <strong>
-                  {site.scoreNow}
-                  {site.checks > 1 && <Change goodWhen="up" value={site.scoreChange} />}
-                </strong>
-                <span>score</span>
-              </span>
-              <span className="progress-stat">
-                <strong>
-                  {site.issuesNow}
-                  {site.checks > 1 && <Change goodWhen="down" value={site.issuesChange} />}
-                </strong>
-                <span>problems</span>
-              </span>
-            </ProgressRowLink>
+            </div>
+            {site.notes?.length > 0 && (
+              <Suspense fallback={null}>
+                <SparkNotesList notes={site.notes} />
+              </Suspense>
+            )}
           </li>
         ))}
       </ul>
@@ -466,6 +491,7 @@ export function SitesPage({
   const schedules = accountData?.schedules || [];
   const monitoring = accountData?.monitoring || {};
   const uptimeIncluded = Boolean(accountData?.uptimeAlerts?.included);
+  const agencyExtras = Boolean(accountData?.agencyExtras);
   const isFounder = accountData?.owner?.accessMode === "founder-override";
   const loaded = Boolean(accountData);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -577,6 +603,14 @@ export function SitesPage({
                         : "Add one of these to your site, then click Verify. Most people use the homepage tag."}
                     </p>
                     {verified && monitor && <p className="site-row-uptime">{uptimeDetail(monitor, uptimeIncluded)}</p>}
+                    {verified && monitor && agencyExtras && (
+                      <Suspense fallback={null}>
+                        <ClientReportRecipients schedule={monitor} />
+                      </Suspense>
+                    )}
+                    {verified && monitor && expiryDetail(monitor) && (
+                      <p className="site-row-uptime">{expiryDetail(monitor)}</p>
+                    )}
                   </div>
                   <div className="site-row-actions">
                     {verified ? (
@@ -666,6 +700,12 @@ export function SitesPage({
                       : `Checks ${schedule.targetUrl} every week. Add and verify the site above to check every page.`}
                   </p>
                   <p className="site-row-uptime">{uptimeDetail(schedule, uptimeIncluded)}</p>
+                  {agencyExtras && (
+                    <Suspense fallback={null}>
+                      <ClientReportRecipients schedule={schedule} />
+                    </Suspense>
+                  )}
+                  {expiryDetail(schedule) && <p className="site-row-uptime">{expiryDetail(schedule)}</p>}
                 </div>
                 <div className="site-row-actions">
                   {schedule.lastReportPath && (

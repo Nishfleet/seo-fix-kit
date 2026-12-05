@@ -1,10 +1,13 @@
-import { dodoApiKey, dodoBaseUrl, dodoFixPackProductId, dodoMonitoringProductId } from "../../shared/dodo.js";
+import { dodoApiKey, dodoBaseUrl, dodoFixPackProductId } from "../../shared/dodo.js";
+import { planProductIds } from "../../shared/regional-pricing.js";
 import { normalizeEmail } from "../../shared/fulfillment.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 
 const REFERRAL_PERCENT = 20;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const REWARD_LOOKBACK_DAYS = 14;
+const fixPackIds = (env) => planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID");
+const monitoringIds = (env) => planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID");
 
 export function referralsOn(env = {}) {
   return (
@@ -88,7 +91,7 @@ export async function checkoutDiscountCodes(env, ownerEmail, productId, { fetchI
   if (!referralsOn(env)) return [];
   try {
     const email = normalizeEmail(ownerEmail);
-    const fixPack = productId === dodoFixPackProductId(env);
+    const fixPack = Boolean(productId) && fixPackIds(env).includes(productId);
     const reward = await env.WAITLIST_DB.prepare(
       `SELECT id, dodo_code FROM referral_discounts WHERE owner_email = ? AND kind = 'reward' AND used_at IS NULL
         ORDER BY created_at LIMIT 1`
@@ -107,7 +110,7 @@ export async function checkoutDiscountCodes(env, ownerEmail, productId, { fetchI
         if (!chosen) {
           const code = await createDodoDiscount(
             env,
-            { name: "Referral welcome", productIds: [dodoFixPackProductId(env)], ownerEmail: email, kind: "welcome" },
+            { name: "Referral welcome", productIds: fixPackIds(env), ownerEmail: email, kind: "welcome" },
             fetchImpl
           );
           await storeDiscount(env, {
@@ -127,7 +130,7 @@ export async function checkoutDiscountCodes(env, ownerEmail, productId, { fetchI
       }
     }
     if (!chosen) return [];
-    if (reward && !fixPack && productId !== dodoMonitoringProductId(env)) return [];
+    if (reward && !fixPack && !monitoringIds(env).includes(productId)) return [];
     await env.WAITLIST_DB.prepare("UPDATE referral_discounts SET attached_at = ? WHERE id = ?")
       .bind(now.toISOString(), chosen.id)
       .run();
@@ -172,7 +175,7 @@ export async function dueReferralRewards(env, now = new Date(), { fetchImpl } = 
         env,
         {
           name: "Referral reward",
-          productIds: [dodoFixPackProductId(env), dodoMonitoringProductId(env)].filter(Boolean),
+          productIds: [...fixPackIds(env), ...monitoringIds(env)],
           ownerEmail: row.referrer_email,
           kind: "reward"
         },

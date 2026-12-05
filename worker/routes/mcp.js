@@ -16,6 +16,7 @@ import {
 } from "./developer-api.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
+import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
 import { apiAccessStatus } from "../lib/auth.js";
@@ -480,6 +481,55 @@ function registerSearchConsoleTools(server, call) {
       inputSchema: z.object({ site: siteParam })
     },
     ({ site }) => call(`/v1/search-console/sitemaps?${new URLSearchParams(site ? { site } : {})}`, apiGscSitemaps)
+  );
+
+  const noteSite = z.string().describe("The site's domain, like example.com");
+  const notesPath = (site) => `/v1/sites/${encodeURIComponent(site)}/notes`;
+
+  server.registerTool(
+    "list_site_notes",
+    {
+      title: "List chart notes for a site",
+      description:
+        "Dated notes that explain traffic and score changes on a site: Google core, spam and helpful content updates with their official source, audits run, fixes applied in the CMS, fix pull requests, delivered Fix Packs and the owner's own notes. Optional from/to (YYYY-MM-DD) limit the dates.",
+      inputSchema: z.object({
+        site: noteSite,
+        from: z.string().optional().describe("First day, YYYY-MM-DD"),
+        to: z.string().optional().describe("Last day, YYYY-MM-DD")
+      })
+    },
+    ({ site, from, to }) =>
+      call(
+        `${notesPath(site)}?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`,
+        apiGetSiteNotes
+      )
+  );
+
+  server.registerTool(
+    "add_site_note",
+    {
+      title: "Add a chart note",
+      description:
+        'Add a dated note to a site\'s trend charts, like "Launched the new homepage" or "Moved to a new CMS". Shows as a marker on the Search Console and score charts.',
+      inputSchema: z.object({
+        site: noteSite,
+        day: z.string().describe("The date it happened, YYYY-MM-DD"),
+        text: z.string().max(200).describe("What happened, in a short sentence")
+      })
+    },
+    ({ site, day, text }) => call(notesPath(site), apiPostSiteNote, { method: "POST", body: { day, text } })
+  );
+
+  server.registerTool(
+    "delete_site_note",
+    {
+      title: "Delete a chart note",
+      description:
+        "Delete one of the owner's own notes by the id list_site_notes returned. Google updates and events can't be deleted.",
+      inputSchema: z.object({ site: noteSite, note_id: z.string().describe("The note's id") })
+    },
+    ({ site, note_id }) =>
+      call(`${notesPath(site)}/${encodeURIComponent(note_id)}`, apiRemoveSiteNote, { method: "DELETE" })
   );
 }
 
