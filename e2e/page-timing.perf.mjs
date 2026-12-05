@@ -36,11 +36,19 @@ async function measure(browser, path) {
   await cdp.send("Network.emulateNetworkConditions", BUDGETS.throttle.network);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: BUDGETS.throttle.cpuSlowdown });
   await page.addInitScript(observeVitals);
+  const cspErrors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && /Content Security Policy/i.test(message.text())) cspErrors.push(message.text());
+  });
+  const rum = page.waitForResponse((response) => new URL(response.url()).pathname === "/rum.js");
   await page.goto(path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1000);
   const vitals = await page.evaluate(() => window.__vitals);
+  const rumStatus = (await rum).status();
   await context.close();
+  expect(rumStatus, `${path} loads our own /rum.js`).toBe(200);
+  expect(cspErrors, `${path} has no CSP violations`).toEqual([]);
   const tbt = vitals.longTasks
     .filter(([start]) => start >= vitals.fcp)
     .reduce((sum, [, duration]) => sum + Math.max(0, duration - 50), 0);
