@@ -74,6 +74,9 @@ const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
 const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
 const SerpInsightsPanel = lazy(() => import("./SerpInsightsPanel.jsx"));
+const PostStackPanel = lazy(() =>
+  import("./PostStackPanel.jsx").then((module) => ({ default: module.PostStackPanel }))
+);
 const LinkOpportunitiesPanel = lazy(() =>
   import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
 );
@@ -251,6 +254,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
       <Suspense key="link-engine" fallback={null}>
         <LinkOpportunitiesPanel reportId={report.id} />
+      </Suspense>
+    ),
+    report.id && (
+      <Suspense key="post-stack" fallback={null}>
+        <PostStackPanel reportId={report.id} />
       </Suspense>
     ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
