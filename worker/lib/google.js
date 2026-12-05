@@ -277,16 +277,31 @@ export async function listAnalyticsProperties(accessToken) {
   return listed;
 }
 
-async function searchAnalytics(accessToken, siteUrl, range, dimensions) {
+function searchAnalytics(accessToken, siteUrl, range, dimensions) {
+  return querySearchAnalytics(accessToken, siteUrl, {
+    ...range,
+    dimensions,
+    type: "web",
+    rowLimit: SEARCH_CONSOLE_ROW_LIMIT,
+    dataState: "final"
+  });
+}
+
+export async function querySearchAnalytics(accessToken, siteUrl, request) {
   const payload = await googleApi(
     accessToken,
     `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/searchAnalytics/query`,
-    { ...range, dimensions, type: "web", rowLimit: SEARCH_CONSOLE_ROW_LIMIT, dataState: "final" }
+    request
   );
   return Array.isArray(payload?.rows) ? payload.rows : [];
 }
 
-async function listSitemaps(accessToken, siteUrl) {
+export async function inspectUrl(accessToken, siteUrl, url) {
+  const payload = await googleApi(accessToken, URL_INSPECTION_API, { inspectionUrl: url, siteUrl });
+  return payload?.inspectionResult || null;
+}
+
+export async function listSitemaps(accessToken, siteUrl) {
   const payload = await googleApi(accessToken, `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps`);
   return Array.isArray(payload?.sitemap) ? payload.sitemap : [];
 }
@@ -294,8 +309,8 @@ async function listSitemaps(accessToken, siteUrl) {
 async function inspectUrls(accessToken, siteUrl, urls) {
   const results = await runBounded(urls, 5, async (url) => {
     try {
-      const payload = await googleApi(accessToken, URL_INSPECTION_API, { inspectionUrl: url, siteUrl });
-      return payload?.inspectionResult ? { url, result: payload.inspectionResult } : null;
+      const result = await inspectUrl(accessToken, siteUrl, url);
+      return result ? { url, result } : null;
     } catch {
       return null;
     }
