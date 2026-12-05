@@ -128,6 +128,13 @@ export function TeaserReport({ report }) {
             {plural(report.rankTracking.tracked, "tracked keyword")}. Unlock to see which, and who outranks you.
           </p>
         )}
+        {report.localRankGrid?.points > 0 && (
+          <p className="teaser-gain">
+            On Google Maps you make the top 3 at <strong>{report.localRankGrid.top3}</strong> of{" "}
+            {report.localRankGrid.points} nearby search points. Unlock the grid to see where you drop out, and who takes
+            your spot.
+          </p>
+        )}
         {report.rankTracking?.aiOverviews?.shown > 0 && (
           <p className="teaser-gain">
             Google shows an AI Overview for <strong>{report.rankTracking.aiOverviews.shown}</strong> of your keywords

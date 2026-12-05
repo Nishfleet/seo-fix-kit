@@ -10,10 +10,12 @@ import {
 } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { KEYWORD_VOLUME_CAPS } from "../../shared/keyword-volume.js";
+import { GRID_KEYWORD_CAPS } from "../../shared/local-rank-grid.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { configuredEngines } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
 import { keywordVolumeProviders } from "./keyword-volumes.js";
+import { localRankGridOn } from "./local-rank-grid.js";
 import { teaserReportsOn } from "./plan-access.js";
 import { dataForSeoOn, rankTrackingOn } from "./rank-tracking.js";
 
@@ -116,6 +118,16 @@ const KEYED_FEATURES = [
     on: dataForSeoOn,
     label: "Google AI Overviews: which of your keywords show one, and whether it cites you",
     values: perAudit(RANK_TRACKING_CAPS)
+  },
+  {
+    key: "localRankGrid",
+    on: localRankGridOn,
+    label: "Google Maps rank grid: your local pack position from 25 points around your business",
+    values: {
+      fix_pack: `${GRID_KEYWORD_CAPS.fix_pack} keyword`,
+      proof_monitoring: `${GRID_KEYWORD_CAPS.proof_monitoring} keywords`,
+      agency_workspace: `${GRID_KEYWORD_CAPS.agency_workspace} keywords`
+    }
   },
   {
     key: "githubPullRequests",

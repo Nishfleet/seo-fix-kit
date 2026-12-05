@@ -79,3 +79,25 @@ On top of that, all customers together stop at a daily ceiling,
 `DATA_SPEND_DAILY_USD` (default $20, UTC day). The first call that crosses
 it emails support@seofixkit.com once; no more paid calls run until midnight
 UTC.
+
+## Google Maps rank grid
+
+When an audit has local SEO details (a business name, ideally the address),
+paid audits also check the business's Google Maps position from a 5 by 5
+grid of points, 1 km apart, centred on its listing (`worker/lib/local-rank-grid.js`).
+It uses serper.dev's `/places` to find the listing and `/maps` with
+`ll=@lat,lng,14z` for each point, the same `SERPER_API_KEY` as rank checks.
+Keywords: the local keywords the customer entered, then their busiest search
+keywords.
+
+| Plan | Keywords per audit | Worst case per audit |
+| --- | --- | --- |
+| Fix Pack | 1 | $0.08 |
+| Pro | 3 | $0.23 |
+| Agency Workspace | 3 | $0.23 |
+
+At $0.003 a Maps call (counted high on purpose). Answers are cached 6 days and
+every call counts against the same monthly allowance and daily ceiling as
+rank checks. The report shows a coloured grid per keyword and who takes the
+top 3 where the business does not; the teaser says only how many points it
+makes the top 3 at.

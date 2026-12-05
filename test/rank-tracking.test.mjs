@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { aiOverviewSummary, parseDataForSeoSerp, parseSerperOverview } from "../shared/ai-overviews.js";
+import { gridPoints, localRankGridTeaser, sameBusiness } from "../shared/local-rank-grid.js";
 import { keywordDifficulty, parseOrganic, rankSummary, rankTrackingTeaser } from "../shared/rank-tracking.js";
 import { createAllowance, spendMonth } from "../shared/spend-budget.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
+import { localRankGridForAudit } from "../worker/lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
 
 function memoryBucket() {
@@ -262,4 +264,113 @@ test("AI Overview parsers tolerate missing or odd fields", () => {
     ["a.com"]
   );
   assert.deepEqual(aiOverviewSummary([]), { checked: 0, shown: 0, cited: 0, missed: 0, rivals: [], topSources: [] });
+});
+
+test("the Maps rank grid is a square centred on the listing, one spacing apart", () => {
+  fc.assert(
+    fc.property(
+      fc.double({ min: -70, max: 70, noNaN: true }),
+      fc.double({ min: -179, max: 179, noNaN: true }),
+      (lat, lng) => {
+        const points = gridPoints(lat, lng, 5, 1);
+        assert.equal(points.length, 25);
+        const centre = points[12];
+        assert.ok(Math.abs(centre.lat - lat) < 1e-5 && Math.abs(centre.lng - lng) < 1e-5);
+        const km = (a, b) => {
+          const dy = (a.lat - b.lat) * 111.32;
+          const dx = (a.lng - b.lng) * 111.32 * Math.cos((lat * Math.PI) / 180);
+          return Math.hypot(dx, dy);
+        };
+        assert.ok(Math.abs(km(points[0], points[1]) - 1) < 0.01);
+        assert.ok(Math.abs(km(points[0], points[5]) - 1) < 0.01);
+      }
+    )
+  );
+  assert.ok(sameBusiness({ title: "Joe's Café & Bar" }, { name: "Joes Cafe and Bar" }));
+  assert.ok(!sameBusiness({ title: "Joe's Pizza" }, { name: "Joe's Café" }));
+});
+
+test("the Maps rank grid finds the listing, ranks it at every point and names who beats it", async () => {
+  const seen = [];
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(String(init.body));
+    seen.push([String(url), body]);
+    assert.equal(init.headers["x-api-key"], "key");
+    if (String(url).endsWith("/places")) {
+      return Response.json({ places: [{ title: "Bright Dental", latitude: 51.5, longitude: -0.12, cid: "42" }] });
+    }
+    const [lat] = body.ll.slice(1).split(",").map(Number);
+    const north = lat > 51.5;
+    const places = north
+      ? [
+          { title: "Rival Dentist", cid: "7" },
+          { title: "Other" },
+          { title: "Third" },
+          { title: "Bright Dental", cid: "42" }
+        ]
+      : [
+          { title: "Bright Dental", cid: "42" },
+          { title: "Rival Dentist", cid: "7" }
+        ];
+    return Response.json({ places: places.map((place, index) => ({ ...place, position: index + 1 })) });
+  };
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket() };
+  const grid = await localRankGridForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://brightdental.co.uk/" },
+    {
+      localSeo: { enabled: true, businessName: "Bright Dental", address: "1 High St", localKeywords: ["dentist"] },
+      keywordRows: [{ keyword: "emergency dentist", impressions: 9 }],
+      fetcher
+    }
+  );
+  assert.equal(grid.status, "ready");
+  assert.equal(grid.market, "GB");
+  assert.deepEqual(
+    grid.keywords.map((row) => row.keyword),
+    ["dentist", "emergency dentist"]
+  );
+  const [row] = grid.keywords;
+  assert.deepEqual(row.summary, { points: 25, found: 25, top3: 15, averageRank: 2.2 });
+  assert.equal(row.rivals[0].name, "Rival Dentist");
+  assert.equal(seen.length, 1 + 50);
+  assert.equal(grid.cost.calls, 51);
+  assert.deepEqual(localRankGridTeaser(grid), { status: "locked", keywords: 2, points: 50, top3: 30 });
+
+  const again = await localRankGridForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://brightdental.co.uk/" },
+    { localSeo: { enabled: true, businessName: "Bright Dental", localKeywords: ["dentist"] }, fetcher }
+  );
+  assert.equal(again.cost.calls, 1, "grid points come from the cache; only the new lookup query is paid");
+});
+
+test("the Maps rank grid makes no calls without a key, a business name or a paid plan", async () => {
+  const fetcher = async () => assert.fail("no call expected");
+  const localSeo = { enabled: true, businessName: "Shop", localKeywords: ["shop"] };
+  assert.equal(await localRankGridForAudit({}, { target_url: "https://s.com/" }, { localSeo, fetcher }), null);
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket() };
+  assert.equal(
+    await localRankGridForAudit(
+      env,
+      { access_mode: "founder-override", target_url: "https://s.com/" },
+      {
+        localSeo: { enabled: true, localKeywords: ["shop"] },
+        fetcher
+      }
+    ),
+    null
+  );
+  const free = {
+    ...env,
+    WAITLIST_DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }), first: async () => null }) }) }
+  };
+  assert.equal(
+    await localRankGridForAudit(
+      free,
+      { owner_email: "free@x.co", target_url: "https://s.com/" },
+      { localSeo, fetcher }
+    ),
+    null
+  );
 });
