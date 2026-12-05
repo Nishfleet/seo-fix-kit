@@ -6,6 +6,7 @@ import {
   TRACKERS,
   TRACKER_PUSH_LIMIT,
   cleanTrackerConfig,
+  trackerFollowUp,
   trackerLabel,
   trackerRequest,
   trackerResult
@@ -24,7 +25,7 @@ const FEED_PREFIX = "sfk_feed_";
 const sealContext = (ownerEmail, provider) => `tracker:${ownerEmail}:${provider}`;
 
 function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed tracker API hosts, or a *.atlassian.net site checked in cleanTrackerConfig
+  // eslint-disable-next-line no-restricted-globals -- fixed tracker API hosts (GitHub, Linear, Asana, ClickUp, Trello, monday.com, Notion), or a *.atlassian.net site checked in cleanTrackerConfig
   return fetch(input, init);
 }
 
@@ -157,6 +158,9 @@ export async function pushToTracker(request, env, params, options = {}) {
       result = { ok: false, error: String(error?.message || "The tracker didn’t answer.").slice(0, 200) };
     }
     if (!result.ok) return jsonNoStore({ ok: false, created, error: result.error }, created.length ? 207 : 502);
+    const followUp = trackerFollowUp(provider, config, result, item, reportUrl);
+    if (followUp)
+      await fetcher(followUp.url, { ...followUp.init, signal: AbortSignal.timeout(15_000) }).catch(() => null);
     await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO tracker_pushes (owner_email, target_host, provider, issue_key, external_key, external_url,
         created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
