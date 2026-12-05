@@ -1,0 +1,150 @@
+export const GOOGLE_RANKING_HISTORY_URL = "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history";
+export const GOOGLE_INCIDENTS_URL = "https://status.search.google.com/incidents.json";
+const INCIDENT = "https://status.search.google.com/incidents/";
+
+const update = (name, kind, start, end, url = GOOGLE_RANKING_HISTORY_URL) => ({
+  id: slugOf(name),
+  name,
+  kind,
+  start,
+  end,
+  url
+});
+
+export function slugOf(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** @type {{ id: string, name: string, kind: string, start: string, end: string, url: string }[]} */
+export const GOOGLE_UPDATES = [
+  update("March 2023 core update", "core", "2023-03-15", "2023-03-28"),
+  update("April 2023 reviews update", "reviews", "2023-04-12", "2023-04-25"),
+  update("August 2023 core update", "core", "2023-08-22", "2023-09-07"),
+  update("September 2023 helpful content update", "helpful", "2023-09-14", "2023-09-28"),
+  update("October 2023 spam update", "spam", "2023-10-04", "2023-10-20"),
+  update("October 2023 core update", "core", "2023-10-05", "2023-10-19"),
+  update("November 2023 core update", "core", "2023-11-02", "2023-11-28"),
+  update("November 2023 reviews update", "reviews", "2023-11-08", "2023-12-07"),
+  update("March 2024 core update", "core", "2024-03-05", "2024-04-19", `${INCIDENT}1jW2F89qC2NxJBWGiKxE`),
+  update("March 2024 spam update", "spam", "2024-03-05", "2024-03-20"),
+  update("June 2024 spam update", "spam", "2024-06-20", "2024-06-27"),
+  update(
+    "August 2024 core update",
+    "core",
+    "2024-08-15",
+    "2024-09-03",
+    "https://developers.google.com/search/blog/2024/08/august-2024-core-update"
+  ),
+  update("November 2024 core update", "core", "2024-11-11", "2024-12-05"),
+  update("December 2024 core update", "core", "2024-12-12", "2024-12-18"),
+  update("December 2024 spam update", "spam", "2024-12-19", "2024-12-26", `${INCIDENT}UUq2WSouY7PhSm8zvtD1`),
+  update("March 2025 core update", "core", "2025-03-13", "2025-03-27", `${INCIDENT}zpmwuSwifjDjfrVdaZUx`),
+  update("June 2025 core update", "core", "2025-06-30", "2025-07-17", `${INCIDENT}riq1AuqETW46NfBCe5NT`),
+  update("August 2025 spam update", "spam", "2025-08-26", "2025-09-22", `${INCIDENT}a7Aainy6E9rZsmfq82xt`),
+  update("December 2025 core update", "core", "2025-12-11", "2025-12-29", `${INCIDENT}DsirqJ1gpPRgVQeccPRv`),
+  update("March 2026 spam update", "spam", "2026-03-24", "2026-03-25", `${INCIDENT}VbnSXAH4SmEcxPtx4YSD`),
+  update("March 2026 core update", "core", "2026-03-27", "2026-04-08", `${INCIDENT}7eTbAa2jWdToLkraZj5y`),
+  update("May 2026 core update", "core", "2026-05-21", "2026-06-02", `${INCIDENT}wdAXJk6LRRihEjpzEeWE`),
+  update("June 2026 spam update", "spam", "2026-06-24", "2026-06-26", `${INCIDENT}YUX1peHev5a4fkxLDiUQ`),
+  update("August 2026 spam update", "spam", "2026-08-18", "2026-08-21", `${INCIDENT}LEubPCm2octf2uMqCFKE`),
+  update("September 2026 spam update", "spam", "2026-09-24", "2026-10-08", `${INCIDENT}XhUDXP7A67iHCD2kmbVu`),
+  update("November 2026 core update", "core", "2026-11-10", "2026-11-24", `${INCIDENT}WLxcJyC6jMWMfryxsKMc`)
+];
+
+const MONTHS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december"
+];
+const NAME_PATTERN = new RegExp(
+  `\\b(${MONTHS.join("|")}) (20\\d\\d) (core|spam|link spam|helpful content|reviews|product reviews) update\\b`,
+  "i"
+);
+const KIND = {
+  core: "core",
+  spam: "spam",
+  "link spam": "spam",
+  "helpful content": "helpful",
+  reviews: "reviews",
+  "product reviews": "reviews"
+};
+const STARTED = /\b(released|rolling out|began|started|is live)\b/i;
+
+export function pacificDay(value) {
+  const time = Date.parse(String(value || ""));
+  if (!Number.isFinite(time)) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date(time));
+}
+
+function incidentName(incident) {
+  const texts = [incident?.external_desc, ...(incident?.updates || []).map((entry) => entry?.text)];
+  for (const text of texts) {
+    const match = String(text || "").match(NAME_PATTERN);
+    if (match) {
+      const month = match[1][0].toUpperCase() + match[1].slice(1).toLowerCase();
+      return { name: `${month} ${match[2]} ${match[3].toLowerCase()} update`, kind: KIND[match[3].toLowerCase()] };
+    }
+  }
+  return null;
+}
+
+function isRanking(incident) {
+  const products = Array.isArray(incident?.affected_products) ? incident.affected_products : [];
+  return !products.length || products.some((product) => /ranking/i.test(String(product?.title || "")));
+}
+
+export function parseGoogleIncidents(incidents) {
+  const found = new Map();
+  for (const incident of Array.isArray(incidents) ? incidents : []) {
+    if (!isRanking(incident)) continue;
+    const named = incidentName(incident);
+    if (!named) continue;
+    const releases = (incident.updates || [])
+      .filter((entry) => STARTED.test(String(entry?.text || "")))
+      .map((entry) => pacificDay(entry.when || entry.created))
+      .filter(Boolean)
+      .sort();
+    const begin = pacificDay(incident.begin);
+    const start = releases[0] || begin;
+    const [, year, month] = named.name.match(/^(\w+) (\d{4})/) || [];
+    const namedMonth = `${year}-${String(MONTHS.indexOf(String(month || "").toLowerCase()) + 1).padStart(2, "0")}`;
+    if (!start || (!releases.length && namedMonth > begin.slice(0, 7))) continue;
+    const end = pacificDay(incident.end);
+    const id = String(incident.id || "").replace(/[^A-Za-z0-9]/g, "");
+    found.set(slugOf(named.name), {
+      id: slugOf(named.name),
+      name: named.name,
+      kind: named.kind,
+      start,
+      end: end && end >= start ? end : "",
+      url: id ? `${INCIDENT}${id}` : GOOGLE_RANKING_HISTORY_URL
+    });
+  }
+  return [...found.values()];
+}
+
+export function mergeGoogleUpdates(base = GOOGLE_UPDATES, fresh = []) {
+  const byId = new Map(base.map((entry) => [entry.id, entry]));
+  for (const entry of fresh) {
+    const known = byId.get(entry.id);
+    byId.set(entry.id, known ? { ...known, end: known.end || entry.end } : entry);
+  }
+  return [...byId.values()].sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+}
