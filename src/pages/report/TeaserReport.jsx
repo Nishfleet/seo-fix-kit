@@ -170,6 +170,12 @@ export function TeaserReport({ report }) {
             . Unlock to see who takes the rest, point by point.
           </p>
         )}
+        {report.multiLocation?.problems > 0 && (
+          <p className="teaser-gain">
+            <strong>{report.multiLocation.problems}</strong> of your {report.multiLocation.total} Google listings need
+            work. Unlock to see which, and what to fix at each one.
+          </p>
+        )}
         {report.localDepth?.changes > 0 && (
           <p className="teaser-gain">Your Google profile changed since the last check. Unlock to see what changed.</p>
         )}
