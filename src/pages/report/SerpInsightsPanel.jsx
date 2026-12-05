@@ -3,6 +3,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
@@ -29,6 +30,19 @@ function FeatureCards({ features, labels }) {
   return (
     <>
       <h3>What Google shows for each keyword</h3>
+      <TableExport
+        filename="serp-features"
+        label="search features by keyword"
+        rows={[
+          ["Keyword", "Your position", "Features", "Notes"],
+          ...features.rows.map((row) => [
+            row.keyword,
+            row.position,
+            row.codes.map((code) => labels[code] || code).join("; "),
+            featureNote(row)
+          ])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {features.rows.slice(0, 20).map((row) => (
           <article key={row.keyword} className="keyword-rank-row">
@@ -45,9 +59,17 @@ function FeatureCards({ features, labels }) {
   );
 }
 
-function ShareTable({ rows, caption }) {
+function ShareTable({ rows, caption, filename }) {
   return (
     <div className="scroll-x">
+      <TableExport
+        filename={filename}
+        label={caption}
+        rows={[
+          ["Site", "You or named", "Share of clicks (%)", "Keywords in top 10"],
+          ...rows.map((row) => [row.domain, row.own ? "you" : row.named ? "named" : "", row.share, row.keywords])
+        ]}
+      />
       <table className="log-bots">
         <caption>{caption}</caption>
         <thead>
@@ -188,6 +210,14 @@ export default function SerpInsightsPanel({ reportId }) {
       {serp.drops.rows.length > 0 && (
         <>
           <h3>Dropped since the last check</h3>
+          <TableExport
+            filename="rank-drops"
+            label="rank drops"
+            rows={[
+              ["Keyword", "From", "To", "Page"],
+              ...serp.drops.rows.map((row) => [row.keyword, row.from, row.to, row.url])
+            ]}
+          />
           <div className="keyword-rank-grid">
             {serp.drops.rows.slice(0, 10).map((row) => (
               <article key={row.keyword} className="keyword-rank-row is-lost">
@@ -207,6 +237,14 @@ export default function SerpInsightsPanel({ reportId }) {
       {serp.questions.length > 0 && (
         <>
           <h3>People also ask questions your page doesn&apos;t answer</h3>
+          <TableExport
+            filename="unanswered-questions"
+            label="unanswered questions"
+            rows={[
+              ["Keyword", "Page", "Questions missing"],
+              ...serp.questions.map((row) => [row.keyword, row.url, row.missing.join("; ")])
+            ]}
+          />
           <div className="keyword-rank-grid">
             {serp.questions.slice(0, 10).map((row) => (
               <article key={row.keyword} className="keyword-rank-row">
@@ -225,6 +263,21 @@ export default function SerpInsightsPanel({ reportId }) {
       {(serp.wrongPages.length > 0 || serp.switches.length > 0) && (
         <>
           <h3>Google ranks the wrong page</h3>
+          <TableExport
+            filename="wrong-page-ranking"
+            label="wrong page ranking"
+            rows={[
+              ["Keyword", "Issue", "Position", "Ranking page", "Better page or alternates"],
+              ...serp.wrongPages.map((row) => [row.keyword, "wrong page", row.position, row.rankingUrl, row.betterUrl]),
+              ...serp.switches.map((row) => [
+                row.keyword,
+                "switching pages",
+                "",
+                row.urls[0],
+                row.urls.slice(1).join(" ")
+              ])
+            ]}
+          />
           <div className="keyword-rank-grid">
             {serp.wrongPages.slice(0, 10).map((row) => (
               <article key={`wrong-${row.keyword}`} className="keyword-rank-row is-lost">
@@ -257,6 +310,21 @@ export default function SerpInsightsPanel({ reportId }) {
       {serp.positionCheck?.rows.length > 0 && (
         <>
           <h3>Our rank check vs your Search Console</h3>
+          <TableExport
+            filename="rank-check-vs-search-console"
+            label="rank check vs Search Console"
+            rows={[
+              ["Keyword", "This check", "Search Console position", "Search Console top page", "Impressions", "Note"],
+              ...serp.positionCheck.rows.map((row) => [
+                row.keyword,
+                row.tracked,
+                row.searchConsole,
+                row.searchConsoleUrl,
+                row.impressions,
+                POSITION_NOTES[row.verdict]
+              ])
+            ]}
+          />
           <p className="quiet-note">
             They agree on {formatCount(serp.positionCheck.agree)} of {formatCount(serp.positionCheck.checked)} keywords.
             Search Console averages every searcher, place and device; our check is one desktop search in {serp.market}.
@@ -284,18 +352,30 @@ export default function SerpInsightsPanel({ reportId }) {
 
       {serp.features.rows.length > 0 && <FeatureCards features={serp.features} labels={labels} />}
 
-      <ShareTable rows={serp.shareOfVoice.rows} caption="Share of voice against your named competitors" />
+      <ShareTable
+        filename="share-of-voice"
+        rows={serp.shareOfVoice.rows}
+        caption="Share of voice against your named competitors"
+      />
       {trend.length > 1 && (
         <p className="quiet-note">
           Your share by week: {trend.map((row) => `${row.week.slice(5)} ${row.share}%`).join(" · ")}.
         </p>
       )}
       {serp.competitors.length > 0 && (
-        <ShareTable rows={serp.competitors} caption="Competitors found in your results" />
+        <ShareTable filename="serp-competitors" rows={serp.competitors} caption="Competitors found in your results" />
       )}
 
       {serp.groups.length > 0 && (
         <div className="scroll-x">
+          <TableExport
+            filename="keyword-groups"
+            label="keyword groups"
+            rows={[
+              ["Group", "Keywords", "Top 3", "Top 10", "Average position", "Share of clicks (%)"],
+              ...serp.groups.map((row) => [row.tag, row.keywords, row.top3, row.top10, row.averagePosition, row.share])
+            ]}
+          />
           <table className="log-bots">
             <caption>Keyword groups</caption>
             <thead>
@@ -327,6 +407,20 @@ export default function SerpInsightsPanel({ reportId }) {
       {serp.clusters.length > 0 && (
         <>
           <h3>Topic clusters</h3>
+          <TableExport
+            filename="topic-clusters"
+            label="topic clusters"
+            rows={[
+              ["Cluster", "Keywords", "Best position", "Your pages", "Keyword list"],
+              ...serp.clusters.map((row) => [
+                row.name,
+                row.keywords.length,
+                row.bestPosition,
+                row.ownPages,
+                row.keywords.join("; ")
+              ])
+            ]}
+          />
           <p className="quiet-note">
             Keywords whose results share 3 or more pages. One strong page can rank for each group.
           </p>
