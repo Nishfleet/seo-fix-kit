@@ -21,6 +21,7 @@ function cleanWebhookEvents(events) {
     "repair_action.applied",
     "repair_action.fixed",
     "repair_action.regressed",
+    "traffic.dropped",
     "site.expiring"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
@@ -32,6 +33,7 @@ const SLACK_ALERT_EVENTS = [
   "audit.failed",
   "repair_action.fixed",
   "repair_action.regressed",
+  "traffic.dropped",
   "site.expiring"
 ];
 
@@ -54,7 +56,11 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   )
     .bind(ownerEmail)
     .all();
-  const webhooks = rows.results.filter((row) => parseJson(row.events_json, []).includes(eventType));
+  const webhooks = rows.results.filter(
+    (row) =>
+      parseJson(row.events_json, []).includes(eventType) ||
+      (eventType === "traffic.dropped" && Boolean(chatWebhookKind(row.url)))
+  );
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
     const payload = { id: crypto.randomUUID(), event: eventType, created_at: now, data };
