@@ -186,6 +186,27 @@ export const RICH_RESULT_RULES = {
   MobileApplication: SOFTWARE_RULE,
   WebApplication: SOFTWARE_RULE,
   Review: { doc: "review-snippet", required: ["author", "reviewRating"], topLevel: ["itemReviewed"] },
+  DiscussionForumPosting: {
+    doc: "discussion-forum",
+    required: ["author", "datePosted"],
+    oneOf: [["text", "image", "video"]]
+  },
+  SocialMediaPosting: {
+    doc: "discussion-forum",
+    required: ["author", "datePosted"],
+    oneOf: [["text", "image", "video"]]
+  },
+  QAPage: { doc: "qapage", required: ["mainEntity"] },
+  ProfilePage: { doc: "profile-page", required: ["mainEntity"] },
+  Movie: { doc: "movie", required: ["name", "image"] },
+  Course: { doc: "course", required: ["name", "description"] },
+  MathSolver: { doc: "math-solvers", required: ["url", "usageInfo", "potentialAction"] },
+  EmployerAggregateRating: {
+    doc: "employer-rating",
+    required: ["itemReviewed", "ratingValue"],
+    oneOf: [["ratingCount", "reviewCount"]]
+  },
+  SpeakableSpecification: { doc: "speakable", required: [], oneOf: [["cssSelector", "xpath"]] },
   AggregateRating: {
     doc: "review-snippet",
     required: ["ratingValue"],
@@ -209,6 +230,28 @@ function extraProblems(type, node) {
     const answer = asList(node.acceptedAnswer)[0];
     return answer && !present(answer.text) ? ["acceptedAnswer.text"] : [];
   }
+  if (type === "QAPage") {
+    const question = asList(node.mainEntity)[0];
+    if (!question || typeof question !== "object") return [];
+    return [
+      ...["name", "answerCount"].filter((field) => !present(question[field])).map((field) => `mainEntity.${field}`),
+      ...(present(question.acceptedAnswer) || present(question.suggestedAnswer)
+        ? []
+        : ["mainEntity.acceptedAnswer or mainEntity.suggestedAnswer"])
+    ];
+  }
+  if (type === "ProfilePage") {
+    const person = asList(node.mainEntity)[0];
+    return person && typeof person === "object" && !present(person.name) ? ["mainEntity.name"] : [];
+  }
+  if (type === "MathSolver") {
+    const action = asList(node.potentialAction).find((item) => item && typeof item === "object");
+    return action && !present(action["mathExpression-input"]) ? ["potentialAction.mathExpression-input"] : [];
+  }
+  if (type === "EmployerAggregateRating") {
+    const employer = asList(node.itemReviewed)[0];
+    return employer && typeof employer === "object" && !present(employer.name) ? ["itemReviewed.name"] : [];
+  }
   if (type === "JobPosting") {
     const remote = asList(node.jobLocationType).some((value) => String(value).toUpperCase() === "TELECOMMUTE");
     return !remote && !present(node.jobLocation) ? ["jobLocation"] : [];
@@ -230,6 +273,25 @@ export function structuredDataProblems(jsonTexts = []) {
     }
     if (!node || typeof node !== "object") return;
     const types = asList(node?.["@type"]).map(String);
+    for (const spec of asList(node.speakable))
+      if (
+        spec &&
+        typeof spec === "object" &&
+        !asList(spec["@type"]).includes("SpeakableSpecification") &&
+        !present(spec.cssSelector) &&
+        !present(spec.xpath)
+      ) {
+        const key = `${format}|speakable`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          problems.push({
+            type: "speakable",
+            missing: ["cssSelector or xpath"],
+            doc: `${SCHEMA_DOCS}/speakable`,
+            ...(format ? { format } : {})
+          });
+        }
+      }
     for (const type of types) {
       const rule = RICH_RESULT_RULES[type];
       if (!rule) continue;
@@ -243,10 +305,10 @@ export function structuredDataProblems(jsonTexts = []) {
         ...extraProblems(type, node)
       ];
       if (!missing.length) continue;
-      const key = `${type}|${missing.join(",")}`;
+      const key = `${format}|${type}|${missing.join(",")}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      problems.push({ type, missing, doc: `${SCHEMA_DOCS}/${rule.doc}` });
+      problems.push({ type, missing, doc: `${SCHEMA_DOCS}/${rule.doc}`, ...(format ? { format } : {}) });
     }
     const nextAncestors = types.length ? [...ancestors, ...types] : ancestors;
     for (const [key, value] of Object.entries(node)) {
@@ -254,7 +316,10 @@ export function structuredDataProblems(jsonTexts = []) {
       visit(value, key === "@graph" ? ancestors : nextAncestors);
     }
   };
-  for (const text of jsonTexts) {
+  let format = "";
+  for (const entry of jsonTexts) {
+    const text = typeof entry === "string" ? entry : entry?.text;
+    format = typeof entry === "string" ? "" : entry?.format || "";
     let parsed;
     try {
       parsed = JSON.parse(text);
@@ -418,7 +483,10 @@ export function pageRuleFindings(page = {}, label = page.url) {
   if (schema.length)
     add("issue", "warning", "Structured data missing required properties", {
       why: "Google only shows rich results when every required property is present, so this markup earns nothing in search as it stands.",
-      evidence: schema.map((item) => `${item.type} is missing ${item.missing.join(", ")}`).join(". ") + ".",
+      evidence:
+        schema
+          .map((item) => `${item.type}${item.format ? ` (${item.format})` : ""} is missing ${item.missing.join(", ")}`)
+          .join(". ") + ".",
       fix: "Add the missing properties with values that match what the page shows. Leave out any you can't fill truthfully.",
       acceptance: "Google's Rich Results Test shows no missing required properties for this page.",
       source: schema[0].doc,
