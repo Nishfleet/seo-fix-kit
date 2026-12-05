@@ -1,0 +1,272 @@
+import { useEffect, useState } from "react";
+import { Metric } from "../../components/Metric.jsx";
+import { formatCount } from "../../lib/format.js";
+import {
+  checkPostStackLinks,
+  createPostStack,
+  fetchPostStacks,
+  nudgePostStackIndexing,
+  recordPostStackPost
+} from "../../lib/requests.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+const NEXT_LABELS = {
+  post: "Ready to post",
+  wait: "Posted. Check back in 2 days",
+  check: "Posted. Check it's live",
+  "add-link": "The link to your page is missing",
+  "wait-for-google": "Live. Not in tracked Google results yet",
+  done: "Live and in Google results"
+};
+
+const OPEN_LABELS = {
+  linkedin: "LinkedIn",
+  facebook: "Facebook",
+  google_doc: "Google Docs",
+  github_gist: "Gist",
+  youtube: "YouTube",
+  reddit: "Reddit",
+  instagram: "Instagram",
+  medium: "Medium",
+  x: "X"
+};
+
+function PostCard({ post, busy, onRecord }) {
+  const [url, setUrl] = useState(post.postUrl || "");
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard?.writeText(post.body).catch(() => {});
+    setCopied(true);
+  };
+  return (
+    <article className={`keyword-rank-row ${post.next === "done" ? "is-live" : ""}`}>
+      <div>
+        <span>
+          {post.label}
+          {post.status === "skipped" ? " · skipped" : ` · ${NEXT_LABELS[post.next] || ""}`}
+          {post.google ? ` · #${post.google.position} for "${post.google.keyword}"` : ""}
+        </span>
+        <strong>{post.title}</strong>
+        {post.liveLabel && <small>{post.liveLabel}</small>}
+      </div>
+      <details>
+        <summary>Read the draft{post.fileName ? ` (${post.fileName})` : ""}</summary>
+        <pre className="post-stack-body">{post.body}</pre>
+        {post.linkInBio && <p>Put this link in your bio: {post.link}</p>}
+      </details>
+      {post.warnings.length > 0 && <StatusMessage>{post.warnings.join(" ")}</StatusMessage>}
+      {post.status !== "skipped" && (
+        <div className="link-engine-actions">
+          <button type="button" className="app-button-secondary" onClick={copy}>
+            {copied ? "Copied" : "Copy text"}
+          </button>
+          <a className="app-button-secondary" href={post.composeUrl} target="_blank" rel="noreferrer">
+            Open {OPEN_LABELS[post.channel] || post.label}
+          </a>
+          {post.status === "draft" && (
+            <button
+              type="button"
+              className="app-button-secondary"
+              disabled={busy}
+              onClick={() => onRecord(post.channel, { status: "skipped" })}
+            >
+              Skip
+            </button>
+          )}
+        </div>
+      )}
+      {post.status !== "skipped" && (
+        <form
+          className="link-engine-actions"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onRecord(post.channel, { postUrl: url });
+          }}
+        >
+          <label>
+            Posted at
+            <input
+              type="url"
+              value={url}
+              placeholder="https://"
+              onChange={(event) => setUrl(event.target.value)}
+              required
+            />
+          </label>
+          <button type="submit" className="app-button-secondary" disabled={busy || !url || url === post.postUrl}>
+            Save link
+          </button>
+        </form>
+      )}
+    </article>
+  );
+}
+
+export function PostStackPanel({ reportId }) {
+  const [state, setState] = useState({ status: "loading", data: null, error: "", notice: "", busy: "" });
+  const [keyword, setKeyword] = useState("");
+  const [subreddit, setSubreddit] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    fetchPostStacks(reportId).then(
+      (payload) => live && setState({ status: "ready", data: payload.postStacks, error: "", notice: "", busy: "" }),
+      () => live && setState({ status: "hidden", data: null, error: "", notice: "", busy: "" })
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  /** @param {string} busy @param {() => Promise<any>} task @param {string | ((result: any) => string)} [notice] */
+  async function run(busy, task, notice = "") {
+    setState((current) => ({ ...current, busy, error: "", notice: "" }));
+    try {
+      const result = await task();
+      const payload = await fetchPostStacks(reportId);
+      setState({
+        status: "ready",
+        data: payload.postStacks,
+        error: "",
+        notice: typeof notice === "function" ? notice(result) : notice,
+        busy: ""
+      });
+    } catch (error) {
+      setState((current) => ({ ...current, busy: "", error: error.message }));
+    }
+  }
+
+  const { data } = state;
+  if (state.status !== "ready" || !data?.site) return null;
+  const draft = (value) =>
+    run("create", () => createPostStack(reportId, { keyword: value, subreddit }), "Drafts are ready below.");
+
+  return (
+    <section className="post-stack-panel" aria-labelledby="post-stack-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Post stack</p>
+        <h2 id="post-stack-title">Share each keyword&apos;s page on your own channels</h2>
+        <p>
+          For one keyword, we write a different, useful post for each channel you own: LinkedIn, your Facebook Page, a
+          public Google Doc, a GitHub Gist, a YouTube community post, your subreddit and Instagram. Each links to your
+          page. You post from your accounts, paste the link here, and we check it stays live and watch for it in Google.
+        </p>
+      </div>
+      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {state.notice && <StatusMessage tone="success">{state.notice}</StatusMessage>}
+      {data.stacks.length > 0 && (
+        <div className="performance-grid">
+          <Metric label="Keywords with a stack" value={formatCount(data.summary.stacks)} />
+          <Metric label="Posts published" value={formatCount(data.summary.posted)} />
+          <Metric label="Live with your link" value={formatCount(data.summary.live)} />
+          <Metric label="Seen in Google results" value={formatCount(data.summary.inGoogle)} />
+        </div>
+      )}
+      <form
+        className="link-engine-actions"
+        onSubmit={(event) => {
+          event.preventDefault();
+          draft(keyword);
+        }}
+      >
+        <label>
+          Keyword
+          <input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={120} required />
+        </label>
+        <label>
+          Your subreddit (optional)
+          <input value={subreddit} placeholder="r/yourbrand" onChange={(event) => setSubreddit(event.target.value)} />
+        </label>
+        <button type="submit" className="app-button" disabled={state.busy === "create" || data.weeklyLimitReached}>
+          {state.busy === "create" ? "Writing posts…" : "Draft posts"}
+        </button>
+      </form>
+      {data.candidates.length > 0 && (
+        <>
+          <h3>Keywords to start with</h3>
+          <div className="link-engine-actions">
+            {data.candidates.slice(0, 8).map((row) => (
+              <button
+                key={row.keyword}
+                type="button"
+                className="app-button-secondary"
+                disabled={Boolean(state.busy) || data.weeklyLimitReached}
+                onClick={() => draft(row.keyword)}
+              >
+                {row.keyword} {row.position ? `(#${row.position})` : "(not in top 10)"}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {data.weeklyLimitReached && (
+        <StatusMessage>
+          You&apos;ve drafted 5 stacks this week. We cap it there so every post stays worth reading: Google penalises
+          mass posting.
+        </StatusMessage>
+      )}
+      {data.stacks.map((stack) => (
+        <div key={stack.id}>
+          <h3>
+            &ldquo;{stack.keyword}&rdquo; · {formatCount(stack.summary.posted)} of {formatCount(stack.summary.total)}{" "}
+            posted
+          </h3>
+          <p>Links to {stack.targetUrl}</p>
+          <div className="link-engine-actions">
+            <button
+              type="button"
+              className="app-button-secondary"
+              disabled={Boolean(state.busy) || !stack.summary.posted}
+              onClick={() =>
+                run(
+                  "check",
+                  () => checkPostStackLinks(reportId),
+                  (result) => `Checked ${formatCount(result.checks?.length || 0)} posts.`
+                )
+              }
+            >
+              Check posts are live
+            </button>
+            <a
+              className="app-button-secondary"
+              href={`https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(`sc-domain:${data.site}`)}&id=${encodeURIComponent(stack.targetUrl)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Request indexing in Search Console
+            </a>
+            <button
+              type="button"
+              className="app-button-secondary"
+              disabled={Boolean(state.busy)}
+              onClick={() =>
+                run(
+                  `index-${stack.id}`,
+                  () => nudgePostStackIndexing(reportId, stack.id),
+                  (result) =>
+                    result.indexing?.bing === "submitted"
+                      ? "Your page was sent to Bing for a recrawl."
+                      : "Connect Bing Webmaster Tools on the Sites page first, with this site verified there."
+                )
+              }
+            >
+              Send your page to Bing
+            </button>
+          </div>
+          <div className="keyword-rank-grid">
+            {stack.posts.map((post) => (
+              <PostCard
+                key={post.channel}
+                post={post}
+                busy={state.busy === `${stack.id}:${post.channel}`}
+                onRecord={(channel, input) =>
+                  run(`${stack.id}:${channel}`, () => recordPostStackPost(reportId, stack.id, { channel, ...input }))
+                }
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}

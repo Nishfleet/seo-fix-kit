@@ -48,6 +48,10 @@ const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
+const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
+const CallRailProofPanel = lazy(() =>
+  import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
+);
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -78,6 +82,9 @@ const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
 const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
 const SerpInsightsPanel = lazy(() => import("./SerpInsightsPanel.jsx"));
+const PostStackPanel = lazy(() =>
+  import("./PostStackPanel.jsx").then((module) => ({ default: module.PostStackPanel }))
+);
 const LinkOpportunitiesPanel = lazy(() =>
   import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
 );
@@ -191,6 +198,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     searchPerformance?.status === "ready" && (
       <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} />
     ),
+    report.id && !report.teaser && (
+      <Suspense key="callrail" fallback={null}>
+        <CallRailProofPanel reportId={report.id} />
+      </Suspense>
+    ),
     searchOpportunities?.status === "ready" && (
       <Suspense key="search-opportunities" fallback={null}>
         <SearchOpportunitiesPanel opportunities={searchOpportunities} />
@@ -257,6 +269,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
       <Suspense key="link-engine" fallback={null}>
         <LinkOpportunitiesPanel reportId={report.id} />
+      </Suspense>
+    ),
+    report.id && (
+      <Suspense key="post-stack" fallback={null}>
+        <PostStackPanel reportId={report.id} />
       </Suspense>
     ),
     backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
@@ -682,6 +699,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <RealVisitorPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />
+                  <CallRailPanel />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">

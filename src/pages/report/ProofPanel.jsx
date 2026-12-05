@@ -176,7 +176,7 @@ export default function ProofPanel({ reportId, forecast }) {
                 }
                 proof={
                   row.status === "measured"
-                    ? `${VERDICTS[row.verdict][0]}.${data.hasAnalytics ? ` Leads and sales: ${row.before.keyEvents} → ${row.after.keyEvents}.` : ""}`
+                    ? `${VERDICTS[row.verdict][0]}.${data.hasAnalytics ? ` Leads and sales: ${row.before.keyEvents} → ${row.after.keyEvents}.` : ""}${row.calls ? ` Calls from CallRail (organic): ${row.calls.before} → ${row.calls.after}.` : ""}`
                     : ""
                 }
                 tone={row.status === "measured" ? VERDICTS[row.verdict][1] : ""}

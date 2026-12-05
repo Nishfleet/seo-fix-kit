@@ -6072,3 +6072,18 @@
 .finding-row-tag.platform-limit {
   color: var(--ink-muted);
 }
+
+/* Post stack drafts */
+.post-stack-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 8px 0 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.post-stack-panel form.link-engine-actions {
+  align-items: flex-end;
+}

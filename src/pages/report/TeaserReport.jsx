@@ -245,6 +245,15 @@ export function TeaserReport({ report }) {
             . Unlock to see who, why, and the page to pitch.
           </p>
         )}
+        {report.postStacks?.keywords > 0 && (
+          <p className="teaser-gain">
+            <strong>{formatCount(report.postStacks.keywords)}</strong> tracked{" "}
+            {report.postStacks.keywords === 1 ? "keyword isn’t" : "keywords aren’t"} in Google’s top 3 yet
+            {report.postStacks.nearPageOne > 0 && `, ${formatCount(report.postStacks.nearPageOne)} of them close`}.
+            Unlock a ready-to-post stack for each: original LinkedIn, Facebook, Google Doc, Gist, YouTube, Reddit and
+            Instagram posts pointing at your page, with live and Google tracking.
+          </p>
+        )}
       </section>
 
       {locked.total > 0 && (

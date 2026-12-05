@@ -13,6 +13,7 @@ interface EnvVars {
   ACCOUNT_ID: string;
   DATABASE_ID: string;
   SEOFIXKIT_TEASER_REPORTS?: string;
+  SEOFIXKIT_AXE_DISABLED?: string;
   SEOFIXKIT_LAUNCH_DATE?: string;
   SEOFIXKIT_LAUNCH_EMAIL?: string;
   SEOFIXKIT_REFERRALS?: string;
@@ -105,4 +106,9 @@ interface Env extends EnvVars, EnvSecrets {
   EMAIL: SendEmail;
   BROWSER: Fetcher;
   ASSETS: Fetcher;
+}
+
+declare module "*?raw" {
+  const content: string;
+  export default content;
 }
