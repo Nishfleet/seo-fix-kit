@@ -419,7 +419,9 @@ const server = http.createServer(async (request, response) => {
         linkProfile,
         rankTracking,
         serpInsights,
-        serpSnapshots
+        serpSnapshots,
+        pageSummaries,
+        segmentBaseline
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -436,7 +438,9 @@ const server = http.createServer(async (request, response) => {
         ...(score === undefined ? {} : { score }),
         ...(reportDelta ? { reportDelta } : {}),
         ...(aiAnswerReadiness ? { aiAnswerReadiness } : {}),
-        ...(pages ? { pages } : {})
+        ...(pages ? { pages } : {}),
+        ...(pageSummaries ? { pageSummaries } : {}),
+        ...(segmentBaseline ? { segmentBaseline } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       env.WAITLIST_DB.insert("audit_reports", {

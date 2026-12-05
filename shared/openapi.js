@@ -1197,6 +1197,54 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/segments": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getSiteSegments",
+        summary: "Get a site's page segments",
+        description:
+          "Returns the named URL patterns that group a site's pages in reports. custom is false when audits fall back to automatic segments from the top folders.",
+        tags: ["Sites"],
+        responses: {
+          200: { $ref: "#/components/responses/SegmentsResponse" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      put: {
+        operationId: "updateSiteSegments",
+        summary: "Replace a site's page segments",
+        description:
+          "Saves up to 20 segments. Patterns are paths matched by prefix, with * as a wildcard, case-insensitive. An empty list goes back to automatic segments.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["segments"],
+                properties: {
+                  segments: {
+                    type: "array",
+                    maxItems: 20,
+                    description:
+                      "Each segment has a name (up to 40 characters) and a path pattern such as /blog/ or /shop/*/sale.",
+                    items: { $ref: "#/components/schemas/PageSegment" }
+                  }
+                }
+              },
+              example: { segments: [{ name: "Blog", pattern: "/blog/" }] }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/SegmentsResponse" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/links": {
       get: {
         operationId: "getLinkProfile",
@@ -1961,6 +2009,23 @@ export const OPENAPI = {
       }
     },
     responses: {
+      SegmentsResponse: {
+        description: "The site's segments.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok", "site", "custom", "segments"],
+              properties: {
+                ok: { type: "boolean", const: true },
+                site: { type: "string" },
+                custom: { type: "boolean", description: "True when you saved your own segments." },
+                segments: { type: "array", items: { $ref: "#/components/schemas/PageSegment" } }
+              }
+            }
+          }
+        }
+      },
       BadRequest: {
         description: "The request is not valid. field names the bad field when there is one.",
         content: {
@@ -2094,6 +2159,14 @@ export const OPENAPI = {
       }
     },
     schemas: {
+      PageSegment: {
+        type: "object",
+        required: ["name", "pattern"],
+        properties: {
+          name: { type: "string", maxLength: 40 },
+          pattern: { type: "string", maxLength: 200, description: "A path such as /blog/; * matches anything." }
+        }
+      },
       Error: {
         type: "object",
         required: ["error"],

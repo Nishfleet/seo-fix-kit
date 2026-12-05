@@ -179,6 +179,14 @@ export class SeoFixKit {
     );
   }
 
+  getSiteSegments(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/segments`);
+  }
+
+  updateSiteSegments(params = {}, body) {
+    return this.request("PUT", `/v1/sites/${encodeURIComponent(need(params, "host"))}/segments`, { body });
+  }
+
   getLinkProfile(params = {}) {
     return this.request("GET", `/v1/links`, { query: pick(params, ["domain", "competitors"]) });
   }

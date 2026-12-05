@@ -1,0 +1,48 @@
+.segment-name {
+  display: block;
+  font-weight: 600;
+}
+
+.segment-pattern {
+  color: var(--ink-soft);
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+}
+
+.segment-worst {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  max-width: 24ch;
+  overflow-wrap: anywhere;
+}
+
+.segment-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.segment-editor-row {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.segment-editor-row label {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 4px;
+}
+
+.segment-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.segment-error {
+  color: var(--error, #b42318);
+  margin: 0;
+}
