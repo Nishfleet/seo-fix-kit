@@ -14,3 +14,4 @@ qa-screenshots/
 
 # verification skill evidence (.claude/skills/verify)
 verify-evidence/
+dist-extension/
