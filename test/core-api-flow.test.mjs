@@ -354,6 +354,23 @@ test("the MCP directory listing matches the live server and its tools", async ()
     card.tools.map((tool) => tool.name),
     names
   );
+  for (const tool of body.result.tools) {
+    const { annotations } = tool;
+    assert.equal(annotations?.title, tool.title, tool.name);
+    for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
+      assert.equal(typeof annotations[hint], "boolean", `${tool.name} ${hint}`);
+    }
+    assert.ok(!(annotations.readOnlyHint && annotations.destructiveHint), tool.name);
+    assert.equal(
+      annotations.readOnlyHint,
+      /^(page_check|list_|get_|domain_links|link_opportunities|serp_insights|gsc_)/.test(tool.name),
+      tool.name
+    );
+  }
+  assert.deepEqual(
+    card.tools.map((tool) => tool.annotations),
+    body.result.tools.map((tool) => tool.annotations)
+  );
   assert.equal(card.serverInfo.version, VERSION);
   assert.equal(serverJson.version, VERSION);
   assert.equal(serverJson.remotes[0].url, `${ORIGIN}/mcp`);
