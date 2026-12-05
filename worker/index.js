@@ -71,6 +71,7 @@ import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/compet
 import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as integrations from "./routes/integrations.js";
+import * as deployHooks from "./routes/deploy-hooks.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
@@ -458,6 +459,8 @@ for (const path of [
   "/api/reports/:id/tracker-push",
   "/api/reports/:id/tracker-pushes",
   "/api/reports/:id/feed",
+  "/api/reports/:id/deploy-hook",
+  "/api/reports/:id/deploy-hook/*",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
   "/api/reports/:id/reviews",
@@ -690,6 +693,11 @@ app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPu
 app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
+app.get("/api/reports/:id/deploy-hook", paramRoute(deployHooks.getDeployHook));
+app.post("/api/reports/:id/deploy-hook", paramRoute(deployHooks.createDeployHook));
+app.put("/api/reports/:id/deploy-hook/secret", paramRoute(deployHooks.saveDeploySecret));
+app.delete("/api/reports/:id/deploy-hook", paramRoute(deployHooks.deleteDeployHook));
+app.post("/api/hooks/deploy/:token", paramRoute(deployHooks.receiveDeployHook));
 app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
