@@ -12,13 +12,27 @@ const FIELD_LABELS = {
   site: "Jira site (acme.atlassian.net)",
   email: "Your Atlassian email",
   projectKey: "Project key",
-  projectGid: "Project ID"
+  projectGid: "Project ID",
+  listId: "List ID",
+  key: "Trello API key",
+  boardId: "Board ID",
+  groupId: "Group ID (optional)",
+  databaseId: "Notion database link or ID",
+  titleProperty: "Title column name (optional, Name if blank)"
 };
 const HELP = {
   github: "Create a fine-grained token with Issues: read and write on that repository.",
   linear: "Settings, Security & access, Personal API keys. The team ID is in the team's settings URL.",
   jira: "Create an API token at id.atlassian.com, Security. Issues are created as Tasks.",
-  asana: "My settings, Apps, Developer apps, Personal access token. The project ID is the number in its URL."
+  asana: "My settings, Apps, Developer apps, Personal access token. The project ID is the number in its URL.",
+  clickup:
+    "Settings, Apps, API token (starts with pk_). The list ID is the number after /li/ in the list's URL. Tasks get the tag seo.",
+  trello:
+    "Create a Power-Up at trello.com/power-ups/admin to get an API key, then generate a token for it. Add .json to any card's URL in the list to find its idList.",
+  monday:
+    "Your avatar, Developers, My access tokens. The board ID is the number in the board's URL. Each problem becomes an item with the details as an update.",
+  notion:
+    "Create an internal integration at notion.so/profile/integrations, copy its secret, then add it to the database with Connections. Each problem becomes a page."
 };
 
 async function call(path, init) {
@@ -61,8 +75,8 @@ function ConnectTracker({ providers, onSaved }) {
           <input
             autoComplete="off"
             onChange={(event) => setConfig({ ...config, [field]: event.target.value })}
-            required
-            type={/token|apiKey/.test(field) ? "password" : "text"}
+            required={!providers[provider].optional?.includes(field)}
+            type={/^(token|apiKey|key)$/.test(field) ? "password" : "text"}
             value={config[field] || ""}
           />
         </label>
@@ -189,7 +203,7 @@ export default function IntegrationsPanel({ reportId }) {
       )}
       {trackers.data?.available && (
         <details open={!connected.length}>
-          <summary>Connect GitHub Issues, Linear, Jira or Asana</summary>
+          <summary>Connect GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com or Notion</summary>
           <ConnectTracker
             onSaved={() => queryClient.invalidateQueries({ queryKey: ["trackers"] })}
             providers={trackers.data.providers}
