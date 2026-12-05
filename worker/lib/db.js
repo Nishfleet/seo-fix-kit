@@ -1,5 +1,6 @@
 import { SCORE_HISTORY_DAYS, deleteReportRowsWithBlobs } from "./report-data.js";
 import { isoSecondsFromNow } from "./text.js";
+import { RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
 
 async function runD1BatchChunks(env, statements = [], chunkSize = 100) {
   for (let index = 0; index < statements.length; index += chunkSize) {
@@ -45,6 +46,11 @@ async function cleanupExpiredRows(env) {
     env.WAITLIST_DB.prepare(`DELETE FROM audit_usage WHERE updated_at < ?`).bind(isoSecondsFromNow(-7 * 24 * 60 * 60)),
     env.WAITLIST_DB.prepare(`DELETE FROM crawler_hits WHERE day < ?`).bind(
       isoSecondsFromNow(-120 * 24 * 60 * 60).slice(0, 10)
+    ),
+    ...["rum_days", "rum_buckets", "rum_pages"].map((table) =>
+      env.WAITLIST_DB.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(
+        isoSecondsFromNow(-RUM_KEEP_DAYS * 24 * 60 * 60).slice(0, 10)
+      )
     ),
     env.WAITLIST_DB.prepare(`DELETE FROM score_history WHERE created_at < ?`).bind(
       isoSecondsFromNow(-SCORE_HISTORY_DAYS * 24 * 60 * 60)
