@@ -128,6 +128,13 @@ export function TeaserReport({ report }) {
             {plural(report.rankTracking.tracked, "tracked keyword")}. Unlock to see which, and who outranks you.
           </p>
         )}
+        {report.cruxHistory && (
+          <p className="teaser-gain">
+            Chrome's real-visitor data rates <strong>{report.cruxHistory.poor}</strong> of your 3 speed measures poor
+            {report.cruxHistory.competitors > 0 && `, next to ${plural(report.cruxHistory.competitors, "competitor")}`}.
+            Unlock the 40-week history.
+          </p>
+        )}
         {report.localRankGrid?.points > 0 && (
           <p className="teaser-gain">
             On Google Maps you make the top 3 at <strong>{report.localRankGrid.top3}</strong> of{" "}

@@ -2,6 +2,7 @@ import { competitorPlaybookTeaser } from "./competitor-playbook.js";
 import { linkProfileTeaser } from "./link-graph.js";
 import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportunities.js";
 import { localRankGridTeaser } from "./local-rank-grid.js";
+import { cruxHistoryTeaser } from "./crux-history.js";
 import { paidAdsTeaser } from "./paid-ads.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
@@ -113,6 +114,7 @@ function teaseReport(report = {}, extra = {}) {
     rankTracking: rankTrackingTeaser(report.rankTracking),
     competitorPlaybook: competitorPlaybookTeaser(report.competitorPlaybook),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
+    cruxHistory: cruxHistoryTeaser(report.cruxHistory),
     paidAds: paidAdsTeaser(report.paidAds),
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
     pageChanges:
