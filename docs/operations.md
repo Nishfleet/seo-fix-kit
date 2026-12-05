@@ -187,6 +187,15 @@ active, so check its page for the current state
 the daily digest and, with what they affect, on `/status` under "Providers
 we depend on".
 
+## Our own brand in AI answers
+
+`ensureOwnBrandTracking` (scheduled, `worker/lib/own-brand-visibility.js`)
+adds `seofixkit.com` once to AI visibility on the founder account: the
+newest founder sign-in, or `OWN_BRAND_OWNER_EMAIL` if set. It brings 20
+buyer prompts and five rivals, runs weekly like any tracked site, and shows
+on the normal AI visibility screen. It seeds once (marker in R2), so
+removing the site keeps it removed. `OWN_BRAND_TRACKING=off` turns it off.
+
 ## Spend tracking
 
 `vendor_spend` keeps per UTC day: owner `*` for paid Google data calls

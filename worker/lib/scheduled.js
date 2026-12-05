@@ -15,6 +15,7 @@ import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runExpiryChecks } from "./expiry.js";
 import { runAiVisibility } from "./ai-visibility.js";
+import { ensureOwnBrandTracking } from "./own-brand-visibility.js";
 import { recordSerpTurbulence } from "./serp-snapshots.js";
 import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
@@ -52,6 +53,7 @@ function scheduledTasks(env) {
   if (String(env.SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED || "").toLowerCase() === "true") {
     tasks.push(["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]);
   }
+  tasks.push(["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)]);
   tasks.push(["runAiVisibility", runAiVisibility]);
   tasks.push(["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)]);
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
