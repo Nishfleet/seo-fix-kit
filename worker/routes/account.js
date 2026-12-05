@@ -4,6 +4,7 @@ import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { exportAccountData } from "../lib/account-export.js";
+import { listWorkspaceEvents, workspaceEventsCsv } from "../lib/audit-log.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 import { agencyWorkspaceAccessForOwner, monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
@@ -382,4 +383,26 @@ async function exportOwnAccount(request, env) {
   });
 }
 
-export { deleteOwnAccount, exportOwnAccount, getAccountSummary, listReports };
+async function getAuditLog(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const url = new URL(request.url);
+  if (url.searchParams.get("format") === "csv") {
+    const events = await listWorkspaceEvents(env, access.ownerEmail, { limit: 5000 });
+    return new Response(workspaceEventsCsv(events), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "cache-control": "no-store",
+        "content-disposition": `attachment; filename="seofixkit-activity-${new Date().toISOString().slice(0, 10)}.csv"`
+      }
+    });
+  }
+  const before = url.searchParams.get("before") || "";
+  const events = await listWorkspaceEvents(env, access.ownerEmail, {
+    limit: 50,
+    before: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(before) ? before : ""
+  });
+  return jsonNoStore({ ok: true, events, nextBefore: events.length === 50 ? events.at(-1).at : "" });
+}
+
+export { deleteOwnAccount, exportOwnAccount, getAccountSummary, getAuditLog, listReports };

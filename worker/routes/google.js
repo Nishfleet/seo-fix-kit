@@ -1,4 +1,5 @@
 import { adsAccountReady } from "../lib/google-ads.js";
+import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { serialize as serializeCookie } from "cookie";
 import { hostKey, pickAnalyticsProperty, pickSearchConsoleSite } from "../../shared/search-data.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -156,6 +157,7 @@ export async function finishGoogleConnect(request, env) {
       scope: grant.scope,
       googleEmail: grant.googleEmail
     });
+    await recordWorkspaceEvent(env, request, { ownerEmail: pending.ownerEmail, action: "google.connected" });
     return backToSites(request, "connected");
   } catch (error) {
     console.error("Google connect failed", error instanceof GoogleApiError ? error.code || error.status : "unknown");

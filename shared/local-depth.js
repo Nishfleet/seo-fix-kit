@@ -550,3 +550,113 @@ export function localDepthTeaser(depth) {
     changes: depth.changes.length + (depth.googleUpdated.length ? 1 : 0)
   };
 }
+
+const LOCAL_TYPES =
+  /^(localbusiness|homeandconstructionbusiness|professionalservice|plumber|electrician|locksmith|roofingcontractor|hvacbusiness|movingcompany|housepainter|generalcontractor|cleaningservice|pestcontrol|autorepair|emergencyservice|medicalbusiness|legalservice|financialservice|realestateagent|store|restaurant|dentist)$/;
+
+export function localBusinessSchema(nodes = []) {
+  const local = nodes.filter((item) => item.types.some((type) => LOCAL_TYPES.test(type)));
+  if (!local.length) return null;
+  const names = (value) =>
+    (Array.isArray(value) ? value : value ? [value] : [])
+      .map((item) => (typeof item === "string" ? item : item?.name || item?.address?.addressLocality || ""))
+      .map((item) => String(item).trim())
+      .filter(Boolean);
+  return {
+    streetAddress: local.some((item) => {
+      const address = item.node.address;
+      return Boolean(typeof address === "string" ? /\d/.test(address) : address?.streetAddress);
+    }),
+    areaServed: [...new Set(local.flatMap((item) => names(item.node.areaServed || item.node.serviceArea)))].slice(0, 30)
+  };
+}
+
+export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
+  const places = (listing?.serviceArea?.places?.placeInfos || [])
+    .map((place) => String(place?.placeName || "").trim())
+    .filter(Boolean);
+  if (!listing || (!places.length && !listing.serviceArea?.businessType)) return [];
+  const name = listing.title || "Your listing";
+  const showsAddress = Boolean((listing.storefrontAddress?.addressLines || []).filter(Boolean).length);
+  const visitsOnly = listing.serviceArea?.businessType === "CUSTOMER_LOCATION_ONLY";
+  const schema = pages.map((page) => page.localSchema).filter(Boolean);
+  const findings = [];
+  if (visitsOnly && showsAddress) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Your service-area listing shows a street address",
+      why: "Google's rules say a business that serves customers at their location, and doesn't take visitors, must hide its address. Listings that break this get suspended.",
+      evidence: `${name} is set to serve customers at their location but shows ${listing.storefrontAddress.addressLines.join(", ")}.`,
+      fix: "In Google Business Profile, open Business information, Location, and clear the business address. Keep the service areas.",
+      acceptance: "The profile lists service areas and no street address.",
+      source: "https://support.google.com/business/answer/9157481",
+      workType: "listing",
+      effort: "5 min"
+    });
+  }
+  if (places.length > 20) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `Your profile lists ${places.length} service areas`,
+      why: "Google allows up to 20 service areas and says they should not reach more than about two hours' drive from your base.",
+      evidence: `${name}: ${places.slice(0, 25).join(", ")}.`,
+      fix: "Keep the 20 cities or postcodes you most want work from, and cover the rest on your site.",
+      acceptance: "The profile lists 20 or fewer service areas.",
+      source: "https://support.google.com/business/answer/9157481",
+      workType: "listing",
+      effort: "10 min"
+    });
+  }
+  if (!showsAddress && schema.some((item) => item.streetAddress)) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Your site's LocalBusiness markup shows the address your Google profile hides",
+      why: "When the profile hides your address, publishing it in structured data tells Google and AI answers a location that customers can't visit, and the two sources disagree.",
+      evidence: `${name} hides its address, but the LocalBusiness JSON-LD on your site has a streetAddress.`,
+      fix: "In the JSON-LD, drop streetAddress (keep locality, region and postcode if you like) and list your service areas in areaServed.",
+      acceptance: "The markup has areaServed and no street address.",
+      source: "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+      workType: "technical",
+      effort: "15 min"
+    });
+  }
+  if (places.length && !schema.some((item) => item.areaServed.length)) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Your site's markup doesn't list the areas you serve",
+      why: "areaServed in LocalBusiness markup tells search engines and AI answers where you work, matching the service areas on your profile.",
+      evidence: `${name} serves ${places.slice(0, 6).join(", ")}${places.length > 6 ? " and more" : ""}; no LocalBusiness markup on the pages checked lists areaServed.`,
+      fix: `Add "areaServed": [${places
+        .slice(0, 4)
+        .map((place) => `"${place}"`)
+        .join(", ")}${places.length > 4 ? ", …" : ""}] to your LocalBusiness JSON-LD.`,
+      acceptance: "The LocalBusiness markup lists your service areas in areaServed.",
+      source: "https://schema.org/areaServed",
+      workType: "technical",
+      effort: "15 min"
+    });
+  }
+  const text = pages.map((page) => (page.rendered?.bodyText || page.static?.bodyText || "").toLowerCase()).join(" ");
+  const missing = places.filter((place) => {
+    const town = place.split(",")[0].trim().toLowerCase();
+    return town.length > 2 && !text.includes(town);
+  });
+  if (places.length && missing.length) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `${missing.length} of your ${places.length} service areas aren't mentioned on your site`,
+      why: "Google and AI answers match a service-area business to a town partly from the site. Areas you never mention rank worst in the local pack.",
+      evidence: `Not found in the pages crawled: ${missing.slice(0, 10).join(", ")}.`,
+      fix: "Say which towns you cover on your service pages, and add a page for each main area with real local detail: jobs done there, travel times and reviews from customers there.",
+      acceptance: "Each service area is named on at least one page.",
+      workType: "content",
+      effort: missing.length > 5 ? "half a day" : "1 hour"
+    });
+  }
+  return findings;
+}

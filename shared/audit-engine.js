@@ -39,7 +39,7 @@ import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
-import { buildLocalDepth, reviewGatingFindings } from "./local-depth.js";
+import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -554,7 +554,8 @@ export function createAuditEngine({
       ...(contentPolicy?.findings || []),
       ...(localSeoPack?.findings || []),
       ...(localDepth?.findings || []),
-      ...reviewGatingFindings(pages)
+      ...reviewGatingFindings(pages),
+      ...serviceAreaFindings({ listing: listedBusiness(options, startUrl), pages })
     ];
     compactTechnicalFacts(pages);
     if (siteFindings.length) {
@@ -973,6 +974,7 @@ export function createAuditEngine({
     const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
     const schemaArticle = articleMeta(pageSchemaNodes);
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
+    const localSchema = localBusinessSchema(pageSchemaNodes);
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
 
@@ -989,6 +991,7 @@ export function createAuditEngine({
       ...(assets ? { assetSummary: assets } : {}),
       ...(merchantGaps.length ? { merchantGaps } : {}),
       ...(orgSameAs ? { orgSameAs } : {}),
+      ...(localSchema ? { localSchema } : {}),
       ...(storeFacts ? { storeFacts } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
@@ -4790,7 +4793,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-05T16:21:58Z",
+  "/": "2026-12-05T16:36:45Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
@@ -4816,7 +4819,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-05T16:17:01Z",
+  "/docs/read-report": "2026-12-05T16:36:45Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
   "/docs/fix-files": "2026-12-05T16:17:01Z",
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",

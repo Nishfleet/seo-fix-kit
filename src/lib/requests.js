@@ -287,6 +287,11 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
+export const fetchAuditLog = async (before = "") =>
+  apiFetch(`/api/account/audit-log${before ? `?before=${encodeURIComponent(before)}` : ""}`, {
+    fallbackError: "Account activity didn’t load. Try again."
+  });
+
 export const fetchAccountSecurity = async () =>
   apiFetch("/api/account/security", { fallbackError: "Your sign-in settings didn’t load. Try again." });
 

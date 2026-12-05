@@ -26,6 +26,13 @@ import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./li
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
+import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
+import {
+  localizedPageResponse,
+  localizedSitemapEntries,
+  refreshLocalizedPages,
+  withPageHreflang
+} from "./routes/localized-pages.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
 import {
@@ -37,6 +44,7 @@ import {
   shouldSample,
   trackDbTime
 } from "./lib/performance.js";
+import { AUDITED_ROUTES, auditRouteResponse } from "./lib/audit-log.js";
 import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
@@ -226,7 +234,64 @@ app.use("*", async (c, next) => {
   return next();
 });
 
+const INTERNAL_HEADERS = ["cf-ipcountry", "accept-language", "user-agent"];
+
+function renderEnglishPage(env, origin, sourceHeaders = new Headers()) {
+  return (path) => {
+    const headers = new Headers({ accept: "text/html" });
+    for (const name of INTERNAL_HEADERS) if (sourceHeaders.get(name)) headers.set(name, sourceHeaders.get(name));
+    return app.fetch(new Request(`${origin}${path}`, { headers }), env, {
+      waitUntil() {},
+      passThroughOnException() {}
+    });
+  };
+}
+
+for (const path of LOCALIZED_PATHS) {
+  app.use(path, async (c, next) => {
+    await next();
+    if (c.req.method !== "GET") return;
+    const updated = await withPageHreflang(c.res, c.env, originOf(c), path);
+    if (updated === c.res) return;
+    c.res = undefined;
+    c.res = updated;
+  });
+}
+
+for (const lang of LOCALES) {
+  app.get(`/${lang}`, (c) => c.redirect(`/${lang}/`, 301));
+  for (const path of LOCALIZED_PATHS) {
+    app.get(localizedPath(lang, path), async (c) => {
+      const origin = originOf(c);
+      const response = await localizedPageResponse({
+        env: c.env,
+        origin,
+        lang,
+        path,
+        renderEnglish: renderEnglishPage(c.env, origin, c.req.raw.headers)
+      });
+      return response || c.notFound();
+    });
+  }
+}
+
 const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+app.use("/api/*", async (c, next) => {
+  await next();
+  const pattern = routePath(c, -1);
+  const key = `${c.req.method} ${pattern}`;
+  if (!AUDITED_ROUTES.has(key) || !c.env?.WAITLIST_DB) return;
+  const segments = new URL(c.req.url).pathname.split("/");
+  const params = Object.fromEntries(
+    pattern
+      .split("/")
+      .map((part, index) => [part, segments[index]])
+      .filter(([part]) => part.startsWith(":"))
+      .map(([part, value]) => [part.slice(1), decodeURIComponent(value || "")])
+  );
+  await auditRouteResponse(c.env, c.req.raw, key, params, c.res);
+});
 
 app.use("*", async (c, next) => {
   const { pathname } = new URL(c.req.url);
@@ -321,6 +386,7 @@ app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.get("/api/account/export", route(account.exportOwnAccount));
+app.get("/api/account/audit-log", route(account.getAuditLog));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
@@ -563,6 +629,8 @@ app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
 app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
+app.get("/admin/data-requests", route(admin.exportSubjectAdmin));
+app.post("/admin/data-requests/erase", route(admin.eraseSubjectAdmin));
 app.get("/admin/feedback", route(feedback.listFeedback));
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
@@ -657,7 +725,19 @@ for (const keyPath of indexNowKeyFilePaths()) {
     textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
   );
 }
-app.get("/sitemap.xml", (c) => textResponse(rootSitemap(originOf(c)), "application/xml; charset=utf-8"));
+app.get("/sitemap.xml", async (c) => {
+  const origin = originOf(c);
+  const localized = await localizedSitemapEntries(c.env, origin);
+  const xml = rootSitemap(origin);
+  return textResponse(
+    localized
+      ? xml
+          .replace("<urlset ", '<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" ')
+          .replace("</urlset>", `${localized}</urlset>`)
+      : xml,
+    "application/xml; charset=utf-8"
+  );
+});
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c)), "text/plain; charset=utf-8"));
 app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c)), "text/plain; charset=utf-8"));
 
@@ -887,7 +967,16 @@ export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 
 export default {
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(runScheduledTasks(env, scheduledTasks(env)));
+    ctx.waitUntil(
+      runScheduledTasks(env, [
+        ...scheduledTasks(env),
+        [
+          "refreshLocalizedPages",
+          (scheduledEnv) =>
+            refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
+        ]
+      ])
+    );
   },
 
   async queue(batch, rawEnv) {

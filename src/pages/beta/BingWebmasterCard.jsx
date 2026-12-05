@@ -4,6 +4,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { disconnectBingWebmaster, fetchBingWebmasterStatus, saveBingWebmasterKey } from "../../lib/requests.js";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 export function BingWebmasterCard() {
   const queryClient = useQueryClient();
@@ -29,7 +30,10 @@ export function BingWebmasterCard() {
     <section className="app-card" aria-labelledby="bing-webmaster-title">
       <div className="app-card-head">
         <div>
-          <h2 id="bing-webmaster-title">Backlinks from Bing Webmaster Tools</h2>
+          <h2 id="bing-webmaster-title">
+            Backlinks from Bing Webmaster Tools{" "}
+            <HelpLink article="bing-webmaster-tools" label="Connect Bing Webmaster Tools" />
+          </h2>
           <p className="app-card-subtle">
             Paste your free Bing Webmaster API key once. Every audit then pulls the links pointing at your most-linked
             pages and checks each one is still live, with fixes for lost, broken and risky links. Read-only.

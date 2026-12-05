@@ -1,0 +1,205 @@
+import { csvCell, requestIpHash, sha256Hex } from "./security.js";
+import { cleanText } from "./text.js";
+
+const AUDIT_KEEP_DAYS = 400;
+
+const AUDIT_ACTIONS = Object.freeze({
+  "team.member_added": "Teammate added",
+  "team.member_removed": "Teammate removed",
+  "api_key.created": "API key created",
+  "api_key.revoked": "API key revoked",
+  "webhook.added": "Webhook added",
+  "webhook.removed": "Webhook removed",
+  "branding.changed": "Report branding changed",
+  "report_domain.added": "Report domain added",
+  "report_domain.verified": "Report domain verified",
+  "report_domain.removed": "Report domain removed",
+  "report.shared": "Report shared",
+  "report.share_revoked": "Report share link revoked",
+  "site.added": "Site added",
+  "site.verified": "Site verified",
+  "monitoring.started": "Weekly check turned on",
+  "monitoring.stopped": "Weekly check turned off",
+  "google.connected": "Google connected",
+  "google.disconnected": "Google disconnected",
+  "bing.connected": "Bing Webmaster Tools connected",
+  "bing.disconnected": "Bing Webmaster Tools disconnected",
+  "microsoft_ads.connected": "Microsoft Ads connected",
+  "microsoft_ads.disconnected": "Microsoft Ads disconnected",
+  "github.connected": "GitHub connected",
+  "github.disconnected": "GitHub disconnected",
+  "github.pr_opened": "GitHub fix pull request opened",
+  "cms.connected": "Site CMS connected",
+  "cms.disconnected": "Site CMS disconnected",
+  "cms.fixes_applied": "Fixes applied to the site",
+  "cms.fix_undone": "Fix undone",
+  "cms.all_fixes_undone": "All fixes undone",
+  "ai_fixes.reviewed": "AI-written fixes reviewed",
+  "google_ads.changes_applied": "Google Ads changes applied",
+  "google_ads.ad_published": "Google Ads draft published",
+  "tracker.connected": "Issue tracker connected",
+  "tracker.disconnected": "Issue tracker disconnected",
+  "widget.created": "Audit widget turned on",
+  "widget.removed": "Audit widget turned off",
+  "billing.checkout_started": "Plan checkout started",
+  "billing.portal_opened": "Billing portal opened",
+  "email_preferences.changed": "Email settings changed",
+  "account.data_exported": "Account data downloaded",
+  "passkey.added": "Passkey added",
+  "passkey.removed": "Passkey removed",
+  "session.revoked": "Device signed out",
+  "session.revoked_all": "Signed out everywhere"
+});
+
+const AUDITED_ROUTES = new Map(
+  Object.entries({
+    "POST /api/team/members": ["team.member_added", (json) => json?.member?.email],
+    "DELETE /api/team/members/:id": ["team.member_removed"],
+    "POST /api/developer/tokens": ["api_key.created", (json) => json?.token?.label],
+    "DELETE /api/developer/tokens/:id": ["api_key.revoked"],
+    "POST /api/developer/webhooks": ["webhook.added", (json) => json?.webhook?.url && safeHost(json.webhook.url)],
+    "DELETE /api/developer/webhooks/:id": ["webhook.removed"],
+    "POST /api/branding": ["branding.changed"],
+    "POST /api/report-domains": ["report_domain.added", (json) => json?.domain?.domain],
+    "POST /api/report-domains/:id/verify": ["report_domain.verified"],
+    "DELETE /api/report-domains/:id": ["report_domain.removed"],
+    "POST /api/reports/:id/share": ["report.shared"],
+    "DELETE /api/report-shares/:id": ["report.share_revoked"],
+    "POST /api/sites/claim": ["site.added", (json) => json?.site?.host],
+    "POST /api/sites/verify": ["site.verified", (json) => json?.site?.host],
+    "POST /api/audit/schedules": ["monitoring.started", (json) => json?.schedule?.targetHost],
+    "DELETE /api/audit/schedules/:id": ["monitoring.stopped"],
+    "DELETE /api/google": ["google.disconnected"],
+    "PUT /api/bing-webmaster": ["bing.connected"],
+    "DELETE /api/bing-webmaster": ["bing.disconnected"],
+    "DELETE /api/microsoft-ads": ["microsoft_ads.disconnected"],
+    "DELETE /api/github": ["github.disconnected"],
+    "POST /api/reports/:id/github-pr": ["github.pr_opened", (json) => json?.pullRequest?.url],
+    "DELETE /api/fix-connections/:id": ["cms.disconnected"],
+    "POST /api/fix-connections/:id/revert-all": ["cms.all_fixes_undone"],
+    "POST /api/reports/:id/cms-fixes/apply": ["cms.fixes_applied"],
+    "POST /api/reports/:id/cms-fixes/:applicationId/rollback": ["cms.fix_undone"],
+    "POST /api/reports/:id/ai-fixes/review": ["ai_fixes.reviewed"],
+    "POST /api/reports/:id/ads-changes": ["google_ads.changes_applied"],
+    "POST /api/reports/:id/ad-drafts": ["google_ads.ad_published"],
+    "POST /api/trackers": ["tracker.connected", (json) => json?.tracker?.provider],
+    "DELETE /api/trackers/:provider": ["tracker.disconnected"],
+    "POST /api/widget": ["widget.created"],
+    "DELETE /api/widget": ["widget.removed"],
+    "POST /api/beta/monitoring-checkout": ["billing.checkout_started", () => "Pro"],
+    "POST /api/beta/agency-checkout": ["billing.checkout_started", () => "Agency Workspace"],
+    "POST /api/billing/portal": ["billing.portal_opened"],
+    "POST /api/account/email-preferences": ["email_preferences.changed"],
+    "GET /api/account/export": ["account.data_exported"],
+    "POST /api/passkeys/register": ["passkey.added", (json) => json?.passkey?.name],
+    "DELETE /api/passkeys/:id": ["passkey.removed"],
+    "POST /api/account/sessions/revoke": ["session.revoked"],
+    "POST /api/account/sessions/revoke-all": ["session.revoked_all"]
+  })
+);
+
+function safeHost(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+function requestCountry(request) {
+  const country = String(request?.cf?.country || request?.headers?.get("cf-ipcountry") || "").toUpperCase();
+  return /^[A-Z]{2}$/.test(country) && !["XX", "T1"].includes(country) ? country : "";
+}
+
+async function recordWorkspaceEvent(env, request, { ownerEmail, action, target = "", actor = "" }) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !AUDIT_ACTIONS[action]) return;
+  try {
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO workspace_audit_log (id, owner_email, actor, action, target, country, ip_hash, created_at) VALUES
+        (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        crypto.randomUUID(),
+        ownerEmail,
+        cleanText(actor || ownerEmail, 254),
+        action,
+        cleanText(target, 300),
+        request ? requestCountry(request) : "",
+        request ? await requestIpHash(request) : "",
+        new Date().toISOString()
+      )
+      .run();
+  } catch (error) {
+    console.error("Workspace audit write failed", error?.message);
+  }
+}
+
+function sessionToken(request) {
+  const cookies = request.headers.get("cookie") || "";
+  const match = cookies.match(/(?:^|;\s*)(?:__Host-sfk_session|sfk_beta_session)=([^;]+)/);
+  return request.headers.get("x-beta-session") || (match ? decodeURIComponent(match[1]) : "");
+}
+
+async function sessionOwner(env, request) {
+  const token = sessionToken(request);
+  if (!token) return "";
+  const row = await env.WAITLIST_DB.prepare(`SELECT owner_email FROM beta_sessions WHERE token_hash = ? LIMIT 1`)
+    .bind(await sha256Hex(token))
+    .first();
+  return row?.owner_email || "";
+}
+
+async function auditRouteResponse(env, request, routeKey, params, response) {
+  const entry = AUDITED_ROUTES.get(routeKey);
+  if (!entry || !response || response.status >= 400) return;
+  const ownerEmail = await sessionOwner(env, request);
+  if (!ownerEmail) return;
+  const [action, pick] = entry;
+  let picked = "";
+  if (pick && (response.headers.get("content-type") || "").includes("application/json")) {
+    const body = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    picked = String(pick(body) || "");
+  } else if (pick) {
+    picked = String(pick(null) || "");
+  }
+  const target = picked || params.id || params.provider || params.applicationId || "";
+  await recordWorkspaceEvent(env, request, { ownerEmail, action, target });
+}
+
+async function listWorkspaceEvents(env, ownerEmail, { limit = 100, before = "" } = {}) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, actor, action, target, country, created_at FROM workspace_audit_log WHERE owner_email = ? AND
+      created_at < ? ORDER BY created_at DESC LIMIT ?`
+  )
+    .bind(ownerEmail, before || "9999", Math.min(Math.max(Number(limit) || 100, 1), 5000))
+    .all();
+  return rows.results.map((row) => ({
+    id: row.id,
+    at: row.created_at,
+    actor: row.actor,
+    action: row.action,
+    label: AUDIT_ACTIONS[row.action] || row.action,
+    target: row.target,
+    country: row.country
+  }));
+}
+
+function workspaceEventsCsv(events) {
+  const rows = [["Time (UTC)", "Who", "What", "Action code", "Item", "Country"]];
+  for (const event of events)
+    rows.push([event.at, event.actor, event.label, event.action, event.target, event.country]);
+  return `${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
+
+export {
+  AUDIT_ACTIONS,
+  AUDIT_KEEP_DAYS,
+  AUDITED_ROUTES,
+  auditRouteResponse,
+  listWorkspaceEvents,
+  recordWorkspaceEvent,
+  workspaceEventsCsv
+};

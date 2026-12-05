@@ -263,6 +263,28 @@ needed.
   $299 that day. Raise the regional Fix Pack products too, if set: T1 to $119, T2 to $179
   (`docs/regional-pricing.md`).
 
+## Data requests (access and erasure)
+
+Anyone can email support@seofixkit.com asking for a copy of their data or its
+deletion, with or without an account (privacy page, "If you don't have an
+account"). Reply to the sending address first to confirm it is theirs, then
+answer within 30 days:
+
+- Copy: `GET /admin/data-requests?email=ADDRESS` (admin session or bearer
+  token) downloads every row that names the address in any email column:
+  account tables, waitlist, support chat, audit-widget leads, teammates,
+  referrals. Secrets are withheld. Send the file as the reply.
+- Erase: `POST /admin/data-requests/erase` with
+  `{"email": "ADDRESS", "confirmEmail": "ADDRESS"}`. If the address owns an
+  account this runs the normal account deletion (same blockers: open Fix Pack,
+  live subscription, open checkout); it then removes the address from support
+  chat, widget leads, the waitlist and referral records.
+
+Both write to the admin audit log.
+
+Customers see their own workspace activity log under Billing, "Account
+activity" (`/api/account/audit-log`, CSV with `?format=csv`), kept 13 months.
+
 ## Support inbox and roadmap
 
 The promise we publish lives in `shared/support-promise.js` (chat, /support,

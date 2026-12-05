@@ -20,6 +20,7 @@ import {
   expiryDetail,
   uptimeDetail
 } from "../../lib/labels.js";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
@@ -151,7 +152,9 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
       )}
       <section className="app-card" id="new-audit" aria-labelledby="new-audit-title">
         <div className="app-card-head">
-          <h2 id="new-audit-title">New audit</h2>
+          <h2 id="new-audit-title">
+            New audit <HelpLink article="first-audit" label="Run your first audit" />
+          </h2>
         </div>
         {auditPanel}
       </section>
@@ -443,7 +446,9 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
       {loaded && (
         <section className="app-card" aria-labelledby="fix-packs-title">
           <div className="app-card-head">
-            <h2 id="fix-packs-title">Fix Packs</h2>
+            <h2 id="fix-packs-title">
+              Fix Packs <HelpLink article="fix-files" label="Use your fix files" />
+            </h2>
             <Link className="app-card-link" to="/beta/billing">
               Billing
             </Link>
@@ -526,7 +531,9 @@ export function SitesPage({
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
       <section className="app-card" aria-labelledby="add-site-title">
         <div className="app-card-head">
-          <h2 id="add-site-title">Add a site</h2>
+          <h2 id="add-site-title">
+            Add a site <HelpLink article="verify-site" label="Verify your site" />
+          </h2>
         </div>
         <p className="app-card-text">
           Enter your domain. We’ll give you a tag to paste into your homepage (or a DNS record) that shows you own it.
@@ -837,7 +844,9 @@ function EmailUpdatesCard() {
     <section className="app-card email-updates" aria-labelledby="email-updates-title">
       <div className="app-card-head">
         <div>
-          <h2 id="email-updates-title">Email updates</h2>
+          <h2 id="email-updates-title">
+            Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
+          </h2>
           <p className="app-card-subtle">
             Get an email when an audit finishes, and after each weekly check with what you fixed, what’s new and what to
             fix next.
@@ -902,7 +911,9 @@ export function DeveloperApiPanel({
       <section className="app-card" aria-labelledby="api-keys-title">
         <div className="app-card-head">
           <div>
-            <h2 id="api-keys-title">API keys</h2>
+            <h2 id="api-keys-title">
+              API keys <HelpLink article="api-keys" label="API keys" />
+            </h2>
             <p className="app-card-subtle">Run audits and read results from your own code.</p>
           </div>
           <div className="app-card-actions">
@@ -966,7 +977,9 @@ export function DeveloperApiPanel({
       <section className="app-card" aria-labelledby="webhooks-title">
         <div className="app-card-head">
           <div>
-            <h2 id="webhooks-title">Alerts and webhooks</h2>
+            <h2 id="webhooks-title">
+              Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
+            </h2>
             <p className="app-card-subtle">
               Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in a
               channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a fixed problem
