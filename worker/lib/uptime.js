@@ -190,9 +190,21 @@ async function checkSchedule(env, storedSchedule, now, appOrigin) {
   await db
     .prepare(
       `UPDATE audit_schedules SET uptime_status = ?, uptime_checked_at = ?, uptime_fail_count = ?, uptime_first_fail_at
-        = ?, uptime_down_since = ?, uptime_last_error = ?, uptime_alerted = ? WHERE id = ? AND status = 'active'`
+        = ?, uptime_down_since = ?, uptime_last_error = ?, uptime_alerted = ?, uptime_last_down_at = CASE WHEN ? =
+        'down' THEN ? ELSE uptime_last_down_at END WHERE id = ? AND status = 'active'`
     )
-    .bind(status, now, fails, firstFailAt, outageStart, result.up ? null : result.error, alerted, schedule.id)
+    .bind(
+      status,
+      now,
+      fails,
+      firstFailAt,
+      outageStart,
+      result.up ? null : result.error,
+      alerted,
+      status,
+      now,
+      schedule.id
+    )
     .run();
   if (!result.up) return status === "down" ? "down" : "failing";
   return "up";
@@ -228,4 +240,4 @@ async function runUptimeChecks(env) {
   return outcomes;
 }
 
-export { buildUptimeEmail, runUptimeChecks, uptimeAlertsIncluded };
+export { PAID_OWNER_SQL, buildUptimeEmail, runUptimeChecks, uptimeAlertsIncluded };

@@ -9,6 +9,7 @@ import {
   dodoMonitoringProductId
 } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
+import { countryName, PRICE_TIERS, regionalProduct } from "../../shared/regional-pricing.js";
 import { KEYWORD_VOLUME_CAPS } from "../../shared/keyword-volume.js";
 import { GRID_KEYWORD_CAPS } from "../../shared/local-rank-grid.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
@@ -27,6 +28,7 @@ const PAID_PLANS = [
   {
     key: OFFER_KEYS.FIX_PACK,
     productId: dodoFixPackProductId,
+    envName: "DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID",
     name: "Fix Pack",
     summary:
       "Unlock one report: every problem, the page it is on, the evidence and ready-to-ship fix files. We go through them with you, then a rerun shows what got fixed.",
@@ -37,6 +39,8 @@ const PAID_PLANS = [
     key: OFFER_KEYS.MONITORING,
     productId: dodoMonitoringProductId,
     annualProductId: dodoMonitoringAnnualProductId,
+    envName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID",
+    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID",
     name: "Pro",
     summary:
       "Every report you run, unlocked, with fix files for each one. For site owners who audit again after every change.",
@@ -47,6 +51,8 @@ const PAID_PLANS = [
     key: OFFER_KEYS.AGENCY_WORKSPACE,
     productId: dodoAgencyProductId,
     annualProductId: dodoAgencyAnnualProductId,
+    envName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ID",
+    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID",
     name: "Agency Workspace",
     summary:
       "Every report unlocked, plus your logo, colours and domain on client reports, the lead-capture audit widget and room for 25 client sites.",
@@ -81,10 +87,10 @@ export function dodoProductPrice(product) {
   return { amountMinor, currency, price: formatMinorCurrency(amountMinor, currency).replace(/\.00$/, ""), cadence };
 }
 
-export function fixPackScheduledPrice(launchDate, now) {
+export function fixPackScheduledPrice(launchDate, now, offer = EARLY_BIRD) {
   const launch = /^\d{4}-\d{2}-\d{2}$/.test(String(launchDate || "")) ? Date.parse(`${launchDate}T00:00:00Z`) : NaN;
-  const ended = Number.isFinite(launch) && now.getTime() >= launch + EARLY_BIRD.days * 86_400_000;
-  const dollars = ended ? EARLY_BIRD.regularPrice : EARLY_BIRD.price;
+  const ended = Number.isFinite(launch) && now.getTime() >= launch + offer.days * 86_400_000;
+  const dollars = ended ? offer.regularPrice : offer.price;
   return { amountMinor: dollars * 100, currency: "USD", price: `$${dollars}`, cadence: "One-time" };
 }
 
@@ -157,7 +163,12 @@ export function annualOffer(monthly, yearly) {
   return { price: yearly.price, cadence: "Per year", savePct: savePct > 0 ? savePct : 0 };
 }
 
-export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) {
+export function fixPackOfferForTier(tier = "") {
+  const regional = tier ? PRICE_TIERS[tier]?.fixPack : null;
+  return regional ? { ...EARLY_BIRD, ...regional } : EARLY_BIRD;
+}
+
+export function publicPlans(env = {}, { now = new Date(), products = {}, tiers = {}, country = "" } = {}) {
   const teaser = teaserReportsOn(env);
   const free = {
     key: "free",
@@ -174,26 +185,40 @@ export function publicPlans(env = {}, { now = new Date(), products = {} } = {}) 
     cta: { label: "Audit your site free", href: "/#get-started" },
     featured: true
   };
-  const paid = PAID_PLANS.filter((plan) => plan.productId(env)).map(({ productId, annualProductId, ...plan }) => {
-    void productId;
-    void annualProductId;
-    const fromDodo = dodoProductPrice(products[plan.key]);
-    const listed =
-      fromDodo || (plan.key === OFFER_KEYS.FIX_PACK ? fixPackScheduledPrice(env.SEOFIXKIT_LAUNCH_DATE, now) : null);
-    const offer = plan.key === OFFER_KEYS.FIX_PACK ? earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now) : null;
-    return {
-      ...plan,
-      price: listed?.price || "",
-      cadence: listed
-        ? plan.key === OFFER_KEYS.FIX_PACK
-          ? "One-time, per report"
-          : listed.cadence
-        : "Price shown at checkout",
-      earlyBird: offer && listed?.currency === "USD" && listed.amountMinor === EARLY_BIRD.price * 100 ? offer : null,
-      annual: annualOffer(fromDodo, dodoProductPrice(products[`${plan.key}:year`]))
-    };
-  });
-  return { teaser, plans: [free, ...paid], extras: keyedPlanFeatures(env) };
+  const paid = PAID_PLANS.filter((plan) => plan.productId(env)).map(
+    ({ productId, annualProductId, envName, annualEnvName, ...plan }) => {
+      void productId;
+      void annualProductId;
+      void envName;
+      void annualEnvName;
+      const fromDodo = dodoProductPrice(products[plan.key]);
+      const fixPackOffer = fixPackOfferForTier(tiers[plan.key]);
+      const listed =
+        fromDodo ||
+        (plan.key === OFFER_KEYS.FIX_PACK ? fixPackScheduledPrice(env.SEOFIXKIT_LAUNCH_DATE, now, fixPackOffer) : null);
+      const offer =
+        plan.key === OFFER_KEYS.FIX_PACK ? earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now, fixPackOffer) : null;
+      return {
+        ...plan,
+        price: listed?.price || "",
+        cadence: listed
+          ? plan.key === OFFER_KEYS.FIX_PACK
+            ? "One-time, per report"
+            : listed.cadence
+          : "Price shown at checkout",
+        earlyBird:
+          offer && listed?.currency === "USD" && listed.amountMinor === fixPackOffer.price * 100 ? offer : null,
+        annual: annualOffer(fromDodo, dodoProductPrice(products[`${plan.key}:year`]))
+      };
+    }
+  );
+  const adjusted = Boolean(country) && Object.values(tiers).some(Boolean);
+  return {
+    teaser,
+    plans: [free, ...paid],
+    extras: keyedPlanFeatures(env),
+    region: adjusted ? { country, name: countryName(country) } : null
+  };
 }
 
 // eslint-disable-next-line no-restricted-globals -- fixed vendor host (the Dodo API), as fetchDodoJson in billing.js
@@ -223,16 +248,19 @@ async function dodoProduct(env, productId, { fetchImpl = fetch, cache }) {
 
 export async function loadPublicPlans(
   env = {},
-  { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}
+  { now = new Date(), fetchImpl, cache = globalThis.caches?.default, country = "" } = {}
 ) {
   const configured = PAID_PLANS.flatMap((plan) => [
-    [plan.key, plan.productId(env)],
-    [`${plan.key}:year`, plan.annualProductId?.(env) || ""]
-  ]).filter(([, id]) => id);
+    [plan.key, regionalProduct(env, plan.envName, country)],
+    [`${plan.key}:year`, plan.annualEnvName ? regionalProduct(env, plan.annualEnvName, country) : { productId: "" }]
+  ]).filter(([, product]) => product.productId);
+  const tiers = Object.fromEntries(configured.map(([key, product]) => [key, product.tier || ""]));
   const products = Object.fromEntries(
-    await Promise.all(configured.map(async ([key, id]) => [key, await dodoProduct(env, id, { fetchImpl, cache })]))
+    await Promise.all(
+      configured.map(async ([key, product]) => [key, await dodoProduct(env, product.productId, { fetchImpl, cache })])
+    )
   );
-  return publicPlans(env, { now, products });
+  return publicPlans(env, { now, products, tiers, country: String(country || "").toUpperCase() });
 }
 
 export async function listedPlanPrice(

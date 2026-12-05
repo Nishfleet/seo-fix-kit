@@ -162,10 +162,26 @@ export function emailButton(href, label) {
   ].join("");
 }
 
-/** @param {{ preheader?: string, body?: string }} [parts]
+/** @param {{ preheader?: string, body?: string, brand?: { name: string, logoUrl?: string, color?: string, footer?: string } | null }} [parts]
  * @returns {string}
  */
-export function emailLayout({ preheader = "", body = "" } = {}) {
+export function emailLayout({ preheader = "", body = "", brand = null } = {}) {
+  const brandColor = brand?.color && /^#[0-9a-f]{6}$/i.test(brand.color) ? brand.color : ACCENT;
+  const logo = brand?.logoUrl && /^https:\/\//.test(brand.logoUrl) ? brand.logoUrl : "";
+  const header = brand
+    ? `<span class="sfk-brand" style="color:${INK};font-family:${EMAIL_FONT};font-size:16px;font-weight:650;letter-spacing:-0.015em;line-height:28px">${logo ? `<img src="${escapeHtml(logo)}" height="28" alt="" style="border:0;display:inline-block;margin-right:10px;max-width:120px;vertical-align:middle">` : ""}<span style="vertical-align:middle">${escapeHtml(brand.name)}</span></span>`
+    : [
+        `<a href="${SITE_ORIGIN}" class="sfk-brand" style="color:${INK};font-family:${EMAIL_FONT};font-size:16px;font-weight:650;letter-spacing:-0.015em;line-height:28px;text-decoration:none">`,
+        `<img src="${SITE_ORIGIN}/brand/app-icon-48.png" width="28" height="28" alt="" style="border:0;border-radius:7px;display:inline-block;height:28px;margin-right:10px;outline:none;vertical-align:middle;width:28px">`,
+        '<span class="sfk-brand" style="vertical-align:middle">SEO Fix Kit</span>',
+        "</a>"
+      ].join("");
+  const footer = brand
+    ? `<span style="border-top:3px solid ${brandColor};display:inline-block;padding-top:8px">${escapeHtml(brand.footer || brand.name)}</span>`
+    : [
+        `SEO Fix Kit &middot; <a href="${SITE_ORIGIN}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">seofixkit.com</a><br />`,
+        `For help, email <a href="mailto:${SUPPORT_EMAIL}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">${SUPPORT_EMAIL}</a>.`
+      ].join("");
   const preview = String(preheader || "").trim();
   return [
     "<!doctype html>",
@@ -177,7 +193,7 @@ export function emailLayout({ preheader = "", body = "" } = {}) {
     '<meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />',
     '<meta name="color-scheme" content="light dark" />',
     '<meta name="supported-color-schemes" content="light dark" />',
-    "<title>SEO Fix Kit</title>",
+    `<title>${brand ? escapeHtml(brand.name) : "SEO Fix Kit"}</title>`,
     `<style>${STYLE}</style>`,
     "</head>",
     `<body class="sfk-page" style="background:${PAGE};margin:0;padding:0;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">`,
@@ -191,10 +207,7 @@ export function emailLayout({ preheader = "", body = "" } = {}) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;max-width:560px">',
     "<tr>",
     `<td style="padding:0 2px 20px">`,
-    `<a href="${SITE_ORIGIN}" class="sfk-brand" style="color:${INK};font-family:${EMAIL_FONT};font-size:16px;font-weight:650;letter-spacing:-0.015em;line-height:28px;text-decoration:none">`,
-    `<img src="${SITE_ORIGIN}/brand/app-icon-48.png" width="28" height="28" alt="" style="border:0;border-radius:7px;display:inline-block;height:28px;margin-right:10px;outline:none;vertical-align:middle;width:28px">`,
-    '<span class="sfk-brand" style="vertical-align:middle">SEO Fix Kit</span>',
-    "</a>",
+    header,
     "</td>",
     "</tr>",
     "<tr>",
@@ -204,8 +217,7 @@ export function emailLayout({ preheader = "", body = "" } = {}) {
     "</tr>",
     "<tr>",
     `<td class="sfk-muted" style="padding:24px 2px 0;font-family:${EMAIL_FONT};font-size:12px;line-height:18px;color:${MUTED}">`,
-    `SEO Fix Kit &middot; <a href="${SITE_ORIGIN}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">seofixkit.com</a><br />`,
-    `For help, email <a href="mailto:${SUPPORT_EMAIL}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">${SUPPORT_EMAIL}</a>.`,
+    footer,
     "</td>",
     "</tr>",
     "</table>",

@@ -29,8 +29,59 @@ export const RETIRED_RICH_RESULT_TYPES = new Map([
   ["SpecialAnnouncement", "Special announcement results (removed 2025)"],
   ["EstimatedSalary", "Estimated salary results (removed 2025)"],
   ["OccupationAggregationByEmployer", "Estimated salary results (removed 2025)"],
-  ["Quiz", "Practice problem results (removed 2026)"]
+  ["Quiz", "Practice problem results (removed 2026)"],
+  ["Dataset", "Not a Google Search result; only Google Dataset Search reads it"],
+  ["CourseInstance", "Course info results (removed 2025)"]
 ]);
+const RETIRED_BY_SHAPE = [
+  [
+    "Course",
+    (node) => ["hasCourseInstance", "offers", "courseSchedule"].some((key) => node[key] !== undefined),
+    "Course info results (removed 2025)"
+  ],
+  [
+    "VideoObject",
+    (node) =>
+      ["learningResourceType", "educationalLevel", "educationalAlignment"].some((key) => node[key] !== undefined),
+    "Learning video results (removed 2025)"
+  ],
+  ["Car", (node) => node.offers !== undefined, "Vehicle listing results (removed 2025)"],
+  ["Vehicle", (node) => node.offers !== undefined, "Vehicle listing results (removed 2025)"]
+];
+
+const FAQ_ELIGIBLE_HOST =
+  /\.(?:gov|mil)(?:\.[a-z]{2})?$|\.gov\.[a-z]{2}$|(?:^|\.)(?:nhs\.uk|nhs\.net|gc\.ca|europa\.eu|gouv\.fr|bund\.de|who\.int)$/i;
+
+export function faqRichResultLimited(url = "") {
+  try {
+    return !FAQ_ELIGIBLE_HOST.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function retiredMarkup(jsonTexts = []) {
+  const found = new Map();
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    const types = [node["@type"]].flat().filter(Boolean).map(String);
+    for (const type of types) {
+      if (RETIRED_RICH_RESULT_TYPES.has(type)) found.set(type, RETIRED_RICH_RESULT_TYPES.get(type));
+      for (const [name, matches, label] of RETIRED_BY_SHAPE) if (type === name && matches(node)) found.set(type, label);
+    }
+    Object.entries(node).forEach(([key, value]) => key !== "@context" && visit(value));
+  };
+  for (const text of jsonTexts) {
+    try {
+      visit(JSON.parse(text));
+    } catch {
+      continue;
+    }
+  }
+  return found;
+}
+
 const quotedAttr = (tag, name) => {
   const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
@@ -337,24 +388,48 @@ export function hygieneFindings({ pages = [] } = {}) {
     );
 
   const retired = html
-    .map((page) => ({
-      page,
-      types: [...new Set((page.static?.schemaTypes || []).filter((type) => RETIRED_RICH_RESULT_TYPES.has(type)))]
-    }))
-    .filter((item) => item.types.length);
+    .map((page) => {
+      const labels = retiredMarkup(page.static?.schemaJson || []);
+      for (const type of page.static?.schemaTypes || [])
+        if (RETIRED_RICH_RESULT_TYPES.has(type)) labels.set(type, RETIRED_RICH_RESULT_TYPES.get(type));
+      return { page, labels };
+    })
+    .filter((item) => item.labels.size);
   if (retired.length) {
-    const types = [...new Set(retired.flatMap((item) => item.types))];
+    const labels = new Map(retired.flatMap((item) => [...item.labels]));
     findings.push(
       finding(
         "notice",
         "Structured data for rich results Google has retired",
-        "Google no longer shows a rich result for these schema types, so the markup earns nothing in Google Search. It isn't harmful, but time spent maintaining it is wasted.",
-        `${types.map((type) => `${type}: ${RETIRED_RICH_RESULT_TYPES.get(type)}`).join("; ")}. Found on ${where(retired.map((item) => item.page))}.`,
-        "Stop adding these types to new pages. Keep them only if another consumer (an AI engine, a partner feed) still reads them, and put the effort into supported types such as Product, Article, Organization and BreadcrumbList.",
+        "Google no longer shows a rich result for this markup, so it earns nothing in Google Search. It isn't harmful, but time spent maintaining it is wasted.",
+        `${[...labels].map(([type, label]) => `${type}: ${label}`).join("; ")}. Found on ${where(retired.map((item) => item.page))}.`,
+        "Stop adding this markup to new pages. Keep it only if another consumer (an AI engine, Dataset Search, a partner feed) still reads it, and put the effort into supported types such as Product, Article, Organization and BreadcrumbList.",
         { effort: "5-15 min", source: RETIRED_DOC }
       )
     );
   }
+
+  const faq = html.filter(
+    (page) =>
+      !page.rawUnavailable &&
+      (page.static?.schemaTypes || []).includes("FAQPage") &&
+      faqRichResultLimited(page.finalUrl || page.url)
+  );
+  if (faq.length)
+    findings.push(
+      finding(
+        "good",
+        "FAQ markup helps AI answers, though Google shows FAQ rich results only for government and health sites",
+        "Since August 2023 Google shows the FAQ dropdown under a listing only for well-known government and health websites, so this markup won't add one here. It still tells AI answer engines and other search engines which questions the page answers, so it is worth keeping.",
+        `FAQPage markup on ${where(faq)}.`,
+        "Nothing to fix. Keep the FAQ markup in step with the questions shown on the page, and don't count on a FAQ rich result in Google.",
+        {
+          type: "guard",
+          effort: "",
+          source: "https://developers.google.com/search/blog/2023/08/howto-faq-changes"
+        }
+      )
+    );
 
   const manyInternal = html.filter((page) => (page.rendered?.internalLinks || []).length > MANY_INTERNAL_LINKS);
   const manyExternal = html.filter((page) => (page.rendered?.externalLinks || []).length > MANY_EXTERNAL_LINKS);

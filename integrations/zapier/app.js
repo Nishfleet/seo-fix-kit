@@ -25,11 +25,12 @@ export function flattenEvent(payload = {}) {
   const report = data.report || {};
   const summary = report.summary || {};
   const reportId = report.id || data.report_id || audit.report_id || "";
+  const drop = data.traffic_drop || null;
   return {
     id: payload.id || audit.audit_id || reportId,
     event: payload.event || "",
     created_at: payload.created_at || audit.completed_at || "",
-    site_url: report.url || data.url || audit.url || "",
+    site_url: report.url || data.url || audit.url || drop?.site_url || "",
     audit_id: audit.audit_id || "",
     report_id: reportId,
     report_link: reportLink(reportId),
@@ -42,7 +43,18 @@ export function flattenEvent(payload = {}) {
     score_change: report.report_delta?.summary?.scoreDelta ?? null,
     critical_changes: data.critical_count ?? null,
     critical_change_list: (data.critical || []).map((change) => change.title).join("\n"),
-    error: data.error || audit.error || ""
+    error: data.error || audit.error || "",
+    ...(drop
+      ? {
+          clicks: drop.clicks ?? null,
+          baseline_clicks: drop.baseline_clicks ?? null,
+          click_drop_percent: drop.click_drop_percent ?? null,
+          drop_days: drop.start_day && drop.day ? `${drop.start_day} to ${drop.day}` : drop.day || "",
+          likely_causes: (drop.likely_causes || []).join("\n"),
+          lost_pages: (drop.top_pages || []).map((row) => row.page).join("\n"),
+          lost_queries: (drop.top_queries || []).map((row) => row.query).join("\n")
+        }
+      : {})
   };
 }
 
@@ -84,6 +96,7 @@ function hookTrigger(key, noun, label, description, event) {
       },
       perform: (z, bundle) => [flattenEvent(bundle.cleanedRequest)],
       performList: async (z) => {
+        if (event === "traffic.dropped") return [];
         const response = await z.request({ url: `${API}/v1/audits` });
         return (response.data.audits || [])
           .filter((audit) => (event === "audit.failed" ? audit.status === "failed" : audit.report_id))
@@ -182,6 +195,13 @@ const triggers = [
     "Page Broke Since Last Audit",
     "Fires when a page turns noindex, is blocked, starts erroring, redirects or loses its title.",
     "page.critical_change"
+  ),
+  hookTrigger(
+    "traffic_dropped",
+    "Traffic Drop",
+    "Search Clicks Dropped",
+    "Fires when Google search clicks fall well below the usual level for those weekdays.",
+    "traffic.dropped"
   ),
   hookTrigger(
     "fix_regressed",
