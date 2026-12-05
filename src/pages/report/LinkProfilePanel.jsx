@@ -43,7 +43,8 @@ export default function LinkProfilePanel({ profile }) {
           { label: "Link graph", at: profile.builtAt },
           { label: "Backlinks crawl", at: profile.backlinks?.builtAt },
           { label: "Links re-checked", at: profile.backlinks?.checkedAt },
-          { label: "News links", at: profile.backlinks?.newsUpdatedAt }
+          { label: "News links", at: profile.backlinks?.newsUpdatedAt },
+          { label: "DataForSEO links", at: profile.backlinks?.vendor?.checkedAt }
         ]}
       />
       <div className="keyword-rank-grid">
@@ -81,7 +82,7 @@ export default function LinkProfilePanel({ profile }) {
         {profile.backlinks?.links.slice(0, 20).map((link) => (
           <KeywordRankRow
             key={`backlink-${link.source} ${link.target}`}
-            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : ""}${link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
+            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : link.vendorRank != null ? ` · DataForSEO rank ${link.vendorRank}` : ""}${link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
             title={link.source}
             detail={`→ ${link.target}`}
             proof={link.anchor ? `Anchor text: "${link.anchor}"` : "No anchor text (image or empty link)."}
@@ -115,12 +116,14 @@ export default function LinkProfilePanel({ profile }) {
       </div>
       {profile.backlinks && (
         <p>
-          {formatCount(profile.backlinks.total)} backlinks from {formatCount(profile.backlinks.sourceDomains)} domains
-          in Common Crawl's {profile.backlinks.crawl} sample
-          {profile.backlinks.lostSourceDomains.length
-            ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
-            : ""}
-          .
+          {profile.backlinks.crawl &&
+            `${formatCount(profile.backlinks.total)} backlinks from ${formatCount(profile.backlinks.sourceDomains)} domains in Common Crawl's ${profile.backlinks.crawl} sample${
+              profile.backlinks.lostSourceDomains.length
+                ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
+                : ""
+            }.`}
+          {profile.backlinks.vendor &&
+            ` DataForSEO counts ${formatCount(profile.backlinks.vendor.total)} live backlinks (checked ${day(profile.backlinks.vendor.checkedAt)}); the strongest link from each of ${formatCount(profile.backlinks.vendor.referringDomains)} sites is checked here, ${formatCount(profile.backlinks.vendor.newLast30)} of them first seen in the last 30 days.`}
           {profile.backlinks.liveCounts &&
             ` Our crawler re-checked them on ${day(profile.backlinks.checkedAt)}: ${formatCount(profile.backlinks.liveCounts.live)} still link, ${formatCount(profile.backlinks.liveCounts.removed + profile.backlinks.liveCounts["page-gone"])} were removed.`}
           {profile.backlinks.assetLinksFiltered > 0 &&

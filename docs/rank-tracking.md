@@ -70,7 +70,7 @@ Set `AI_MODE_TRACKING` to `false` to turn it off.
 
 ## Monthly data allowance per customer
 
-Every paid Google data call (rank checks, AI Overviews, the Maps rank grid)
+Every paid data call (rank checks, AI Overviews, AI Mode, the Maps rank grid, DataForSEO backlinks)
 counts against a monthly allowance per customer, stored in `vendor_spend`
 (migration 0118) and set in `shared/spend-budget.js`:
 

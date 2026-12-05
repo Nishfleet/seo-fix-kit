@@ -11,10 +11,13 @@ import {
   BACKLINKS_TARGETS_KEY,
   backlinksKey,
   mergeBacklinkTargets,
-  pageBacklinks
+  mergeVendorBacklinks,
+  pageBacklinks,
+  parseDataForSeoBacklinks
 } from "../shared/backlinks.js";
 import { linkProfileTeaser, registrableDomain } from "../shared/link-graph.js";
 import { backlinksFor, rememberBacklinkTargets, resetBacklinksCache } from "../worker/lib/backlinks.js";
+import { vendorBacklinksFor } from "../worker/lib/paid-backlinks.js";
 
 const TARGETS = ["site.com", "rival.com", "shop.co.uk"];
 
@@ -250,4 +253,93 @@ test("only external links to a target domain are kept", () => {
       }
     })
   );
+});
+
+test("DataForSEO backlinks are paid per call, cached a week, and merged by source", async () => {
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  const payload = {
+    tasks: [
+      {
+        status_code: 20000,
+        result: [
+          {
+            total_count: 4210,
+            items: [
+              {
+                url_from: "https://blog.example/post",
+                url_to: "https://site.com/guide",
+                anchor: "great guide",
+                dofollow: true,
+                domain_from_rank: 71.4,
+                first_seen: "2026-11-28 10:00:00 +00:00"
+              },
+              {
+                url_from: "https://news.org/a",
+                url_to: "https://site.com/",
+                dofollow: false,
+                domain_from_rank: 50,
+                first_seen: "2024-01-01 00:00:00 +00:00"
+              },
+              { url_from: "javascript:alert(1)", url_to: "https://site.com/" }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+  const parsed = parseDataForSeoBacklinks(payload, now);
+  assert.equal(parsed.total, 4210);
+  assert.equal(parsed.links.length, 2, "non-web URLs are dropped");
+  assert.deepEqual(
+    parsed.links.map((link) => [link.vendorRank, link.isNew, link.nofollow]),
+    [
+      [71, true, false],
+      [50, false, true]
+    ]
+  );
+  assert.equal(parseDataForSeoBacklinks({ tasks: [{ result: null }] }), null);
+
+  const merged = mergeVendorBacklinks(
+    { links: [{ source: "https://news.org/a", target: "https://site.com/", authority: 60 }], topTargets: [] },
+    { ...parsed, checkedAt: "2026-12-05T00:00:00.000Z" }
+  );
+  assert.deepEqual(
+    merged.links.map((link) => link.source),
+    ["https://blog.example/post", "https://news.org/a"],
+    "a source already found is not repeated; strongest first"
+  );
+  assert.deepEqual([merged.vendor.total, merged.vendor.added, merged.vendor.newLast30], [4210, 1, 1]);
+  assert.equal(mergeVendorBacklinks(null, parsed).crawl, "", "works without a Common Crawl file");
+  assert.equal(mergeVendorBacklinks(null, null), null);
+
+  const stored = new Map();
+  const env = {
+    DATAFORSEO_LOGIN: "login",
+    DATAFORSEO_PASSWORD: "secret",
+    REPORTS: {
+      get: async (key) => (stored.has(key) ? { json: async () => JSON.parse(stored.get(key)) } : null),
+      put: async (key, value) => stored.set(key, value)
+    }
+  };
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify(payload), { status: 200 });
+  };
+  const paid = { owner_email: "owner@site.com", access_mode: "founder-override" };
+  const first = await vendorBacklinksFor(env, paid, "site.com", { fetcher, now });
+  assert.equal(first.cached, false);
+  assert.equal(calls[0].url, "https://api.dataforseo.com/v3/backlinks/backlinks/live");
+  assert.equal(calls[0].body[0].target, "site.com");
+  assert.equal(calls[0].body[0].mode, "one_per_domain");
+  const again = await vendorBacklinksFor(env, paid, "site.com", { fetcher, now: now + 86_400_000 });
+  assert.equal(again.cached, true);
+  assert.equal(calls.length, 1, "a second audit within a week costs nothing");
+  assert.equal(
+    await vendorBacklinksFor(env, { owner_email: "free@site.com" }, "other.com", { fetcher, now }),
+    null,
+    "unpaid owners never trigger a call"
+  );
+  assert.equal(await vendorBacklinksFor({ ...env, PAID_BACKLINKS: "false" }, paid, "x.com", { fetcher, now }), null);
+  assert.equal(calls.length, 1);
 });
