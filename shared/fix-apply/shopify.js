@@ -1,7 +1,11 @@
 export const SHOPIFY_API_VERSION = "2026-10";
+import { ALT_KEYS, altSource, isAltKey } from "./ops.js";
+
 export const SHOPIFY_SCOPES = [
   "read_products",
   "write_products",
+  "read_files",
+  "write_files",
   "read_content",
   "write_content",
   "read_online_store_pages",
@@ -29,6 +33,23 @@ const ADMIN_PATHS = { product: "products", collection: "collections", page: "pag
 export function scriptSafeJson(value) {
   return String(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 }
+
+export function shopifyImageStem(src = "") {
+  let path;
+  try {
+    path = new URL(src, "https://cdn.shopify.com/").pathname;
+  } catch {
+    return "";
+  }
+  const file = decodeURIComponent(path.split("/").pop() || "").toLowerCase();
+  const dot = file.lastIndexOf(".");
+  const stem = dot > 0 ? file.slice(0, dot) : file;
+  return stem
+    .replace(/_(\d+x\d*|x\d+|pico|icon|thumb|small|compact|medium|large|grande|original|master)(@\dx)?$/, "")
+    .replace(/_(crop_)?(top|center|bottom|left|right)$/, "");
+}
+
+const PRODUCT_MEDIA = `query($id: ID!) { node(id: $id) { ... on Product { media(first: 100) { nodes { ... on MediaImage { id alt image { url } } } } } } }`;
 
 export function normalizeShopDomain(value = "") {
   const text = String(value || "")
@@ -95,7 +116,12 @@ export function createShopifyAdapter({ request }) {
   return {
     provider: "shopify",
     label: "Shopify",
-    supportedKeys: (connection, target) => (target?.kind === "home" ? [] : Object.keys(METAFIELDS)),
+    supportedKeys: (connection, target) =>
+      target?.kind === "home"
+        ? []
+        : target?.kind === "product"
+          ? [...Object.keys(METAFIELDS), ALT_KEYS]
+          : Object.keys(METAFIELDS),
     async resolve(connection, pageUrl) {
       const parsed = shopifyPathTarget(pageUrl);
       if (!parsed) return { ok: false, reason: "This URL is not a Shopify product, collection, page or blog post." };
@@ -138,7 +164,20 @@ export function createShopifyAdapter({ request }) {
       };
     },
     async read(connection, target, keys) {
+      const values = await this.readMetafields(connection, target, keys);
+      const altKeys = keys.filter(isAltKey);
+      if (altKeys.length) {
+        const media = await productMedia(request, connection, target);
+        for (const key of altKeys) {
+          const found = media.find((item) => item.stem === shopifyImageStem(altSource(key)));
+          values[key] = found ? found.alt : null;
+        }
+      }
+      return values;
+    },
+    async readMetafields(connection, target, keys) {
       const wanted = keys.filter((key) => METAFIELDS[key]);
+      if (!wanted.length) return {};
       const selections = wanted
         .map(
           (key, index) =>
@@ -165,7 +204,24 @@ export function createShopifyAdapter({ request }) {
       const known = types.get(target) || {};
       const set = [];
       const remove = [];
+      const alts = Object.entries(values).filter(([key]) => isAltKey(key));
+      if (alts.length) {
+        const media = await productMedia(request, connection, target);
+        const files = alts.map(([key, value]) => {
+          const found = media.find((item) => item.stem === shopifyImageStem(altSource(key)));
+          if (!found) throw new Error("Shopify has no product image with that address.");
+          return { id: found.id, alt: value ?? "" };
+        });
+        const data = await shopifyGraphql(
+          request,
+          connection,
+          `mutation($files: [FileUpdateInput!]!) { fileUpdate(files: $files) { userErrors { field message } } }`,
+          { files }
+        );
+        throwUserErrors(data?.fileUpdate?.userErrors);
+      }
       for (const [key, value] of Object.entries(values)) {
+        if (isAltKey(key)) continue;
         const field = METAFIELDS[key];
         if (!field) throw new Error(`Shopify cannot set ${key}.`);
         if (value === null) remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
@@ -198,6 +254,13 @@ export function createShopifyAdapter({ request }) {
       }
     }
   };
+}
+
+async function productMedia(request, connection, target) {
+  const data = await shopifyGraphql(request, connection, PRODUCT_MEDIA, { id: target.id });
+  return (data?.node?.media?.nodes || [])
+    .filter((item) => item?.id && item.image?.url)
+    .map((item) => ({ id: item.id, alt: item.alt ? String(item.alt) : null, stem: shopifyImageStem(item.image.url) }));
 }
 
 export async function shopifyShopInfo(request, connection) {

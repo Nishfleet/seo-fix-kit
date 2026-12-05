@@ -13,7 +13,8 @@
  *   domain?: string,
  *   expires_at?: string,
  *   days_left?: number,
- *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>
+ *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
+ *   lost?: { prompt?: string }[]
  * }} SlackEventData
  */
 
@@ -233,6 +234,25 @@ function largeCrawl(eventType, data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function aiCitationLost(data, origin) {
+  const site = esc(data.site?.host || "your site");
+  const lost = Array.isArray(data.lost) ? data.lost : [];
+  const header = `${data.site?.host || "Your site"} lost ${lost.length} AI citation${lost.length === 1 ? "" : "s"}`;
+  return {
+    text: header,
+    header,
+    body: lost
+      .slice(0, 5)
+      .map((row) => `• ${esc(row.prompt)}: no longer cites ${site}`)
+      .join("\n"),
+    action: { url: `${origin}/beta/ai-visibility`, label: "Open AI visibility" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function trafficDropped(data, origin) {
   /** @type {SlackTrafficDrop} */
   const drop = data.traffic_drop || {};
@@ -315,6 +335,7 @@ function crawlersSilent(data, origin) {
  */
 function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
+  if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
   if (eventType === "rank.dropped") return rankDropped(data, base);
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);

@@ -1,0 +1,234 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { CodeBlock } from "../../components/CodeBlock.jsx";
+import { formatCount } from "../../lib/format.js";
+import { queryKeys } from "../../lib/queries.js";
+import { endSplitTest, loadCmsFixes, loadProof, saveGoal, startSplitTest } from "../../lib/requests.js";
+import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+
+const GOAL_LABELS = {
+  clicks: "Google clicks a month",
+  keyEvents: "Leads or sales a month",
+  revenue: "Revenue a month"
+};
+const VERDICTS = {
+  up: ["More clicks after the fix", "is-live"],
+  down: ["Fewer clicks after the fix", "is-lost"],
+  flat: ["No clear change yet", ""],
+  too_little_data: ["Too few clicks to judge yet", ""],
+  winner: ["Changed pages won", "is-live"],
+  loser: ["Changed pages lost", "is-lost"],
+  no_difference: ["No real difference", ""]
+};
+
+const signed = (value) => (value == null ? "new" : `${value >= 0 ? "+" : ""}${value}%`);
+
+function ForecastSection({ forecast }) {
+  return (
+    <>
+      <div className="section-heading">
+        <p className="beta-eyebrow">Forecast</p>
+        <h2 id="proof-title">
+          +{formatCount(forecast.totals.gainAtTop3)} clicks a month if these searches reach the top 3
+        </h2>
+        <p>
+          {forecast.note}{" "}
+          {forecast.totals.withAiOverview > 0 && `${forecast.totals.withAiOverview} show an AI Overview.`} At #1: +
+          {formatCount(forecast.totals.gainAtTop1)} a month.
+        </p>
+      </div>
+      <div className="keyword-rank-grid">
+        {forecast.rows.slice(0, 8).map((row) => (
+          <KeywordRankRow
+            key={`${row.query}-${row.url}`}
+            label={`Now #${row.position}`}
+            title={row.query}
+            detail={row.targets.map((target) => `#${target.position}: +${formatCount(target.gain)}/mo`).join(" · ")}
+            proof={row.aiOverview ? "AI Overview shown, so the forecast is lowered." : ""}
+            tone="is-live"
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function GoalForm({ reportId, onSaved }) {
+  const [metric, setMetric] = useState("clicks");
+  const [target, setTarget] = useState("");
+  const [by, setBy] = useState("");
+  const save = useMutation({
+    mutationFn: () => saveGoal(reportId, { metric, target: Number(target) || 0, by: by || null }),
+    onSuccess: onSaved
+  });
+  return (
+    <form
+      className="cms-connect-option"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <label htmlFor="goal-metric">Goal</label>
+      <select id="goal-metric" onChange={(event) => setMetric(event.target.value)} value={metric}>
+        {Object.entries(GOAL_LABELS).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="goal-target">Target</label>
+      <input
+        id="goal-target"
+        inputMode="numeric"
+        min="0"
+        onChange={(event) => setTarget(event.target.value)}
+        required
+        type="number"
+        value={target}
+      />
+      <label htmlFor="goal-by">By (optional)</label>
+      <input id="goal-by" onChange={(event) => setBy(event.target.value)} type="date" value={by} />
+      <button className="app-button" disabled={save.isPending} type="submit">
+        Save goal
+      </button>
+      {save.error && (
+        <p className="cms-note cms-error" role="alert">
+          {save.error.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function SplitTestStart({ reportId, onStarted }) {
+  const [script, setScript] = useState("");
+  const start = useMutation({
+    mutationFn: async () => {
+      const fixes = await loadCmsFixes(reportId);
+      const ops = (fixes.candidates || []).filter((op) => op.value !== null && /^(title|description)$/.test(op.key));
+      return startSplitTest(reportId, { name: `Titles and descriptions, ${new Date().toLocaleDateString()}`, ops });
+    },
+    onSuccess: (data) => {
+      setScript(data.script);
+      onStarted();
+    }
+  });
+  return (
+    <div>
+      <p>
+        Ship the title and description fixes to half of the pages at the edge and keep the other half as they are. After
+        a few weeks of Search Console data you see whether the change won.
+      </p>
+      <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
+        Start a split test
+      </button>
+      {start.error && (
+        <p className="cms-note cms-error" role="alert">
+          {start.error.message}
+        </p>
+      )}
+      {script && (
+        <>
+          <p>Deploy this Cloudflare Worker on your site’s route. It changes only the test pages.</p>
+          <CodeBlock code={script} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function ProofPanel({ reportId, forecast }) {
+  const client = useQueryClient();
+  const proof = useQuery({ queryKey: queryKeys.proof(reportId), queryFn: () => loadProof(reportId), retry: false });
+  const refresh = () => client.invalidateQueries({ queryKey: queryKeys.proof(reportId) });
+  const stop = useMutation({ mutationFn: (testId) => endSplitTest(reportId, testId), onSuccess: refresh });
+  const data = proof.data?.locked ? null : proof.data;
+  if (!forecast && !data) return null;
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="proof-title">
+      {forecast ? (
+        <ForecastSection forecast={forecast} />
+      ) : (
+        <div className="section-heading">
+          <p className="beta-eyebrow">Proof</p>
+          <h2 id="proof-title">What your fixes did</h2>
+        </div>
+      )}
+      {data && !data.connected && (
+        <p className="cms-note">
+          Connect Google Search Console on the Sites page to measure clicks before and after each fix.
+        </p>
+      )}
+      {data?.impact?.length > 0 && (
+        <>
+          <h3>Before and after each fix</h3>
+          <div className="keyword-rank-grid">
+            {data.impact.map((row) => (
+              <KeywordRankRow
+                key={row.id}
+                label={new Date(row.appliedAt).toLocaleDateString()}
+                title={row.label}
+                detail={
+                  row.status === "waiting"
+                    ? `Measuring until ${row.readyOn}`
+                    : `${formatCount(row.before.clicks)} → ${formatCount(row.after.clicks)} clicks (${signed(row.clicksChange)}) over ${row.daysAfter} days`
+                }
+                proof={
+                  row.status === "measured"
+                    ? `${VERDICTS[row.verdict][0]}.${data.hasAnalytics ? ` Leads and sales: ${row.before.keyEvents} → ${row.after.keyEvents}.` : ""}`
+                    : ""
+                }
+                tone={row.status === "measured" ? VERDICTS[row.verdict][1] : ""}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {data && (
+        <>
+          <h3>Goals</h3>
+          <div className="keyword-rank-grid">
+            {data.goals.map((goal) => (
+              <KeywordRankRow
+                key={goal.metric}
+                label={`${goal.percent}%`}
+                title={GOAL_LABELS[goal.metric]}
+                detail={`${formatCount(goal.current)} of ${formatCount(goal.target)} in the last 30 days`}
+                proof={goal.daysLeft != null ? `${goal.daysLeft} days left.` : ""}
+                tone={goal.percent >= 100 ? "is-live" : ""}
+              />
+            ))}
+          </div>
+          <GoalForm onSaved={refresh} reportId={reportId} />
+          <h3>Split tests</h3>
+          {data.splitTests.map((test) => (
+            <KeywordRankRow
+              key={test.id}
+              label={`${test.testPages} test · ${test.controlPages} control pages`}
+              title={test.name}
+              detail={
+                test.status === "running"
+                  ? `Running, first result on ${test.readyOn}`
+                  : `Uplift ${signed(test.uplift)} against the control pages`
+              }
+              proof={
+                test.status === "measured" ? (
+                  VERDICTS[test.verdict][0]
+                ) : test.endedAt ? (
+                  ""
+                ) : (
+                  <button className="action-link" onClick={() => stop.mutate(test.id)} type="button">
+                    Stop test
+                  </button>
+                )
+              }
+              tone={test.status === "measured" ? VERDICTS[test.verdict][1] : ""}
+            />
+          ))}
+          <SplitTestStart onStarted={refresh} reportId={reportId} />
+        </>
+      )}
+    </section>
+  );
+}

@@ -4,9 +4,26 @@ import {
   analyzeAnswer,
   summarizeRun
 } from "../../shared/ai-visibility.js";
+import {
+  RUN_ANSWER_CAP,
+  answerDepth,
+  askedPrompt,
+  buildRunItems,
+  combinedFacts,
+  judgePrompt,
+  lostCitations,
+  lostOverviewCitations,
+  parseJudgeReply,
+  planItem,
+  promptVariants,
+  repeatLimit
+} from "../../shared/ai-visibility-depth.js";
+import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
-import { askEngine, configuredEngines } from "./ai-answer-engines.js";
+import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
+import { checkListPages, sendCitationAlerts } from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
+import { paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
@@ -50,6 +67,11 @@ export function siteFromRow(row) {
     brand: { name: brand.name || "", aliases: brand.aliases || [], host: row.target_host },
     competitors: parseJson(row.competitors_json, []),
     prompts: parseJson(row.prompts_json, []),
+    personas: parseJson(row.personas_json, []),
+    places: parseJson(row.places_json, []),
+    facts: row.facts || "",
+    autoFacts: row.auto_facts || "",
+    repeats: Math.max(1, Number(row.repeats) || 1),
     status: row.status,
     cadenceDays: row.cadence_days,
     nextRunAt: row.next_run_at,
@@ -84,26 +106,59 @@ async function startDueRuns(env, engines, now) {
       .bind(next, prompts.length ? id : row.last_run_id, now, row.id, row.next_run_at)
       .run();
     if (!moved.meta.changes || !prompts.length) continue;
-    const plan = { prompts, engines, brand: site.brand, competitors: site.competitors };
+    const tier = await paidPlanKey(env, row.owner_email, row.access_mode);
+    const items = buildRunItems({
+      prompts: prompts.length,
+      engines,
+      repeats: Math.min(site.repeats, repeatLimit(tier)),
+      cap: RUN_ANSWER_CAP[tier] || prompts.length * engines.length
+    });
+    const plan = {
+      prompts,
+      engines,
+      items,
+      variants: promptVariants(prompts.length, site.personas, site.places),
+      facts: combinedFacts(site.facts, site.autoFacts),
+      judge: judgeEngine(env),
+      brand: site.brand,
+      competitors: site.competitors
+    };
     await db
       .prepare(
         `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
           (?, ?, ?, 'running', ?, ?, 0, ?)`
       )
-      .bind(id, row.id, row.owner_email, JSON.stringify(plan), prompts.length * engines.length, now)
+      .bind(id, row.id, row.owner_email, JSON.stringify(plan), items.length, now)
       .run();
     started += 1;
   }
   return started;
 }
 
+const brandNames = (brand) => [brand?.name, ...(brand?.aliases || []), brand?.host].filter(Boolean);
+
+async function judged(env, plan, text, fetcher) {
+  if (!plan.judge) return null;
+  try {
+    const reply = await askJudge(
+      env,
+      plan.judge,
+      judgePrompt({ brand: plan.brand, facts: plan.facts, answer: text }),
+      fetcher
+    );
+    return parseJudgeReply(reply);
+  } catch {
+    return null;
+  }
+}
+
 async function sampleOne(env, run, plan, index, fetcher, now) {
-  const prompt = plan.prompts[Math.floor(index / plan.engines.length)];
-  const engine = plan.engines[index % plan.engines.length];
+  const { prompt, promptIndex, engine, repeat } = planItem(plan, index);
+  const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
   let answer = null;
   let error = null;
   try {
-    answer = await askEngine(env, engine, prompt, fetcher);
+    answer = await askEngine(env, engine, askedPrompt(prompt, variant), fetcher);
   } catch (caught) {
     error = cleanText(
       caught?.name === "TimeoutError"
@@ -113,17 +168,21 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
     );
   }
   const scored = answer ? analyzeAnswer(answer, plan) : null;
+  const depth =
+    scored?.mentioned && engine.key !== "brave"
+      ? answerDepth(answer.text, brandNames(plan.brand), await judged(env, plan, answer.text, fetcher))
+      : null;
   await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_samples (run_id, item_index, site_id, provider, model, prompt, answer_excerpt,
-      citations_json, mentioned, cited, position, competitors_json, cited_hosts_json, error, created_at) VALUES (?, ?,
-      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      citations_json, mentioned, cited, position, competitors_json, cited_hosts_json, error, created_at, repeat_index,
+      persona, place, sentiment, analysis_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       run.id,
       index,
       run.site_id,
       engine.key,
-      engine.model,
+      answer?.model || engine.model,
       prompt,
       answer ? answer.text.slice(0, AI_VISIBILITY_LIMITS.answerExcerpt) : "",
       JSON.stringify(answer?.citations || []),
@@ -133,7 +192,12 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
       JSON.stringify(scored?.competitors || []),
       JSON.stringify(scored?.citedHosts || []),
       error,
-      now
+      now,
+      repeat || 0,
+      variant.persona || "",
+      variant.place || "",
+      depth?.sentiment || null,
+      JSON.stringify(depth ? { objections: depth.objections, wrongFacts: depth.wrongFacts, judged: depth.judged } : {})
     )
     .run();
   return error ? "error" : "ok";
@@ -175,7 +239,7 @@ async function sampleRuns(env, fetcher, now) {
   return sampled;
 }
 
-async function finishRuns(env, now) {
+async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}) {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
@@ -192,6 +256,8 @@ async function finishRuns(env, now) {
     const summary = summarizeRun(samples, plan);
     summary.errors += Math.max(0, run.total - samples.length);
     summary.engines = (plan.engines || []).map((engine) => engine.key);
+    summary.listPages = await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
+    summary.lostCitations = await findLostCitations(env, run, samples, plan);
     summary.recommendations = aiVisibilityRecommendations(summary, plan);
     const done = await db
       .prepare(
@@ -199,9 +265,53 @@ async function finishRuns(env, now) {
       )
       .bind(JSON.stringify(summary), now, run.id)
       .run();
-    if (done.meta.changes) finished += 1;
+    if (done.meta.changes) {
+      finished += 1;
+      if (summary.lostCitations.length)
+        await sendCitationAlerts(env, run, plan, summary.lostCitations, webhookOptions).catch(() => {});
+    }
   }
   return finished;
+}
+
+async function findLostCitations(env, run, samples, plan) {
+  try {
+    const previous = await env.WAITLIST_DB.prepare(
+      `SELECT id, finished_at FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND id != ? AND
+        summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
+    )
+      .bind(run.site_id, run.id)
+      .first();
+    const fromEngines = previous ? lostCitations(await runSamples(env, previous.id), samples) : [];
+    const domain = registrableDomain(plan.brand?.host || "");
+    let fromOverviews = [];
+    if (domain && previous?.finished_at) {
+      const rows = await env.WAITLIST_DB.prepare(
+        `SELECT keyword, market, checked_at, ai_sources_json FROM serp_snapshots WHERE owner_email = ? AND site_domain =
+          ? AND checked_at >= ? AND ai_sources_json IS NOT NULL ORDER BY checked_at DESC LIMIT 2000`
+      )
+        .bind(run.owner_email, domain, new Date(Date.parse(previous.finished_at) - 45 * DAY_MS).toISOString())
+        .all();
+      fromOverviews = lostOverviewCitations(
+        (rows.results || []).map((row) => ({
+          keyword: row.keyword,
+          market: row.market,
+          checkedAt: row.checked_at,
+          aiSources: parseJson(row.ai_sources_json, [])
+        })),
+        domain,
+        previous.finished_at
+      );
+    }
+    return [...fromEngines, ...fromOverviews].slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+
+function listFetcher(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- checkListPages sends every request through fetchPublicUrl, which refuses private addresses on every hop
+  return fetch(input, init);
 }
 
 export async function runSamples(env, runId) {
@@ -225,16 +335,20 @@ const sampleFromRow = (row) => ({
   competitors: parseJson(row.competitors_json, []),
   citedHosts: parseJson(row.cited_hosts_json, []),
   citations: parseJson(row.citations_json, []),
-  excerpt: row.answer_excerpt || ""
+  excerpt: row.answer_excerpt || "",
+  repeat: row.repeat_index || 0,
+  persona: row.persona || "",
+  place: row.place || "",
+  depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 
-export async function runAiVisibility(env, { fetcher } = {}) {
+export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOptions } = {}) {
   const now = new Date().toISOString();
   const engines = configuredEngines(env);
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
   const started = await startDueRuns(env, engines, now);
   const sampled = await sampleRuns(env, fetcher, now);
-  const finished = await finishRuns(env, now);
+  const finished = await finishRuns(env, now, pageFetcher, webhookOptions);
   await env.WAITLIST_DB.prepare(`DELETE FROM ai_visibility_samples WHERE created_at < ?`)
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
     .run();

@@ -98,7 +98,7 @@ Agent-readable acquisition and action surfaces:
 - Anyone can check one page at ${origin}/check without an account. Signing in with an email link unlocks multi-page site audits on sites you verify.
 - Self-serve API setup is owner-scoped at ${origin}/api/developer, with API keys from ${origin}/api/developer/tokens and lifecycle webhooks from ${origin}/api/developer/webhooks.
 - Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET/POST /v1/projects, POST /v1/projects/bulk, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to audit.completed, audit.failed, page.critical_change, rank.dropped, repair, traffic.dropped, site.expiring and crawlers.silent events; used by the Zapier app).
-- Webhook events agents can subscribe to today: audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped (search clicks fell well below normal), site.expiring (a monitored domain or SSL certificate is close to expiring), and crawlers.silent (Googlebot, Bingbot or an AI answer crawler stopped visiting).
+- Webhook events agents can subscribe to today: audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped (search clicks fell well below normal), site.expiring (a monitored domain or SSL certificate is close to expiring), ai_visibility.citation_lost (an AI answer or Google AI Overview stopped citing a tracked site), and crawlers.silent (Googlebot, Bingbot or an AI answer crawler stopped visiting).
 - Worker-only large-crawl batch claim/process/proof endpoints require x-seofixkit-worker-token and are not available to normal bearer API keys.
 - MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, get_paid_ads_audit, write_ad_copy, apply_ads_changes, publish_ad_draft, domain_links, link_opportunities, record_outreach, serp_insights, serp_settings, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
 
@@ -550,7 +550,38 @@ function earlyBirdLine(offer) {
   return `<p class="plan-early"><span class="plan-early-badge">Early bird: save ${offer.savePercent}%</span> Regular price <s>${escapeHtml(offer.regularPrice)}</s>. Offer ends ${escapeHtml(offer.endsLabel)}.</p>`;
 }
 
-function pricingHtml(origin, pricing = publicPlans()) {
+const QUOTES_STYLE = `
+      .quotes { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+      .quote { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); display: grid; gap: 12px; margin: 0; padding: 24px; }
+      .quote blockquote { margin: 0; }
+      .quote p { color: var(--ink); font-size: 17px; line-height: 1.55; margin: 0; }
+      .quote footer { color: var(--ink-muted); display: flex; flex-wrap: wrap; font-size: 14px; gap: 4px 12px; justify-content: space-between; }
+      .quote-score { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }`;
+
+function customerQuotesHtml(quotes = []) {
+  if (!quotes.length) return "";
+  return `
+      <section class="band" aria-labelledby="quotes-title">
+        <h2 id="quotes-title">What customers say</h2>
+        <div class="quotes">${quotes
+          .map(
+            (item) => `
+          <figure class="quote">
+            <blockquote><p>“${escapeHtml(item.quote)}”</p></blockquote>
+            <footer><figcaption>${escapeHtml(item.name || "A customer")}</figcaption>${
+              item.from !== null && item.to !== null && item.to > item.from
+                ? `<span class="quote-score">Score ${item.from} → ${item.to}</span>`
+                : ""
+            }</footer>
+          </figure>`
+          )
+          .join("")}
+        </div>
+        <p class="plan-note">Real answers from customers who agreed to be quoted, shown unedited after a rerun confirmed their fixes.</p>
+      </section>`;
+}
+
+function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
   const { teaser, plans } = pricing;
   const features = [
     ...PRICING_FEATURES,
@@ -645,7 +676,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
             <tbody>${rows}
             </tbody>
           </table>
-      </section>
+      </section>${customerQuotesHtml(quotes)}
     `,
     faq: [
       {
@@ -685,7 +716,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
         a: "Branded client reports, custom report domains and the lead-capture audit widget come with Agency Workspace. If you bought a Fix Pack before 5 December 2026, you keep them for good."
       }
     ],
-    extraStyle: `
+    extraStyle: `${QUOTES_STYLE}
       .plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin: 0 0 16px; }
       .plan-note { color: var(--ink-muted); font-size: 14px; margin: 0 0 48px; }
       .plan { align-content: start; background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); display: grid; gap: 16px; padding: 28px 24px; position: relative; min-width: 0; }
@@ -1292,7 +1323,7 @@ ${Object.entries(SPEED_LABELS)
       </section>`
     : "";
 
-function proofCaseHtml(origin, speed = null) {
+function proofCaseHtml(origin, speed = null, quotes = []) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
   return `<!doctype html>
@@ -1327,7 +1358,8 @@ ${ldBlock(
       .panel.score p strong { color: var(--ink); display: inline; font-size: clamp(36px, 4vw, 48px); font-weight: 700; letter-spacing: -0.04em; margin: 0; text-transform: none; }
       .panel.before { border-color: var(--gold-line); }
       .panel.intermediate { border-color: var(--line-strong); }
-      .panel.after { border-color: var(--line-accent); }
+      .panel.after { border-color: var(--line-accent); }${QUOTES_STYLE}
+      .plan-note { color: var(--ink-muted); font-size: 14px; margin: 16px 0 0; }
       .panel.after > strong { color: var(--accent); }
       .panel.score { gap: 10px; padding: 24px; }
       .panel.score::after { background: linear-gradient(90deg, var(--accent) calc(var(--score) * 1%), var(--surface-strong) 0); border-radius: 999px; content: ""; height: 6px; order: 2; }
@@ -1392,7 +1424,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
           <li>Another site will start from different numbers and end at different ones. This result applies to this site only.</li>
         </ul>
       </section>
-${ownSpeedSection(speed)}
+${ownSpeedSection(speed)}${customerQuotesHtml(quotes)}
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>

@@ -84,3 +84,23 @@ test("integrations, glossary, templates, comparisons and alternatives render, li
     assert.equal(response.status, 404, path);
   }
 });
+
+test("pricing and the case study show only quotes the customer allowed and the founder approved", async () => {
+  const db = createTestD1();
+  const insert = `INSERT INTO customer_feedback (token, owner_email, asked_at, answered_at, recommend_score, quote,
+    publish_ok, display_name, approved_at, first_score, latest_score) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  const now = "2026-12-05T10:00:00Z";
+  await db
+    .prepare(insert)
+    .bind("a", "a@x.test", now, now, 10, "Fixed in an afternoon <b>", 1, "Priya, acme.dev", now, 62, 94)
+    .run();
+  await db.prepare(insert).bind("b", "b@x.test", now, now, 9, "Not approved yet", 1, "Sam", null, 50, 90).run();
+  await db.prepare(insert).bind("c", "c@x.test", now, now, 9, "No permission", 0, "Lee", now, 50, 90).run();
+  for (const path of ["/pricing", "/proof"]) {
+    const html = await (await app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: db }, ctx)).text();
+    assert.match(html, /Fixed in an afternoon &lt;b&gt;/, path);
+    assert.match(html, /Score 62 → 94/, path);
+    assert.doesNotMatch(html, /Not approved yet|No permission/, path);
+  }
+  assert.doesNotMatch(await (await get("/pricing")).text(), /What customers say/);
+});

@@ -11,6 +11,7 @@ const WEBHOOK_EVENT_LOG_MAX_CHARS = 100_000;
 
 function cleanWebhookEvents(events) {
   const allowed = new Set([
+    "ai_visibility.citation_lost",
     "audit.completed",
     "audit.failed",
     "large_crawl.created",
@@ -38,7 +39,8 @@ const SLACK_ALERT_EVENTS = [
   "repair_action.regressed",
   "traffic.dropped",
   "site.expiring",
-  "crawlers.silent"
+  "crawlers.silent",
+  "ai_visibility.citation_lost"
 ];
 
 async function apiWebhookSigningSecret(env, webhookId) {

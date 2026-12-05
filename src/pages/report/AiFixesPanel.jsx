@@ -1,0 +1,207 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { AI_FIX_LIMITS, descriptionPixels, titlePixels } from "../../../shared/ai-page-fixes.js";
+import { CopyButton } from "../../components/CopyButton.jsx";
+import { queryKeys } from "../../lib/queries.js";
+import { aiFixAction, loadAiFixes } from "../../lib/requests.js";
+import "./AiFixesPanel.css";
+
+const KINDS = [
+  { key: "title", label: "Titles" },
+  { key: "description", label: "Descriptions" },
+  { key: "alt", label: "Alt text" },
+  { key: "schema", label: "Schema" },
+  { key: "opening", label: "Openings" }
+];
+const STATUS = { draft: "Draft", approved: "Approved", rejected: "Skipped" };
+
+function pathOf(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+}
+
+function Meter({ kind, value }) {
+  if (kind !== "title" && kind !== "description") return null;
+  const pixels = kind === "title" ? titlePixels(value) : descriptionPixels(value);
+  const limit = kind === "title" ? AI_FIX_LIMITS.titlePx : AI_FIX_LIMITS.descriptionPx;
+  return (
+    <span className={`ai-fix-meter${pixels > limit ? " is-over" : ""}`}>
+      {value.length} characters, {pixels} of {limit}px
+    </span>
+  );
+}
+
+function Draft({ draft, onReview, busy }) {
+  const [value, setValue] = useState(draft.value);
+  const edited = value.trim() !== draft.value;
+  const label = draft.kind === "alt" ? pathOf(draft.target) : pathOf(draft.pageUrl);
+  const schemaText = draft.kind === "schema" ? JSON.stringify(JSON.parse(draft.value), null, 2) : "";
+  return (
+    <li className={`ai-fix-draft is-${draft.status}`}>
+      <div className="ai-fix-draft-head">
+        <strong>{label}</strong>
+        <span className="ai-fix-status">{STATUS[draft.status]}</span>
+      </div>
+      {draft.kind === "alt" && <img alt="" className="ai-fix-thumb" loading="lazy" src={draft.target} />}
+      {draft.before && draft.kind !== "opening" && <p className="ai-fix-before">Now: {draft.before}</p>}
+      {draft.kind === "alt" && draft.value === "" ? (
+        <p>Decorative image: alt text left empty so screen readers skip it.</p>
+      ) : draft.kind === "schema" ? (
+        <pre className="ai-fix-schema">{schemaText}</pre>
+      ) : (
+        <>
+          <label className="visually-hidden" htmlFor={`ai-fix-${draft.id}`}>
+            Suggested text
+          </label>
+          <textarea
+            id={`ai-fix-${draft.id}`}
+            onChange={(event) => setValue(event.target.value)}
+            rows={draft.kind === "opening" ? 4 : 2}
+            value={value}
+          />
+          <Meter kind={draft.kind} value={value} />
+        </>
+      )}
+      <div className="ai-fix-actions">
+        <button
+          className="app-button"
+          disabled={busy || (draft.status === "approved" && !edited)}
+          onClick={() => onReview([draft.id], "approved", edited ? value : undefined)}
+          type="button"
+        >
+          {edited ? "Save and approve" : "Approve"}
+        </button>
+        {draft.status !== "rejected" && (
+          <button
+            className="app-button-secondary"
+            disabled={busy}
+            onClick={() => onReview([draft.id], "rejected")}
+            type="button"
+          >
+            Skip
+          </button>
+        )}
+        {draft.kind === "opening" && draft.status === "approved" && (
+          <CopyButton className="app-button-secondary" value={draft.value} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+export default function AiFixesPanel({ reportId }) {
+  const queryClient = useQueryClient();
+  const [kind, setKind] = useState("title");
+  const [message, setMessage] = useState(null);
+  const key = [...queryKeys.cmsFixes(reportId), "ai"];
+  const { data } = useQuery({ queryKey: key, queryFn: () => loadAiFixes(reportId), enabled: Boolean(reportId) });
+  const saved = (result) => {
+    queryClient.setQueryData(key, (/** @type {Record<string, unknown>} */ old) => ({
+      ...(old || {}),
+      drafts: result.drafts
+    }));
+    queryClient.invalidateQueries({ queryKey: queryKeys.cmsFixes(reportId), exact: true });
+  };
+  const generate = useMutation({
+    mutationFn: () => aiFixAction(reportId, "generate", {}),
+    onSuccess: (result) => {
+      saved(result);
+      setMessage({
+        tone: "good",
+        text: result.stoppedForAllowance
+          ? `Wrote ${result.written} fixes, then stopped: this month's AI allowance is used up.`
+          : `Wrote ${result.written} fixes. Review them below.`
+      });
+    },
+    onError: (caught) => setMessage({ tone: "error", text: caught.message })
+  });
+  const review = useMutation({
+    mutationFn: (/** @type {{ ids: string[], status: string, value?: string }} */ body) =>
+      aiFixAction(reportId, "review", body),
+    onSuccess: saved,
+    onError: (caught) => setMessage({ tone: "error", text: caught.message })
+  });
+  if (!data?.unlocked) return null;
+  const drafts = data.drafts || [];
+  const shown = drafts.filter((draft) => draft.kind === kind);
+  const waiting = shown.filter((draft) => draft.status === "draft");
+  const onReview = (ids, status, value) => review.mutate({ ids, status, ...(value === undefined ? {} : { value }) });
+  return (
+    <div className="ai-fixes-panel">
+      <div className="section-heading">
+        <p className="beta-eyebrow">AI-written fixes</p>
+        <h3>Titles, descriptions and alt text, written for you</h3>
+        <p>
+          {data.pagesNeedingMeta} page{data.pagesNeedingMeta === 1 ? "" : "s"} need a better title or description and{" "}
+          {data.imagesNeedingAlt} image{data.imagesNeedingAlt === 1 ? " has" : "s have"} no alt text. We write each one
+          in your brand’s voice, inside Google’s pixel limits, from what the page actually says. Nothing changes on your
+          site until you approve it and apply it below.
+        </p>
+      </div>
+      {data.configured ? (
+        <button
+          className={drafts.length ? "app-button-secondary" : "app-button"}
+          disabled={generate.isPending}
+          onClick={() => generate.mutate()}
+          type="button"
+        >
+          {generate.isPending ? "Writing… this takes a minute" : drafts.length ? "Write again" : "Write fixes with AI"}
+        </button>
+      ) : (
+        <p className="cms-note">AI-written fixes are switching on soon.</p>
+      )}
+      {message && (
+        <p className={`cms-note ${message.tone === "error" ? "cms-error" : ""}`} role="status">
+          {message.text}
+        </p>
+      )}
+      {drafts.length > 0 && (
+        <>
+          <div className="severity-filter" role="group" aria-label="Kind of fix">
+            {KINDS.map((item) => {
+              const count = drafts.filter((draft) => draft.kind === item.key).length;
+              return (
+                <button aria-pressed={kind === item.key} key={item.key} onClick={() => setKind(item.key)} type="button">
+                  {item.label} {count}
+                </button>
+              );
+            })}
+          </div>
+          {kind === "opening" && (
+            <p className="cms-note">
+              Answer-first openings help AI answers quote you. Approve one, copy it, and paste it as the page’s first
+              paragraph.
+            </p>
+          )}
+          {waiting.length > 1 && (
+            <button
+              className="app-button-secondary"
+              disabled={review.isPending}
+              onClick={() =>
+                onReview(
+                  waiting.map((draft) => draft.id),
+                  "approved"
+                )
+              }
+              type="button"
+            >
+              Approve all {waiting.length}
+            </button>
+          )}
+          {shown.length ? (
+            <ul className="ai-fix-list">
+              {shown.map((draft) => (
+                <Draft busy={review.isPending} draft={draft} key={`${draft.id}:${draft.value}`} onReview={onReview} />
+              ))}
+            </ul>
+          ) : (
+            <p className="cms-note">Nothing to change here.</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

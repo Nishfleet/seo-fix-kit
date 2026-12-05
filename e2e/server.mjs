@@ -252,6 +252,7 @@ async function fakeAnswerEngine(url, init) {
 
 const sentEmails = [];
 const env = {
+  ADMIN_EXPORT_TOKEN: "e2e-admin-token",
   DODO_SEOFIXKIT_API_KEY: "dodo-e2e-key",
   DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix_pack",
   DODO_SEOFIXKIT_BRAND_ID: "brand-e2e",
@@ -396,7 +397,10 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/ai-visibility/tick" && request.method === "POST") {
-      const result = await runAiVisibility(env, { fetcher: fakeAnswerEngine });
+      const result = await runAiVisibility(env, {
+        fetcher: fakeAnswerEngine,
+        pageFetcher: async () => new Response("", { status: 404 })
+      });
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify(result));
       return;

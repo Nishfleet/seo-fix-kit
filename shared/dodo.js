@@ -266,6 +266,31 @@ export async function verifyDodoWebhookSignature({ payload, webhookId, webhookTi
   }
 }
 
+/** @param {string} secret
+ * @returns {Promise<boolean>}
+ */
+export async function dodoWebhookSelfTest(secret) {
+  if (!secret) return false;
+  try {
+    const now = new Date();
+    const payload = JSON.stringify({ type: "self_test", at: now.toISOString() });
+    const webhookId = "msg_self_test";
+    const webhookSignature = new Webhook(decodeWebhookSecret(secret), { format: "raw" }).sign(webhookId, now, payload);
+    const webhookTimestamp = String(Math.floor(now.getTime() / 1000));
+    const valid = await verifyDodoWebhookSignature({ payload, webhookId, webhookTimestamp, webhookSignature, secret });
+    const tampered = await verifyDodoWebhookSignature({
+      payload: `${payload} `,
+      webhookId,
+      webhookTimestamp,
+      webhookSignature,
+      secret
+    });
+    return valid && !tampered;
+  } catch {
+    return false;
+  }
+}
+
 /** @typedef {{ [key: string]: unknown }} DodoWebhookObject
  */
 
