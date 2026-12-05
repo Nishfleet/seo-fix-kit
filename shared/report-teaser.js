@@ -1,3 +1,4 @@
+import { competitorPlaybookTeaser } from "./competitor-playbook.js";
 import { linkProfileTeaser } from "./link-graph.js";
 import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportunities.js";
 import { localRankGridTeaser } from "./local-rank-grid.js";
@@ -105,6 +106,7 @@ function teaseReport(report = {}, extra = {}) {
     linkProfile: linkProfileTeaser(report.linkProfile),
     linkOpportunities: linkOpportunitiesTeaser(reportLinkOpportunities(report)),
     rankTracking: rankTrackingTeaser(report.rankTracking),
+    competitorPlaybook: competitorPlaybookTeaser(report.competitorPlaybook),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
     pageChanges:
