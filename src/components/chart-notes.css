@@ -1,0 +1,284 @@
+.trend-chart {
+  margin: 16px 0;
+}
+
+.trend-chart-plot {
+  padding-top: 22px;
+  position: relative;
+}
+
+.search-months {
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 3px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 140px;
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+}
+
+.search-months li {
+  height: 100%;
+  position: relative;
+}
+
+.search-months i {
+  background: var(--accent, #4f7cff);
+  border-radius: 2px 2px 0 0;
+  bottom: 0;
+  display: block;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.search-months span {
+  color: var(--ink-muted);
+  font-size: 11px;
+  left: 0;
+  position: absolute;
+  top: calc(100% + 4px);
+  white-space: nowrap;
+}
+
+.chart-notes-layer {
+  bottom: 22px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.chart-note {
+  bottom: 0;
+  position: absolute;
+  top: 0;
+  width: 0;
+}
+
+.chart-note::before {
+  border-left: 1px dashed var(--ink-muted);
+  bottom: 0;
+  content: "";
+  left: 0;
+  opacity: 0.55;
+  position: absolute;
+  top: 18px;
+}
+
+.chart-note button {
+  align-items: center;
+  background: var(--bg-raised, #fff);
+  border: 1px solid var(--line-strong, #999);
+  border-radius: 999px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 10px;
+  font-weight: 600;
+  height: 18px;
+  justify-content: center;
+  left: -9px;
+  line-height: 1;
+  min-width: 18px;
+  padding: 0 3px;
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+}
+
+.chart-note button:hover,
+.chart-note.is-open button {
+  border-color: var(--ink);
+}
+
+.chart-note button:focus-visible {
+  outline: 2px solid var(--focus, var(--accent-strong));
+  outline-offset: 2px;
+}
+
+.chart-note-tip {
+  background: var(--bg-raised, #fff);
+  border: 1px solid var(--line-strong, #999);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  color: var(--ink);
+  display: none;
+  font-size: 12px;
+  gap: 8px;
+  left: -12px;
+  padding: 8px 10px;
+  pointer-events: auto;
+  position: absolute;
+  top: 22px;
+  width: max-content;
+  max-width: 240px;
+  z-index: 5;
+}
+
+.chart-note.is-end .chart-note-tip {
+  left: auto;
+  right: -12px;
+}
+
+.chart-note:hover .chart-note-tip,
+.chart-note:focus-within .chart-note-tip,
+.chart-note.is-open .chart-note-tip {
+  display: grid;
+}
+
+.chart-note-tip > span,
+.chart-notes-list li > span {
+  display: grid;
+  gap: 2px;
+}
+
+.chart-note-tip small,
+.chart-notes-list small {
+  color: var(--ink-muted);
+}
+
+.chart-note-tip strong {
+  font-weight: 600;
+}
+
+.chart-notes-list {
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.chart-notes-title {
+  color: var(--ink-muted);
+  font-size: 12px;
+  margin: 0 0 6px;
+}
+
+.chart-notes-list ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chart-notes-list li {
+  align-items: start;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 18px minmax(0, 1fr);
+}
+
+.chart-notes-list li > span {
+  display: block;
+}
+
+.chart-notes-list a,
+.chart-notes-delete,
+.chart-notes-more {
+  margin-left: 6px;
+}
+
+.chart-notes-glyph {
+  border: 1px solid var(--line-strong, #999);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  height: 18px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.chart-notes-delete,
+.chart-notes-more {
+  background: none;
+  border: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.chart-notes-more {
+  margin: 6px 0 0 26px;
+}
+
+.chart-notes-form {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.chart-notes-form label:nth-of-type(2) {
+  flex: 1 1 220px;
+}
+
+.chart-notes-error {
+  color: var(--error, #b42318);
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.spark-notes-wrap {
+  position: relative;
+}
+
+.spark-notes {
+  align-items: center;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 120px 96px 96px;
+  inset: 0;
+  padding: 0 16px;
+  pointer-events: none;
+  position: absolute;
+}
+
+.spark-notes-box {
+  grid-column: 2;
+  height: 44px;
+  margin: 0 3px;
+  position: relative;
+  transform: translateY(-6px);
+}
+
+.spark-notes .chart-notes-layer {
+  bottom: 0;
+}
+
+.spark-notes .chart-note button {
+  font-size: 9px;
+  height: 14px;
+  left: -7px;
+  min-width: 14px;
+}
+
+.spark-notes .chart-note::before {
+  top: 14px;
+}
+
+.spark-notes .chart-note-tip {
+  top: 18px;
+}
+
+.spark-notes-details {
+  font-size: 13px;
+  margin: 4px 16px 0;
+}
+
+.spark-notes-details summary {
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .spark-notes {
+    display: none;
+  }
+}

@@ -1,6 +1,9 @@
 import { changedHistoryDays, mergeSearchHistory } from "../../shared/search-pulse.js";
+import { trafficAlertCauseLines, trafficAlertLoserLines } from "../../shared/traffic-alerts.js";
+import { parseJson } from "./text.js";
 
 const ROWS_PER_INSERT = 16;
+const SHOW_ALERT_DAYS = 30;
 
 export async function loadSearchHistory(env, ownerEmail, site) {
   if (!env?.WAITLIST_DB || !ownerEmail || !site) return [];
@@ -31,4 +34,26 @@ export async function saveSearchHistory(env, ownerEmail, site, stored, fresh, ra
   }
   await env.WAITLIST_DB.batch(statements).catch((error) => console.error("Search history not saved", error));
   return merged;
+}
+
+export async function latestTrafficAlert(env, ownerEmail, siteUrl, now = Date.now()) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !siteUrl) return null;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT status, alert_json, alerted_at FROM traffic_alerts WHERE owner_email = ? AND site = ? LIMIT 1`
+  )
+    .bind(ownerEmail, siteUrl)
+    .first();
+  const alert = parseJson(row?.alert_json, null);
+  if (!alert?.alertedAt || now - Date.parse(alert.alertedAt) > SHOW_ALERT_DAYS * 86_400_000) return null;
+  return {
+    day: alert.day,
+    startDay: alert.startDay,
+    clicks: alert.clicks,
+    baselineClicks: Math.round(alert.baselineClicks),
+    drop: alert.drop,
+    active: row.status === "dropped",
+    recoveredDay: alert.recoveredDay || "",
+    causes: trafficAlertCauseLines(alert).slice(0, 3),
+    losses: trafficAlertLoserLines(alert).slice(0, 3)
+  };
 }

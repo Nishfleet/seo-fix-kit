@@ -1,0 +1,8 @@
+{
+  "name": "seofixkit-github-action",
+  "version": "1.0.0",
+  "description": "Fail a pull request when its preview adds SEO problems.",
+  "type": "module",
+  "private": true,
+  "main": "dist/index.js"
+}
