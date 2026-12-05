@@ -18,6 +18,32 @@ export const RUM_METRICS = Object.freeze({
 export const CORE_METRICS = ["lcp", "inp", "cls"];
 const DEVICES = new Set(["phone", "desktop"]);
 
+/** @type {ReadonlyArray<[string, string[]]>} */
+export const AI_REFERRERS = Object.freeze([
+  ["ChatGPT", ["chatgpt.com", "chat.openai.com"]],
+  ["Perplexity", ["perplexity.ai"]],
+  ["Copilot", ["copilot.microsoft.com", "copilot.cloud.microsoft"]],
+  ["Gemini", ["gemini.google.com", "bard.google.com"]],
+  ["Claude", ["claude.ai"]],
+  ["DeepSeek", ["chat.deepseek.com"]],
+  ["Grok", ["grok.com"]],
+  ["Meta AI", ["meta.ai"]],
+  ["Mistral", ["chat.mistral.ai"]],
+  ["You.com", ["you.com"]]
+]);
+
+export function aiEngineOf(referrerHost, utmSource) {
+  for (const value of [referrerHost, utmSource]) {
+    const host = String(value || "")
+      .toLowerCase()
+      .replace(/^www\./, "");
+    if (!host) continue;
+    for (const [engine, domains] of AI_REFERRERS)
+      if (domains.some((domain) => host === domain || host.endsWith(`.${domain}`))) return engine;
+  }
+  return "";
+}
+
 export function rumRating(metric, value) {
   const limits = RUM_METRICS[metric];
   if (!limits || value === null || value === undefined) return "";
@@ -77,7 +103,8 @@ export function cleanRumView(body) {
     path: cleanPath(body.p),
     device: DEVICES.has(body.d) ? body.d : "desktop",
     metrics,
-    element: cleanElement(body.el)
+    element: cleanElement(body.el),
+    aiEngine: aiEngineOf(String(body.r || "").slice(0, 100), String(body.u || "").slice(0, 60))
   };
 }
 
@@ -180,6 +207,33 @@ export function summarizeRum({ buckets = [], pages = [], now = Date.now() } = {}
   };
 }
 
+export function summarizeAiVisits(rows = []) {
+  const engines = new Map();
+  const pages = new Map();
+  for (const row of rows) {
+    const views = Number(row.views || 0);
+    engines.set(row.engine, (engines.get(row.engine) || 0) + views);
+    const page = pages.get(row.path) || { path: row.path, views: 0, engines: new Map() };
+    page.views += views;
+    page.engines.set(row.engine, (page.engines.get(row.engine) || 0) + views);
+    pages.set(row.path, page);
+  }
+  const total = [...engines.values()].reduce((sum, views) => sum + views, 0);
+  const sorted = (map) =>
+    [...map]
+      .map(([engine, views]) => ({ engine, views }))
+      .sort((a, b) => b.views - a.views || a.engine.localeCompare(b.engine));
+  return {
+    total,
+    windowDays: RUM_WINDOW_DAYS,
+    engines: sorted(engines),
+    pages: [...pages.values()]
+      .sort((a, b) => b.views - a.views || a.path.localeCompare(b.path))
+      .slice(0, 15)
+      .map((page) => ({ path: page.path, views: page.views, engines: sorted(page.engines) }))
+  };
+}
+
 export const rumSnippet = ({ scriptUrl, key }) => `<script async src="${scriptUrl}" data-key="${key}"></script>`;
 
 export const RUM_SCRIPT = `(function () {
@@ -191,6 +245,12 @@ export const RUM_SCRIPT = `(function () {
   if (document.prerendering || (performance.getEntriesByType("navigation")[0] || {}).type === "back_forward") return;
   var endpoint = new URL("/api/rum", s.src).href;
   var v = { k: key, p: location.pathname, d: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "phone" : "desktop", cls: 0 };
+  try {
+    var ref = document.referrer ? new URL(document.referrer).hostname : "";
+    if (ref && ref !== location.hostname) v.r = ref;
+    var utm = new URLSearchParams(location.search).get("utm_source");
+    if (utm) v.u = utm.slice(0, 60);
+  } catch (e) {}
   var nav = performance.getEntriesByType("navigation")[0];
   if (nav) v.ttfb = Math.round(Math.max(0, nav.responseStart - (nav.activationStart || 0)));
   function watch(type, fn, extra) {

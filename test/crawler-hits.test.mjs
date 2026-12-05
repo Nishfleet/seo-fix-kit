@@ -80,7 +80,8 @@ test("real-visitor beacons keep sane numbers only, and p75 comes from the bucket
     path: "/a",
     device: "desktop",
     metrics: { lcp: 2400 },
-    element: "img>#x"
+    element: "img>#x",
+    aiEngine: ""
   });
   assert.equal(cleanRumView({ k: "other", lcp: 1 }), null);
   assert.equal(cleanRumView({ k: "sfk_rum_x" }), null);
@@ -95,4 +96,24 @@ test("real-visitor beacons keep sane numbers only, and p75 comes from the bucket
   assert.equal(originMatches("https://example.com.evil.net", "example.com"), false);
   assert.equal(originMatches(null, "example.com"), false);
   assert.doesNotThrow(() => new Function(RUM_SCRIPT));
+});
+
+test("visits from AI answers are told apart by referrer or utm_source, and look-alike hosts are not", async () => {
+  const { aiEngineOf, summarizeAiVisits } = await import("../shared/real-visitors.js");
+  assert.equal(aiEngineOf("chatgpt.com", ""), "ChatGPT");
+  assert.equal(aiEngineOf("www.perplexity.ai", ""), "Perplexity");
+  assert.equal(aiEngineOf("", "chatgpt.com"), "ChatGPT");
+  assert.equal(aiEngineOf("notchatgpt.com", "newsletter"), "");
+  assert.equal(aiEngineOf("gemini.google.com.evil.net", ""), "");
+  const visits = summarizeAiVisits([
+    { engine: "ChatGPT", path: "/a", views: 3 },
+    { engine: "Claude", path: "/a", views: 1 },
+    { engine: "ChatGPT", path: "/b", views: 2 }
+  ]);
+  assert.equal(visits.total, 6);
+  assert.deepEqual(visits.engines[0], { engine: "ChatGPT", views: 5 });
+  assert.deepEqual(visits.pages[0].engines, [
+    { engine: "ChatGPT", views: 3 },
+    { engine: "Claude", views: 1 }
+  ]);
 });

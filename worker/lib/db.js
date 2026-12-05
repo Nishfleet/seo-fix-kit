@@ -47,7 +47,7 @@ async function cleanupExpiredRows(env) {
     env.WAITLIST_DB.prepare(`DELETE FROM crawler_hits WHERE day < ?`).bind(
       isoSecondsFromNow(-120 * 24 * 60 * 60).slice(0, 10)
     ),
-    ...["rum_days", "rum_buckets", "rum_pages"].map((table) =>
+    ...["rum_days", "rum_buckets", "rum_pages", "rum_ai_visits"].map((table) =>
       env.WAITLIST_DB.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(
         isoSecondsFromNow(-RUM_KEEP_DAYS * 24 * 60 * 60).slice(0, 10)
       )
