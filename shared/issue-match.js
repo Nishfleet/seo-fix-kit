@@ -1,5 +1,6 @@
 import { issuePatternKey } from "./fix-patterns.js";
 
+/** @type {[string, RegExp][]} */
 const MATCHERS = [
   ["missing-title", /^Missing or weak title|lost its title/i],
   ["long-title", /^Long title/i],
