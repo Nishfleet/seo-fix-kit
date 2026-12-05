@@ -1,3 +1,11 @@
+import { CRAWL_DEPTH_TIERS } from "./crawl-depth.js";
+import { KEYWORD_VOLUME_CAPS } from "./keyword-volume.js";
+import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
+import { RANK_TRACKING_CAPS } from "./rank-tracking.js";
+
+const TIER = Object.fromEntries(CRAWL_DEPTH_TIERS.map((tier) => [tier.id, tier]));
+const pages = (count) => count.toLocaleString("en-US");
+
 export const HELP_CATEGORIES = [
   { id: "start", title: "Getting started", description: "Add a site, prove you own it and run your first audit." },
   { id: "report", title: "Reports", description: "Read the score, share it with a client and export it." },
@@ -25,13 +33,13 @@ export const HELP_ARTICLES = [
     steps: [
       "To check a single page with no account, open [Check one page](/check) and paste its address.",
       "To audit a site, [sign in](/beta) with the email link. Nothing to install, no password.",
-      "Enter the site's address and start the audit. A Quick check of up to 10 pages starts straight away, even before you prove you own the site.",
+      `Enter the site's address and start the audit. A ${TIER.quick.label} of up to ${TIER.quick.pages} pages starts straight away, even before you prove you own the site.`,
       "Small sites finish in about a minute. You get an email when the report is ready."
     ],
     body: [
       { heading: "Bigger audits" },
-      "Site crawls (100 pages) and deep crawls (1,000 pages), competitor comparisons, keywords, custom extraction and password-protected staging sites need a site you have verified. See [Verify that you own a site](/docs/verify-site).",
-      "Every account can run up to 3 audits at once, 8 an hour and 30 a day, and 4 an hour on the same site.",
+      `${TIER.site.label}s (${TIER.site.pages} pages) and ${TIER.deep.label.toLowerCase()}s (${pages(TIER.deep.pages)} pages), competitor comparisons, keywords, custom extraction and password-protected staging sites need a site you have verified. See [Verify that you own a site](/docs/verify-site).`,
+      "Audits are rate limited per account and per site. If you hit a limit, the app tells you when you can start the next one.",
       { heading: "What you see without a plan" },
       "The free audit shows the site's score and how many problems it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks every problem with its evidence and fix. See [Plans and what they unlock](/docs/plans)."
     ],
@@ -62,9 +70,9 @@ export const HELP_ARTICLES = [
       { heading: "Verify automatically" },
       "Connect Google with a Search Console property for the site, or connect the site's WordPress, Shopify or Webflow, and the site counts as verified with no record to add.",
       {
-        note: "Not verified yet? Leave the record in place. We keep checking every 15 minutes for a week, so DNS that is slow to update still goes through."
+        note: "Not verified yet? Leave the record in place. We keep checking in the background, so DNS that is slow to update still goes through."
       },
-      "Verified sites unlock crawls of up to 1,000 pages and weekly checks."
+      `Verified sites unlock crawls of up to ${pages(TIER.deep.pages)} pages and weekly checks.`
     ],
     related: ["first-audit", "google-search-console", "add-sites-in-bulk"]
   },
@@ -76,11 +84,11 @@ export const HELP_ARTICLES = [
     keywords: ["bulk", "import", "csv", "list", "clients", "many"],
     steps: [
       "On **Sites**, open **Add a site** and expand **Add many sites at once**.",
-      "Paste domains one per line, or upload a .csv or .txt file of up to 20 KB. Only the first column is read and a header row is skipped.",
+      "Paste domains one per line, or upload a .csv or .txt file. Only the first column is read and a header row is skipped.",
       "Each row comes back as added, already there, duplicate, invalid or over your plan's limit."
     ],
     body: [
-      "Up to 200 rows per upload. Accounts can hold 5 sites, or 25 client sites with Agency Workspace.",
+      `Up to 200 rows per upload. Accounts can hold ${BETA_AGENCY_LIMITS.clientSites} sites, or ${PAID_AGENCY_LIMITS.clientSites} client sites with Agency Workspace.`,
       "Each new site still needs verifying. See [Verify that you own a site](/docs/verify-site).",
       "Developers can do the same with `POST /v1/projects/bulk`. See [API keys and the REST API](/docs/api-keys)."
     ],
@@ -119,11 +127,11 @@ export const HELP_ARTICLES = [
     keywords: ["share", "link", "pdf", "csv", "export", "client", "password", "expire", "download"],
     steps: [
       "Open the report's **Share** tab.",
-      "Under **Client link**, enter the client's name and, if you like, a password (10 characters or more) with a hint and an expiry of 1 to 180 days.",
+      "Under **Client link**, enter the client's name and, if you like, a password (10 characters or more) with a hint and an expiry in days.",
       "Click **Create link**, then **Copy link** or **Open**."
     ],
     body: [
-      "Each link has its own **PDF** and **Revoke** buttons and shows when it was last viewed. A report holds 10 client links, or 25 with Agency Workspace.",
+      `Each link has its own **PDF** and **Revoke** buttons and shows when it was last viewed. A report holds ${BETA_AGENCY_LIMITS.clientLinksPerReport} client links, or ${PAID_AGENCY_LIMITS.clientLinksPerReport} with Agency Workspace.`,
       "The report header also has **Copy link**, **Download PDF** and **Download brief** (Markdown for a developer or an AI assistant).",
       "**Download CSV** on the Problems tab exports the problems you have filtered to.",
       "A link stops working when it expires, when you revoke it, or when the report itself expires.",
@@ -256,7 +264,7 @@ export const HELP_ARTICLES = [
     slug: "ads-accounts",
     category: "connect",
     title: "Connect Google Ads or Microsoft Advertising",
-    summary: "Audit 30 days of ad spend for wasted searches, and apply approved changes or paused ad drafts.",
+    summary: "Audit recent ad spend for wasted searches, and apply approved changes or paused ad drafts.",
     keywords: ["google ads", "microsoft ads", "ppc", "paid ads", "negative keywords", "adwords"],
     body: [
       "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card.",
@@ -286,7 +294,7 @@ export const HELP_ARTICLES = [
     ],
     body: [
       { heading: "Weekly checks" },
-      "On **Sites**, click **Turn on weekly checks** for a verified site, or turn them on for every verified site at once. Pro covers 5 sites and Agency Workspace 25.",
+      `On **Sites**, click **Turn on weekly checks** for a verified site, or turn them on for every verified site at once. Pro covers ${PAID_MONITOR_LIMIT} sites and Agency Workspace ${PAID_AGENCY_LIMITS.clientSites}.`,
       { heading: "Uptime" },
       "Sites on a paid plan are checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
       { heading: "Email" },
@@ -316,9 +324,9 @@ export const HELP_ARTICLES = [
       "See each week whether ChatGPT, Claude, Perplexity and Gemini mention and cite your site, and who they pick instead.",
     keywords: ["ai", "chatgpt", "claude", "perplexity", "gemini", "geo", "aeo", "citations", "share of voice", "llm"],
     body: [
-      "Open **AI visibility** in the app. Add the questions your buyers ask (up to 25 per site) and up to 5 competitors.",
+      "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
       "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close.",
-      "Pro covers 3 sites and Agency Workspace 25.",
+      "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
       "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
     ],
     related: ["rank-tracking", "backlinks"]
@@ -327,12 +335,12 @@ export const HELP_ARTICLES = [
     slug: "rank-tracking",
     category: "growth",
     title: "Track rankings and keyword volumes",
-    summary: "Google positions for your top keywords against up to 5 competitors, with search volumes and difficulty.",
+    summary: "Google positions for your top keywords against your competitors, with search volumes and difficulty.",
     keywords: ["rank", "ranking", "position", "keywords", "serp", "volume", "difficulty", "competitors"],
     body: [
-      "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to up to 5 competitors, with keyword difficulty and how each position moved.",
-      "Keywords tracked per audit: 20 with a Fix Pack, 50 with Pro, 100 with Agency Workspace.",
-      "Monthly search volumes come from Bing keyword data calibrated with your own Search Console: 50, 150 or 250 keywords per audit by plan."
+      "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
+      `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
+      `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
     ],
     related: ["google-search-console", "ai-visibility"]
   },
@@ -343,7 +351,7 @@ export const HELP_ARTICLES = [
     summary: "Your strongest linking pages, new and lost links, and a ranked list of sites worth asking for a link.",
     keywords: ["backlinks", "links", "referring domains", "authority", "outreach", "link building", "anchor"],
     body: [
-      "Paid reports list the 50 strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
+      "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
       "Data comes from Common Crawl's public web graph, your own Bing Webmaster Tools, and links you import."
     ],
@@ -361,7 +369,7 @@ export const HELP_ARTICLES = [
       "Save. Every client link and PDF from then on carries your brand."
     ],
     body: [
-      "White label comes with Agency Workspace, along with 25 client sites, 10 teammates, 25 client links per report and 3 report domains.",
+      `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates, ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report and ${PAID_AGENCY_LIMITS.reportDomains} report domains.`,
       "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains)."
     ],
     related: ["report-domains", "audit-widget", "teammates"]
@@ -378,7 +386,7 @@ export const HELP_ARTICLES = [
       "Add a CNAME from the subdomain to the target the app shows.",
       "Once both records are found, client links use your domain."
     ],
-    body: ["Agency Workspace includes 3 report domains."],
+    body: [`Agency Workspace includes ${PAID_AGENCY_LIMITS.reportDomains} report domains.`],
     related: ["agency-white-label"]
   },
   {
@@ -406,7 +414,7 @@ export const HELP_ARTICLES = [
     keywords: ["team", "teammate", "seats", "invite", "collaborate", "assign"],
     body: [
       "Open a report's **Repair board** and add a teammate by email. They can then pick up and update the fixes assigned to them.",
-      "Workspaces hold up to 10 active teammates."
+      `Workspaces hold up to ${PAID_AGENCY_LIMITS.teamSeats} active teammates.`
     ],
     related: ["repair-queue", "agency-white-label"]
   },
@@ -421,8 +429,8 @@ export const HELP_ARTICLES = [
         list: [
           "**Free audit**: the score and how many problems were found, by area and severity.",
           "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun.",
-          "**Pro** (monthly or yearly): every report you run unlocked, weekly checks on 5 sites, AI visibility on 3 sites, rankings, keywords and links.",
-          "**Agency Workspace** (monthly or yearly): everything in Pro for 25 client sites, plus white label, report domains, the audit widget and 10 teammates."
+          `**Pro** (monthly or yearly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites, AI visibility on 3 sites, rankings, keywords and links.`,
+          `**Agency Workspace** (monthly or yearly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
         ]
       },
       "Current prices are on [Pricing](/pricing). Checkout is handled by Dodo Payments, which charges any sales tax or VAT due."
@@ -504,7 +512,7 @@ export const HELP_ARTICLES = [
       },
       "Poll `GET /v1/audits/{audit_id}` until `status` is `complete`, or subscribe to the `audit.completed` [webhook](/docs/webhooks). Then read `/issues` or `/report`.",
       { heading: "Limits" },
-      "Up to 5 keys per account. API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
+      "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
     ],
     related: ["webhooks", "mcp"]
@@ -516,7 +524,7 @@ export const HELP_ARTICLES = [
     summary: "Get a signed POST when an audit finishes, a page breaks, or a fix is confirmed or regresses.",
     keywords: ["webhook", "events", "signature", "hmac", "zapier", "callback", "audit.completed"],
     body: [
-      "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`. Up to 5 per account.",
+      "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge`, and `repair_action.drafted`, `.approved`, `.applied`, `.fixed` and `.regressed`.",
       { heading: "Verify the signature" },

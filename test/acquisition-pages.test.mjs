@@ -35,7 +35,7 @@ test("every help article renders as HTML and Markdown, is searchable, and is in 
     for (const slug of article.related || []) assert.ok(slugs.has(slug), `${path} relates to ${slug}`);
     const response = await get(path);
     assert.equal(response.status, 200, path);
-    assert.match(response.headers.get("link"), /<\/llms\.txt>/);
+    assert.match(response.headers.get("link"), /<\/llms\.txt>.*\.md>; rel="alternate"/);
     const html = await response.text();
     for (const [, href] of html.matchAll(/href="https:\/\/seofixkit\.com(\/docs\/[^"#.]+)"/g)) {
       assert.ok(slugs.has(href.slice(6)), `${path} links to ${href}`);
@@ -44,7 +44,7 @@ test("every help article renders as HTML and Markdown, is searchable, and is in 
     assert.deepEqual(structuredDataProblems(blocks), [], path);
     const markdown = await get(`${path}.md`);
     assert.match(markdown.headers.get("content-type"), /text\/markdown/);
-    assert.match(await markdown.text(), new RegExp(`^# ${article.title.replace(/[()]/g, "\\$&")}`));
+    assert.ok((await markdown.text()).startsWith(`# ${article.title}\n`), path);
     assert.ok(ROOT_PUBLIC_PATHS.includes(path), `${path} is in the sitemap`);
     assert.ok(llms.includes(`/docs/${article.slug}.md`), `${path} is in llms.txt`);
     assert.ok(full.includes(`# ${article.title}`), `${path} is in llms-full.txt`);
@@ -76,4 +76,56 @@ test("the blog index, every post and the RSS feed render, and posts carry comple
   const feed = await get("/blog/feed.xml");
   assert.match(feed.headers.get("content-type"), /rss/);
   assert.equal(((await feed.text()).match(/<item>/g) || []).length, BLOG_POSTS.length);
+});
+
+test("every limit the help center quotes matches the code that enforces it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { helpArticle } = await import("../shared/help-articles.js");
+  const { PAID_API_CHECK_LIMITS } = await import("../worker/routes/public-check.js");
+  const { GSC_LIMITS } = await import("../worker/routes/search-console-api.js");
+  const { REFERRAL_PERCENT } = await import("../worker/lib/referrals.js");
+  const constant = async (file, name) => {
+    const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+    const match = source.match(new RegExp(`const ${name} = ([^;\\n]+)`));
+    assert.ok(match, `${name} in ${file}`);
+    return match[1];
+  };
+  const number = async (file, name) => Number(await constant(file, name));
+  const text = (slug) => JSON.stringify(helpArticle(slug));
+  const words = ["zero", "once", "two"];
+  const claims = [
+    ["referrals", `${REFERRAL_PERCENT}% off their first Fix Pack`],
+    [
+      "api-keys",
+      `Page checks: ${PAID_API_CHECK_LIMITS.keyHour} an hour and ${PAID_API_CHECK_LIMITS.keyDay} a day per key`
+    ],
+    [
+      "api-keys",
+      `${GSC_LIMITS.queryHour} queries an hour, ${GSC_LIMITS.inspectDay} URL inspections and ${GSC_LIMITS.opportunitiesDay} opportunity reports a day`
+    ],
+    ["add-sites-in-bulk", `Up to ${await number("worker/lib/site-claims.js", "BULK_SITE_MAX_ROWS")} rows per upload`],
+    [
+      "share-report",
+      `a password (${await number("worker/routes/shares.js", "REPORT_SHARE_PASSWORD_MIN_LENGTH")} characters or more)`
+    ],
+    [
+      "monitoring-and-alerts",
+      `After ${words[await number("worker/lib/uptime.js", "FAILS_BEFORE_DOWN")]} failed checks`
+    ],
+    [
+      "webhooks",
+      `within ${(await number("worker/lib/webhooks.js", "WEBHOOK_DELIVERY_TIMEOUT_MS")) / 1000} seconds. A timeout, 408, 429 or 5xx is retried ${words[(await number("worker/lib/webhooks.js", "WEBHOOK_DELIVERY_MAX_ATTEMPTS")) - 1]}`
+    ],
+    [
+      "repair-queue",
+      `${await number("worker/lib/fix-pack-delivery.js", "RERUN_AFTER_DAYS")} or more days after payment (within ${await number("worker/lib/fix-pack-delivery.js", "RERUN_FOR_DAYS")} days)`
+    ],
+    [
+      "plans",
+      `AI visibility on ${JSON.parse((await constant("worker/lib/ai-visibility.js", "AI_VISIBILITY_OFFERS")).replace(/^Object\.freeze\(|\)$/g, "").replace(/(\w+):/g, '"$1":')).proof_monitoring} sites`
+    ]
+  ];
+  for (const [slug, claim] of claims) assert.ok(text(slug).includes(claim), `${slug}: "${claim}"`);
+  assert.ok((await number("worker/lib/uptime.js", "CHECK_EVERY_MINUTES")) <= 15);
+  assert.ok(text("monitoring-and-alerts").includes("about every 15 minutes"));
 });

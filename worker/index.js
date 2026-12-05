@@ -571,12 +571,12 @@ app.get("/docs/:slug", (c) => {
     const markdown = helpMarkdown(originOf(c), slug.slice(0, -3));
     return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
   }
-  if ((c.req.header("accept") || "").includes("text/markdown")) {
-    const markdown = helpMarkdown(originOf(c), slug);
-    if (markdown) return textResponse(markdown, "text/markdown; charset=utf-8", { vary: "accept" });
-  }
   const html = helpArticleHtml(originOf(c), slug);
-  return html ? textResponse(html, "text/html; charset=utf-8", { vary: "accept" }) : c.notFound();
+  return html
+    ? textResponse(html, "text/html; charset=utf-8", {
+        link: `${LLMS_LINK}, </docs/${slug}.md>; rel="alternate"; type="text/markdown"`
+      })
+    : c.notFound();
 });
 app.get("/changelog", htmlPage(pages.changelogHtml));
 app.get("/blog", htmlPage(pages.blogIndexHtml));

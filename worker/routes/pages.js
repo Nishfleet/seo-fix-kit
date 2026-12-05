@@ -48,7 +48,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/blog](https://seofixkit.com/blog): Guides to technical SEO and AI search readiness.
 
 ## Help center
-Every article is also Markdown at the same URL plus .md. All of them in one file: ${origin}/llms-full.txt
+Each link below is the article's Markdown version (/docs/<slug>.md); the HTML page is /docs/<slug>. All articles in one file: ${origin}/llms-full.txt
 ${HELP_ARTICLES.map((article) => `- [${origin}/docs/${article.slug}](https://seofixkit.com/docs/${article.slug}.md): ${article.summary}`).join("\n")}
 
 ## Comparisons
