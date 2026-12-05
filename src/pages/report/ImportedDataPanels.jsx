@@ -384,6 +384,49 @@ export function PlatformSeoAuditPanel({ audit }) {
   );
 }
 
+function SearchPulse({ pulse }) {
+  const change = (now, before) =>
+    before ? `${now >= before ? "+" : ""}${Math.round(((now - before) / before) * 100)}%` : "–";
+  const pages = [
+    ...pulse.pages.rising.map((row) => ({ ...row, tone: "is-live" })),
+    ...pulse.pages.falling.map((row) => ({ ...row, tone: "is-lost" }))
+  ];
+  return (
+    <div className="search-pulse" aria-label="Last 24 hours">
+      <p className="quiet-note">
+        Last 24 hours of Search Console data, through {pulse.updatedThrough.replace("T", " ").slice(0, 16)} Pacific
+        time. The newest hours are still filling in.
+      </p>
+      <div className="keyword-rank-metrics">
+        <Metric label="Clicks, last 24 hours" value={formatCount(pulse.last24.clicks)} />
+        {pulse.weekAgo24 && (
+          <Metric
+            label="vs same hours last week"
+            value={change(pulse.last24.clicks, pulse.weekAgo24.clicks)}
+            tone={pulse.last24.clicks >= pulse.weekAgo24.clicks ? "good" : "bad"}
+          />
+        )}
+        <Metric label="Impressions, last 24 hours" value={formatCount(pulse.last24.impressions)} />
+      </div>
+      {pages.length > 0 && (
+        <details>
+          <summary>
+            Pages that moved on {pulse.day} vs {pulse.weekBeforeDay}
+          </summary>
+          <ul>
+            {pages.map((row) => (
+              <li key={row.page} className={row.tone}>
+                <span translate="no">{safePath(row.page)}</span>{" "}
+                <small>{`${formatCount(row.clicks)} clicks (was ${formatCount(row.previousClicks)})`}</small>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function SearchPerformancePanel({ performance }) {
   const totals = performance.totals || {};
   const pages = (performance.pages || []).slice(0, 8);
@@ -419,6 +462,7 @@ export function SearchPerformancePanel({ performance }) {
         {analytics && totals.revenue > 0 && <Metric label="Revenue" value={money(totals.revenue)} />}
         {ai && <Metric label="Visits from AI assistants" value={formatCount(ai.sessions)} />}
       </div>
+      {performance.pulse && <SearchPulse pulse={performance.pulse} />}
       {ai?.sessions > 0 && (
         <p className="search-performance-ai">
           AI assistants sent {formatCount(ai.sessions)} visit{ai.sessions === 1 ? "" : "s"}
