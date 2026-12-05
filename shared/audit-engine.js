@@ -712,6 +712,7 @@ export function createAuditEngine({
     }
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
+    if (options.bingOrganic?.status === "ready") report.bingOrganic = options.bingOrganic;
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
@@ -5024,8 +5025,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-05T16:17:01Z",
-  "/docs/api": "2026-12-05T21:18:32Z",
+  "/docs": "2026-12-05T21:33:54Z",
+  "/docs/api": "2026-12-05T21:34:47Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5043,10 +5044,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
-  "/docs/agency-white-label": "2026-12-05T16:17:01Z",
+  "/docs/agency-white-label": "2026-12-05T21:33:54Z",
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
-  "/docs/teammates": "2026-12-05T16:17:01Z",
+  "/docs/teammates": "2026-12-05T21:33:54Z",
   "/docs/plans": "2026-12-05T16:17:01Z",
   "/docs/billing": "2026-12-05T16:17:01Z",
   "/docs/refunds": "2026-12-05T16:17:01Z",
@@ -5056,8 +5057,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:16:23Z",
-  "/issues": "2026-12-05T21:16:23Z",
+  "/checks": "2026-12-05T21:34:47Z",
+  "/issues": "2026-12-05T21:34:47Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

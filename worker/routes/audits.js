@@ -54,7 +54,7 @@ import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
-import { bingBacklinksForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
+import { bingBacklinksForAudit, bingOrganicForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
 import { googleListingsForAudit, searchDataForAudit } from "../lib/google.js";
 import { googleAdsAccountForAudit } from "../lib/google-ads.js";
 import { microsoftAdsAccountForAudit } from "../lib/microsoft-ads.js";
@@ -892,9 +892,10 @@ async function readAuditCheckpoint(env, jobId) {
 }
 
 async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }) {
-  const [searchData, bingBacklinks, links, webRisk, googleListings] = await Promise.all([
+  const [searchData, bingBacklinks, bingOrganic, links, webRisk, googleListings] = await Promise.all([
     searchDataForAudit(env, row),
     importedBacklinkRows.length ? null : bingBacklinksForAudit(env, row),
+    bingOrganicForAudit(env, row).catch(() => null),
     linkProfile(env, row.target_url, competitorUrls),
     webRiskForAudit(env, row),
     googleListingsForAudit(env, row).catch(() => null)
@@ -930,6 +931,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
   return {
     searchData,
     bingBacklinks,
+    bingOrganic: bingOrganic?.bingOrganic || null,
     links,
     localDepth,
     keywordVolumes,
@@ -961,6 +963,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     localDepth: inputs.localDepth || null,
     keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
     searchPerformance: searchData.searchPerformance,
+    bingOrganic: inputs.bingOrganic || null,
     searchOpportunities: searchData.searchOpportunities,
     searchConsolePageKeys: searchData.searchConsolePageKeys,
     searchQualityPages: searchData.searchQualityPages || null,

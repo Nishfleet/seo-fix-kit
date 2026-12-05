@@ -642,6 +642,7 @@ export function BetaApp() {
       onSignOut={signOut}
       ownerEmail={ownerEmail}
       section={section}
+      userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
       {children}
