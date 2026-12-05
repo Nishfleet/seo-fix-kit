@@ -409,6 +409,8 @@ async function betaSession(request, env) {
     ok: true,
     status: "active",
     ownerEmail: access.ownerEmail,
+    userEmail: access.userEmail || access.ownerEmail,
+    workspace: access.memberEmail ? { owner: access.ownerEmail, role: access.teamRole } : null,
     inviteId: access.inviteId,
     accessMode: access.accessMode,
     expiresAt: access.expiresAt
