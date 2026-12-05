@@ -1,7 +1,9 @@
+import { bingDailyRows, buildBingOrganic, BING_WINDOW_DAYS } from "../../shared/bing-organic.js";
 import { pickSearchConsoleSite } from "../../shared/search-data.js";
 import { runBounded } from "./bounded.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
+import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { cleanText } from "./text.js";
 
 const BING_API = "https://ssl.bing.com/webmaster/api.svc/json";
@@ -135,7 +137,10 @@ export async function saveBingConnection(env, ownerEmail, apiKey) {
 }
 
 export async function deleteBingConnection(env, ownerEmail) {
-  await env.WAITLIST_DB.prepare(`DELETE FROM bing_webmaster_connections WHERE owner_email = ?`).bind(ownerEmail).run();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(`DELETE FROM bing_search_history WHERE owner_email = ?`).bind(ownerEmail),
+    env.WAITLIST_DB.prepare(`DELETE FROM bing_webmaster_connections WHERE owner_email = ?`).bind(ownerEmail)
+  ]);
 }
 
 async function markNeedsNewKey(env, ownerEmail, message) {
@@ -214,24 +219,25 @@ export function fixedPageUrls(report = {}, host = "") {
 }
 
 export async function submitFixedPagesToBing(env, job, report) {
-  const ownerEmail = String(job?.owner_email || "");
-  if (!bingConfigured(env) || !ownerEmail) return { submitted: 0 };
   let host;
   try {
-    host = new URL(String(job.target_url)).hostname;
+    host = new URL(String(job?.target_url)).hostname;
   } catch {
     return { submitted: 0 };
   }
-  const urlList = fixedPageUrls(report, host);
-  if (!urlList.length) return { submitted: 0 };
+  return submitUrlsToBing(env, String(job?.owner_email || ""), job?.access_mode, host, fixedPageUrls(report, host));
+}
+
+export async function submitUrlsToBing(env, ownerEmail, accessMode, host, urlList) {
+  if (!bingConfigured(env) || !ownerEmail || !host || !urlList?.length) return { submitted: 0 };
   const connection = await loadBingConnection(env, ownerEmail);
-  if (!connection || connection.status !== "active") return { submitted: 0 };
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return { submitted: 0 };
+  if (!connection || connection.status !== "active") return { submitted: 0, reason: "not-connected" };
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode }))) return { submitted: 0 };
   const apiKey = await openSecret(env, connection.api_key_enc, bingKeyContext(ownerEmail));
   if (!apiKey) return { submitted: 0 };
   try {
     const siteUrl = pickBingSite(await listBingSites(apiKey), host);
-    if (!siteUrl) return { submitted: 0 };
+    if (!siteUrl) return { submitted: 0, reason: "site-not-verified" };
     const url = new URL(`${BING_API}/SubmitUrlBatch`);
     url.searchParams.set("apikey", apiKey);
     // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: ssl.bing.com
@@ -253,5 +259,100 @@ export async function submitFixedPagesToBing(env, job, report) {
   } catch (error) {
     console.error("Bing URL submission failed", error);
     return { submitted: 0 };
+  }
+}
+
+const BING_ORGANIC_CACHE_MS = 6 * 60 * 60 * 1000;
+const BING_HISTORY_TABLE = { table: "bing_search_history" };
+
+async function bingOrganicCacheKey(ownerEmail, siteUrl) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ownerEmail}|${siteUrl}`));
+  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `bing-organic/${hex}.json`;
+}
+
+async function readBingOrganicCache(env, key, now) {
+  if (!env.REPORTS) return null;
+  const object = await env.REPORTS.get(key).catch(() => null);
+  const cached = object ? await object.json().catch(() => null) : null;
+  return cached?.status === "ready" && now - Date.parse(cached.checkedAt) < BING_ORGANIC_CACHE_MS ? cached : null;
+}
+
+export async function fetchBingOrganic(apiKey, siteUrl, fetchMethod = bingGet) {
+  const read = (method) =>
+    fetchMethod(method, { siteUrl }, apiKey).catch((error) => {
+      if (error instanceof BingApiError && error.invalidKey) throw error;
+      return null;
+    });
+  const [traffic, queries, pages, crawlStats, crawlIssues] = await Promise.all([
+    read("GetRankAndTrafficStats"),
+    read("GetQueryStats"),
+    read("GetPageStats"),
+    read("GetCrawlStats"),
+    read("GetCrawlIssues")
+  ]);
+  return { traffic, queries, pages, crawlStats, crawlIssues };
+}
+
+export async function bingOrganicForAudit(env, job, { now = Date.now(), fetchMethod = bingGet } = {}) {
+  const none = { bingOrganic: null, warnings: [] };
+  const ownerEmail = String(job?.owner_email || "");
+  if (!bingConfigured(env) || !ownerEmail) return none;
+  const connection = await loadBingConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return none;
+  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
+  let host;
+  try {
+    host = new URL(String(job.target_url)).hostname;
+  } catch {
+    return none;
+  }
+  const apiKey = await openSecret(env, connection.api_key_enc, bingKeyContext(ownerEmail));
+  if (!apiKey) return none;
+  try {
+    const sites = await fetchMethod("GetUserSites", {}, apiKey);
+    const siteUrl = pickBingSite(
+      (Array.isArray(sites) ? sites : [])
+        .map((site) => ({ siteUrl: String(site?.Url || ""), verified: site?.IsVerified !== false }))
+        .filter((site) => site.siteUrl),
+      host
+    );
+    if (!siteUrl) return none;
+    const cacheKey = await bingOrganicCacheKey(ownerEmail, siteUrl);
+    const cached = await readBingOrganicCache(env, cacheKey, now);
+    if (cached) return { bingOrganic: cached, warnings: [] };
+    const raw = await fetchBingOrganic(apiKey, siteUrl, fetchMethod);
+    const stored = await loadSearchHistory(env, ownerEmail, siteUrl, BING_HISTORY_TABLE).catch(() => []);
+    const allDaily = bingDailyRows(raw.traffic);
+    const history = allDaily.length
+      ? await saveSearchHistory(
+          env,
+          ownerEmail,
+          siteUrl,
+          stored,
+          allDaily,
+          { daily: { startDate: allDaily[0].day, endDate: allDaily.at(-1).day } },
+          BING_HISTORY_TABLE
+        )
+      : stored;
+    const bingOrganic = buildBingOrganic({
+      siteUrl,
+      ...raw,
+      history,
+      windowDays: BING_WINDOW_DAYS,
+      checkedAt: new Date(now).toISOString()
+    });
+    if (bingOrganic.status !== "ready") return none;
+    if (env.REPORTS) {
+      await env.REPORTS.put(cacheKey, JSON.stringify(bingOrganic), {
+        httpMetadata: { contentType: "application/json" }
+      }).catch(() => {});
+    }
+    return { bingOrganic, warnings: [] };
+  } catch (error) {
+    if (error instanceof BingApiError && error.invalidKey) {
+      await markNeedsNewKey(env, ownerEmail, error.message).catch(() => {});
+    }
+    return { ...none, warnings: [cleanText(error?.message || "Bing Webmaster data could not be read.", 240)] };
   }
 }

@@ -200,6 +200,21 @@ function annualUnavailableResponse(offer, reason) {
   );
 }
 
+/** @param {Partial<Env>} env
+ * @param {{ productIds?: string[] }} subscription
+ */
+function subscriptionPlanFromProduct(env, subscription = {}) {
+  if (!env || !subscription.productIds?.length) return null;
+  return (
+    Object.values(SUBSCRIPTION_PLANS).find((plan) =>
+      dodoProductMatchesAny(subscription, [
+        ...planProductIds(env, plan.envName),
+        ...planProductIds(env, plan.annualEnvName)
+      ])
+    ) || null
+  );
+}
+
 /** @param {{ metadataProductKey?: string }} [subscription] */
 function subscriptionPlanFor(subscription = {}) {
   return Object.hasOwn(SUBSCRIPTION_PLANS, subscription.metadataProductKey || "")
@@ -343,7 +358,12 @@ async function requestFixPack(request, env) {
     .bind(reportId)
     .first();
   if (!row?.id || row.owner_email !== access.ownerEmail) return json({ error: "Report not found." }, 404);
-  if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
     return json({ error: "Report not found." }, 404);
   }
   if (row.expires_at && row.expires_at <= new Date().toISOString())
@@ -586,7 +606,12 @@ async function requestRepairSprintCheckout(request, env) {
     .bind(reportId)
     .first();
   if (!row?.id || row.owner_email !== access.ownerEmail) return json({ error: "Report not found." }, 404);
-  if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
     return json({ error: "Report not found." }, 404);
   }
   if (row.expires_at && row.expires_at <= new Date().toISOString())
@@ -3243,7 +3268,8 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     return { ok: false, ignored: true, status: "ignored", reason: "missing_subscription_id" };
   }
 
-  const plan = subscriptionPlanFor(subscription) || MONITORING_PLAN;
+  const changedPlan = await changedSubscriptionPlan(env, subscription);
+  const plan = changedPlan || subscriptionPlanFor(subscription) || MONITORING_PLAN;
   const kind = dodoSubscriptionEventKind(eventType);
   if (kind !== "active" && kind !== "inactive") {
     const reason =
@@ -3276,7 +3302,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     };
   }
 
-  const identity = dodoSubscriptionIdentityStatus(env, eventType, subscription);
+  const identity = dodoSubscriptionIdentityStatus(env, eventType, subscription, changedPlan);
   if (!identity.ok) {
     if (["product_mismatch", "missing_product_cart", "product_quantity_mismatch"].includes(identity.reason)) {
       const ownerEmail =
@@ -3385,6 +3411,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
   }
 
   if (nextStatus === "active" && !result.ignored) {
+    await endOtherPlansOnSubscription(env, subscription.subscriptionId, plan.offerKey, now);
     await startMonitoringAfterPurchase(env, identity.ownerEmail, now);
   }
 
@@ -3397,6 +3424,43 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     entitlementId: result.entitlementId || "",
     entitlementStatus: result.toStatus || nextStatus
   };
+}
+
+async function changedSubscriptionPlan(env, subscription = {}) {
+  const productPlan = subscriptionPlanFromProduct(env, subscription);
+  const metadataPlan = subscriptionPlanFor(subscription);
+  if (!productPlan || !metadataPlan || productPlan === metadataPlan || !subscription.subscriptionId) return null;
+  const known = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS known FROM offer_entitlements WHERE provider = 'dodo' AND subscription_id = ? LIMIT 1`
+  )
+    .bind(subscription.subscriptionId)
+    .first();
+  return known ? productPlan : null;
+}
+
+async function endOtherPlansOnSubscription(env, subscriptionId, offerKey, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, status FROM offer_entitlements
+     WHERE provider = 'dodo' AND subscription_id = ? AND offer_key != ? AND revoked_at IS NULL`
+  )
+    .bind(subscriptionId, offerKey)
+    .all();
+  for (const row of results) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE offer_entitlements SET status = 'plan_changed', revoked_at = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(now, now, row.id)
+      .run();
+    await logOfferEntitlementEvent(env, {
+      offerKey: row.offer_key,
+      ownerEmail: row.owner_email,
+      entitlementId: row.id,
+      event: "subscription_plan_changed",
+      fromStatus: row.status || "",
+      toStatus: "plan_changed",
+      detail: { subscriptionId, toOfferKey: offerKey }
+    });
+  }
 }
 
 async function startMonitoringAfterPurchase(env, ownerEmail, now) {
@@ -3414,10 +3478,10 @@ async function startMonitoringAfterPurchase(env, ownerEmail, now) {
   }
 }
 
-function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}) {
+function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}, changedPlan = null) {
   const ownerEmail = normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
   if (!ownerEmail) return { ok: false, reason: "missing_owner_email", ownerEmail: "" };
-  const plan = subscriptionPlanFor(subscription);
+  const plan = changedPlan || subscriptionPlanFor(subscription);
   if (!plan) {
     return {
       ok: false,
@@ -3425,7 +3489,7 @@ function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}) {
       ownerEmail
     };
   }
-  if (subscription.metadataOfferKey && subscription.metadataOfferKey !== plan.offerKey) {
+  if (!changedPlan && subscription.metadataOfferKey && subscription.metadataOfferKey !== plan.offerKey) {
     return { ok: false, reason: "offer_key_mismatch", ownerEmail };
   }
   if (!plan.productId(env)) return { ok: false, reason: plan.notConfiguredReason, ownerEmail };
