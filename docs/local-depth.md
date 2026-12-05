@@ -24,3 +24,18 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 - **Service-area businesses**: from the profile's `serviceArea`, flags a customer-location-only listing that shows
   a street address, more than 20 service areas, LocalBusiness markup that shows the address the profile hides or
   lists no `areaServed`, and service areas the site never names.
+
+## Multi-location brands
+
+When two or more Business Profile listings on the connected account link to the audited site, the report adds a Locations table with one row per listing (up to 200):
+
+- where the listing links (its own page or the homepage),
+- whether that page works (crawled pages are reused; up to 25 uncrawled listing pages get one polite status check),
+- whether the page shows the listing's phone and street address,
+- the location's rating, review count and unanswered reviews (reviews are read for up to 25 extra locations).
+
+Findings: listings that link to the homepage, listings that link to a broken page, location pages whose phone or address don't match, and locations with a low rating or three or more unanswered reviews.
+
+## Store locators
+
+A page that loads a store-locator widget (StoreRocket, Stockist, Storemapper, Yext, Bullseye and others, or Google Maps with locator wording) is flagged when its raw HTML links to fewer than two store pages and the sitemap lists fewer than two. The fix is a page per store plus a plain `/locations/` index.
