@@ -17,13 +17,17 @@ import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
 import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
+import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
+import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
+import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
+import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
@@ -87,6 +91,10 @@ const RESOURCE_LIMITS = {
   slowRenderMs: 4000
 };
 const RENDER_TABS = 16;
+const FINDINGS_PREVIEW_MS = 2000;
+
+export const GOOGLEBOT_HTML_BYTES = 2 * 1024 * 1024;
+const GOOGLEBOT_LIMIT_DOC = "https://developers.google.com/search/blog/2026/03/crawler-blog-post";
 const CRAWLER_AGENT = "SEOFixKit";
 const MAX_CRAWL_DELAY_MS = 10_000;
 const NETWORK_IDLE_WAIT_MS = 10_000;
@@ -193,7 +201,34 @@ export function createAuditEngine({
       }
       return fetchResourceResult(url);
     });
+    const pageSpeedRuns = new Map();
+    const pageSpeedFor = (url) => {
+      if (!pageSpeedRuns.has(url)) {
+        const run = fetchPageSpeedInsights(url, pageSpeedOptions);
+        run.catch(() => {});
+        pageSpeedRuns.set(url, run);
+      }
+      return pageSpeedRuns.get(url);
+    };
+    let robotsSoFar = null;
+    robotsPending.then((robots) => (robotsSoFar = robots)).catch(() => {});
+    let lastPreviewAt = -Infinity;
+    const found = { pages: 0, critical: 0, warning: 0, notice: 0 };
     const crawlPending = crawlSite(startUrl, origin, maxPages, tabs, extractionRules, options.onProgress, {
+      onPage: (page, crawledPages) => {
+        const count = crawledPages.length;
+        if (count === 1 && shouldRunPageSpeed(startUrl, pageSpeedOptions)) {
+          likelyTopPages(page).forEach((url) => pageSpeedFor(url));
+        }
+        if (!options.onFindings) return;
+        const counts = pageIssueCounts(page, startUrl, robotsSoFar);
+        found.pages = count;
+        for (const severity of ["critical", "warning", "notice"]) found[severity] += counts[severity];
+        const now = clock.now();
+        if (now - lastPreviewAt < FINDINGS_PREVIEW_MS && count !== 1) return;
+        lastPreviewAt = now;
+        options.onFindings({ ...found });
+      },
       resume,
       stopAt,
       checkUrl,
@@ -219,6 +254,22 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? null : startInventory()))
       : startInventory();
     inventoryPending.catch(() => {});
+    const fetchCompetitorSitemaps = () =>
+      Promise.all(
+        options.skipCompetitors
+          ? []
+          : normalizeCompetitorUrlsList(options.competitorUrls || options.competitors || [], startUrl, urlGuard).map(
+              (competitorUrl) =>
+                fetchCompetitorSitemapPages(competitorUrl, {
+                  fetcher: fetchImpl,
+                  privateAddressResolver: privateDnsGuard
+                }).catch(() => null)
+            )
+      );
+    const competitorSitemapsPending = stopAt
+      ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
+      : fetchCompetitorSitemaps();
+    competitorSitemapsPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
       browserPending?.then((browser) => browser.close()).catch(() => {})
     );
@@ -232,6 +283,7 @@ export function createAuditEngine({
         return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
       }
       ({ pages, validated } = crawl);
+      if (options.lateOptions) options = { ...options, ...(await options.lateOptions) };
     } catch (error) {
       await browserReleased;
       throw error;
@@ -264,7 +316,7 @@ export function createAuditEngine({
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
       collectPerformanceInsights(pages[0], pageSpeedPending),
-      collectTopPagePerformance(startUrl, pages, pageSpeedOptions),
+      collectTopPagePerformance(startUrl, pages, pageSpeedOptions, pageSpeedFor),
       checkDeclaredImages(pages, checkUrl),
       validated
     ]);
@@ -383,6 +435,7 @@ export function createAuditEngine({
       ...entityFindings({ wikidata: siteProbes.wikidata, hostname: new URL(startUrl).hostname.replace(/^www\./, "") }),
       ...webRiskFindings(options.webRisk),
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
+      ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(localSeoPack?.findings || [])
     ];
     if (siteFindings.length) {
@@ -416,6 +469,17 @@ export function createAuditEngine({
     if (competitorReports.warnings.length) {
       report.warnings.push(...competitorReports.warnings);
     }
+    const competitorSitemaps = (await competitorSitemapsPending.catch(() => [])).filter(Boolean);
+    if (competitorSitemaps.length) {
+      const playbook = buildCompetitorPlaybook({
+        targetUrl: startUrl,
+        ownUrls: inventoryUrls.map((item) => item.url),
+        ownPages: pages.map((page) => ({ url: page.url, title: page.title })),
+        competitors: competitorSitemaps,
+        now: startedAt
+      });
+      if (playbook.status === "ready") report.competitorPlaybook = playbook;
+    }
 
     adopt("backlinkAudit", backlinkAudit);
     adopt("localSeoAudit", localSeoAudit);
@@ -436,6 +500,13 @@ export function createAuditEngine({
           : []
     });
     adopt("keywordRankAudit", keywordRankAudit);
+    report.paidAds = buildPaidAds(report, {
+      pages,
+      robots,
+      clickIdProbes: siteProbes.clickIdProbes,
+      keywordRows: keywordInput,
+      account: options.adsAccount
+    });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
@@ -457,6 +528,21 @@ export function createAuditEngine({
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
+    }
+
+    const contentRefresh = buildContentRefresh({
+      pages,
+      searchPerformance: report.searchPerformance,
+      findings,
+      now: clock.now()
+    });
+    if (contentRefresh.status === "ready") {
+      report.contentRefresh = contentRefresh;
+      const refreshRepairs = contentRefreshRepairs(contentRefresh);
+      if (refreshRepairs.length) {
+        repairPlan = mergeRepairPlans(repairPlan, refreshRepairs);
+        report.repairPlan = repairPlan;
+      }
     }
 
     const growthOpportunities = buildGrowthOpportunities(report);
@@ -508,7 +594,15 @@ export function createAuditEngine({
     tabs,
     extractionRules = [],
     onProgress = null,
-    { resume = null, stopAt = 0, checkUrl, crawlPolicy, robotsSkipped = new Set(), renderAll = false } = {}
+    {
+      resume = null,
+      stopAt = 0,
+      checkUrl,
+      crawlPolicy,
+      robotsSkipped = new Set(),
+      renderAll = false,
+      onPage = null
+    } = {}
   ) {
     let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
@@ -631,6 +725,7 @@ export function createAuditEngine({
         pages.push(page);
         try {
           onProgress?.(pages.length, maxPages);
+          onPage?.(page, pages);
         } catch (error) {
           console.error("Audit progress callback failed", error);
         }
@@ -750,6 +845,7 @@ export function createAuditEngine({
       redirectChain: rawUnavailable ? [] : staticFetch.redirectChain,
       responseTimeMs: staticFetch.responseTimeMs || null,
       transferSize: rawUnavailable ? null : staticFetch.contentLength || byteLength(staticFetch.body),
+      htmlBytes: rawUnavailable ? null : staticFetch.htmlBytes || null,
       isHtml,
       static: pageStatic,
       rendered,
@@ -791,7 +887,8 @@ export function createAuditEngine({
       faviconProbe,
       slashResult,
       parityResults,
-      wikidata
+      wikidata,
+      clickIdResults
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -810,7 +907,8 @@ export function createAuditEngine({
           ]).then(([desktop, mobile]) => ({ url, desktop, mobile }))
         )
       ),
-      allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname)
+      allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname),
+      Promise.all(clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url) => fetchText(url)))
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -862,9 +960,15 @@ export function createAuditEngine({
         desktop: factsFor(desktop, url),
         mobile: factsFor(mobile, url)
       }));
+    const clickIdProbes = clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url, position) => ({
+      url,
+      finalUrl: clickIdResults[position].url,
+      status: clickIdResults[position].status
+    }));
     return {
       sitemapProbes,
       hostVariants,
+      clickIdProbes,
       aiReach,
       securityProbes,
       emailDns,
@@ -979,7 +1083,12 @@ export function createAuditEngine({
     }
   }
 
-  async function collectTopPagePerformance(startUrl, pages, options = {}) {
+  async function collectTopPagePerformance(
+    startUrl,
+    pages,
+    options = {},
+    pageSpeedFor = (url) => fetchPageSpeedInsights(url, options)
+  ) {
     const results = new Map();
     if (!shouldRunPageSpeed(startUrl, options)) return results;
     const seenSections = new Set();
@@ -995,9 +1104,7 @@ export function createAuditEngine({
       })
       .slice(0, PAGESPEED_TOP_PAGES);
     const settled = await Promise.allSettled(
-      candidates.map(async (page) =>
-        parsePageSpeedResult(await fetchPageSpeedInsights(page.finalUrl || page.url, options))
-      )
+      candidates.map(async (page) => parsePageSpeedResult(await pageSpeedFor(page.finalUrl || page.url)))
     );
     settled.forEach((outcome, position) => {
       if (outcome.status === "fulfilled")
@@ -1226,10 +1333,11 @@ export function createAuditEngine({
       );
 
       const contentType = response.headers.get("content-type") || "";
-      const body =
+      const read =
         contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
-          ? await readTextLimited(response, 1_000_000)
-          : "";
+          ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
+          : { text: "", bytes: 0 };
+      const body = read.text;
       return {
         ok: response.ok,
         status: response.status,
@@ -1239,7 +1347,8 @@ export function createAuditEngine({
         headers: headersToObject(response.headers),
         redirectChain,
         responseTimeMs: clock.now() - started,
-        contentLength: Number(response.headers.get("content-length")) || byteLength(body)
+        contentLength: Number(response.headers.get("content-length")) || byteLength(body),
+        htmlBytes: read.bytes
       };
     } catch (error) {
       return failed(error.message);
@@ -1774,6 +1883,81 @@ async function extractRenderedFacts(browser, url, options = {}) {
             autoplaySound: [...document.querySelectorAll("video[autoplay], audio[autoplay]")].filter(
               (node) => !node.muted && !node.hasAttribute("muted")
             ).length
+          };
+        })(),
+        ads: (() => {
+          const AD_HINT =
+            /AW-\d|gtag\(|fbq\(|uetq|ttq\.|lintrk|_linkedin|pintrk|twq\(|rdt\(|['"]consent['"]|google_tag|dataLayer/;
+          const inline = [...document.querySelectorAll("script:not([src])")]
+            .map((node) => node.textContent || "")
+            .filter((source) => AD_HINT.test(source))
+            .join("\n")
+            .slice(0, 200_000);
+          const inlinePixels = [
+            ["Meta Pixel", /fbq\(\s*['"]init['"]/],
+            ["Microsoft Advertising UET", /uetq|bat\.bing\.com/],
+            ["TikTok Pixel", /ttq\.load\(/],
+            ["LinkedIn Insight Tag", /_linkedin_partner_id|lintrk\(/],
+            ["Pinterest Tag", /pintrk\(\s*['"]load['"]/],
+            ["X (Twitter) Pixel", /twq\(\s*['"](config|init)['"]/],
+            ["Reddit Pixel", /rdt\(\s*['"]init['"]/]
+          ]
+            .filter(([, pattern]) => pattern.test(inline))
+            .map(([name]) => name);
+          let consentCommands = 0;
+          let consentV2Live = false;
+          try {
+            for (const entry of Array.from(window.dataLayer || []))
+              if (entry && entry[0] === "consent") {
+                consentCommands += 1;
+                if (entry[2] && typeof entry[2] === "object" && "ad_user_data" in entry[2]) consentV2Live = true;
+              }
+          } catch {
+            consentCommands = 0;
+          }
+          const consentState = (() => {
+            try {
+              return Boolean(Object.keys(window.google_tag_data?.ics?.entries || {}).length);
+            } catch {
+              return false;
+            }
+          })();
+          const cta =
+            /\b(buy|book|order|get started|start (free|now|trial)|sign ?up|subscribe|contact|get (a )?(quote|demo|started)|request|schedule|call (us|now)|add to (cart|bag|basket)|checkout|enquire|inquire|apply|try (it|free|now)|download|join|register|shop now)\b/i;
+          const controls = [
+            ...document.querySelectorAll('button, input[type="submit"], a[href], [role="button"]')
+          ].filter((node) =>
+            cta.test(text(node) || node.getAttribute("value") || node.getAttribute("aria-label") || "")
+          );
+          return {
+            googleAdsIds: [...new Set(inline.match(/\bAW-\d{6,12}\b/g) || [])].slice(0, 5),
+            conversionEvents: (inline.match(/AW-\d{6,12}\/[\w-]{6,}/g) || []).length,
+            consentDefault: /['"]consent['"]\s*,\s*['"]default['"]/.test(inline),
+            consentV2: consentV2Live || /ad_user_data|ad_personalization/.test(inline),
+            inlinePixels,
+            consentCommands,
+            consentState,
+            globals: ["fbq", "uetq", "ttq", "lintrk", "pintrk", "twq", "rdt"].filter(
+              (name) => typeof window[name] !== "undefined"
+            ),
+            forms: [...document.querySelectorAll("form")].filter((form) =>
+              form.querySelector('input:not([type="hidden"]):not([type="search"]), textarea, select')
+            ).length,
+            phoneLinks: document.querySelectorAll('a[href^="tel:"]').length,
+            emailLinks: document.querySelectorAll('a[href^="mailto:"]').length,
+            ctaCount: controls.length,
+            ctaSample: controls
+              .slice(0, 3)
+              .map((node) => (text(node) || node.getAttribute("value") || "").slice(0, 60)),
+            adRequests: allResourceTimings
+              .map((entry) => entry.name)
+              .filter((name) =>
+                /googleadservices\.com|google\.com\/pagead|doubleclick\.net\/pagead|facebook\.com\/tr|bat\.bing\.com\/action|px\.ads\.linkedin\.com|analytics\.tiktok\.com\/api|ct\.pinterest\.com|alb\.reddit\.com|analytics\.twitter\.com|t\.co\/i\/adsct/.test(
+                  name
+                )
+              )
+              .map((name) => name.slice(0, 160))
+              .slice(0, 12)
           };
         })(),
         libraries: (() => {
@@ -2381,7 +2565,16 @@ function buildFindings({
         { source: DOCS.javascript, confidence: "needs-review" }
       );
 
-    if (page.transferSize > RESOURCE_LIMITS.largeHtmlBytes)
+    if (page.htmlBytes > GOOGLEBOT_HTML_BYTES)
+      issue(
+        "warning",
+        "HTML is over Google's 2 MB limit",
+        "Googlebot reads only the first 2 MB of a page's HTML and indexes nothing after that point. Text, links and structured data near the end of this page can be invisible to Google.",
+        `The uncompressed HTML runs past ${formatBytes(GOOGLEBOT_HTML_BYTES)}, where Googlebot stops reading.`,
+        "Move inline images (base64), large inline scripts, styles and JSON data into separate files, and split very long pages. Keep the main content, links and JSON-LD well inside the first 2 MB.",
+        { source: GOOGLEBOT_LIMIT_DOC, confidence: "verified" }
+      );
+    else if (page.transferSize > RESOURCE_LIMITS.largeHtmlBytes)
       issue(
         "notice",
         "Large HTML response",
@@ -2988,6 +3181,7 @@ function buildRepairBrief(report) {
   lines.push(...resourceWaterfallBriefLines(pages[0]?.resourceWaterfall));
   for (const [key, briefLines] of [
     ["competitorBenchmark", competitorBenchmarkBriefLines],
+    ["competitorPlaybook", competitorPlaybookBriefLines],
     ["crawlInventory", crawlInventoryBriefLines],
     ["renderedCrawlScale", renderedCrawlScaleBriefLines],
     ["crawlIntelligence", crawlIntelligenceBriefLines],
@@ -2997,6 +3191,7 @@ function buildRepairBrief(report) {
     ["searchOpportunities", searchOpportunityBriefLines],
     ["keywordRankAudit", keywordRankAuditBriefLines],
     ["keywordVolumes", keywordVolumeBriefLines],
+    ["paidAds", paidAdsBriefLines],
     ["platformSeoAudit", platformSeoAuditBriefLines],
     ["aiAnswerReadiness", aiAnswerReadinessBriefLines],
     ["growthOpportunities", growthOpportunitiesBriefLines],
@@ -3040,6 +3235,53 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
 }
 
 const PAGESPEED_TOP_PAGES = 6;
+export function pageIssueCounts(page, startUrl, robots = null) {
+  const sample = [
+    {
+      linkChecks: [],
+      imageChecks: [],
+      ...page,
+      indexability: page.indexability || indexabilityOf(page, robotsRules(robots || {})),
+      linkScore: 0,
+      inlinks: 0
+    }
+  ];
+  const counts = { critical: 0, warning: 0, notice: 0 };
+  const findings = buildFindings({
+    pages: sample,
+    startUrl,
+    robots: robots || {},
+    sitemap: {},
+    performance: null,
+    declaredImages: [],
+    pagePerformance: new Map(),
+    notFoundProbe: null,
+    notFoundProbeUrl: "",
+    currentYear: new Date().getUTCFullYear()
+  });
+  for (const finding of findings) {
+    if (finding.type === "issue" && finding.pageUrl && finding.severity in counts) counts[finding.severity] += 1;
+  }
+  return counts;
+}
+
+function likelyTopPages(home) {
+  const homeUrl = withoutHash(home.finalUrl || home.url);
+  const homeOrigin = safeOrigin(homeUrl);
+  const sections = new Set();
+  const picked = [];
+  for (const link of home.rendered?.internalLinks || []) {
+    const href = withoutHash(link.href);
+    if (href === homeUrl || safeOrigin(href) !== homeOrigin || !isLikelyHtmlUrl(href)) continue;
+    const section = pathSection(href);
+    if (sections.has(section)) continue;
+    sections.add(section);
+    picked.push(href);
+    if (picked.length === PAGESPEED_TOP_PAGES) break;
+  }
+  return picked;
+}
+
 const pathSection = (url = "") => {
   try {
     const segments = new URL(url).pathname.split("/").filter(Boolean);
@@ -3676,31 +3918,35 @@ function isLikelyHtmlUrl(value) {
   }
 }
 
-async function readTextLimited(response, maxBytes) {
-  if (!response.body) return "";
+export async function readTextLimited(response, maxBytes, countUpTo = maxBytes) {
+  if (!response.body) return { text: "", bytes: 0 };
   const reader = response.body.getReader();
   const chunks = [];
   let total = 0;
+  let kept = 0;
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > maxBytes) {
+    if (kept < maxBytes) {
+      chunks.push(value);
+      kept += value.byteLength;
+    }
+    if (total > countUpTo) {
       await reader.cancel("HTML byte limit exceeded");
       break;
     }
-    chunks.push(value);
   }
 
-  const merged = new Uint8Array(total > maxBytes ? maxBytes : total);
+  const merged = new Uint8Array(Math.min(kept, maxBytes));
   let offset = 0;
   for (const chunk of chunks) {
     merged.set(chunk.slice(0, Math.max(0, merged.length - offset)), offset);
     offset += chunk.byteLength;
     if (offset >= merged.length) break;
   }
-  return new TextDecoder().decode(merged);
+  return { text: new TextDecoder().decode(merged), bytes: total };
 }
 
 function buildPageSummaries(pages, findings, startUrl) {

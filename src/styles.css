@@ -480,6 +480,7 @@ a {
 .metric-strip,
 .performance-panel,
 .log-analysis-panel,
+.link-engine-panel,
 .fan-out-panel,
 .resource-waterfall-panel,
 .finding-item,
@@ -1081,6 +1082,7 @@ a {
 
 .performance-panel,
 .log-analysis-panel,
+.link-engine-panel,
 .fan-out-panel {
   display: grid;
   gap: 18px;
@@ -1089,6 +1091,8 @@ a {
 
 .performance-panel .section-heading,
 .log-analysis-panel .section-heading,
+.link-engine-panel .section-heading,
+.link-engine-panel h3,
 .fan-out-panel .section-heading,
 .resource-waterfall-panel .section-heading {
   margin: 0;
@@ -1593,6 +1597,39 @@ a {
 .report-delta-issue b,
 .report-delta-issue small {
   overflow-wrap: anywhere;
+}
+
+.page-changes {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.page-changes ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.page-changes li {
+  border-top: 1px solid rgba(251, 248, 239, 0.1);
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.page-changes li small {
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.page-changes summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 8px;
 }
 
 .backlink-row.is-live,
@@ -5060,7 +5097,19 @@ a {
   align-self: start;
 }
 
-.log-file-input:focus-visible + .log-upload {
+.log-file-input:focus-visible + .link-engine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link-engine-actions .app-button-secondary {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.log-upload {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -5668,6 +5717,52 @@ a {
   flex-basis: 100%;
 }
 
+.playbook-competitor h3,
+.playbook-calendar-head h3 {
+  margin: 20px 0 8px;
+}
+
+.playbook-calendar-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.playbook-table td,
+.playbook-table th {
+  text-align: left;
+  vertical-align: top;
+}
+
+.playbook-table .playbook-why {
+  color: var(--ink-soft);
+  min-width: 260px;
+  white-space: normal;
+}
+
+.playbook-table td:nth-child(2) {
+  white-space: normal;
+}
+
+.playbook-panel {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.playbook-panel .log-analysis-results,
+.playbook-competitor {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.playbook-panel li,
+.playbook-panel .quiet-note {
+  overflow-wrap: anywhere;
+}
+
 .rank-grid-list {
   display: grid;
   gap: 16px;
@@ -5709,6 +5804,24 @@ a {
   background: color-mix(in srgb, var(--error) 14%, transparent);
 }
 
+.paid-ads-checks {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.paid-ads-checks .is-lost {
+  color: var(--error);
+}
+
+.paid-ads-copy {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+
 .ui-language select {
   font: inherit;
   font-size: 14px;
@@ -5717,4 +5830,63 @@ a {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 4px 8px;
+}
+
+.ignore-issue-form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.ignore-issue-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.ignore-issue-form .ignore-issue-scope {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.ignore-issue-form > div {
+  display: flex;
+  gap: 12px;
+}
+
+.ignored-issues {
+  margin-top: 16px;
+}
+
+.ignored-issues summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ignored-issues ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.ignored-issues li {
+  align-items: center;
+  border-top: 1px solid rgba(251, 248, 239, 0.1);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+
+.ignored-issues li div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ignored-issues li small {
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }

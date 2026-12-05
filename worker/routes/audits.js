@@ -46,6 +46,7 @@ import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-del
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
 import { googleListingsForAudit, searchDataForAudit } from "../lib/google.js";
+import { googleAdsAccountForAudit } from "../lib/google-ads.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
@@ -779,12 +780,15 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
-  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid, localCitations] = await Promise.all([
+  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid, localCitations, adsAccount] = await Promise.all([
     keywordVolumesForAudit(env, row, keywordInput),
     keywordIdeasForAudit(env, row, keywordInput),
     rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls }),
     localRankGridForAudit(env, row, { ...keywordInput, localSeo }),
-    localCitationsForAudit(env, row, { localSeo })
+    localCitationsForAudit(env, row, { localSeo }),
+    googleAdsAccountForAudit(env, row, {
+      keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows
+    }).catch(() => null)
   ]);
   return {
     searchData,
@@ -795,10 +799,33 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     rankTracking,
     localRankGrid,
     localCitations,
+    adsAccount,
     webRisk,
     googleListings
   };
 }
+function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows }) {
+  const { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking, localRankGrid } = inputs;
+  return {
+    linkProfile: links,
+    webRisk: inputs.webRisk || null,
+    rankTracking,
+    localRankGrid,
+    localCitations: inputs.localCitations,
+    backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
+    backlinkSource: importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
+    localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
+    googleListings: inputs.googleListings,
+    keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
+    searchPerformance: searchData.searchPerformance,
+    searchOpportunities: searchData.searchOpportunities,
+    searchConsolePageKeys: searchData.searchConsolePageKeys,
+    keywordVolumes,
+    keywordIdeas,
+    adsAccount: inputs.adsAccount || null
+  };
+}
+
 const AUDITS_RUNNING_PER_OWNER = 2;
 const OWNER_BUSY_RETRY_SECONDS = 20;
 
@@ -885,6 +912,21 @@ function auditProgressRecorder(env, jobId) {
   };
 }
 
+function auditFindingsRecorder(env, jobId) {
+  let lastWrite = -Infinity;
+  return (/** @type {{ critical: number, warning: number }} */ found) => {
+    const now = Date.now();
+    if (now - lastWrite < PROGRESS_WRITE_MS) return;
+    lastWrite = now;
+    env.WAITLIST_DB.prepare(
+      `UPDATE audit_jobs SET progress_critical = ?, progress_warnings = ? WHERE id = ? AND status = 'running'`
+    )
+      .bind(found.critical, found.warning, jobId)
+      .run()
+      .catch((/** @type {unknown} */ error) => console.error("Audit findings progress write failed", jobId, error));
+  };
+}
+
 async function processAuditJob(env, jobId, context = {}) {
   if (!isSafeUuid(jobId)) return;
 
@@ -922,9 +964,26 @@ async function processAuditJob(env, jobId, context = {}) {
     const importedBacklinkRows = parseJson(row.backlink_rows_json, []);
     const competitorUrls = parseJson(row.competitor_urls_json, []);
     const checkpoint = await readAuditCheckpoint(env, jobId);
-    const inputs =
-      checkpoint?.inputs ||
-      (await gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }));
+    const inputsPending = checkpoint?.inputs
+      ? Promise.resolve(checkpoint.inputs)
+      : gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows });
+    const lateOptions = inputsPending.then((inputs) =>
+      auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows })
+    );
+    lateOptions.catch(() => {});
+    const report = await (context.runAudit || auditUrl)(row.target_url, env, {
+      crawlResume: checkpoint?.crawl || null,
+      crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
+      maxPages: clampPageLimit(row.max_pages || 10),
+      onProgress: auditProgressRecorder(env, jobId),
+      onFindings: auditFindingsRecorder(env, jobId),
+      appOrigin: context.appOrigin || "https://seofixkit.com",
+      competitorUrls,
+      extractionRules: parseJson(row.extraction_rules_json, []),
+      renderedCrawlTarget: row.rendered_crawl_target || 0,
+      lateOptions
+    });
+    const inputs = await inputsPending;
     const {
       searchData,
       bingBacklinks,
@@ -934,35 +993,8 @@ async function processAuditJob(env, jobId, context = {}) {
       rankTracking,
       localRankGrid,
       localCitations,
-      webRisk,
-      googleListings
+      adsAccount
     } = inputs;
-    const report = await (context.runAudit || auditUrl)(row.target_url, env, {
-      crawlResume: checkpoint?.crawl || null,
-      crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
-      maxPages: clampPageLimit(row.max_pages || 10),
-      onProgress: auditProgressRecorder(env, jobId),
-      appOrigin: context.appOrigin || "https://seofixkit.com",
-      competitorUrls,
-      linkProfile: links,
-      webRisk: webRisk || null,
-      rankTracking,
-      localRankGrid,
-      localCitations,
-      backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
-      backlinkSource:
-        importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
-      localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
-      googleListings,
-      keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
-      searchPerformance: searchData.searchPerformance,
-      searchOpportunities: searchData.searchOpportunities,
-      searchConsolePageKeys: searchData.searchConsolePageKeys,
-      keywordVolumes,
-      keywordIdeas,
-      extractionRules: parseJson(row.extraction_rules_json, []),
-      renderedCrawlTarget: row.rendered_crawl_target || 0
-    });
     if (report?.checkpoint) {
       await env.REPORTS.put(auditCheckpointKey(jobId), JSON.stringify({ inputs, crawl: report.checkpoint }));
       await env.WAITLIST_DB.prepare(
@@ -986,7 +1018,8 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(links?.warnings || []),
       ...(rankTracking?.warnings || []),
       ...(localRankGrid?.warnings || []),
-      ...(localCitations?.warnings || [])
+      ...(localCitations?.warnings || []),
+      ...(adsAccount?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
@@ -1051,18 +1084,27 @@ async function processAuditJob(env, jobId, context = {}) {
     await submitFixedPagesToBing(env, row, saved).catch((error) =>
       console.error("Bing URL submission failed", jobId, error)
     );
-    await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
-      audit: apiAuditResponse({
-        ...row,
-        status: "completed",
-        report_id: saved.id,
-        completed_at: completedAt,
-        updated_at: completedAt
-      }),
-      report: (await hasFullReportAccess(env, { ownerEmail: row.owner_email }, saved.id))
-        ? apiReportResponse(saved)
-        : teaseReport(saved)
+    const fullAccess = await hasFullReportAccess(env, { ownerEmail: row.owner_email }, saved.id);
+    const completedAudit = apiAuditResponse({
+      ...row,
+      status: "completed",
+      report_id: saved.id,
+      completed_at: completedAt,
+      updated_at: completedAt
     });
+    await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
+      audit: completedAudit,
+      report: fullAccess ? apiReportResponse(saved) : teaseReport(saved)
+    });
+    const pageChanges = saved.reportDelta?.pageChanges;
+    if (fullAccess && Number(pageChanges?.criticalCount || 0) > 0)
+      await deliverApiWebhooks(env, row.owner_email, "page.critical_change", {
+        audit: completedAudit,
+        report_id: saved.id,
+        url: saved.url,
+        critical: pageChanges.critical,
+        critical_count: pageChanges.criticalCount
+      });
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
     if (error?.code === "BROWSER_BUSY" && row.created_at && row.created_at > isoSecondsFromNow(-2 * 60 * 60)) {

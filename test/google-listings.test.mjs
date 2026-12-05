@@ -105,7 +105,8 @@ test("Business Profile and Merchant Center scopes are asked for only when the ow
     searchConsole: true,
     analytics: false,
     business: false,
-    merchant: true
+    merchant: true,
+    ads: false
   });
 });
 

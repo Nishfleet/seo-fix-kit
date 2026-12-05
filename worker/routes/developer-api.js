@@ -18,6 +18,8 @@ import { buildRepairProofReceipt } from "../../shared/repair-proof-receipt.js";
 import { repairActionDetailResponse, repairQueueItemDetailResponse } from "../../shared/repair-api-serializers.js";
 import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.js";
 import { teaseReport, teaserSummary } from "../../shared/report-teaser.js";
+import { PAID_ADS_TITLES, paidAdsTeaser } from "../../shared/paid-ads.js";
+import { AdCopyError, writeAdCopy } from "../lib/ad-copy.js";
 import {
   apiAccessResponse,
   apiAccessStatus,
@@ -78,6 +80,11 @@ const DeveloperApiTokenBody = body({ label: text(80) });
 
 const DeveloperWebhookBody = body({ url: z.string().nullish(), events: z.array(z.unknown()).optional() });
 
+const ApiAdCopyBody = body({
+  landing_url: z.string().max(2000).nullish(),
+  keywords: z.array(z.string().max(80)).max(30).optional()
+});
+
 const ApiProjectBody = body({ host: text(500) }, { url: "host" });
 
 const ApiAuditBody = body(
@@ -118,7 +125,19 @@ async function getDeveloperApiSummary(request, env) {
     webhooks: webhooks.results.map(apiWebhookResponse),
     mcp: {
       url: `${new URL(request.url).origin}/mcp`,
-      tools: ["page_check", "start_audit", "list_audits", "get_audit", "get_audit_issues", "get_audit_report"]
+      tools: [
+        "page_check",
+        "start_audit",
+        "list_audits",
+        "get_audit",
+        "get_audit_issues",
+        "get_audit_report",
+        "get_paid_ads_audit",
+        "write_ad_copy",
+        "domain_links",
+        "link_opportunities",
+        "record_outreach"
+      ]
     },
     docs: {
       pageCheck: "POST /v1/page-check",
@@ -136,7 +155,7 @@ async function getDeveloperApiSummary(request, env) {
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
       webhookEvents:
-        "audit.completed, audit.failed, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed"
+        "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed"
     },
     issueFields: {
       repair_queue:
@@ -152,6 +171,41 @@ async function getDeveloperApiSummary(request, env) {
   });
 }
 
+const API_TOKEN_SCOPES = [
+  "audits:read",
+  "audits:write",
+  "large_crawls:read",
+  "large_crawls:write",
+  "projects:read",
+  "projects:write",
+  "search_console:read"
+];
+
+async function insertApiToken(env, ownerEmail, label, extraScopes = []) {
+  const now = new Date().toISOString();
+  const tokenSecret = randomApiTokenSecret();
+  const row = {
+    id: crypto.randomUUID(),
+    owner_email: ownerEmail,
+    token_hash: await sha256Hex(tokenSecret),
+    token_prefix: `${tokenSecret.slice(0, 12)}...${tokenSecret.slice(-4)}`,
+    label,
+    scopes_json: JSON.stringify([...API_TOKEN_SCOPES, ...extraScopes]),
+    status: "active",
+    created_at: now,
+    updated_at: now,
+    last_used_at: "",
+    revoked_at: ""
+  };
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
+      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(row.id, ownerEmail, row.token_hash, row.token_prefix, label, row.scopes_json, "active", now, now, null, null)
+    .run();
+  return { row, tokenSecret };
+}
+
 async function createDeveloperApiToken(request, env) {
   const parsed = await parseJsonBody(request, DeveloperApiTokenBody);
   const access = await betaAccessStatus(request, env);
@@ -160,7 +214,8 @@ async function createDeveloperApiToken(request, env) {
   const body = parsed.data;
 
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active' AND scopes_json NOT LIKE
+      '%"mcp:oauth"%'`
   )
     .bind(access.ownerEmail)
     .first();
@@ -168,47 +223,7 @@ async function createDeveloperApiToken(request, env) {
     return jsonNoStore({ error: "You already have 5 active API keys. Revoke one before creating another." }, 429);
   }
 
-  const now = new Date().toISOString();
-  const tokenSecret = randomApiTokenSecret();
-  const row = {
-    id: crypto.randomUUID(),
-    owner_email: access.ownerEmail,
-    token_hash: await sha256Hex(tokenSecret),
-    token_prefix: `${tokenSecret.slice(0, 12)}...${tokenSecret.slice(-4)}`,
-    label: body.label || "API key",
-    scopes_json: JSON.stringify([
-      "audits:read",
-      "audits:write",
-      "large_crawls:read",
-      "large_crawls:write",
-      "projects:read",
-      "projects:write"
-    ]),
-    status: "active",
-    created_at: now,
-    updated_at: now,
-    last_used_at: "",
-    revoked_at: ""
-  };
-
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
-      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      row.id,
-      row.owner_email,
-      row.token_hash,
-      row.token_prefix,
-      row.label,
-      row.scopes_json,
-      row.status,
-      row.created_at,
-      row.updated_at,
-      null,
-      null
-    )
-    .run();
+  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key");
 
   return jsonNoStore({
     ok: true,
@@ -538,6 +553,65 @@ async function apiGetAuditReport(request, env) {
   if (resolved.locked) return jsonNoStore({ ok: true, ...teaserLock(request), report: teaseReport(resolved.report) });
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
   return jsonNoStore({ ok: true, report: apiReportResponse(resolved.report, { repairQueueItems: queue.items }) });
+}
+
+async function apiGetPaidAds(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/paid-ads");
+  const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser: true });
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
+  const paidAds = resolved.report.paidAds || null;
+  if (!paidAds) {
+    return jsonNoStore({
+      ok: true,
+      reportId: resolved.report.id,
+      paidAds: null,
+      note: "Run a new audit to get paid ads checks."
+    });
+  }
+  if (resolved.locked)
+    return jsonNoStore({
+      ok: true,
+      reportId: resolved.report.id,
+      ...teaserLock(request),
+      paidAds: paidAdsTeaser(paidAds)
+    });
+  const issues = (resolved.report.findings || [])
+    .filter((finding) => PAID_ADS_TITLES.includes(finding.title))
+    .map((finding) => apiIssueResponse(finding));
+  return jsonNoStore({ ok: true, auditId: resolved.job?.id || "", reportId: resolved.report.id, paidAds, issues });
+}
+
+async function apiWriteAdCopy(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const parsed = await parseJsonBody(request, ApiAdCopyBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/ad-copy");
+  const resolved = await resolveApiAuditReport(env, access, id);
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
+  try {
+    const result = await writeAdCopy(env, {
+      ownerEmail: access.ownerEmail,
+      accessMode: access.accessMode,
+      report: resolved.report,
+      landingUrl: parsed.data.landing_url || "",
+      keywords: parsed.data.keywords || []
+    });
+    return jsonNoStore({ ok: true, reportId: resolved.report.id, ...result });
+  } catch (error) {
+    if (error instanceof AdCopyError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore({ error: "The ad writer didn't answer. Try again." }, 502);
+  }
 }
 
 async function apiGetRepairQueue(request, env) {
@@ -890,6 +964,8 @@ export {
   apiGetAudit,
   apiGetAuditIssues,
   apiGetAuditReport,
+  apiGetPaidAds,
+  apiWriteAdCopy,
   apiGetRepairActionImplementationPack,
   apiGetRepairActionProofReceipt,
   apiGetRepairQueue,
@@ -902,6 +978,7 @@ export {
   createDeveloperApiToken,
   createDeveloperWebhook,
   getDeveloperApiSummary,
+  insertApiToken,
   randomApiTokenSecret,
   resolveApiAuditReport,
   revokeDeveloperApiToken,

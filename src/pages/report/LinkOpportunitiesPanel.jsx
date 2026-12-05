@@ -1,0 +1,193 @@
+import { useEffect, useState } from "react";
+import { Metric } from "../../components/Metric.jsx";
+import { formatCount } from "../../lib/format.js";
+import { fetchLinkOpportunities, saveOutreach } from "../../lib/requests.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+const STEPS = [
+  ["contacted", "Contacted"],
+  ["replied", "Replied"],
+  ["won", "Won the link"],
+  ["skipped", "Not a fit"]
+];
+
+const STATUS_LABELS = { contacted: "Contacted", replied: "Replied", won: "Won", lost: "Lost", skipped: "Not a fit" };
+
+const dateOnly = (value) => (value ? value.slice(0, 10) : "");
+
+function movement(row) {
+  if (!row.change) return row.points.length > 1 ? "no change" : "first check";
+  return `${row.change > 0 ? "up" : "down"} ${Math.abs(row.change)} since ${dateOnly(row.since)}`;
+}
+
+function OutreachButtons({ domain, current = "", busy, onSave }) {
+  return (
+    <div className="link-engine-actions">
+      {STEPS.filter(([status]) => status !== current).map(([status, label]) => (
+        <button
+          key={status}
+          type="button"
+          className="app-button-secondary"
+          disabled={busy}
+          onClick={() => onSave(domain, status)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function LinkOpportunitiesPanel({ reportId }) {
+  const [state, setState] = useState({ status: "loading", links: null, error: "", busy: "" });
+
+  useEffect(() => {
+    let live = true;
+    fetchLinkOpportunities(reportId).then(
+      (payload) => live && setState({ status: "ready", links: payload.links, error: "", busy: "" }),
+      () => live && setState({ status: "hidden", links: null, error: "", busy: "" })
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  async function onSave(domain, status) {
+    setState((current) => ({ ...current, busy: domain, error: "" }));
+    try {
+      await saveOutreach(reportId, { domain, status });
+      const payload = await fetchLinkOpportunities(reportId);
+      setState({ status: "ready", links: payload.links, error: "", busy: "" });
+    } catch (error) {
+      setState((current) => ({ ...current, busy: "", error: error.message }));
+    }
+  }
+
+  const { links } = state;
+  if (state.status !== "ready" || !links?.site) return null;
+  const { summary } = links;
+  const active = links.outreach.filter((row) => ["contacted", "replied"].includes(row.status));
+  const done = links.outreach.filter((row) => !["contacted", "replied"].includes(row.status));
+  const nothing = !links.opportunities.length && !links.outreach.length;
+
+  return (
+    <section className="link-engine-panel" aria-labelledby="link-engine-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Link opportunities</p>
+        <h2 id="link-engine-title">Who to ask for a link next</h2>
+        <p>
+          One list from everything we know about {links.site}: sites linking to your competitors, sites ranking for your
+          keywords on Google, sites AI answers cite, and your server logs. Sites that already link to you, and sites
+          you&apos;ve contacted, are left out.
+        </p>
+      </div>
+      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {summary && (
+        <div className="performance-grid">
+          <Metric label="New opportunities" value={formatCount(summary.new)} />
+          <Metric label="Backed by 2+ signals" value={formatCount(summary.multiSignal)} />
+          <Metric label="In conversation" value={formatCount(active.length)} />
+          <Metric label="Links won" value={formatCount(summary.outreach.won)} />
+        </div>
+      )}
+      {nothing && (
+        <StatusMessage>
+          No opportunities yet. They appear once competitor links, Google rankings for your keywords, AI visibility
+          tracking or a server log upload have data for this site.
+        </StatusMessage>
+      )}
+      {links.opportunities.length > 0 && (
+        <div className="keyword-rank-grid">
+          {links.opportunities.slice(0, 20).map((row) => (
+            <article key={row.domain} className={`keyword-rank-row ${row.signals >= 2 ? "is-live" : ""}`}>
+              <div>
+                <span>
+                  Score {row.score}/100{row.authority !== null ? ` · authority ${row.authority}` : ""}
+                </span>
+                <strong>{row.domain}</strong>
+                <small>{row.reasons.join(". ")}.</small>
+              </div>
+              <p>
+                {row.pitchUrl
+                  ? `Pitch ${row.pitchUrl}, your page that ranks for the same search.`
+                  : row.prompts.length
+                    ? `Pitch the page that answers "${row.prompts[0]}".`
+                    : "Pitch the page of yours that covers the same topic."}
+              </p>
+              <OutreachButtons domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />
+            </article>
+          ))}
+        </div>
+      )}
+      {active.length > 0 && (
+        <>
+          <h3>In conversation</h3>
+          <div className="keyword-rank-grid">
+            {active.map((row) => (
+              <article key={row.domain} className="keyword-rank-row">
+                <div>
+                  <span>
+                    {STATUS_LABELS[row.status]} {dateOnly(row.updatedAt)}
+                  </span>
+                  <strong>{row.domain}</strong>
+                  <small>{row.note || `${row.reasons.join(". ")}.`}</small>
+                </div>
+                <OutreachButtons
+                  domain={row.domain}
+                  current={row.status}
+                  busy={state.busy === row.domain}
+                  onSave={onSave}
+                />
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+      {done.length > 0 && (
+        <p className="quiet-note">
+          Closed:{" "}
+          {done
+            .slice(0, 12)
+            .map((row) => `${row.domain} (${STATUS_LABELS[row.status].toLowerCase()})`)
+            .join(", ")}
+          .
+        </p>
+      )}
+      {links.aiReadPages.length > 0 && (
+        <p className="quiet-note">
+          Pages AI crawlers read most in your log, the best places to point new links:{" "}
+          {links.aiReadPages
+            .slice(0, 5)
+            .map((row) => `${row.path} (${row.hits})`)
+            .join(", ")}
+          .
+          {links.aiReferrals.length > 0 &&
+            ` AI answers sent ${links.aiReferrals.map((row) => `${formatCount(row.visits)} from ${row.engine}`).join(", ")}.`}
+        </p>
+      )}
+      {links.serpHistory.some((row) => row.points.length > 1) && (
+        <div className="scroll-x">
+          <table className="log-bots">
+            <caption>Your Google positions over time</caption>
+            <thead>
+              <tr>
+                <th scope="col">Keyword</th>
+                <th scope="col">Now</th>
+                <th scope="col">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {links.serpHistory.slice(0, 15).map((row) => (
+                <tr key={row.keyword}>
+                  <td>{row.keyword}</td>
+                  <td>{row.position ? `#${row.position}` : "not in top 10"}</td>
+                  <td>{movement(row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

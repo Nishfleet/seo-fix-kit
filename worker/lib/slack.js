@@ -12,7 +12,7 @@
  *   id?: string,
  *   score?: number,
  *   summary?: { critical?: number, warnings?: number },
- *   report_delta?: { status?: string, summary?: { fixedIssuesCount?: number, newIssuesCount?: number, persistentIssuesCount?: number, scoreDelta?: number } } | null
+ *   report_delta?: { status?: string, summary?: { fixedIssuesCount?: number, newIssuesCount?: number, persistentIssuesCount?: number, scoreDelta?: number }, pageChanges?: { criticalCount?: number, critical?: { title?: string, before?: string, after?: string }[] } } | null
  * }} SlackReport
  */
 
@@ -91,6 +91,21 @@ function auditCompleted(data, origin) {
     if (delta.persistentIssuesCount) parts.push(`${delta.persistentIssuesCount} still open`);
     const change = delta.scoreDelta ? ` (${delta.scoreDelta > 0 ? "+" : ""}${delta.scoreDelta} since last run)` : "";
     if (parts.length) lines.push(`Since the last audit: ${parts.join(", ")}${change}.`);
+  }
+  const critical = report.report_delta?.status === "ready" ? report.report_delta.pageChanges?.critical || [] : [];
+  const criticalCount = Number(report.report_delta?.pageChanges?.criticalCount || critical.length);
+  if (critical.length) {
+    lines.unshift(
+      `*${plural(criticalCount, "critical change")} since the last audit:*`,
+      ...critical.slice(0, 3).map((change) => `• ${esc(change.title)}${change.after ? ` (${esc(change.after)})` : ""}`),
+      ""
+    );
+    return {
+      text: `Critical SEO change on ${site}: ${critical[0].title}`,
+      header: `Critical SEO change on ${site}`,
+      body: lines.join("\n"),
+      action: { url: reportUrl, label: "Open the report" }
+    };
   }
   const alarming = Boolean(delta && delta.newIssuesCount && delta.newIssuesCount > 0);
   return {

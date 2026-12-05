@@ -1,3 +1,4 @@
+import { buildPageChanges } from "./page-changes.js";
 import { cleanText, numberOrZero, signed } from "./text.js";
 
 export function buildReportDelta(currentReport = {}, previousReport = null) {
@@ -70,7 +71,8 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
     },
     fixedIssues: fixedIssues.slice(0, 20),
     newIssues: newIssues.slice(0, 20),
-    persistentIssues: persistentIssues.slice(0, 20)
+    persistentIssues: persistentIssues.slice(0, 20),
+    pageChanges: buildPageChanges(currentReport, previousReport)
   };
 }
 
@@ -95,6 +97,13 @@ function reportDeltaBriefLines(delta) {
     `Still open: ${summary.persistentIssuesCount}`,
     ""
   ];
+  const critical = delta.pageChanges?.critical || [];
+  if (critical.length) {
+    lines.push("### Critical page changes since previous run", "");
+    for (const change of critical.slice(0, 8))
+      lines.push(`- ${change.title} (${change.before} -> ${change.after || "none"})`);
+    lines.push("");
+  }
   if (delta.fixedIssues.length) {
     lines.push("### Fixed since previous run", "");
     for (const issue of delta.fixedIssues.slice(0, 8)) {

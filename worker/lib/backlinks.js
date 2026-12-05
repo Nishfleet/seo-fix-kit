@@ -86,6 +86,7 @@ export async function backlinksFor(env, domain, refs = []) {
         .slice(0, 20)
         .map((link) => ({ ...link, status: checks[link.source].status, checkedAt: checks[link.source].checkedAt })),
       sourceDomains: Number(file.sourceDomains || 0),
+      assetLinksFiltered: Number(file.assetLinks || 0),
       links,
       lostSourceDomains: before ? [...before].filter((source) => !now.has(source)).slice(0, 20) : []
     };

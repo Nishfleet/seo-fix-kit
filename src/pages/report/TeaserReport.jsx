@@ -154,10 +154,25 @@ export function TeaserReport({ report }) {
             instead.
           </p>
         )}
+        {report.paidAds?.problems + report.paidAds?.bidGaps + (report.paidAds?.account?.problems || 0) > 0 && (
+          <p className="teaser-gain">
+            Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
+            {plural(report.paidAds.bidGaps, "keyword")} to bid on
+            {report.paidAds.account?.wastedCost > 0 &&
+              `. ${report.paidAds.account.wastedCost} ${report.paidAds.account.currency} of ad spend went to searches that never convert`}
+            . Unlock the fixes.
+          </p>
+        )}
         {report.keywordIdeas && (
           <p className="teaser-gain">
             We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
             <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
+          </p>
+        )}
+        {report.competitorPlaybook && (
+          <p className="teaser-gain">
+            Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you lack. Unlock
+            your content calendar.
           </p>
         )}
         {report.linkProfile && (
@@ -169,6 +184,15 @@ export function TeaserReport({ report }) {
             {report.linkProfile.backlinkCount > 0 &&
               `. ${plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text`}
             . Unlock to see which.
+          </p>
+        )}
+        {report.linkOpportunities?.found > 0 && (
+          <p className="teaser-gain">
+            <strong>{formatCount(report.linkOpportunities.found)}</strong>{" "}
+            {report.linkOpportunities.found === 1 ? "site is" : "sites are"} worth asking for a link
+            {report.linkOpportunities.multiSignal > 0 &&
+              `, ${formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your competitors, rank for your keywords or get cited by AI)`}
+            . Unlock to see who, why, and the page to pitch.
           </p>
         )}
       </section>

@@ -109,7 +109,7 @@ export function auditJobDetail(job = {}) {
     const done = Number(job.pagesDone || 0);
     const total = Number(job.maxPages || 0);
     return done > 0 && total > 0
-      ? `Checked ${Math.min(done, total)} of up to ${total} pages…`
+      ? `Checked ${Math.min(done, total)} of up to ${total} pages${job.criticalSoFar || job.warningsSoFar ? `, ${Number(job.criticalSoFar || 0) + Number(job.warningsSoFar || 0)} issues so far` : ""}…`
       : "Loading pages in a browser…";
   }
   return "Waiting to start…";

@@ -305,22 +305,49 @@ test("unhandled server errors are recorded without query strings, and a spike em
   assert.match(alerts[0].subject, /5 server errors in the last hour\. Latest: GET \/api\/reports: boom/);
 });
 
+function seedApiKey(world, ownerEmail) {
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  const now = new Date().toISOString();
+  world.db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: ownerEmail,
+    token_hash: sha256(secret),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: now,
+    updated_at: now
+  });
+  return secret;
+}
+
+async function mcpCall(world, bearer, method, params = {}) {
+  const response = await call(world, "/mcp", {
+    method: "POST",
+    bearer,
+    headers: { accept: "application/json, text/event-stream" },
+    body: { jsonrpc: "2.0", id: 1, method, params }
+  });
+  const text = await response.text();
+  const data = text
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("");
+  return { response, body: response.status === 200 ? JSON.parse(data || text) : JSON.parse(text) };
+}
+
 test("the MCP directory listing matches the live server and its tools", async () => {
-  const ctx = { waitUntil() {}, passThroughOnException() {} };
-  const response = await app.fetch(new Request(`${ORIGIN}/.well-known/mcp/server-card.json`), {}, ctx);
+  const world = createWorld();
+  const response = await call(world, "/.well-known/mcp/server-card.json");
   assert.equal(response.status, 200);
   const card = await response.json();
-  const listed = await app.fetch(
-    new Request(`${ORIGIN}/mcp`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
-    }),
-    {},
-    ctx
-  );
-  const names = [...(await listed.text()).matchAll(/"name":"([a-z_]+)","title"/g)].map((match) => match[1]);
-  assert.ok(names.includes("page_check"));
+  const { body } = await mcpCall(world, seedApiKey(world, OWNER), "tools/list");
+  const names = body.result.tools.map((tool) => tool.name);
+  for (const name of ["page_check", "gsc_opportunities", "gsc_query", "gsc_inspect_url", "gsc_comparison_queries"]) {
+    assert.ok(names.includes(name), name);
+  }
   assert.deepEqual(
     card.tools.map((tool) => tool.name),
     names
@@ -329,4 +356,212 @@ test("the MCP directory listing matches the live server and its tools", async ()
   assert.equal(serverJson.version, VERSION);
   assert.equal(serverJson.remotes[0].url, `${ORIGIN}/mcp`);
   assert.ok(serverJson.description.length <= 100);
+});
+
+test("an MCP client signs in through the browser and gets a key that works, once", async () => {
+  const world = createWorld();
+  const anonymous = await mcpCall(world, undefined, "tools/list");
+  assert.equal(anonymous.response.status, 401);
+  assert.match(
+    anonymous.response.headers.get("www-authenticate"),
+    /resource_metadata="https:\/\/seofixkit\.com\/\.well-known\/oauth-protected-resource"/
+  );
+  assert.equal((await mcpCall(world, "sfk_live_revoked", "tools/list")).response.status, 401);
+
+  const resource = await (await call(world, "/.well-known/oauth-protected-resource")).json();
+  assert.equal(resource.resource, `${ORIGIN}/mcp`);
+  const server = await (await call(world, "/.well-known/oauth-authorization-server")).json();
+  assert.deepEqual(server.code_challenge_methods_supported, ["S256"]);
+
+  const refused = await call(world, "/oauth/register", {
+    method: "POST",
+    body: { redirect_uris: ["http://evil.example/cb"] }
+  });
+  assert.equal(refused.status, 400);
+  const registered = await call(world, "/oauth/register", {
+    method: "POST",
+    body: { client_name: "Claude Code", redirect_uris: ["http://localhost:33418/callback"] }
+  });
+  assert.equal(registered.status, 201);
+  const { client_id } = await registered.json();
+
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id,
+    redirect_uri: "http://localhost:40001/callback",
+    state: "st8",
+    code_challenge: challenge,
+    code_challenge_method: "S256"
+  });
+  const hop = await call(world, `/oauth/authorize?${query}`);
+  assert.equal(hop.status, 200);
+  assert.match(await hop.text(), /hop=1/);
+  const handoff = await call(world, `/oauth/authorize?${query}&hop=1`);
+  assert.equal(handoff.status, 303);
+  assert.equal(handoff.headers.get("location"), "/beta/connect-ai");
+  const pending = handoff.headers.get("set-cookie").match(/sfk_mcp_oauth=([^;]+)/)[1];
+  const resumed = await call(world, "/oauth/authorize/resume", { headers: { cookie: `sfk_mcp_oauth=${pending}` } });
+  assert.match(resumed.headers.get("location"), /^\/oauth\/authorize\?.*code_challenge=.*&hop=1$/);
+
+  const session = signIn(world, OWNER);
+  const consent = await call(world, `/oauth/authorize?${query}`, { session });
+  assert.equal(consent.status, 200);
+  assert.match(await consent.text(), /Connect Claude Code to SEO Fix Kit\?/);
+  assert.match(consent.headers.get("content-security-policy"), /form-action 'self' http:\/\/localhost:40001/);
+
+  const crossSite = await call(world, "/oauth/authorize", {
+    method: "POST",
+    session,
+    headers: { origin: "https://evil.example", "content-type": "application/x-www-form-urlencoded" }
+  });
+  assert.equal(crossSite.status, 403);
+  const approved = await app.fetch(
+    new Request(`${ORIGIN}/oauth/authorize`, {
+      method: "POST",
+      headers: {
+        origin: ORIGIN,
+        cookie: `sfk_beta_session=${session}`,
+        "content-type": "application/x-www-form-urlencoded"
+      },
+      body: query.toString()
+    }),
+    world.env,
+    fakeCtx()
+  );
+  assert.equal(approved.status, 303);
+  const callback = new URL(approved.headers.get("location"));
+  assert.equal(callback.origin, "http://localhost:40001");
+  assert.equal(callback.searchParams.get("state"), "st8");
+  const code = callback.searchParams.get("code");
+
+  const exchange = (code_verifier) =>
+    call(world, "/oauth/token", {
+      method: "POST",
+      body: {
+        grant_type: "authorization_code",
+        code,
+        code_verifier,
+        client_id,
+        redirect_uri: callback.origin + callback.pathname
+      }
+    });
+  const granted = await exchange(verifier);
+  assert.equal(granted.status, 200);
+  const { access_token } = await granted.json();
+  assert.match(access_token, /^sfk_live_/);
+  assert.equal((await exchange(verifier)).status, 400, "a code works once");
+
+  const tools = await mcpCall(world, access_token, "tools/list");
+  assert.equal(tools.response.status, 200);
+  const locked = await mcpCall(world, access_token, "tools/call", { name: "gsc_list_properties", arguments: {} });
+  assert.equal(locked.body.result.isError, true);
+  assert.match(locked.body.result.content[0].text, /PLAN_REQUIRED/);
+  const keys = world.db.rows("SELECT label FROM api_tokens WHERE owner_email = ? AND status = 'active'", OWNER);
+  assert.deepEqual(keys, [{ label: "Claude Code (sign-in)" }]);
+});
+
+test("a paid owner's Search Console answers the MCP tools from their own Google account", async () => {
+  const world = createWorld();
+  Object.assign(world.env, {
+    GOOGLE_OAUTH_CLIENT_ID: "client",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret",
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url")
+  });
+  const { saveGoogleConnection } = await import("../worker/lib/google.js");
+  await saveGoogleConnection(world.env, OWNER, {
+    refreshToken: "refresh",
+    scope: "https://www.googleapis.com/auth/webmasters.readonly",
+    googleEmail: "owner@gmail.example"
+  });
+  const now = new Date().toISOString();
+  world.db.insert("offer_entitlements", {
+    id: "ent-pro",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: now,
+    updated_at: now
+  });
+  const key = seedApiKey(world, OWNER);
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    seen.push({ href, body: init.body ? String(init.body) : "" });
+    const reply = (value) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
+    if (href.startsWith("https://oauth2.googleapis.com/token")) return reply({ access_token: "ya29" });
+    if (href.endsWith("/webmasters/v3/sites")) {
+      return reply({ siteEntry: [{ siteUrl: "sc-domain:example.com", permissionLevel: "siteOwner" }] });
+    }
+    if (href.includes("/searchAnalytics/query")) {
+      return reply({
+        rows: [
+          { keys: ["acme vs rival", "https://example.com/blog/tools"], clicks: 2, impressions: 900, position: 6.2 },
+          {
+            keys: ["how do i export invoices", "https://www.example.com/help"],
+            clicks: 0,
+            impressions: 400,
+            position: 4
+          }
+        ]
+      });
+    }
+    throw new Error(`unexpected ${href}`);
+  };
+  try {
+    const props = await mcpCall(world, key, "tools/call", { name: "gsc_list_properties", arguments: {} });
+    assert.match(props.body.result.content[0].text, /sc-domain:example\.com/);
+    const rows = await mcpCall(world, key, "tools/call", {
+      name: "gsc_query",
+      arguments: { site: "example.com", dimensions: ["query", "page"], limit: 2 }
+    });
+    const queried = JSON.parse(rows.body.result.content[0].text);
+    assert.equal(queried.siteUrl, "sc-domain:example.com");
+    assert.equal(queried.rows[0].keys.query, "acme vs rival");
+    assert.equal(queried.next_offset, 2);
+    const compare = await mcpCall(world, key, "tools/call", { name: "gsc_comparison_queries", arguments: {} });
+    const comparisons = JSON.parse(compare.body.result.content[0].text).results;
+    assert.deepEqual(
+      comparisons.map((item) => [item.query, item.action, item.suggestedPath]),
+      [["acme vs rival", "create", "/acme-vs-rival"]]
+    );
+    assert.ok(seen.some((entry) => entry.body.includes("includingRegex")));
+    const questions = await mcpCall(world, key, "tools/call", { name: "gsc_question_queries", arguments: {} });
+    assert.equal(JSON.parse(questions.body.result.content[0].text).results[0].heading, "How do i export invoices?");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("an owner ignores a problem, the report drops it from the score, and stop ignoring brings it back", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-ignore", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-ignore";
+  const ignore = await call(world, `${path}/ignored-issues`, {
+    method: "POST",
+    session,
+    body: { findingId: "missing-title-home", note: "staging page" }
+  });
+  assert.equal(ignore.status, 200);
+  const { rule } = await ignore.json();
+  const hidden = await (await call(world, path, { session })).json();
+  assert.equal(hidden.findings.length, 0);
+  assert.equal(hidden.ignoredFindings[0].ignoreNote, "staging page");
+  assert.equal(hidden.score, 100);
+
+  const stranger = await call(world, `${path}/ignored-issues`, {
+    method: "POST",
+    session: signIn(world, OTHER),
+    body: { findingId: "missing-title-home" }
+  });
+  assert.equal(stranger.status, 404);
+
+  const undo = await call(world, `${path}/ignored-issues`, { method: "DELETE", session, body: rule });
+  assert.equal((await undo.json()).removed, 1);
+  const back = await (await call(world, path, { session })).json();
+  assert.equal(back.findings.length, 1);
 });

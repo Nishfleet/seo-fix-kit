@@ -21,6 +21,55 @@ const listed = (items) => {
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
 
+export const RETIRED_RICH_RESULT_TYPES = new Map([
+  ["HowTo", "How-to rich results (removed 2023)"],
+  ["ClaimReview", "Fact check rich results (removed 2025)"],
+  ["SpecialAnnouncement", "Special announcement results (removed 2025)"],
+  ["EstimatedSalary", "Estimated salary results (removed 2025)"],
+  ["OccupationAggregationByEmployer", "Estimated salary results (removed 2025)"],
+  ["Quiz", "Practice problem results (removed 2026)"]
+]);
+const quotedAttr = (tag, name) => {
+  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+  return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
+};
+const RETIRED_DOC = "https://developers.google.com/search/blog/2025/06/simplifying-search-results";
+const NAVIGATION_SCRIPT =
+  /\b(?:(?:window|document|self|top)\.)?location(?:\.href)?\s*=|location\.(?:assign|replace)\s*\(|window\.open\s*\(|router\.push\s*\(|navigate\s*\(/i;
+const QUOTED_TARGET = /["'`]((?:https?:\/\/|\/)[^"'`\s]*)["'`]/;
+
+export function uncrawlableTarget(tag = "") {
+  const name = tag.match(/^<([a-z0-9-]+)/i)?.[1]?.toLowerCase() || "";
+  const href = quotedAttr(tag, "href");
+  const onclick = quotedAttr(tag, "onclick") || "";
+  if (name === "a" && href !== null && /^\s*javascript:/i.test(href)) {
+    const target = href.match(QUOTED_TARGET)?.[1];
+    return target && NAVIGATION_SCRIPT.test(href) ? target : "";
+  }
+  if (name === "a" && href !== null && !/^\s*#?\s*$/.test(href)) return "";
+  const dataTarget =
+    name === "a" && (quotedAttr(tag, "data-href") || quotedAttr(tag, "data-url") || quotedAttr(tag, "data-link"));
+  if (dataTarget && /^(?:https?:\/\/|\/)/i.test(dataTarget)) return dataTarget;
+  if (onclick && NAVIGATION_SCRIPT.test(onclick)) return onclick.match(QUOTED_TARGET)?.[1] || "";
+  return "";
+}
+
+export function malformedHref(raw = "") {
+  const href = String(raw);
+  const value = href.trim();
+  if (!value || /^(?:#|mailto:|tel:|sms:|javascript:|data:)/i.test(value) || /\{\{|\$\{|<%/.test(value)) return "";
+  if (/^https?:\/\/https?:/i.test(value) || /^https?:\/\/(?:https?|www)\/?$/i.test(value)) return "doubled scheme";
+  if (/^(?:htps?|htt|hhtps?|http?s?s):/i.test(value) && !/^https?:/i.test(value)) return "misspelled scheme";
+  if (/^https?:\/(?!\/)/i.test(value) || /^https?\/\//i.test(value) || /^https?:\/{3,}/i.test(value))
+    return "broken scheme";
+  if (/^www\.[a-z0-9-]+\.[a-z]/i.test(value)) return "missing https://, so it resolves as a path on your site";
+  if (value.includes("\\")) return "backslash";
+  if (/\s/.test(value)) return "space inside the URL";
+  if (/%(?![0-9a-f]{2})/i.test(value)) return "broken percent-encoding";
+  if (/[<>"]/.test(value)) return "markup inside the URL";
+  return "";
+}
+
 export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
   let origin = "";
   try {
@@ -47,6 +96,14 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
   const longAlts = [...markup.matchAll(/<img\b[^>]*>/gi)]
     .map((match) => attr(match[0], "alt") || "")
     .filter((alt) => alt.length > LONG_ALT);
+  const uncrawlable = [...markup.matchAll(/<(?:a|span|div|button|li|td|tr|p)\b[^>]*>/gi)]
+    .map((match) => uncrawlableTarget(match[0]))
+    .filter(Boolean);
+  const malformed = anchors
+    .map((tag) => quotedAttr(tag, "href"))
+    .filter((href) => href !== null)
+    .map((href) => ({ href, reason: malformedHref(href) }))
+    .filter((item) => item.reason);
   const robotsMeta = [...html.matchAll(/<meta\b(?=[^>]*name=["']?(?:robots|googlebot)\b)[^>]*>/gi)]
     .map((match) => attr(match[0], "content") || "")
     .join(",");
@@ -62,7 +119,11 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
     longAlts: longAlts.slice(0, 5).map((alt) => `${alt.slice(0, 60)}…`),
     longAltCount: longAlts.length,
     snippetBlocked: snippetRestriction(robotsMeta),
-    placeholder: /\blorem ipsum\b|\bdolor sit amet\b/i.test(bodyText)
+    placeholder: /\blorem ipsum\b|\bdolor sit amet\b/i.test(bodyText),
+    uncrawlableLinks: [...new Set(uncrawlable)].slice(0, 10),
+    uncrawlableCount: uncrawlable.length,
+    malformedLinks: malformed.slice(0, 10).map((item) => `${item.href.trim().slice(0, 80)} (${item.reason})`),
+    malformedCount: malformed.length
   };
 }
 
@@ -245,6 +306,52 @@ export function hygieneFindings({ pages = [] } = {}) {
         }
       )
     );
+
+  const uncrawlable = having((item) => item.uncrawlableCount > 0);
+  if (uncrawlable.length)
+    findings.push(
+      finding(
+        "warning",
+        "Links Google can't follow",
+        "Google follows only <a> elements with a real href. Links built from onclick handlers, javascript: URLs or data-href attributes look like links to visitors, but crawlers never discover or pass value to the pages behind them.",
+        `${uncrawlable.reduce((sum, page) => sum + page.static.hygiene.uncrawlableCount, 0)} script-only links on ${where(uncrawlable)}, e.g. to ${listed(uncrawlable.flatMap((page) => page.static.hygiene.uncrawlableLinks))}.`,
+        'Turn each one into <a href="/the-page">. Keep any click handler you need, but give the element a real href so crawlers can follow it.',
+        { source: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable" }
+      )
+    );
+
+  const malformed = having((item) => item.malformedCount > 0);
+  if (malformed.length)
+    findings.push(
+      finding(
+        "warning",
+        "Malformed link URLs",
+        "A typo in an href (a doubled or misspelled https://, a www. address without the scheme, spaces or backslashes) sends visitors and crawlers to a 404 or to a URL that only some browsers repair.",
+        `${malformed.reduce((sum, page) => sum + page.static.hygiene.malformedCount, 0)} links on ${where(malformed)}: ${listed(malformed.flatMap((page) => page.static.hygiene.malformedLinks))}.`,
+        "Correct each href to a full, valid URL (https://example.com/page) or a clean relative path (/page). Encode spaces as %20.",
+        { effort: "5-15 min", source: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable" }
+      )
+    );
+
+  const retired = html
+    .map((page) => ({
+      page,
+      types: [...new Set((page.static?.schemaTypes || []).filter((type) => RETIRED_RICH_RESULT_TYPES.has(type)))]
+    }))
+    .filter((item) => item.types.length);
+  if (retired.length) {
+    const types = [...new Set(retired.flatMap((item) => item.types))];
+    findings.push(
+      finding(
+        "notice",
+        "Structured data for rich results Google has retired",
+        "Google no longer shows a rich result for these schema types, so the markup earns nothing in Google Search. It isn't harmful, but time spent maintaining it is wasted.",
+        `${types.map((type) => `${type}: ${RETIRED_RICH_RESULT_TYPES.get(type)}`).join("; ")}. Found on ${where(retired.map((item) => item.page))}.`,
+        "Stop adding these types to new pages. Keep them only if another consumer (an AI engine, a partner feed) still reads them, and put the effort into supported types such as Product, Article, Organization and BreadcrumbList.",
+        { effort: "5-15 min", source: RETIRED_DOC }
+      )
+    );
+  }
 
   const manyInternal = html.filter((page) => (page.rendered?.internalLinks || []).length > MANY_INTERNAL_LINKS);
   const manyExternal = html.filter((page) => (page.rendered?.externalLinks || []).length > MANY_EXTERNAL_LINKS);

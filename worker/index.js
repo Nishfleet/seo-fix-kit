@@ -24,6 +24,8 @@ import { withD1Retry } from "./lib/d1-retry.js";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
+import * as mcpOAuth from "./routes/mcp-oauth.js";
+import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
@@ -31,9 +33,11 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import * as reports from "./routes/reports.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
+import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
+import { runReportAdCopy } from "./routes/ad-copy.js";
 import { getUiTranslation } from "./routes/ui-translation.js";
 import * as aiVisibility from "./routes/ai-visibility.js";
 import * as repairAgent from "./routes/repair-agent.js";
@@ -281,10 +285,13 @@ for (const path of [
   "/api/reports/:id/share",
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
+  "/api/reports/:id/ignored-issues",
   "/api/reports/:id/log-analysis",
+  "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
   "/api/reports/:id/fan-out",
+  "/api/reports/:id/ad-copy",
   "/api/reports/:id/translations/:language",
   "/api/reports/:id/repair-queue",
   "/api/reports/:id/repair-actions",
@@ -300,10 +307,14 @@ app.post("/api/reports/:id/share", route(shares.createReportShare));
 app.get("/api/reports/:id/client.pdf", route(shares.getPrivateReportPdf));
 app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
+app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
+app.delete("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
 app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
 app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
+app.get("/api/reports/:id/competitor-playbook", route(getCompetitorPlaybook));
+app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
@@ -313,6 +324,7 @@ app.post(
   "/api/reports/:id/translations/:language",
   route((request, env) => runReportTranslation(request, env))
 );
+app.post("/api/reports/:id/ad-copy", route(runReportAdCopy));
 app.post(
   "/api/reports/:id/fan-out",
   route((request, env) => runReportFanOut(request, env))
@@ -339,6 +351,29 @@ app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge
 
 app.all("/mcp", route(mcpEndpoint));
 app.get("/.well-known/mcp/server-card.json", route(mcpServerCard));
+for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
+  app.get(path, route(mcpOAuth.protectedResourceMetadata));
+}
+app.get("/.well-known/oauth-authorization-server", route(mcpOAuth.authorizationServerMetadata));
+for (const path of [
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-authorization-server",
+  "/oauth/register",
+  "/oauth/token"
+]) {
+  app.options(path, mcpOAuth.oauthPreflight);
+}
+app.post("/oauth/register", route(mcpOAuth.registerClient));
+app.post("/oauth/token", route(mcpOAuth.exchangeToken));
+app.get("/oauth/authorize", route(mcpOAuth.authorizePage));
+app.post("/oauth/authorize", route(mcpOAuth.approveAuthorize));
+app.get("/oauth/authorize/resume", route(mcpOAuth.resumeAuthorize));
+app.get("/v1/search-console/properties", route(searchConsoleApi.apiGscProperties));
+app.get("/v1/search-console/sitemaps", route(searchConsoleApi.apiGscSitemaps));
+app.get("/v1/search-console/opportunities", route(searchConsoleApi.apiGscOpportunities));
+app.get("/v1/search-console/intent", route(searchConsoleApi.apiGscIntent));
+app.post("/v1/search-console/query", route(searchConsoleApi.apiGscQuery));
+app.post("/v1/search-console/inspect", route(searchConsoleApi.apiGscInspect));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
@@ -349,6 +384,8 @@ app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
 app.get("/v1/audits/:id/issues", route(developerApi.apiGetAuditIssues));
 app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
+app.get("/v1/audits/:id/paid-ads", route(developerApi.apiGetPaidAds));
+app.post("/v1/audits/:id/ad-copy", route(developerApi.apiWriteAdCopy));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));

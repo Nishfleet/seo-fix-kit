@@ -83,6 +83,8 @@ export default function LinkProfilePanel({ profile }) {
           .
           {profile.backlinks.liveCounts &&
             ` Our crawler re-checked them on ${day(profile.backlinks.checkedAt)}: ${formatCount(profile.backlinks.liveCounts.live)} still link, ${formatCount(profile.backlinks.liveCounts.removed + profile.backlinks.liveCounts["page-gone"])} were removed.`}
+          {profile.backlinks.assetLinksFiltered > 0 &&
+            ` ${formatCount(profile.backlinks.assetLinksFiltered)} links to images, scripts and CDN hosts are left out because they are embedded files, not backlinks.`}
         </p>
       )}
     </section>

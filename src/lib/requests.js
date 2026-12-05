@@ -198,9 +198,18 @@ export function auditProgressMessage(job = {}) {
       : "Audit queued. Waiting to start…";
   }
   if (done > 0 && total > 0) {
-    return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser…`;
+    return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser${foundSoFar(job)}…`;
   }
   return "Loading your pages in a browser and following links on your site…";
+}
+
+function foundSoFar(job) {
+  const critical = Number(job.criticalSoFar || 0);
+  const warnings = Number(job.warningsSoFar || 0);
+  const parts = [];
+  if (critical) parts.push(`${critical} critical ${critical === 1 ? "issue" : "issues"}`);
+  if (warnings) parts.push(`${warnings} ${warnings === 1 ? "warning" : "warnings"}`);
+  return parts.length ? `. Found so far: ${parts.join(" and ")}` : "";
 }
 
 /** @returns {Promise<void>} */
@@ -443,3 +452,9 @@ export const runReportTranslation = async (reportId, language) =>
   );
 export const runFanOut = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/fan-out`, undefined, "The AI follow-up searches didn’t run. Try again.");
+export const writeAdCopy = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/ad-copy`, {}, "The ads weren’t written. Try again.");
+export const fetchLinkOpportunities = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
+export const saveOutreach = async (reportId, body) =>
+  send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
