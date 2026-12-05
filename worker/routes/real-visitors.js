@@ -10,6 +10,7 @@ import {
   RUM_WINDOW_DAYS,
   rumRating,
   rumSnippet,
+  summarizeAiVisits,
   summarizeRum
 } from "../../shared/real-visitors.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -56,7 +57,7 @@ async function getRealVisitors(request, env) {
     .first();
   if (!keyRow) return jsonNoStore({ ok: true, connected: false });
   const since = new Date(Date.now() - (RUM_WINDOW_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
-  const [buckets, pages] = await Promise.all([
+  const [buckets, pages, aiVisits] = await Promise.all([
     db
       .prepare(
         `SELECT day, device, metric, bucket, views FROM rum_buckets WHERE owner_email = ? AND target_host = ? AND day >=
@@ -71,13 +72,21 @@ async function getRealVisitors(request, env) {
           >= ? GROUP BY path, device ORDER BY SUM(lcp_poor) + SUM(inp_poor) + SUM(cls_poor) DESC LIMIT 100`
       )
       .bind(owned.ownerEmail, owned.host, since)
+      .all(),
+    db
+      .prepare(
+        `SELECT engine, path, SUM(views) AS views FROM rum_ai_visits WHERE owner_email = ? AND target_host = ? AND day >= ?
+          GROUP BY engine, path ORDER BY SUM(views) DESC LIMIT 500`
+      )
+      .bind(owned.ownerEmail, owned.host, since)
       .all()
   ]);
   return jsonNoStore({
     ok: true,
     connected: true,
     connectedAt: keyRow.created_at,
-    summary: summarizeRum({ buckets: buckets.results || [], pages: pages.results || [] })
+    summary: summarizeRum({ buckets: buckets.results || [], pages: pages.results || [] }),
+    aiVisits: summarizeAiVisits(aiVisits.results || [])
   });
 }
 
@@ -109,7 +118,18 @@ async function ingestRealVisitor(request, env) {
     )
     .bind(owner, host, day)
     .first();
-  if (Number(counted?.views || 0) > RUM_VIEWS_PER_DAY) return accepted();
+  const aiVisit = view.aiEngine
+    ? db
+        .prepare(
+          `INSERT INTO rum_ai_visits (owner_email, target_host, day, path, engine, views) VALUES (?, ?, ?, ?, ?, 1) ON
+            CONFLICT(owner_email, target_host, day, path, engine) DO UPDATE SET views = views + 1`
+        )
+        .bind(owner, host, day, view.path, view.aiEngine)
+    : null;
+  if (Number(counted?.views || 0) > RUM_VIEWS_PER_DAY) {
+    if (aiVisit && Number(counted.views) <= RUM_VIEWS_PER_DAY * 10) await aiVisit.run();
+    return accepted();
+  }
   const poor = (metric) => (rumRating(metric, view.metrics[metric]) === "poor" ? 1 : 0);
   const statements = Object.entries(view.metrics)
     .filter(([metric]) => RUM_METRICS[metric])
@@ -133,6 +153,7 @@ async function ingestRealVisitor(request, env) {
       )
       .bind(owner, host, day, view.path, view.device, poor("lcp"), poor("inp"), poor("cls"), element)
   );
+  if (aiVisit) statements.push(aiVisit);
   await db.batch(statements);
   return accepted();
 }

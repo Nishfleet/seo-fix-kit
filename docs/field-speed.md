@@ -47,3 +47,14 @@ hands out a script tag:
 - `GET /api/reports/:id/real-visitors` returns p75 per device over 28 days,
   the last 7 days against the 21 before, a daily series, and the pages where
   at least a quarter of visits were "poor" (10+ visits).
+
+## Visits from AI answers
+
+The same beacon carries the referrer's host (browsers send only the origin)
+and `utm_source`. When either is an AI assistant (ChatGPT, Perplexity,
+Copilot, Gemini, Claude, DeepSeek, Grok, Meta AI, Mistral, You.com; list in
+`AI_REFERRERS`), the visit is counted per page and engine in `rum_ai_visits`
+(`migrations/0127_ai_referrals.sql`). These keep counting past the daily
+speed cap (up to 10× it), so the panel shows which pages AI answers send
+people to and from which engine. Pages fetched by AI crawlers are a separate
+feature (crawler beacon).

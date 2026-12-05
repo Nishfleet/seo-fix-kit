@@ -108,6 +108,26 @@ function SlowPages({ pages }) {
   );
 }
 
+function AiVisits({ visits }) {
+  if (!visits?.total) return null;
+  return (
+    <details open>
+      <summary>
+        {`${formatCount(visits.total)} visits from AI answers in ${visits.windowDays} days: `}
+        {visits.engines.map((row) => `${row.engine} ${formatCount(row.views)}`).join(", ")}
+      </summary>
+      <ul>
+        {visits.pages.map((page) => (
+          <li key={page.path}>
+            <span translate="no">{page.path}</span>{" "}
+            <small>{page.engines.map((row) => `${row.engine} ${formatCount(row.views)}`).join(", ")}</small>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function RealVisitorPanel({ reportId }) {
   const queryClient = useQueryClient();
   const key = ["real-visitors", reportId];
@@ -132,8 +152,9 @@ export default function RealVisitorPanel({ reportId }) {
         <h2 id="real-visitors-heading">How fast your pages are for your own visitors, updated with every visit</h2>
         <p>
           One script tag measures Core Web Vitals in your visitors’ browsers and sends the numbers here. It works on
-          sites too small for Chrome’s public data, shows changes the same day, and names the element that loads last.
-          No cookies and nothing personal is collected.
+          sites too small for Chrome’s public data, shows changes the same day, names the element that loads last, and
+          counts visits that arrive from ChatGPT, Perplexity, Copilot, Gemini and other AI answers. No cookies and
+          nothing personal is collected.
         </p>
       </div>
       {ready && (
@@ -148,6 +169,7 @@ export default function RealVisitorPanel({ reportId }) {
           <SlowPages pages={summary.slowPages} />
         </div>
       )}
+      {data.data?.connected && <AiVisits visits={data.data.aiVisits} />}
       {data.data?.connected && !ready && !setup && (
         <p className="quiet-note">
           Connected. Waiting for at least 20 visits{summary?.views ? ` (${formatCount(summary.views)} so far)` : ""}.
