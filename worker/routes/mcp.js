@@ -20,6 +20,7 @@ import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-note
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
 import { apiAccessStatus } from "../lib/auth.js";
+import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import {
   GSC_DIMENSIONS,
@@ -60,6 +61,7 @@ function forwardedRequest(request, path, { method = "GET", body } = {}) {
     if (value) headers.set(name, value);
   }
   if (body !== undefined) headers.set("content-type", "application/json");
+  headers.set(MCP_TOOL_HEADER, "1");
   return new Request(new URL(path, request.url), {
     method,
     headers,
