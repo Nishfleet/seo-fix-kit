@@ -33,11 +33,33 @@ export const CRAWLERS = [
     ai: true,
     purpose: "ai-search"
   },
-  { name: "Perplexity-User", pattern: /Perplexity-User/i, answers: true, ai: true, purpose: "user" },
-  { name: "Claude-SearchBot", pattern: /Claude-SearchBot/i, answers: true, ai: true, purpose: "ai-search" },
-  { name: "Claude-User", pattern: /Claude-User/i, answers: true, ai: true, purpose: "user" },
-  { name: "ClaudeBot", pattern: /ClaudeBot/i, ai: true, purpose: "training" },
-  { name: "Google-Agent", pattern: /Google-Agent/i, answers: true, ai: true, purpose: "user" },
+  {
+    name: "Perplexity-User",
+    pattern: /Perplexity-User/i,
+    ranges: "perplexity-user",
+    answers: true,
+    ai: true,
+    purpose: "user"
+  },
+  {
+    name: "Claude-SearchBot",
+    pattern: /Claude-SearchBot/i,
+    ranges: "anthropic",
+    answers: true,
+    ai: true,
+    purpose: "ai-search"
+  },
+  { name: "Claude-User", pattern: /Claude-User/i, ranges: "anthropic", answers: true, ai: true, purpose: "user" },
+  { name: "ClaudeBot", pattern: /ClaudeBot/i, ranges: "anthropic", ai: true, purpose: "training" },
+  {
+    name: "Google-Agent",
+    pattern: /Google-Agent/i,
+    ranges: "google-user-fetchers",
+    answers: true,
+    ai: true,
+    purpose: "user"
+  },
+  { name: "OAI-AdsBot", pattern: /OAI-?AdsBot/i, purpose: "ads" },
   { name: "MistralAI-User", pattern: /MistralAI-User/i, answers: true, ai: true, purpose: "user" },
   { name: "Meta-ExternalAgent", pattern: /meta-externalagent/i, ai: true, purpose: "training" },
   { name: "Applebot", pattern: /Applebot\//i, purpose: "search" },
@@ -55,7 +77,13 @@ export const CRAWLER_RANGE_SOURCES = {
   "oai-searchbot": "https://openai.com/searchbot.json",
   "chatgpt-user": "https://openai.com/chatgpt-user.json",
   gptbot: "https://openai.com/gptbot.json",
-  perplexitybot: "https://www.perplexity.ai/perplexitybot.json"
+  perplexitybot: "https://www.perplexity.ai/perplexitybot.json",
+  "perplexity-user": "https://www.perplexity.ai/perplexity-user.json",
+  anthropic: "https://claude.com/crawling/bots.json",
+  "google-user-fetchers": [
+    "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers.json",
+    "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers-google.json"
+  ]
 };
 
 export function classifyCrawler(userAgent = "") {
@@ -80,6 +108,7 @@ export function purposeFunnel(rows = [], limit = TOP_LIMIT) {
     const hits = Number(row.hits) || 0;
     if (!hits || !row.path) continue;
     const purpose = purposeOf(row.crawler);
+    if (!(purpose in totals)) continue;
     totals[purpose] += hits;
     if (purpose === "search") continue;
     const page = pages.get(row.path) || { path: row.path, training: 0, "ai-search": 0, user: 0 };
@@ -317,8 +346,15 @@ export function ipInRanges(ip, ranges = []) {
 }
 
 export function rangesFromPublishedJson(json = {}) {
-  return (Array.isArray(json?.prefixes) ? json.prefixes : [])
-    .map((prefix) => parseCidr(prefix?.ipv4Prefix || prefix?.ipv6Prefix || ""))
+  const list = Array.isArray(json) ? json : Array.isArray(json?.prefixes) ? json.prefixes : [];
+  return list
+    .map((prefix) =>
+      parseCidr(
+        typeof prefix === "string"
+          ? prefix
+          : prefix?.ipv4Prefix || prefix?.ipv6Prefix || prefix?.ip_prefix || prefix?.cidr || prefix?.prefix || ""
+      )
+    )
     .filter(Boolean);
 }
 
