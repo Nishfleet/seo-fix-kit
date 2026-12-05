@@ -73,6 +73,9 @@ async function toolResult(response) {
   };
 }
 
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const READ_ONLY_WEB = { ...READ_ONLY, openWorldHint: true };
+
 function createServer(request, env, ctx) {
   const server = new McpServer(
     { name: "seofixkit", title: "SEO Fix Kit", version: VERSION },
@@ -84,6 +87,7 @@ function createServer(request, env, ctx) {
     "page_check",
     {
       title: "Check one page",
+      annotations: { title: "Check one page", ...READ_ONLY_WEB },
       description:
         "Check one public page in a real browser and return its SEO score and problems. Without a paid plan the problems are summarized by area and severity; on a paid plan you get every problem with its evidence and fix.",
       inputSchema: z.object({ url: z.string().describe("Public page URL, like https://example.com/about") })
@@ -95,6 +99,13 @@ function createServer(request, env, ctx) {
     "start_audit",
     {
       title: "Start a site audit",
+      annotations: {
+        title: "Start a site audit",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
       description:
         "Start a multi-page audit of a site you verified in your SEO Fix Kit account. Needs an API key. Returns an audit_id; poll get_audit until status is complete, then read get_audit_issues or get_audit_report.",
       inputSchema: z.object({
@@ -143,6 +154,7 @@ function createServer(request, env, ctx) {
     "list_audits",
     {
       title: "List audits",
+      annotations: { title: "List audits", ...READ_ONLY },
       description: "List your recent audits with their status. Needs an API key.",
       inputSchema: z.object({})
     },
@@ -153,6 +165,7 @@ function createServer(request, env, ctx) {
     "get_audit",
     {
       title: "Get audit status",
+      annotations: { title: "Get audit status", ...READ_ONLY },
       description: "Get one audit's status. Needs an API key.",
       inputSchema: z.object({ audit_id: auditId })
     },
@@ -163,6 +176,7 @@ function createServer(request, env, ctx) {
     "get_audit_issues",
     {
       title: "Get audit issues",
+      annotations: { title: "Get audit issues", ...READ_ONLY },
       description:
         "Get a finished audit's problems with evidence and fixes. Needs an API key. Without a paid plan it returns counts by area and severity, plus a link to unlock the details.",
       inputSchema: z.object({ audit_id: auditId })
@@ -174,6 +188,7 @@ function createServer(request, env, ctx) {
     "get_audit_report",
     {
       title: "Get audit report",
+      annotations: { title: "Get audit report", ...READ_ONLY },
       description:
         "Get a finished audit's full report: score, per-page scores, problems and repair plan. Needs an API key. Without a paid plan it returns the score and a locked summary, plus a link to unlock the details.",
       inputSchema: z.object({ audit_id: auditId })
@@ -185,6 +200,7 @@ function createServer(request, env, ctx) {
     "get_paid_ads_audit",
     {
       title: "Get paid ads audit",
+      annotations: { title: "Get paid ads audit", ...READ_ONLY },
       description:
         "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. When the customer connected Microsoft Advertising, paidAds.microsoftAccount has the same audit for that account. Needs an API key; without a paid plan it returns counts only.",
       inputSchema: z.object({ audit_id: auditId })
@@ -196,6 +212,13 @@ function createServer(request, env, ctx) {
     "write_ad_copy",
     {
       title: "Write Google Ads copy",
+      annotations: {
+        title: "Write Google Ads copy",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
       description:
         "Write responsive search ads for a finished audit's site with AI: keywords grouped into up to 3 ad groups, each with 15 headlines (30 characters), 4 descriptions (90 characters) and display paths, plus a Google Ads Editor CSV. Uses only facts on the landing page plus Keyword Planner ideas or the keywords you pass; Search Console and Google Ads data are never sent to the AI. Needs an API key and a paid plan; each call uses part of the plan's monthly AI and data allowance.",
       inputSchema: z.object({
@@ -222,6 +245,13 @@ function createServer(request, env, ctx) {
     "apply_ads_changes",
     {
       title: "Apply approved Google or Microsoft Ads changes",
+      annotations: {
+        title: "Apply approved Google or Microsoft Ads changes",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true
+      },
       description:
         "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads) or paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) to the customer's connected account. Change types: add_negative_keyword (to the campaigns that wasted money on it), pause_keyword (keywords with spend and clicks but no conversions, only proposed when the account tracks conversions) and raise_budget (budget-limited campaigns that convert at or below the account's cost per conversion, funded by the wasted spend the negatives stop; the id fixes the exact new amount). Each change has a label to show the owner. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan.",
       inputSchema: z.object({
@@ -236,8 +266,7 @@ function createServer(request, env, ctx) {
           .optional()
           .describe("google (default) for paidAds.account, microsoft for paidAds.microsoftAccount"),
         confirm: z.literal(true).describe("true only after the owner approved these exact changes")
-      }),
-      annotations: { destructiveHint: true, idempotentHint: true }
+      })
     },
     ({ audit_id, change_ids, platform, confirm }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/ads-changes`, apiApplyAdsChanges, {
@@ -250,6 +279,13 @@ function createServer(request, env, ctx) {
     "publish_ad_draft",
     {
       title: "Add an approved ad to Google Ads or Microsoft Advertising, paused",
+      annotations: {
+        title: "Add an approved ad to Google Ads or Microsoft Advertising, paused",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
       description:
         "Add a responsive search ad (for example one from write_ad_copy) to an existing ad group in the customer's connected Google Ads (paidAds.account.adGroups) or Microsoft Advertising account (paidAds.microsoftAccount.adGroups, pass platform: microsoft). The ad is created PAUSED, so nothing serves until the owner turns it on. Before calling, show the owner the ad group, final URL, every headline and description, and get their explicit approval; then pass confirm: true. 3-15 headlines of at most 30 characters, 2-4 descriptions of at most 90, final URL on the audited site. Needs an API key and a paid plan.",
       inputSchema: z.object({
@@ -262,8 +298,7 @@ function createServer(request, env, ctx) {
         final_url: z.string().optional().describe("Defaults to the ad group's current landing page"),
         platform: z.enum(["google", "microsoft"]).optional(),
         confirm: z.literal(true).describe("true only after the owner approved this exact ad")
-      }),
-      annotations: { destructiveHint: false, idempotentHint: true }
+      })
     },
     ({ audit_id, confirm, ...draft }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/ad-drafts`, apiPublishAdDraft, {
@@ -276,6 +311,7 @@ function createServer(request, env, ctx) {
     "domain_links",
     {
       title: "Domain authority and links",
+      annotations: { title: "Domain authority and links", ...READ_ONLY_WEB },
       description:
         "Authority score (0-100), referring-domain count and strongest referring domains for any domain, plus the link gap against up to 5 competitors (domains that link to them but not to you). From Common Crawl's monthly web graph. For sites audited on a paid plan and their competitors it also lists page-level backlinks with anchor text (links.backlinks). Needs an API key; without a paid plan it returns the score and counts only.",
       inputSchema: z.object({
@@ -296,6 +332,7 @@ function createServer(request, env, ctx) {
     "link_opportunities",
     {
       title: "Link opportunities",
+      annotations: { title: "Link opportunities", ...READ_ONLY },
       description:
         "One ranked list of sites to ask for a link, for the site of a finished audit. Joins sites that link to your competitors but not to you (Common Crawl), sites ranking in Google for your tracked keywords (saved results pages), sites ChatGPT, Claude, Perplexity, Gemini and Google AI Overviews cite for your buyers' questions, and your uploaded server logs (sites already sending visits are left out; pages AI crawlers read most are listed). Sites you already contacted are moved to outreach. Also returns each tracked keyword's Google position over time (serpHistory). Needs an API key and a paid plan; without one it returns counts only.",
       inputSchema: z.object({ audit_id: auditId })
@@ -307,6 +344,13 @@ function createServer(request, env, ctx) {
     "record_outreach",
     {
       title: "Record link outreach",
+      annotations: {
+        title: "Record link outreach",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
       description:
         "Record a step of link outreach to one site for the audited site, so link_opportunities stops suggesting it and tracks the result: contacted, replied, won (they linked; pass link_url), lost or skipped. Needs an API key and a paid plan.",
       inputSchema: z.object({
@@ -336,6 +380,7 @@ function registerSearchConsoleTools(server, call) {
     "gsc_list_properties",
     {
       title: "List Search Console properties",
+      annotations: { title: "List Search Console properties", ...READ_ONLY_WEB },
       description: `List the Search Console properties in the user's connected Google account. Call this first.${PAID_NOTE}`,
       inputSchema: z.object({})
     },
@@ -346,6 +391,7 @@ function registerSearchConsoleTools(server, call) {
     "gsc_opportunities",
     {
       title: "Find Search Console opportunities",
+      annotations: { title: "Find Search Console opportunities", ...READ_ONLY_WEB },
       description: `One call for the whole Search Console playbook on a property: striking-distance pages (position 5-20), CTR leaks below position floors, breakout and AI fan-out queries, comparison and alternatives searches, unanswered question searches, cannibalization (90 days), pages that lost all impressions, unindexed pages from URL Inspection, and sitemap errors.${PAID_NOTE}`,
       inputSchema: z.object({ site: siteParam })
     },
@@ -357,6 +403,7 @@ function registerSearchConsoleTools(server, call) {
     "gsc_comparison_queries",
     {
       title: "Find comparison and alternatives searches",
+      annotations: { title: "Find comparison and alternatives searches", ...READ_ONLY_WEB },
       description: `Buyer-intent searches your site already shows for (vs, versus, compare, alternatives, competitors, instead of, better than, switch from), sorted by impressions, kept when at position 4-20 or many impressions with few clicks. Each says whether to update the ranking page or create a dedicated comparison page (action, suggestedPath).${PAID_NOTE}`,
       inputSchema: z.object({ site: siteParam, period: z.enum(Object.keys(GSC_PERIODS)).optional() })
     },
@@ -371,6 +418,7 @@ function registerSearchConsoleTools(server, call) {
     "gsc_question_queries",
     {
       title: "Find unanswered question searches",
+      annotations: { title: "Find unanswered question searches", ...READ_ONLY_WEB },
       description: `Question searches (who, what, when, where, why, how, which, can, does, is...) your pages appear for with high impressions and few clicks, with the ranking page and a ready heading to add as an H2 or FAQ with a direct answer.${PAID_NOTE}`,
       inputSchema: z.object({ site: siteParam, period: z.enum(Object.keys(GSC_PERIODS)).optional() })
     },
@@ -385,6 +433,7 @@ function registerSearchConsoleTools(server, call) {
     "gsc_query",
     {
       title: "Query Search Console",
+      annotations: { title: "Query Search Console", ...READ_ONLY_WEB },
       description: `Search Analytics rows (clicks, impressions, ctr, position) for any dimensions and date range, up to ${GSC_MAX_ROWS} rows per call; when next_offset comes back, call again with offset to get the rest.${PAID_NOTE}`,
       inputSchema: z.object({
         site: siteParam,
@@ -424,6 +473,7 @@ function registerSearchConsoleTools(server, call) {
     "gsc_inspect_url",
     {
       title: "Inspect URLs in Search Console",
+      annotations: { title: "Inspect URLs in Search Console", ...READ_ONLY_WEB },
       description: `Google's URL Inspection for up to ${GSC_MAX_INSPECT} URLs: indexed or not and why, coverage state, robots.txt, user vs Google canonical, last crawl, sitemaps and rich result issues.${PAID_NOTE}`,
       inputSchema: z.object({
         site: siteParam,
@@ -441,6 +491,7 @@ function registerSearchConsoleTools(server, call) {
     "gsc_list_sitemaps",
     {
       title: "List Search Console sitemaps",
+      annotations: { title: "List Search Console sitemaps", ...READ_ONLY_WEB },
       description: `Submitted sitemaps with submitted and indexed counts, warnings, errors and last download.${PAID_NOTE}`,
       inputSchema: z.object({ site: siteParam })
     },
@@ -478,7 +529,13 @@ export async function mcpServerCard(request, env, ctx) {
   const response = json({
     serverInfo: { name: "SEO Fix Kit", version: VERSION },
     authentication: { required: true, schemes: ["oauth2", "bearer"] },
-    tools: tools.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
+    tools: tools.map(({ name, title, description, inputSchema, annotations }) => ({
+      name,
+      title,
+      description,
+      inputSchema,
+      annotations
+    })),
     resources: [],
     prompts: []
   });
