@@ -324,6 +324,9 @@ export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMes
   }
 }
 
+export const fetchAdminRevenueMetrics = async () =>
+  apiFetch("/admin/metrics/revenue", { fallbackError: "Revenue metrics didn’t load. Try again." });
+
 const adminAuthHeaders = (token) => (token ? { authorization: `Bearer ${token}` } : {});
 
 export const postAdminInvite = async (token, body) =>

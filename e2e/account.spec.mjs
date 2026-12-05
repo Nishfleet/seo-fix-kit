@@ -1036,3 +1036,16 @@ test("a report owner uploads a competitor's Top Pages export and gets a content 
     expect(overflow, "no horizontal scroll on a phone").toBe(false);
   }
 });
+
+test("the admin opens the revenue and product panel from beta ops", async ({ page }, testInfo) => {
+  await page.goto("/beta/admin");
+  await page.getByLabel("Admin token").fill("e2e-admin-token");
+  await page.getByRole("button", { name: "Load ops" }).click();
+  await page.getByRole("button", { name: "Show revenue & product" }).click();
+  const panel = page.getByRole("region", { name: "Revenue and product metrics" });
+  await expect(panel.getByText("MRR movements", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Monthly MRR movements" })).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Refund and dispute rate, 30 days" })).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Weekly feature adoption by plan" })).toContainText("MCP calls");
+  await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
+});
