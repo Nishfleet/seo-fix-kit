@@ -1,3 +1,4 @@
+import { regionFindings } from "./region-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
@@ -548,6 +549,7 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...regionFindings({ pages, now: clock.now() }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
