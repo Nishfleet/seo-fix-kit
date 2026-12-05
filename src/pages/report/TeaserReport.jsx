@@ -154,6 +154,12 @@ export function TeaserReport({ report }) {
             instead.
           </p>
         )}
+        {report.paidAds?.problems + report.paidAds?.bidGaps > 0 && (
+          <p className="teaser-gain">
+            Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
+            {plural(report.paidAds.bidGaps, "keyword")} to bid on. Unlock the fixes and a ready ad draft.
+          </p>
+        )}
         {report.keywordIdeas && (
           <p className="teaser-gain">
             We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}

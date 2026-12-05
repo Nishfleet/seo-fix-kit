@@ -18,6 +18,7 @@ import { buildRepairProofReceipt } from "../../shared/repair-proof-receipt.js";
 import { repairActionDetailResponse, repairQueueItemDetailResponse } from "../../shared/repair-api-serializers.js";
 import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.js";
 import { teaseReport, teaserSummary } from "../../shared/report-teaser.js";
+import { PAID_ADS_TITLES, paidAdsTeaser } from "../../shared/paid-ads.js";
 import {
   apiAccessResponse,
   apiAccessStatus,
@@ -118,7 +119,18 @@ async function getDeveloperApiSummary(request, env) {
     webhooks: webhooks.results.map(apiWebhookResponse),
     mcp: {
       url: `${new URL(request.url).origin}/mcp`,
-      tools: ["page_check", "start_audit", "list_audits", "get_audit", "get_audit_issues", "get_audit_report"]
+      tools: [
+        "page_check",
+        "start_audit",
+        "list_audits",
+        "get_audit",
+        "get_audit_issues",
+        "get_audit_report",
+        "get_paid_ads_audit",
+        "domain_links",
+        "link_opportunities",
+        "record_outreach"
+      ]
     },
     docs: {
       pageCheck: "POST /v1/page-check",
@@ -536,6 +548,38 @@ async function apiGetAuditReport(request, env) {
   return jsonNoStore({ ok: true, report: apiReportResponse(resolved.report, { repairQueueItems: queue.items }) });
 }
 
+async function apiGetPaidAds(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/paid-ads");
+  const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser: true });
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
+  const paidAds = resolved.report.paidAds || null;
+  if (!paidAds) {
+    return jsonNoStore({
+      ok: true,
+      reportId: resolved.report.id,
+      paidAds: null,
+      note: "Run a new audit to get paid ads checks."
+    });
+  }
+  if (resolved.locked)
+    return jsonNoStore({
+      ok: true,
+      reportId: resolved.report.id,
+      ...teaserLock(request),
+      paidAds: paidAdsTeaser(paidAds)
+    });
+  const issues = (resolved.report.findings || [])
+    .filter((finding) => PAID_ADS_TITLES.includes(finding.title))
+    .map((finding) => apiIssueResponse(finding));
+  return jsonNoStore({ ok: true, auditId: resolved.job?.id || "", reportId: resolved.report.id, paidAds, issues });
+}
+
 async function apiGetRepairQueue(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -886,6 +930,7 @@ export {
   apiGetAudit,
   apiGetAuditIssues,
   apiGetAuditReport,
+  apiGetPaidAds,
   apiGetRepairActionImplementationPack,
   apiGetRepairActionProofReceipt,
   apiGetRepairQueue,

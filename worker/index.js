@@ -378,6 +378,7 @@ app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
 app.get("/v1/audits/:id/issues", route(developerApi.apiGetAuditIssues));
 app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
+app.get("/v1/audits/:id/paid-ads", route(developerApi.apiGetPaidAds));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));

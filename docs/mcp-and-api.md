@@ -53,6 +53,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_audit` | Returns one audit's status |
 | `get_audit_issues` | Returns a finished audit's problems |
 | `get_audit_report` | Returns a finished audit's report |
+| `get_paid_ads_audit` | Paid ads checks, keyword plan, negative keywords and an ad draft |
 | `domain_links` | Authority, referring domains and link gap |
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
@@ -89,6 +90,7 @@ curl -X POST https://seofixkit.com/v1/audits \
 
 curl https://seofixkit.com/v1/audits/$AUDIT_ID -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
 curl https://seofixkit.com/v1/audits/$AUDIT_ID/issues -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
+curl https://seofixkit.com/v1/audits/$AUDIT_ID/paid-ads -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
 
 curl "https://seofixkit.com/v1/search-console/opportunities?site=example.com" -H "Authorization: Bearer $SEOFIXKIT_API_KEY"
 curl -X POST https://seofixkit.com/v1/search-console/query \
