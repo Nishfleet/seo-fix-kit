@@ -22,6 +22,7 @@ const BingWebmasterCard = lazy(() =>
 const ClientReportRecipients = lazy(() =>
   import("./ClientReportRecipients.jsx").then((module) => ({ default: module.ClientReportRecipients }))
 );
+const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
@@ -451,6 +452,7 @@ export function SitesPage({
   accountData,
   message,
   onRetry,
+  onScheduleAll,
   onScheduleCreate,
   onScheduleDelete,
   onSiteClaim,
@@ -470,6 +472,12 @@ export function SitesPage({
   const agencyExtras = Boolean(accountData?.agencyExtras);
   const isFounder = accountData?.owner?.accessMode === "founder-override";
   const loaded = Boolean(accountData);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const unmonitored = sites.filter(
+    (site) =>
+      site.status === "verified" &&
+      !schedules.some((schedule) => hostKey(schedule.targetHost || schedule.targetUrl) === hostKey(site.host))
+  );
   const otherChecks = schedules.filter(
     (schedule) =>
       !sites.some(
@@ -513,6 +521,14 @@ export function SitesPage({
           </div>
           <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
         </form>
+        <details className="bulk-sites" onToggle={(event) => setBulkOpen(event.currentTarget.open)}>
+          <summary>Add many sites at once</summary>
+          {bulkOpen && (
+            <Suspense fallback={<SkeletonRows rows={1} label="Loading" />}>
+              <BulkSites />
+            </Suspense>
+          )}
+        </details>
       </section>
       <section className="app-card" aria-labelledby="your-sites-title">
         <div className="app-card-head">
@@ -521,6 +537,16 @@ export function SitesPage({
             <span className="app-progress-label">
               {schedules.length} of {monitoring.limit || 5} weekly checks used
             </span>
+          )}
+          {unmonitored.length > 1 && (
+            <button
+              className="app-button-secondary"
+              disabled={scheduleStatus === "loading"}
+              onClick={() => onScheduleAll(unmonitored.map((site) => `https://${site.host}/`))}
+              type="button"
+            >
+              Turn on weekly checks for all verified sites
+            </button>
           )}
         </div>
         <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>

@@ -69,9 +69,11 @@ import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
+import { buildStoreMarkupAudit, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
@@ -462,7 +464,9 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages }),
+      ...storeMarkupFindings({ pages, googleListings: options.googleListings, now: clock.now() }),
       ...hygieneFindings({ pages }),
+      ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -480,6 +484,7 @@ export function createAuditEngine({
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(localSeoPack?.findings || [])
     ];
+    compactTechnicalFacts(pages);
     if (siteFindings.length) {
       findings = [
         ...findings,
@@ -552,6 +557,8 @@ export function createAuditEngine({
       microsoftAccount: options.microsoftAdsAccount
     });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
+    const storeMarkup = buildStoreMarkupAudit(report, { googleListings: options.googleListings });
+    if (storeMarkup.status === "ready") report.storeMarkup = storeMarkup;
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
       llmsTxt: report.llmsTxt,
@@ -858,6 +865,7 @@ export function createAuditEngine({
     const schemaProblems = structuredDataProblems(rendered.schemaJson || staticFacts.schemaJson || []);
     const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
     const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
+    const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
     const schemaArticle = articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []));
     delete staticFacts.schemaJson;
     delete rendered.schemaJson;
@@ -874,6 +882,7 @@ export function createAuditEngine({
       ...(assets ? { assetSummary: assets } : {}),
       ...(merchantGaps.length ? { merchantGaps } : {}),
       ...(orgSameAs ? { orgSameAs } : {}),
+      ...(storeFacts ? { storeFacts } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -925,6 +934,9 @@ export function createAuditEngine({
     });
     const slashSource = slashPage ? slashPage.finalUrl || slashPage.url : "";
     const slashVariant = slashSource ? (slashSource.endsWith("/") ? slashSource.slice(0, -1) : `${slashSource}/`) : "";
+    const homeOk = home && home.isHtml !== false && home.status === 200 && !home.rawUnavailable;
+    const validators = homeOk ? conditionalRequestHeaders(home.headers) : null;
+    const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const [
       sitemapResults,
       variantResults,
@@ -935,7 +947,8 @@ export function createAuditEngine({
       slashResult,
       parityResults,
       wikidata,
-      clickIdResults
+      clickIdResults,
+      conditionalResult
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -955,7 +968,8 @@ export function createAuditEngine({
         )
       ),
       allowLocalAudits || isLocalhost(hostname) ? null : lookupWikidataEntity(fetchImpl, hostname),
-      Promise.all(clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url) => fetchText(url)))
+      Promise.all(clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url) => fetchText(url))),
+      validators?.request ? fetchText(conditionalUrl, { headers: validators.request }) : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1005,8 +1019,18 @@ export function createAuditEngine({
       .map(({ url, desktop, mobile }) => ({
         url,
         desktop: factsFor(desktop, url),
-        mobile: factsFor(mobile, url)
+        mobile: factsFor(mobile, url),
+        vary: { desktop: desktop.headers?.vary || "", mobile: mobile.headers?.vary || "" },
+        bytes: { desktop: desktop.body.length, mobile: mobile.body.length }
       }));
+    const conditionalProbe = validators
+      ? {
+          url: conditionalUrl,
+          etag: validators.etag,
+          lastModified: validators.lastModified,
+          status: conditionalResult?.status ?? null
+        }
+      : null;
     const clickIdProbes = clickIdProbeUrls(home?.finalUrl || home?.url || startUrl).map((url, position) => ({
       url,
       finalUrl: clickIdResults[position].url,
@@ -1022,7 +1046,8 @@ export function createAuditEngine({
       hasFavicon,
       wikidata,
       slashProbe,
-      parity
+      parity,
+      conditionalProbe
     };
   }
 
@@ -1350,7 +1375,7 @@ export function createAuditEngine({
     }
   }
 
-  async function fetchText(url, { userAgent = "" } = {}) {
+  async function fetchText(url, { userAgent = "", headers = null } = {}) {
     const failed = (error, responseTimeMs = null) => ({
       ok: false,
       status: null,
@@ -1372,6 +1397,7 @@ export function createAuditEngine({
         url,
         {
           headers: {
+            ...headers,
             "user-agent": userAgent || `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)`
           },
           signal: AbortSignal.timeout(15_000)
@@ -3506,27 +3532,59 @@ function fieldMetric(metric, unit) {
   };
 }
 
+const PAGESPEED_OPPORTUNITIES = [
+  ["render-blocking-insight", ["render-blocking-resources"]],
+  ["unused-javascript", []],
+  ["unused-css-rules", []],
+  ["unminified-javascript", []],
+  ["unminified-css", []],
+  [
+    "image-delivery-insight",
+    ["modern-image-formats", "uses-optimized-images", "uses-responsive-images", "efficient-animated-content"]
+  ],
+  ["offscreen-images", []],
+  ["total-byte-weight", []],
+  ["document-latency-insight", ["server-response-time", "redirects", "uses-text-compression"]],
+  ["lcp-breakdown-insight", ["lcp-phases-insight", "largest-contentful-paint-element"]],
+  ["lcp-discovery-insight", ["prioritize-lcp-image", "lcp-lazy-loaded"]],
+  ["cache-insight", ["use-cache-insight", "uses-long-cache-ttl"]],
+  ["cls-culprits-insight", ["layout-shifts"]],
+  ["network-dependency-tree-insight", ["critical-request-chains", "uses-rel-preconnect"]],
+  ["font-display-insight", ["font-display"]],
+  ["third-parties-insight", ["third-party-summary"]],
+  ["legacy-javascript-insight", ["legacy-javascript"]],
+  ["duplicated-javascript-insight", ["duplicated-javascript"]],
+  ["dom-size-insight", ["dom-size"]],
+  ["forced-reflow-insight", []],
+  ["viewport-insight", ["viewport"]]
+];
+
+export function pageSpeedOpportunityIds(audits = {}) {
+  return PAGESPEED_OPPORTUNITIES.map(
+    ([current, legacy]) =>
+      [current, ...legacy].find((id) => audits[id] && audits[id].scoreDisplayMode !== "notApplicable") || ""
+  ).filter(Boolean);
+}
+
+function auditSavingsMs(audit = {}) {
+  const overall = Number(audit.details?.overallSavingsMs || 0);
+  if (overall > 0) return overall;
+  const metric = audit.metricSavings || {};
+  return Math.max(
+    0,
+    Number(metric.LCP || 0),
+    Number(metric.FCP || 0),
+    Number(metric.TBT || 0),
+    Number(metric.INP || 0)
+  );
+}
+
 function topPageSpeedOpportunities(audits = {}) {
-  const ids = [
-    "render-blocking-resources",
-    "unused-javascript",
-    "unused-css-rules",
-    "unminified-javascript",
-    "unminified-css",
-    "modern-image-formats",
-    "uses-optimized-images",
-    "uses-responsive-images",
-    "offscreen-images",
-    "total-byte-weight",
-    "server-response-time",
-    "largest-contentful-paint-element"
-  ];
-  return ids
+  return pageSpeedOpportunityIds(audits)
     .map((id) => {
       const audit = audits[id];
-      if (!audit) return null;
-      const savingsMs = Number(audit.details?.overallSavingsMs || 0);
-      const savingsBytes = Number(audit.details?.overallSavingsBytes || 0);
+      const savingsMs = auditSavingsMs(audit);
+      const savingsBytes = Number(audit.details?.overallSavingsBytes || audit.details?.debugData?.wastedBytes || 0);
       const score = typeof audit.score === "number" ? audit.score : null;
       const hasSavings = savingsMs > 0 || savingsBytes > 0;
       const failed = score !== null && score < 0.9;
@@ -3681,21 +3739,78 @@ function performanceOpportunityEvidence(opportunity) {
   return savings.join("; ") || opportunity.title;
 }
 
+const PERFORMANCE_FIXES = [
+  [
+    /render-blocking/,
+    "Inline the CSS the first view needs, and defer other CSS and JavaScript so they don't block the page from showing."
+  ],
+  [
+    /unused-javascript/,
+    "Delete scripts you don't use, split the bundle by page, and defer code the first view doesn't need."
+  ],
+  [/unused-css/, "Remove unused CSS and load only the styles this page needs."],
+  [
+    /legacy-javascript/,
+    "Stop shipping polyfills and transpiled code that current browsers don't need: target modern browsers in your build."
+  ],
+  [
+    /duplicated-javascript/,
+    "Load each library once: dedupe packages in your bundle and drop second copies added by plugins."
+  ],
+  [
+    /third-part/,
+    "Remove third-party scripts you can live without, and load the rest after the page shows (async, defer or on interaction)."
+  ],
+  [/font-display/, "Add font-display: swap (or optional) to every @font-face so text shows while fonts load."],
+  [
+    /cache/,
+    "Serve static files (images, CSS, JavaScript, fonts) with a long Cache-Control max-age and versioned file names."
+  ],
+  [
+    /cls-culprits|layout-shift/,
+    "Give images, embeds and ads a fixed width and height, and don't insert content above what's already on screen."
+  ],
+  [
+    /network-dependency|critical-request|preconnect/,
+    "Shorten chains of requests that wait on each other: preload what the first view needs and preconnect to key origins."
+  ],
+  [/dom-size/, "Cut the number of elements on the page: remove hidden duplicate menus and render long lists in pages."],
+  [
+    /forced-reflow/,
+    "Stop scripts reading layout (offsetHeight, getBoundingClientRect) right after changing styles; batch reads before writes."
+  ],
+  [
+    /viewport/,
+    'Add <meta name="viewport" content="width=device-width, initial-scale=1"> so taps respond without delay on phones.'
+  ],
+  [
+    /lcp-discovery|prioritize-lcp|lcp-lazy/,
+    'Put the main image in the HTML with fetchpriority="high", and don\'t lazy-load it.'
+  ],
+  [
+    /document-latency|server-response|redirects|text-compression/,
+    "Speed up the first HTML response: cache pages at a CDN, remove redirects, and compress HTML with Brotli or gzip."
+  ],
+  [
+    /image|offscreen/,
+    "Resize images to their on-screen size, compress them, use WebP or AVIF, and lazy-load images below the fold."
+  ],
+  [
+    /total-byte-weight/,
+    "Compress files, remove unused code, and drop heavy third-party scripts to cut the page's total download size."
+  ],
+  [
+    /lcp|largest-contentful-paint/,
+    "Preload and compress the largest element on screen, and make sure it is in the HTML rather than added later by JavaScript."
+  ]
+];
+
 function performanceOpportunityFix(opportunity) {
   const id = opportunity.id || "";
-  if (id.includes("render-blocking"))
-    return "Inline the CSS the first view needs, and defer other CSS and JavaScript so they don't block the page from showing.";
-  if (id.includes("unused-javascript"))
-    return "Delete scripts you don't use, split the bundle by page, and defer code the first view doesn't need.";
-  if (id.includes("unused-css")) return "Remove unused CSS and load only the styles this page needs.";
-  if (id.includes("image") || id.includes("offscreen"))
-    return "Resize images to their on-screen size, compress them, use WebP or AVIF, and lazy-load images below the fold.";
-  if (id.includes("total-byte-weight"))
-    return "Compress files, remove unused code, and drop heavy third-party scripts to cut the page's total download size.";
-  if (id.includes("server-response")) return "Speed up the server's first response with page caching or a CDN.";
-  if (id.includes("largest-contentful-paint"))
-    return "Preload and compress the largest element on screen, and make sure it is in the HTML rather than added later by JavaScript.";
-  return "Read the PageSpeed detail for this item and make the smallest change that removes the slowdown.";
+  return (
+    PERFORMANCE_FIXES.find(([pattern]) => pattern.test(id))?.[1] ||
+    "Read the PageSpeed detail for this item and make the smallest change that removes the slowdown."
+  );
 }
 
 function scoreCategory(score) {

@@ -2,10 +2,147 @@
 import { escapeHtml } from "./html.js";
 
 const SUPPORT_EMAIL = "support@seofixkit.com";
-const FONT_STACK = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const INK = "#0b0f0d";
-const LINK = "#0f7a56";
-const MUTED = "#6b6f6c";
+const SITE_ORIGIN = "https://seofixkit.com";
+export const EMAIL_FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+export const EMAIL_COLORS = Object.freeze({
+  ink: "#0b0f0d",
+  muted: "#666b68",
+  accent: "#0f7a56",
+  bad: "#b42318",
+  line: "#e8e6e0",
+  page: "#fbfaf7",
+  card: "#ffffff",
+  tint: "#f5f4ef",
+  accentTint: "#eef7f2"
+});
+const { ink: INK, muted: MUTED, accent: ACCENT, bad: BAD, line: LINE, page: PAGE, card: CARD } = EMAIL_COLORS;
+const TONES = { ink: INK, muted: MUTED, accent: ACCENT, bad: BAD };
+
+const STYLE = `
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+a{text-decoration:none}
+@media (max-width:480px){
+.sfk-outer{padding:24px 12px!important}
+.sfk-card{padding:28px 22px!important}
+.sfk-btn-table{width:100%!important}
+.sfk-btn-a{display:block!important;text-align:center!important}
+.sfk-stat{padding:0 8px!important}
+.sfk-stat-value{font-size:22px!important;line-height:30px!important}
+.sfk-stat-note{display:block!important}
+}
+@media (prefers-color-scheme:dark){
+.sfk-page{background:#070908!important}
+.sfk-card{background:#0f1412!important;border-color:#232b27!important}
+.sfk-card,.sfk-card p,.sfk-card td,.sfk-card div,.sfk-card li,.sfk-card strong,.sfk-ink,.sfk-brand{color:#f2f1ea!important}
+.sfk-card .sfk-muted,.sfk-muted,.sfk-muted a{color:#9ea6a1!important}
+.sfk-card .sfk-accent,.sfk-accent,.sfk-link{color:#98f0cc!important}
+.sfk-card .sfk-bad,.sfk-bad{color:#ff9b8f!important}
+.sfk-card .sfk-rule,.sfk-rule,.sfk-stat{border-color:#232b27!important}
+.sfk-tint,.sfk-stats{background:#151b18!important;border-color:#232b27!important}
+.sfk-btn,.sfk-card .sfk-btn-a{background:#98f0cc!important}
+.sfk-card .sfk-btn-a{color:#06100c!important}
+}
+[data-ogsc] .sfk-btn,[data-ogsc] .sfk-btn-a{background:#98f0cc!important}
+[data-ogsc] .sfk-btn-a{color:#06100c!important}
+`
+  .replace(/\n/g, "")
+  .trim();
+
+/** @param {string} value */
+const toneColor = (value) => TONES[/** @type {keyof typeof TONES} */ (value)] || value || INK;
+
+/** @param {string} text
+ * @param {"accent" | "bad"} [tone]
+ */
+export function emailEyebrow(text, tone = "accent") {
+  return `<p class="sfk-${tone === "bad" ? "bad" : "accent"}" style="color:${toneColor(tone)};font-size:12px;font-weight:650;letter-spacing:0.06em;line-height:16px;margin:0 0 10px;text-transform:uppercase">${escapeHtml(text)}</p>`;
+}
+
+/** @param {string} text
+ */
+export function emailHeading(text) {
+  return `<p style="color:${INK};font-size:22px;font-weight:650;letter-spacing:-0.02em;line-height:30px;margin:0 0 14px">${escapeHtml(text)}</p>`;
+}
+
+/** @param {string} text
+ * @param {{ html?: boolean, size?: 14 | 16, tone?: "ink" | "muted" }} [options]
+ */
+export function emailText(text, { html = false, size = 16, tone = "ink" } = {}) {
+  const lineHeight = size === 14 ? 22 : 26;
+  return `<p class="sfk-${tone === "muted" ? "muted" : "ink"}" style="color:${toneColor(tone)};font-size:${size}px;line-height:${lineHeight}px;margin:0 0 14px">${html ? text : escapeHtml(text)}</p>`;
+}
+
+/** @param {string} text
+ */
+export function emailSubheading(text) {
+  return `<p style="color:${INK};font-size:14px;font-weight:650;line-height:20px;margin:28px 0 10px">${escapeHtml(text)}</p>`;
+}
+
+/** @param {Array<string | [string, string]>} items
+ * @param {{ mark?: string, tone?: "accent" | "bad" | "muted" }} [options]
+ */
+export function emailList(items, { mark = "&bull;", tone = "accent" } = {}) {
+  if (!items.length) return "";
+  const rows = items
+    .map((item) => {
+      const content = Array.isArray(item)
+        ? `<strong style="font-weight:600">${escapeHtml(item[0])}</strong> ${escapeHtml(item[1])}`
+        : escapeHtml(item);
+      return (
+        "<tr>" +
+        `<td class="sfk-${tone}" width="22" style="color:${toneColor(tone)};font-size:15px;font-weight:700;line-height:24px;padding:0 0 8px;vertical-align:top;width:22px">${mark}</td>` +
+        `<td style="color:${INK};font-size:15px;line-height:24px;padding:0 0 8px;vertical-align:top">${content}</td>` +
+        "</tr>"
+      );
+    })
+    .join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px">${rows}</table>`;
+}
+
+/** @param {Array<[string, string] | [string, string, { html?: boolean }] | null | false | undefined | "">} rows
+ */
+export function emailDetails(rows) {
+  const kept = /** @type {Array<[string, string, { html?: boolean }?]>} */ (
+    rows.filter((row) => Array.isArray(row) && row[1] !== "" && row[1] != null)
+  );
+  if (!kept.length) return "";
+  const body = kept
+    .map(([label, value, options], index) => {
+      const border = index ? `border-top:1px solid ${LINE};` : "";
+      const content = options?.html ? value : escapeHtml(value);
+      return (
+        "<tr>" +
+        `<td class="sfk-muted sfk-rule" style="${border}color:${MUTED};font-size:14px;line-height:22px;padding:10px 16px 10px 0;vertical-align:top;white-space:nowrap;width:1%">${escapeHtml(label)}</td>` +
+        `<td class="sfk-rule" style="${border}color:${INK};font-size:14px;line-height:22px;padding:10px 0;vertical-align:top;word-break:break-word">${content}</td>` +
+        "</tr>"
+      );
+    })
+    .join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 8px">${body}</table>`;
+}
+
+/** @param {string} html already-escaped markup
+ */
+export function emailCallout(html) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0"><tr><td class="sfk-tint" style="background:${EMAIL_COLORS.accentTint};border-radius:10px;color:${INK};font-size:14px;line-height:22px;padding:14px 16px">${html}</td></tr></table>`;
+}
+
+/** @param {string} href
+ * @param {string} label
+ */
+export function emailLink(href, label) {
+  return `<a class="sfk-link" href="${escapeHtml(href)}" style="color:${ACCENT};font-weight:600;text-decoration:none">${escapeHtml(label)}</a>`;
+}
+
+/** @param {string} why plain text
+ * @param {{ unsubscribeUrl?: string, unsubscribeLabel?: string }} [options]
+ */
+export function emailFootnote(why, { unsubscribeUrl = "", unsubscribeLabel = "Stop these emails" } = {}) {
+  const unsubscribe = unsubscribeUrl
+    ? ` <a href="${escapeHtml(unsubscribeUrl)}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">${escapeHtml(unsubscribeLabel)}</a>.`
+    : "";
+  return `<p class="sfk-muted sfk-rule" style="border-top:1px solid ${LINE};color:${MUTED};font-size:13px;line-height:20px;margin:28px 0 0;padding:20px 0 0">${escapeHtml(why)}${unsubscribe}</p>`;
+}
 
 /** @param {string} href
  * @param {string} label
@@ -14,14 +151,14 @@ const MUTED = "#6b6f6c";
 export function emailButton(href, label) {
   const url = escapeHtml(href);
   return [
-    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 12px">',
+    '<table role="presentation" class="sfk-btn-table" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0">',
     "<tr>",
-    `<td style="background:${INK};border-radius:10px">`,
-    `<a href="${url}" style="background:${INK};border:1px solid ${INK};border-radius:10px;color:#ffffff;display:inline-block;font-family:${FONT_STACK};font-size:15px;font-weight:600;letter-spacing:-0.01em;line-height:20px;padding:12px 22px;text-decoration:none">${escapeHtml(label)}</a>`,
+    `<td class="sfk-btn" align="center" bgcolor="${ACCENT}" style="background:${ACCENT};border-radius:10px;mso-padding-alt:14px 26px">`,
+    `<a class="sfk-btn-a" href="${url}" style="background:${ACCENT};border-radius:10px;color:#ffffff;display:inline-block;font-family:${EMAIL_FONT};font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:20px;mso-padding-alt:0;padding:14px 26px;text-decoration:none">${escapeHtml(label)}</a>`,
     "</td>",
     "</tr>",
     "</table>",
-    `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:0 0 16px;word-break:break-all">Or paste this link into your browser: ${url}</p>`
+    `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 0;word-break:break-all">Or paste this link into your browser: <a href="${url}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${url}</a></p>`
   ].join("");
 }
 
@@ -29,48 +166,62 @@ export function emailButton(href, label) {
  * @returns {string}
  */
 export function emailLayout({ preheader = "", body = "", brand = null } = {}) {
-  const brandColor = brand?.color && /^#[0-9a-f]{6}$/i.test(brand.color) ? brand.color : LINK;
+  const brandColor = brand?.color && /^#[0-9a-f]{6}$/i.test(brand.color) ? brand.color : ACCENT;
   const logo = brand?.logoUrl && /^https:\/\//.test(brand.logoUrl) ? brand.logoUrl : "";
   const header = brand
-    ? `${logo ? `<img src="${escapeHtml(logo)}" height="24" alt="" style="border:0;display:inline-block;margin-right:10px;max-width:120px;vertical-align:-6px">` : ""}${escapeHtml(brand.name)}`
-    : `<img src="https://seofixkit.com/brand/app-icon-48.png" width="24" height="24" alt="" style="background:${LINK};border:0;border-radius:6px;display:inline-block;margin-right:10px;vertical-align:-6px">SEO Fix Kit`;
+    ? `<span class="sfk-brand" style="color:${INK};font-family:${EMAIL_FONT};font-size:16px;font-weight:650;letter-spacing:-0.015em;line-height:28px">${logo ? `<img src="${escapeHtml(logo)}" height="28" alt="" style="border:0;display:inline-block;margin-right:10px;max-width:120px;vertical-align:middle">` : ""}<span style="vertical-align:middle">${escapeHtml(brand.name)}</span></span>`
+    : [
+        `<a href="${SITE_ORIGIN}" class="sfk-brand" style="color:${INK};font-family:${EMAIL_FONT};font-size:16px;font-weight:650;letter-spacing:-0.015em;line-height:28px;text-decoration:none">`,
+        `<img src="${SITE_ORIGIN}/brand/app-icon-48.png" width="28" height="28" alt="" style="border:0;border-radius:7px;display:inline-block;height:28px;margin-right:10px;outline:none;vertical-align:middle;width:28px">`,
+        '<span class="sfk-brand" style="vertical-align:middle">SEO Fix Kit</span>',
+        "</a>"
+      ].join("");
   const footer = brand
     ? `<span style="border-top:3px solid ${brandColor};display:inline-block;padding-top:8px">${escapeHtml(brand.footer || brand.name)}</span>`
-    : `SEO Fix Kit &middot; <a href="https://seofixkit.com" style="color:${LINK};text-decoration:none">seofixkit.com</a><br />For help, email <a href="mailto:${SUPPORT_EMAIL}" style="color:${LINK};text-decoration:none">${SUPPORT_EMAIL}</a>.`;
+    : [
+        `SEO Fix Kit &middot; <a href="${SITE_ORIGIN}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">seofixkit.com</a><br />`,
+        `For help, email <a href="mailto:${SUPPORT_EMAIL}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">${SUPPORT_EMAIL}</a>.`
+      ].join("");
   const preview = String(preheader || "").trim();
   return [
     "<!doctype html>",
-    '<html lang="en">',
+    '<html lang="en" xmlns="http://www.w3.org/1999/xhtml">',
     "<head>",
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
-    '<meta name="color-scheme" content="light" />',
+    '<meta name="x-apple-disable-message-reformatting" />',
+    '<meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />',
+    '<meta name="color-scheme" content="light dark" />',
+    '<meta name="supported-color-schemes" content="light dark" />',
     `<title>${brand ? escapeHtml(brand.name) : "SEO Fix Kit"}</title>`,
+    `<style>${STYLE}</style>`,
     "</head>",
-    `<body style="background:#f5f4ef;margin:0;padding:0;-webkit-text-size-adjust:100%">`,
+    `<body class="sfk-page" style="background:${PAGE};margin:0;padding:0;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">`,
     preview
-      ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(preview)}</div>`
+      ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(preview)}${"&#847;&zwnj;&nbsp;".repeat(30)}</div>`
       : "",
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f4ef">',
+    `<table role="presentation" class="sfk-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${PAGE}" style="background:${PAGE}">`,
     "<tr>",
-    '<td align="center" style="padding:40px 12px">',
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">',
+    '<td class="sfk-outer" align="center" style="padding:40px 16px 48px">',
+    '<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;max-width:560px">',
     "<tr>",
-    `<td style="padding:0 4px 20px;font-family:${FONT_STACK};font-size:16px;font-weight:650;color:${INK};letter-spacing:-0.015em">`,
+    `<td style="padding:0 2px 20px">`,
     header,
     "</td>",
     "</tr>",
     "<tr>",
-    `<td style="background:#ffffff;border:1px solid #e6e4dc;border-radius:14px;padding:32px;font-family:${FONT_STACK};font-size:15px;line-height:24px;color:#1f2220">`,
+    `<td class="sfk-card" bgcolor="${CARD}" style="background:${CARD};border:1px solid ${LINE};border-radius:14px;color:${INK};font-family:${EMAIL_FONT};font-size:16px;line-height:26px;padding:36px 36px 32px">`,
     body,
     "</td>",
     "</tr>",
     "<tr>",
-    `<td style="padding:20px 4px 0;font-family:${FONT_STACK};font-size:12px;line-height:18px;color:${MUTED}">`,
+    `<td class="sfk-muted" style="padding:24px 2px 0;font-family:${EMAIL_FONT};font-size:12px;line-height:18px;color:${MUTED}">`,
     footer,
     "</td>",
     "</tr>",
     "</table>",
+    "<!--[if mso]></td></tr></table><![endif]-->",
     "</td>",
     "</tr>",
     "</table>",

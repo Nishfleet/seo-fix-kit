@@ -1,4 +1,6 @@
 import { MONTHLY_DATA_BUDGET_USD, createAllowance, spendMonth } from "../../shared/spend-budget.js";
+import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
+import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
 import { hasPaidFixPack } from "./paid-features.js";
 
@@ -75,15 +77,33 @@ export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date
   }
 }
 
+export function buildSpendCeilingEmail({ spent, limit, day }) {
+  return {
+    subject: `Google data spend hit the ${limit} daily ceiling`,
+    text: `Paid Google data calls (rank checks, AI Overviews, Maps grid) reached ${spent} on ${day} UTC, the daily ceiling of ${limit}. No more paid calls run until midnight UTC. Raise DATA_SPEND_DAILY_USD to allow more.`,
+    html: [
+      emailEyebrow("Ops alert", "bad"),
+      emailHeading(`Google data spend hit the ${limit} daily ceiling`),
+      emailText(
+        `Paid Google data calls (rank checks, AI Overviews, Maps grid) reached <strong style="font-weight:600">${escapeHtml(spent)}</strong> on ${escapeHtml(day)} UTC, the daily ceiling of ${escapeHtml(limit)}.`,
+        { html: true }
+      ),
+      emailText(
+        `No more paid calls run until midnight UTC. Raise <code style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px">DATA_SPEND_DAILY_USD</code> to allow more.`,
+        { html: true }
+      )
+    ].join(""),
+    preheader: `${spent} spent on ${day} UTC. Paid calls are paused until midnight UTC.`
+  };
+}
+
 async function alertCeiling(env, today, ceiling, day) {
   if (!env?.EMAIL || !emailSender(env)) return;
   const spent = `$${today.toFixed(2)}`;
   const limit = `$${ceiling}`;
   await sendWorkerEmail(env, {
     to: SUPPORT_EMAIL,
-    subject: `Google data spend hit the ${limit} daily ceiling`,
-    text: `Paid Google data calls (rank checks, AI Overviews, Maps grid) reached ${spent} on ${day} UTC, the daily ceiling of ${limit}. No more paid calls run until midnight UTC. Raise DATA_SPEND_DAILY_USD to allow more.`,
-    html: `<p>Paid Google data calls reached <strong>${spent}</strong> on ${day} UTC, the daily ceiling of ${limit}.</p><p>No more paid calls run until midnight UTC. Raise <code>DATA_SPEND_DAILY_USD</code> to allow more.</p>`,
+    ...buildSpendCeilingEmail({ spent, limit, day }),
     tag: "ops-alert"
   }).catch(() => {});
 }

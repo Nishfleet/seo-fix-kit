@@ -1,5 +1,11 @@
-import { emailButton } from "../../shared/email-layout.js";
-import { escapeHtml } from "../../shared/html.js";
+import {
+  emailButton,
+  emailDetails,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailText
+} from "../../shared/email-layout.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { D1_MAX_CONCURRENCY, runBounded } from "./bounded.js";
 import { emailPreferencesFor } from "./audit-emails.js";
@@ -13,10 +19,6 @@ const MAX_BATCHES_PER_TICK = 4;
 const CHECK_TIMEOUT_MS = 10_000;
 const FAILS_BEFORE_DOWN = 2;
 const USER_AGENT = "SEOFixKitUptime/1.0 (+https://seofixkit.com)";
-const INK = "#0b0f0d";
-const MUTED = "#6b6f6c";
-const GOOD = "#0f7a56";
-const BAD = "#b42318";
 
 const PAID_OWNER_SQL = (owner) => `(
   EXISTS (SELECT 1 FROM paid_owners p WHERE p.owner_email = ${owner})
@@ -87,14 +89,12 @@ function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOri
   const sitesUrl = `${appOrigin}/beta/sites`;
   const why = "You get this because weekly checks are on for this site.";
   const html = [
-    `<p style="color:${down ? BAD : GOOD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${down ? "Site down" : "Site back up"}</p>`,
-    `<p style="color:${INK};font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(headline)}</p>`,
-    `<p style="color:${INK};font-size:14px;line-height:21px;margin:0 0 4px">${escapeHtml(next)}</p>`,
-    `<p style="color:${MUTED};font-size:13px;line-height:19px;margin:0">Checked: ${escapeHtml(url)}</p>`,
+    emailEyebrow(down ? "Site down" : "Site back up", down ? "bad" : "accent"),
+    emailHeading(headline),
+    emailText(next),
+    emailDetails([["Checked", url]]),
     emailButton(down ? url : sitesUrl, down ? "Open the site" : "See your sites"),
-    `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
-      ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.` +
-      "</p>"
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: "Stop audit emails" })
   ].join("");
   const text = [
     headline,
@@ -228,4 +228,4 @@ async function runUptimeChecks(env) {
   return outcomes;
 }
 
-export { runUptimeChecks, uptimeAlertsIncluded };
+export { buildUptimeEmail, runUptimeChecks, uptimeAlertsIncluded };
