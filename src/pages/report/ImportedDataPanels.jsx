@@ -542,6 +542,27 @@ function SearchPulse({ pulse }) {
   );
 }
 
+function TrafficAlertNote({ alert }) {
+  const range = alert.startDay === alert.day ? alert.day : `${alert.startDay} to ${alert.day}`;
+  const notes = [...alert.causes, ...alert.losses];
+  return (
+    <div className="traffic-alert-note" role="note">
+      <p>
+        <strong>Traffic drop alert:</strong> clicks fell {Math.round(alert.drop * 100)}% on {range} (
+        {formatCount(alert.clicks)} against about {formatCount(alert.baselineClicks)} on the same weekdays).
+        {alert.active ? " Still below normal." : alert.recoveredDay ? ` Back to normal by ${alert.recoveredDay}.` : ""}
+      </p>
+      {notes.length > 0 && (
+        <ul>
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function SearchPerformancePanel({ performance }) {
   const totals = performance.totals || {};
   const pages = (performance.pages || []).slice(0, 8);
@@ -577,6 +598,7 @@ export function SearchPerformancePanel({ performance }) {
         {analytics && totals.revenue > 0 && <Metric label="Revenue" value={money(totals.revenue)} />}
         {ai && <Metric label="Visits from AI assistants" value={formatCount(ai.sessions)} />}
       </div>
+      {performance.trafficAlert && <TrafficAlertNote alert={performance.trafficAlert} />}
       {performance.ranges?.ranges?.length ? (
         <SearchRanges ranges={performance.ranges} pulse={performance.pulse} />
       ) : (

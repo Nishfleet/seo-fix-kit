@@ -175,7 +175,7 @@ async function getDeveloperApiSummary(request, env) {
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
       webhookEvents:
-        "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed"
+        "audit.completed, audit.failed, page.critical_change, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped"
     },
     issueFields: {
       repair_queue:

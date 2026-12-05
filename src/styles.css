@@ -5085,6 +5085,22 @@ a {
   white-space: nowrap;
 }
 
+.traffic-alert-note {
+  border-left: 3px solid var(--error);
+  margin-top: 16px;
+  padding: 4px 0 4px 12px;
+}
+
+.traffic-alert-note p,
+.traffic-alert-note ul {
+  margin: 0;
+}
+
+.traffic-alert-note ul {
+  margin-top: 6px;
+  padding-left: 18px;
+}
+
 .search-performance-scroll {
   margin-top: 16px;
   overflow-x: auto;

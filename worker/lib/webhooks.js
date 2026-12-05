@@ -20,13 +20,20 @@ function cleanWebhookEvents(events) {
     "repair_action.approved",
     "repair_action.applied",
     "repair_action.fixed",
-    "repair_action.regressed"
+    "repair_action.regressed",
+    "traffic.dropped"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
 }
 
-const SLACK_ALERT_EVENTS = ["audit.completed", "audit.failed", "repair_action.fixed", "repair_action.regressed"];
+const SLACK_ALERT_EVENTS = [
+  "audit.completed",
+  "audit.failed",
+  "repair_action.fixed",
+  "repair_action.regressed",
+  "traffic.dropped"
+];
 
 async function apiWebhookSigningSecret(env, webhookId) {
   const seed = String(env.SEOFIXKIT_API_WEBHOOK_SECRET || "");
@@ -47,7 +54,11 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   )
     .bind(ownerEmail)
     .all();
-  const webhooks = rows.results.filter((row) => parseJson(row.events_json, []).includes(eventType));
+  const webhooks = rows.results.filter(
+    (row) =>
+      parseJson(row.events_json, []).includes(eventType) ||
+      (eventType === "traffic.dropped" && Boolean(chatWebhookKind(row.url)))
+  );
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
     const payload = { id: crypto.randomUUID(), event: eventType, created_at: now, data };
