@@ -1,4 +1,5 @@
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
+import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { publicProductPageHtml } from "./pages.js";
 
 const priceOf = (key) => OFFER_CATALOG.find((offer) => offer.key === key)?.priceRange || "";
@@ -43,7 +44,7 @@ function securityHtml(origin) {
       </section>
       <section class="band">
         <h2>Report a vulnerability</h2>
-        <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with the details, or see <a href="${origin}/.well-known/security.txt">security.txt</a>. We reply within two working days, keep you updated while we fix it, and won't take action against good-faith research that avoids other people's data and doesn't disrupt the service. Live service health is on the <a href="${origin}/status">status page</a>.</p>
+        <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with the details, or see <a href="${origin}/.well-known/security.txt">security.txt</a>. ${SUPPORT_REPLY_PROMISE.security}, keep you updated while we fix it, and won't take action against good-faith research that avoids other people's data and doesn't disrupt the service. Live service health is on the <a href="${origin}/status">status page</a>.</p>
       </section>`
   });
 }
