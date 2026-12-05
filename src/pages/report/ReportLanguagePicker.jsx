@@ -1,20 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { REPORT_LANGUAGES } from "../../../shared/report-language.js";
 import { fetchReportTranslation, runReportTranslation } from "../../lib/requests.js";
+import { currentUiLanguage } from "../../lib/ui-language.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
-export function ReportLanguagePicker({ reportId, onChange }) {
-  const [language, setLanguage] = useState("en");
-  const [state, setState] = useState({ busy: false, message: "", tone: "" });
+const BUSY = { busy: true, message: "Translating the problems and fixes…", tone: "" };
 
-  async function choose(next) {
+function preferredLanguage() {
+  const preferred = currentUiLanguage();
+  return Object.hasOwn(REPORT_LANGUAGES, preferred) ? preferred : "en";
+}
+
+export function ReportLanguagePicker({ reportId, onChange }) {
+  const [language, setLanguage] = useState(preferredLanguage);
+  const [state, setState] = useState(() => (language === "en" ? { busy: false, message: "", tone: "" } : BUSY));
+
+  function choose(next) {
     setLanguage(next);
     if (next === "en") {
       setState({ busy: false, message: "", tone: "" });
       onChange("en", null);
       return;
     }
-    setState({ busy: true, message: "Translating the problems and fixes…", tone: "" });
+    setState(BUSY);
+    load(next);
+  }
+
+  async function load(next) {
     try {
       let view = await fetchReportTranslation(reportId, next);
       if (view.locked) {
@@ -37,6 +49,12 @@ export function ReportLanguagePicker({ reportId, onChange }) {
       onChange("en", null);
     }
   }
+
+  useEffect(() => {
+    const preferred = preferredLanguage();
+    if (preferred !== "en") load(preferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per report, in the language the app is shown in
+  }, [reportId]);
 
   return (
     <div className="report-language">

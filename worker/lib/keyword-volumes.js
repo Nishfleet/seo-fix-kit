@@ -10,8 +10,8 @@ import {
 } from "../../shared/keyword-volume.js";
 import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
-import { hasPaidFixPack } from "./paid-features.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
+import { paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const TIMEOUT_MS = 30_000;
@@ -81,17 +81,8 @@ export function keywordVolumeProviders(env) {
 }
 
 export async function paidPlanCap(env, ownerEmail, accessMode, caps) {
-  if (accessMode === "founder-override") return caps.founder;
-  if (!ownerEmail) return 0;
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT offer_key FROM offer_entitlements WHERE owner_email = ? AND offer_key IN ('agency_workspace',
-      'proof_monitoring') AND status = 'active' AND revoked_at IS NULL`
-  )
-    .bind(ownerEmail)
-    .all();
-  const plans = (rows.results || []).map((row) => caps[row.offer_key] || 0);
-  if (plans.length) return Math.max(...plans);
-  return (await hasPaidFixPack(env, ownerEmail)) ? caps.fix_pack : 0;
+  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  return plan ? caps[plan] || 0 : 0;
 }
 
 export function keywordVolumeCap(env, ownerEmail, accessMode = "") {

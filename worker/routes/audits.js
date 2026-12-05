@@ -50,6 +50,7 @@ import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-vol
 import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
+import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
@@ -776,12 +777,26 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
   ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
-  const [keywordVolumes, keywordIdeas, rankTracking] = await Promise.all([
+  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid] = await Promise.all([
     keywordVolumesForAudit(env, row, keywordInput),
     keywordIdeasForAudit(env, row, keywordInput),
-    rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls })
+    rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls }),
+    localRankGridForAudit(env, row, {
+      ...keywordInput,
+      localSeo: parseJson(row.local_seo_input_json, { enabled: false })
+    })
   ]);
-  return { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking, webRisk, googleListings };
+  return {
+    searchData,
+    bingBacklinks,
+    links,
+    keywordVolumes,
+    keywordIdeas,
+    rankTracking,
+    localRankGrid,
+    webRisk,
+    googleListings
+  };
 }
 const AUDITS_RUNNING_PER_OWNER = 2;
 const OWNER_BUSY_RETRY_SECONDS = 20;
@@ -909,8 +924,17 @@ async function processAuditJob(env, jobId, context = {}) {
     const inputs =
       checkpoint?.inputs ||
       (await gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }));
-    const { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking, webRisk, googleListings } =
-      inputs;
+    const {
+      searchData,
+      bingBacklinks,
+      links,
+      keywordVolumes,
+      keywordIdeas,
+      rankTracking,
+      localRankGrid,
+      webRisk,
+      googleListings
+    } = inputs;
     const report = await (context.runAudit || auditUrl)(row.target_url, env, {
       crawlResume: checkpoint?.crawl || null,
       crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
@@ -921,6 +945,7 @@ async function processAuditJob(env, jobId, context = {}) {
       linkProfile: links,
       webRisk: webRisk || null,
       rankTracking,
+      localRankGrid,
       backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
       backlinkSource:
         importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
@@ -956,7 +981,8 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(keywordVolumes?.warnings || []),
       ...(keywordIdeas?.warnings || []),
       ...(links?.warnings || []),
-      ...(rankTracking?.warnings || [])
+      ...(rankTracking?.warnings || []),
+      ...(localRankGrid?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)

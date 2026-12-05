@@ -1,0 +1,164 @@
+import { KEYWORD_MARKETS, marketFor, normalizeKeyword, pickVolumeKeywords } from "../../shared/keyword-volume.js";
+import {
+  GRID_KEYWORD_CAPS,
+  GRID_SIZE,
+  GRID_SPACING_KM,
+  gridPoints,
+  keywordGridSummary,
+  parsePlaces,
+  rankAt,
+  sameBusiness,
+  topRivals
+} from "../../shared/local-rank-grid.js";
+import { languageCode } from "../../shared/rank-tracking.js";
+import { cleanText } from "../../shared/text.js";
+import { runBounded } from "./bounded.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+
+const MAPS_URL = "https://google.serper.dev/maps";
+const PLACES_URL = "https://google.serper.dev/places";
+const TIMEOUT_MS = 20_000;
+const CACHE_MS = 6 * 86_400_000;
+const CONCURRENCY = 5;
+const ZOOM = 14;
+export const MAPS_COST_USD = 0.003;
+
+class BudgetSpent extends Error {}
+
+export function localRankGridOn(env) {
+  return Boolean(String(env?.SERPER_API_KEY || "").trim());
+}
+
+async function sha256(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function serperPlaces(env, url, body, fetcher, now, allowance) {
+  const key = `maps-cache/${await sha256(`${url} ${JSON.stringify(body)}`)}.json`;
+  const cached = await env.REPORTS?.get(key);
+  if (cached) {
+    const hit = await cached.json().catch(() => null);
+    if (hit && now - Date.parse(hit.checkedAt) < CACHE_MS) return hit.places;
+  }
+  if (!allowance.take(MAPS_COST_USD)) throw new BudgetSpent("budget");
+  const response = await fetcher(url, {
+    method: "POST",
+    headers: { "x-api-key": String(env.SERPER_API_KEY), "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`Google Maps results API answered ${response.status}`);
+  const places = parsePlaces(await response.json());
+  await env.REPORTS?.put(key, JSON.stringify({ places, checkedAt: new Date(now).toISOString() }), {
+    httpMetadata: { contentType: "application/json" }
+  });
+  return places;
+}
+
+function gridKeywords(localSeo, rows, cap) {
+  const own = (localSeo.localKeywords || []).map(normalizeKeyword).filter(Boolean);
+  const fromSearch = pickVolumeKeywords(rows, cap * 2);
+  return [...new Set([...own, ...fromSearch])].slice(0, cap);
+}
+
+export async function localRankGridForAudit(
+  env,
+  job,
+  { localSeo, keywordRows = [], searchConsoleRows = [], fetcher = vendorFetch, now = Date.now() }
+) {
+  if (!localRankGridOn(env) || !localSeo?.enabled || !localSeo.businessName) return null;
+  try {
+    const ownerEmail = String(job?.owner_email || "");
+    const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""));
+    const keywords = gridKeywords(localSeo, [...keywordRows, ...searchConsoleRows], plan ? GRID_KEYWORD_CAPS[plan] : 0);
+    if (!keywords.length) return null;
+    const host = (() => {
+      try {
+        return new URL(job.target_url).hostname;
+      } catch {
+        return "";
+      }
+    })();
+    const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
+    const gl = market.toLowerCase();
+    const hl = languageCode(KEYWORD_MARKETS[market]?.language);
+    const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+    const warnings = [];
+    let budgetSpent = false;
+    const finish = async (result) => {
+      await recordSpend(env, ownerEmail, "serper-maps", allowance, now);
+      if (budgetSpent) {
+        warnings.push(
+          "This month's Google data allowance for your plan is used up, so part of the Maps grid was not checked. It resets on the 1st."
+        );
+      }
+      return { ...result, warnings };
+    };
+
+    const query = [localSeo.businessName, localSeo.address].filter(Boolean).join(", ");
+    let located;
+    try {
+      located = await serperPlaces(env, PLACES_URL, { q: query, gl, hl }, fetcher, now, allowance);
+    } catch (error) {
+      if (error instanceof BudgetSpent) budgetSpent = true;
+      else throw error;
+      return finish({ status: "skipped" });
+    }
+    const pin =
+      located.find((place) => sameBusiness(place, { name: localSeo.businessName })) ||
+      (localSeo.address ? located[0] : null);
+    if (!pin || !Number.isFinite(pin.lat) || !Number.isFinite(pin.lng)) {
+      warnings.push(`Google Maps has no listing that matches "${cleanText(localSeo.businessName, 80)}".`);
+      return finish({ status: "skipped" });
+    }
+    const business = { name: localSeo.businessName, cid: pin.cid, lat: pin.lat, lng: pin.lng };
+    const points = gridPoints(pin.lat, pin.lng, GRID_SIZE, GRID_SPACING_KM);
+    const jobs = keywords.flatMap((keyword) => points.map((point) => ({ keyword, point })));
+    const answers = await runBounded(jobs, CONCURRENCY, async ({ keyword, point }) => {
+      try {
+        const places = await serperPlaces(
+          env,
+          MAPS_URL,
+          { q: keyword, ll: `@${point.lat},${point.lng},${ZOOM}z`, gl, hl },
+          fetcher,
+          now,
+          allowance
+        );
+        return {
+          keyword,
+          cell: { ...point, rank: rankAt(places, business), top3: places.slice(0, 3).map((p) => p.title) }
+        };
+      } catch (error) {
+        if (error instanceof BudgetSpent) budgetSpent = true;
+        return { keyword, cell: { ...point, rank: null, top3: [] } };
+      }
+    });
+    const rows = keywords.map((keyword) => {
+      const cells = answers.filter((cell) => cell.keyword === keyword).map((answer) => answer.cell);
+      return { keyword, cells, summary: keywordGridSummary(cells), rivals: topRivals(cells, business) };
+    });
+    if (!rows.some((row) => row.summary.points > 0)) return finish({ status: "skipped" });
+    return finish({
+      status: "ready",
+      market,
+      business,
+      size: GRID_SIZE,
+      spacingKm: GRID_SPACING_KM,
+      checkedAt: new Date(now).toISOString(),
+      provider: "Google Maps results via serper.dev",
+      cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
+      keywords: rows
+    });
+  } catch (error) {
+    return {
+      status: "skipped",
+      warnings: [`The Google Maps rank grid could not be read: ${cleanText(error?.message || "error", 200)}.`]
+    };
+  }
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
+  return fetch(input, init);
+}

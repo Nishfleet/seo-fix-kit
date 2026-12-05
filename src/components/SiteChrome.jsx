@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 
 export function SiteHeader() {
@@ -122,6 +123,7 @@ export function SiteFooter() {
           SEO Fix Kit
         </a>
         <p>{SITE_TAGLINE}</p>
+        <UiLanguagePicker />
       </div>
       {SITE_FOOTER.map((column) => (
         <nav aria-label={column.title} key={column.title}>
