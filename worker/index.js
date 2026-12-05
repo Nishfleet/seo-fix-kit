@@ -62,6 +62,7 @@ import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
 import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
+import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
@@ -383,6 +384,9 @@ for (const path of [
   "/api/reports/:id/feed",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
+  "/api/reports/:id/reviews",
+  "/api/reports/:id/review-drafts",
+  "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/fan-out",
   "/api/reports/:id/ad-copy",
@@ -427,6 +431,9 @@ app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
+app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
+app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
+app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));

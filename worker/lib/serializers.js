@@ -160,6 +160,7 @@ function apiReportResponse(report = {}, options = {}) {
     crux_history: report.cruxHistory || null,
     paid_ads: report.paidAds || null,
     local_seo_pack: report.localSeoPack || null,
+    local_depth: report.localDepth || null,
     search_performance: report.searchPerformance || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
