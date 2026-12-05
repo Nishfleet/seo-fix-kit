@@ -722,7 +722,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       },
       {
         q: "Can I cancel or get a refund?",
-        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel any time under Billing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
+        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel or pause any time under Billing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
       },
       {
         q: "Do you guarantee rankings or traffic?",
@@ -1566,7 +1566,7 @@ const supportHtml = (origin) =>
       <h2>Plans, cancellation and refunds</h2>
       <ul>
         <li>The Fix Pack covers one repair pass on one report, plus reruns that confirm what got fixed.</li>
-        <li>Pro and Agency Workspace are billed monthly or yearly, whichever you pick at checkout, and renew until you cancel. Cancel any time under Billing in your account; you are not charged again.</li>
+        <li>Pro and Agency Workspace renew monthly or yearly, whichever you chose, until you cancel. Yearly plans get a reminder email before each renewal. Cancel or pause any time under Billing in your account; you are not charged again.</li>
         <li>Refunds: a full Fix Pack refund on request within 14 days of payment if the repair pass has not started, and a full refund of your first Pro or Agency Workspace payment on request within 14 days. The full terms are on the <a href="${origin}/terms">terms page</a>.</li>
         <li>No ranking, traffic, or revenue promise is made.</li>
       </ul>
@@ -1818,12 +1818,15 @@ const termsHtml = (origin) =>
 
       <h2>Pro and Agency Workspace plans</h2>
       <ul>
-        <li>Plans are billed in advance, monthly or yearly as you choose at checkout, and renew automatically on the same day each month or year until you cancel. Where yearly billing is offered it costs less than twelve monthly payments; the <a href="${origin}/pricing">pricing page</a> shows the prices.</li>
-        <li>Cancel any time under Billing in your account, or by emailing support. Cancelling stops all future charges. Payments already made for a started month or year are not refunded, except as below or where the law requires.</li>
-        <li>You may request a full refund of your first plan payment within 14 days of paying.</li>
+        <li>You choose monthly or yearly billing at checkout. Monthly plans are billed in advance and renew automatically on the same day each month. Yearly plans are billed for the whole year in advance and renew automatically for another year on the same date. Both renew until you cancel, at the price shown at checkout plus any tax. Where yearly billing is offered it costs less than twelve monthly payments; the <a href="${origin}/pricing">pricing page</a> shows the prices.</li>
+        <li>We email yearly subscribers 15 to 45 days before each yearly renewal with the date, the amount and how to cancel, and we email monthly subscribers a reminder of their renewal terms once a year.</li>
+        <li>Cancel any time under Billing in your account, in one step, or by emailing support. Cancelling stops all future charges and your plan stays on until the end of the period you paid for. We email you to confirm the cancellation. Payments already made for a started month or year are not refunded, except as below or where the law requires.</li>
+        <li>You can pause a monthly or yearly plan for 1 to 3 months instead of cancelling. You are not charged while paused, and the plan resumes automatically at the end of the pause.</li>
+        <li>You may request a full refund of your first plan payment within 14 days of paying, monthly or yearly.</li>
         <li>We refund in full any charge made after you cancelled, and any duplicate charge.</li>
+        <li>If a payment fails, we retry it and email you; the plan goes on hold until the card is updated.</li>
         <li>If a renewal price goes up, we email you at least 30 days before the higher price applies, so you can cancel first.</li>
-        <li>When a plan ends, reports you ran on it stay in your account until they expire; features that need the plan lock again.</li>
+        <li>When a plan ends, reports you ran on it stay readable for 14 days and stay in your account until they expire; features that need the plan lock again.</li>
       </ul>
 
       <h2>Your data and connected accounts</h2>
@@ -1845,7 +1848,7 @@ const termsHtml = (origin) =>
         <li>These terms are governed by the laws of India, without regard to conflict-of-law rules.</li>
         <li>Questions about these terms or your account: <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</li>
       </ul>
-      <p>Last updated: December 4, 2026.</p>
+      <p>Last updated: December 5, 2026.</p>
     `
   });
 
