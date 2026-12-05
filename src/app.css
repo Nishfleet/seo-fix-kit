@@ -853,6 +853,32 @@
   margin-top: 0;
 }
 
+.repair-action-strip .repair-client-decision {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.repair-action-strip .repair-client-decision::before {
+  background: var(--success);
+  border-radius: 50%;
+  content: "";
+  display: inline-block;
+  height: 7px;
+  margin-right: 8px;
+  vertical-align: middle;
+  width: 7px;
+}
+
+.repair-action-strip .repair-client-decision.rejected::before {
+  background: var(--error);
+}
+
+.repair-action-strip .repair-client-note {
+  border-left: 2px solid var(--line-strong);
+  font-style: italic;
+  padding-left: 10px;
+}
+
 .issue-board-controls {
   display: grid;
   gap: 12px;

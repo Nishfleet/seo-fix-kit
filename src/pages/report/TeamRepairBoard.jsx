@@ -484,6 +484,20 @@ export function TeamRepairBoard({ report }) {
                         : "Drafts are saved for review. Nothing changes on your site."}
                     </span>
                     {issue.latestAction?.proposedChange && <p>{issue.latestAction.proposedChange}</p>}
+                    {issue.latestAction?.clientDecision && (
+                      <p className={`repair-client-decision ${issue.latestAction.clientDecision}`}>
+                        {issue.latestAction.clientDecision === "approved" ? "Client approved" : "Client rejected"}
+                        {" · "}
+                        {issue.latestAction.clientDecidedBy}
+                        {" · "}
+                        <time dateTime={issue.latestAction.clientDecidedAt}>
+                          {formatDate(issue.latestAction.clientDecidedAt)}
+                        </time>
+                      </p>
+                    )}
+                    {issue.latestAction?.clientNote && (
+                      <p className="repair-client-note">“{issue.latestAction.clientNote}”</p>
+                    )}
                   </div>
                   <div className="repair-action-buttons">
                     {repairActionImplementationPackAvailable(issue.latestAction) && (
