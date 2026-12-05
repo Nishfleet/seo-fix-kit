@@ -305,7 +305,7 @@ function Application({ reportId, application, onChange }) {
   );
 }
 
-export default function CmsFixPanel({ reportId }) {
+export default function CmsFixPanel({ reportId, agentFiles }) {
   const queryClient = useQueryClient();
   const [notice] = useState(returnMessage);
   const [preview, setPreview] = useState(null);
@@ -387,7 +387,7 @@ export default function CmsFixPanel({ reportId }) {
           )}
         </div>
       )}
-      <EdgeFixes candidates={data.candidates} siteHost={data.siteHost} />
+      <EdgeFixes agentFiles={agentFiles} candidates={data.candidates} siteHost={data.siteHost} />
       {data.applications?.length > 0 && (
         <ul className="cms-applications">
           {data.applications.map((application) => (

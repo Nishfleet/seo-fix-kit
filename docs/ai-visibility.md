@@ -43,3 +43,19 @@ All four LLM engines: about **$10 per site per month**. The page shows the live 
 - Paying owners only: an active Fix Pack (`paid_owners`) or a Pro or Agency Workspace entitlement. Unpaid owners see it locked and no engine is called.
 - Each run costs at most 5 engine calls (about $0.04 on Perplexity). A report runs at most once every 7 days. The `report_fan_outs` row is claimed with a conditional upsert, so two clicks at once pay once. A failed run can be retried right away.
 - The owner's email never goes to an engine. Account deletion removes the rows.
+
+## Agent readiness (level 0 to 5)
+
+Every audit now levels the site for AI agents, not just crawlers:
+
+1. Reachable: answer and search bots are allowed and not blocked at the firewall.
+2. Readable: text is in the HTML and no page sends more than 100,000 tokens of HTML.
+3. Discoverable: a sitemap or a homepage `Link` header points agents at the pages.
+4. Markdown: the homepage answers `Accept: text/markdown` with Markdown.
+5. Actionable: stores publish `/.well-known/ucp` or WebMCP forms; SaaS sites publish an API catalog, MCP server card or agent card; content sites pass once 1 to 4 pass.
+
+The audit fetches the homepage with `Accept: text/markdown`, reads the `Link` header, and probes `/.well-known/api-catalog` (RFC 9727), the MCP server card, the A2A agent card, agent skills, `ai-catalog.json`, OAuth discovery and UCP. A file counts only when it answers 200 with a JSON object, so single-page apps that answer every path with HTML don't pass. Each page records its HTML and Markdown token counts and any WebMCP `toolname` forms.
+
+Repairs: heavy pages (warning), Markdown not served on pages over 5,000 tokens, no discovery path, search/cart/booking forms without WebMCP attributes, and stores with no UCP profile. The generated edge Worker and the WordPress plugin (1.2.0) now serve Markdown to agents that ask for it, add `Vary: Accept`, and send a `Link` header for the sitemap and llms.txt on the homepage.
+
+Google-Agent, MistralAI-User and Meta-ExternalAgent are now recognised in log files and by the crawler beacon.

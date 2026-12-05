@@ -1,3 +1,4 @@
+import { addAgentReadinessRepairs, agentReadinessCheck, agentReadinessPenalty } from "./agent-readiness.js";
 import {
   articleMeta,
   brandGroups,
@@ -92,6 +93,7 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
     crawlerAccess: crawlerAccessCheck(options.crawlerAccess || report.crawlerAccess),
     ...aeoChecks(pages, report, options)
   };
+  checks.agentReadiness = agentReadinessCheck(report, checks);
   const repairOpportunities = aiReadinessRepairOpportunities(checks, trafficIndex);
   const findings = repairOpportunities.map(repairToFinding);
   const summary = aiReadinessSummary(pages, checks, repairOpportunities, trafficIndex);
@@ -99,7 +101,7 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
   return {
     status: "ready",
     source: "ai-answer-readiness-proof",
-    note: "AI Answer Readiness checks your pages' text with and without JavaScript, facts, schema, authors and dates, brand consistency, canonical tags, internal links, sitemap dates, AI crawler access in robots.txt and your CDN, and optional llms.txt. It does not sample AI engines or monitor citations, and it does not measure AI visibility.",
+    note: "AI Answer Readiness checks your pages' text with and without JavaScript, facts, schema, authors and dates, brand consistency, canonical tags, internal links, sitemap dates, AI crawler access in robots.txt and your CDN, optional llms.txt, and whether AI agents can ask for Markdown, find your well-known files and call your forms. It does not sample AI engines or monitor citations, and it does not measure AI visibility.",
     summary,
     checks,
     findings,
@@ -121,6 +123,11 @@ export function aiAnswerReadinessBriefLines(audit = {}) {
     `Optional llms.txt: ${summary.llmsTxtStatus || "unknown"}`,
     `AI crawlers allowed by robots.txt: ${summary.aiCrawlersAllowed ?? 0}/${summary.aiCrawlersChecked ?? 0}`,
     `Pages whose text needs JavaScript: ${summary.jsDependentPages ?? 0}`,
+    ...(summary.agentReadinessLevel !== null && summary.agentReadinessLevel !== undefined
+      ? [
+          `Agent readiness: level ${summary.agentReadinessLevel}/5 (${summary.agentSiteKind} site; Markdown for agents ${summary.markdownForAgents ? "on" : "off"})`
+        ]
+      : []),
     summary.trafficRanked
       ? `Order: by imported Search Console traffic (${summary.trafficRowsUsed || 0} rows). Problems on pages with more clicks and impressions come first.`
       : "Order: as found. Import Search Console data to put problems on your busiest pages first.",
@@ -712,6 +719,7 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
   }
 
   addAeoRepairs(checks, add);
+  addAgentReadinessRepairs(checks.agentReadiness, add);
 
   return prioritizeReadinessRepairs(items, trafficIndex);
 }
@@ -1037,7 +1045,8 @@ function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
     (checks.trustSignals?.status === "needs_repair" ? 8 : 0) +
     (checks.sitemapDates?.status === "needs_repair" ? 3 : 0) +
     (checks.priceConsistency?.conflicts?.length ? 8 : 0) +
-    (checks.offerSchema?.pages?.length ? 3 : 0);
+    (checks.offerSchema?.pages?.length ? 3 : 0) +
+    agentReadinessPenalty(checks.agentReadiness);
   const trafficRanked = Boolean(trafficIndex.rowCount);
   return {
     method: "proof-derived-readiness-v1",
@@ -1058,6 +1067,10 @@ function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
     aiCrawlersChecked: checks.crawlerAccess?.checked || 0,
     aiCrawlersAllowed: checks.crawlerAccess?.allowed || 0,
     jsDependentPages: checks.jsDependence?.count || 0,
+    agentReadinessLevel: checks.agentReadiness?.steps ? checks.agentReadiness.level : null,
+    agentSiteKind: checks.agentReadiness?.kind || null,
+    markdownForAgents: checks.agentReadiness?.markdown?.served ?? null,
+    agentTokenSavingsPercent: checks.agentReadiness?.tokenSavingsPercent ?? null,
     articlesChecked: checks.trustSignals?.articlesChecked || 0,
     trafficRanked,
     trafficRowsUsed: trafficIndex.rowCount || 0,

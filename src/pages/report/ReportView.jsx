@@ -322,7 +322,14 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
 
       {report.fixRequest && (
         <Suspense fallback={null}>
-          <CmsFixPanel reportId={report.id} />
+          <CmsFixPanel
+            agentFiles={{
+              sitemaps: report.crawlerAccess?.sitemaps || [],
+              llmsTxt: Boolean(report.llmsTxt?.ok),
+              origin: report.origin || ""
+            }}
+            reportId={report.id}
+          />
         </Suspense>
       )}
 

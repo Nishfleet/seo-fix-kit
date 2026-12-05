@@ -64,6 +64,14 @@ import { coverageFindings, merchantListingGaps, organizationSameAs } from "./cov
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import {
+  AGENT_DISCOVERY_FILES,
+  MARKDOWN_ACCEPT,
+  agentToolFacts,
+  estimateTokens,
+  htmlToMarkdown,
+  summariseAgentProbes
+} from "./agent-readiness.js";
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
@@ -992,10 +1000,25 @@ export function createAuditEngine({
       ...sitemapUrls
     ]);
     const hrefs = [...(home?.rendered?.links || []), ...(home?.static?.links || [])].map((link) => link.href);
-    const [subdomainRobots, probes] = await Promise.all([
+    const origin = new URL(homeUrl).origin;
+    const discoveryFile = async (file) => {
+      const result = await fetchText(`${origin}${file.path}`, { accept: "application/json" });
+      if (result.status === 200 || !file.alt) return [file.key, result];
+      return [file.key, await fetchText(`${origin}${file.alt}`, { accept: "application/json" })];
+    };
+    const [subdomainRobots, probes, markdown, agentFiles] = await Promise.all([
       Promise.all(contentSubdomains(startUrl, hrefs).map((origin) => fetchText(`${origin}/robots.txt`))),
-      Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent })))
+      Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent }))),
+      fetchText(homeUrl, { accept: MARKDOWN_ACCEPT }),
+      Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile))
     ]);
+    const agents = summariseAgentProbes({
+      homeUrl,
+      homeHeaders: home?.headers || {},
+      markdown,
+      files: Object.fromEntries(agentFiles)
+    });
+    agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots
       .map((result) => {
         const origin = new URL(result.url).origin;
@@ -1018,7 +1041,7 @@ export function createAuditEngine({
           : null
       )
       .filter(Boolean);
-    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status };
+    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents };
   }
 
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
@@ -1307,7 +1330,7 @@ export function createAuditEngine({
     }
   }
 
-  async function fetchText(url, { userAgent = "" } = {}) {
+  async function fetchText(url, { userAgent = "", accept = "" } = {}) {
     const failed = (error, responseTimeMs = null) => ({
       ok: false,
       status: null,
@@ -1329,7 +1352,8 @@ export function createAuditEngine({
         url,
         {
           headers: {
-            "user-agent": userAgent || `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)`
+            "user-agent": userAgent || `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)`,
+            ...(accept ? { accept } : {})
           },
           signal: AbortSignal.timeout(15_000)
         },
@@ -1338,7 +1362,10 @@ export function createAuditEngine({
 
       const contentType = response.headers.get("content-type") || "";
       const read =
-        contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
+        contentType.includes("text") ||
+        contentType.includes("html") ||
+        contentType.includes("xml") ||
+        contentType.includes("json")
           ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
           : { text: "", bytes: 0 };
       const body = read.text;
@@ -2354,6 +2381,11 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
     hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
+    agent: {
+      htmlTokens: estimateTokens(html),
+      markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
+      tools: agentToolFacts(html)
+    },
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)

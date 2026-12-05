@@ -5,7 +5,7 @@ export const BEACON_WINDOW_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 const BOT_PATTERN =
-  "GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User|Googlebot|bingbot|Applebot|Amazonbot|Bytespider|CCBot|DuckDuckBot|YandexBot|Baiduspider";
+  "GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|Google-Agent|MistralAI-User|meta-externalagent|PerplexityBot|Perplexity-User|Googlebot|bingbot|Applebot|Amazonbot|Bytespider|CCBot|DuckDuckBot|YandexBot|Baiduspider";
 
 export function cleanBeaconHits(body = {}, now = Date.now()) {
   const hits = Array.isArray(body?.hits) ? body.hits.slice(0, BEACON_MAX_HITS) : [];
