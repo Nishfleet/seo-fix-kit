@@ -56,6 +56,7 @@ import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { mcpEndpoint, mcpServerCard } from "./routes/mcp.js";
 import * as mcpOAuth from "./routes/mcp-oauth.js";
+import * as extensionApi from "./routes/extension.js";
 import { grantReviewerAccess, revokeReviewerAccess } from "./routes/reviewer-access.js";
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
@@ -714,6 +715,12 @@ app.delete("/api/github", route(github.disconnectGitHub));
 app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
 const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
+for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
+  app.options(path, extensionApi.extensionPreflight);
+}
+app.get("/api/extension/page", route(extensionApi.getExtensionPage));
+app.post("/api/extension/fixes/:id", paramRoute(extensionApi.reviewExtensionFix));
+app.post("/api/extension/recheck", route(extensionApi.recheckExtensionPage));
 app.post("/admin/feedback/:token/approve", paramRoute(feedback.approveFeedback));
 app.get("/admin/support", route(support.listSupportTickets));
 app.patch("/admin/support/:id", paramRoute(support.updateSupportTicket));

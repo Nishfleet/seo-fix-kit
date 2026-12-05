@@ -252,6 +252,17 @@ function betaAccessResponse(access) {
   return response;
 }
 
+const EXTENSION_API_PREFIX = "/api/extension/";
+
+function extensionOnlyKey(scopesJson) {
+  try {
+    const scopes = JSON.parse(scopesJson || "[]");
+    return Array.isArray(scopes) && scopes.length === 1 && scopes[0] === "extension";
+  } catch {
+    return false;
+  }
+}
+
 async function apiAccessStatus(request, env) {
   const bearer = bearerToken(request);
   if (!bearer)
@@ -259,8 +270,8 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status FROM api_tokens WHERE token_hash = ? AND status = 'active' AND
-      revoked_at IS NULL LIMIT 1`
+    `SELECT id, owner_email, token_hash, status, scopes_json FROM api_tokens WHERE token_hash = ? AND status = 'active'
+      AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -269,6 +280,13 @@ async function apiAccessStatus(request, env) {
       ok: false,
       status: 401,
       error: "API key is invalid or revoked. Create a new key in your SEO Fix Kit account."
+    };
+  const pathname = new URL(request.url).pathname;
+  if (extensionOnlyKey(row.scopes_json) && !pathname.startsWith(EXTENSION_API_PREFIX))
+    return {
+      ok: false,
+      status: 403,
+      error: "This key belongs to the Chrome extension and only works there. Create an API key for other uses."
     };
   await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
     .bind(now, now, row.id)

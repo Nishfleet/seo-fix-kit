@@ -4,10 +4,36 @@ The extension in `extension/` checks the page in the current tab (title, meta de
 noindex, H1s, viewport, lang, structured data, image alt text, nofollow internal links, Open Graph, word count,
 hreflang) and links to a full audit at `/beta?url=<page>`.
 
-- Permissions: `activeTab` and `scripting` only. It runs when the toolbar button is clicked, reads the open page, and
-  sends nothing anywhere.
+## Connect account (optional)
+
+Signed-in users press **Connect account** in the popup. The background worker (`extension/background.js`) runs the
+same OAuth 2.1 + PKCE sign-in as MCP clients through `chrome.identity.launchWebAuthFlow`: it registers itself at
+`/oauth/register` with its `https://<extension-id>.chromiumapp.org/connected` return address, asks for
+`scope=extension`, and swaps the code at `/oauth/token`. The key it gets has the single scope `extension` and only
+opens `/api/extension/*` (every other API path answers 403). It is stored in `chrome.storage.local`, listed under
+Developer API in the account, and revoked there or with **Disconnect**.
+
+For the page in the tab, `GET /api/extension/page?url=` returns, from the owner's latest audit of that site:
+
+- the open problems on that page (worst first; ones marked fixed or ignored are left out) and who each is assigned to;
+- 28-day Google clicks for that exact URL from the connected Search Console (paid plans);
+- pending AI fixes for that page, each with **Approve** (`POST /api/extension/fixes/:id`);
+- **Re-check page** (`POST /api/extension/recheck`): a one-page audit that marks problems that are gone as fixed.
+
+Unpaid accounts see the problem count and a link to plans. Sites not yet audited get a link to audit them.
+
+## Permissions and store answers
+
+- Permissions: `activeTab` and `scripting` (read the open page when the button is clicked), `identity` (the sign-in
+  window) and `storage` (keeps the key). No host permissions: the API answers with CORS.
+- Without connecting, it sends nothing anywhere. Connected, it sends the current tab's URL to seofixkit.com to look
+  up that page.
+- Store privacy answers: authentication information (the SEO Fix Kit key) and the current page URL when connected;
+  not sold, not used for anything else. Single purpose: check and track the SEO of the page you are viewing.
+
+## Release
+
 - Build the upload file: `npm run extension:zip` writes `dist-extension/seo-fix-kit-chrome-<version>.zip`.
 - Publish: Chrome Web Store developer dashboard (one-time $5 registration), New item, upload the zip.
-- Store privacy answers: no user data collected or transmitted. Single purpose: check the SEO of the page you are
-  viewing.
-- Release: bump `version` in `extension/manifest.json`, rebuild the zip, upload it as a new package.
+- Release: bump `version` in `extension/manifest.json`, rebuild the zip, upload it as a new package. 1.1.0 adds
+  Connect account; the store asks for the new permissions to be justified (identity: sign-in; storage: keep the key).
