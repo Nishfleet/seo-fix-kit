@@ -1,6 +1,6 @@
 import { AD_COPY_SCHEMA, adCopyFacts, adCopyPrompt, adGroupsCsv, validAdGroups } from "../../shared/ad-copy.js";
 import { cleanText } from "../../shared/text.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 export const AD_COPY_COST_USD = 0.15;
@@ -47,7 +47,11 @@ export async function writeAdCopy(
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
   let payload;
   try {
-    const response = await fetcher("https://api.anthropic.com/v1/messages", {
+    const response = await meteredAiFetch(
+      env,
+      "ad-copy",
+      fetcher
+    )("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",

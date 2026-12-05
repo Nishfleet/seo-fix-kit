@@ -74,7 +74,7 @@ import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./securi
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
-import { buildStoreMarkupAudit, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
+import { buildStoreMarkupAudit, leftoverAppCode, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -930,6 +930,7 @@ export function createAuditEngine({
     const extraction = rendered.extraction || null;
     delete rendered.extraction;
     const assets = assetSummary(rendered, finalUrl);
+    const leftoverCode = leftoverAppCode(rendered);
     delete rendered.assetHeaders;
 
     return {
@@ -940,6 +941,7 @@ export function createAuditEngine({
       ...(merchantGaps.length ? { merchantGaps } : {}),
       ...(orgSameAs ? { orgSameAs } : {}),
       ...(storeFacts ? { storeFacts } : {}),
+      ...(leftoverCode ? { leftoverCode } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -4681,25 +4683,25 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-05T11:28:14Z",
+  "/": "2026-12-05T16:12:12Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-04T20:10:32Z",
-  "/pricing": "2026-12-05T11:23:17Z",
+  "/pricing": "2026-12-05T16:12:12Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
   "/shopify-seo-audit": "2026-12-05T11:23:17Z",
   "/wordpress-seo-audit": "2026-12-05T11:23:17Z",
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
-  "/privacy": "2026-12-05T11:23:17Z",
-  "/proof": "2026-12-04T19:47:40Z",
-  "/support": "2026-12-04T19:47:40Z",
+  "/privacy": "2026-12-05T16:12:12Z",
+  "/proof": "2026-12-05T16:12:12Z",
+  "/support": "2026-12-05T16:12:12Z",
   "/terms": "2026-12-04T20:37:46Z",
   "/dpa": "2026-12-04T19:47:40Z",
   "/about": "2026-12-04T19:47:40Z",
   "/agencies": "2026-12-05T11:23:17Z",
-  "/security": "2026-12-04T20:37:46Z",
+  "/security": "2026-12-05T16:12:12Z",
   "/press": "2026-12-04T20:20:42Z",
   "/docs": "2026-12-05T11:23:17Z",
   "/changelog": "2026-12-05T11:23:17Z",

@@ -1,3 +1,4 @@
+import { recordProductEvent } from "../lib/product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import puppeteer from "@cloudflare/puppeteer";
 import {
@@ -246,6 +247,7 @@ async function getPrivateReportPdf(request, env) {
     id: "",
     clientName: cleanText(url.searchParams.get("clientName") || safeHostname(report.url || row.url || ""), 120)
   };
+  await recordProductEvent(env, access.ownerEmail, "white_label_pdf");
   return renderWorkerWhiteLabelPdf(env, {
     report,
     branding,
@@ -284,6 +286,7 @@ async function getClientReportPdf(request, env) {
     return clientReportLockedResponse(request, branding, shareToCamel(share), 401);
   }
   const report = parseJson(await reportJsonForRow(env, reportRow), {});
+  await recordProductEvent(env, share.owner_email, "white_label_pdf");
   return renderWorkerWhiteLabelPdf(env, {
     report,
     branding,

@@ -1,3 +1,4 @@
+import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "./security.js";
@@ -226,6 +227,8 @@ async function apiAccessStatus(request, env) {
   await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
     .bind(now, now, row.id)
     .run();
+  if (new URL(request.url).pathname !== "/mcp")
+    await recordProductEvent(env, row.owner_email, request.headers.has(MCP_TOOL_HEADER) ? "mcp_call" : "api_call");
   return { ok: true, ownerEmail: row.owner_email, accessMode: "api", sessionHash: row.token_hash, apiTokenId: row.id };
 }
 

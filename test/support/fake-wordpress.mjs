@@ -1,7 +1,12 @@
 export function fakeWordPress(SITE = "https://acme-widgets.example") {
   const posts = {
     11: { url: `${SITE}/`, title: "Home", fields: {} },
-    12: { url: `${SITE}/about`, title: "About", fields: { description: "Old about text" } }
+    12: {
+      url: `${SITE}/about`,
+      title: "About",
+      fields: { description: "Old about text" },
+      images: { [`${SITE}/img/team.jpg`]: null }
+    }
   };
   const appPasswords = [];
   const calls = [];
@@ -14,7 +19,11 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     const f = post.fields;
     return `<!doctype html><html><head><title>${f.title || post.title} – Acme</title>${
       f.description ? `<meta name="description" content="${f.description.replace(/"/g, "&quot;")}">` : ""
-    }${f.jsonLd ? `<script type="application/ld+json">${f.jsonLd}</script>` : ""}</head><body></body></html>`;
+    }${f.jsonLd ? `<script type="application/ld+json">${f.jsonLd}</script>` : ""}</head><body>${Object.entries(
+      post.images || {}
+    )
+      .map(([src, alt]) => `<img src="${src}"${alt === null ? "" : ` alt="${alt}"`}>`)
+      .join("")}</body></html>`;
   }
   async function handle(url, init = {}) {
     const parsed = new URL(url);
@@ -63,12 +72,22 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
       });
     }
     if (parsed.pathname === "/wp-json/seofixkit/v1/fields" && method === "GET") {
-      return Response.json({ id: 0, fields: posts[parsed.searchParams.get("id")].fields });
+      const post = posts[parsed.searchParams.get("id")];
+      const alts = parsed.searchParams.getAll("alts[]").map((src) => ({
+        src,
+        found: Object.hasOwn(post.images || {}, src),
+        alt: post.images?.[src] ?? null
+      }));
+      return Response.json({ id: 0, fields: post.fields, ...(alts.length ? { alts } : {}) });
     }
     if (parsed.pathname === "/wp-json/seofixkit/v1/fields" && method === "POST") {
       const body = JSON.parse(init.body);
       const post = posts[body.id];
       for (const [key, value] of Object.entries(body.fields)) {
+        if (key.startsWith("alt:")) {
+          post.images[key.slice(4)] = value;
+          continue;
+        }
         if (value === null || value === "") delete post.fields[key];
         else post.fields[key] = value;
       }
