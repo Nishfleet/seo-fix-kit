@@ -301,6 +301,7 @@ final class SEOFixKit_Connector {
 		if (score && score.status === 'ready') {
 			children.push(el('h2', { key: 's', style: { fontSize: '28px', margin: '16px 0 4px' } }, score.score + '/100'));
 			children.push(el('p', { key: 'w' }, score.page.wordCount + ' words, typical ' + score.benchmark.wordCount + '. ' + score.missingCount + ' terms missing.'));
+			if (score.factCoverage) children.push(el('p', { key: 'f' }, score.factCoverage.covered + ' of ' + score.factCoverage.total + ' key facts covered.'));
 			children.push(el('ol', { key: 'a' }, score.actions.slice(0, 5).map(function (a) { return el('li', { key: a }, a); })));
 			children.push(el('ul', { key: 't' }, score.terms.slice(0, 25).map(function (t) {
 				return el('li', { key: t.term, style: { opacity: t.status === 'covered' ? 0.6 : 1 } }, t.term + ' (' + t.yours + '/' + t.typical + ')');

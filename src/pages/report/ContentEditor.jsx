@@ -17,6 +17,34 @@ function readDraft(briefId) {
   }
 }
 
+const factSource = (fact) =>
+  [fact.overview && "AI Overview", fact.competitors > 0 && `${fact.competitors} pages`].filter(Boolean).join(" · ");
+
+function FactCoverage({ coverage, overview }) {
+  const missing = coverage.facts.filter((fact) => !fact.covered);
+  return (
+    <>
+      <h4>Fact coverage</h4>
+      <p className="field-note">
+        {`${coverage.covered} of ${coverage.total} key facts ${
+          overview ? "from the AI Overview and the top pages" : "the top pages share"
+        }.`}
+      </p>
+      <progress aria-label="Fact coverage" max={100} value={coverage.score} />
+      {missing.length > 0 && (
+        <ul className="content-editor-facts">
+          {missing.slice(0, 8).map((fact) => (
+            <li key={fact.text}>
+              <span>{fact.text}</span>
+              <small>{factSource(fact)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function LiveScore({ score, benchmark }) {
   const placement = score.page.placement;
   const spots = [
@@ -50,6 +78,7 @@ function LiveScore({ score, benchmark }) {
           </li>
         ))}
       </ul>
+      {score.factCoverage && <FactCoverage coverage={score.factCoverage} overview={benchmark.overview} />}
       {score.actions.length > 0 && (
         <>
           <h4>Next</h4>

@@ -32,3 +32,22 @@ or up to 5 pasted URLs (no data cost). Briefs are stored per owner in R2
 (`content-briefs/<owner hash>/`) and reused for 7 days for the same term,
 market and URLs, so reopening a brief or scoring drafts never spends again.
 Unpaid accounts can paste URLs but get no Google results calls.
+
+## Fact coverage
+
+Alongside the score, the editor shows how many of the topic's key facts the
+draft covers and lists the missing ones (`shared/fact-coverage.js`).
+
+- A key fact is a sentence that the AI Overview states, or that at least two
+  competing pages state. Sentences match when at least 60% of their content
+  words and numbers overlap, so rewording still counts. A sentence that only
+  one page has is never a key fact.
+- The AI Overview text comes from the brief's own Google results call, or else
+  from the saved results for that term in a rank check (no extra call). With
+  neither, facts come from the competing pages alone.
+- A fact counts as covered when one sentence of the draft holds at least 60%
+  of its words. The brief keeps at most 25 facts, and coverage is scored in
+  the browser, the WordPress sidebar and the Docs sidebar with no data calls.
+- Fact coverage is reported next to the content score (`factCoverage` in the
+  score API) and doesn't change the score itself. When it is under 60%, the
+  next actions list starts with the first missing fact.

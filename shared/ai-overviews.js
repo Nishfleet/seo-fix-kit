@@ -26,10 +26,13 @@ function collectDataForSeoReferences(item) {
   return [...(Array.isArray(item?.references) ? item.references : []), ...nested];
 }
 
-function overviewText(item) {
+export const OVERVIEW_FULL_TEXT = 4000;
+
+function overviewText(item, limit = 600) {
   const own = String(item?.markdown || item?.text || "");
-  const nested = Array.isArray(item?.items) ? item.items.map((child) => child?.text || "").join(" ") : "";
-  return (own || nested).replace(/\s+/g, " ").trim().slice(0, 600);
+  const nested = Array.isArray(item?.items) ? item.items.map((child) => child?.text || "").join("\n") : "";
+  const text = own || nested;
+  return limit > 600 ? text.trim().slice(0, limit) : text.replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
 export function parseDataForSeoSerp(payload) {
@@ -53,6 +56,7 @@ export function parseDataForSeoSerp(payload) {
       ? {
           shown: true,
           text: overviewText(overview),
+          fullText: overviewText(overview, OVERVIEW_FULL_TEXT),
           references: uniqueReferences(collectDataForSeoReferences(overview))
         }
       : { shown: false, text: "", references: [] }
@@ -131,6 +135,9 @@ export function parseSerperOverview(payload) {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 600),
+    fullText: String(block.text || block.snippet || "")
+      .trim()
+      .slice(0, OVERVIEW_FULL_TEXT),
     references: uniqueReferences(Array.isArray(refs) ? refs : [])
   };
 }

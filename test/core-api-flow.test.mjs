@@ -831,14 +831,24 @@ test("an API key builds a content brief once and scores drafts against it live, 
     keyword: "trail running shoes",
     site: "shop.example.com",
     competitorUrls: ["https://a.example.net/", "https://b.example.org/"],
+    market: "US",
     title: "Shoes",
     html: "# Shoes\nRoad running shoes."
   };
+  const overviewFact = "Trail shoes with a 4 mm lug depth grip loose gravel and wet roots better.";
+  world.reports.objects.set(
+    `serp-cache/us-en/${createHash("sha256").update(input.keyword).digest("hex")}.json`,
+    JSON.stringify({ checkedAt: "2026-01-01T00:00:00Z", organic: [], aiOverview: { shown: true, text: overviewFact } })
+  );
   const first = await (await post(apiCreateContentBrief, "/v1/content-briefs", input)).json();
   assert.equal(first.ok, true);
   assert.match(first.brief.id, /^[a-f0-9]{20}$/);
   assert.equal(first.score.terms.find((term) => term.term === "heel drop").status, "missing");
   assert.equal(fetched, 2);
+  assert.equal(first.brief.overview, true);
+  assert.ok(first.brief.facts.some((fact) => fact.overview && fact.text === overviewFact));
+  const overviewRow = (score) => score.factCoverage.facts.find((fact) => fact.text === overviewFact);
+  assert.equal(overviewRow(first.score).covered, false);
   const again = await (await post(apiCreateContentBrief, "/v1/content-briefs", input)).json();
   assert.equal(again.brief.cached, true);
   assert.equal(fetched, 2);
@@ -847,10 +857,12 @@ test("an API key builds a content brief once and scores drafts against it live, 
   const better = await (
     await post(apiScoreContentDraft, path, {
       title: "Trail running shoes",
-      html: `# Trail running shoes\n## Heel drop\nTrail running shoes: heel drop and grip. ${words(1)}`
+      html: `# Trail running shoes\n## Heel drop\nTrail running shoes: heel drop and grip. ${overviewFact} ${words(1)}`
     })
   ).json();
   assert.ok(better.score.score > first.score.score + 20);
+  assert.equal(overviewRow(better.score).covered, true);
+  assert.ok(better.score.factCoverage.covered > first.score.factCoverage.covered);
   assert.equal(better.score.terms.find((term) => term.term === "heel drop").status, "covered");
   const stranger = await post(apiScoreContentDraft, path, { html: "x" }, seedApiKey(world, OTHER));
   assert.equal(stranger.status, 404);
