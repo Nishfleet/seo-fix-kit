@@ -446,6 +446,10 @@ export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}`, { fallbackError: "This site’s AI answers didn’t load. Try again." });
+export const fetchAiVisibilityIdeas = (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
+    fallbackError: "Suggested questions didn’t load. Try again."
+  });
 export const addAiVisibilitySite = async (body) =>
   send("POST", "/api/ai-visibility/sites", body, "The site wasn’t added. Try again.");
 export const updateAiVisibilitySite = async (id, body) =>

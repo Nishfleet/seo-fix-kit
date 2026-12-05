@@ -23,7 +23,11 @@ test("Perplexity is asked through the Agent API with web search forced", async (
   assert.equal(sent.url, "https://api.perplexity.ai/v1/agent");
   assert.deepEqual(Object.keys(sent.body).sort(), ["input", "instructions", "model", "tool_choice", "tools"]);
   assert.equal(sent.body.model, "perplexity/sonar");
-  assert.deepEqual(answer, { text: "Try Site [1]", citations: [{ url: "https://site.com/a", title: "A" }] });
+  assert.deepEqual(answer, {
+    text: "Try Site [1]",
+    citations: [{ url: "https://site.com/a", title: "A" }],
+    model: ""
+  });
   assert.equal(perplexityModel("openai/gpt-6-luna"), "openai/gpt-6-luna");
   await assert.rejects(
     askEngine({ AI_VISIBILITY_PERPLEXITY_API_KEY: "k" }, { key: "perplexity", model: "sonar" }, "q", async () =>
