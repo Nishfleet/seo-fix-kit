@@ -722,31 +722,39 @@ test("property: pause and budget proposals only touch money that bought nothing,
     budgetLost: fc.double({ min: 0, max: 1, noNaN: true }),
     sharedBudget: fc.boolean()
   });
-  fc.assert(
-    fc.property(
-      fc.array(keyword, { maxLength: 20 }),
-      fc.array(campaign, { maxLength: 8 }),
-      fc.integer({ min: 0, max: 5000 }),
-      fc.integer({ min: 0, max: 50 }),
-      (keywords, campaigns, wastedCost, conversions) => {
-        const totals = { cost: 3000, conversions, cpa: conversions ? 3000 / conversions : null };
-        const pauses = pauseKeywordChanges(keywords, totals);
-        if (!conversions) assert.equal(pauses.length, 0, "never pause anything while conversions aren't tracked");
-        for (const change of pauses) {
-          const source = keywords.find((row) => `pause:${row.adGroupId}:${row.criterionId}` === change.id);
-          assert.equal(source.conversions, 0);
-          assert.ok(source.clicks >= 10 && source.cost >= totals.cpa);
-        }
-        const moves = budgetMoveChanges(campaigns, { wastedCost, totals });
-        const added = moves.reduce((sum, change) => sum + change.to - change.from, 0);
-        assert.ok(added <= wastedCost / 30 + 0.01, "a budget move never adds more than the daily waste it replaces");
-        for (const change of moves) {
-          const source = campaigns.find((row) => row.id === change.campaignId);
-          assert.ok(source.conversions > 0 && !source.sharedBudget && source.budgetLost >= 0.1);
-          assert.ok(change.to > change.from && change.to <= change.from * 1.5 + 0.01);
-        }
+  const property = fc.property(
+    fc.array(keyword, { maxLength: 20 }),
+    fc.array(campaign, { maxLength: 8 }),
+    fc.integer({ min: 0, max: 5000 }),
+    fc.integer({ min: 0, max: 50 }),
+    (keywords, campaigns, wastedCost, conversions) => {
+      const totals = { cost: 3000, conversions, cpa: conversions ? 3000 / conversions : null };
+      const pauses = pauseKeywordChanges(keywords, totals);
+      if (!conversions) assert.equal(pauses.length, 0, "never pause anything while conversions aren't tracked");
+      for (const change of pauses) {
+        const source = keywords.find((row) => `pause:${row.adGroupId}:${row.criterionId}` === change.id);
+        assert.equal(source.conversions, 0);
+        assert.ok(source.clicks >= 10 && source.cost >= totals.cpa);
       }
-    )
+      const moves = budgetMoveChanges(campaigns, { wastedCost, totals });
+      const added = moves.reduce((sum, change) => sum + change.to - change.from, 0);
+      assert.ok(added <= wastedCost / 30 + 0.01, "a budget move never adds more than the daily waste it replaces");
+      for (const change of moves) {
+        const source = campaigns.find((row) => row.id === change.campaignId);
+        assert.ok(source.conversions > 0 && !source.sharedBudget && source.budgetLost >= 0.1);
+        assert.ok(change.to > change.from && change.to <= change.from * 1.5 + 0.01);
+      }
+    }
+  );
+  fc.assert(property);
+  fc.assert(property, { seed: 108043749 });
+  const duplicated = [
+    { id: "99989", name: "A", cost: 1, conversions: 0, budget: 0, budgetLost: 0, sharedBudget: false },
+    { id: "99989", name: "A", cost: 1, conversions: 1, budget: 2, budgetLost: 0.332220367278798, sharedBudget: false }
+  ];
+  assert.deepEqual(
+    budgetMoveChanges(duplicated, { wastedCost: 30, totals: { cost: 3000, conversions: 1, cpa: 3000 } }),
+    []
   );
 });
 
