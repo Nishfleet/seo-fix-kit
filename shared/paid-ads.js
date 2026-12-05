@@ -1,4 +1,5 @@
 import robotsParser from "robots-parser";
+import { adsAccountTeaser } from "./google-ads-audit.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 
 export const CLICK_ID_PARAMS = ["gclid", "msclkid", "fbclid", "utm_source", "utm_medium", "utm_campaign"];
@@ -588,7 +589,10 @@ export function adCopyDraft({ home = null, host = "", keywords = [] } = {}) {
   };
 }
 
-export function buildPaidAds(report = {}, { pages = [], robots = null, clickIdProbes = [], keywordRows = [] } = {}) {
+export function buildPaidAds(
+  report = {},
+  { pages = [], robots = null, clickIdProbes = [], keywordRows = [], account = null } = {}
+) {
   const signals = siteAdsSignals({ pages, robots, clickIdProbes });
   const host = hostOf(report.url || pages[0]?.url || "");
   const plan = keywordPlan({ host, keywordRows, keywordIdeas: report.keywordIdeas });
@@ -632,7 +636,8 @@ export function buildPaidAds(report = {}, { pages = [], robots = null, clickIdPr
     problems,
     keywordPlan: plan,
     negatives,
-    adCopy
+    adCopy,
+    account: account?.status === "ready" ? account : null
   };
 }
 
@@ -645,7 +650,8 @@ export function paidAdsTeaser(paidAds) {
     problems: paidAds.problems.length,
     bidGaps: paidAds.keywordPlan.bidGaps.length,
     alreadyWinning: paidAds.keywordPlan.alreadyWinning.length,
-    negatives: paidAds.negatives.keywords.length
+    negatives: paidAds.negatives.keywords.length,
+    account: adsAccountTeaser(paidAds.account)
   };
 }
 
@@ -671,6 +677,21 @@ export function paidAdsBriefLines(paidAds) {
   }
   if (paidAds.negatives?.keywords?.length) {
     lines.push("", "Negative keyword list (paste into a shared list):", "", "```text", paidAds.negatives.text, "```");
+  }
+  const account = paidAds.account;
+  if (account?.status === "ready") {
+    const money = (value) => `${Number(value).toFixed(2)} ${account.currency}`;
+    lines.push(
+      "",
+      `### Google Ads account ${account.account?.name || ""} (last 30 days)`,
+      "",
+      `- Spend ${money(account.totals.cost)}, ${account.totals.conversions} conversions${account.totals.cpa ? `, ${money(account.totals.cpa)} per conversion` : ""}.`,
+      `- Spend on search terms with no conversions: ${money(account.wasted.cost)}.`
+    );
+    for (const item of account.problems)
+      lines.push(`- ${item.severity}: ${item.title}. ${item.evidence} Fix: ${item.fix}`);
+    if (account.negatives.keywords.length)
+      lines.push("", "Negative keywords from your search terms:", "", "```text", account.negatives.text, "```");
   }
   if (paidAds.adCopy?.headlines?.length) {
     lines.push("", `Responsive search ad draft for ${paidAds.adCopy.finalUrl}:`, "");

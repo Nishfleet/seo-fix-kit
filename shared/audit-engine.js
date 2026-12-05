@@ -474,7 +474,8 @@ export function createAuditEngine({
       pages,
       robots,
       clickIdProbes: siteProbes.clickIdProbes,
-      keywordRows: keywordInput
+      keywordRows: keywordInput,
+      account: options.adsAccount
     });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
 

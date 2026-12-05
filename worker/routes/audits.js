@@ -46,6 +46,7 @@ import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-del
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
 import { googleListingsForAudit, searchDataForAudit } from "../lib/google.js";
+import { googleAdsAccountForAudit } from "../lib/google-ads.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
@@ -779,12 +780,15 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
-  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid, localCitations] = await Promise.all([
+  const [keywordVolumes, keywordIdeas, rankTracking, localRankGrid, localCitations, adsAccount] = await Promise.all([
     keywordVolumesForAudit(env, row, keywordInput),
     keywordIdeasForAudit(env, row, keywordInput),
     rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls }),
     localRankGridForAudit(env, row, { ...keywordInput, localSeo }),
-    localCitationsForAudit(env, row, { localSeo })
+    localCitationsForAudit(env, row, { localSeo }),
+    googleAdsAccountForAudit(env, row, {
+      keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows
+    }).catch(() => null)
   ]);
   return {
     searchData,
@@ -795,6 +799,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     rankTracking,
     localRankGrid,
     localCitations,
+    adsAccount,
     webRisk,
     googleListings
   };
@@ -934,6 +939,7 @@ async function processAuditJob(env, jobId, context = {}) {
       rankTracking,
       localRankGrid,
       localCitations,
+      adsAccount,
       webRisk,
       googleListings
     } = inputs;
@@ -960,6 +966,7 @@ async function processAuditJob(env, jobId, context = {}) {
       searchConsolePageKeys: searchData.searchConsolePageKeys,
       keywordVolumes,
       keywordIdeas,
+      adsAccount: adsAccount || null,
       extractionRules: parseJson(row.extraction_rules_json, []),
       renderedCrawlTarget: row.rendered_crawl_target || 0
     });
@@ -986,7 +993,8 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(links?.warnings || []),
       ...(rankTracking?.warnings || []),
       ...(localRankGrid?.warnings || []),
-      ...(localCitations?.warnings || [])
+      ...(localCitations?.warnings || []),
+      ...(adsAccount?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
