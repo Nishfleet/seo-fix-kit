@@ -2067,6 +2067,10 @@
   margin-top: 14px;
 }
 
+.source-link + .source-link {
+  margin-left: 16px;
+}
+
 .page-table {
   border: 1px solid rgba(251, 248, 239, 0.12);
   border-radius: 8px;
