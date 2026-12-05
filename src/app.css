@@ -150,6 +150,17 @@
   margin-top: 14px;
 }
 
+.local-grid-setting {
+  display: grid;
+  gap: var(--space-12);
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.local-grid-setting > div {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .advanced-inputs {
   border-top: 1px solid var(--line);
   margin-top: 6px;
@@ -5333,19 +5344,37 @@
   border-collapse: separate;
   border-spacing: 4px;
   margin: 8px 0;
+  max-width: calc(var(--grid-size, 5) * 44px);
+  table-layout: fixed;
+  width: 100%;
+}
+
+.rank-grid-list:has(.is-dense) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
+
+.rank-grid.is-dense {
+  border-spacing: 2px;
+  font-size: var(--text-12);
 }
 
 .rank-grid td {
-  width: 40px;
-  height: 40px;
   border-radius: 8px;
+  height: 40px;
+  padding: 0;
   text-align: center;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   border: 1px solid var(--line);
 }
 
-.rank-grid tr:nth-child(3) td:nth-child(3) {
+.rank-grid.is-dense td {
+  border-radius: 4px;
+  font-size: 10px;
+  height: 24px;
+}
+
+.rank-grid td.is-centre {
   outline: 2px solid currentColor;
 }
 
@@ -5362,6 +5391,71 @@
 .rank-grid .is-low {
   color: var(--error);
   background: color-mix(in srgb, var(--error) 14%, transparent);
+}
+
+.review-request-body {
+  align-items: start;
+  display: grid;
+  gap: var(--space-24);
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+}
+
+.review-qr {
+  display: grid;
+  gap: var(--space-12);
+  margin: 0;
+}
+
+.review-qr svg {
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  width: 100%;
+}
+
+.review-qr figcaption {
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+}
+
+.review-request-copy,
+.review-template {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.review-request-copy {
+  gap: var(--space-16);
+}
+
+.review-template button {
+  justify-self: start;
+}
+
+.review-link-row {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.review-link-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-policy-warning {
+  color: var(--error);
+  font-size: var(--text-13);
+  margin: 0;
+}
+
+@media (max-width: 680px) {
+  .review-request-body {
+    grid-template-columns: 1fr;
+  }
+
+  .review-qr {
+    max-width: 220px;
+  }
 }
 
 .paid-ads-checks {

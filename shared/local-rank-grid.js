@@ -5,8 +5,11 @@ export const GRID_KEYWORD_CAPS = Object.freeze({
   fix_pack: 1
 });
 
+export const MAPS_COST_USD = 0.003;
 export const GRID_SIZE = 5;
 export const GRID_SPACING_KM = 1;
+export const GRID_SIZES = Object.freeze([3, 5, 7, 9, 11, 13]);
+export const GRID_SPACINGS_KM = Object.freeze([0.25, 0.5, 1, 2, 3, 5, 10]);
 export const NOT_FOUND_RANK = 21;
 const KM_PER_DEGREE = 111.32;
 
@@ -26,6 +29,25 @@ export function gridPoints(lat, lng, size = GRID_SIZE, spacingKm = GRID_SPACING_
     }
   }
   return points;
+}
+
+export function gridSetting(size, spacingKm) {
+  const wantedSize = Number(size);
+  const wantedSpacing = Number(spacingKm);
+  return {
+    size: GRID_SIZES.includes(wantedSize) ? wantedSize : GRID_SIZE,
+    spacingKm: GRID_SPACINGS_KM.includes(wantedSpacing) ? wantedSpacing : GRID_SPACING_KM
+  };
+}
+
+export function gridCostUsd(size, keywords, costPerCall) {
+  return Number((size * size * Math.max(0, keywords) * costPerCall + costPerCall).toFixed(4));
+}
+
+export function affordableKeywords(cap, size, leftUsd, costPerCall) {
+  const perKeyword = size * size * costPerCall;
+  const fits = Math.floor(Math.max(0, Number(leftUsd) - costPerCall + 1e-9) / perKeyword);
+  return Math.max(0, Math.min(cap, fits || (Number(leftUsd) >= costPerCall * 2 ? 1 : 0)));
 }
 
 export function normalizeName(value) {
@@ -54,6 +76,7 @@ export function parsePlaces(payload) {
       position: Number(row?.position) || index + 1,
       title: String(row?.title || "").slice(0, 160),
       cid: String(row?.cid || row?.placeId || ""),
+      placeId: String(row?.placeId || "").slice(0, 300),
       lat: Number(row?.latitude),
       lng: Number(row?.longitude),
       address: String(row?.address || "").slice(0, 260),

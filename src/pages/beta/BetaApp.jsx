@@ -5,6 +5,14 @@ import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js";
+import {
+  GRID_SIZE,
+  GRID_SIZES,
+  GRID_SPACING_KM,
+  GRID_SPACINGS_KM,
+  MAPS_COST_USD,
+  gridCostUsd
+} from "../../../shared/local-rank-grid.js";
 import { apiFetch, isAbortError } from "../../api.js";
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
@@ -174,6 +182,8 @@ export function BetaApp() {
   const [localAddress, setLocalAddress] = useState("");
   const [googleBusinessProfileUrl, setGoogleBusinessProfileUrl] = useState("");
   const [localKeywords, setLocalKeywords] = useState("");
+  const [gridSize, setGridSize] = useState(String(GRID_SIZE));
+  const [gridSpacingKm, setGridSpacingKm] = useState(String(GRID_SPACING_KM));
   const [localCitations, setLocalCitations] = useState("");
   const [auditStatus, setAuditStatus] = useState("idle");
   const [auditMessage, setAuditMessage] = useState("");
@@ -512,6 +522,7 @@ export function BetaApp() {
         ? "Loading your pages in a browser and checking the extra data you added…"
         : "Loading your pages in a browser and following links on your site…"
     );
+    const localSeoInput = { ...localSeo, gridSize: Number(gridSize), gridSpacingKm: Number(gridSpacingKm) };
     auditPollRef.current?.abort();
     const auditPoll = new AbortController();
     auditPollRef.current = auditPoll;
@@ -527,7 +538,7 @@ export function BetaApp() {
           backlinkRows,
           keywordRows,
           extractionRules,
-          localSeo,
+          localSeo: localSeoInput,
           ...(crawlFormChanged(crawlForm) ? { crawlSettings: crawlSettingsPayload(crawlForm) } : {})
         },
         requireOkFlag: false,
@@ -910,6 +921,37 @@ export function BetaApp() {
               rows={3}
               value={localKeywords}
             />
+            <div className="local-grid-setting">
+              <div>
+                <label htmlFor="local-grid-size">Maps grid</label>
+                <select id="local-grid-size" onChange={(event) => setGridSize(event.target.value)} value={gridSize}>
+                  {GRID_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      {size} × {size} points
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="local-grid-spacing">Distance between points</label>
+                <select
+                  id="local-grid-spacing"
+                  onChange={(event) => setGridSpacingKm(event.target.value)}
+                  value={gridSpacingKm}
+                >
+                  {GRID_SPACINGS_KM.map((km) => (
+                    <option key={km} value={km}>
+                      {km} km
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <p className="field-note">
+              {Number(gridSize) ** 2} Maps searches per keyword, about $
+              {gridCostUsd(Number(gridSize), 1, MAPS_COST_USD).toFixed(2)} each from your plan’s monthly Google data
+              allowance. Covers {((Number(gridSize) - 1) * Number(gridSpacingKm)).toFixed(1)} km across.
+            </p>
             <label htmlFor="local-citations">Directory listings (CSV rows)</label>
             <textarea
               id="local-citations"

@@ -295,15 +295,15 @@ export function askMapsReadiness(listing, now = Date.now()) {
   return { score: pct(known.filter((check) => check.ok).length, known.length), checks };
 }
 
-const GATING = [
+export const GATING = [
   /\bif (?:you(?:'re| are| were)|you had) (?:happy|satisfied|pleased|delighted|a (?:great|good|positive|5[- ]star|five[- ]star) experience)[^.!?]{0,160}\b(?:review|rate us)/i,
   /\b(?:not (?:happy|satisfied)|unhappy|dissatisfied|negative experience|less than (?:5|five)[- ]stars?|anything less)[^.!?]{0,160}\b(?:contact|email|call|tell|let) us\b/i
 ];
-const INCENTIVE = [
+export const INCENTIVE = [
   /\b(?:leave|write|post|give)(?: us)? an? (?:\w+ )?review[^.!?]{0,100}\b(?:\d+% off|discount|gift card|coupon|voucher|free \w+|prize draw|entry|reward|points)\b/i,
   /\b(?:\d+% off|discount|gift card|coupon|voucher|free \w+|prize draw|reward|points)\b[^.!?]{0,100}\b(?:for|when you|if you)\b[^.!?]{0,40}\breview\b/i
 ];
-const FIVE_STAR = /\b(?:leave|give|write)(?: us)? an? (?:5|five)[- ]star review\b/i;
+export const FIVE_STAR = /\b(?:leave|give|write)(?: us)? an? (?:5|five)[- ]star review\b/i;
 
 function quote(text, pattern) {
   const match = pattern.exec(text);
