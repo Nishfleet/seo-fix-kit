@@ -198,16 +198,15 @@ function selectorFound(html, selector) {
   if (!simple) return { checked: false, found: false, chars: 0 };
   const [, tag, kind, name] = simple;
   const attrName = kind === "." ? "class" : "id";
-  const escaped = name.replace(/[-]/g, "\\-");
   const pattern = new RegExp(
-    `<(${tag || "[a-z][\\w-]*"})\\b[^>]*\\b${attrName}=["']${kind === "." ? `[^"']*(?<![\\w-])${escaped}(?![\\w-])[^"']*` : escaped}["'][^>]*>`,
+    `<(${tag || "[a-z][\\w-]*"})\\b[^>]*\\b${attrName}=["']${kind === "." ? `[^"']*(?<![\\w-])${name}(?![\\w-])[^"']*` : name}["'][^>]*>`,
     "i"
   );
   const match = pattern.exec(html);
   if (!match) return { checked: true, found: false, chars: 0 };
   const after = html.slice(match.index + match[0].length, match.index + match[0].length + 40_000);
   const chars = after
-    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/(script|style)[^>]*>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim().length;
