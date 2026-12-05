@@ -303,6 +303,7 @@ test("a running audit reports how many pages it has checked", async () => {
       assert.equal(options.keywordRows, undefined);
       assert.ok(Array.isArray((await options.lateOptions).keywordRows));
       options.onProgress(7, 10);
+      options.onFindings({ pages: 7, critical: 2, warning: 1, notice: 4 });
       await new Promise((resolve) => setImmediate(resolve));
       seen = await (await call(db, `/api/audit/jobs/${jobId}`, session)).json();
       return structuredClone(REPORT);
@@ -310,10 +311,15 @@ test("a running audit reports how many pages it has checked", async () => {
   });
   assert.equal(seen.job.status, "running");
   assert.equal(seen.job.pagesDone, 7);
+  assert.deepEqual([seen.job.criticalSoFar, seen.job.warningsSoFar], [2, 1]);
   const { auditProgressMessage } = await import("../src/lib/requests.js");
   assert.equal(
     auditProgressMessage({ status: "running", pagesDone: 7, maxPages: 30 }),
     "Checked 7 of up to 30 pages in a real browser…"
+  );
+  assert.equal(
+    auditProgressMessage({ status: "running", pagesDone: 7, maxPages: 30, criticalSoFar: 2, warningsSoFar: 1 }),
+    "Checked 7 of up to 30 pages in a real browser. Found so far: 2 critical issues and 1 warning…"
   );
 });
 

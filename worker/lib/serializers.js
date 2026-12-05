@@ -20,6 +20,8 @@ function auditJobResponse(row = {}) {
     renderedCrawlTarget: renderedCrawlTargetSummary(row.rendered_crawl_target || 0),
     maxPages: Number(row.max_pages || 10),
     pagesDone: Number(row.progress_pages || 0),
+    criticalSoFar: Number(row.progress_critical || 0),
+    warningsSoFar: Number(row.progress_warnings || 0),
     crawlDepth: crawlDepthSummary(row.max_pages || 10),
     reportId,
     scheduleId: row.schedule_id || "",
