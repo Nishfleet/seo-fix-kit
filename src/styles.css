@@ -93,14 +93,56 @@ a {
 }
 
 .text-button {
+  background: transparent;
   color: var(--ink-muted);
   font-size: 13px;
   font-weight: 600;
+  padding: 0;
 }
 
-.text-button {
-  background: transparent;
-  padding: 0;
+/* Cards nested inside a panel: one inset look. */
+.fix-status-panel dl div,
+.repair-proposal-card,
+.repair-agent-card,
+.repair-agent-empty,
+.client-report-card,
+.team-member-card,
+.issue-board-card,
+.domain-row,
+.team-board-summary > div,
+.repair-proof-block,
+.benchmark-site,
+.benchmark-repair,
+.backlink-priority,
+.backlink-row,
+.crawl-inventory-row,
+.rendered-crawl-scale-priority,
+.rendered-crawl-scale-row,
+.crawl-intelligence-priority,
+.crawl-intelligence-row,
+.remediation-next-actions,
+.local-seo-priority,
+.local-seo-row,
+.keyword-rank-priority,
+.keyword-rank-row,
+.platform-seo-priority,
+.platform-seo-row,
+.ai-readiness-priority,
+.ai-readiness-row,
+.growth-opportunities-priority,
+.growth-opportunities-row,
+.geo-readiness-priority,
+.geo-check,
+.report-delta-column,
+.fix-queue-card,
+.ops-row,
+.pattern-list div,
+.invite-list div,
+.invite-result,
+.page-summary-card {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 .beta-eyebrow {
@@ -215,13 +257,6 @@ a {
   outline-offset: 4px;
 }
 
-.session-note {
-  color: var(--ink-muted);
-  font-size: 14px;
-  font-weight: 600;
-  margin: 10px 0 0;
-}
-
 .accent-text {
   color: var(--accent);
   font-weight: 700;
@@ -303,9 +338,6 @@ a {
 }
 
 .fix-status-panel dl div {
-  background: rgba(7, 13, 10, 0.58);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 4px;
   padding: 12px 14px;
@@ -330,12 +362,7 @@ a {
 }
 
 .repair-proposal-panel {
-  background: rgba(251, 248, 239, 0.05);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
-  gap: 16px;
-  padding: clamp(18px, 3vw, 28px);
 }
 
 .proposal-summary {
@@ -393,9 +420,6 @@ a {
 }
 
 .repair-proposal-card {
-  background: rgba(7, 13, 10, 0.58);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 14px;
   padding: 16px;
@@ -478,11 +502,6 @@ a {
 .empty-state,
 .loading-state,
 .metric-strip,
-.performance-panel,
-.log-analysis-panel,
-.link-engine-panel,
-.fan-out-panel,
-.resource-waterfall-panel,
 .finding-item,
 .page-proof {
   background: rgba(251, 248, 239, 0.055);
@@ -532,9 +551,6 @@ a {
 
 .repair-agent-card,
 .repair-agent-empty {
-  background: rgba(7, 13, 10, 0.58);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -649,11 +665,6 @@ a {
 }
 
 .secret-box {
-  border-top: 1px solid rgba(251, 248, 239, 0.1);
-  padding-top: 12px;
-}
-
-.secret-box {
   background: rgba(7, 13, 10, 0.62);
   border: 1px solid rgba(152, 240, 204, 0.22);
   border-radius: 8px;
@@ -677,12 +688,7 @@ a {
 
 .client-report-panel,
 .team-repair-panel {
-  background: rgba(251, 248, 239, 0.055);
-  border: 1px solid rgba(251, 248, 239, 0.12);
-  border-radius: 8px;
   display: grid;
-  gap: 16px;
-  padding: 20px;
 }
 
 .client-report-grid,
@@ -696,9 +702,6 @@ a {
 .team-member-card,
 .issue-board-card {
   align-content: start;
-  background: rgba(7, 13, 10, 0.42);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 10px;
   padding: 16px;
@@ -732,27 +735,6 @@ a {
   gap: 8px;
 }
 
-.client-report-card input,
-.team-member-card input,
-.team-member-card select,
-.issue-board-controls select,
-.issue-board-controls textarea {
-  background: var(--surface-field);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink);
-  min-height: 42px;
-  min-width: 0;
-  padding: 0 12px;
-}
-
-.issue-board-controls textarea {
-  line-height: 1.45;
-  min-height: 86px;
-  padding: 10px 12px;
-  resize: vertical;
-}
-
 .client-report-card input[type="color"] {
   cursor: pointer;
   padding: 4px;
@@ -764,9 +746,6 @@ a {
 }
 
 .domain-row {
-  background: rgba(7, 13, 10, 0.42);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 10px;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -857,9 +836,6 @@ a {
 }
 
 .team-board-summary > div {
-  background: rgba(251, 248, 239, 0.07);
-  border: 1px solid rgba(251, 248, 239, 0.12);
-  border-radius: 8px;
   padding: 14px;
 }
 
@@ -921,16 +897,7 @@ a {
   overflow-wrap: anywhere;
 }
 
-.repair-pill-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .repair-proof-block {
-  background: rgba(251, 248, 239, 0.045);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 12px;
   padding: 12px;
@@ -1085,8 +1052,6 @@ a {
 .link-engine-panel,
 .fan-out-panel {
   display: grid;
-  gap: 18px;
-  padding: clamp(20px, 2.5vw, 28px);
 }
 
 .performance-panel .section-heading,
@@ -1303,16 +1268,7 @@ a {
 }
 
 .competitor-benchmark-panel {
-  background: rgba(251, 248, 239, 0.055);
-  border: 1px solid rgba(251, 248, 239, 0.12);
-  border-radius: 8px;
   display: grid;
-  gap: 16px;
-  padding: 20px;
-}
-
-.competitor-benchmark-panel .section-heading p {
-  color: var(--ink-soft);
 }
 
 .benchmark-metrics {
@@ -1335,9 +1291,6 @@ a {
 
 .benchmark-site {
   align-items: center;
-  background: rgba(7, 13, 10, 0.42);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1378,9 +1331,6 @@ a {
 }
 
 .benchmark-repair {
-  background: rgba(7, 13, 10, 0.38);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 8px;
   padding: 16px;
@@ -1408,59 +1358,19 @@ a {
 .ai-readiness-panel,
 .growth-opportunities-panel,
 .geo-readiness-panel {
-  background: rgba(251, 248, 239, 0.055);
-  border: 1px solid rgba(251, 248, 239, 0.12);
-  border-radius: 8px;
   display: grid;
-  gap: 16px;
-  padding: 20px;
 }
 
-.backlink-audit-panel .section-heading p,
-.crawl-inventory-panel .section-heading p,
-.rendered-crawl-scale-panel .section-heading p,
-.crawl-intelligence-panel .section-heading p,
-.report-delta-panel .section-heading p,
-.remediation-brief-panel .section-heading p,
-.local-seo-panel .section-heading p,
-.keyword-rank-panel .section-heading p,
-.platform-seo-panel .section-heading p,
-.ai-readiness-panel .section-heading p,
-.growth-opportunities-panel .section-heading p,
-.geo-readiness-panel .section-heading p {
-  color: var(--ink-soft);
-}
-
-.backlink-metrics,
-.crawl-inventory-metrics,
-.rendered-crawl-scale-metrics,
-.crawl-intelligence-metrics,
-.report-delta-metrics,
-.remediation-proof-history,
-.local-seo-metrics,
-.keyword-rank-metrics,
-.platform-seo-metrics,
-.ai-readiness-metrics,
-.growth-opportunities-metrics,
-.geo-readiness-metrics {
+.report-layout [class$="-metrics"],
+.remediation-proof-history {
   display: grid;
   gap: 1px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   overflow: hidden;
 }
 
-.backlink-metrics div,
-.crawl-inventory-metrics div,
-.rendered-crawl-scale-metrics div,
-.crawl-intelligence-metrics div,
-.report-delta-metrics div,
-.remediation-proof-history div,
-.local-seo-metrics div,
-.keyword-rank-metrics div,
-.platform-seo-metrics div,
-.ai-readiness-metrics div,
-.growth-opportunities-metrics div,
-.geo-readiness-metrics div {
+.report-layout [class$="-metrics"] > div,
+.remediation-proof-history div {
   align-content: start;
   background: rgba(7, 13, 10, 0.58);
   display: grid;
@@ -1488,9 +1398,6 @@ a {
 .growth-opportunities-row,
 .geo-readiness-priority,
 .geo-check {
-  background: rgba(7, 13, 10, 0.38);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 8px;
   min-width: 0;
@@ -1549,9 +1456,6 @@ a {
 }
 
 .report-delta-column {
-  background: rgba(7, 13, 10, 0.38);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -1706,52 +1610,7 @@ a {
   text-transform: uppercase;
 }
 
-.backlink-priority strong,
-.backlink-priority p,
-.backlink-row strong,
-.backlink-row p,
-.backlink-row small,
-.crawl-inventory-row strong,
-.crawl-inventory-row p,
-.crawl-inventory-row small,
-.rendered-crawl-scale-priority strong,
-.rendered-crawl-scale-priority p,
-.rendered-crawl-scale-row strong,
-.rendered-crawl-scale-row p,
-.rendered-crawl-scale-row small,
-.crawl-intelligence-priority strong,
-.crawl-intelligence-priority p,
-.crawl-intelligence-row strong,
-.crawl-intelligence-row p,
-.crawl-intelligence-row small,
-.local-seo-priority strong,
-.local-seo-priority p,
-.local-seo-row strong,
-.local-seo-row p,
-.local-seo-row small,
-.keyword-rank-priority strong,
-.keyword-rank-priority p,
-.keyword-rank-row strong,
-.keyword-rank-row p,
-.keyword-rank-row small,
-.platform-seo-priority strong,
-.platform-seo-priority p,
-.platform-seo-row strong,
-.platform-seo-row p,
-.platform-seo-row small,
-.ai-readiness-priority strong,
-.ai-readiness-priority p,
-.ai-readiness-row strong,
-.ai-readiness-row p,
-.ai-readiness-row small,
-.growth-opportunities-priority strong,
-.growth-opportunities-priority p,
-.growth-opportunities-row strong,
-.growth-opportunities-row p,
-.growth-opportunities-row small,
-.geo-readiness-priority strong,
-.geo-readiness-priority p,
-.geo-readiness-priority small,
+.report-layout :is([class*="-row"], [class*="-priority"]) :is(strong, p, small),
 .geo-check strong {
   overflow-wrap: anywhere;
 }
@@ -2002,9 +1861,6 @@ a {
 }
 
 .fix-queue-card {
-  background: rgba(7, 13, 10, 0.58);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   display: grid;
   gap: 16px;
   padding: 16px;
@@ -2129,27 +1985,6 @@ a {
   text-transform: uppercase;
 }
 
-.admin-token-form input,
-.invite-form input,
-.fulfillment-grid input,
-.fulfillment-grid select,
-.fulfillment-grid textarea {
-  background: rgba(7, 12, 10, 0.78);
-  border: 1px solid rgba(251, 248, 239, 0.18);
-  border-radius: 8px;
-  color: var(--ink);
-  min-height: 46px;
-  min-width: 0;
-  padding: 0 14px;
-}
-
-.fulfillment-grid textarea {
-  line-height: 1.45;
-  min-height: 92px;
-  padding: 12px 14px;
-  resize: vertical;
-}
-
 .admin-metrics {
   margin-top: 0;
 }
@@ -2172,9 +2007,6 @@ a {
 .pattern-list div,
 .invite-list div,
 .invite-result {
-  background: rgba(7, 13, 10, 0.58);
-  border: 1px solid rgba(251, 248, 239, 0.1);
-  border-radius: 8px;
   color: var(--ink-soft);
 }
 
@@ -2335,9 +2167,6 @@ a {
 }
 
 .page-summary-card {
-  border: 1px solid rgba(251, 248, 239, 0.12);
-  border-radius: 8px;
-  background: rgba(251, 248, 239, 0.04);
   padding: 16px;
 }
 
@@ -2579,24 +2408,7 @@ a {
     grid-template-columns: 1fr;
   }
 
-  .metric-strip,
-  .benchmark-metrics,
-  .backlink-metrics,
-  .crawl-inventory-metrics,
-  .rendered-crawl-scale-metrics,
-  .crawl-intelligence-metrics,
-  .report-delta-metrics,
-  .resource-waterfall-metrics,
-  .local-seo-metrics,
-  .keyword-rank-metrics,
-  .platform-seo-metrics,
-  .ai-readiness-metrics,
-  .growth-opportunities-metrics,
-  .geo-readiness-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .performance-grid {
+  .metric-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -3046,8 +2858,6 @@ a {
 }
 
 .app-card h2 {
-  font-size: 17px;
-  letter-spacing: -0.01em;
   margin: 0;
 }
 
@@ -4501,29 +4311,8 @@ a {
   font-size: 13px;
 }
 
-.report-layout .section-heading h2 {
-  font-size: 19px;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-}
-
-.report-layout .section-heading p {
-  color: var(--ink-muted);
-  font-size: 14px;
-  line-height: 1.5;
-  margin: 2px 0 0;
-}
-
-.report-layout .beta-eyebrow {
-  color: var(--ink-muted);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-}
-
-.report-layout :is(section, aside, article)[class*="-panel"],
 .report-layout .finding-item,
-.report-layout .page-proof,
-.report-layout .paid-panel {
+.report-layout .page-proof {
   background: rgba(251, 248, 239, 0.035);
   border: 1px solid rgba(251, 248, 239, 0.1);
   border-radius: 12px;
@@ -4609,12 +4398,6 @@ a {
 .report-layout .finding-item dd {
   font-size: 14px;
   line-height: 1.5;
-}
-
-.report-layout .paid-panel h3 {
-  font-size: 19px;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
 }
 
 @media (max-width: 560px) {
@@ -5097,7 +4880,7 @@ a {
   align-self: start;
 }
 
-.log-file-input:focus-visible + .link-engine-actions {
+.link-engine-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -5109,7 +4892,7 @@ a {
   padding: 4px 12px;
 }
 
-.log-upload {
+.log-file-input:focus-visible + .log-upload {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -5699,18 +5482,16 @@ a {
 }
 
 .report-language label {
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .report-language select {
-  font: inherit;
+  font-size: 14px;
   min-height: 36px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  background: var(--surface);
-  color: var(--ink);
+  padding: 0 10px;
+  width: auto;
 }
 
 .report-language .form-message {
@@ -5931,6 +5712,35 @@ a {
   gap: 1rem;
 }
 
+.issue-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.issue-toolbar label:first-child {
+  flex: 1 1 220px;
+}
+
+.issue-toolbar input,
+.issue-toolbar select {
+  background: rgba(251, 248, 239, 0.035);
+  border: 1px solid rgba(251, 248, 239, 0.14);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 0 12px;
+  width: 100%;
+}
+
+.issue-toolbar select {
+  width: auto;
+}
+
 .search-months {
   display: grid;
   gap: 4px;
@@ -5957,4 +5767,180 @@ a {
 .search-months small {
   color: var(--ink-muted);
   text-align: right;
+}
+
+/* Design system layer. One field, panel, heading and button look across the signed-in app and report, from
+   tokens.css only. Later features get it for free: a bare <label> + <input> or a "*-panel" section is on brand. */
+.app-shell
+  :where(
+    input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"], [type="hidden"]),
+    select,
+    textarea
+  ) {
+  background: var(--surface-field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: 15px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 14px;
+  transition: border-color var(--duration-fast);
+  width: 100%;
+}
+
+.app-shell :where(textarea) {
+  line-height: 1.5;
+  min-height: 96px;
+  padding: 10px 14px;
+  resize: vertical;
+}
+
+.app-shell :where(input, select, textarea):focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  outline: none;
+}
+
+.app-shell :where(form label:not([class]):not(:has(input[type="checkbox"], input[type="radio"]))) {
+  color: var(--ink-soft);
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 4px 0 6px;
+}
+
+.app-shell :where(form) > :where(.app-button, .app-button-secondary, button[type="submit"]) {
+  justify-self: start;
+}
+
+.app-card > :is(h2, h3) + p,
+.app-card-head p,
+.report-layout .section-heading p {
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 4px 0 0;
+  max-width: 75ch;
+}
+
+.app-card > :is(h2, h3) + p {
+  margin-top: -12px;
+}
+
+.report-layout :is(section, aside, article)[class*="-panel"],
+.report-layout .paid-panel,
+.app-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  gap: 16px;
+  padding: 24px;
+}
+
+.report-layout :is(section, aside, article)[class*="-panel"] :is(section, aside, article)[class*="-panel"] {
+  background: var(--surface-sunken);
+  padding: 16px;
+}
+
+.app-card h2,
+.report-layout .section-heading h2,
+.report-layout .paid-panel h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.3;
+}
+
+.beta-eyebrow,
+.report-layout .beta-eyebrow {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  margin: 0 0 6px;
+}
+
+.app-button,
+.app-button-secondary {
+  border-radius: var(--radius);
+  min-height: 40px;
+  padding: 0 16px;
+}
+
+.report-layout :is([class$="-metrics"], .performance-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+}
+
+.report-layout :is([class*="-row"], [class*="-priority"]) small {
+  font-weight: 500;
+  text-transform: none;
+}
+
+.finding-row-tag {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app-brand {
+  white-space: nowrap;
+}
+
+.app-account-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.app-account-actions .ui-language {
+  flex: 1 0 100%;
+}
+
+.app-account .ui-language select {
+  min-height: 32px;
+}
+
+@media (max-width: 860px) {
+  .app-account-actions .ui-language {
+    flex: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .report-layout :is(section, aside, article)[class*="-panel"],
+  .report-layout .paid-panel,
+  .app-card {
+    padding: 18px;
+  }
+
+  .app-account-label {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .finding-row summary::after {
+    margin-left: auto;
+    order: 2;
+  }
+
+  .finding-row-tag {
+    margin-left: 0;
+  }
+
+  .report-layout .severity-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .severity-filter button {
+    white-space: nowrap;
+  }
 }
