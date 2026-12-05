@@ -42,12 +42,6 @@ const shortNames = (value = "") =>
     .filter(Boolean)
     .map((item) => item.replace(/^https?:\/\/schema\.org\//i, "").replace(/^schema:/i, ""));
 
-function stripScripts(html = "") {
-  return String(html)
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
-}
-
 function addValue(item, name, value) {
   if (!name || item === null) return;
   if (!(name in item)) item[name] = value;
@@ -65,21 +59,24 @@ function parse(html, mode) {
     return null;
   };
   let tags = 0;
-  for (const match of stripScripts(html).matchAll(/<(\/?)([a-zA-Z][\w:-]*)([^>]*)>|([^<]+)/g)) {
-    if (match[4] !== undefined) {
-      for (const frame of stack) if (frame.text !== undefined) frame.text += match[4];
+  for (const match of String(html).matchAll(
+    /<!--[\s\S]*?-->|<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>|<(\/?)([a-zA-Z][\w:-]*)([^>]*)>|([^<]+)/gi
+  )) {
+    if (match[0].startsWith("<!--") || match[1]) continue;
+    if (match[5] !== undefined) {
+      for (const frame of stack) if (frame.text !== undefined) frame.text += match[5];
       continue;
     }
     tags += 1;
     if (tags > MAX_TAGS) break;
-    const tag = match[2].toLowerCase();
-    if (match[1]) {
+    const tag = match[3].toLowerCase();
+    if (match[2]) {
       const at = stack.map((frame) => frame.tag).lastIndexOf(tag);
       if (at < 0) continue;
       for (const frame of stack.splice(at).reverse()) close(frame);
       continue;
     }
-    const attrs = attributes(match[3]);
+    const attrs = attributes(match[4]);
     const props = attrs[propAttr] !== undefined ? shortNames(attrs[propAttr]) : [];
     const scope = mode === "microdata" ? "itemscope" in attrs : attrs.typeof !== undefined;
     const parent = currentItem();
@@ -100,7 +97,7 @@ function parse(html, mode) {
       if (value !== undefined) for (const prop of props) addValue(parent, prop, value);
       else frame.text = "";
     }
-    if (VOID.has(tag) || /\/\s*$/.test(match[3])) close(frame);
+    if (VOID.has(tag) || /\/\s*$/.test(match[4])) close(frame);
     else stack.push(frame);
   }
   for (const frame of stack.reverse()) close(frame);
