@@ -126,6 +126,17 @@ export function keywordRowsFromSearchConsole(
   return rows.sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, Math.max(0, limit));
 }
 
+function analyticsSourceOf(property) {
+  const provider = property.provider || "ga4";
+  return {
+    property: property.property,
+    name: property.displayName || "",
+    provider,
+    label: property.label || "GA4",
+    keyEvents: provider === "ga4"
+  };
+}
+
 export function buildSearchPerformance(input) {
   const wanted = hostKey(input.host);
   const pages = new Map();
@@ -191,10 +202,11 @@ export function buildSearchPerformance(input) {
     previousRange: input.ranges?.previous || null,
     sources: {
       searchConsole: input.searchConsoleSite || null,
-      analytics: input.analyticsProperty?.property
-        ? { property: input.analyticsProperty.property, name: input.analyticsProperty.displayName || "" }
-        : null
+      analytics: input.analyticsProperty?.property ? analyticsSourceOf(input.analyticsProperty) : null
     },
+    ...(Array.isArray(input.analyticsDaily) && input.analyticsDaily.length
+      ? { analyticsDaily: input.analyticsDaily.slice(-62) }
+      : {}),
     currencyCode: input.currencyCode || "",
     totals: { ...totals, revenue: Math.round(totals.revenue * 100) / 100 },
     pages: ranked
@@ -205,7 +217,8 @@ const compareValue = (a, b) =>
   (b.keyEvents || 0) - (a.keyEvents || 0) ||
   (b.revenue || 0) - (a.revenue || 0) ||
   (b.clicks || 0) - (a.clicks || 0) ||
-  (b.impressions || 0) - (a.impressions || 0);
+  (b.impressions || 0) - (a.impressions || 0) ||
+  (b.sessions || 0) - (a.sessions || 0);
 
 function severityRank(severity) {
   const index = SEVERITY_ORDER.indexOf(String(severity || ""));
@@ -261,15 +274,25 @@ export function rankRepairPlanBySearchValue(plan = [], performance) {
 export function searchPerformanceBriefLines(performance) {
   if (performance?.status !== "ready") return [];
   const totals = performance.totals;
+  const analytics = performance.sources?.analytics;
+  const label = analytics?.label || "GA4";
+  const traffic =
+    analytics && analytics.keyEvents === false
+      ? `${totals.sessions} visits from search engines (traffic from ${label})`
+      : `${totals.sessions} organic sessions, ${totals.keyEvents} key events`;
   const lines = [
-    "## Search Console and GA4",
+    `## Search Console and ${label}`,
     "",
-    `Last ${performance.windowDays} days${performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}: ${totals.clicks} clicks, ${totals.impressions} impressions, ${totals.sessions} organic sessions, ${totals.keyEvents} key events.`,
+    `Last ${performance.windowDays} days${performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}: ${totals.clicks} clicks, ${totals.impressions} impressions, ${traffic}.`,
     "The repair plan is ordered by severity, then by the conversions and clicks on the pages each fix touches.",
     ""
   ];
   for (const page of performance.pages.slice(0, 5)) {
-    lines.push(`- ${page.url}: ${page.clicks} clicks, ${page.keyEvents} key events`);
+    lines.push(
+      analytics?.keyEvents === false
+        ? `- ${page.url}: ${page.clicks} clicks, ${page.sessions} visits from search`
+        : `- ${page.url}: ${page.clicks} clicks, ${page.keyEvents} key events`
+    );
   }
   lines.push("");
   return lines;
