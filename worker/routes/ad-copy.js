@@ -48,7 +48,8 @@ export async function runReportAdsChanges(request, env) {
       accessMode: access.accessMode,
       reportId,
       report: reportWithAuditRow(parsed, row, reportId),
-      changeIds
+      changeIds,
+      platform: body?.platform === "microsoft" ? "microsoft" : "google"
     });
     return jsonNoStore({ ok: true, ...result });
   } catch (error) {

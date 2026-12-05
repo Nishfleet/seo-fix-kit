@@ -192,7 +192,20 @@ export function proposedChanges(negatives = [], searchTerms = []) {
     .filter((change) => change.campaigns.length);
 }
 
-export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [] } = {}) {
+const MICROSOFT_WORDING = [
+  [/Google Tag Assistant/g, "UET Tag Helper"],
+  [/import GA4 key events/g, "import Google Analytics goals"],
+  [/Policy manager in Google Ads/g, "the Microsoft Advertising Editorial tab"],
+  [/Google Ads/g, "Microsoft Advertising"]
+];
+
+function forPlatform(item, platform) {
+  if (platform !== "microsoft") return item;
+  const swap = (text) => MICROSOFT_WORDING.reduce((out, [from, to]) => out.replace(from, to), String(text));
+  return { ...item, title: swap(item.title), evidence: swap(item.evidence), fix: swap(item.fix) };
+}
+
+export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], platform = "google" } = {}) {
   const campaigns = data.campaigns || [];
   const searchTerms = data.searchTerms || [];
   const keywords = data.keywords || [];
@@ -209,7 +222,17 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [] }
   const problems = [];
 
   const enabledActions = actions.filter((action) => action.status === "ENABLED");
-  if (totals.cost > 0 && !enabledActions.length) {
+  if (!Array.isArray(data.conversionActions)) {
+    if (totals.cost > 0 && totals.conversions === 0)
+      problems.push(
+        problem(
+          "noConversions",
+          "critical",
+          `The account spent ${fmt(totals.cost)} in 30 days and recorded no conversions.`,
+          "Create a conversion goal for each sale, lead or sign-up on the UET tag (or import Google Analytics goals), check it with UET Tag Helper, so bidding can learn what works."
+        )
+      );
+  } else if (totals.cost > 0 && !enabledActions.length) {
     problems.push(
       problem(
         "noConversions",
@@ -383,7 +406,8 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [] }
       bidding
     })),
     finalHosts,
-    problems
+    platform,
+    problems: problems.map((item) => forPlatform(item, platform))
   };
 }
 
