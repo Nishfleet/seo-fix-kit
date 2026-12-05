@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION, rootSitemap } from "../shared/audit-engine.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
+import { getRevenueMetrics } from "./routes/admin-metrics.js";
 import * as admin from "./routes/admin.js";
 import * as account from "./routes/account.js";
 import * as emailPreferences from "./routes/email-preferences.js";
@@ -13,6 +14,7 @@ import * as roadmap from "./routes/roadmap.js";
 import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as microsoftAds from "./routes/microsoft-ads.js";
 import * as github from "./routes/github.js";
+import * as aiFixes from "./routes/ai-fixes.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
 import * as proof from "./routes/proof.js";
 import * as auditWidget from "./routes/audit-widget.js";
@@ -23,6 +25,7 @@ import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { loadPublicPlans } from "./lib/plan-pricing.js";
+import { approvedQuotes } from "./lib/customer-quotes.js";
 import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
 import {
@@ -518,6 +521,7 @@ app.delete("/admin/session", route(revokeAdminSession));
 app.post("/admin/beta-session", route(admin.createAdminBetaSession));
 app.get("/admin/summary", route(admin.getAdminSummary));
 app.get("/admin/funnel", route(admin.getFunnelSummary));
+app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
@@ -567,6 +571,9 @@ app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/api/shopify/billing/return", route(finishShopifyCharge));
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
+app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
+app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
 app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
 app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
 app.post("/api/reports/:id/split-tests", paramRoute(proof.startSplitTest));
@@ -660,7 +667,11 @@ app.get("/check", htmlPage(checkHtml));
 app.get("/methodology", htmlPage(pages.methodologyHtml));
 app.get("/pricing", async (c) =>
   textResponse(
-    pages.pricingHtml(originOf(c), await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) })),
+    pages.pricingHtml(
+      originOf(c),
+      await loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }),
+      await approvedQuotes(c.env)
+    ),
     "text/html; charset=utf-8",
     { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
   )
@@ -711,9 +722,13 @@ async function proofPage(c) {
     new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
   return acceptsMarkdown
     ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
-    : textResponse(pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env)), "text/html; charset=utf-8", {
-        "cache-control": "public, max-age=900"
-      });
+    : textResponse(
+        pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env)),
+        "text/html; charset=utf-8",
+        {
+          "cache-control": "public, max-age=900"
+        }
+      );
 }
 app.get("/proof", proofPage);
 app.get("/proof.md", proofPage);
