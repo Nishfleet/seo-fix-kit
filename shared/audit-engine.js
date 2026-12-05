@@ -69,6 +69,7 @@ import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
+import { searchForecast } from "./proof-forecast.js";
 import { buildStoreMarkupAudit, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
@@ -579,6 +580,8 @@ export function createAuditEngine({
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
+      const forecast = searchForecast(report);
+      if (forecast.status === "ready") report.searchForecast = forecast;
     }
 
     const contentRefresh = buildContentRefresh({
