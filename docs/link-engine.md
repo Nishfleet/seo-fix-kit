@@ -52,7 +52,7 @@ robots.txt obeyed, private addresses refused.
   from the prospect's home page and up to three contact pages. Cached 30 days.
 - **Did the promised link go live** (`POST check-links`): each prospect with a "page where they'll add your link"
   is fetched; the result (live, nofollow, noindexed page, not there yet, page gone) is saved on the outreach row
-  (migration 0141) and a live link moves "Replied" to "Won".
+  (migration 0142) and a live link moves "Replied" to "Won".
 - **Outreach drafts** (`POST draft`): a short email per prospect from Claude, $0.03 from the plan allowance.
 - **Why a link was lost**: the live link checker (`server/crawl-links.js`) and the imported-backlink audit now
   say whether the linking page was deleted, redirects elsewhere, was noindexed, dropped the link, or made it
