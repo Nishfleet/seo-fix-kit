@@ -51,6 +51,7 @@ const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
 const CallRailProofPanel = lazy(() =>
   import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
 );
+const BigQueryPanel = lazy(() => import("./BigQueryPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -713,6 +714,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <AiCrawlerPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />
                   <CallRailPanel />
+                  <BigQueryPanel host={new URL(report.url).hostname} />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">
