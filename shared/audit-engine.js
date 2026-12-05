@@ -74,7 +74,14 @@ import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
-import { ampProbeTargets, docsProbeHosts, siteSignalFindings } from "./site-signal-rules.js";
+import {
+  ampProbeTargets,
+  docsProbeHosts,
+  experienceFindings,
+  pdfFacts,
+  pdfProbeTargets,
+  siteSignalFindings
+} from "./site-signal-rules.js";
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
@@ -469,6 +476,7 @@ export function createAuditEngine({
       ...hygieneFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -940,6 +948,8 @@ export function createAuditEngine({
     const validators = homeOk ? conditionalRequestHeaders(home.headers) : null;
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
+    const pdfTargets = pdfProbeTargets(pages);
+    const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
     const docsHosts = docsProbeHosts(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
@@ -961,7 +971,9 @@ export function createAuditEngine({
       ampResults,
       docsResults,
       appLinkResults,
-      localeResult
+      localeResult,
+      pdfResults,
+      greenResult
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -988,7 +1000,13 @@ export function createAuditEngine({
         docsHosts.map((host) => Promise.all([fetchText(`https://${host}/`), fetchText(`https://${host}/sitemap.xml`)]))
       ),
       Promise.all(appPaths.map((path) => fetchText(`${origin}${path}`))),
-      homeOk ? fetchText(conditionalUrl, { headers: { "accept-language": "de-DE,de;q=0.9" } }) : null
+      homeOk ? fetchText(conditionalUrl, { headers: { "accept-language": "de-DE,de;q=0.9" } }) : null,
+      Promise.all(pdfTargets.map((url) => fetchText(url, { anyType: true }))),
+      checkGreenHost
+        ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
+            anyType: true
+          })
+        : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1071,6 +1089,23 @@ export function createAuditEngine({
         redirected: appLinkResults[position].url !== `${origin}${path}`,
         body: appLinkResults[position].body.slice(0, 20_000)
       })),
+      pdfs: pdfTargets.map((url, position) => {
+        const result = pdfResults[position];
+        return {
+          url,
+          status: result.status,
+          bytes: Number(result.headers?.["content-length"]) || result.htmlBytes || 0,
+          ...(result.status === 200 && /pdf/i.test(result.contentType) ? pdfFacts(result.body, result.htmlBytes) : {})
+        };
+      }),
+      greenHost: (() => {
+        try {
+          const data = greenResult?.status === 200 ? JSON.parse(greenResult.body) : null;
+          return data && typeof data.green === "boolean" ? { green: data.green, hostedBy: data.hosted_by || "" } : null;
+        } catch {
+          return null;
+        }
+      })(),
       locale: localeResult
         ? {
             status: localeResult.status,
@@ -1433,7 +1468,7 @@ export function createAuditEngine({
     }
   }
 
-  async function fetchText(url, { userAgent = "", headers = null } = {}) {
+  async function fetchText(url, { userAgent = "", headers = null, anyType = false } = {}) {
     const failed = (error, responseTimeMs = null) => ({
       ok: false,
       status: null,
@@ -1465,7 +1500,7 @@ export function createAuditEngine({
 
       const contentType = response.headers.get("content-type") || "";
       const read =
-        contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
+        anyType || contentType.includes("text") || contentType.includes("html") || contentType.includes("xml")
           ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
           : { text: "", bytes: 0 };
       const body = read.text;
@@ -2013,7 +2048,45 @@ async function extractRenderedFacts(browser, url, options = {}) {
             duplicateIds: [...referenced].filter((id) => (counts.get(id) || 0) > 1).slice(0, 5),
             autoplaySound: [...document.querySelectorAll("video[autoplay], audio[autoplay]")].filter(
               (node) => !node.muted && !node.hasAttribute("muted")
-            ).length
+            ).length,
+            overlays: (() => {
+              const width = window.innerWidth || 0;
+              const height = window.innerHeight || 0;
+              if (!width || !height) return [];
+              const seen = new Set();
+              const found = [];
+              for (const [x, y] of [
+                [0.5, 0.5],
+                [0.25, 0.3],
+                [0.75, 0.3],
+                [0.25, 0.75],
+                [0.75, 0.75],
+                [0.5, 0.92]
+              ]) {
+                let node = document.elementFromPoint(width * x, height * y);
+                while (node && node !== document.body && node !== document.documentElement) {
+                  const style = getComputedStyle(node);
+                  if (style.position === "fixed" || style.position === "sticky") {
+                    if (!seen.has(node)) {
+                      seen.add(node);
+                      const box = node.getBoundingClientRect();
+                      const area =
+                        Math.max(0, Math.min(box.right, width) - Math.max(box.left, 0)) *
+                        Math.max(0, Math.min(box.bottom, height) - Math.max(box.top, 0));
+                      if (style.visibility !== "hidden" && Number(style.opacity) > 0.1)
+                        found.push({
+                          cover: Math.round((100 * area) / (width * height)),
+                          text: (node.innerText || "").replace(/\s+/g, " ").trim().slice(0, 160),
+                          label: `${node.id || ""} ${String(node.className || "")}`.trim().slice(0, 80)
+                        });
+                    }
+                    break;
+                  }
+                  node = node.parentElement;
+                }
+              }
+              return found.filter((item) => item.cover >= 15).slice(0, 4);
+            })()
           };
         })(),
         ads: (() => {

@@ -2,6 +2,18 @@ const LIST = 4;
 const THIN_HOST_WORDS = 150;
 const MAX_DOCS_HOSTS = 2;
 const MAX_AMP_PROBES = 3;
+const MAX_PDF_PROBES = 5;
+const PDF_FULL_READ = 1_000_000;
+const PDF_SLOW_BYTES = 10 * 1024 * 1024;
+const PDF_INDEX_LIMIT = 64 * 1024 * 1024;
+const GRAMS_PER_GB = 0.3 * 494;
+const CARBON_NOTICE_GRAMS = 0.5;
+const POPUP_COVER = 30;
+const COOKIE_COVER = 30;
+const COOKIE_TEXT = /\b(?:cookies?|consent|gdpr|privacy (?:settings|preferences|choices)|we value your privacy)\b/i;
+const ALLOWED_INTERSTITIAL =
+  /\b(?:age|over (?:18|19|21)|of legal|log ?in|sign ?in|password|verify you are)\b|\b(?:18|21)\+/i;
+const APP_TEXT = /\b(?:app store|google play|get the app|download (?:our|the) app|open (?:in|the) app|use the app)\b/i;
 
 const MEDIA_EMBED =
   /(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|vimeo\.com|wistia\.(?:com|net)|loom\.com|google\.com|spotify\.com|soundcloud\.com|twitter\.com|x\.com|instagram\.com|facebook\.com|tiktok\.com|calendly\.com|typeform\.com|stripe\.com|recaptcha\.net)$/i;
@@ -435,6 +447,131 @@ export function siteSignalFindings({ pages = [], probes = {} } = {}) {
         }
       )
     );
+
+  return findings;
+}
+
+export function overlayKind(overlay = {}) {
+  const text = `${overlay.text || ""} ${overlay.label || ""}`;
+  if (COOKIE_TEXT.test(text)) return "cookie";
+  if (APP_TEXT.test(text)) return "app";
+  if (ALLOWED_INTERSTITIAL.test(text)) return "allowed";
+  return "popup";
+}
+
+export function pdfFacts(body = "", bytesRead = 0) {
+  const text = String(body || "");
+  const title =
+    text.match(/\/Title\s*\(((?:\\.|[^\\)])*)\)/)?.[1] ||
+    text.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([^<]*)<\/rdf:li>/)?.[1] ||
+    (/\/Title\s*<[0-9a-f\s]+>/i.test(text) ? "(encoded)" : "");
+  const tagged = /\/MarkInfo\s*<<[^>]*\/Marked\s+true/.test(text) || /\/StructTreeRoot\b/.test(text);
+  const complete = bytesRead > 0 && bytesRead <= PDF_FULL_READ && !/\/Type\s*\/ObjStm\b/.test(text);
+  return { title: title.trim(), tagged, certain: complete };
+}
+
+export function pdfProbeTargets(pages = []) {
+  const urls = new Set();
+  for (const page of pages)
+    for (const link of page.static?.internalLinks || []) {
+      try {
+        if (/\.pdf$/i.test(new URL(link.href).pathname)) urls.add(link.href.split("#")[0]);
+      } catch {
+        continue;
+      }
+      if (urls.size >= MAX_PDF_PROBES) return [...urls];
+    }
+  return [...urls];
+}
+
+export function carbonPerView(bytes = 0) {
+  return Math.round(((Number(bytes) || 0) / 1e9) * GRAMS_PER_GB * 100) / 100;
+}
+
+export function experienceFindings({ pages = [], probes = {} } = {}) {
+  const findings = [];
+  const rendered = pages.filter((page) => page.renderMode === "rendered" && page.rendered?.domHygiene?.overlays);
+  const overlaysOf = (page) =>
+    page.rendered.domHygiene.overlays.map((overlay) => ({ ...overlay, kind: overlayKind(overlay) }));
+  const label = (page) => pathOf(page.finalUrl || page.url);
+
+  const popups = rendered
+    .map((page) => ({
+      page,
+      overlay: overlaysOf(page).find((item) => ["popup", "app"].includes(item.kind) && item.cover >= POPUP_COVER)
+    }))
+    .filter((item) => item.overlay);
+  if (popups.length)
+    findings.push(
+      finding(
+        "warning",
+        "A popup covers the page as soon as it opens",
+        "Google demotes pages where a popup or app-install interstitial hides the content right after a visitor arrives from search, especially on phones. Visitors also leave faster when the first thing they see is a box to close.",
+        `${listed(popups.map(({ page, overlay }) => `${label(page)}: ${overlay.kind === "app" ? "app install prompt" : "popup"} covering ${overlay.cover}% of the screen ("${overlay.text.slice(0, 60)}")`))}.`,
+        "Show the offer as a banner that takes a small part of the screen, or open it after the visitor scrolls or before they leave. For apps, use a Smart App Banner (apple-itunes-app meta tag) instead of a full-screen prompt.",
+        { source: "https://developers.google.com/search/docs/appearance/avoid-intrusive-interstitials" }
+      )
+    );
+
+  const cookies = rendered
+    .map((page) => ({
+      page,
+      overlay: overlaysOf(page).find((item) => item.kind === "cookie" && item.cover >= COOKIE_COVER)
+    }))
+    .filter((item) => item.overlay);
+  if (cookies.length)
+    findings.push(
+      finding(
+        "notice",
+        "The cookie banner covers a large part of the screen",
+        "Cookie notices are allowed, but a banner this large often becomes the Largest Contentful Paint element or shifts the layout when it appears, which hurts Core Web Vitals, and it hides your content on first view.",
+        `${listed(cookies.map(({ page, overlay }) => `${label(page)} (${overlay.cover}% of the screen)`))}.`,
+        "Make the banner a compact bar at the bottom of the screen, reserve its space or overlay it without moving content, and load the consent script early so it doesn't appear late.",
+        { source: "https://web.dev/articles/cookie-notice-best-practices" }
+      )
+    );
+
+  const pdfs = (probes.pdfs || []).filter((pdf) => pdf.status === 200);
+  const huge = pdfs.filter((pdf) => pdf.bytes > PDF_SLOW_BYTES);
+  const untitled = pdfs.filter((pdf) => pdf.certain && !pdf.title);
+  const untagged = pdfs.filter((pdf) => pdf.certain && !pdf.tagged);
+  if (huge.length || untitled.length || untagged.length)
+    findings.push(
+      finding(
+        huge.some((pdf) => pdf.bytes > PDF_INDEX_LIMIT) ? "warning" : "notice",
+        "Linked PDFs need attention",
+        "Google indexes PDFs and shows them in results. It uses the PDF's Title property as the result title, skips files over 64 MB, and screen readers can only follow tagged PDFs.",
+        [
+          huge.length
+            ? `too large: ${listed(huge.map((pdf) => `${pathOf(pdf.url)} (${Math.round(pdf.bytes / 1048576)} MB)`))}`
+            : "",
+          untitled.length ? `no title: ${listed(untitled.map((pdf) => pathOf(pdf.url)))}` : "",
+          untagged.length ? `not tagged for accessibility: ${listed(untagged.map((pdf) => pathOf(pdf.url)))}` : ""
+        ]
+          .filter(Boolean)
+          .join("; ") + ".",
+        "Set a descriptive Title in each PDF's document properties, export it as a tagged PDF (Word and InDesign have an accessibility option), and compress or split files over 10 MB. Where the content matters for search, publish it as an HTML page too.",
+        { source: "https://developers.google.com/search/docs/crawling-indexing/indexing-file-types" }
+      )
+    );
+
+  const home = pages.find((page) => page.resourceWaterfall?.summary?.totalTransferBytes);
+  if (home) {
+    const summary = home.resourceWaterfall.summary;
+    const grams = carbonPerView(summary.totalTransferBytes);
+    const green = probes.greenHost;
+    if (grams >= CARBON_NOTICE_GRAMS)
+      findings.push(
+        finding(
+          "notice",
+          "Each page view has a high carbon footprint",
+          "Every megabyte a page downloads uses energy in data centres, networks and devices. Lighter pages load faster, cost less on mobile data and emit less CO2.",
+          `${label(home)} downloads ${(summary.totalTransferBytes / 1048576).toFixed(1)} MB (scripts ${(summary.scriptBytes / 1048576).toFixed(1)} MB, images ${(summary.imageBytes / 1048576).toFixed(1)} MB, fonts ${((summary.fontBytes || 0) / 1048576).toFixed(1)} MB), about ${grams} g CO2e per view by the Sustainable Web Design model v4${green ? (green.green ? `. The host${green.hostedBy ? ` (${green.hostedBy})` : ""} runs on green energy` : ". The host isn't listed as running on green energy") : ""}.`,
+          "Cut the biggest category first: compress and resize images, remove unused scripts and fonts. A green host (listed by the Green Web Foundation) lowers the remaining footprint.",
+          { effort: "1-3 hours", source: "https://sustainablewebdesign.org/estimating-digital-emissions/" }
+        )
+      );
+  }
 
   return findings;
 }

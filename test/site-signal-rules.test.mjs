@@ -150,3 +150,83 @@ test("page findings: framed content, lazy images, overlays, JS-only translation;
   );
   assert.deepEqual(siteSignalFindings({ pages: [clean] }), []);
 });
+
+test("overlays, PDFs and page carbon", async () => {
+  const { experienceFindings, overlayKind, pdfFacts, pdfProbeTargets, carbonPerView } =
+    await import("../shared/site-signal-rules.js");
+  assert.equal(overlayKind({ text: "We use cookies to improve your experience" }), "cookie");
+  assert.equal(overlayKind({ text: "Get the app on Google Play" }), "app");
+  assert.equal(overlayKind({ text: "Please confirm you are over 18" }), "allowed");
+  assert.equal(overlayKind({ text: "Join our list and get 10% off" }), "popup");
+  const rendered = (overlays) => ({
+    url: "https://a.example/",
+    renderMode: "rendered",
+    rendered: { domHygiene: { overlays } }
+  });
+  const run = (pages, probes = {}) => experienceFindings({ pages, probes }).map((item) => item.title);
+  assert.deepEqual(run([rendered([{ cover: 70, text: "Join our list and get 10% off", label: "modal" }])]), [
+    "A popup covers the page as soon as it opens"
+  ]);
+  assert.deepEqual(run([rendered([{ cover: 45, text: "We use cookies", label: "consent" }])]), [
+    "The cookie banner covers a large part of the screen"
+  ]);
+  assert.deepEqual(
+    run([
+      rendered([
+        { cover: 12, text: "We use cookies", label: "" },
+        { cover: 90, text: "Sign in to continue", label: "" },
+        { cover: 20, text: "Subscribe", label: "" }
+      ])
+    ]),
+    []
+  );
+
+  const tagged =
+    "%PDF-1.7\n1 0 obj << /Type /Catalog /MarkInfo << /Marked true >> /StructTreeRoot 2 0 R >> endobj\n3 0 obj << /Title (Price list 2026) >> endobj";
+  assert.deepEqual(pdfFacts(tagged, tagged.length), { title: "Price list 2026", tagged: true, certain: true });
+  const bare = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj";
+  assert.deepEqual(pdfFacts(bare, bare.length), { title: "", tagged: false, certain: true });
+  assert.equal(pdfFacts(`${bare} 5 0 obj << /Type /ObjStm /N 3 >>`, 200).certain, false);
+  assert.deepEqual(
+    pdfProbeTargets([
+      { static: { internalLinks: [{ href: "https://a.example/a.pdf#page=2" }, { href: "https://a.example/b" }] } }
+    ]),
+    ["https://a.example/a.pdf"]
+  );
+  const pdfTitles = run([], {
+    pdfs: [
+      { url: "https://a.example/a.pdf", status: 200, bytes: 20 * 1048576, title: "A", tagged: true, certain: true },
+      { url: "https://a.example/b.pdf", status: 200, bytes: 1000, title: "", tagged: false, certain: true },
+      { url: "https://a.example/c.pdf", status: 200, bytes: 1000, title: "", tagged: false, certain: false }
+    ]
+  });
+  assert.deepEqual(pdfTitles, ["Linked PDFs need attention"]);
+  const pdfFinding = experienceFindings({
+    pages: [],
+    probes: {
+      pdfs: [{ url: "https://a.example/b.pdf", status: 200, bytes: 1000, title: "", tagged: false, certain: true }]
+    }
+  })[0];
+  assert.match(pdfFinding.evidence, /no title: \/b\.pdf; not tagged for accessibility: \/b\.pdf/);
+
+  assert.equal(carbonPerView(1e9), 148.2);
+  assert.equal(carbonPerView(0), 0);
+  const heavy = {
+    url: "https://a.example/",
+    resourceWaterfall: { summary: { totalTransferBytes: 5e6, scriptBytes: 2e6, imageBytes: 2.5e6, fontBytes: 5e5 } }
+  };
+  const carbon = experienceFindings({
+    pages: [heavy],
+    probes: { greenHost: { green: true, hostedBy: "Example Host" } }
+  });
+  assert.equal(carbon[0].title, "Each page view has a high carbon footprint");
+  assert.match(carbon[0].evidence, /about 0\.74 g CO2e per view.*Example Host/);
+  const light = { url: "https://a.example/", resourceWaterfall: { summary: { totalTransferBytes: 1e6 } } };
+  assert.deepEqual(experienceFindings({ pages: [light] }), []);
+});
+
+test("popup words inside longer words don't make a popup look allowed", async () => {
+  const { overlayKind } = await import("../shared/site-signal-rules.js");
+  assert.equal(overlayKind({ text: "Message us on this page for an image discount" }), "popup");
+  assert.equal(overlayKind({ text: "You must be 21+ to enter" }), "allowed");
+});
