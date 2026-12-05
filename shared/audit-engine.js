@@ -23,6 +23,7 @@ import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growt
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
+import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
@@ -497,6 +498,21 @@ export function createAuditEngine({
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
+    }
+
+    const contentRefresh = buildContentRefresh({
+      pages,
+      searchPerformance: report.searchPerformance,
+      findings,
+      now: clock.now()
+    });
+    if (contentRefresh.status === "ready") {
+      report.contentRefresh = contentRefresh;
+      const refreshRepairs = contentRefreshRepairs(contentRefresh);
+      if (refreshRepairs.length) {
+        repairPlan = mergeRepairPlans(repairPlan, refreshRepairs);
+        report.repairPlan = repairPlan;
+      }
     }
 
     const growthOpportunities = buildGrowthOpportunities(report);
