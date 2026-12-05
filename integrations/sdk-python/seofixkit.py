@@ -168,6 +168,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks/{_need(params, 'stack_id')}", body=body, query=None)
 
+    def publish_post(self, params=None, body=None):
+        """Publish a draft from your own account. POST /v1/audits/{audit_id}/post-stacks/{stack_id}/publish"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks/{_need(params, 'stack_id')}/publish", body=body, query=None)
+
     def nudge_post_stack_indexing(self, params=None):
         """Ask search engines to recrawl the target page. POST /v1/audits/{audit_id}/post-stacks/{stack_id}/index"""
         params = params or {}

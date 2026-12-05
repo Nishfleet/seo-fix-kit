@@ -983,6 +983,51 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/post-stacks/{stack_id}/publish": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/StackId" }],
+      post: {
+        operationId: "publishPost",
+        summary: "Publish a draft from your own account",
+        description:
+          "Publishes one draft publicly from the account you connected in the app and records its URL: github_gist (a gist-only GitHub token), google_doc (your Google connection with Docs allowed; the doc is shared and published to the web) or linkedin (your LinkedIn sign-in). Other channels don't allow apps to post: open the draft's composeUrl instead. Returns 409 with code NOT_CONNECTED until the account is connected. Needs a paid plan.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["channel"],
+                properties: { channel: { type: "string", enum: ["github_gist", "google_doc", "linkedin"] } }
+              },
+              example: { channel: "github_gist" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The post stack, with the published post's URL.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "stack"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    stack: { $ref: "#/components/schemas/PostStack" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/post-stacks/{stack_id}/index": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/StackId" }],
       post: {

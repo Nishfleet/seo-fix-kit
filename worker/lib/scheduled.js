@@ -26,6 +26,7 @@ import { translateMissingUiStrings } from "../routes/ui-translation.js";
 import { refreshGoogleUpdates } from "./site-notes.js";
 import { recordHeartbeats } from "./reliability.js";
 import { pollUpstreamStatus } from "./upstream-status.js";
+import { recheckDuePostStacks } from "./post-stack.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -63,6 +64,7 @@ function scheduledTasks(env) {
   tasks.push(["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]);
   tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
+  tasks.push(["recheckDuePostStacks", (scheduledEnv) => recheckDuePostStacks(scheduledEnv)]);
   tasks.push(["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)]);
   return tasks;
 }

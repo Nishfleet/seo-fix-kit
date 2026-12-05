@@ -27,7 +27,8 @@ function cleanWebhookEvents(events) {
     "traffic.dropped",
     "site.expiring",
     "crawlers.silent",
-    "connection.broken"
+    "connection.broken",
+    "post_stack.post_lost"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
@@ -43,7 +44,8 @@ const SLACK_ALERT_EVENTS = [
   "site.expiring",
   "crawlers.silent",
   "ai_visibility.citation_lost",
-  "connection.broken"
+  "connection.broken",
+  "post_stack.post_lost"
 ];
 
 async function apiWebhookSigningSecret(env, webhookId) {

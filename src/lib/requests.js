@@ -545,6 +545,29 @@ export const nudgePostStackIndexing = async (reportId, stackId) =>
     {},
     "That didn’t go through. Try again."
   );
+export const publishPostStackPost = async (reportId, stackId, channel) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/post-stacks/${enc(stackId)}/publish`,
+    { channel },
+    "That wasn’t published. Try again."
+  );
+export const fetchPublishAccounts = async () =>
+  apiFetch("/api/post-publish", { fallbackError: "Your publishing accounts didn’t load." });
+export const saveGistToken = async (token) =>
+  send("PUT", "/api/post-publish/github_gist", { token }, "That token wasn’t saved. Try again.");
+export const disconnectPublishAccount = async (channel) =>
+  send("DELETE", `/api/post-publish/${enc(channel)}`, undefined, "That account wasn’t disconnected. Try again.");
+export async function startLinkedinConnect(returnTo) {
+  const payload = await send(
+    "POST",
+    "/api/post-publish/linkedin/connect",
+    { returnTo },
+    "LinkedIn sign-in didn’t start. Try again."
+  );
+  window.location.assign(payload.url);
+  return payload;
+}
 export const fetchReviews = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
 export const draftReviewReplies = async (reportId, reviews) =>

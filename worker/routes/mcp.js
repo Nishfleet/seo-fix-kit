@@ -17,7 +17,7 @@ import {
 } from "./developer-api.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
-import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
+import { CHANNEL_IDS, POST_STATUSES, PUBLISHABLE_CHANNELS } from "../../shared/post-stack.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
@@ -446,6 +446,34 @@ function createServer(request, env, ctx) {
         method: "PUT",
         body: input
       })
+  );
+
+  server.registerTool(
+    "publish_post",
+    {
+      title: "Publish a post stack draft",
+      annotations: {
+        title: "Publish a post stack draft",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Publishes one draft of a post stack from the owner's own connected account and records its URL: github_gist (public gist, needs a gist-only GitHub token saved in the app), google_doc (a Google Doc shared and published to the web, needs the owner's Google connection with Docs allowed) or linkedin (a public post, needs the owner's LinkedIn sign-in). Other channels can't be published by apps: use the draft's composeUrl. This posts publicly in the owner's name, so call it only after the owner approved this exact draft. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        stack_id: z.string(),
+        channel: z.enum(PUBLISHABLE_CHANNELS),
+        confirm: z.literal(true).describe("true only after the owner approved publishing this exact draft")
+      })
+    },
+    ({ audit_id, stack_id, channel }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/post-stacks/${encodeURIComponent(stack_id)}/publish`,
+        apiPostStacks,
+        { method: "POST", body: { channel } }
+      )
   );
 
   server.registerTool(

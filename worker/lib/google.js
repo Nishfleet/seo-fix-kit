@@ -36,9 +36,10 @@ export const GOOGLE_SCOPES = {
   business: "https://www.googleapis.com/auth/business.manage",
   merchant: "https://www.googleapis.com/auth/content",
   ads: "https://www.googleapis.com/auth/adwords",
-  indexing: "https://www.googleapis.com/auth/indexing"
+  indexing: "https://www.googleapis.com/auth/indexing",
+  docs: "https://www.googleapis.com/auth/drive.file"
 };
-export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing"];
+export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing", "docs"];
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
