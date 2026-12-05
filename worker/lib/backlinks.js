@@ -9,6 +9,7 @@ import {
 } from "../../shared/backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
+import { siteActivityFor } from "./site-watch.js";
 
 const POINTER_TTL_MS = 10 * 60_000;
 
@@ -130,8 +131,12 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile) {
   }
   await rememberBacklinkTargets(env, [job.target_url, ...competitorUrls]);
   if (profile?.status !== "ready") return;
-  const backlinks = await backlinksFor(env, profile.target.domain, refPairs(profile));
+  const [backlinks, activity] = await Promise.all([
+    backlinksFor(env, profile.target.domain, refPairs(profile)),
+    siteActivityFor(env, [job.target_url, ...competitorUrls]).catch(() => [])
+  ]);
   if (backlinks) profile.backlinks = backlinks;
+  if (activity.length) profile.siteActivity = activity;
 }
 
 export function refPairs(profile) {

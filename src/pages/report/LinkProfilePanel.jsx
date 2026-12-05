@@ -51,6 +51,23 @@ export default function LinkProfilePanel({ profile }) {
         {profile.competitors.map((row) => (
           <SiteRow key={row.domain} row={row} label="Competitor" />
         ))}
+        {profile.siteActivity?.map((site) => (
+          <KeywordRankRow
+            key={`activity-${site.domain}`}
+            label={`New pages · ${formatCount(site.newLast7)} this week, ${formatCount(site.newLast30)} in 30 days`}
+            title={site.domain === profile.target.domain ? `${site.domain} (you)` : site.domain}
+            detail={
+              site.pages.length
+                ? site.pages
+                    .slice(0, 3)
+                    .map((page) => `${page.title || page.url} (${page.firstSeen})`)
+                    .join(" · ")
+                : "No new pages seen lately."
+            }
+            proof={`Read daily from its sitemaps and feed, ${formatCount(site.urlCount)} pages known, last checked ${site.checkedAt}.`}
+            tone={site.newLast30 > 0 && site.domain !== profile.target.domain ? "is-lost" : ""}
+          />
+        ))}
         {profile.linkGap.slice(0, 10).map((row) => (
           <KeywordRankRow
             key={`gap-${row.domain}`}

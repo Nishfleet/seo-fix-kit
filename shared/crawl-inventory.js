@@ -206,7 +206,7 @@ async function fetchSitemap(url, fetcher, options = {}) {
   }
 }
 
-function parseSitemap(xml = "", baseUrl = "") {
+export function parseSitemap(xml = "", baseUrl = "") {
   const text = String(xml || "");
   if (!text.trim()) return { type: "empty", urls: [], sitemaps: [], error: "Sitemap body was empty." };
   const sitemaps = [...text.matchAll(/<sitemap\b[\s\S]*?<\/sitemap>/gi)]
@@ -234,7 +234,7 @@ function parseSitemap(xml = "", baseUrl = "") {
   };
 }
 
-const sitemapLocationsFromRobots = (body = "") =>
+export const sitemapLocationsFromRobots = (body = "") =>
   String(body || "")
     .split(/\r?\n/)
     .map((line) => line.match(/^\s*sitemap\s*:\s*(\S+)/i)?.[1] || "")

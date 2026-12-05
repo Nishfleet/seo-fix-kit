@@ -126,6 +126,21 @@ Report panels say how old each source is (link graph, backlinks crawl, last
 re-check, news links, the oldest Google result read for AI Overviews), so
 nothing stale passes as fresh.
 
+## Site watch
+
+`server/watch-sites.js`, run daily by `.github/workflows/site-watch.yml`,
+reads every tracked site's sitemaps (from `robots.txt`, else `/sitemap.xml`;
+up to 12 files a site, newest child sitemap first; gzipped sitemaps are
+skipped) and the RSS or Atom feeds its homepage links to, with the same polite
+fetcher and robots rules as the link crawler. `watch/<domain>.json.gz` keeps
+FNV-1a hashes of up to 50,000 known URLs and the pages first seen in the last
+90 days (with title, date and whether the sitemap or the feed showed it). The
+first run learns the site and only counts pages dated in the last 90 days as
+recent; after that, any URL not seen before is new that day.
+
+Paid reports show, for the site and its competitors, how many pages each
+added this week and in 30 days, with the newest three, in the links panel.
+
 ## Switching it on
 
 1. The `production` environment's `CLOUDFLARE_API_TOKEN` already needs
