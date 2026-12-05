@@ -65,6 +65,7 @@ import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
 import { agenciesHtml, pressHtml, securityHtml } from "./routes/company-pages.js";
+import * as growth from "./routes/growth-pages.js";
 import {
   getBillingSummary,
   finishShopifyCharge,
@@ -570,6 +571,26 @@ app.get("/blog/:slug", (c) => {
 app.get("/vs/:slug", (c) => {
   const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+});
+const optionalPage = (render) => (c) => {
+  const html = render(originOf(c), c.req.param("slug"));
+  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
+};
+app.get("/vs", htmlPage(growth.comparisonsIndexHtml));
+app.get("/alternatives/:slug", optionalPage(growth.alternativesHtml));
+app.get("/integrations", htmlPage(growth.integrationsIndexHtml));
+app.get("/integrations/:slug", optionalPage(growth.integrationHtml));
+app.get("/glossary", htmlPage(growth.glossaryIndexHtml));
+app.get("/glossary/:slug", optionalPage(growth.glossaryTermHtml));
+app.get("/templates", htmlPage(growth.templatesIndexHtml));
+app.get("/templates/:slug", optionalPage(growth.templateHtml));
+app.get("/templates/:slug/:file", (c) => {
+  const file = growth.templateDownload(c.req.param("slug"), c.req.param("file"));
+  if (!file) return c.notFound();
+  return textResponse(file.body, file.contentType, {
+    "content-disposition": `attachment; filename="${file.filename}"`,
+    "x-robots-tag": "noindex"
+  });
 });
 app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", htmlPage(checkHtml));
