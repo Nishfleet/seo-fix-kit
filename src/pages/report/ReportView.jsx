@@ -46,6 +46,7 @@ const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
+const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
 
 const lazyPanel = (name) => lazy(() => import("./AiReadinessPanels.jsx").then((module) => ({ default: module[name] })));
 const AiAnswerReadinessPanel = lazyPanel("AiAnswerReadinessPanel");
@@ -132,6 +133,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <SearchOpportunitiesPanel opportunities={searchOpportunities} />
       </Suspense>
     ),
+    report.contentRefresh?.status === "ready" &&
+      (report.contentRefresh.hasSearchData || report.contentRefresh.pageTypes.length > 1) && (
+        <Suspense key="content-refresh" fallback={null}>
+          <ContentRefreshPanel refresh={report.contentRefresh} brandSplit={searchPerformance?.brandSplit || null} />
+        </Suspense>
+      ),
     competitorBenchmark?.status === "ready" && (
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />
     ),
