@@ -174,3 +174,34 @@ gives the last good capture; its title is read from the raw `id_` copy, so the
 owner can see what the page was and redirect it to the closest live page.
 Code: `worker/lib/broken-link-targets.js`. Lookups that fail or time out (10 s)
 are skipped.
+
+## Paid backlink data (DataForSEO)
+
+With `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` set (the same keys as AI
+Overviews), each paid audit also asks DataForSEO's Backlinks API for the
+audited site's live backlinks (`worker/lib/paid-backlinks.js`):
+`POST https://api.dataforseo.com/v3/backlinks/backlinks/live` with
+`mode: one_per_domain`, `limit: 100`, `order_by: ["domain_from_rank,desc"]`,
+`backlinks_status_type: live`, `exclude_internal_backlinks: true` and
+`rank_scale: one_hundred` (request and item fields from DataForSEO's official
+TypeScript client models).
+
+- It returns the strongest link from each of the 100 strongest referring
+  sites plus DataForSEO's count of live backlinks. Links whose linking page we
+  already have are not repeated; the rest join the list with DataForSEO's
+  0 to 100 domain rank and a "new" mark when first seen in the last 30 days.
+  Their target pages go through the same broken-page and Wayback check.
+- Cost: DataForSEO lists $0.024 a request plus $0.000036 a row, so 100 rows is
+  about $0.028; we count $0.03. The answer is cached in R2
+  (`link-cache/dataforseo-backlinks/<domain>.json`) for 7 days, so weekly
+  monitoring costs about $0.13 a site a month.
+- Only owners with a paid plan trigger a call, and every call counts against
+  the monthly data allowance and the daily ceiling in
+  [rank tracking](rank-tracking.md#monthly-data-allowance-per-customer).
+  DataForSEO dropped the Backlinks API's $100 monthly minimum on 1 July 2026,
+  so there is no subscription; check your account's pricing page before you
+  rely on that.
+- Only the audited site is looked up, not competitors, to keep the cost to
+  one call per site a week.
+
+Set `PAID_BACKLINKS` to `false` to turn it off while keeping AI Overviews.

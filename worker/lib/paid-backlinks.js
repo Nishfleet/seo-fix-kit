@@ -1,0 +1,69 @@
+import { parseDataForSeoBacklinks, VENDOR_BACKLINKS_LIMIT } from "../../shared/backlinks.js";
+import { dataForSeoOn } from "./rank-tracking.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+
+const BACKLINKS_URL = "https://api.dataforseo.com/v3/backlinks/backlinks/live";
+const TIMEOUT_MS = 60_000;
+const CACHE_MS = 7 * 86_400_000;
+export const BACKLINKS_CALL_COST_USD = 0.03;
+
+export const vendorBacklinksKey = (domain) => `link-cache/dataforseo-backlinks/${domain}.json`;
+
+export function vendorBacklinksOn(env) {
+  return dataForSeoOn(env) && String(env?.PAID_BACKLINKS ?? "").trim() !== "false";
+}
+
+async function askBacklinks(env, domain, fetcher) {
+  const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
+  const response = await fetcher(BACKLINKS_URL, {
+    method: "POST",
+    headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
+    body: JSON.stringify([
+      {
+        target: domain,
+        mode: "one_per_domain",
+        limit: VENDOR_BACKLINKS_LIMIT,
+        order_by: ["domain_from_rank,desc"],
+        backlinks_status_type: "live",
+        exclude_internal_backlinks: true,
+        rank_scale: "one_hundred"
+      }
+    ]),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  const task = payload?.tasks?.[0];
+  if (!response.ok || !task || Number(task.status_code) !== 20000) {
+    throw new Error(`Backlinks API answered ${task?.status_code || response.status}`);
+  }
+  return payload;
+}
+
+export async function vendorBacklinksFor(env, job, domain, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  if (!vendorBacklinksOn(env) || !env.REPORTS || !domain) return null;
+  const key = vendorBacklinksKey(domain);
+  const cached = await env.REPORTS.get(key);
+  if (cached) {
+    const body = await cached.json().catch(() => null);
+    if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
+  }
+  const ownerEmail = String(job?.owner_email || "");
+  const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""));
+  if (!plan) return null;
+  const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+  if (!allowance.take(BACKLINKS_CALL_COST_USD)) return null;
+  try {
+    const parsed = parseDataForSeoBacklinks(await askBacklinks(env, domain, fetcher), now);
+    if (!parsed) return null;
+    const result = { ...parsed, checkedAt: new Date(now).toISOString() };
+    await env.REPORTS.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
+    return { ...result, cached: false };
+  } finally {
+    await recordSpend(env, ownerEmail, "dataforseo-backlinks", allowance, now);
+  }
+}
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
+  return fetch(input, init);
+}

@@ -7,9 +7,11 @@ import {
   backlinksKey,
   backlinksLiveKey,
   newsLinksKey,
-  mergeBacklinkTargets
+  mergeBacklinkTargets,
+  mergeVendorBacklinks
 } from "../../shared/backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
+import { vendorBacklinksFor } from "./paid-backlinks.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 import { siteActivityFor } from "./site-watch.js";
 
@@ -139,16 +141,45 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile) {
   }
   await rememberBacklinkTargets(env, [job.target_url, ...competitorUrls]);
   if (profile?.status !== "ready") return;
-  const [backlinks, activity] = await Promise.all([
+  const [crawled, vendor, activity] = await Promise.all([
     backlinksFor(env, profile.target.domain, refPairs(profile)),
+    vendorBacklinksFor(env, job, profile.target.domain).catch(() => null),
     siteActivityFor(env, [job.target_url, ...competitorUrls]).catch(() => [])
   ]);
+  const backlinks = mergeVendorBacklinks(crawled, withAuthority(vendor, profile));
   if (backlinks) {
-    const { topTargets, ...shown } = backlinks;
+    const { topTargets: crawledTargets, ...shown } = backlinks;
+    const topTargets = vendor
+      ? joinTargets(crawledTargets, linkTargets(vendor.links, TARGETS_CHECKED))
+      : crawledTargets;
     const brokenTargets = await brokenBacklinkTargets(topTargets).catch(() => []);
     profile.backlinks = brokenTargets.length ? { ...shown, brokenTargets } : shown;
   }
   if (activity.length) profile.siteActivity = activity;
+}
+
+function joinTargets(...lists) {
+  const byUrl = new Map();
+  for (const target of lists.flat()) {
+    if (!target?.url) continue;
+    const entry = byUrl.get(target.url) || { url: target.url, links: 0, sourceDomains: new Set() };
+    entry.links += Number(target.links) || 0;
+    for (const domain of target.sourceDomains || []) entry.sourceDomains.add(domain);
+    byUrl.set(target.url, entry);
+  }
+  return [...byUrl.values()]
+    .map((entry) => ({ ...entry, sourceDomains: [...entry.sourceDomains].sort() }))
+    .sort((a, b) => b.sourceDomains.length - a.sourceDomains.length || b.links - a.links || a.url.localeCompare(b.url))
+    .slice(0, TARGETS_CHECKED);
+}
+
+function withAuthority(vendor, profile) {
+  if (!vendor) return null;
+  const authority = new Map(refPairs(profile));
+  return {
+    ...vendor,
+    links: vendor.links.map((link) => ({ ...link, authority: authority.get(registrableDomain(link.source)) ?? null }))
+  };
 }
 
 export function refPairs(profile) {
