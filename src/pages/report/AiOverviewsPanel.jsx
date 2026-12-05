@@ -2,7 +2,9 @@ import DataAge from "../../components/DataAge.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 
 export default function AiOverviewsPanel({ tracking }) {
-  const summary = tracking.aiOverviews;
+  const summary = tracking.aiOverviews || { shown: 0, checked: 0, cited: 0, rivals: [], topSources: [] };
+  const aiMode = tracking.aiModes;
+  const modeRows = tracking.keywords.filter((row) => row.aiMode?.shown);
   const rows = tracking.keywords
     .filter((row) => row.aiOverview?.shown)
     .sort((a, b) => Number(a.aiOverview.cited) - Number(b.aiOverview.cited));
@@ -25,6 +27,19 @@ export default function AiOverviewsPanel({ tracking }) {
           </p>
         )}
       </div>
+      {aiMode?.checked > 0 && (
+        <p>
+          In Google's AI Mode, {tracking.domain} is cited for {aiMode.cited} of {aiMode.shown} keywords checked
+          {aiMode.rivals.length > 0 &&
+            `; competitors cited: ${aiMode.rivals.map((rival) => `${rival.domain} (${rival.count})`).join(", ")}`}
+          {aiMode.topSources.length > 0 &&
+            `. AI Mode cites most: ${aiMode.topSources
+              .slice(0, 5)
+              .map((source) => `${source.domain} (${source.count})`)
+              .join(", ")}`}
+          .
+        </p>
+      )}
       <DataAge
         sources={[
           {
@@ -53,6 +68,27 @@ export default function AiOverviewsPanel({ tracking }) {
           />
         ))}
       </div>
+      {modeRows.length > 0 && (
+        <details>
+          <summary>AI Mode answers, keyword by keyword</summary>
+          <div className="keyword-rank-grid">
+            {modeRows.slice(0, 20).map((row) => (
+              <KeywordRankRow
+                key={`mode-${row.keyword}`}
+                label={row.aiMode.cited ? `AI Mode cites you, source #${row.aiMode.citedRank}` : "AI Mode: not cited"}
+                title={row.keyword}
+                detail={`AI Overview: ${row.aiOverview?.shown ? (row.aiOverview.cited ? "cited" : "not cited") : "none"}`}
+                proof={
+                  row.aiMode.cited
+                    ? `Cited page: ${row.aiMode.citedUrl}`
+                    : `Cited instead: ${row.aiMode.sources.slice(0, 4).join(", ") || "no links shown"}.`
+                }
+                tone={row.aiMode.cited ? "is-live" : "is-lost"}
+              />
+            ))}
+          </div>
+        </details>
+      )}
     </section>
   );
 }

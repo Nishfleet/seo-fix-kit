@@ -11,6 +11,7 @@ import {
 import {
   aiOverviewSummary,
   overviewCitation,
+  parseDataForSeoAiMode,
   parseDataForSeoSerp,
   parseSerperOverview
 } from "../../shared/ai-overviews.js";
@@ -22,12 +23,20 @@ import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
+const AI_MODE_URL = "https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced";
+const AI_MODE_MARKETS = new Set(["US", "GB", "IN"]);
+const AI_MODE_KEYWORDS = 20;
 const TIMEOUT_MS = 20_000;
 const DATAFORSEO_TIMEOUT_MS = 60_000;
 const CACHE_MS = 6 * 86_400_000;
 const CONCURRENCY = 4;
 export const SERP_COST_USD = 0.001;
 export const DATAFORSEO_COST_USD = 0.003;
+export const AI_MODE_COST_USD = 0.004;
+
+export function aiModeOn(env, market, hl) {
+  return dataForSeoOn(env) && env?.AI_MODE_TRACKING !== "false" && AI_MODE_MARKETS.has(market) && hl === "en";
+}
 
 export function dataForSeoOn(env) {
   return Boolean(String(env?.DATAFORSEO_LOGIN || "").trim() && String(env?.DATAFORSEO_PASSWORD || "").trim());
@@ -90,6 +99,39 @@ async function askDataForSeo(env, keyword, market, hl, fetcher) {
   return parseDataForSeoSerp(payload);
 }
 
+async function askAiMode(env, keyword, market, hl, fetcher) {
+  const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
+  const response = await fetcher(AI_MODE_URL, {
+    method: "POST",
+    headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
+    body: JSON.stringify([
+      { keyword, location_code: KEYWORD_MARKETS[market]?.googleGeo || 2840, language_code: hl, device: "desktop" }
+    ]),
+    signal: AbortSignal.timeout(DATAFORSEO_TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  const task = payload?.tasks?.[0];
+  if (!response.ok || !task || Number(task.status_code) !== 20000) {
+    throw new Error(`Google AI Mode API answered ${task?.status_code || response.status}`);
+  }
+  return parseDataForSeoAiMode(payload);
+}
+
+export async function googleAiMode(env, keyword, market, fetcher, now = Date.now(), allowance = null) {
+  const hl = languageCode(KEYWORD_MARKETS[market]?.language);
+  const key = `serp-cache/dataforseo-ai-mode/${market.toLowerCase()}-${hl}/${await sha256(keyword)}.json`;
+  const cached = await env.REPORTS?.get(key);
+  if (cached) {
+    const body = await cached.json().catch(() => null);
+    if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
+  }
+  if (allowance && !allowance.take(AI_MODE_COST_USD)) throw new BudgetSpentError("budget");
+  const answer = await askAiMode(env, keyword, market, hl, fetcher);
+  const result = { ...answer, checkedAt: new Date(now).toISOString() };
+  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
+  return { ...result, cached: false };
+}
+
 export async function googleSerp(env, keyword, market, fetcher, now = Date.now(), allowance = null) {
   const provider = serpProvider(env);
   const gl = market.toLowerCase();
@@ -141,6 +183,8 @@ export async function rankTrackingForAudit(
       .filter((value) => value !== domain)
       .slice(0, 5);
     const market = marketFor(domain, env.KEYWORD_VOLUME_COUNTRY);
+    const hl = languageCode(KEYWORD_MARKETS[market]?.language);
+    const aiModeKeywords = new Set(aiModeOn(env, market, hl) ? keywords.slice(0, AI_MODE_KEYWORDS) : []);
     const memo = new Map();
     const warnings = [];
     const snapshots = [];
@@ -170,7 +214,16 @@ export async function rankTrackingForAudit(
             domain: row.domain,
             authority: authorities[index]
           })),
-          aiOverview: overviewRow(serp.aiOverview, domain, competitors)
+          aiOverview: overviewRow(serp.aiOverview, domain, competitors),
+          aiMode:
+            aiModeKeywords.has(keyword) && !budgetSpent
+              ? await googleAiMode(env, keyword, market, fetcher, now, allowance)
+                  .then((answer) => overviewRow(answer, domain, competitors))
+                  .catch((error) => {
+                    if (error instanceof BudgetSpentError) budgetSpent = true;
+                    return null;
+                  })
+              : null
         };
       } catch (error) {
         if (error instanceof BudgetSpentError) {
@@ -205,6 +258,9 @@ export async function rankTrackingForAudit(
       keywords: ranked,
       summary: rankSummary(ranked),
       aiOverviews: ranked.some((row) => row.aiOverview) ? aiOverviewSummary(ranked) : null,
+      aiModes: ranked.some((row) => row.aiMode)
+        ? aiOverviewSummary(ranked.map((row) => ({ ...row, aiOverview: row.aiMode })))
+        : null,
       warnings
     };
   } catch (error) {
