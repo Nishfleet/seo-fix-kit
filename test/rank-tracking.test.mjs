@@ -144,6 +144,11 @@ test("DataForSEO answers carry AI Overview citations for the site and its rivals
     assert.match(init.headers.authorization, /^Basic /);
     const [task] = JSON.parse(String(init.body));
     assert.equal(task.location_code, 2840);
+    if (String(url).endsWith("/serp/google/ai_mode/live/advanced")) {
+      assert.equal(task.language_code, "en");
+      const refs = task.keyword === "crm login" ? ["https://site.com/login"] : ["https://rival.com/x"];
+      return Response.json(dataForSeoPayload([], refs));
+    }
     assert.equal(task.load_async_ai_overview, true);
     if (task.keyword === "best crm") {
       return Response.json(
@@ -180,7 +185,12 @@ test("DataForSEO answers carry AI Overview citations for the site and its rivals
     { checked: 3, shown: 2, cited: 1, missed: 1, rivals: undefined, topSources: undefined }
   );
   assert.deepEqual(result.aiOverviews.rivals, [{ domain: "rival.com", count: 2 }]);
-  assert.equal(result.cost.calls, 3);
+  assert.equal(result.cost.calls, 6);
+  assert.deepEqual(
+    [byKeyword["crm login"].aiMode.cited, byKeyword["best crm"].aiMode.rivalsCited],
+    [true, ["rival.com"]]
+  );
+  assert.deepEqual([result.aiModes.checked, result.aiModes.cited], [3, 1]);
   assert.deepEqual(rankTrackingTeaser(result).aiOverviews, { shown: 2, cited: 1 });
 });
 

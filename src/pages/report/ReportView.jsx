@@ -171,11 +171,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <RankTrackingPanel tracking={rankTracking} />
       </Suspense>
     ),
-    rankTracking?.status === "ready" && rankTracking.aiOverviews?.checked > 0 && (
-      <Suspense key="ai-overviews" fallback={null}>
-        <AiOverviewsPanel tracking={rankTracking} />
-      </Suspense>
-    ),
+    rankTracking?.status === "ready" &&
+      (rankTracking.aiOverviews?.checked > 0 || rankTracking.aiModes?.checked > 0) && (
+        <Suspense key="ai-overviews" fallback={null}>
+          <AiOverviewsPanel tracking={rankTracking} />
+        </Suspense>
+      ),
     linkProfile?.status === "ready" && (
       <Suspense key="links" fallback={null}>
         <LinkProfilePanel profile={linkProfile} />
