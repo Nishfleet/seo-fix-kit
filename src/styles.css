@@ -5708,3 +5708,13 @@ a {
   color: var(--error);
   background: color-mix(in srgb, var(--error) 14%, transparent);
 }
+
+.ui-language select {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+}

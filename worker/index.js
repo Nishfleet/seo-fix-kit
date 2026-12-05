@@ -33,6 +33,7 @@ import * as reports from "./routes/reports.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
+import { getUiTranslation } from "./routes/ui-translation.js";
 import * as aiVisibility from "./routes/ai-visibility.js";
 import * as repairAgent from "./routes/repair-agent.js";
 import {
@@ -302,6 +303,7 @@ app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
+app.get("/api/ui-translations/:language", route(getUiTranslation));
 app.post(
   "/api/reports/:id/translations/:language",
   route((request, env) => runReportTranslation(request, env))
