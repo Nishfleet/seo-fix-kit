@@ -799,6 +799,27 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     googleListings
   };
 }
+function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows }) {
+  const { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking, localRankGrid } = inputs;
+  return {
+    linkProfile: links,
+    webRisk: inputs.webRisk || null,
+    rankTracking,
+    localRankGrid,
+    localCitations: inputs.localCitations,
+    backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
+    backlinkSource: importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
+    localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
+    googleListings: inputs.googleListings,
+    keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
+    searchPerformance: searchData.searchPerformance,
+    searchOpportunities: searchData.searchOpportunities,
+    searchConsolePageKeys: searchData.searchConsolePageKeys,
+    keywordVolumes,
+    keywordIdeas
+  };
+}
+
 const AUDITS_RUNNING_PER_OWNER = 2;
 const OWNER_BUSY_RETRY_SECONDS = 20;
 
@@ -922,9 +943,25 @@ async function processAuditJob(env, jobId, context = {}) {
     const importedBacklinkRows = parseJson(row.backlink_rows_json, []);
     const competitorUrls = parseJson(row.competitor_urls_json, []);
     const checkpoint = await readAuditCheckpoint(env, jobId);
-    const inputs =
-      checkpoint?.inputs ||
-      (await gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }));
+    const inputsPending = checkpoint?.inputs
+      ? Promise.resolve(checkpoint.inputs)
+      : gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows });
+    const lateOptions = inputsPending.then((inputs) =>
+      auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows })
+    );
+    lateOptions.catch(() => {});
+    const report = await (context.runAudit || auditUrl)(row.target_url, env, {
+      crawlResume: checkpoint?.crawl || null,
+      crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
+      maxPages: clampPageLimit(row.max_pages || 10),
+      onProgress: auditProgressRecorder(env, jobId),
+      appOrigin: context.appOrigin || "https://seofixkit.com",
+      competitorUrls,
+      extractionRules: parseJson(row.extraction_rules_json, []),
+      renderedCrawlTarget: row.rendered_crawl_target || 0,
+      lateOptions
+    });
+    const inputs = await inputsPending;
     const {
       searchData,
       bingBacklinks,
@@ -933,36 +970,8 @@ async function processAuditJob(env, jobId, context = {}) {
       keywordIdeas,
       rankTracking,
       localRankGrid,
-      localCitations,
-      webRisk,
-      googleListings
+      localCitations
     } = inputs;
-    const report = await (context.runAudit || auditUrl)(row.target_url, env, {
-      crawlResume: checkpoint?.crawl || null,
-      crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
-      maxPages: clampPageLimit(row.max_pages || 10),
-      onProgress: auditProgressRecorder(env, jobId),
-      appOrigin: context.appOrigin || "https://seofixkit.com",
-      competitorUrls,
-      linkProfile: links,
-      webRisk: webRisk || null,
-      rankTracking,
-      localRankGrid,
-      localCitations,
-      backlinkRows: importedBacklinkRows.length ? importedBacklinkRows : bingBacklinks?.rows || [],
-      backlinkSource:
-        importedBacklinkRows.length || !bingBacklinks?.rows.length ? "self-serve-import" : "bing-webmaster",
-      localSeo: parseJson(row.local_seo_input_json, { enabled: false }),
-      googleListings,
-      keywordRows: importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows,
-      searchPerformance: searchData.searchPerformance,
-      searchOpportunities: searchData.searchOpportunities,
-      searchConsolePageKeys: searchData.searchConsolePageKeys,
-      keywordVolumes,
-      keywordIdeas,
-      extractionRules: parseJson(row.extraction_rules_json, []),
-      renderedCrawlTarget: row.rendered_crawl_target || 0
-    });
     if (report?.checkpoint) {
       await env.REPORTS.put(auditCheckpointKey(jobId), JSON.stringify({ inputs, crawl: report.checkpoint }));
       await env.WAITLIST_DB.prepare(
