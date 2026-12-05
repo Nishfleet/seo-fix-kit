@@ -1,0 +1,248 @@
+import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
+import { structuredDataProblems } from "../../shared/site-audit-rules.js";
+import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { cruxKey } from "../lib/crux-history.js";
+import { jsonNoStore } from "../lib/http.js";
+import { checkQuotaSet, requestIpHash } from "../lib/security.js";
+import { dayWindow, hourWindow } from "../lib/text.js";
+import { parseJsonBody, z } from "../lib/validation.js";
+import { validatePublicCheckUrl } from "./public-check.js";
+
+export const LIVE_TOOL_LIMITS = { ipHour: 40, ipDay: 150 };
+const MAX_HTML_BYTES = 1_500_000;
+const TIMEOUT_MS = 12_000;
+const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/tools)";
+const KEPT_HEADERS = [
+  "content-type",
+  "cache-control",
+  "content-encoding",
+  "x-robots-tag",
+  "link",
+  "vary",
+  "last-modified",
+  "etag",
+  "strict-transport-security",
+  "content-security-policy",
+  "x-content-type-options",
+  "server"
+];
+
+const Body = z.object({ url: z.string().max(2048), tool: z.enum(LIVE_TOOL_SLUGS) });
+
+const decode = (value = "") =>
+  value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+
+function attr(tag, name) {
+  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+  return decode((match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim());
+}
+
+const typesOf = (node) =>
+  !node || typeof node !== "object"
+    ? []
+    : Array.isArray(node)
+      ? node.flatMap(typesOf)
+      : [
+          ...[node["@type"]].flat().filter(Boolean).map(String),
+          ...(Array.isArray(node["@graph"]) ? node["@graph"].flatMap(typesOf) : [])
+        ];
+
+export function readPage(html, baseUrl) {
+  const head = html.slice(0, 400_000);
+  const tags = head.match(/<(?:meta|link)\b[^>]*>/gi) || [];
+  const canonicals = tags.filter((tag) => /^<link/i.test(tag) && /\brel\s*=\s*["']?canonical\b/i.test(tag));
+  const resolve = (href) => {
+    try {
+      return new URL(href, baseUrl).href;
+    } catch {
+      return href;
+    }
+  };
+  const metaRobots = tags
+    .filter((tag) => /^<meta/i.test(tag) && /^(robots|googlebot)$/i.test(attr(tag, "name")))
+    .map((tag) => attr(tag, "content"))
+    .join(", ");
+  const jsonLd = [
+    ...html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)
+  ]
+    .slice(0, 20)
+    .map((match) => {
+      const text = match[1].trim();
+      try {
+        return { text, types: typesOf(JSON.parse(text)) };
+      } catch {
+        return { text, types: [], invalid: true };
+      }
+    });
+  const problems = structuredDataProblems(jsonLd.filter((block) => !block.invalid).map((block) => block.text)).map(
+    (problem) => `${problem.type} is missing ${problem.missing.join(", ")} (see ${problem.doc}).`
+  );
+  jsonLd.forEach((block, index) => {
+    if (block.invalid) problems.unshift(`JSON-LD block ${index + 1} is not valid JSON, so search engines ignore it.`);
+  });
+  const text = html
+    .replace(/<head\b[\s\S]*?<\/head>/i, " ")
+    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ");
+  return {
+    title: decode(head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() || ""),
+    canonical: canonicals[0] ? resolve(attr(canonicals[0], "href")) : "",
+    canonicalCount: canonicals.length,
+    metaRobots,
+    rawWords: (text.match(/[\p{L}\p{N}]+/gu) || []).length,
+    jsonLd: jsonLd.map(({ text: blockText, types }) => ({ text: blockText.slice(0, 20_000), types })),
+    jsonLdProblems: problems,
+    microdata: /\sitemscope\b/i.test(html)
+  };
+}
+
+async function readBody(response) {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks = [];
+  let size = 0;
+  while (size < MAX_HTML_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  await reader.cancel().catch(() => {});
+  const all = new Uint8Array(Math.min(size, MAX_HTML_BYTES));
+  let offset = 0;
+  for (const chunk of chunks) {
+    const piece = chunk.subarray(0, all.length - offset);
+    all.set(piece, offset);
+    offset += piece.length;
+    if (offset >= all.length) break;
+  }
+  return new TextDecoder().decode(all);
+}
+
+async function robotsTxtFor(fetcher, url) {
+  try {
+    const { response } = await fetchPublicUrl(
+      fetcher,
+      new URL("/robots.txt", url).href,
+      { headers: { "user-agent": UA }, signal: AbortSignal.timeout(TIMEOUT_MS) },
+      { maxRedirects: 5, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
+    );
+    if (response.status !== 200) return "";
+    return (await readBody(response)).slice(0, 500_000);
+  } catch {
+    return "";
+  }
+}
+
+const P75 = (metric) => {
+  const value = metric?.percentiles?.p75;
+  return value === undefined ? undefined : Number(value);
+};
+
+async function cruxFor(env, fetcher, url) {
+  const key = cruxKey(env);
+  if (!key) return { reason: "Real-user data lookups are switched off right now. Try again later." };
+  for (const [scope, body] of [
+    ["page", { url }],
+    ["origin", { origin: new URL(url).origin }]
+  ]) {
+    const response = await fetcher(
+      `https://chromeuxreport.googleapis.com/v1/records:queryRecord?key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      }
+    ).catch(() => null);
+    if (!response?.ok) continue;
+    const metrics = (await response.json().catch(() => null))?.record?.metrics || {};
+    const values = Object.fromEntries(Object.entries(metrics).map(([name, metric]) => [name, P75(metric)]));
+    if (Object.values(values).some((value) => value !== undefined)) return { scope, metrics: values };
+  }
+  return { reason: "Chrome has no real-user data for this page or its site yet. Pages need enough Chrome visitors." };
+}
+
+function networkFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- user URLs reach this only through fetchPublicUrl with a privateAddressResolver; the one direct call is the fixed CrUX API host
+  return fetch(input, init);
+}
+
+export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
+  const { response, finalUrl, redirectChain } = await fetchPublicUrl(
+    fetcher,
+    url,
+    {
+      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    },
+    { maxRedirects: 10, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
+  );
+  const headers = Object.fromEntries(
+    KEPT_HEADERS.map((name) => [name, response.headers.get(name)]).filter(([, value]) => value)
+  );
+  const data = { url, finalUrl, status: response.status, chain: redirectChain, headers };
+  const needsHtml = ["indexability-checker", "ai-crawler-checker", "structured-data-validator"].includes(tool);
+  if (needsHtml && /html/i.test(headers["content-type"] || ""))
+    data.page = readPage(await readBody(response), finalUrl);
+  else await response.body?.cancel().catch(() => {});
+  if (["indexability-checker", "ai-crawler-checker"].includes(tool))
+    data.robotsTxt = await robotsTxtFor(fetcher, finalUrl);
+  if (tool === "core-web-vitals") data.crux = await cruxFor(env, fetcher, finalUrl);
+  return data;
+}
+
+function quotaChecks(ipHash) {
+  const now = new Date();
+  const hour = hourWindow(now);
+  const day = dayWindow(now);
+  return [
+    {
+      bucket: `tools:ip-hour:${hour.key}:${ipHash}`,
+      limit: LIVE_TOOL_LIMITS.ipHour,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "You have used this hour's free live checks. Try again in an hour."
+    },
+    {
+      bucket: `tools:ip-day:${day.key}:${ipHash}`,
+      limit: LIVE_TOOL_LIMITS.ipDay,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "You have used today's free live checks. Try again tomorrow."
+    }
+  ];
+}
+
+export async function runLiveTool(request, env) {
+  const parsed = await parseJsonBody(request, Body);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const validated = validatePublicCheckUrl(parsed.data.url);
+  if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
+  if (await resolvesToPrivateAddress(new URL(validated.url).hostname))
+    return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
+  const quota = await checkQuotaSet(env, quotaChecks(await requestIpHash(request)));
+  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+  try {
+    return jsonNoStore(await inspectUrl(env, validated.url, parsed.data.tool));
+  } catch (error) {
+    const message = String(error?.message || "");
+    return jsonNoStore(
+      {
+        error:
+          error?.name === "TimeoutError"
+            ? "That site took too long to answer. Try again, or check that it loads in a browser."
+            : message.length < 200 && /redirect|private|public|loop/i.test(message)
+              ? message
+              : "We could not reach that URL. Check the address and that the site is up."
+      },
+      422
+    );
+  }
+}

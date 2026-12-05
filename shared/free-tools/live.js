@@ -1,0 +1,282 @@
+import { parseRobots, robotsDecision } from "./generators.js";
+
+const warn = (text) => ({ level: "warn", text });
+const error = (text) => ({ level: "error", text });
+const info = (text) => ({ level: "info", text });
+const result = ({ notes = [], preview = null, code = "", filename = "", language = "text" }) => ({
+  code,
+  language,
+  filename,
+  notes,
+  preview
+});
+
+const waiting = (what) => result({ notes: [info(`Enter a public URL and press Check to ${what}.`)], preview: null });
+
+const failed = (data) => result({ notes: [error(data.error || "We could not fetch that URL.")] });
+
+const header = (data, name) => data.headers?.[name] ?? "";
+
+export const AI_CRAWLERS = [
+  ["OAI-SearchBot", "ChatGPT search"],
+  ["ChatGPT-User", "ChatGPT, when a user asks"],
+  ["GPTBot", "OpenAI training"],
+  ["Claude-SearchBot", "Claude search"],
+  ["Claude-User", "Claude, when a user asks"],
+  ["ClaudeBot", "Anthropic training"],
+  ["PerplexityBot", "Perplexity search"],
+  ["Google-Extended", "Gemini training"],
+  ["Applebot-Extended", "Apple Intelligence training"],
+  ["CCBot", "Common Crawl"],
+  ["Bingbot", "Bing and Copilot"],
+  ["Googlebot", "Google Search and AI Overviews"]
+];
+
+export function robotsAllows(robotsText, agent, path) {
+  const { allowed, winner } = robotsDecision(parseRobots(robotsText || ""), agent, path);
+  return { allowed, rule: winner };
+}
+
+const pathOf = (url) => {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return "/";
+  }
+};
+
+export function redirectCheck(_values, _measure, data) {
+  if (!data) return waiting("follow its redirects");
+  if (data.error) return failed(data);
+  const hops = data.chain || [];
+  const notes = [];
+  if (hops.length > 1)
+    notes.push(
+      warn(`${hops.length} redirects in a row. Point links and the first redirect straight at the final URL.`)
+    );
+  for (const hop of hops)
+    if ([302, 303, 307].includes(hop.status))
+      notes.push(warn(`${hop.from} uses a temporary ${hop.status} redirect. Use 301 or 308 if the move is permanent.`));
+  if (hops.some((hop) => hop.from.startsWith("https:") && hop.to.startsWith("http:")))
+    notes.push(error("A redirect drops from HTTPS to HTTP."));
+  if (data.status >= 400) notes.push(error(`The final URL returns ${data.status}.`));
+  return result({
+    notes,
+    preview: {
+      kind: "verdict",
+      ok: hops.length <= 1 && data.status < 400,
+      headline: hops.length
+        ? `${hops.length} redirect${hops.length === 1 ? "" : "s"}, then ${data.status}`
+        : `No redirect: ${data.status}`,
+      details: [
+        ...hops.map((hop, index) => ({ label: `Hop ${index + 1} (${hop.status})`, value: `${hop.from} → ${hop.to}` })),
+        { label: `Final (${data.status})`, value: data.finalUrl }
+      ]
+    }
+  });
+}
+
+const SHOWN_HEADERS = [
+  "content-type",
+  "cache-control",
+  "content-encoding",
+  "x-robots-tag",
+  "link",
+  "vary",
+  "last-modified",
+  "etag",
+  "strict-transport-security",
+  "content-security-policy",
+  "x-content-type-options",
+  "server"
+];
+
+export function headerCheck(_values, _measure, data) {
+  if (!data) return waiting("read its response headers");
+  if (data.error) return failed(data);
+  const notes = [];
+  const robots = header(data, "x-robots-tag");
+  if (/noindex/i.test(robots))
+    notes.push(error(`X-Robots-Tag says "${robots}", so search engines will drop this URL.`));
+  if (/text\/html/i.test(header(data, "content-type")) && !header(data, "content-encoding"))
+    notes.push(warn("The HTML is not compressed. Turn on Brotli or gzip."));
+  if (!header(data, "cache-control"))
+    notes.push(info("No Cache-Control header. Set one so browsers and CDNs can cache."));
+  if (data.finalUrl.startsWith("https:") && !header(data, "strict-transport-security"))
+    notes.push(info("No Strict-Transport-Security header. Add one so browsers always use HTTPS."));
+  if (!header(data, "x-content-type-options")) notes.push(info("Add X-Content-Type-Options: nosniff."));
+  return result({
+    notes,
+    preview: {
+      kind: "stats",
+      rows: [
+        { label: "Status", value: String(data.status) },
+        ...SHOWN_HEADERS.filter((name) => header(data, name)).map((name) => ({
+          label: name,
+          value: header(data, name).slice(0, 240)
+        }))
+      ]
+    }
+  });
+}
+
+export function indexabilityCheck(_values, _measure, data) {
+  if (!data) return waiting("check whether it can be indexed");
+  if (data.error) return failed(data);
+  const page = data.page || {};
+  const blockers = [];
+  if (data.status !== 200) blockers.push(error(`The URL returns ${data.status}, not 200.`));
+  const metaRobots = page.metaRobots || "";
+  if (/noindex/i.test(metaRobots)) blockers.push(error(`The robots meta tag says "${metaRobots}".`));
+  if (/noindex/i.test(header(data, "x-robots-tag")))
+    blockers.push(error(`The X-Robots-Tag header says "${header(data, "x-robots-tag")}".`));
+  const googlebot = robotsAllows(data.robotsTxt || "", "Googlebot", pathOf(data.finalUrl));
+  if (!googlebot.allowed) blockers.push(error(`robots.txt blocks Googlebot with "Disallow: ${googlebot.rule.path}".`));
+  const notes = [...blockers];
+  let canonicalNote = "None";
+  if (page.canonical) {
+    canonicalNote = page.canonical;
+    if (page.canonical !== data.finalUrl)
+      notes.push(
+        warn(
+          `The canonical points at ${page.canonical}, so search engines will usually index that URL instead of this one.`
+        )
+      );
+  } else notes.push(warn("No canonical tag. Add one that points at this URL."));
+  if (page.canonicalCount > 1) notes.push(error(`${page.canonicalCount} canonical tags. Keep exactly one.`));
+  if (data.chain?.length)
+    notes.push(info(`The URL you entered redirects to ${data.finalUrl}. These results are for that page.`));
+  if (!page.title) notes.push(warn("The page has no title."));
+  return result({
+    notes,
+    preview: {
+      kind: "verdict",
+      ok: !blockers.length,
+      headline: blockers.length ? "Not indexable" : "Indexable",
+      details: [
+        { label: "Status", value: String(data.status) },
+        { label: "Canonical", value: canonicalNote },
+        { label: "Robots meta", value: metaRobots || "None" },
+        { label: "X-Robots-Tag", value: header(data, "x-robots-tag") || "None" },
+        { label: "robots.txt (Googlebot)", value: googlebot.allowed ? "Allowed" : `Disallow: ${googlebot.rule.path}` }
+      ]
+    }
+  });
+}
+
+export function aiCrawlerCheck(_values, _measure, data) {
+  if (!data) return waiting("see which AI crawlers may read it");
+  if (data.error) return failed(data);
+  const path = pathOf(data.finalUrl);
+  const rows = AI_CRAWLERS.map(([agent, label]) => ({
+    agent,
+    label,
+    ...robotsAllows(data.robotsTxt || "", agent, path)
+  }));
+  const blocked = rows.filter((row) => !row.allowed);
+  const notes = [];
+  const search = blocked.filter((row) => /search|asks|Bing|Google Search/.test(row.label));
+  if (search.length)
+    notes.push(
+      error(
+        `robots.txt blocks ${search.map((row) => row.agent).join(", ")}, so this page cannot be found or cited by ${search.length === 1 ? "that engine" : "those engines"}.`
+      )
+    );
+  const training = blocked.filter((row) => !search.includes(row));
+  if (training.length)
+    notes.push(
+      info(
+        `Training crawlers blocked: ${training.map((row) => row.agent).join(", ")}. That is a choice, and it does not stop search or answer bots.`
+      )
+    );
+  const words = data.page?.rawWords ?? 0;
+  if (words < 120)
+    notes.push(
+      warn(
+        `The raw HTML has only ${words} words. Most AI crawlers do not run JavaScript, so content added by scripts is invisible to them.`
+      )
+    );
+  if (!data.robotsTxt) notes.push(info("No robots.txt found, so every crawler is allowed by default."));
+  notes.push(
+    info("A CDN or firewall can still block AI crawlers before robots.txt is read. Check your bot settings too.")
+  );
+  return result({
+    notes,
+    preview: {
+      kind: "verdict",
+      ok: !search.length,
+      headline: search.length
+        ? `${search.length} search or answer crawler${search.length === 1 ? "" : "s"} blocked`
+        : "AI search crawlers may read this page",
+      details: rows.map((row) => ({
+        label: `${row.agent} (${row.label})`,
+        value: row.allowed ? "Allowed" : `Blocked by Disallow: ${row.rule.path}`
+      }))
+    }
+  });
+}
+
+export function structuredDataCheck(_values, _measure, data) {
+  if (!data) return waiting("validate its structured data");
+  if (data.error) return failed(data);
+  const blocks = data.page?.jsonLd || [];
+  const notes = (data.page?.jsonLdProblems || []).map((text) => error(text));
+  if (!blocks.length)
+    notes.push(warn("No JSON-LD found in the raw HTML. Add schema.org markup that matches the page."));
+  if (data.page?.microdata) notes.push(info("The page also uses microdata. JSON-LD is easier to keep correct."));
+  return result({
+    notes,
+    code: blocks.map((block) => block.text).join("\n\n"),
+    language: "json",
+    preview: {
+      kind: "stats",
+      rows: [
+        { label: "JSON-LD blocks", value: String(blocks.length) },
+        { label: "Types found", value: [...new Set(blocks.flatMap((block) => block.types))].join(", ") || "None" }
+      ]
+    }
+  });
+}
+
+const VITAL = {
+  largest_contentful_paint: ["LCP", 2500, 4000, (v) => `${(v / 1000).toFixed(1)} s`],
+  interaction_to_next_paint: ["INP", 200, 500, (v) => `${Math.round(v)} ms`],
+  cumulative_layout_shift: ["CLS", 0.1, 0.25, (v) => Number(v).toFixed(2)],
+  first_contentful_paint: ["FCP", 1800, 3000, (v) => `${(v / 1000).toFixed(1)} s`],
+  experimental_time_to_first_byte: ["TTFB", 800, 1800, (v) => `${(v / 1000).toFixed(1)} s`]
+};
+
+export function vitalsCheck(_values, _measure, data) {
+  if (!data) return waiting("look up its real-user Core Web Vitals");
+  if (data.error) return failed(data);
+  const crux = data.crux;
+  if (!crux?.metrics)
+    return result({
+      notes: [
+        info(
+          crux?.reason ||
+            "Chrome has no real-user data for this page or its origin yet. Pages need enough Chrome visitors to appear."
+        )
+      ]
+    });
+  const notes = [];
+  const rows = [];
+  for (const [key, [label, good, poor, format]] of Object.entries(VITAL)) {
+    const value = crux.metrics[key];
+    if (value === undefined || value === null) continue;
+    const rating = value <= good ? "good" : value <= poor ? "needs improvement" : "poor";
+    rows.push({ label, value: `${format(value)} (${rating})` });
+    if (rating !== "good" && ["LCP", "INP", "CLS"].includes(label))
+      notes.push((rating === "poor" ? error : warn)(`${label} is ${format(value)} at the 75th percentile: ${rating}.`));
+  }
+  if (crux.scope === "origin")
+    notes.push(info("Not enough data for this exact page, so these numbers are for the whole site."));
+  return result({
+    notes,
+    preview: {
+      kind: "stats",
+      rows: [{ label: "Data for", value: crux.scope === "origin" ? "Whole site" : "This page" }, ...rows]
+    }
+  });
+}

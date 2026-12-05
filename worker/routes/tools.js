@@ -136,7 +136,7 @@ function toolsIndexHtml(origin) {
     description: `${toolCount} free SEO tools that run in your browser: meta tags, schema, robots.txt with AI crawler rules, SERP preview, hreflang, redirects and more. No account.`,
     eyebrow: "Free tools",
     heading: "Free SEO tools that check your work as you type.",
-    lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. They run in your browser, need no account, and send nothing to us.`,
+    lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. Live checks fetch the address you enter from our server; the rest run in your browser and send nothing to us. None need an account.`,
     body: `
       <h2 class="sr-only" id="tools-start">Start here</h2>
       <section class="tool-grid tools-start" aria-labelledby="tools-start">
@@ -164,11 +164,11 @@ function toolsIndexHtml(origin) {
     faq: [
       {
         q: "Are these tools really free?",
-        a: "Yes. There’s no account, no limit and no trial. They run in your browser, so they cost us nothing to offer."
+        a: "Yes. There’s no account and no trial. Live URL checks have a generous hourly limit per network to keep them fast for everyone."
       },
       {
         q: "Do you store what I paste?",
-        a: "No. The tools run entirely in your browser. Nothing you type is sent to SEO Fix Kit."
+        a: "No. The generators run entirely in your browser and send nothing to us. Live URL checks send only the address to our server, which fetches it once and keeps no copy."
       },
       {
         q: "How are these different from the page check?",
@@ -194,7 +194,7 @@ function toolPageHtml(origin, tool) {
             </div>
           </div>
           <form class="tool-form" data-tool-form novalidate>
-        ${renderFields(tool, values)}
+        ${renderFields(tool, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide"><button class="btn btn-primary" type="submit" data-tool-run>Check</button></div>` : ""}
           </form>
         </section>
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">

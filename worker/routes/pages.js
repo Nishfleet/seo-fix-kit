@@ -68,7 +68,7 @@ ${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.co
 - [${origin}/vs](https://seofixkit.com/vs): Honest comparisons with ${COMPARISONS.map((item) => item.rival).join(", ")}.
 
 ## Free tools
-No account. Each tool runs in the browser and sends nothing to SEO Fix Kit.
+No account. Generators run in the browser and send nothing to SEO Fix Kit; live URL checks fetch the address you enter once and keep no copy.
 - [${origin}/tools](https://seofixkit.com/tools): Index of the free SEO tools.
 ${FREE_TOOLS.map((tool) => `- [${origin}/tools/${tool.slug}](https://seofixkit.com/tools/${tool.slug}): ${tool.description}`).join("\n")}
 
