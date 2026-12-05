@@ -1,4 +1,4 @@
-import { gistTokenScopesOk, linkedinCommentary, markdownToHtml } from "../../shared/post-stack.js";
+import * as postStack from "../../shared/post-stack.js";
 import { cleanText } from "../../shared/text.js";
 import { accessTokenFor, googleConfigured, grantedScopes, loadGoogleConnection } from "./google.js";
 import { paidPlanKey } from "./spend-budget.js";
@@ -111,7 +111,7 @@ export async function saveGistToken(env, ownerEmail, tokenInput, { fetcher = ven
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "seofixkit" }
   });
   if (!response.ok) throw new PublishError("GitHub didn't accept that token.", 400, "BAD_TOKEN");
-  if (!gistTokenScopesOk(response.headers.get("x-oauth-scopes")))
+  if (!postStack.gistTokenScopesOk(response.headers.get("x-oauth-scopes")))
     throw new PublishError(
       "Make a token with only the gist scope ticked. We don't take tokens that can touch your code.",
       400,
@@ -235,7 +235,7 @@ async function publishGoogleDoc(env, ownerEmail, post, fetcher) {
     `--${boundary}`,
     "Content-Type: text/html; charset=UTF-8",
     "",
-    markdownToHtml(post.body, post.title),
+    postStack.markdownToHtml(post.body, post.title),
     `--${boundary}--`
   ].join("\r\n");
   const created = await fetcher(`${DRIVE_UPLOAD}?uploadType=multipart&fields=id`, {
@@ -278,7 +278,7 @@ async function publishLinkedin(env, ownerEmail, post, fetcher, now) {
     },
     body: JSON.stringify({
       author: secret.author,
-      commentary: linkedinCommentary(post.body),
+      commentary: postStack.linkedinCommentary(post.body),
       visibility: "PUBLIC",
       distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
       lifecycleState: "PUBLISHED",

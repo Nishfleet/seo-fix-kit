@@ -9,10 +9,5 @@ regexTarget = "secret"
 regexes = ['''^3219d564f9f914772e178f33ae543e60$''', '''^YOUR_[A-Z_]+$''']
 
 [[allowlists]]
-description = "Function names next to the word linkedin that the linkedin-client-id rule reads as an id"
-regexTarget = "secret"
-regexes = ['''^markdownToHtml$''']
-
-[[allowlists]]
 description = "Fake credentials in tests and content hashes of public pages"
 paths = ['''^(test|e2e)/''', '''^shared/public-page-fingerprints\.json$''']
