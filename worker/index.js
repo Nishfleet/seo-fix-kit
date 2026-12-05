@@ -45,6 +45,7 @@ import * as mcpOAuth from "./routes/mcp-oauth.js";
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
+import { runLiveTool } from "./routes/live-tools.js";
 import * as status from "./routes/status.js";
 import { recordOpsReport } from "./lib/reliability.js";
 import { readUpstreamStatus } from "./lib/upstream-status.js";
@@ -355,6 +356,7 @@ app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
 app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
 app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
+app.post("/api/tools/live", route(runLiveTool));
 
 const requireFullReport = async (c, next) => {
   if (!teaserReportsOn(c.env)) return next();

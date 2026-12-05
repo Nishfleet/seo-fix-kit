@@ -78,13 +78,17 @@ function wireTool(root, tool) {
   let lastHtml = "";
   let edited = false;
 
+  let liveData = null;
+  let liveFor = "";
+
   function update() {
     const values = readValues(form, tool);
+    if (tool.live && values.url !== liveFor) liveData = null;
     for (const field of tool.fields) {
       const wrapper = form.querySelector(`[data-field="${field.name}"]`);
       if (wrapper) wrapper.hidden = !isFieldVisible(field, values);
     }
-    const result = tool.generate(values, measure);
+    const result = tool.generate(values, measure, liveData);
     lastCode = result.code;
     lastFilename = result.filename;
     const html = renderOutput(result, { measure });
@@ -105,8 +109,27 @@ function wireTool(root, tool) {
     edited = true;
     update();
   });
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!tool.live) return update();
+    const button = form.querySelector("[data-tool-run]");
+    const values = readValues(form, tool);
+    button.disabled = true;
+    live.textContent = "Checking…";
+    try {
+      const response = await fetch("/api/tools/live", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url: values.url, tool: tool.slug })
+      });
+      liveData = await response.json().catch(() => ({ error: "Something went wrong. Try again." }));
+    } catch {
+      liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again." };
+    }
+    liveFor = values.url;
+    button.disabled = false;
+    edited = true;
+    lastHtml = "";
     update();
   });
 
