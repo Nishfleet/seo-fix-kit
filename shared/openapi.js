@@ -780,6 +780,246 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/post-stacks": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "listPostStacks",
+        summary: "List post stacks",
+        description:
+          "Per keyword, one original post per owned channel (LinkedIn, Facebook Page, Google Doc, GitHub Gist, YouTube community, your subreddit, Instagram, Medium, X) linking to your page, with drafts, composer links, where each was posted, whether it is live with the link and whether it shows in saved Google results. Also lists tracked keywords not yet in the top 3 without a stack. Without a paid plan this returns counts only, with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "Post stacks, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "postStacks"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        postStacks: {
+                          type: ["object", "null"],
+                          additionalProperties: true,
+                          properties: {
+                            status: { type: "string", enum: ["ready", "empty", "locked"] },
+                            stacks: { type: "array", items: { $ref: "#/components/schemas/PostStack" } },
+                            candidates: { type: "array", items: { type: "object", additionalProperties: true } },
+                            summary: { type: "object", additionalProperties: true },
+                            keywords: { type: "integer", description: "Teaser only." },
+                            nearPageOne: { type: "integer", description: "Teaser only." }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      },
+      post: {
+        operationId: "createPostStack",
+        summary: "Draft a post stack for a keyword",
+        description:
+          "Drafts one original, non-duplicate post per channel, each linking with UTM tags to your page for the keyword. Nothing is published. One stack per keyword per 30 days and 5 a week per site (429 with code KEYWORD_COOLDOWN or WEEKLY_LIMIT and retryAt). Uses $0.05 of the plan's AI allowance. Needs a paid plan.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["keyword"],
+                properties: {
+                  keyword: { type: "string", maxLength: 120 },
+                  target_url: {
+                    type: "string",
+                    description: "Your page to link. Defaults to the page that ranks or matches best."
+                  },
+                  channels: {
+                    type: "array",
+                    items: {
+                      type: "string",
+                      enum: [
+                        "linkedin",
+                        "facebook",
+                        "google_doc",
+                        "github_gist",
+                        "youtube",
+                        "reddit",
+                        "instagram",
+                        "medium",
+                        "x"
+                      ]
+                    }
+                  },
+                  subreddit: { type: "string", description: "Your own subreddit, used to prefill the Reddit composer." }
+                }
+              },
+              example: { keyword: "shopify seo audit", subreddit: "acme" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The post stack.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "stack"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    stack: { $ref: "#/components/schemas/PostStack" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/post-stacks/check": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "checkPostStackLinks",
+        summary: "Check posted links are live",
+        description:
+          "Opens up to 40 posted URLs (honouring robots.txt) and saves whether each is live, still links to your site, is noindexed, was removed, or can't be read from outside. Needs a paid plan.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "One result per checked post.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "checks"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    checks: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          stackId: { type: "string" },
+                          channel: { type: "string" },
+                          postUrl: { type: "string" },
+                          status: { type: "string", enum: ["live", "no-link", "noindex", "gone", "unverifiable"] },
+                          checkedAt: { type: "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/post-stacks/{stack_id}": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/StackId" }],
+      put: {
+        operationId: "recordPost",
+        summary: "Record where a post went live",
+        description:
+          "For one channel: record the URL it was posted at (status becomes posted), mark it skipped, or save an edited body. The URL must be on that channel's site. Needs a paid plan.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["channel"],
+                properties: {
+                  channel: { type: "string" },
+                  status: { type: "string", enum: ["draft", "posted", "skipped"] },
+                  post_url: { type: "string", description: "postUrl is also accepted." },
+                  body: { type: "string", maxLength: 8000 }
+                }
+              },
+              example: { channel: "linkedin", post_url: "https://www.linkedin.com/posts/acme_shopify-seo-activity-1" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The post stack.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "stack"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    stack: { $ref: "#/components/schemas/PostStack" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/post-stacks/{stack_id}/index": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/StackId" }],
+      post: {
+        operationId: "nudgePostStackIndexing",
+        summary: "Ask search engines to recrawl the target page",
+        description:
+          "Submits the stack's target page on your own site to Bing through your connected Bing Webmaster Tools key, and returns the Search Console URL Inspection link where you can request Google indexing. Third-party pages (the posts) are never sent to indexing services. Needs a paid plan.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "What was submitted.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "indexing"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    indexing: {
+                      type: "object",
+                      properties: {
+                        targetUrl: { type: "string" },
+                        bing: { type: "string", enum: ["submitted", "not-connected", "site-not-verified"] },
+                        searchConsoleUrl: { type: "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/serp-insights": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -2121,6 +2361,13 @@ export const OPENAPI = {
         description: "The audit id from createAudit.",
         schema: { type: "string", format: "uuid" }
       },
+      StackId: {
+        name: "stack_id",
+        in: "path",
+        required: true,
+        description: "The post stack id from createPostStack or listPostStacks.",
+        schema: { type: "string" }
+      },
       ActionId: {
         name: "action_id",
         in: "path",
@@ -2333,6 +2580,36 @@ export const OPENAPI = {
           reset_at: { type: "string", format: "date-time" },
           retryAfterSeconds: { type: "integer" },
           fixRequestId: { type: "string" }
+        }
+      },
+      PostStack: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          id: { type: "string" },
+          keyword: { type: "string" },
+          targetUrl: { type: "string" },
+          createdAt: { type: "string" },
+          posts: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: true,
+              properties: {
+                channel: { type: "string" },
+                title: { type: "string" },
+                body: { type: "string" },
+                status: { type: "string", enum: ["draft", "posted", "skipped"] },
+                postUrl: { type: "string" },
+                composeUrl: { type: "string" },
+                liveStatus: { type: ["string", "null"] },
+                google: { type: ["object", "null"], additionalProperties: true },
+                warnings: { type: "array", items: { type: "string" } },
+                next: { type: "string" }
+              }
+            }
+          },
+          summary: { type: "object", additionalProperties: true }
         }
       },
       TeaserFields: {
