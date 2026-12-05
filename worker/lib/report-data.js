@@ -1,4 +1,6 @@
 import { appendReportDeltaBrief, buildReportDelta } from "../../shared/report-delta.js";
+import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
 
 const REPORT_RETENTION_DAYS = 30;
@@ -129,15 +131,17 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
   const now = new Date().toISOString();
   const expiresAt = isoDaysFromNow(REPORT_RETENTION_DAYS);
   const targetHost = new URL(report.url).hostname.toLowerCase();
-  const previousReport = await latestSavedReportForDelta(env, access, targetHost, now);
-  const reportDelta = buildReportDelta(report, previousReport);
+  const ignoreRules = await ignoreRulesFor(env, access.ownerEmail, targetHost);
+  const previousReport = applyIgnoredIssues(await latestSavedReportForDelta(env, access, targetHost, now), ignoreRules);
+  const current = applyIgnoredIssues(report, ignoreRules);
+  const reportDelta = buildReportDelta(current, previousReport);
   const saved = {
-    ...report,
+    ...current,
     id,
     reportPath: `/beta/reports/${id}`,
     reportUrl: `${origin}/beta/reports/${id}`,
     reportDelta,
-    repairBrief: appendReportDeltaBrief(report.repairBrief || "", reportDelta),
+    repairBrief: appendReportDeltaBrief(current.repairBrief || "", reportDelta),
     owner: { email: access.ownerEmail, inviteId: access.inviteId || null, accessMode: access.accessMode || "invite" },
     retention: { expiresAt, days: REPORT_RETENTION_DAYS }
   };

@@ -55,6 +55,11 @@ const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 const LinkOpportunitiesPanel = lazy(() =>
   import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
 );
+
+const IgnoredIssuesList = lazy(() =>
+  import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoredIssuesList }))
+);
+
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
 export function ReportView({ report: original, onRerun, rerunStatus, rerunMessage }) {
@@ -403,6 +408,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                     <p className="quiet-note">No critical problems or warnings on the pages checked.</p>
                   )}
                 </div>
+                {report.ignoredFindings?.length > 0 && (
+                  <Suspense fallback={null}>
+                    <IgnoredIssuesList findings={report.ignoredFindings} reportId={report.id} />
+                  </Suspense>
+                )}
               </section>
 
               {!fixPackBought && (
