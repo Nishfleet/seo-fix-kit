@@ -9,6 +9,7 @@ import {
   keywordGroups,
   latestByKeyword,
   pageSwitches,
+  positionChecks,
   shareOfVoice,
   shareTrend,
   topicClusters
@@ -223,6 +224,7 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
     clusters: topicClusters(latest, { volumes }),
     drops: { threshold, rows: tracking.drops?.rows || [], checkedAt: tracking.checkedAt },
     switches: pageSwitches(history),
+    positionCheck: positionChecks(tracking.keywords),
     questions: page.questions || [],
     wrongPages: page.wrongPages || [],
     turbulence: { market: marketDays, site: siteTurbulence(history) }

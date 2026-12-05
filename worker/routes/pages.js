@@ -5,7 +5,11 @@ import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
 import { publicPlans } from "../lib/plan-pricing.js";
 import { CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
+import { GLOSSARY } from "../../shared/glossary.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
+import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
+import { RUM_WINDOW_DAYS, ownRumTag } from "../../shared/real-visitors.js";
+import { formatSpeedValue } from "../lib/performance.js";
 import { HELP_ARTICLES } from "../../shared/help-articles.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
@@ -57,6 +61,12 @@ ${COMPARISONS.map((item) => `- [${origin}/vs/${item.slug}](https://seofixkit.com
 ## Blog
 ${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.com/blog/${post.slug}): ${post.description}`).join("\n")}
 
+## Integrations, glossary, templates and comparisons
+- [${origin}/integrations](https://seofixkit.com/integrations): Every integration (Search Console, GA4, Bing Webmaster Tools, GitHub, WordPress, Shopify, Webflow, Slack, Teams, Jira, Linear, Asana, Google Ads, MCP, API) with setup steps.
+- [${origin}/glossary](https://seofixkit.com/glossary): ${GLOSSARY.length} technical SEO and AI search terms, each with why it matters and how to fix it.
+- [${origin}/templates](https://seofixkit.com/templates): Free downloadable templates: audit report, client report, technical SEO checklist, robots.txt for AI crawlers, llms.txt starter, redirect map.
+- [${origin}/vs](https://seofixkit.com/vs): Honest comparisons with ${COMPARISONS.map((item) => item.rival).join(", ")}.
+
 ## Free tools
 No account. Each tool runs in the browser and sends nothing to SEO Fix Kit.
 - [${origin}/tools](https://seofixkit.com/tools): Index of the free SEO tools.
@@ -102,7 +112,7 @@ Agent-readable acquisition and action surfaces:
 - Anyone can check one page at ${origin}/check without an account. Signing in with an email link unlocks multi-page site audits on sites you verify.
 - Self-serve API setup is owner-scoped at ${origin}/api/developer, with API keys from ${origin}/api/developer/tokens and lifecycle webhooks from ${origin}/api/developer/webhooks.
 - Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET/POST /v1/projects, POST /v1/projects/bulk, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to audit.completed, audit.failed, page.critical_change, rank.dropped, repair, traffic.dropped and site.expiring events; used by the Zapier app).
-- Webhook events agents can subscribe to today: audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped (search clicks fell well below normal), and site.expiring (a monitored domain or SSL certificate is close to expiring).
+- Webhook events agents can subscribe to today: audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped (search clicks fell well below normal), site.expiring (a monitored domain or SSL certificate is close to expiring), and ai_visibility.citation_lost (an AI answer or Google AI Overview stopped citing a tracked site).
 - Worker-only large-crawl batch claim/process/proof endpoints require x-seofixkit-worker-token and are not available to normal bearer API keys.
 - MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, get_paid_ads_audit, write_ad_copy, apply_ads_changes, publish_ad_draft, domain_links, link_opportunities, record_outreach, serp_insights, serp_settings, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
 
@@ -185,14 +195,14 @@ const serviceLd = (origin, description, offers = null) => ({
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
-const publicAssetHead = (origin) => `
+const publicAssetHead = (origin, { rum = true } = {}) => `
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${origin}/apple-touch-icon.png" sizes="180x180" />
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
     <script>document.documentElement.classList.add("js")</script>
     <script src="/site.js" defer></script>
-    <script src="/chat.js" defer></script>`;
+    <script src="/chat.js" defer></script>${rum ? `\n    ${ownRumTag()}` : ""}`;
 
 function siteHeader(origin, currentPath = "") {
   const current = (href) => (href === currentPath ? ' aria-current="page"' : "");
@@ -636,6 +646,7 @@ function pricingHtml(origin, pricing = publicPlans()) {
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
+      <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
       <section class="band">
         <h2>Compare plans</h2>
         <table class="compare">
@@ -1272,7 +1283,30 @@ const PROOF_CASE = {
   ]
 };
 
-function proofCaseHtml(origin) {
+const SPEED_LABELS = {
+  lcp: "Largest Contentful Paint",
+  inp: "Interaction to Next Paint",
+  cls: "Cumulative Layout Shift"
+};
+
+const ownSpeedSection = (speed) =>
+  speed?.ready
+    ? `
+      <section class="receipt" aria-label="Our own page speed">
+        <h2>Our own speed, measured on real visits</h2>
+        <dl>
+${Object.entries(SPEED_LABELS)
+  .map(
+    ([metric, label]) =>
+      `          <dt>${label}</dt><dd>${formatSpeedValue(metric, speed[metric].p75)}${speed[metric].rating ? ` (${speed[metric].rating.replace("-", " ")})` : ""}</dd>`
+  )
+  .join("\n")}
+          <dt>Measured</dt><dd>75th percentile of ${speed.views} visits to seofixkit.com over the last ${RUM_WINDOW_DAYS} days, by the same speed script customers add to their sites.</dd>
+        </dl>
+      </section>`
+    : "";
+
+function proofCaseHtml(origin, speed = null) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
   return `<!doctype html>
@@ -1372,6 +1406,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
           <li>Another site will start from different numbers and end at different ones. This result applies to this site only.</li>
         </ul>
       </section>
+${ownSpeedSection(speed)}
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
@@ -1438,7 +1473,7 @@ const privacyHtml = (origin) =>
         <li>Private audits store the website URL, rendered-page audit findings, screenshots or extracted page facts when available, report owner, session reference, target host, and report expiry timestamp.</li>
         <li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfillment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>
         <li>Audit widgets and score badges: when you check a site through an audit widget on someone else's website, we store the email and site address you enter, the score and problem count, and pass them to that widget's owner, who decides how to contact you. Public score badges and score pages show only a site's score, problem count and trend, never the problems themselves. Widget leads are deleted after 12 months.</li>
-        <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set.</li>
+        <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set. We measure how fast our own pages load with the same cookieless speed script our customers use: it sends the page path, phone or desktop, the referring site and timing numbers, with no cookies or identifiers.</li>
         <li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
         <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to OpenAI, Anthropic, Google (Gemini) and Perplexity through their APIs, and stores the answers they return. We send no email addresses or Google user data to them. Their API terms say they do not train models on API traffic.</li>
         <li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, Common Crawl's public web graph for backlinks, and Wikidata to see whether your site has an entity record. On paid plans, we send your home page address to Google Web Risk to check whether Google lists the site as unsafe. Keyword volumes come from our own Google Ads and Microsoft Advertising accounts; we send them keywords only.</li>
@@ -1471,7 +1506,7 @@ const supportHtml = (origin) =>
     description:
       "Email support@seofixkit.com for help with audits, the Fix Pack, billing, refunds or security reports.",
     body: `
-      <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with any question or problem, including an email you expected that never arrived. You can also reply to any SEO Fix Kit email; we use that thread to confirm the account is yours.</p>
+      <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with any question or problem, including an email you expected that never arrived. You can also reply to any SEO Fix Kit email; we use that thread to confirm the account is yours. ${SUPPORT_REPLY_PROMISE.general}</p>
 
       <h2>What to include</h2>
       <p>Include your account email, the site, the report link or ID, your checkout email if it is different, and the repair-queue item you are asking about. For a rerun question, say what changed on the site and when it shipped. For billing, include the receipt email, the payment date, and the plan.</p>
@@ -1583,6 +1618,7 @@ const comparisonHtml = (origin, slug) => {
         <p>Other comparisons: ${COMPARISONS.filter((item) => item.slug !== page.slug)
           .map((item) => `<a href="${origin}/vs/${item.slug}">vs ${escapeHtml(item.rival)}</a>`)
           .join(" · ")}.</p>
+        <p>Thinking of switching? <a href="${origin}/alternatives/${page.slug}">Why teams look for a ${escapeHtml(page.rival)} alternative</a>, or see <a href="${origin}/vs">every comparison</a>.</p>
       </section>`
   });
 };

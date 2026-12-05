@@ -1,4 +1,5 @@
 import { cancelReasonCounts } from "./feedback.js";
+import { supportStats } from "./support.js";
 import { accountHealth, aiEngineHealth, salesBySource, subscriptionSummary } from "../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
 import {
@@ -28,6 +29,7 @@ import { body, email, isoDateSchema, number, optionalEmail, parseJsonBody, text,
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { adminAccessStatus, adminDeniedJson, createBetaSession, logAdminAction } from "../lib/auth.js";
 import { countRows } from "../lib/db.js";
+import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
 import { summarizeAccessEvents } from "../lib/access-events.js";
 import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestReports } from "../lib/report-data.js";
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
@@ -697,7 +699,8 @@ async function buildOpsSnapshot(env, options = {}) {
     subscriptions: await subscriptionSummary(env, weekAgo),
     health: await accountHealth(env),
     cancelReasons: await cancelReasonCounts(env, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
-    aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
+    support: await supportStats(env)
   };
 }
 
@@ -762,6 +765,15 @@ async function sendUrgentOpsAlerts(env) {
   if (overduePaid > 0) {
     conditions.push({ key: "overdue-paid", line: `${overduePaid} paid Fix Pack request(s) are past their due date.` });
   }
+  const supportWaiting = (await supportStats(env)).waitingOverDay;
+  if (supportWaiting > 0) {
+    conditions.push({
+      key: "support-waiting",
+      line: `${supportWaiting} support message(s) have waited more than 24 hours for a first reply. Open the support inbox in admin.`
+    });
+  }
+  const slowApi = await latencyOverBudget(env);
+  if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
 
   for (const condition of conditions) {
     const alertKey = `alert:${condition.key}:${today}`;
@@ -815,6 +827,7 @@ async function sendDailyOpsDigest(env) {
   let snapshot = null;
   try {
     snapshot = await buildOpsSnapshot(env);
+    snapshot.speed = await speedDigestLines(env).catch(() => []);
     const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
     const adminEmail = adminNotificationEmail(env);
     if (!adminEmail || !isEmailConfigured(env)) {

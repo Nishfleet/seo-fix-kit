@@ -19,6 +19,7 @@ Check these first, in this order:
 | Emails not arriving | Sender domain auth or binding | Cloudflare Email Service logs. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS. |
 | Database wrong after a bad change | Bad migration or bulk update | `docs/restore-runbook.md` (D1 Time Travel, last 30 days). |
 | Google connect fails for everyone | OAuth client or verification | Google Cloud console, OAuth consent screen status; `GOOGLE_OAUTH_*` secrets. |
+| "API p95 over budget" alert email | Slow D1 queries, a slow upstream, or a slow deploy | Every API response has a `Server-Timing` header (`total`, `db`). Hourly p95 per route: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT hour, route, count, total_ms / count AS avg_ms FROM api_latency ORDER BY hour DESC, count DESC LIMIT 40"`. Budgets live in `LATENCY_BUDGETS` (`worker/lib/performance.js`). |
 
 After any outage longer than 15 minutes: post a line on `/status` incidents
 (once that feed ships), email affected paying customers, and write three
@@ -76,6 +77,19 @@ needed.
 - 13 January 2027: the Fix Pack early-bird price ends. Raise the Dodo price to
   $299 that day. Raise the regional Fix Pack products too, if set: T1 to $119, T2 to $179
   (`docs/regional-pricing.md`).
+
+## Support inbox and roadmap
+
+The promise we publish lives in `shared/support-promise.js` (chat, /support,
+/pricing and /security all read it). Chat messages land in the Support inbox
+under /beta/admin: reply from your email client (the Reply link), then press
+Mark replied, and Close when it's done. Closing a replied message sends one
+"Did this solve it?" email; a No reopens it. A message with no reply after
+24 hours triggers the urgent alert, and the daily digest's Support line shows
+median first reply, CSAT and chat deflection for the last 30 days. Roadmap
+items are added and moved in the same admin page; moving one to Shipped
+emails everyone who voted for it once, and the changelog date links it to
+that day's /changelog entry.
 
 ## Saved support replies
 

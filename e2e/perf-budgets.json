@@ -1,0 +1,18 @@
+{
+  "calibration": "Worst single load over 3 local runs (2 loads per page each), plus 50%. TBT and CLS measured at or near zero, so they get floors of 200 ms and 0.05. Measured worst: / LCP 2304 ms TBT 111 ms, /check LCP 1020 ms, /pricing LCP 876 ms, /tools LCP 848 ms, TBT 0 and CLS 0 elsewhere.",
+  "throttle": {
+    "cpuSlowdown": 4,
+    "network": {
+      "offline": false,
+      "latency": 150,
+      "downloadThroughput": 204800,
+      "uploadThroughput": 96000
+    }
+  },
+  "pages": {
+    "/": { "lcpMs": 3500, "tbtMs": 200, "cls": 0.05 },
+    "/check": { "lcpMs": 1550, "tbtMs": 200, "cls": 0.05 },
+    "/pricing": { "lcpMs": 1350, "tbtMs": 200, "cls": 0.05 },
+    "/tools": { "lcpMs": 1300, "tbtMs": 200, "cls": 0.05 }
+  }
+}

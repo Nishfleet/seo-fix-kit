@@ -32,6 +32,8 @@ export const queryKeys = {
   fixPullRequests: (id) => ["report", id, "github-pr"],
   github: ["github"],
   cmsFixes: (id) => ["report", id, "cms-fixes"],
+  proof: (id) => ["report", id, "proof"],
   aiVisibility: ["ai-visibility"],
-  aiVisibilitySite: (id) => ["ai-visibility", id]
+  aiVisibilitySite: (id) => ["ai-visibility", id],
+  aiVisibilityIdeas: (id) => ["ai-visibility", id, "ideas"]
 };
