@@ -924,6 +924,13 @@
     "issue": "security-headers"
   },
   {
+    "title": "Japanese text injected into pages in another language",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Missing H1",
     "severity": "critical",
     "area": "content",
@@ -943,6 +950,13 @@
     "area": "content",
     "source": "audit-engine.js",
     "issue": "missing-title"
+  },
+  {
+    "title": "Pages carry injected pharma, casino or loan spam",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": ""
   },
   {
     "title": "Placeholder text is live",
@@ -1272,6 +1286,20 @@
     "area": "indexing",
     "source": "sitemap-rules.js",
     "issue": "sitemap"
+  },
+  {
+    "title": "The sitemap lists spam pages",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Visitors from Google are redirected to another site",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "seo-spam-rules.js",
+    "issue": ""
   },
   {
     "title": "AI answer crawlers are being refused",
@@ -2002,6 +2030,13 @@
     "issue": "broken-links"
   },
   {
+    "title": "Hidden links to spam sites, a sign the site was hacked",
+    "severity": "critical",
+    "area": "links",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "No rendered internal links",
     "severity": "critical",
     "area": "links",
@@ -2056,6 +2091,13 @@
     "area": "links",
     "source": "nav-rules.js",
     "issue": "javascript-content"
+  },
+  {
+    "title": "Pages carry outbound links hidden from visitors",
+    "severity": "warning",
+    "area": "links",
+    "source": "seo-spam-rules.js",
+    "issue": ""
   },
   {
     "title": "Summarize-with-AI links carry biasing prompts",
