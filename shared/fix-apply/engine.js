@@ -273,13 +273,18 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
   };
 }
 
-export async function verifyLive(fetchHtml, changes = []) {
+export async function verifyLive(fetchHtml, changes = [], { redirectTarget = null } = {}) {
   const results = [];
   for (const [pageUrl, pageChanges] of groupByPage(changes)) {
     let live = null;
     let error = "";
     try {
-      live = readHeadFields(await fetchHtml(pageUrl), pageUrl);
+      const redirects = pageChanges.some((change) => change.key === "redirect");
+      live =
+        redirects && pageChanges.every((change) => change.key === "redirect")
+          ? {}
+          : readHeadFields(await fetchHtml(pageUrl), pageUrl);
+      if (redirects && redirectTarget) live.redirect = (await redirectTarget(pageUrl)) || "";
     } catch (caught) {
       error = errorMessage(caught);
     }

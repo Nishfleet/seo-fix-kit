@@ -18,7 +18,8 @@ const SHOP_DOMAIN = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 const METAFIELDS = {
   title: { namespace: "global", key: "title_tag", type: "single_line_text_field" },
   description: { namespace: "global", key: "description_tag", type: "single_line_text_field" },
-  jsonLd: { namespace: "seofixkit", key: "json_ld", type: "multi_line_text_field" }
+  jsonLd: { namespace: "seofixkit", key: "json_ld", type: "multi_line_text_field" },
+  robots: { namespace: "seo", key: "hidden", type: "number_integer" }
 };
 
 const RESOURCE_QUERIES = {
@@ -195,7 +196,14 @@ export function createShopifyAdapter({ request }) {
       wanted.forEach((key, index) => {
         const field = data?.node?.[`f${index}`];
         if (field?.type) known[key] = field.type;
-        values[key] = field?.value ? String(field.value) : null;
+        values[key] =
+          key === "robots"
+            ? String(field?.value || "") === "1"
+              ? "noindex, follow"
+              : null
+            : field?.value
+              ? String(field.value)
+              : null;
       });
       types.set(target, known);
       return values;
@@ -224,6 +232,14 @@ export function createShopifyAdapter({ request }) {
         if (isAltKey(key)) continue;
         const field = METAFIELDS[key];
         if (!field) throw new Error(`Shopify cannot set ${key}.`);
+        if (key === "robots") {
+          if (value !== null && /nofollow/.test(value) && !/noindex/.test(value))
+            throw new Error("Shopify can hide a page from search engines (noindex) but not set nofollow on its own.");
+          if (value !== null && /noindex/.test(value))
+            set.push({ ownerId: target.id, namespace: field.namespace, key: field.key, type: field.type, value: "1" });
+          else remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
+          continue;
+        }
         if (value === null) remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
         else
           set.push({

@@ -40,6 +40,7 @@ final class SEOFixKit_Connector {
 		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
 		add_action('wp_head', array(__CLASS__, 'site_schema'), 2);
 		add_action('template_redirect', array(__CLASS__, 'redirects'), 1);
+		add_filter('wp_robots', array(__CLASS__, 'robots_directives'));
 		add_action('wp_abilities_api_categories_init', array(__CLASS__, 'ability_category'));
 		add_action('wp_abilities_api_init', array(__CLASS__, 'abilities'));
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
@@ -461,7 +462,102 @@ final class SEOFixKit_Connector {
 			}
 		}
 		$out['jsonLd'] = (string) get_post_meta($id, '_seofixkit_json_ld', true);
+		$out['robots'] = self::get_robots($id, $plugin);
 		return $out;
+	}
+
+	private static function robots_text($noindex, $nofollow) {
+		if (null === $noindex && null === $nofollow) {
+			return '';
+		}
+		return ($noindex ? 'noindex' : 'index') . ', ' . ($nofollow ? 'nofollow' : 'follow');
+	}
+
+	public static function get_robots($id, $plugin) {
+		if ('yoast' === $plugin) {
+			$index = (string) get_post_meta($id, '_yoast_wpseo_meta-robots-noindex', true);
+			$follow = (string) get_post_meta($id, '_yoast_wpseo_meta-robots-nofollow', true);
+			return self::robots_text('' === $index ? null : '1' === $index, '' === $follow && '' === $index ? null : '1' === $follow);
+		}
+		if ('rankmath' === $plugin) {
+			$robots = (array) get_post_meta($id, 'rank_math_robots', true);
+			$robots = array_filter($robots);
+			return $robots ? self::robots_text(in_array('noindex', $robots, true), in_array('nofollow', $robots, true)) : '';
+		}
+		if ('seopress' === $plugin) {
+			$index = (string) get_post_meta($id, '_seopress_robots_index', true);
+			$follow = (string) get_post_meta($id, '_seopress_robots_follow', true);
+			return '' === $index && '' === $follow ? '' : self::robots_text('yes' === $index, 'yes' === $follow);
+		}
+		if ('aioseo' === $plugin) {
+			$post = \AIOSEO\Plugin\Common\Models\Post::getPost($id);
+			if (!$post->exists() || !empty($post->robots_default)) {
+				return '';
+			}
+			return self::robots_text(!empty($post->robots_noindex), !empty($post->robots_nofollow));
+		}
+		return (string) get_post_meta($id, '_seofixkit_robots', true);
+	}
+
+	private static function set_robots($id, $plugin, $value) {
+		$value = strtolower((string) $value);
+		$clear = '' === $value;
+		$noindex = false !== strpos($value, 'noindex');
+		$nofollow = false !== strpos($value, 'nofollow');
+		if ('yoast' === $plugin) {
+			if ($clear) {
+				delete_post_meta($id, '_yoast_wpseo_meta-robots-noindex');
+				delete_post_meta($id, '_yoast_wpseo_meta-robots-nofollow');
+			} else {
+				update_post_meta($id, '_yoast_wpseo_meta-robots-noindex', $noindex ? '1' : '2');
+				update_post_meta($id, '_yoast_wpseo_meta-robots-nofollow', $nofollow ? '1' : '0');
+			}
+		} elseif ('rankmath' === $plugin) {
+			if ($clear) {
+				delete_post_meta($id, 'rank_math_robots');
+			} else {
+				update_post_meta($id, 'rank_math_robots', array($noindex ? 'noindex' : 'index', $nofollow ? 'nofollow' : 'follow'));
+			}
+		} elseif ('seopress' === $plugin) {
+			if ($clear || !$noindex) {
+				delete_post_meta($id, '_seopress_robots_index');
+			} else {
+				update_post_meta($id, '_seopress_robots_index', 'yes');
+			}
+			if ($clear || !$nofollow) {
+				delete_post_meta($id, '_seopress_robots_follow');
+			} else {
+				update_post_meta($id, '_seopress_robots_follow', 'yes');
+			}
+		} elseif ('aioseo' === $plugin) {
+			$post = \AIOSEO\Plugin\Common\Models\Post::getPost($id);
+			if (!$post->exists()) {
+				$post->post_id = $id;
+			}
+			$post->robots_default = $clear;
+			$post->robots_noindex = !$clear && $noindex;
+			$post->robots_nofollow = !$clear && $nofollow;
+			$post->save();
+		} elseif ($clear) {
+			delete_post_meta($id, '_seofixkit_robots');
+		} else {
+			update_post_meta($id, '_seofixkit_robots', self::robots_text($noindex, $nofollow));
+		}
+	}
+
+	public static function robots_directives($robots) {
+		if ('' !== self::seo_plugin() || (!is_singular() && !is_front_page())) {
+			return $robots;
+		}
+		$id = get_queried_object_id();
+		$value = $id ? (string) get_post_meta($id, '_seofixkit_robots', true) : '';
+		if ('' === $value) {
+			return $robots;
+		}
+		unset($robots['index'], $robots['noindex'], $robots['follow'], $robots['nofollow']);
+		$robots[false !== strpos($value, 'noindex') ? 'noindex' : 'index'] = true;
+		$robots[false !== strpos($value, 'nofollow') ? 'nofollow' : 'follow'] = true;
+		return $robots;
 	}
 
 	public static function read($request) {
@@ -589,7 +685,12 @@ final class SEOFixKit_Connector {
 		$plugin = self::seo_plugin();
 		$clean = array();
 		$alts = array();
+		$robots = null;
 		foreach ($fields as $field => $value) {
+			if ('robots' === $field) {
+				$robots = sanitize_text_field((string) $value);
+				continue;
+			}
 			if (0 === strpos((string) $field, 'alt:')) {
 				$alts[substr((string) $field, 4)] = sanitize_text_field((string) $value);
 				continue;
@@ -631,6 +732,9 @@ final class SEOFixKit_Connector {
 			} else {
 				update_post_meta($id, $keys[$field], wp_slash($value));
 			}
+		}
+		if (null !== $robots) {
+			self::set_robots($id, $plugin, $robots);
 		}
 		clean_post_cache($id);
 		do_action('seofixkit_fields_updated', $id, $clean);
@@ -929,6 +1033,7 @@ Only your home page address, and only when you press the button. See External se
 == Changelog ==
 
 = 1.5.0 =
+* New: approved noindex and nofollow settings are written into Yoast SEO, Rank Math, SEOPress or All in One SEO, or printed by the plugin itself.
 * New: on WordPress 6.9 and later, AI assistants connected through the WordPress MCP Adapter can read and set page SEO fields, list 404s and add redirects, with the permissions of the signed-in user.
 
 = 1.4.0 =

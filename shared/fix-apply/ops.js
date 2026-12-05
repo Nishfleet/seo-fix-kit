@@ -1,4 +1,14 @@
-export const FIELD_KEYS = ["title", "description", "canonical", "og:title", "og:description", "og:image", "jsonLd"];
+export const FIELD_KEYS = [
+  "title",
+  "description",
+  "canonical",
+  "og:title",
+  "og:description",
+  "og:image",
+  "jsonLd",
+  "robots",
+  "redirect"
+];
 
 const FIELD_LIMITS = {
   title: 300,
@@ -7,7 +17,9 @@ const FIELD_LIMITS = {
   "og:title": 300,
   "og:description": 1000,
   "og:image": 2048,
-  jsonLd: 16000
+  jsonLd: 16000,
+  robots: 40,
+  redirect: 2048
 };
 
 export const ALT_PREFIX = "alt:";
@@ -64,8 +76,8 @@ export function readImageAlts(html = "", pageUrl = "") {
   return alts;
 }
 
-const URL_FIELDS = new Set(["canonical", "og:image"]);
-const META_NAME_FIELDS = { description: "description" };
+const URL_FIELDS = new Set(["canonical", "og:image", "redirect"]);
+const META_NAME_FIELDS = { description: "description", robots: "robots" };
 const META_PROPERTY_FIELDS = { "og:title": "og:title", "og:description": "og:description", "og:image": "og:image" };
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -108,6 +120,19 @@ const cleanValue = (value = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
+export function normalizeRobots(value = "") {
+  const tokens = new Set(
+    String(value)
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter(Boolean)
+  );
+  if ([...tokens].some((token) => !["index", "noindex", "follow", "nofollow", "all", "none"].includes(token)))
+    return "";
+  if (tokens.has("none")) return "noindex, nofollow";
+  return `${tokens.has("noindex") ? "noindex" : "index"}, ${tokens.has("nofollow") ? "nofollow" : "follow"}`;
+}
+
 export function readHeadFields(html = "", pageUrl = "") {
   const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
   const head = source.split(/<\/head\s*>/i)[0];
@@ -136,6 +161,10 @@ export function readHeadFields(html = "", pageUrl = "") {
     /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi
   )) {
     const parsed = parseJsonLd(match[1]);
+    if (parsed !== null) jsonLd.push(parsed);
+  }
+  for (const tag of source.match(/<script\b[^>]*\bdata-sfk-jsonld\s*=[^>]*>/gi) || []) {
+    const parsed = parseJsonLd(attributes(tag)["data-sfk-jsonld"] || "");
     if (parsed !== null) jsonLd.push(parsed);
   }
   if (jsonLd.length) fields.jsonLdBlocks = jsonLd;
@@ -277,6 +306,15 @@ export function validateOp(op = {}, siteHost = "") {
     value = canonicalJsonLd(value);
     if (!value) return { ok: false, error: "The structured data is not valid JSON." };
   }
+  if (key === "robots") {
+    value = normalizeRobots(value);
+    if (!value) return { ok: false, error: "Robots must be made of index or noindex, and follow or nofollow." };
+  }
+  if (key === "redirect") {
+    if (comparableHost(value) !== comparableHost(pageUrl))
+      return { ok: false, error: "A redirect must point to a page on the same site." };
+    if (normalizePageUrl(value) === pageUrl) return { ok: false, error: "A page cannot redirect to itself." };
+  }
   return { ok: true, op: { ...op, key, pageUrl, value } };
 }
 
@@ -297,7 +335,9 @@ export function fieldLabel(key = "") {
       "og:title": "social share title",
       "og:description": "social share description",
       "og:image": "social share image",
-      jsonLd: "structured data"
+      jsonLd: "structured data",
+      robots: "robots (index and follow)",
+      redirect: "redirect"
     }[key] || key
   );
 }
@@ -323,6 +363,19 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
   if (key === "jsonLd") {
     const want = canonicalJsonLd(expected);
     return (liveFields.jsonLdBlocks || []).some((block) => canonicalJsonLd(block) === want);
+  }
+  if (key === "redirect") {
+    if (liveFields.redirect === undefined) return false;
+    return expected === null
+      ? !liveFields.redirect
+      : normalizePageUrl(liveFields.redirect) === normalizePageUrl(expected);
+  }
+  if (key === "robots") {
+    const live = normalizeRobots(liveFields.robots || "index, follow");
+    return (
+      live === (expected === null ? "index, follow" : normalizeRobots(expected)) ||
+      (expected === null && !liveFields.robots)
+    );
   }
   if (expected === null) return liveFields[key] === undefined || liveFields[key] === "";
   if (key === "canonical" || key === "og:image") {

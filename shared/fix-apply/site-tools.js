@@ -199,3 +199,39 @@ export function guidedSteps(platform, ops = []) {
     return { pageUrl, path, steps, code };
   });
 }
+
+export const SUGGESTED_REDIRECT_ID = "suggest-redirect";
+export const SUGGESTED_NOINDEX_ID = "suggest-noindex";
+const THIN_ARCHIVE =
+  /[?&](s|q|search|query|sort|orderby|order|filter|replytocom)=|\/search(\/|$)|\/(tag|author)\/[^/]+\/page\/\d+|\/page\/\d+\/?$/i;
+
+export function suggestedSiteOps(report = {}) {
+  const pages = report.pages || [];
+  const live = pages
+    .filter((page) => page?.ok !== false && (!page.status || page.status < 400))
+    .map((page) => page.finalUrl || page.url)
+    .filter(Boolean);
+  const ops = [];
+  const seen = new Set();
+  for (const page of pages) {
+    for (const check of page?.linkChecks || []) {
+      if (check?.kind !== "internal" || ![404, 410].includes(Number(check.status))) continue;
+      let path;
+      try {
+        path = new URL(check.url).pathname;
+      } catch {
+        continue;
+      }
+      if (seen.has(path) || path === "/") continue;
+      seen.add(path);
+      const target = suggestRedirect(path, live);
+      if (target) ops.push({ pageUrl: check.url, key: "redirect", value: target, issueIds: [SUGGESTED_REDIRECT_ID] });
+    }
+  }
+  for (const page of pages) {
+    const url = page?.finalUrl || page?.url || "";
+    if (!url || page.indexability?.indexable === false || !THIN_ARCHIVE.test(url)) continue;
+    ops.push({ pageUrl: url, key: "robots", value: "noindex, follow", issueIds: [SUGGESTED_NOINDEX_ID] });
+  }
+  return ops.slice(0, 200);
+}

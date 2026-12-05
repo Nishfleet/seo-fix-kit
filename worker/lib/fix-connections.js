@@ -79,6 +79,20 @@ export async function customerSiteRequest(url, init = {}, options = {}) {
   return response;
 }
 
+export async function siteRedirectTarget(url) {
+  const { redirectChain } = await fetchPublicUrl(
+    runtimeFetch,
+    url,
+    {
+      method: "GET",
+      headers: { "user-agent": "SEOFixKitVerifier/1.0" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    },
+    { maxRedirects: 1, privateAddressResolver: (host) => resolvesToPrivateAddress(host, runtimeFetch) }
+  );
+  return redirectChain[0]?.to || "";
+}
+
 export function adapterFor(provider) {
   if (provider === "wordpress") return createWordPressAdapter({ request: customerSiteRequest });
   if (provider === "shopify") return createShopifyAdapter({ request: vendorRequest });

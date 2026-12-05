@@ -135,7 +135,12 @@ function ConnectForm({ reportId, siteHost, providers }) {
 
 function Preview({ reportId, connection, preview, onApplied }) {
   const [selected, setSelected] = useState(
-    () => new Set(preview.rows.filter((row) => row.changed).map((row) => rowKey(row)))
+    () =>
+      new Set(
+        preview.rows
+          .filter((row) => row.changed && !["robots", "redirect"].includes(row.key) && !row.key.startsWith("link:"))
+          .map((row) => rowKey(row))
+      )
   );
   const [values, setValues] = useState(() => Object.fromEntries(preview.rows.map((row) => [rowKey(row), row.after])));
   const [publish, setPublish] = useState(false);

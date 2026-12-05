@@ -12,11 +12,11 @@ export function edgeFixMap(ops = [], siteHost = "") {
   const skipped = [];
   for (const raw of ops) {
     const checked = validateOp(raw, siteHost);
-    if (!checked.ok || checked.op.value === null) {
+    if (!checked.ok || checked.op.value === null || checked.op.key.startsWith("link:")) {
       skipped.push({
         pageUrl: raw?.pageUrl || "",
         key: raw?.key || "",
-        reason: checked.ok ? "removal" : checked.error
+        reason: !checked.ok ? checked.error : checked.op.value === null ? "removal" : "needs the CMS"
       });
       continue;
     }
@@ -56,6 +56,7 @@ const htmlToMarkdown = ${htmlToMarkdown.toString()};
 
 const META = {
   description: ["name", "description"],
+  robots: ["name", "robots"],
   "og:title": ["property", "og:title"],
   "og:description": ["property", "og:description"],
   "og:image": ["property", "og:image"]
@@ -74,10 +75,12 @@ export default {
       headers.set("accept", "text/html");
       request = new Request(request, { headers });
     }
+    const fields = FIXES[pathOf(new URL(request.url))];
+    if (fields?.redirect && (request.method === "GET" || request.method === "HEAD"))
+      return Response.redirect(fields.redirect, 301);
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (request.method !== "GET" || !type.includes("text/html")) return response;
-    const fields = FIXES[pathOf(new URL(request.url))];
     const fixed = fields ? await rewrite(response, fields) : response;
     if (wantsMarkdown) {
       const markdown = htmlToMarkdown(await fixed.text(), request.url);
@@ -187,7 +190,7 @@ export function edgeSnippetScript(ops = [], { siteHost = "" } = {}) {
     return found;
   }
   if (fields.title !== undefined) document.title = fields.title;
-  [["description", "name"], ["og:title", "property"], ["og:description", "property"], ["og:image", "property"]].forEach(function (pair) {
+  [["description", "name"], ["robots", "name"], ["og:title", "property"], ["og:description", "property"], ["og:image", "property"]].forEach(function (pair) {
     if (fields[pair[0]] === undefined) return;
     tag('meta[' + pair[1] + '="' + pair[0] + '"]', ["meta", pair[1], pair[0]]).setAttribute("content", fields[pair[0]]);
   });

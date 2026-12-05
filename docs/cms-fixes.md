@@ -89,3 +89,18 @@ On WordPress 6.9+, the plugin registers four abilities in the `seofixkit` catego
 Adapter: `seofixkit/get-seo-fields`, `seofixkit/set-seo-fields`, `seofixkit/list-404s` and `seofixkit/add-redirect`.
 They run with the signed-in user's own capabilities (`edit_post` for SEO fields, `manage_options` for 404s and
 redirects).
+
+## Redirects, noindex and Webflow structured data
+
+- `redirect` (value: a page on the same site) sends the page's path to another page with a 301. WordPress stores it in
+  the plugin's redirect map, also for paths with no post (a gone page); the edge Worker answers it before the origin.
+  The live check reads the first redirect hop.
+- `robots` (value: `noindex, follow`, `index, follow`, …) is written into Yoast SEO, Rank Math, SEOPress or All in One
+  SEO, or printed through `wp_robots` when none is active. Shopify sets `seo.hidden` (noindex only). The edge Worker and
+  snippet set the robots meta tag.
+- Suggested rows: every internal link that returns 404 or 410 gets a redirect to the closest crawled page, and
+  indexable search, filter and deep pagination pages get `noindex, follow`. They are listed with the other fixes but
+  start unticked, as do internal links.
+- Webflow structured data: one registered inline script (`SEOFixKitJsonLd`) is applied to the page in the header with
+  the JSON-LD in its `data-sfk-jsonld` attribute, keeping the app's other page scripts. Needs the `custom_code:read` and
+  `custom_code:write` scopes; existing Webflow connections reconnect once.

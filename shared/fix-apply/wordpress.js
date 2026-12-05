@@ -51,6 +51,21 @@ async function wpJson(request, connection, method, route, query = {}, body = und
   return data;
 }
 
+const SITE_KIND = "site";
+
+function redirectPath(pageUrl = "") {
+  const url = new URL(pageUrl);
+  return url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
+}
+
+const siteTarget = (pageUrl) => ({
+  id: "site",
+  kind: SITE_KIND,
+  label: redirectPath(pageUrl),
+  adminUrl: "",
+  pageUrl
+});
+
 export function createWordPressAdapter({ request }) {
   async function contentRoute(connection, target) {
     const type = await wpJson(request, connection, "GET", `wp/v2/types/${encodeURIComponent(target.kind)}`, {
@@ -70,13 +85,14 @@ export function createWordPressAdapter({ request }) {
   return {
     provider: "wordpress",
     label: "WordPress",
-    supportedKeys: () => [...FIELD_KEYS, ALT_KEYS, LINK_KEYS],
+    supportedKeys: (connection, target) =>
+      target?.kind === SITE_KIND ? ["redirect"] : [...FIELD_KEYS, ALT_KEYS, LINK_KEYS],
     async resolve(connection, pageUrl) {
       try {
         const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/resolve`, {
           url: pageUrl
         });
-        if (!data?.id) return { ok: false, reason: "WordPress could not find a post or page at this URL." };
+        if (!data?.id) return { ok: true, target: siteTarget(pageUrl) };
         return {
           ok: true,
           target: {
@@ -95,11 +111,19 @@ export function createWordPressAdapter({ request }) {
             reason: "Install and activate the SEO Fix Kit Connector plugin on this WordPress site, then try again."
           };
         }
-        if (error.status === 404) return { ok: false, reason: "WordPress could not find a post or page at this URL." };
+        if (error.status === 404) return { ok: true, target: siteTarget(pageUrl) };
         throw error;
       }
     },
     async read(connection, target, keys) {
+      const redirect = {};
+      if (keys.includes("redirect")) {
+        const path = redirectPath(target.pageUrl);
+        const rule = (await wordpressRedirects(request, connection)).find((item) => item.from === path);
+        redirect.redirect = rule?.to || null;
+        keys = keys.filter((key) => key !== "redirect");
+        if (!keys.length) return redirect;
+      }
       const linkKeys = keys.filter(isLinkKey);
       const links = {};
       if (linkKeys.length) {
@@ -107,7 +131,7 @@ export function createWordPressAdapter({ request }) {
         for (const key of linkKeys) links[key] = linkTextTo(raw, linkTarget(key), target.pageUrl);
       }
       keys = keys.filter((key) => !isLinkKey(key));
-      if (!keys.length) return links;
+      if (!keys.length) return { ...redirect, ...links };
       const altKeys = keys.filter(isAltKey);
       const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/fields`, {
         id: target.id,
@@ -119,6 +143,7 @@ export function createWordPressAdapter({ request }) {
         throw new Error("Update the SEO Fix Kit Connector plugin to its latest version to set image alt text.");
       }
       return Object.fromEntries([
+        ...Object.entries(redirect),
         ...Object.entries(links),
         ...keys.map((key) => {
           if (!isAltKey(key)) return [key, emptyToNull(fields[key])];
@@ -129,6 +154,13 @@ export function createWordPressAdapter({ request }) {
       ]);
     },
     async write(connection, target, values) {
+      if ("redirect" in values) {
+        await wordpressRedirects(request, connection, [
+          { from: redirectPath(target.pageUrl), to: values.redirect ?? "" }
+        ]);
+        values = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "redirect"));
+        if (!Object.keys(values).length) return;
+      }
       const linkValues = Object.fromEntries(
         Object.entries(values)
           .filter(([key]) => isLinkKey(key))
