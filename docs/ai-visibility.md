@@ -59,3 +59,13 @@ The audit fetches the homepage with `Accept: text/markdown`, reads the `Link` he
 Repairs: heavy pages (warning), Markdown not served on pages over 5,000 tokens, no discovery path, search/cart/booking forms without WebMCP attributes, and stores with no UCP profile. The generated edge Worker and the WordPress plugin (1.2.0) now serve Markdown to agents that ask for it, add `Vary: Accept`, and send a `Link` header for the sitemap and llms.txt on the homepage.
 
 Google-Agent, MistralAI-User and Meta-ExternalAgent are now recognised in log files and by the crawler beacon.
+
+## Why bots came, and when they stop
+
+Every crawler is tagged with its purpose: search engines, AI training (GPTBot, ClaudeBot, Meta-ExternalAgent, CCBot, Bytespider, Amazonbot), AI search index (OAI-SearchBot, PerplexityBot, Claude-SearchBot) or fetched for a person's question (ChatGPT-User, Claude-User, Perplexity-User, Google-Agent, MistralAI-User). The crawler snippet panel and the log upload both show visits by purpose, and list pages read only for training, which no AI answer can cite until an AI search crawler fetches them.
+
+Log uploads read Apache and Nginx combined logs, Cloudflare Logpush JSON, Vercel log drain JSON, Fastly JSON, and CloudFront or IIS logs in the W3C format (with their `#Fields` line), plain or gzipped.
+
+A daily job (`runSilentCrawlerAlerts`) checks each site with the snippet installed. When Googlebot, Bingbot or an AI answer crawler made at least 14 visits in the seven days before and none in the last two, paying owners get one email and a `crawlers.silent` webhook (also posted to Slack, Teams, Discord and Google Chat channels). The alert says whether other crawlers still arrive, which tells a blocked crawler apart from a removed snippet. It fires again only for a crawler that recovered and went quiet again. Columns: `crawler_beacons.silent_json` and `silent_checked_on` (migration 0138).
+
+The real-visitor script also counts visits from AI browsers that name themselves in the user agent or client hints (Comet, ChatGPT Atlas, Genspark, Fellou) alongside visits from AI answers. Most AI browsers present a plain Chrome user agent, so this undercounts; referrers from perplexity.ai and chatgpt.com are still counted as before.

@@ -5729,3 +5729,12 @@
   margin: 8px 0 0;
   padding-left: 18px;
 }
+
+.bot-purpose-funnel {
+  margin: 20px 0 0;
+}
+
+.bot-purpose-funnel h3 {
+  font-size: var(--text-16);
+  margin: 0 0 8px;
+}
