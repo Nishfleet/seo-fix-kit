@@ -64,10 +64,8 @@ export const SITE_FOOTER = [
       { href: "/shopify-seo-audit", label: "Shopify SEO audit" },
       { href: "/wordpress-seo-audit", label: "WordPress SEO audit" },
       { href: "/webflow-seo-audit", label: "Webflow SEO audit" },
-      { href: "/vs/ahrefs-webmaster-tools", label: "vs Ahrefs Webmaster Tools" },
-      { href: "/vs/semrush-site-audit", label: "vs Semrush Site Audit" },
-      { href: "/vs/screaming-frog", label: "vs Screaming Frog" },
-      { href: "/agencies", label: "For agencies" }
+      { href: "/agencies", label: "For agencies" },
+      { href: "/vs", label: "Compare SEO tools" }
     ]
   },
   {
@@ -77,7 +75,9 @@ export const SITE_FOOTER = [
       { href: "/tools/schema", label: "Schema generator" },
       { href: "/tools/robots-txt", label: "Robots.txt generator" },
       { href: "/tools/serp-preview", label: "SERP preview" },
-      { href: "/tools", label: "All free tools" }
+      { href: "/tools", label: "All free tools" },
+      { href: "/templates", label: "Free templates" },
+      { href: "/glossary", label: "SEO glossary" }
     ]
   },
   {
@@ -86,6 +86,7 @@ export const SITE_FOOTER = [
       { href: "/about", label: "About" },
       { href: "/methodology", label: "How it works" },
       { href: "/docs", label: "Help and API docs" },
+      { href: "/integrations", label: "Integrations" },
       { href: "/changelog", label: "Changelog" },
       { href: "/roadmap", label: "Roadmap" },
       { href: "/blog", label: "Blog" },

@@ -5,6 +5,7 @@ import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
 import { publicPlans } from "../lib/plan-pricing.js";
 import { CHANGELOG, COMPARISONS, DOC_SECTIONS } from "../../shared/acquisition-pages.js";
+import { GLOSSARY } from "../../shared/glossary.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { RUM_WINDOW_DAYS, ownRumTag } from "../../shared/real-visitors.js";
@@ -45,6 +46,12 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
 - [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
 - [${origin}/status](https://seofixkit.com/status): Live service status.
+
+## Integrations, glossary, templates and comparisons
+- [${origin}/integrations](https://seofixkit.com/integrations): Every integration (Search Console, GA4, Bing Webmaster Tools, GitHub, WordPress, Shopify, Webflow, Slack, Teams, Jira, Linear, Asana, Google Ads, MCP, API) with setup steps.
+- [${origin}/glossary](https://seofixkit.com/glossary): ${GLOSSARY.length} technical SEO and AI search terms, each with why it matters and how to fix it.
+- [${origin}/templates](https://seofixkit.com/templates): Free downloadable templates: audit report, client report, technical SEO checklist, robots.txt for AI crawlers, llms.txt starter, redirect map.
+- [${origin}/vs](https://seofixkit.com/vs): Honest comparisons with ${COMPARISONS.map((item) => item.rival).join(", ")}.
 
 ## Free tools
 No account. Each tool runs in the browser and sends nothing to SEO Fix Kit.
@@ -1597,6 +1604,7 @@ const comparisonHtml = (origin, slug) => {
         <p>Other comparisons: ${COMPARISONS.filter((item) => item.slug !== page.slug)
           .map((item) => `<a href="${origin}/vs/${item.slug}">vs ${escapeHtml(item.rival)}</a>`)
           .join(" · ")}.</p>
+        <p>Thinking of switching? <a href="${origin}/alternatives/${page.slug}">Why teams look for a ${escapeHtml(page.rival)} alternative</a>, or see <a href="${origin}/vs">every comparison</a>.</p>
       </section>`
   });
 };
