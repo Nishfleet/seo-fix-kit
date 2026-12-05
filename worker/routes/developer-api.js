@@ -159,7 +159,9 @@ async function getDeveloperApiSummary(request, env) {
         "link_opportunities",
         "record_outreach",
         "serp_insights",
-        "serp_settings"
+        "serp_settings",
+        "content_brief",
+        "get_content_score"
       ]
     },
     docs: {
@@ -178,6 +180,8 @@ async function getDeveloperApiSummary(request, env) {
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
+      createContentBrief: "POST /v1/content-briefs",
+      scoreContentDraft: "POST /v1/content-briefs/{brief_id}/score",
       webhookEvents:
         "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, ai_visibility.citation_lost"
     },

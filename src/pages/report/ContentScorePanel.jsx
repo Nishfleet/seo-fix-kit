@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+
+const ContentEditor = lazy(() => import("./ContentEditor.jsx"));
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
@@ -151,6 +153,9 @@ export default function ContentScorePanel({ reportId, siteUrl }) {
         </button>
       </form>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      <Suspense fallback={null}>
+        <ContentEditor reportId={reportId} serpAvailable={Boolean(saved.data?.serpAvailable)} />
+      </Suspense>
       <div aria-live="polite">
         {scores.map((score) => (
           <ScoreCard key={`${score.keyword}|${score.page.url}`} score={score} />

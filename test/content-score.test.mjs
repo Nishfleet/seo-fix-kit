@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildContentScore, extractContentFacts } from "../shared/content-score.js";
+import {
+  buildContentBenchmark,
+  buildContentScore,
+  draftHtml,
+  extractContentFacts,
+  scoreAgainstBenchmark,
+  scoreDraft
+} from "../shared/content-score.js";
 
 const filler = (n, seed) => Array.from({ length: n }, (_, i) => `w${seed}q${i}`).join(" ");
 const rival = (extra, seed = 0) =>
@@ -42,4 +49,53 @@ test("the content score lists terms, sections and length the competing pages sha
   const strong = buildContentScore({ keyword: "trail running shoes", page: competitors[0], competitors });
   assert.ok(strong.score > score.score + 30);
   assert.equal(buildContentScore({ keyword: "x", page, competitors: [] }).status, "empty");
+});
+
+test("a brief survives JSON and scores a page exactly as the one-shot score does, for any mix of pages", () => {
+  const vocab = ["heel drop", "rock plate", "toe box", "grip", "cushioning", "trail", "laces", "midsole"];
+  let seed = 7;
+  const rand = (n) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  const page = (i) =>
+    `<html><head><title>T${i}</title></head><body><main><h1>Shoes ${i}</h1>${Array.from(
+      { length: 1 + rand(4) },
+      () => `<h2>${vocab[rand(vocab.length)]}?</h2>`
+    ).join("")}<p>${Array.from({ length: 40 + rand(200) }, () => vocab[rand(vocab.length)]).join(" ")} ${filler(
+      60 + rand(300),
+      i
+    )}</p></main></body></html>`;
+  for (let round = 0; round < 40; round += 1) {
+    const competitors = Array.from({ length: 1 + rand(6) }, (_, i) =>
+      extractContentFacts(page(round * 10 + i), `https://r${i}.example/`)
+    );
+    const own = extractContentFacts(page(round + 500), "https://me.example/");
+    const keyword = round % 3 ? "trail running shoes" : "";
+    const direct = buildContentScore({ keyword, page: own, competitors });
+    const benchmark = JSON.parse(JSON.stringify(buildContentBenchmark({ keyword, competitors })));
+    assert.deepEqual(scoreAgainstBenchmark(benchmark, own), direct);
+    if (direct.status === "ready") {
+      assert.ok(direct.score >= 0 && direct.score <= 100);
+      assert.ok(direct.missingCount <= benchmark.terms.length);
+    }
+  }
+});
+
+test("a Markdown draft scores like the same page written in HTML, and HTML is escaped", () => {
+  const competitors = ["rock plate", "rock plate", "toe box"].map((extra, i) =>
+    extractContentFacts(rival(extra, i), `https://r${i}.example/`)
+  );
+  const benchmark = buildContentBenchmark({ keyword: "trail running shoes", competitors });
+  const markdown = scoreDraft(benchmark, {
+    title: "Trail running shoes",
+    body: "# Trail running shoes\n## Heel drop\n- rock plate\nTrail running shoes with grip."
+  });
+  const html = scoreDraft(benchmark, {
+    title: "Trail running shoes",
+    body: "<h1>Trail running shoes</h1><h2>Heel drop</h2><ul><li>rock plate</li></ul><p>Trail running shoes with grip.</p>"
+  });
+  assert.deepEqual(markdown, html);
+  assert.equal(markdown.page.placement.h1, true);
+  assert.match(draftHtml({ body: "<script> & 1 < 2" }), /&lt;script&gt; &amp; 1 &lt; 2/);
 });

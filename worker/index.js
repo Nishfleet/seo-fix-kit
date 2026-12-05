@@ -58,7 +58,15 @@ import * as siteSegments from "./routes/site-segments.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { pingIndexingApi } from "./lib/verticals.js";
-import { getContentScores, scoreContent } from "./routes/content-score.js";
+import {
+  apiCreateContentBrief,
+  apiGetContentBrief,
+  apiListContentBriefs,
+  apiScoreContentDraft,
+  getContentScores,
+  postReportContentBrief,
+  scoreContent
+} from "./routes/content-score.js";
 import * as integrations from "./routes/integrations.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as serpInsights from "./routes/serp-insights.js";
@@ -367,6 +375,7 @@ for (const path of [
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
+  "/api/reports/:id/content-brief",
   "/api/reports/:id/tracker-push",
   "/api/reports/:id/tracker-pushes",
   "/api/reports/:id/feed",
@@ -414,6 +423,7 @@ app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook)
 app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
+app.post("/api/reports/:id/content-brief", route(postReportContentBrief));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
@@ -478,6 +488,10 @@ app.get("/v1/search-console/intent", route(searchConsoleApi.apiGscIntent));
 app.post("/v1/search-console/query", route(searchConsoleApi.apiGscQuery));
 app.post("/v1/search-console/inspect", route(searchConsoleApi.apiGscInspect));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
+app.get("/v1/content-briefs", route(apiListContentBriefs));
+app.post("/v1/content-briefs", route(apiCreateContentBrief));
+app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
+app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
