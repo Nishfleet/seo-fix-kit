@@ -450,6 +450,24 @@ export const loadCmsFixes = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/cms-fixes`, { fallbackError: "Your CMS connection didn’t load. Try again." });
 export const startCmsConnection = async (provider, body) =>
   send("POST", `/api/fix-connections/${provider}/start`, body, "The connection didn’t start. Try again.");
+export const connectCmsWithToken = async (provider, body) =>
+  send(
+    "POST",
+    `/api/fix-connections/${provider}/token`,
+    body,
+    "Those details didn’t connect. Check them and try again."
+  );
+export const loadWordPressSite = async (reportId, connectionId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/wordpress-site?connectionId=${enc(connectionId)}`, {
+    fallbackError: "WordPress didn’t answer. Try again."
+  });
+export const wordpressSiteAction = async (reportId, action, body) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/wordpress-site/${action}`,
+    body,
+    "WordPress didn’t save that. Try again."
+  );
 export const disconnectCms = async (connectionId) =>
   send("DELETE", `/api/fix-connections/${enc(connectionId)}`, {}, "The connection wasn’t removed. Try again.");
 export const loadUninstallCheck = async (connectionId) =>
@@ -535,3 +553,12 @@ export const fetchSerpInsights = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/serp-insights`, { fallbackError: "Google results insights didn’t load." });
 export const saveSerpSettings = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/serp-insights`, body, "That didn’t save. Try again.");
+
+export const fetchLargeCrawls = async () =>
+  apiFetch("/api/large-crawls", { fallbackError: "Your large crawls didn’t load." });
+
+export const fetchLargeCrawl = async (id) =>
+  apiFetch(`/api/large-crawls/${enc(id)}`, { fallbackError: "This large crawl didn’t load." });
+
+export const startLargeCrawl = async ({ url, targetPages }) =>
+  send("POST", "/api/large-crawls", { url, targetPages }, "The large crawl didn’t start.");

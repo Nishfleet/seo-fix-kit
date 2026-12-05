@@ -60,6 +60,11 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_looker_audit_rows(self, params=None):
+        """Audit history for Looker Studio. GET /v1/looker/audits"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+
     def list_audits(self):
         """List audits. GET /v1/audits"""
         return self.request("GET", f"/v1/audits", body=None, query=None)
@@ -167,11 +172,6 @@ class SeoFixKit:
         """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
-
-    def list_looker_audit_rows(self, params=None):
-        """Audit history rows for Looker Studio. GET /v1/looker/audits"""
-        params = params or {}
-        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
 
     def page_check(self, body=None):
         """Check one page. POST /v1/page-check"""

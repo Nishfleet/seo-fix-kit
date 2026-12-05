@@ -22,6 +22,76 @@ export const OPENAPI = {
     { name: "Search Console", description: "Read data from your connected Google Search Console account." }
   ],
   paths: {
+    "/v1/looker/audits": {
+      get: {
+        operationId: "listLookerAuditRows",
+        summary: "Audit history for Looker Studio",
+        description:
+          "Returns one flat row per finished audit, oldest first and at most 1,000, for Looker Studio, Sheets or any BI tool. Filter by site and by a from and to day.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Audit rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          audited_at: { type: "string" },
+                          site: { type: "string" },
+                          url: { type: "string" },
+                          report_id: { type: "string" },
+                          report_available: { type: "boolean" },
+                          score: { type: "number" },
+                          total_issues: { type: "integer" },
+                          critical: { type: ["integer", "null"] },
+                          warnings: { type: ["integer", "null"] },
+                          notices: { type: ["integer", "null"] },
+                          pages_crawled: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/audits": {
       get: {
         operationId: "listAudits",
@@ -928,45 +998,6 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
-        }
-      }
-    },
-    "/v1/looker/audits": {
-      get: {
-        operationId: "listLookerAuditRows",
-        summary: "Audit history rows for Looker Studio",
-        description:
-          "One flat row per audit (score, problem counts, date) for dashboards such as Looker Studio or Sheets, oldest first, up to 1,000 rows. Filter by site and a from/to date range.",
-        tags: ["Audits"],
-        parameters: [
-          {
-            name: "site",
-            in: "query",
-            required: false,
-            schema: { type: "string" },
-            description: "A domain, like example.com."
-          },
-          { name: "from", in: "query", required: false, schema: { type: "string", format: "date" } },
-          { name: "to", in: "query", required: false, schema: { type: "string", format: "date" } }
-        ],
-        responses: {
-          200: {
-            description: "Audit rows.",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["ok", "rows"],
-                  properties: {
-                    ok: { type: "boolean", const: true },
-                    rows: { type: "array", items: { type: "object", additionalProperties: true } }
-                  }
-                }
-              }
-            }
-          },
-          400: { $ref: "#/components/responses/BadRequest" },
-          401: { $ref: "#/components/responses/Unauthorized" }
         }
       }
     },

@@ -39,7 +39,9 @@ import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
+import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
+import { reviewRequestKit } from "./review-requests.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -499,6 +501,11 @@ export function createAuditEngine({
       now: clock.now()
     });
     if (localDepth) report.localDepth = localDepth;
+    const multiLocation = await multiLocationFor(options, startUrl, pages, checkUrl, clock.now());
+    if (multiLocation) {
+      report.multiLocation = { ...multiLocation };
+      delete report.multiLocation.findings;
+    }
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
@@ -554,6 +561,8 @@ export function createAuditEngine({
       ...(contentPolicy?.findings || []),
       ...(localSeoPack?.findings || []),
       ...(localDepth?.findings || []),
+      ...(multiLocation?.findings || []),
+      ...storeLocatorFindings({ pages, sitemapUrls }),
       ...reviewGatingFindings(pages),
       ...serviceAreaFindings({ listing: listedBusiness(options, startUrl), pages })
     ];
@@ -613,6 +622,12 @@ export function createAuditEngine({
       if (serpInsights) report.serpInsights = serpInsights;
     }
     if (options.localRankGrid?.status === "ready") report.localRankGrid = options.localRankGrid;
+    const reviewRequest = reviewRequestKit({
+      listing: listedBusiness(options, startUrl),
+      grid: options.localRankGrid,
+      businessName: (options.localSeo || {}).businessName
+    });
+    if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
@@ -4739,6 +4754,18 @@ function listedBusiness(options, startUrl) {
   return pickListing(business.locations || [], new URL(startUrl).hostname).listing || null;
 }
 
+async function multiLocationFor(options, startUrl, pages, checkUrl, now) {
+  const business = options.googleListings?.business;
+  if (!business?.checked) return null;
+  const host = new URL(startUrl).hostname;
+  const urls = uncrawledLocationUrls(business.locations || [], host, pages);
+  const probes = new Map(
+    await Promise.all(urls.map(async (url) => [urlKey(url), await checkUrl(url).catch(() => null)]))
+  );
+  for (const [key, value] of probes) if (!value) probes.delete(key);
+  return multiLocationAudit({ locations: business.locations || [], host, pages, probes, now });
+}
+
 function listedLocalSeo(options, startUrl) {
   const input = options.localSeo || options.localSeoInput || {};
   const business = options.googleListings?.business;
@@ -4773,6 +4800,7 @@ export const ROOT_PUBLIC_PATHS = [
   "/docs/api",
   ...HELP_PATHS,
   "/changelog",
+  "/checks",
   ...ISSUE_PATHS,
   "/vs/ahrefs-webmaster-tools",
   "/vs/semrush-site-audit",
@@ -4805,7 +4833,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-05T11:23:17Z",
   "/wordpress-seo-audit": "2026-12-05T11:23:17Z",
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
-  "/privacy": "2026-12-05T16:21:58Z",
+  "/privacy": "2026-12-05T21:02:22Z",
   "/proof": "2026-12-05T16:12:12Z",
   "/support": "2026-12-05T16:21:58Z",
   "/terms": "2026-12-05T16:21:58Z",
@@ -4815,8 +4843,9 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/security": "2026-12-05T16:28:59Z",
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
+  "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-05T16:17:01Z",
-  "/docs/api": "2026-12-05T16:31:27Z",
+  "/docs/api": "2026-12-05T21:11:50Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -4846,9 +4875,9 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/api-keys": "2026-12-05T16:17:01Z",
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
-  "/ai-prompts": "2026-12-05T18:00:00Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/issues": "2026-12-05T16:19:20Z",
+  "/checks": "2026-12-05T21:09:57Z",
+  "/issues": "2026-12-05T21:09:57Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

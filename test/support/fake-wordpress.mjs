@@ -9,6 +9,11 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     }
   };
   const appPasswords = [];
+  const site = {
+    notFound: { "/old-about-us": { hits: 4, last: "2026-12-05T00:00:00Z", referrer: "https://news.example/a" } },
+    redirects: {},
+    schema: ""
+  };
   const calls = [];
   const auth = `Basic ${btoa("editor:abcd efgh ijkl")}`;
   function postFor(url) {
@@ -71,6 +76,32 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         seoPlugin: ""
       });
     }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/404s") {
+      return Response.json({
+        items: Object.entries(site.notFound).map(([path, entry]) => ({ path, ...entry }))
+      });
+    }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/redirects") {
+      if (method === "POST") {
+        for (const rule of JSON.parse(init.body).redirects) {
+          if (!rule.to) delete site.redirects[rule.from];
+          else if (new URL(rule.to).hostname !== new URL(SITE).hostname)
+            return Response.json(
+              { code: "seofixkit_bad_redirect", message: "Redirects must point to another page on this site." },
+              { status: 400 }
+            );
+          else site.redirects[rule.from] = { to: rule.to, code: rule.code === 302 ? 302 : 301 };
+          delete site.notFound[rule.from];
+        }
+      }
+      return Response.json({
+        redirects: Object.entries(site.redirects).map(([from, rule]) => ({ from, ...rule }))
+      });
+    }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/site-schema") {
+      if (method === "POST") site.schema = JSON.parse(init.body).jsonLd;
+      return Response.json({ jsonLd: site.schema });
+    }
     if (parsed.pathname === "/wp-json/seofixkit/v1/fields" && method === "GET") {
       const post = posts[parsed.searchParams.get("id")];
       const alts = parsed.searchParams.getAll("alts[]").map((src) => ({
@@ -98,5 +129,5 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
       return new Response(renderPage(page[1]), { headers: { "content-type": "text/html" } });
     return new Response("not found", { status: 404 });
   }
-  return { posts, calls, appPasswords, handle, auth };
+  return { posts, calls, appPasswords, handle, auth, site };
 }

@@ -1,11 +1,20 @@
 import { publicAuditUrlStatus } from "../../shared/audit-engine.js";
+import { largeCrawlPlanFor } from "../../shared/crawl-depth.js";
 import { buildCrawlInventory } from "../../shared/crawl-inventory.js";
+import {
+  largeCrawlIssue,
+  largeCrawlIssueRowsSql,
+  largeCrawlSummaryFromRow,
+  largeCrawlSummarySql
+} from "../../shared/large-crawl-issues.js";
 import { largeCrawlProofWriteStatus } from "../../shared/large-crawl-proof-writer.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import {
   LARGE_RENDERED_CRAWL_MAX_RETRIES,
+  LARGE_RENDERED_CRAWL_TARGET_PAGES,
   claimNextLargeRenderedCrawlBatch,
   createLargeRenderedCrawlJob,
+  discoveredLargeCrawlRows,
   largeRenderedCrawlMergeReadiness,
   largeRenderedCrawlProofFromPage,
   largeRenderedCrawlResponse,
@@ -24,6 +33,7 @@ import { runD1BatchChunks } from "../lib/db.js";
 import { jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, sha256Hex, workerLargeCrawlId } from "../lib/security.js";
 import { cleanText, dayWindow, parseJson, safeHostname } from "../lib/text.js";
+import { offerEntitlementsForOwner } from "../lib/offers.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { body, flag, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { workerAuditEngine } from "./audits.js";
@@ -138,10 +148,11 @@ async function createLargeRenderedCrawlForAccess(request, env, access, body = {}
       429
     );
   }
-  const quota = await largeCrawlQuotaStatus(request, env, access, normalized.targetUrl);
-  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
-  const billing = largeCrawlBillingStatus(env, access);
+  const billing = await largeCrawlBillingStatus(env, access);
   if (!billing.ok) return jsonNoStore({ error: billing.error, code: billing.code }, billing.status);
+  normalized.targetPages = Math.min(normalized.targetPages, billing.pagesPerCrawl);
+  const quota = await largeCrawlQuotaStatus(request, env, access, normalized.targetUrl, billing);
+  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   const inventory = await buildCrawlInventory(normalized.targetUrl, {
     includeUrls: true,
@@ -213,7 +224,7 @@ async function listLargeRenderedCrawls(request, env) {
   const rows = await listLargeRenderedCrawlRows(env, access);
   const crawls = [];
   for (const row of rows) crawls.push(await largeRenderedCrawlResponseForRow(env, row));
-  return jsonNoStore({ ok: true, largeCrawls: crawls });
+  return jsonNoStore({ ok: true, largeCrawls: crawls, allowance: await largeCrawlAllowance(env, access) });
 }
 
 async function apiListLargeRenderedCrawls(request, env) {
@@ -230,7 +241,64 @@ async function getLargeRenderedCrawl(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const loaded = await loadLargeRenderedCrawlFromRequest(request, env, access, "/api/large-crawls/");
   if (!loaded.ok) return jsonNoStore({ error: loaded.error }, loaded.status || 404);
-  return jsonNoStore({ ok: true, largeCrawl: await largeRenderedCrawlResponseForRow(env, loaded.row) });
+  return jsonNoStore({
+    ok: true,
+    largeCrawl: {
+      ...(await largeRenderedCrawlResponseForRow(env, loaded.row)),
+      siteSummary: await largeCrawlSiteSummary(env, loaded.row.id)
+    }
+  });
+}
+
+async function largeCrawlAllowance(env, access) {
+  const billing = await largeCrawlBillingStatus(env, access);
+  if (!billing.ok) return { included: false, message: billing.error };
+  const month = monthWindow(new Date());
+  const used = billing.crawlsPerMonth
+    ? await env.WAITLIST_DB.prepare(`SELECT count FROM audit_usage WHERE bucket = ? LIMIT 1`)
+        .bind(`large-crawl:owner-month:${month.key}:${String(access.ownerEmail || "").toLowerCase()}`)
+        .first()
+    : null;
+  return {
+    included: true,
+    plan: billing.plan || "",
+    planLabel: billing.planLabel || "",
+    pagesPerCrawl: billing.pagesPerCrawl,
+    crawlsPerMonth: billing.crawlsPerMonth,
+    usedThisMonth: Number(used?.count || 0),
+    resetsAt: month.resetAt.toISOString()
+  };
+}
+
+async function largeCrawlSiteSummary(env, jobId) {
+  const row = await env.WAITLIST_DB.prepare(largeCrawlSummarySql()).bind(jobId).first();
+  return largeCrawlSummaryFromRow(row);
+}
+
+async function largeCrawlIssueCsv(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const match = /\/api\/large-crawls\/([^/]+)\/issues\/([a-z0-9-]+)\.csv$/.exec(new URL(request.url).pathname);
+  const issue = largeCrawlIssue(match?.[2] || "");
+  if (!match || !issue) return jsonNoStore({ error: "Unknown issue." }, 404);
+  const loaded = await loadLargeRenderedCrawl(env, access, decodeURIComponent(match[1]));
+  if (!loaded.ok) return jsonNoStore({ error: loaded.error }, loaded.status || 404);
+  const rows = await env.WAITLIST_DB.prepare(largeCrawlIssueRowsSql(issue)).bind(loaded.row.id).all();
+  const cell = (value) => {
+    const text = String(value ?? "");
+    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const lines = [["URL", "Final URL", "Status", "Title", "Canonical", "Robots"].join(",")];
+  for (const row of rows.results)
+    lines.push([row.url, row.final_url, row.status_code, row.title, row.canonical, row.robots].map(cell).join(","));
+  return new Response(`${lines.join("\r\n")}\r\n`, {
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="${loaded.row.target_host || "site"}-${issue.id}.csv"`,
+      "cache-control": "no-store"
+    }
+  });
 }
 
 async function apiGetLargeRenderedCrawl(request, env) {
@@ -768,6 +836,7 @@ async function saveLargeRenderedCrawlBatchProofForAccess(request, env, access, p
     }
   }
   await runD1BatchChunks(env, statements);
+  await queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, now);
   await refreshLargeCrawlCounters(env, jobId, batchId);
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(jobId).first();
   const response = await largeRenderedCrawlResponseForRow(env, row);
@@ -788,6 +857,71 @@ async function saveLargeRenderedCrawlBatchProofForAccess(request, env, access, p
         }
       : { ok: true, largeCrawl: response, batch: largeCrawlBatchResponse(largeCrawlBatchFromRow(updatedBatchRow)) }
   );
+}
+
+const DISCOVERY_CANDIDATE_MAX = 2000;
+
+async function queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, now) {
+  const job = loaded.row || {};
+  if (!["", "complete"].includes(job.frontier_ingestion_status || "complete")) return;
+  const frontierCount = Number(job.frontier_url_count || 0);
+  const remaining = Number(job.target_pages || 0) - frontierCount;
+  if (remaining <= 0) return;
+  const byId = new Map(frontierRows.map((row) => [row.id, row]));
+  const parents = pages
+    .map((page) => {
+      const frontierRow = byId.get(page.frontierId) || frontierRows.find((row) => row.url === page.url);
+      return {
+        depth: Number(frontierRow?.depth || 0),
+        links: page.rendered?.internalLinks || page.static?.internalLinks || []
+      };
+    })
+    .filter((parent) => parent.links.length);
+  if (!parents.length) return;
+  const candidates = discoveredLargeCrawlRows({
+    jobId: job.id,
+    targetUrl: job.target_url,
+    pages: parents,
+    remaining: DISCOVERY_CANDIDATE_MAX,
+    batchSize: DISCOVERY_CANDIDATE_MAX,
+    batchIndex: 0
+  }).rows.map((row) => row.normalizedUrl);
+  if (!candidates.length) return;
+  const known = new Set();
+  for (let index = 0; index < candidates.length; index += 90) {
+    const chunk = candidates.slice(index, index + 90);
+    const found = await env.WAITLIST_DB.prepare(
+      `SELECT normalized_url FROM large_crawl_frontier WHERE crawl_job_id = ? AND normalized_url IN (${chunk.map(() => "?").join(", ")})`
+    )
+      .bind(job.id, ...chunk)
+      .all();
+    for (const row of found.results) known.add(row.normalized_url);
+  }
+  const lastBatchIndex = Math.max(0, ...(loaded.batches || []).map((batch) => Number(batch.batch_index || 0)));
+  const { rows, batch } = discoveredLargeCrawlRows({
+    jobId: job.id,
+    targetUrl: job.target_url,
+    pages: parents,
+    known,
+    remaining,
+    batchIndex: lastBatchIndex + 1,
+    priorityStart: frontierCount,
+    now,
+    idFactory: workerLargeCrawlId
+  });
+  if (!batch) return;
+  await runD1BatchChunks(env, [
+    largeCrawlBatchInsertStatement(env, batch),
+    ...rows.map((row) => largeCrawlFrontierInsertStatement(env, row, { orIgnore: true })),
+    env.WAITLIST_DB.prepare(
+      `UPDATE large_crawl_jobs
+       SET frontier_url_count = (SELECT COUNT(*) FROM large_crawl_frontier WHERE crawl_job_id = ?1),
+           frontier_stored_count = (SELECT COUNT(*) FROM large_crawl_frontier WHERE crawl_job_id = ?1),
+           total_batch_count = (SELECT COUNT(*) FROM large_crawl_batches WHERE crawl_job_id = ?1),
+           updated_at = ?2
+       WHERE id = ?1`
+    ).bind(job.id, now)
+  ]);
 }
 
 async function markLargeRenderedCrawlReadyToMerge(request, env) {
@@ -1003,9 +1137,9 @@ function largeCrawlBatchInsertStatement(env, batch = {}) {
   );
 }
 
-function largeCrawlFrontierInsertStatement(env, row = {}) {
+function largeCrawlFrontierInsertStatement(env, row = {}, options = {}) {
   return env.WAITLIST_DB.prepare(
-    `INSERT INTO large_crawl_frontier
+    `INSERT${options.orIgnore ? " OR IGNORE" : ""} INTO large_crawl_frontier
       (id, crawl_job_id, batch_id, batch_index, url, normalized_url, status, retry_count, last_error, discovered_from, depth, priority, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
@@ -1274,8 +1408,9 @@ async function latestLargeRenderedCrawlForTarget(env, access, targetUrl) {
     .first();
 }
 
-async function largeCrawlQuotaStatus(request, env, access, targetUrl) {
+async function largeCrawlQuotaStatus(request, env, access, targetUrl, billing = {}) {
   const day = dayWindow(new Date());
+  const month = monthWindow(new Date());
   const targetKey = safeHostname(targetUrl)
     .replace(/[^a-z0-9.-]/gi, "")
     .slice(0, 120);
@@ -1294,19 +1429,58 @@ async function largeCrawlQuotaStatus(request, env, access, targetUrl) {
       windowStart: day.key,
       resetAt: day.resetAt,
       error: "That site already has a large crawl queued today. Check its status instead of starting another."
-    }
+    },
+    ...(billing.crawlsPerMonth
+      ? [
+          {
+            bucket: `large-crawl:owner-month:${month.key}:${String(access.ownerEmail || sessionKey).toLowerCase()}`,
+            limit: billing.crawlsPerMonth,
+            windowStart: month.key,
+            resetAt: month.resetAt,
+            error: `Your ${billing.planLabel} plan includes ${billing.crawlsPerMonth} large crawls a month, and they are used up. More arrive on the 1st.`
+          }
+        ]
+      : [])
   ]);
 }
 
-function largeCrawlBillingStatus(env, access = {}) {
-  if (access.accessMode === "founder-override") return { ok: true };
-  if (String(env.SEOFIXKIT_LARGE_CRAWL_ENABLED || "").toLowerCase() === "true") return { ok: true };
+function monthWindow(now) {
+  const resetAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  return { key: now.toISOString().slice(0, 7), resetAt };
+}
+
+async function largeCrawlBillingStatus(env, access = {}) {
+  const everyone = { ok: true, pagesPerCrawl: LARGE_RENDERED_CRAWL_TARGET_PAGES, crawlsPerMonth: 0, planLabel: "" };
+  if (access.accessMode === "founder-override") return everyone;
+  const flag = String(env.SEOFIXKIT_LARGE_CRAWL_ENABLED || "").toLowerCase();
+  if (flag === "true") return everyone;
+  const plan = flag === "false" ? null : await largeCrawlPlanForOwner(env, access.ownerEmail);
+  if (plan)
+    return {
+      ok: true,
+      pagesPerCrawl: plan.pagesPerCrawl,
+      crawlsPerMonth: plan.crawlsPerMonth,
+      planLabel: plan.label,
+      plan: plan.id
+    };
   return {
     ok: false,
     status: 402,
     code: "LARGE_CRAWL_PLAN_REQUIRED",
-    error: "Large crawls are not turned on for your account. Email support@seofixkit.com to request access."
+    error:
+      flag === "false"
+        ? "Large crawls are paused for maintenance. Try again later."
+        : "Large crawls come with Pro (10,000 pages) and Agency (50,000 pages)."
   };
+}
+
+async function largeCrawlPlanForOwner(env, ownerEmail) {
+  if (!ownerEmail) return null;
+  try {
+    return largeCrawlPlanFor(await offerEntitlementsForOwner(env, ownerEmail));
+  } catch {
+    return null;
+  }
 }
 
 function largeCrawlJobFromRow(row = {}) {
@@ -1610,6 +1784,7 @@ export {
   retryLargeRenderedCrawl,
   retryLargeRenderedCrawlForAccess,
   runDueLargeRenderedCrawlWorkers,
+  largeCrawlIssueCsv,
   saveLargeRenderedCrawlBatchProof,
   saveLargeRenderedCrawlBatchProofForAccess,
   stripUrlHash

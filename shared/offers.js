@@ -61,7 +61,8 @@ const OFFER_CATALOG = [
     statusLabel: "Config gated",
     priceRange: "$99/mo",
     checkoutState: "account_checkout",
-    description: "Scheduled reruns on verified sites, with a list of what got fixed, what's still open and what's new.",
+    description:
+      "Scheduled reruns on verified sites, with a list of what got fixed, what's still open and what's new, and large crawls of up to 10,000 pages.",
     availability: "For verified sites. Weekly reruns and every report unlocked. Sold only once checkout is turned on.",
     requirements: ["Verified site", "Audit schedules", "Report deltas", "Billing entitlement"],
     limits: { monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }
@@ -102,7 +103,7 @@ const OFFER_CATALOG = [
     priceRange: "$249/mo",
     checkoutState: "account_checkout",
     description:
-      "Your logo, colours and domain on client reports, client share links and PDFs, the lead-capture audit widget, team seats, and fix files for every report.",
+      "Your logo, colours and domain on client reports, client share links and PDFs, the lead-capture audit widget, team seats, fix files for every report, and large crawls of up to 50,000 pages.",
     availability:
       "Sold only once checkout is turned on. Anyone who bought a Fix Pack before 5 December 2026 keeps these features.",
     requirements: ["Branding", "Client share links", "Team members", "Workspace entitlements"],

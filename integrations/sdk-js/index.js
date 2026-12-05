@@ -54,6 +54,10 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listLookerAuditRows(params = {}) {
+    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listAudits() {
     return this.request("GET", `/v1/audits`);
   }
@@ -152,10 +156,6 @@ export class SeoFixKit {
 
   saveOutreach(params = {}, body) {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/outreach`, { body });
-  }
-
-  listLookerAuditRows(params = {}) {
-    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
 
   pageCheck(body) {

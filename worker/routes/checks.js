@@ -1,0 +1,106 @@
+import { escapeHtml } from "../../shared/audit-engine.js";
+import { CHECK_AREAS, CHECK_CATALOGUE, checkCatalogueSummary } from "../../shared/check-catalogue.js";
+import { publicProductPageHtml } from "./pages.js";
+
+const STYLE = `
+      .check-totals { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+      .check-totals li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column-reverse; gap: 4px; padding: 16px 18px; }
+      .check-totals strong { font-size: 28px; letter-spacing: -0.02em; }
+      .check-totals span, .check-area summary span { color: var(--ink-soft); font-size: 14px; }
+      .check-area { border-top: 1px solid var(--line); padding: 14px 0; }
+      .check-area summary { align-items: baseline; cursor: pointer; display: flex; gap: 10px; justify-content: space-between; }
+      .check-area summary h2 { font-size: 18px; margin: 0; }
+      .check-list { display: grid; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
+      .check-list li { align-items: baseline; display: flex; gap: 10px; line-height: 1.5; }
+      .check-sev { border: 1px solid var(--line); border-radius: 999px; flex: none; font-size: 12px; padding: 1px 8px; text-transform: capitalize; }
+      .check-sev.critical { border-color: rgba(255, 120, 120, 0.5); }
+      .check-sev.warning { border-color: rgba(255, 200, 120, 0.5); }
+      @media (max-width: 760px) { .check-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }`;
+
+const item = (check, origin) => {
+  const name = escapeHtml(check.title);
+  return `
+            <li><span class="check-sev ${check.severity}">${check.severity}</span>${
+              check.issue ? `<a href="${origin}/issues/${check.issue}">${name}</a>` : `<span>${name}</span>`
+            }</li>`;
+};
+
+export function checksIndexHtml(origin) {
+  const summary = checkCatalogueSummary();
+  return publicProductPageHtml({
+    origin,
+    path: "/checks",
+    title: `All ${summary.total} checks in an SEO Fix Kit audit`,
+    description: `The full, counted list of the ${summary.total} checks SEO Fix Kit runs: ${summary.critical} critical, ${summary.warning} warnings and ${summary.notice} notices across ${summary.areas.length} areas, from titles and canonicals to accessibility, AI crawlers and stores.`,
+    eyebrow: "Check catalogue",
+    heading: `${summary.total} checks, counted and listed`,
+    lead: "Every problem an audit can report, grouped by area with its severity. The list is generated from the audit code, so the count is the real count. Checks with an explanation link to the issue library.",
+    extraStyle: STYLE,
+    body: `
+      <section class="band">
+        <ul class="check-totals">
+          <li><strong>${summary.total}</strong><span>Checks</span></li>
+          <li><strong>${summary.critical}</strong><span>Critical</span></li>
+          <li><strong>${summary.warning}</strong><span>Warnings</span></li>
+          <li><strong>${summary.notice}</strong><span>Notices</span></li>
+        </ul>
+        <p><a href="${origin}/checks.json">Download as JSON</a> · <a href="${origin}/checks.md">Markdown</a> · <a href="${origin}/issues">Issue library</a></p>
+      </section>
+      <section class="band">${summary.areas
+        .map(
+          (area) => `
+        <details class="check-area" id="${area.id}">
+          <summary><h2>${escapeHtml(area.title)}</h2><span>${area.count} checks</span></summary>
+          <ul class="check-list">${CHECK_CATALOGUE.filter((check) => check.area === area.id)
+            .map((check) => item(check, origin))
+            .join("")}
+          </ul>
+        </details>`
+        )
+        .join("")}
+      </section>`,
+    structuredData: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Dataset",
+        name: "SEO Fix Kit check catalogue",
+        description: `The ${summary.total} checks an SEO Fix Kit audit runs, with area and severity.`,
+        url: `${origin}/checks`,
+        distribution: [
+          { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${origin}/checks.json` }
+        ]
+      }
+    ]
+  });
+}
+
+export function checksMarkdown(origin) {
+  const summary = checkCatalogueSummary();
+  const lines = [
+    `# ${summary.total} checks in an SEO Fix Kit audit`,
+    "",
+    `${summary.critical} critical, ${summary.warning} warnings and ${summary.notice} notices. Source: ${origin}/checks`,
+    ""
+  ];
+  for (const area of CHECK_AREAS) {
+    const checks = CHECK_CATALOGUE.filter((check) => check.area === area.id);
+    if (!checks.length) continue;
+    lines.push(`## ${area.title} (${checks.length})`, "");
+    for (const check of checks)
+      lines.push(
+        `- ${check.severity}: ${check.issue ? `[${check.title}](${origin}/issues/${check.issue})` : check.title}`
+      );
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
+export function checksJson() {
+  const summary = checkCatalogueSummary();
+  return {
+    total: summary.total,
+    severities: { critical: summary.critical, warning: summary.warning, notice: summary.notice },
+    areas: summary.areas,
+    checks: CHECK_CATALOGUE.map(({ title, severity, area, issue }) => ({ title, severity, area, issue: issue || null }))
+  };
+}

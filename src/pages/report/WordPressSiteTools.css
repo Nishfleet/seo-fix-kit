@@ -1,0 +1,31 @@
+.cms-site-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+ol.cms-site-list {
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.cms-site-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.cms-site-meta {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+}
+
+@media (max-width: 640px) {
+  .cms-site-row {
+    grid-template-columns: 1fr;
+  }
+}

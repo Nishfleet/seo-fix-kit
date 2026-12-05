@@ -349,3 +349,96 @@ test("service-area businesses: hidden address, area count, markup and area pages
   assert.deepEqual(titles({ title: "Shop", storefrontAddress: { addressLines: ["1 Main St"] } }), []);
   assert.deepEqual(titles(null), []);
 });
+
+test("multi-location: every listing is checked against its page, and hidden store locators are flagged", async () => {
+  const { multiLocationAudit, multiLocationTeaser, storeLocatorFindings, uncrawledLocationUrls } =
+    await import("../shared/multi-location.js");
+  const place = (id, path, street, phone, extra = {}) => ({
+    name: `locations/${id}`,
+    title: `Bean There ${id}`,
+    websiteUri: `https://beanthere.example${path}`,
+    phoneNumbers: { primaryPhone: phone },
+    storefrontAddress: { addressLines: [street], locality: "Leeds" },
+    ...extra
+  });
+  const page = (path, text, status = 200) => ({
+    url: `https://beanthere.example${path}`,
+    finalUrl: `https://beanthere.example${path}`,
+    status,
+    ok: status < 400,
+    static: { bodyText: text, links: [] },
+    rendered: { bodyText: text, links: [] }
+  });
+  const locations = [
+    place(1, "/locations/leeds", "12 Briggate", "0113 496 0001"),
+    place(2, "/", "4 Kirkgate", "0113 496 0002"),
+    place(3, "/locations/york", "9 Stonegate", "01904 000 333"),
+    place(4, "/locations/hull", "1 Whitefriargate", "01482 000 444", {
+      reviews: { averageRating: 3.2, totalReviewCount: 20, reviews: [{ starRating: "TWO", replied: false }] }
+    }),
+    place(5, "/locations/gone", "7 Low Street", "01234 567 890"),
+    { ...place(6, "/", "x", "1"), websiteUri: "https://other.example/" }
+  ];
+  const pages = [
+    page("/", "Welcome"),
+    page("/locations/leeds", "Bean There Leeds, 12 Briggate Street, call (0113) 496 0001"),
+    page("/locations/york", "Bean There York, 9 Stonegate, call 01904 999 999"),
+    page("/locations/hull", "1 Whitefriargate, 01482 000 444")
+  ];
+  assert.deepEqual(uncrawledLocationUrls(locations, "beanthere.example", pages), [
+    "https://beanthere.example/locations/gone"
+  ]);
+  const probes = new Map([["beanthere.example/locations/gone", { ok: false, status: 404 }]]);
+  const audit = multiLocationAudit({ locations, host: "www.beanthere.example", pages, probes });
+  assert.equal(audit.total, 5);
+  const row = (id) => audit.rows.find((item) => item.name === `Bean There ${id}`);
+  assert.equal(row(1).phoneOnPage, true);
+  assert.equal(row(1).addressOnPage, true);
+  assert.equal(row(2).landing, "homepage");
+  assert.equal(row(3).phoneOnPage, false);
+  assert.equal(row(5).page, "broken");
+  assert.deepEqual(
+    audit.findings.map((item) => item.title),
+    [
+      "1 of your 5 Google listings link to your homepage",
+      "1 Google listing links to a broken page",
+      "1 location page doesn't match its Google listing",
+      "1 location needs review attention"
+    ]
+  );
+  assert.deepEqual(multiLocationTeaser(audit), { total: 5, problems: 4 });
+  assert.equal(multiLocationAudit({ locations: locations.slice(0, 1), host: "beanthere.example", pages }), null);
+
+  const locator = {
+    url: "https://beanthere.example/stores",
+    static: { scripts: [{ src: "https://cdn.storerocket.io/widget.js" }], internalLinks: [], bodyText: "" },
+    rendered: {
+      scripts: [],
+      bodyText: "Find a store",
+      internalLinks: [
+        { href: "https://beanthere.example/stores/leeds" },
+        { href: "https://beanthere.example/stores/york" }
+      ]
+    }
+  };
+  const [hidden] = storeLocatorFindings({ pages: [locator], sitemapUrls: [] });
+  assert.equal(hidden.title, "Your store locator hides your stores from search engines");
+  assert.match(hidden.evidence, /StoreRocket/);
+  assert.deepEqual(
+    storeLocatorFindings({
+      pages: [locator],
+      sitemapUrls: ["https://beanthere.example/stores/leeds", "https://beanthere.example/stores/york"]
+    }),
+    []
+  );
+  const mapsOnly = {
+    url: "https://beanthere.example/contact",
+    static: {
+      scripts: [{ src: "https://maps.googleapis.com/maps/api/js?key=x" }],
+      internalLinks: [],
+      bodyText: "Visit us"
+    },
+    rendered: { scripts: [], internalLinks: [], bodyText: "Visit us" }
+  };
+  assert.deepEqual(storeLocatorFindings({ pages: [mapsOnly], sitemapUrls: [] }), []);
+});

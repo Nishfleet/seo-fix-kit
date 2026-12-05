@@ -15,8 +15,10 @@ import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as microsoftAds from "./routes/microsoft-ads.js";
 import * as github from "./routes/github.js";
 import * as aiFixes from "./routes/ai-fixes.js";
+import * as cmsConnectMore from "./routes/cms-connect-more.js";
 import * as cmsFixes from "./routes/cms-fixes.js";
 import * as proof from "./routes/proof.js";
+import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
@@ -98,6 +100,7 @@ import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
 import { apiReferenceHtml, openApiDocument } from "./routes/api-reference.js";
+import { checksIndexHtml, checksJson, checksMarkdown } from "./routes/checks.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
 import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
 import {
@@ -133,6 +136,7 @@ import {
   claimLargeRenderedCrawlBatch,
   createLargeRenderedCrawl,
   getLargeRenderedCrawl,
+  largeCrawlIssueCsv,
   listLargeRenderedCrawls,
   markLargeRenderedCrawlReadyToMerge,
   processLargeRenderedCrawlBatch,
@@ -549,6 +553,7 @@ app.get("/api/reports/:id", route(reports.getSavedReport));
 app.post("/api/large-crawls", route(createLargeRenderedCrawl));
 app.get("/api/large-crawls", route(listLargeRenderedCrawls));
 app.get("/api/large-crawls/:id", route(getLargeRenderedCrawl));
+app.get("/api/large-crawls/:id/issues/:file", route(largeCrawlIssueCsv));
 app.post("/api/large-crawls/:id/retry", route(retryLargeRenderedCrawl));
 app.post("/api/large-crawls/:id/batches/claim", route(claimLargeRenderedCrawlBatch));
 app.post("/api/large-crawls/:id/batches/process", route(processLargeRenderedCrawlBatch));
@@ -681,12 +686,20 @@ app.post("/api/fix-connections/shopify/start", route(cmsFixes.startShopifyConnec
 app.get("/api/fix-connections/shopify/callback", route(cmsFixes.finishShopifyConnection));
 app.post("/api/fix-connections/webflow/start", route(cmsFixes.startWebflowConnection));
 app.get("/api/fix-connections/webflow/callback", route(cmsFixes.finishWebflowConnection));
+app.post("/api/fix-connections/hubspot/start", route(cmsConnectMore.startHubSpotConnection));
+app.get("/api/fix-connections/hubspot/callback", route(cmsConnectMore.finishHubSpotConnection));
+app.post("/api/fix-connections/wix/start", route(cmsConnectMore.startWixConnection));
+app.get("/api/fix-connections/wix/callback", route(cmsConnectMore.finishWixConnection));
+app.post("/api/fix-connections/:provider/token", paramRoute(cmsConnectMore.connectWithToken));
 app.post("/api/webhooks/shopify", route(cmsFixes.shopifyWebhook));
 app.get("/shopify", route(launchShopifyApp));
 app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/api/shopify/billing/return", route(finishShopifyCharge));
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.get("/api/reports/:id/wordpress-site", paramRoute(wordpressSite.getWordPressSite));
+app.post("/api/reports/:id/wordpress-site/redirects", paramRoute(wordpressSite.saveWordPressRedirects));
+app.post("/api/reports/:id/wordpress-site/schema", paramRoute(wordpressSite.saveWordPressSiteSchema));
 app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
 app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
 app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
@@ -801,6 +814,9 @@ app.get("/docs/:slug", (c) => {
 });
 app.get("/changelog", htmlPage(pages.changelogHtml));
 app.get("/issues", htmlPage(issuesIndexHtml));
+app.get("/checks", htmlPage(checksIndexHtml));
+app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
+app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
 app.get("/issues/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {

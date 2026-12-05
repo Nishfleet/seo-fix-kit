@@ -6,8 +6,20 @@ import { EdgeFixes } from "./EdgeFixes.jsx";
 import UninstallCheck from "./UninstallCheck.jsx";
 
 const AiFixesPanel = lazy(() => import("./AiFixesPanel.jsx"));
+const MoreCmsConnect = lazy(() => import("./MoreCmsConnect.jsx"));
+const WordPressSiteTools = lazy(() => import("./WordPressSiteTools.jsx"));
+const GuidedSteps = lazy(() => import("./GuidedSteps.jsx"));
 
-const PROVIDERS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
+const PROVIDERS = {
+  wordpress: "WordPress",
+  shopify: "Shopify",
+  webflow: "Webflow",
+  ghost: "Ghost",
+  contentful: "Contentful",
+  sanity: "Sanity",
+  hubspot: "HubSpot",
+  wix: "Wix"
+};
 const STATUS_LABELS = {
   applying: "Applying",
   applied: "Applied",
@@ -104,6 +116,9 @@ function ConnectForm({ reportId, siteHost, providers }) {
           </button>
         </div>
       )}
+      <Suspense fallback={null}>
+        <MoreCmsConnect providers={providers} reportId={reportId} />
+      </Suspense>
       {error && (
         <p className="cms-note cms-error" role="alert">
           {error}
@@ -393,6 +408,16 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
             />
           )}
         </div>
+      )}
+      {connection?.provider === "wordpress" && (
+        <Suspense fallback={null}>
+          <WordPressSiteTools connectionId={connection.id} reportId={reportId} />
+        </Suspense>
+      )}
+      {["squarespace", "wix"].includes(data.platform) && (
+        <Suspense fallback={null}>
+          <GuidedSteps candidates={data.candidates} platform={data.platform} />
+        </Suspense>
       )}
       <EdgeFixes agentFiles={agentFiles} candidates={data.candidates} siteHost={data.siteHost} />
       {data.applications?.length > 0 && (

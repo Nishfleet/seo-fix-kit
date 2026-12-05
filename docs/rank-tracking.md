@@ -128,10 +128,19 @@ UTC.
 ## Google Maps rank grid
 
 When an audit has local SEO details (a business name, ideally the address),
-paid audits also check the business's Google Maps position from a 5 by 5
-grid of points, 1 km apart, centred on its listing (`worker/lib/local-rank-grid.js`).
+paid audits also check the business's Google Maps position from a square
+grid of points centred on its listing (`worker/lib/local-rank-grid.js`).
+The customer picks the size (3 by 3 up to 13 by 13, default 5 by 5) and the
+spacing (0.25 to 10 km, default 1 km) next to the local keywords; anything
+else snaps back to the default (`gridSetting` in `shared/local-rank-grid.js`).
 It uses serper.dev's `/places` to find the listing and `/maps` with
-`ll=@lat,lng,14z` for each point, the same `SERPER_API_KEY` as rank checks.
+`ll=@lat,lng,<zoom>z` for each point (zoom 15 at 0.5 km or less, 14 at 1 km,
+13 up to 3 km, 12 beyond), the same `SERPER_API_KEY` as rank checks.
+A big grid costs size² calls per keyword ($0.51 per keyword at 13 by 13), so
+before calling, the audit checks only as many keywords as whole grids fit in
+the plan's remaining monthly allowance and says how many it skipped.
+
+The table below is for the default 5 by 5 grid.
 Keywords: the local keywords the customer entered, then their busiest search
 keywords.
 
@@ -168,3 +177,12 @@ SEO details (`shared/local-seo-pack.js`, `worker/lib/local-citations.js`):
 - **Fix file**: `citations.csv` lists every directory (missing first, then by
   importance) with the link to add or edit it and the name, address, phone,
   website, category and description filled in to paste.
+
+### Review requests
+
+When the audit knows the Google listing (Business Profile `metadata.newReviewUri`
+or `placeId`, else the Maps grid's `placeId`), the report adds a review
+request kit (`shared/review-requests.js`, `ReviewRequestPanel.jsx`): the
+Google write-review link, a QR code and printable card, and editable email
+and text templates. Every edit is checked live for review gating, rewards and
+asking for 5 stars (Google policy, FTC 16 CFR 465).
