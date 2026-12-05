@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
 import UninstallCheck from "./UninstallCheck.jsx";
+
+const AiFixesPanel = lazy(() => import("./AiFixesPanel.jsx"));
 
 const PROVIDERS = { wordpress: "WordPress", shopify: "Shopify", webflow: "Webflow" };
 const STATUS_LABELS = {
@@ -343,6 +345,9 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
           {notice.text}
         </p>
       )}
+      <Suspense fallback={null}>
+        <AiFixesPanel reportId={reportId} />
+      </Suspense>
       {!connection && <ConnectForm providers={data.providers} reportId={reportId} siteHost={data.siteHost} />}
       {connection && (
         <div className="cms-connected">
