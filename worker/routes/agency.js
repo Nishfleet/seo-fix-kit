@@ -1427,6 +1427,7 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
         issues: portalIssues(report),
         action: `${base}/reports/${encodeURIComponent(row.id)}/comments`,
         agencyName: branding.agencyName || "your agency",
+        csrf,
         escape: escapeHtml
       })
     )
@@ -1437,6 +1438,9 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
   const row = await portalReportRow(env, { owner, hosts, reportId });
   if (!row) return jsonNoStore({ error: "Report not available." }, 404);
   const form = await request.formData().catch(() => null);
+  const expected = await portalCsrf(request);
+  if (!expected || !constantTimeEqual(String(form?.get("csrf") || ""), expected))
+    return jsonNoStore({ error: "Reload the report and try again." }, 403);
   const report = parseJson(await reportJsonForRow(env, row), {});
   const issueId = String(form?.get("issueId") || "").slice(0, 200);
   const issue = portalIssues(report).find((item) => item.id === issueId);

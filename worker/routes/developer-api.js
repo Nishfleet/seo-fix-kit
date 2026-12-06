@@ -1,4 +1,5 @@
 import { parseCrawlSettings } from "../../shared/crawl-settings.js";
+import { FULL_API_SCOPES } from "../../shared/api-scopes.js";
 import { secretBoxConfigured } from "../lib/secret-box.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import {
@@ -222,17 +223,9 @@ async function getDeveloperApiSummary(request, env) {
   });
 }
 
-const API_TOKEN_SCOPES = [
-  "audits:read",
-  "audits:write",
-  "large_crawls:read",
-  "large_crawls:write",
-  "projects:read",
-  "projects:write",
-  "search_console:read"
-];
+const API_TOKEN_SCOPES = FULL_API_SCOPES;
 
-async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false } = {}) {
+async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false, viaSso = false } = {}) {
   const now = new Date().toISOString();
   const tokenSecret = randomApiTokenSecret();
   const row = {
@@ -250,9 +243,22 @@ async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only =
   };
   await env.WAITLIST_DB.prepare(
     `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
-      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      updated_at, last_used_at, revoked_at, created_via_sso) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(row.id, ownerEmail, row.token_hash, row.token_prefix, label, row.scopes_json, "active", now, now, null, null)
+    .bind(
+      row.id,
+      ownerEmail,
+      row.token_hash,
+      row.token_prefix,
+      label,
+      row.scopes_json,
+      "active",
+      now,
+      now,
+      null,
+      null,
+      viaSso ? 1 : 0
+    )
     .run();
   return { row, tokenSecret };
 }
@@ -274,7 +280,9 @@ async function createDeveloperApiToken(request, env) {
     return jsonNoStore({ error: "You already have 5 active API keys. Revoke one before creating another." }, 429);
   }
 
-  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key");
+  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key", [], {
+    viaSso: access.signInMethod === "sso"
+  });
 
   return jsonNoStore({
     ok: true,
@@ -399,6 +407,29 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
 }
 
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
+
+async function rotateDeveloperWebhookSecret(request, env, params = {}) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const id = String(params.id || "");
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, url FROM api_webhooks WHERE id = ? AND owner_email = ? AND status = 'active' AND revoked_at IS NULL`
+  )
+    .bind(id, access.ownerEmail)
+    .first();
+  if (!row) return jsonNoStore({ error: "Webhook not found." }, 404);
+  if (chatWebhookKind(row.url)) return jsonNoStore({ error: "Chat webhooks aren't signed." }, 400);
+  const rotated = await env.WAITLIST_DB.prepare(
+    `UPDATE api_webhooks SET secret_version = secret_version + 1, updated_at = ? WHERE id = ? RETURNING secret_version`
+  )
+    .bind(new Date().toISOString(), row.id)
+    .first();
+  return jsonNoStore({
+    ok: true,
+    signingSecret: await apiWebhookSigningSecret(env, row.id, rotated.secret_version),
+    message: "New signing secret. The old one stopped working. Copy this now: you won't see it again."
+  });
+}
 const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
 const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
 
@@ -1034,9 +1065,19 @@ const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   revokedAt: row.revoked_at || ""
 });
 
+function maskedWebhookUrl(raw) {
+  try {
+    const url = new URL(String(raw || ""));
+    const tail = url.pathname.replace(/\/+$/, "").slice(-4);
+    return `${url.origin}/…${tail}`;
+  } catch {
+    return "";
+  }
+}
+
 const apiWebhookResponse = (row = {}) => ({
   id: row.id || "",
-  url: row.url || "",
+  url: maskedWebhookUrl(row.url),
   kind: chatWebhookKind(row.url) || "webhook",
   events: parseJson(row.events_json, []),
   status: row.status || "active",
@@ -1234,5 +1275,6 @@ export {
   resolveApiAuditReport,
   revokeDeveloperApiToken,
   revokeDeveloperWebhook,
+  rotateDeveloperWebhookSecret,
   updateDeveloperApiToken
 };

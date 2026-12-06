@@ -7,7 +7,9 @@ import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
+import { apiScopeDecision } from "../../shared/api-scopes.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
+import { SSO_SESSION_METHODS, ssoRequiredForEmail } from "./sso-required.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
@@ -28,15 +30,16 @@ const BETA_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 2;
 
+const declaredAdminIdentity = (email) => (email ? `admin token, says ${cleanText(email, 200)}` : "admin token");
+
 async function createAdminSession(request, env) {
   const parsed = await parseJsonBody(request, AdminSessionBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const expected = String(env.ADMIN_EXPORT_TOKEN || "");
   const provided = parsed.data.token;
-  const actorEmail =
-    parsed.data.email ||
-    cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254) ||
-    "bearer-admin";
+  const actorEmail = declaredAdminIdentity(
+    parsed.data.email || cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254)
+  );
   if (!expected || !constantTimeEqual(provided, expected)) {
     const quota = await adminFailureQuotaStatus(request, env);
     await logAdminAction(request, env, "create-admin-session", false, actorEmail);
@@ -178,8 +181,8 @@ async function betaAccessStatus(request, env) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner FROM beta_sessions
-      WHERE token_hash = ? LIMIT 1`
+    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner, sign_in_method
+      FROM beta_sessions WHERE token_hash = ? LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -187,6 +190,14 @@ async function betaAccessStatus(request, env) {
   if (!row?.token_hash || row.revoked_at || row.expires_at <= now) {
     return { ok: false, status: 401, error: "Your session expired. Sign in again to continue." };
   }
+
+  if (!SSO_SESSION_METHODS.has(String(row.sign_in_method || "")) && (await ssoRequiredForEmail(env, row.owner_email)))
+    return {
+      ok: false,
+      status: 401,
+      code: "SSO_REQUIRED",
+      error: "Your team signs in with Google or Microsoft. Sign in again with single sign-on."
+    };
 
   let member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
 
@@ -211,6 +222,7 @@ async function betaAccessStatus(request, env) {
     accessMode: cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override")),
     sessionHash: row.token_hash,
     expiresAt: row.expires_at,
+    signInMethod: String(row.sign_in_method || ""),
     ...(blockedWorkspace ? { blockedWorkspace } : {})
   };
   if (!member) return own;
@@ -273,6 +285,15 @@ function betaAccessResponse(access) {
 
 const EXTENSION_API_PREFIX = "/api/extension/";
 
+function parseScopes(scopesJson) {
+  try {
+    const scopes = JSON.parse(scopesJson || "[]");
+    return Array.isArray(scopes) ? scopes : [];
+  } catch {
+    return [];
+  }
+}
+
 function extensionOnlyKey(scopesJson) {
   try {
     const scopes = JSON.parse(scopesJson || "[]");
@@ -289,7 +310,7 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit FROM api_tokens WHERE token_hash = ? AND status = 'active'
+    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, created_via_sso FROM api_tokens WHERE token_hash = ? AND status = 'active'
       AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
@@ -302,12 +323,28 @@ async function apiAccessStatus(request, env) {
     };
   const ip = await ipAccessStatus(request, env, row.owner_email);
   if (!ip.ok) return ip;
+  if (!Number(row.created_via_sso) && (await ssoRequiredForEmail(env, row.owner_email)))
+    return {
+      ok: false,
+      status: 403,
+      code: "SSO_REQUIRED",
+      error: "Your team requires single sign-on. Sign in with Google or Microsoft, then create a new API key."
+    };
   const pathname = new URL(request.url).pathname;
   if (extensionOnlyKey(row.scopes_json) && !pathname.startsWith(EXTENSION_API_PREFIX))
     return {
       ok: false,
       status: 403,
       error: "This key belongs to the Chrome extension and only works there. Create an API key for other uses."
+    };
+  const scopes = parseScopes(row.scopes_json);
+  const scope = apiScopeDecision({ method: request.method, pathname, scopes });
+  if (!scope.ok)
+    return {
+      ok: false,
+      status: 403,
+      code: "API_KEY_SCOPE",
+      error: `This key can't do that (it needs ${scope.scope}). Create a full-access API key under Developer API in your account.`
     };
   await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
     .bind(now, now, row.id)
@@ -348,7 +385,9 @@ async function adminFailureQuotaStatus(request, env) {
 async function adminAccessStatus(request, env, action) {
   const session = await adminSessionStatus(request, env);
   if (session.ok) return { ok: true, actorEmail: session.actorEmail };
-  const actorEmail = cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254) || "bearer-admin";
+  const actorEmail = declaredAdminIdentity(
+    cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254)
+  );
   if (isAdminAuthorized(request, env)) return { ok: true, actorEmail };
   const quota = await adminFailureQuotaStatus(request, env);
   await logAdminAction(request, env, action, false, actorEmail);
@@ -398,7 +437,7 @@ async function logAdminAction(request, env, action, success, actorEmail = "", de
   }
 }
 
-const SIGN_IN_METHODS = new Set(["email-link", "passkey", "invite-code", "founder", "shopify"]);
+const SIGN_IN_METHODS = new Set(["email-link", "passkey", "invite-code", "founder", "shopify", "sso"]);
 
 const requestCountry = (request) => {
   const country = String(request.cf?.country || request.headers.get("cf-ipcountry") || "").toUpperCase();

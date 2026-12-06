@@ -207,7 +207,7 @@ const publicAssetHead = (origin, { rum = true } = {}) => `
     <link rel="apple-touch-icon" href="${origin}/apple-touch-icon.png" sizes="180x180" />
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
-    <script>document.documentElement.classList.add("js")</script>
+    <script nonce="__SFK_NONCE__">document.documentElement.classList.add("js")</script>
     <script src="/site.js" defer></script>
     <script src="/chat.js" defer></script>${rum ? `\n    ${ownRumTag()}` : ""}`;
 
@@ -1986,7 +1986,7 @@ function notFoundHtml(origin = "") {
       </section>
     </main>
     ${siteFooter(origin)}
-    <script>
+    <script nonce="__SFK_NONCE__">
       for (const el of document.querySelectorAll("[data-lost-path]")) el.textContent = location.pathname;
     </script>
   </body>

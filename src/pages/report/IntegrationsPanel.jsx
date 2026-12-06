@@ -128,10 +128,22 @@ function ConnectTracker({ providers, onSaved }) {
 function SheetsFeed({ reportId }) {
   const [feed, setFeed] = useState(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   async function create() {
     setError("");
+    setNotice("");
     try {
       setFeed(await call(`/api/reports/${encodeURIComponent(reportId)}/feed`, { method: "POST", body: {} }));
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+  async function turnOff() {
+    setError("");
+    try {
+      await call(`/api/reports/${encodeURIComponent(reportId)}/feed`, { method: "DELETE" });
+      setFeed(null);
+      setNotice("Feed links turned off. Sheets that use them stop updating.");
     } catch (failure) {
       setError(failure.message);
     }
@@ -143,9 +155,14 @@ function SheetsFeed({ reportId }) {
         A private link that always serves the latest audit, so a sheet or dashboard stays current after every rerun.
       </p>
       {!feed && (
-        <button className="app-button-secondary" onClick={create} type="button">
-          Get my feed links (old links stop working)
-        </button>
+        <div className="app-card-actions">
+          <button className="app-button-secondary" onClick={create} type="button">
+            Get my feed links (old links stop working)
+          </button>
+          <button className="app-button-secondary" onClick={turnOff} type="button">
+            Turn off feed links
+          </button>
+        </div>
       )}
       {feed &&
         [
@@ -156,7 +173,13 @@ function SheetsFeed({ reportId }) {
             {label}: <code>{`=IMPORTDATA("${url}")`}</code> <CopyButton value={`=IMPORTDATA("${url}")`} />
           </p>
         ))}
-      {feed && <small>Paste the formula into cell A1. For Looker Studio, connect it to that sheet.</small>}
+      {feed && (
+        <small>
+          Paste the formula into cell A1. For Looker Studio, connect it to that sheet. Links last a year; get new ones
+          any time.
+        </small>
+      )}
+      {notice && <StatusMessage>{notice}</StatusMessage>}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </div>
   );
