@@ -181,6 +181,7 @@ test("writing golden pages saves a 28-day baseline and the panel re-measures aft
     target_url: `${SITE}/`,
     target_host: "acme-widgets.example",
     status: "paid",
+    paid_at: iso(0),
     created_at: iso(0),
     updated_at: iso(0)
   });

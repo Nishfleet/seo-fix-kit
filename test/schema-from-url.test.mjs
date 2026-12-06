@@ -139,6 +139,7 @@ test("Start from a URL: paid only, fetches the page, stores a schema draft, refu
     target_url: `${SITE}/`,
     target_host: "acme-widgets.example",
     status: "paid",
+    paid_at: iso(0),
     created_at: iso(0),
     updated_at: iso(0)
   });

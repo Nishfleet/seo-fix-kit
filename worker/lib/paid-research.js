@@ -1,3 +1,4 @@
+import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import {
@@ -86,6 +87,10 @@ async function withAllowance(env, who, vendor, now, run) {
   const charge = (cost) => {
     if (!allowance.take(cost))
       throw new ResearchError("This month's data allowance for your plan is used up. It resets on the 1st.", 429);
+    return (error) => {
+      if (!vendorCallBilled(error)) allowance.refund(cost);
+      throw error;
+    };
   };
   try {
     return await run(charge, allowance);
@@ -110,13 +115,13 @@ export async function keywordResearch(
     if (mode === "related") {
       const key = `research-cache/labs-related/${tag}/${await sha256(seed.toLowerCase())}.json`;
       return cached(env, key, CACHE.related, now, async () => {
-        charge(LABS_COST_USD);
+        const refund = charge(LABS_COST_USD);
         const payload = await ask(
           env,
           "/dataforseo_labs/google/related_keywords/live",
           { keyword: seed, ...marketTask(market), depth: 2, limit: RESEARCH_ROWS },
           fetcher
-        );
+        ).catch(refund);
         return { mode, seed, market, keywords: parseRelatedKeywords(payload) };
       });
     }
@@ -127,7 +132,7 @@ export async function keywordResearch(
 function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
   const key = `research-cache/labs-ranked/${tag}/${target}.json`;
   return cached(env, key, CACHE.ranked, now, async () => {
-    charge(LABS_COST_USD);
+    const refund = charge(LABS_COST_USD);
     const payload = await ask(
       env,
       "/dataforseo_labs/google/ranked_keywords/live",
@@ -138,7 +143,7 @@ function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
         order_by: ["keyword_data.keyword_info.search_volume,desc"]
       },
       fetcher
-    );
+    ).catch(refund);
     return { mode: "ranked", target, market, size: rankedSize(payload), keywords: parseRankedKeywords(payload) };
   });
 }
@@ -178,13 +183,13 @@ export async function keywordMetrics(env, who, { keywords, market }, { fetcher =
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-overview/${tag}/${await sha256(list.join("\n"))}.json`;
     return cached(env, key, CACHE.overview, now, async () => {
-      charge(OVERVIEW_COST_USD(list.length));
+      const refund = charge(OVERVIEW_COST_USD(list.length));
       const payload = await ask(
         env,
         "/dataforseo_labs/google/keyword_overview/live",
         { keywords: list, ...marketTask(market) },
         fetcher
-      );
+      ).catch(refund);
       return { market, keywords: parseKeywordOverview(payload) };
     });
   });
@@ -200,13 +205,13 @@ export async function competitorDomains(
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-competitors/${tag}/${target}.json`;
     return cached(env, key, CACHE.competitors, now, async () => {
-      charge(COMPETITORS_COST_USD);
+      const refund = charge(COMPETITORS_COST_USD);
       const payload = await ask(
         env,
         "/dataforseo_labs/google/competitors_domain/live",
         { target, ...marketTask(market), limit: COMPETITOR_ROWS + 1, exclude_top_domains: true },
         fetcher
-      );
+      ).catch(refund);
       return { target, market, competitors: parseCompetitorDomains(payload, target) };
     });
   });
@@ -248,24 +253,24 @@ export async function backlinkDepth(env, who, { target }, { fetcher = vendorFetc
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
     const [summary, history] = await Promise.all([
       cached(env, `link-cache/dataforseo-summary/${target}.json`, CACHE.summary, now, async () => {
-        charge(BACKLINKS_SUMMARY_COST_USD);
+        const refund = charge(BACKLINKS_SUMMARY_COST_USD);
         const payload = await ask(
           env,
           "/backlinks/summary/live",
           { target, include_subdomains: true, backlinks_status_type: "live", rank_scale: "one_hundred" },
           fetcher
-        );
+        ).catch(refund);
         return { summary: parseBacklinkSummary(payload) };
       }),
       cached(env, `link-cache/dataforseo-history/${target}.json`, CACHE.history, now, async () => {
-        charge(BACKLINKS_HISTORY_COST_USD);
+        const refund = charge(BACKLINKS_HISTORY_COST_USD);
         const from = new Date(now - 366 * DAY_MS).toISOString().slice(0, 10);
         const payload = await ask(
           env,
           "/backlinks/history/live",
           { target, date_from: from, rank_scale: "one_hundred" },
           fetcher
-        );
+        ).catch(refund);
         return { history: parseBacklinkHistory(payload) };
       })
     ]);

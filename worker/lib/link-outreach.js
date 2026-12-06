@@ -1,3 +1,4 @@
+import { vendorCallBilled } from "../../shared/spend-budget.js";
 import robotsParser from "robots-parser";
 import { brandFromHost } from "../../shared/ai-visibility.js";
 import { CRAWLER_AGENT_TOKEN, CRAWLER_USER_AGENT } from "../../shared/link-check.js";
@@ -303,7 +304,11 @@ export async function draftOutreachEmail(
       }),
       signal: AbortSignal.timeout(60_000)
     });
+    if (!response.ok) allowance.refund(OUTREACH_DRAFT_COST_USD);
     payload = response.ok ? await response.json().catch(() => null) : null;
+  } catch (error) {
+    if (!vendorCallBilled(error)) allowance.refund(OUTREACH_DRAFT_COST_USD);
+    throw error;
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-outreach-drafts", allowance, now);
   }

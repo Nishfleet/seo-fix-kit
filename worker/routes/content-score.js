@@ -346,10 +346,12 @@ export async function readContentBrief(env, ownerEmail, id) {
   return brief?.benchmark ? brief : null;
 }
 
+const DRAFT_HTML_MAX = 400_000;
+
 export function scoreBriefDraft(brief, input) {
   const draft = {
     title: String(input?.title || "").slice(0, 300),
-    body: String(input?.html ?? input?.text ?? input?.body ?? ""),
+    body: String(input?.html ?? input?.text ?? input?.body ?? "").slice(0, DRAFT_HTML_MAX),
     url: String(input?.url || "").slice(0, 500)
   };
   return scoreDraft(brief.benchmark, draft);
@@ -438,8 +440,6 @@ export async function apiScoreContentDraft(request, env) {
   const input = await request.json().catch(() => ({}));
   return jsonNoStore({ ok: true, score: scoreBriefDraft(brief, input) });
 }
-
-const DRAFT_HTML_MAX = 400_000;
 
 export async function apiDraftCheck(request, env, options = {}) {
   const access = await apiAccessStatus(request, env);

@@ -3,12 +3,7 @@ import { MONTHLY_DATA_BUDGET_USD, createAllowance, spendMonth } from "../../shar
 import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
-import {
-  FIX_KIT_UNLOCKED_STATUSES,
-  FIX_PACK_RERUN_DAYS,
-  MONEY_KEPT_SQL,
-  hasPaidFixPackForReport
-} from "./paid-features.js";
+import { FIX_KIT_UNLOCKED_STATUSES, FIX_PACK_RERUN_DAYS, MONEY_KEPT_SQL } from "./paid-features.js";
 import { sendPushAlert } from "./push-alerts.js";
 import { dataCreditsUsd } from "./addons.js";
 import { allowanceSummary } from "../../shared/pricing-flags.js";
@@ -32,8 +27,23 @@ export function jobScope(job) {
   return { host, at: String(job?.created_at || "") };
 }
 
+async function reportHost(env, ownerEmail, reportId) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT COALESCE((SELECT target_host FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1), (SELECT
+      target_host FROM fix_requests WHERE owner_email = ? AND (report_id = ? OR final_report_id = ?) LIMIT 1)) AS
+      target_host`
+  )
+    .bind(reportId, ownerEmail, ownerEmail, reportId, reportId)
+    .first()
+    .catch(() => null);
+  return String(row?.target_host || "");
+}
+
 async function fixPackCovers(env, ownerEmail, scope) {
-  if (scope?.reportId) return hasPaidFixPackForReport(env, ownerEmail, scope.reportId);
+  if (scope?.reportId) {
+    const host = await reportHost(env, ownerEmail, scope.reportId);
+    return host ? fixPackCovers(env, ownerEmail, { host }) : false;
+  }
   if (!scope?.host) return false;
   const at = scope.at || new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(

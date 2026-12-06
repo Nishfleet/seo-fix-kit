@@ -1,3 +1,4 @@
+import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { cleanText } from "../../shared/text.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
@@ -97,7 +98,11 @@ export async function draftReviewReplies(
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
+    if (!response.ok) allowance.refund(REVIEW_DRAFT_COST_USD);
     payload = response.ok ? await response.json().catch(() => null) : null;
+  } catch (error) {
+    if (!vendorCallBilled(error)) allowance.refund(REVIEW_DRAFT_COST_USD);
+    throw error;
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-review-replies", allowance, now);
   }

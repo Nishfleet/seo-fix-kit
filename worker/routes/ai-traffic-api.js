@@ -12,12 +12,20 @@ import {
 import { jsonNoStore } from "../lib/http.js";
 import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
 import { checkQuotaSet } from "../lib/security.js";
+import { paidPlanKey } from "../lib/spend-budget.js";
 import { dayWindow } from "../lib/text.js";
 import { crawlerHitsView } from "./crawler-hits.js";
 
 export const AI_REFERRAL_PERIODS = { "7d": 7, "28d": 28, "90d": 90 };
 export const AI_REFERRAL_REPORTS_PER_DAY = 100;
 const PATH = /^\/v1\/sites\/([^/]+)\/(ai-crawlers|ai-referrals)$/;
+
+async function siteCovered(env, access, host) {
+  for (const candidate of [host, `www.${host}`]) {
+    if (await paidPlanKey(env, access.ownerEmail, access.accessMode, { host: candidate })) return true;
+  }
+  return false;
+}
 
 async function siteAccess(request, env) {
   const origin = new URL(request.url).origin;
@@ -26,7 +34,11 @@ async function siteAccess(request, env) {
   const match = new URL(request.url).pathname.match(PATH);
   const host = siteKey(decodeURIComponent(match?.[1] || ""));
   if (!host) return { response: jsonNoStore({ error: "Use a site domain, like example.com." }, 400) };
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail, access))) {
+  const allowed =
+    match?.[2] === "ai-crawlers"
+      ? await siteCovered(env, access, host)
+      : await hasAnyPaidPlan(env, access.ownerEmail, access);
+  if (!allowed) {
     return {
       response: jsonNoStore(
         { error: DATA_CONNECTION_MESSAGE, code: "PLAN_REQUIRED", upgrade_url: `${origin}/pricing` },
