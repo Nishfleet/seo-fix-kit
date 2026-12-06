@@ -147,6 +147,7 @@ const ENGINE_NAMES = {
   perplexity: "Perplexity",
   gemini: "Gemini",
   xai: "Grok",
+  meta: "Meta AI",
   brave: "Brave top 10",
   google_aio: "Google AI Overview"
 };

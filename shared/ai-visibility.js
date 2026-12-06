@@ -35,6 +35,7 @@ export const PROVIDER_UNIT_COST_USD = Object.freeze({
   perplexity: 0.008,
   gemini: 0.04,
   xai: 0.03,
+  meta: 0.006,
   brave: 0.005,
   google_ai_mode: 0.004
 });
@@ -47,6 +48,7 @@ export const PROVIDER_LABELS = Object.freeze({
   perplexity: "Perplexity",
   gemini: "Gemini",
   xai: "Grok",
+  meta: "Meta AI",
   brave: "Brave top 10",
   google_ai_mode: "Google AI Mode"
 });
