@@ -2,6 +2,7 @@ import { keywordHistories, previousPosition } from "../../shared/rank-history.js
 import { KEYWORD_MARKETS, marketFor, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
+import { ENGINE_LABELS, cleanEngines, engineMarket } from "../../shared/rank-engines.js";
 import { keywordDifficulty, languageCode, parseOrganic, positionOf, rankSummary } from "../../shared/rank-tracking.js";
 import {
   aiOverviewSummary,
@@ -364,6 +365,21 @@ export async function rankTrackingForAudit(
           })
         : { queued: 0 };
     if (weekly.budgetSpent) budgetSpent = true;
+    const engines = mobileReady && rankQueueOn(env) ? await rankEnginesFor(env, ownerEmail, domain) : [];
+    let engineQueued = 0;
+    for (const engine of engines) {
+      if (budgetSpent) break;
+      const queued = await queueRankChecks(
+        env,
+        { ownerEmail, domain, market, keywords: tracked, depth: WEEKLY_DEPTH, kind: engine, allowance, engine },
+        { fetcher, now }
+      ).catch((error) => {
+        console.error(`${ENGINE_LABELS[engine]} rank checks could not be queued`, error);
+        return { queued: 0 };
+      });
+      engineQueued += queued.queued;
+      if (queued.budgetSpent) budgetSpent = true;
+    }
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
       recordSerpSnapshots(env, ownerEmail, domain, market, snapshots),
@@ -401,6 +417,7 @@ export async function rankTrackingForAudit(
       };
     });
     const mobileRows = ranked.filter((row) => row.mobile).map((row) => ({ ...row, ...row.mobile }));
+    const otherEngines = await engineRankings(env, ownerEmail, domain, market, engines, tracked, now);
     return {
       status: "ready",
       market,
@@ -409,7 +426,7 @@ export async function rankTrackingForAudit(
       checkedAt: new Date(now).toISOString(),
       provider: serpProvider(env) === "dataforseo" ? "Google results via DataForSEO" : "Google results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
-      depth: { checked: 10, weeklyQueued: weekly.queued, plan: limits },
+      depth: { checked: 10, weeklyQueued: weekly.queued, engineQueued, plan: limits },
       queuedKeywords: tracked.slice(keywords.length).map((keyword) => ({
         keyword,
         gsc: consolePositions.get(keyword) || null
@@ -419,6 +436,7 @@ export async function rankTrackingForAudit(
       keywords: ranked,
       summary: rankSummary(ranked),
       mobileSummary: mobileRows.length ? rankSummary(mobileRows) : null,
+      engines: otherEngines,
       drops,
       aiOverviews: ranked.some((row) => row.aiOverview) ? aiOverviewSummary(ranked) : null,
       aiModes: ranked.some((row) => row.aiMode)
@@ -448,6 +466,73 @@ export async function rankDevicesFor(env, ownerEmail, domain) {
     console.error("Rank device setting could not be read", error);
     return "desktop";
   }
+}
+
+export async function rankEnginesFor(env, ownerEmail, domain) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !domain) return [];
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT engines FROM rank_device_sites WHERE owner_email = ? AND site_domain = ?`
+  )
+    .bind(ownerEmail, domain)
+    .first()
+    .catch((error) => {
+      console.error("Rank engine setting could not be read", error);
+      return null;
+    });
+  return cleanEngines(row?.engines);
+}
+
+export async function saveRankEngines(env, ownerEmail, domain, engines, now = Date.now()) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO rank_device_sites (owner_email, site_domain, devices, engines, updated_at) VALUES (?, ?, 'desktop', ?, ?)
+      ON CONFLICT(owner_email, site_domain) DO UPDATE SET engines = excluded.engines, updated_at = excluded.updated_at`
+  )
+    .bind(ownerEmail, domain, cleanEngines(engines).join(","), new Date(now).toISOString())
+    .run();
+}
+
+export async function engineRankings(env, ownerEmail, domain, market, engines, tracked, now = Date.now()) {
+  if (!engines?.length) return [];
+  const wanted = new Set((tracked || []).map((keyword) => String(keyword).toLowerCase()));
+  return Promise.all(
+    engines.map(async (engine) => {
+      const history = await readSerpSnapshots(env, ownerEmail, domain, {
+        days: 120,
+        now,
+        market: engineMarket(market, engine)
+      }).catch(() => []);
+      const byKeyword = new Map();
+      for (const row of history) {
+        const key = String(row.keyword).toLowerCase();
+        if (!wanted.has(key)) continue;
+        if (!byKeyword.has(key)) byKeyword.set(key, []);
+        byKeyword.get(key).push(row);
+      }
+      const rows = [...byKeyword.values()].map((list) => {
+        const [latest, before] = list.sort((a, b) => b.checkedAt.localeCompare(a.checkedAt));
+        const previous = before ? Number(before.position) || 0 : null;
+        const position = Number(latest.position) || 0;
+        return {
+          keyword: latest.keyword,
+          position,
+          url: latest.url || "",
+          checkedAt: latest.checkedAt,
+          previousPosition: previous,
+          change: previous && position ? previous - position : null
+        };
+      });
+      rows.sort((a, b) => (a.position || 999) - (b.position || 999) || a.keyword.localeCompare(b.keyword));
+      return {
+        engine,
+        label: ENGINE_LABELS[engine],
+        summary: {
+          ...rankSummary(rows.map((row) => ({ ...row, difficulty: null }))),
+          waiting: wanted.size - rows.length
+        },
+        rows
+      };
+    })
+  );
 }
 
 export async function saveRankDevices(env, ownerEmail, domain, devices, now = Date.now()) {

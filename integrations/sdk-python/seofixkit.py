@@ -267,7 +267,7 @@ class SeoFixKit:
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=None, query=None)
 
     def set_rank_devices(self, params=None, body=None):
-        """Track on desktop, mobile or both. PUT /v1/audits/{audit_id}/rank-devices"""
+        """Choose rank check devices and engines. PUT /v1/audits/{audit_id}/rank-devices"""
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=body, query=None)
 

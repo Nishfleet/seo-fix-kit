@@ -1,9 +1,17 @@
 import { registrableDomain } from "../../shared/link-graph.js";
 import { RANK_DEVICES } from "../../shared/rank-devices.js";
+import { EXTRA_ENGINES, cleanEngines } from "../../shared/rank-engines.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { rankDevicesFor, saveRankDevices, serpProvider } from "../lib/rank-tracking.js";
+import { rankQueueOn } from "../lib/rank-queue.js";
+import {
+  rankDevicesFor,
+  rankEnginesFor,
+  saveRankDevices,
+  saveRankEngines,
+  serpProvider
+} from "../lib/rank-tracking.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
@@ -15,7 +23,9 @@ async function settings(env, ownerEmail, site) {
   return {
     site,
     devices: await rankDevicesFor(env, ownerEmail, site),
-    mobileReady: serpProvider(env) === "dataforseo"
+    mobileReady: serpProvider(env) === "dataforseo",
+    engines: await rankEnginesFor(env, ownerEmail, site),
+    enginesReady: rankQueueOn(env)
   };
 }
 
@@ -24,10 +34,16 @@ async function respond(request, env, ownerEmail, report) {
   if (!site) return jsonNoStore({ error: "This audit has no site." }, 400);
   if (request.method === "PUT") {
     const input = await request.json().catch(() => null);
-    if (!RANK_DEVICES.includes(input?.devices)) {
-      return jsonNoStore({ error: `Send devices as one of ${RANK_DEVICES.join(", ")}.` }, 400);
+    const hasDevices = input?.devices !== undefined;
+    const hasEngines = input?.engines !== undefined;
+    if ((!hasDevices && !hasEngines) || (hasDevices && !RANK_DEVICES.includes(input.devices))) {
+      return jsonNoStore({ error: `Send devices as one of ${RANK_DEVICES.join(", ")}, or engines.` }, 400);
     }
-    await saveRankDevices(env, ownerEmail, site, input.devices);
+    if (hasEngines && (!Array.isArray(input.engines) || cleanEngines(input.engines).length !== input.engines.length)) {
+      return jsonNoStore({ error: `Send engines as a list drawn from ${EXTRA_ENGINES.join(", ")}.` }, 400);
+    }
+    if (hasDevices) await saveRankDevices(env, ownerEmail, site, input.devices);
+    if (hasEngines) await saveRankEngines(env, ownerEmail, site, input.engines);
   }
   return jsonNoStore({ ok: true, rankDevices: await settings(env, ownerEmail, site) });
 }
