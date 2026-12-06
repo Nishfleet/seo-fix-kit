@@ -9,7 +9,21 @@ const MULTI_LABEL_SUFFIXES = new Set(
     "co.uk org.uk ac.uk gov.uk me.uk ltd.uk plc.uk net.uk com.au net.au org.au edu.au gov.au co.nz org.nz net.nz " +
     "co.za org.za co.in net.in org.in firm.in gen.in ind.in co.jp ne.jp or.jp ac.jp go.jp co.kr or.kr com.br net.br " +
     "org.br com.mx org.mx com.ar com.co com.tr com.cn net.cn org.cn com.hk com.sg com.my com.ph com.tw com.vn " +
-    "com.pk com.ng com.eg com.sa com.ua co.il co.id co.th ac.th com.pe com.ec com.uy com.do com.gt com.bd"
+    "com.pk com.ng com.eg com.sa com.ua co.il co.id co.th ac.th com.pe com.ec com.uy com.do com.gt com.bd " +
+    "co.at or.at ac.at com.pl net.pl org.pl com.es org.es com.gr com.cy com.mt co.hu co.ke co.tz co.ug co.zw " +
+    "com.gh com.qa com.kw com.om com.bh com.lb com.np com.lk org.il net.il ac.il co.ma com.ve com.bo com.py " +
+    "com.sv com.ni com.pa com.cu com.jm co.cr com.kh com.mm"
+  ).split(" ")
+);
+
+export const HOSTING_SUFFIXES = new Set(
+  (
+    "wixsite.com github.io gitlab.io myshopify.com blogspot.com wordpress.com wpcomstaging.com netlify.app " +
+    "pages.dev workers.dev vercel.app herokuapp.com webflow.io squarespace.com weebly.com substack.com tumblr.com " +
+    "ghost.io framer.website framer.app carrd.co notion.site firebaseapp.com web.app appspot.com " +
+    "azurewebsites.net onrender.com fly.dev railway.app glitch.me replit.app square.site godaddysites.com " +
+    "mystrikingly.com jimdosite.com wpengine.com kinsta.cloud hubspotpagebuilder.com hs-sites.com " +
+    "myportfolio.com bigcartel.com tilda.ws webnode.page site123.me ueniweb.com business.site"
   ).split(" ")
 );
 
@@ -36,7 +50,8 @@ export function registrableDomain(value) {
   const host = cleanHost(value);
   if (!host || /^\d+(\.\d+){3}$/.test(host)) return "";
   const labels = host.split(".");
-  const keep = MULTI_LABEL_SUFFIXES.has(labels.slice(-2).join(".")) ? 3 : 2;
+  const lastTwo = labels.slice(-2).join(".");
+  const keep = MULTI_LABEL_SUFFIXES.has(lastTwo) || HOSTING_SUFFIXES.has(lastTwo) ? 3 : 2;
   return labels.length <= keep ? host : labels.slice(-keep).join(".");
 }
 

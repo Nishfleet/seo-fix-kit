@@ -236,7 +236,7 @@ export function PostStackPanel({ reportId }) {
             </button>
             <a
               className="app-button-secondary"
-              href={`https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(`sc-domain:${data.site}`)}&id=${encodeURIComponent(stack.targetUrl)}`}
+              href={`https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(data.searchConsoleProperty || `sc-domain:${data.site}`)}&id=${encodeURIComponent(stack.targetUrl)}`}
               target="_blank"
               rel="noreferrer"
             >

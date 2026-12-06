@@ -1,7 +1,7 @@
 import { adsAccountReady } from "../lib/google-ads.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { serialize as serializeCookie } from "cookie";
-import { hostKey, pickAnalyticsProperty, pickSearchConsoleSite } from "../../shared/search-data.js";
+import { DOMAIN_PATTERN, hostKey, pickAnalyticsProperty, pickSearchConsoleSite } from "../../shared/search-data.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   GOOGLE_CALLBACK_PATH,
@@ -238,7 +238,7 @@ export async function saveGoogleSiteLink(request, env) {
   const parsed = await parseJsonBody(request, SiteLinkBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const host = hostKey(parsed.data.host);
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) {
+  if (!DOMAIN_PATTERN.test(host)) {
     return jsonNoStore({ error: "Enter the site's domain, like example.com.", field: "host" }, 400);
   }
   const result = await connectedAccess(request, env);

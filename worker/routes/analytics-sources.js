@@ -1,4 +1,4 @@
-import { hostKey, searchDataDateRanges } from "../../shared/search-data.js";
+import { DOMAIN_PATTERN, hostKey, searchDataDateRanges } from "../../shared/search-data.js";
 import {
   ANALYTICS_SOURCES,
   AnalyticsSourceError,
@@ -46,7 +46,7 @@ export async function saveSource(request, env, options = {}) {
     return jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
   const body = await request.json().catch(() => ({}));
   const host = hostKey(String(body?.host || "").slice(0, 253));
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host))
+  if (!DOMAIN_PATTERN.test(host))
     return jsonNoStore({ error: "Enter the site's domain, like example.com.", field: "host" }, 400);
   const provider = String(body?.provider || "");
   const cleaned = cleanSourceConfig(provider, body?.config);

@@ -1,6 +1,8 @@
 import { cleanLocal } from "./ai-visibility-local.js";
 import { cleanText } from "./text.js";
 import { parseUrl } from "./url.js";
+import { HOSTING_SUFFIXES } from "./link-graph.js";
+import { decodePunycodeLabel } from "./punycode.js";
 import {
   DEPTH_LIMITS,
   FORMAT_LABELS,
@@ -86,9 +88,10 @@ export function hostMatches(host, domain) {
 export function brandFromHost(value) {
   const labels = normalizeHost(value).split(".").filter(Boolean);
   if (!labels.length) return "";
-  const suffixLength = labels.length > 2 && TWO_PART_SUFFIXES.has(labels.slice(-2).join(".")) ? 2 : 1;
+  const lastTwo = labels.slice(-2).join(".");
+  const suffixLength = labels.length > 2 && (TWO_PART_SUFFIXES.has(lastTwo) || HOSTING_SUFFIXES.has(lastTwo)) ? 2 : 1;
   const label = labels.length > suffixLength ? labels[labels.length - suffixLength - 1] : labels[0];
-  return label
+  return decodePunycodeLabel(label)
     .split(/[-_]+/)
     .filter(Boolean)
     .map((word) => word[0].toUpperCase() + word.slice(1))
