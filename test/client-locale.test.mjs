@@ -254,12 +254,20 @@ test("English is the fallback for unknown languages and missing translations", a
   const recorded = new Set();
   buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t: (text) => (recorded.add(text), text) });
   const dictionary = Object.fromEntries([...recorded].map((text) => [text, `DE ${text}`]));
-  const german = await localizeEmail((t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }), dictionary, "de");
+  const german = await localizeEmail(
+    (t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }),
+    dictionary,
+    "de"
+  );
   assert.equal(german.language, "de");
   assert.ok(german.subject.startsWith("DE "));
   const partial = { ...dictionary };
   delete partial["Run a free audit"];
-  const fallback = await localizeEmail((t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }), partial, "de");
+  const fallback = await localizeEmail(
+    (t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }),
+    partial,
+    "de"
+  );
   assert.equal(fallback.language, undefined);
   assert.equal(fallback.subject, "A month on: has anything changed on your site?");
 
