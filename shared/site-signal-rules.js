@@ -18,7 +18,9 @@ const ALLOWED_INTERSTITIAL =
 const APP_TEXT = /\b(?:app store|google play|get the app|download (?:our|the) app|open (?:in|the) app|use the app)\b/i;
 
 const MEDIA_EMBED =
-  /(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|vimeo\.com|wistia\.(?:com|net)|loom\.com|google\.com|spotify\.com|soundcloud\.com|twitter\.com|x\.com|instagram\.com|facebook\.com|tiktok\.com|calendly\.com|typeform\.com|stripe\.com|recaptcha\.net)$/i;
+  /(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|vimeo\.com|wistia\.(?:com|net)|loom\.com|google\.com|spotify\.com|soundcloud\.com|twitter\.com|x\.com|instagram\.com|facebook\.com|tiktok\.com|calendly\.com|typeform\.com|stripe\.com|recaptcha\.net|googletagmanager\.com|doubleclick\.net)$/i;
+const HIDDEN_FRAME =
+  /\s(?:width|height)\s*=\s*["']?0(?:px)?["'\s>]|\shidden[\s>=]|aria-hidden\s*=\s*["']?true|display\s*:\s*none|visibility\s*:\s*hidden/i;
 const LAZY_SOURCE = /\sdata-(?:src|lazy-src|original|lazy|srcset|lazy-srcset)\s*=/i;
 const PLACEHOLDER_SRC =
   /^(?:data:|about:blank$)|(?:blank|placeholder|spacer|lazy|loading|pixel|transparent)\.(?:gif|png|svg|webp)(?:$|\?)/i;
@@ -114,7 +116,12 @@ export function siteSignalFacts(html = "", markup = "", base = "") {
   const scriptHosts = [...String(html).matchAll(/<script\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)]
     .map((match) => hostOf(absolute(match[1], base)))
     .filter(Boolean);
-  const iframes = [...String(markup).matchAll(/<iframe\b[^>]*>/gi)]
+  const iframes = [
+    ...String(markup)
+      .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, "")
+      .matchAll(/<iframe\b[^>]*>/gi)
+  ]
+    .filter((match) => !HIDDEN_FRAME.test(match[0]))
     .map((match) => absolute(quotedAttr(match[0], "src"), base))
     .filter((src) => /^https?:/i.test(src) && new URL(src).origin !== origin && !MEDIA_EMBED.test(hostOf(src)));
   const hasNoscriptImage = /<noscript\b[^>]*>[\s\S]*?<img\b[\s\S]*?<\/noscript>/i.test(html);

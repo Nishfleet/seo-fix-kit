@@ -52,7 +52,7 @@ test("forum, Q&A, profile, movie, course, math solver, employer rating and speak
   assert.deepEqual(Object.fromEntries(problems.map((item) => [item.type, item.missing.join("|")])), {
     speakable: "cssSelector or xpath",
     SpeakableSpecification: "cssSelector or xpath",
-    DiscussionForumPosting: "datePosted|text or image or video",
+    DiscussionForumPosting: "datePublished|text or image or video",
     QAPage: "mainEntity.acceptedAnswer or mainEntity.suggestedAnswer",
     ProfilePage: "mainEntity.name",
     Movie: "image",

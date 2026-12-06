@@ -1,4 +1,5 @@
 import { normalizeName, sameBusiness } from "./local-rank-grid.js";
+import { isLocalBusinessType } from "./local-business-types.js";
 
 const DAY_MS = 86_400_000;
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
@@ -299,9 +300,16 @@ export const GATING = [
   /\bif (?:you(?:'re| are| were)|you had) (?:happy|satisfied|pleased|delighted|a (?:great|good|positive|5[- ]star|five[- ]star) experience)[^.!?]{0,160}\b(?:review|rate us)/i,
   /\b(?:not (?:happy|satisfied)|unhappy|dissatisfied|negative experience|less than (?:5|five)[- ]stars?|anything less)[^.!?]{0,160}\b(?:contact|email|call|tell|let) us\b/i
 ];
+const REWARD = String.raw`(?:\d+% off|a discount|discounts?|gift cards?|a coupon|coupons?|vouchers?|a (?:free gift|freebie)|prize draw|entry into|rewards?|(?:loyalty |bonus )?points)`;
 export const INCENTIVE = [
-  /\b(?:leave|write|post|give)(?: us)? an? (?:\w+ )?review[^.!?]{0,100}\b(?:\d+% off|discount|gift card|coupon|voucher|free \w+|prize draw|entry|reward|points)\b/i,
-  /\b(?:\d+% off|discount|gift card|coupon|voucher|free \w+|prize draw|reward|points)\b[^.!?]{0,100}\b(?:for|when you|if you)\b[^.!?]{0,40}\breview\b/i
+  new RegExp(
+    String.raw`\b(?:leave|write|post|give|submit)(?: us)? an? (?:\w+ )?review[^.!?]{0,60}\b(?:and|to) (?:get|receive|earn|win|be entered)\b[^.!?]{0,30}\b${REWARD}`,
+    "i"
+  ),
+  new RegExp(
+    String.raw`\b(?:get|receive|earn|win)\b[^.!?]{0,30}\b${REWARD}[^.!?]{0,30}\b(?:for|when you|if you)\b(?: (?:leave|leaving|write|writing|post|posting|submit|submitting))?[^.!?]{0,30}\breview\b`,
+    "i"
+  )
 ];
 export const FIVE_STAR = /\b(?:leave|give|write)(?: us)? an? (?:5|five)[- ]star review\b/i;
 
@@ -627,11 +635,8 @@ export function localDepthTeaser(depth) {
   };
 }
 
-const LOCAL_TYPES =
-  /^(localbusiness|homeandconstructionbusiness|professionalservice|plumber|electrician|locksmith|roofingcontractor|hvacbusiness|movingcompany|housepainter|generalcontractor|cleaningservice|pestcontrol|autorepair|emergencyservice|medicalbusiness|legalservice|financialservice|realestateagent|store|restaurant|dentist)$/;
-
 export function localBusinessSchema(nodes = []) {
-  const local = nodes.filter((item) => item.types.some((type) => LOCAL_TYPES.test(type)));
+  const local = nodes.filter((item) => item.types.some(isLocalBusinessType));
   if (!local.length) return null;
   const names = (value) =>
     (Array.isArray(value) ? value : value ? [value] : [])

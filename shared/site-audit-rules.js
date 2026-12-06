@@ -198,7 +198,6 @@ export function urlHygieneProblems(value = "") {
   if (path.includes("_")) problems.push("underscore");
   if (/%20|\+/.test(path)) problems.push("space");
   if (path.includes("//")) problems.push("double-slash");
-  if (/%[89a-f][0-9a-f]/i.test(path)) problems.push("non-ascii");
   if (url.href.length > URL_LENGTH_LIMIT) problems.push("too-long");
   const segments = path.split("/").filter(Boolean);
   if (segments.some((segment, index) => index > 0 && segment === segments[index - 1])) problems.push("repetitive");
@@ -211,7 +210,6 @@ const URL_PROBLEM_LABELS = {
   underscore: "underscores instead of hyphens",
   space: "encoded spaces",
   "double-slash": "double slashes",
-  "non-ascii": "non-ASCII characters",
   "too-long": `more than ${URL_LENGTH_LIMIT} characters`,
   repetitive: "a folder name repeated back to back",
   "internal-search": "internal search results, which Google asks sites not to let it crawl"
@@ -235,7 +233,12 @@ const SOFTWARE_RULE = { doc: "software-app", required: ["name", "offers"], oneOf
 
 export const RICH_RESULT_RULES = {
   Product: { doc: "product-snippet", required: ["name"], oneOf: [["offers", "review", "aggregateRating"]] },
-  Offer: { doc: "product-snippet", required: [], oneOf: [["price", "priceSpecification"]] },
+  Offer: {
+    doc: "product-snippet",
+    required: [],
+    oneOf: [["price", "priceSpecification"]],
+    onlyUnder: ["Product", "ProductGroup", "SoftwareApplication", "MobileApplication", "WebApplication", "VideoGame"]
+  },
   AggregateOffer: { doc: "product-snippet", required: ["lowPrice", "priceCurrency"] },
   BreadcrumbList: { doc: "breadcrumb", required: ["itemListElement"] },
   FAQPage: { doc: "faqpage", required: ["mainEntity"] },
@@ -251,12 +254,12 @@ export const RICH_RESULT_RULES = {
   Review: { doc: "review-snippet", required: ["author", "reviewRating"], topLevel: ["itemReviewed"] },
   DiscussionForumPosting: {
     doc: "discussion-forum",
-    required: ["author", "datePosted"],
+    required: ["author", "datePublished"],
     oneOf: [["text", "image", "video"]]
   },
   SocialMediaPosting: {
     doc: "discussion-forum",
-    required: ["author", "datePosted"],
+    required: ["author", "datePublished"],
     oneOf: [["text", "image", "video"]]
   },
   QAPage: { doc: "qapage", required: ["mainEntity"] },

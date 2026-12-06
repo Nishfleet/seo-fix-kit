@@ -59,6 +59,10 @@ const MEDICAL =
 const FINANCE =
   /^(FinancialProduct|LoanOrCredit|MortgageLoan|BankAccount|DepositAccount|InvestmentOrDeposit|InvestmentFund|CreditCard|PaymentCard|BankOrCreditUnion|FinancialService|InsuranceAgency|AccountingService)$/;
 const LEGAL = /^(LegalService|Attorney|Notary)$/;
+const HEALTH_CONTENT =
+  /^(MedicalWebPage|MedicalCondition|Drug|DrugClass|MedicalProcedure|MedicalTherapy|HealthTopicContent)$/;
+const HEALTH_TOPIC =
+  /\b(symptoms?|treatments?|disease|conditions?|diagnos\w*|medications?|medicines?|therap(y|ies)|infections?|surgery|cancer|diabetes|pregnan\w*|vaccin\w*|side effects|dosage|pain)\b/i;
 const RESTAURANT =
   /^(FoodEstablishment|Restaurant|FastFoodRestaurant|CafeOrCoffeeShop|Bakery|BarOrPub|Brewery|Distillery|Winery|IceCreamShop)$/;
 const MENU_LINK = /<a\b[^>]*href=["']([^"']*(?:menu|carte|speisekarte|menú)[^"']*)["']/i;
@@ -75,7 +79,7 @@ const JOB_FEES =
 const ATS_HOSTS =
   /(greenhouse\.io|lever\.co|myworkdayjobs\.com|workday\.com|smartrecruiters\.com|icims\.com|bamboohr\.com|jobvite\.com|ashbyhq\.com|recruitee\.com|workable\.com|teamtailor\.com|personio\.(de|com)|successfactors\.com|taleo\.net)/i;
 const AFFILIATE_DISCLOSURE =
-  /\b(affiliate (link|links|commission|partner|disclosure)|we (may )?earn (a )?(small )?commission|commission(s)? (from|on) (qualifying )?purchases|as an amazon associate|paid (link|links|partnership)|sponsored (link|links|post)|we may receive (a )?(compensation|commission))\b/i;
+  /\b(affiliate[- ](link|links|commission|partner|disclosure|program|programme)|(we|i) (may |might |will )?(earn|receive|get) (a )?(small )?(commission|compensation)|affiliate-?links?|provision(en)? erhalten|werbelinks?|\*?werbung\b|anzeige\b|liens? (d'affiliation|affiliés?)|enlaces? de afiliados?|link (di )?affiliazione|affiliate ?links? bevat|ontvangen (wij|we|ik) een (kleine )?commissie|commission(s)? (from|on) (qualifying )?purchases|as an amazon associate|paid (link|links|partnership)|sponsored (link|links|post)|we may receive (a )?(compensation|commission))\b/i;
 const ATTORNEY_ADVERTISING =
   /\b(attorney advertising|lawyer advertising|advertising material|prior results do not guarantee)\b/i;
 const RATE_WORDS =
@@ -94,7 +98,7 @@ export const AD_PIXELS = [
   ["X pixel", /static\.ads-twitter\.com\/uwt\.js/i]
 ];
 const VIDEO_FACADE =
-  /<lite-(youtube|vimeo)\b|<div[^>]+class=["'][^"']*\b(youtube-(facade|lazy|player-placeholder)|video-facade|lyt-|ytp-facade|lazy-video|rll-youtube-player)\b|data-(lazy-)?src=["']https?:\/\/(www\.)?(youtube(-nocookie)?\.com\/embed|player\.vimeo\.com)|data-(youtube|yt|video)-id=["'][\w-]{6,}/i;
+  /<lite-(youtube|vimeo)\b|<div[^>]+class=["'][^"']*\b(youtube-(facade|lazy|player-placeholder)|video-facade|lyt-|ytp-facade|lazy-video|rll-youtube-player)\b|data-(youtube|yt|video)-id=["'][\w-]{6,}/i;
 const MONTHS =
   /\b(mins? read|mins?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?|mon(day)?|tue(sday)?|wed(nesday)?|thu(rsday)?|fri(day)?|sat(urday)?|sun(day)?|today|yesterday|ago|updated|minutes?|hours?|days?)\b/g;
 
@@ -552,6 +556,7 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
           .length
       );
     if (isType(node, MEDICAL)) facts.medical = true;
+    if (isType(node, HEALTH_CONTENT)) facts.healthContent = true;
     if (isType(node, FINANCE)) facts.finance = true;
     if (isType(node, LEGAL)) facts.legal = true;
     if (isType(node, /^WebSite$/)) facts.webSiteName ||= text(node.name || node.alternateName, 100);
@@ -691,6 +696,7 @@ function verticalPages(pages = []) {
       url: page.finalUrl || page.url,
       label: pathOf(page.finalUrl || page.url),
       body: page.rendered?.bodyText || page.static?.bodyText || "",
+      lang: String(page.rendered?.lang || page.static?.lang || "").replace("_", "-"),
       words: Number(page.rendered?.wordCount || page.static?.wordCount || 0),
       ok: !page.status || (page.status >= 200 && page.status < 300)
     }));
@@ -703,6 +709,7 @@ export function siteVerticals(pages = [], { newsEntries = 0 } = {}) {
   const articlePages = count((row) => row.facts.articles.length > 0);
   return {
     news: newsPages > 0 || newsEntries > 0,
+    newsSite: newsPages > 0 || newsEntries > 0,
     publisher: newsPages > 0 || newsEntries > 0 || articlePages >= 3,
     jobs: count((row) => row.facts.counts.jobs > 0) > 0,
     events: count((row) => row.facts.counts.events > 0) > 0,
@@ -818,7 +825,8 @@ function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
     const badIcon =
       sizes.length > 0 &&
       !sizes.some(
-        (size) => size === "any" || ((Number(size.split("x")[0]) || 0) >= 48 && Number(size.split("x")[0]) % 48 === 0)
+        (size) =>
+          size === "any" || ((Number(size.split("x")[0]) || 0) >= 48 && size.split("x")[0] === size.split("x")[1])
       );
     const noName = home && !homeFacts?.webSiteName;
     if (badIcon || noName)
@@ -826,14 +834,14 @@ function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
         finding(
           "notice",
           "Site name or favicon isn't ready for Google News",
-          "Google News, Top Stories and Discover show your site name and a square favicon next to every story. Without WebSite markup Google guesses the name, and icons that aren't a multiple of 48 px are skipped.",
+          "Google News, Top Stories and Discover show your site name and a square favicon next to every story. Without WebSite markup Google guesses the name, and a favicon smaller than 48 px looks blurry or is skipped.",
           [
             noName && "The homepage has no WebSite markup with a name",
             badIcon && `favicon sizes are ${sizes.join(", ")}`
           ]
             .filter(Boolean)
             .join("; ") + ".",
-          'Add WebSite JSON-LD with "name" on the homepage, and a square favicon of 48x48, 96x96 or 144x144 px.',
+          'Add WebSite JSON-LD with "name" on the homepage, and a square favicon of at least 48x48 px, such as 48x48 or 96x96.',
           { source: SOURCES.siteName, effort: "15-30 min" }
         )
       );
@@ -921,7 +929,7 @@ function paywallChecks({ rows }) {
 }
 
 function preferredSourceChecks({ rows, kinds, hostname }) {
-  if (!kinds.publisher || !hostname || rows.some((row) => row.facts.signals.preferredSource)) return [];
+  if (!kinds.newsSite || !hostname || rows.some((row) => row.facts.signals.preferredSource)) return [];
   return [
     finding(
       "notice",
@@ -1455,7 +1463,10 @@ function restaurantChecks({ rows }) {
 function ymylChecks({ rows, now }) {
   const findings = [];
   const medical = rows.filter(
-    (row) => row.facts.medical && row.facts.articles.length + row.facts.pageReviewedBy.length > 0
+    (row) =>
+      row.facts.medical &&
+      row.facts.articles.length + row.facts.pageReviewedBy.length > 0 &&
+      (row.facts.healthContent || row.facts.articles.some((article) => HEALTH_TOPIC.test(article.headline || "")))
   );
   const noReviewer = medical.filter(
     (row) => !row.facts.pageReviewedBy.length && !row.facts.articles.some((article) => article.reviewedBy.length)
@@ -1533,7 +1544,9 @@ function ymylChecks({ rows, now }) {
         { source: SOURCES.ftc, workType: "content", effort: "15-30 min" }
       )
     );
-  const legal = rows.filter((row) => row.facts.legal && !ATTORNEY_ADVERTISING.test(row.body));
+  const legal = rows.filter(
+    (row) => row.facts.legal && /^en(?:-us)?$/i.test(row.lang || "en") && !ATTORNEY_ADVERTISING.test(row.body)
+  );
   if (legal.length)
     findings.push(
       finding(
@@ -1555,7 +1568,7 @@ function ymylChecks({ rows, now }) {
   if (tracked.length)
     findings.push(
       finding(
-        "critical",
+        "warning",
         "Ad pixels run on health appointment pages",
         "US health regulators warn that ad pixels on booking and patient pages can send health information to ad networks, which has led to fines and lawsuits.",
         `${listed(tracked.map((row) => `${row.label} (${row.facts.signals.pixels.join(", ")})`))}.`,
@@ -1847,7 +1860,7 @@ export function buildVerticalAudit(
         }
       : null,
     preferredSource:
-      kinds.publisher && hostname
+      kinds.newsSite && hostname
         ? { url: preferredSourceUrl(hostname), snippet: preferredSourceSnippet(hostname) }
         : null
   };

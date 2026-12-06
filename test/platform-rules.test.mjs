@@ -37,7 +37,13 @@ test("platform default hosts are found in the page and only flagged when they se
       { host: "acme.vercel.app", status: 200, finalUrl: "https://acme.vercel.app/", robotsNoindex: true }
     ]
   };
-  const findings = platformFindings({ pages: [home()], probes });
+  probes.platformHosts.push({
+    host: "someone-else.vercel.app",
+    status: 200,
+    finalUrl: "https://someone-else.vercel.app/",
+    title: "Other project"
+  });
+  const findings = platformFindings({ pages: [home({ rendered: { title: "Acme" } })], probes });
   const duplicate = findings.find(
     (finding) => finding.title === "The platform's default address still serves a copy of the site"
   );

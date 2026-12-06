@@ -2177,18 +2177,18 @@
     "issue": ""
   },
   {
-    "title": "Ad pixels run on health appointment pages",
-    "severity": "critical",
-    "area": "industry",
-    "source": "vertical-rules.js",
-    "issue": "tracking-tags"
-  },
-  {
     "title": "Job pages ask applicants to pay",
     "severity": "critical",
     "area": "industry",
     "source": "vertical-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Ad pixels run on health appointment pages",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "tracking-tags"
   },
   {
     "title": "Affiliate links without a disclosure",

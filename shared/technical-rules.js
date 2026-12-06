@@ -223,13 +223,15 @@ export function technicalFacts(html = "", markup = "", base = "") {
     origin = "";
   }
   const ids = new Set();
-  for (const match of String(markup).matchAll(/<[a-z][a-z0-9-]*\b[^>]*\sid\s*=\s*["']([^"']+)["']/gi)) {
+  for (const match of String(markup).matchAll(
+    /<[a-z][a-z0-9-]*\b[^>]*\sid\s*=\s*(?:["']([^"']+)["']|([^\s"'=<>`]+))/gi
+  )) {
     if (ids.size >= MAX_IDS) break;
-    ids.add(match[1]);
+    ids.add(match[1] ?? match[2]);
   }
-  for (const match of String(markup).matchAll(/<a\b[^>]*\sname\s*=\s*["']([^"']+)["']/gi)) {
+  for (const match of String(markup).matchAll(/<a\b[^>]*\sname\s*=\s*(?:["']([^"']+)["']|([^\s"'=<>`]+))/gi)) {
     if (ids.size >= MAX_IDS) break;
-    ids.add(match[1]);
+    ids.add(match[1] ?? match[2]);
   }
   const fragmentLinks = [];
   const anchors = anchorsIn(markup);
@@ -434,6 +436,7 @@ export function technicalFindings({ pages = [], conditionalProbe = null, parity 
     const detected = detectLanguage(text);
     if (!detected) continue;
     const declared = page.rendered?.lang || page.static?.lang || "";
+    if (declared && !(primaryLanguage(declared) in STOPWORDS)) continue;
     const hreflang = selfHreflang(page, urlOf(page));
     const wrong = [
       declared && primaryLanguage(declared) !== detected ? `lang="${declared}"` : "",

@@ -2,28 +2,12 @@ import { stripRawTextBlocks } from "./html.js";
 import { gridSetting } from "./local-rank-grid.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, splitDelimitedLine } from "./text.js";
+import { isLocalBusinessType } from "./local-business-types.js";
 
 const MAX_CITATION_ROWS = 30;
 const MAX_LOCAL_KEYWORDS = 30;
 const FETCH_TIMEOUT_MS = 7000;
 const MAX_CITATION_TEXT_BYTES = 250_000;
-
-const LOCAL_SCHEMA_TYPES = new Set([
-  "localbusiness",
-  "restaurant",
-  "store",
-  "dentist",
-  "medicalbusiness",
-  "professionalservice",
-  "legalservice",
-  "financialservice",
-  "realestateagent",
-  "automotivebusiness",
-  "healthandbeautybusiness",
-  "homeandconstructionbusiness",
-  "lodgingbusiness",
-  "foodestablishment"
-]);
 
 export function parseLocalSeoInput(input = {}, targetUrl, options = {}) {
   const raw = input.localSeo || input.localSEO || input.local_seo || input.localSeoInput || input.location || {};
@@ -244,7 +228,7 @@ function buildSiteChecks(report, input) {
   };
   const schemaTypes = pages.flatMap((page) => page.rendered?.schemaTypes || []);
   const normalizedSchemaTypes = schemaTypes.map((type) => String(type || "").toLowerCase());
-  const localSchemaTypes = normalizedSchemaTypes.filter((type) => LOCAL_SCHEMA_TYPES.has(type));
+  const localSchemaTypes = normalizedSchemaTypes.filter((type) => isLocalBusinessType(type));
   const organizationSchemaFound = normalizedSchemaTypes.includes("organization");
 
   return {
