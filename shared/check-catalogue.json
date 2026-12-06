@@ -1050,6 +1050,13 @@
     "issue": "noindex"
   },
   {
+    "title": "Pages say \"not found\" or \"no results\" but return 200",
+    "severity": "warning",
+    "area": "content",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Several pages share the same H1",
     "severity": "warning",
     "area": "content",
@@ -1239,6 +1246,13 @@
     "issue": "missing-canonical"
   },
   {
+    "title": "Canonical points at a preview, staging or http address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Noindex found",
     "severity": "critical",
     "area": "indexing",
@@ -1313,6 +1327,13 @@
     "severity": "warning",
     "area": "indexing",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Cart, checkout, account or thank-you pages can be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
     "issue": ""
   },
   {
@@ -1428,6 +1449,13 @@
     "issue": "near-duplicate-content"
   },
   {
+    "title": "Pages use #/ URLs that Google can't index",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Paginated pages point their canonical at page 1",
     "severity": "warning",
     "area": "indexing",
@@ -1524,6 +1552,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "missing-canonical"
+  },
+  {
+    "title": "Canonical points at a different domain",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Canonical URL redirects",
@@ -2756,6 +2791,13 @@
     "area": "speed",
     "source": "speed-rules.js",
     "issue": "site-hygiene"
+  },
+  {
+    "title": "Pages don't preload on hover",
+    "severity": "notice",
+    "area": "speed",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Site is served over HTTP/1.1",
