@@ -1,3 +1,4 @@
+import { clearConnectionBroken } from "../lib/connection-alerts.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
@@ -74,6 +75,7 @@ export async function saveTracker(request, env) {
       new Date().toISOString()
     )
     .run();
+  if (provider === "gitlab") await clearConnectionBroken(env, access.ownerEmail, "gitlab", "gitlab");
   return jsonNoStore({ ok: true, tracker: { provider, label } });
 }
 

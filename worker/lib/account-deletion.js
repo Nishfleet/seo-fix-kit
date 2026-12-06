@@ -205,6 +205,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM tracker_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM analytics_sources WHERE owner_email = ?`, e),
     run(`DELETE FROM ghl_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM broken_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_pushes WHERE owner_email = ?`, e),
     run(`DELETE FROM report_feeds WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_connections WHERE owner_email = ?`, e),

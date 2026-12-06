@@ -173,7 +173,7 @@ async function finishSso(request, env, params) {
     verified = await verifyIdToken(env, provider, idToken, { nonce: pending.nonce });
   } catch (error) {
     console.error("SSO sign-in failed", provider.id, error instanceof Error ? error.message : "unknown");
-    return failed(request, "error");
+    return failed(request, error?.name === "TimeoutError" ? `slow-${provider.id}` : "error");
   }
   if (!verified.ok) {
     console.error("SSO token rejected", provider.id, verified.reason);

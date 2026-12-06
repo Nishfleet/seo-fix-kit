@@ -14,7 +14,7 @@ import {
   updateAiVisibilitySite
 } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
-import { DailyTop, DepthSections, ModelShifts, PromptIdeas } from "./AiVisibilityDepth.jsx";
+import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 
@@ -238,6 +238,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit }) {
           <ShareOfVoice rows={summary.shareOfVoice} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
+          <TopicCompare id={site.id} />
           <button className="text-button" onClick={() => setOpen((value) => !value)} type="button">
             {open ? "Hide questions and answers" : "Show every question and answer"}
           </button>

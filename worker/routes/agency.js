@@ -32,7 +32,7 @@ import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { implementationByHost, reportInsights } from "../lib/agency-insights.js";
 import { clientEmailBrand, clientEmailSender } from "../lib/agency-sender.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { sendWorkerEmail } from "../lib/email.js";
+import { sendWorkerEmail, sendWorkerEmailWithRetry } from "../lib/email.js";
 import { scheduleRepairActionWebhook, updateRepairActionRecord } from "../lib/repair-agent-actions.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-features.js";
@@ -474,6 +474,7 @@ export async function addPortalUser(request, env, params) {
     .bind(id, gate.owner, host, userEmail, nowIso())
     .run();
   const portalUrl = await portalUrlFor(env, gate.owner, new URL(request.url).origin);
+  let invited = null;
   if (Number(inserted?.meta?.changes || 0) > 0) {
     await logWork(env, gate.owner, host, "portal", `Gave ${userEmail} a portal login`);
     if (env.EMAIL) {
@@ -488,7 +489,7 @@ export async function addPortalUser(request, env, params) {
       const bodyHtml = escapeHtml(t("inviteBody", { agency: "{agency}", host: "{host}" }))
         .replace("{agency}", escapeHtml(agency))
         .replace("{host}", `<strong>${escapeHtml(host)}</strong>`);
-      await sendWorkerEmail(env, {
+      invited = await sendWorkerEmailWithRetry(env, {
         sender,
         brand: clientEmailBrand(branding, sender),
         to: userEmail,
@@ -498,10 +499,13 @@ export async function addPortalUser(request, env, params) {
         tag: "client-portal-invite",
         text: `${bodyLine}\n\n${t("inviteSignIn")} ${portalUrl}`,
         html: `<p>${bodyHtml}</p><p><a href="${escapeHtml(portalUrl)}">${escapeHtml(t("inviteCta"))}</a>. ${escapeHtml(t("inviteSignIn"))}</p>`
-      }).catch(() => {});
-    }
+      }).then(
+        () => true,
+        () => false
+      );
+    } else invited = false;
   }
-  return jsonNoStore({ ok: true, portalUrl });
+  return jsonNoStore({ ok: true, portalUrl, ...(invited === null ? {} : { invited }) });
 }
 
 export async function removePortalUser(request, env, params) {
@@ -1141,7 +1145,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       const { language } = await clientLocaleFor(env, owner, userHosts[0].host);
       const t = (key, vars) => clientText(language, key, vars);
       const note = t("loginNote", { minutes: LOGIN_MINUTES });
-      await sendWorkerEmail(env, {
+      await sendWorkerEmailWithRetry(env, {
         sender,
         brand: clientEmailBrand(branding, sender),
         to: userEmail,
@@ -1151,7 +1155,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
         tag: "client-portal-login",
         text: `${t("loginCta")}: ${link}\n\n${note}`,
         html: `<p><a href="${escapeHtml(link)}">${escapeHtml(t("loginCta"))}</a></p><p>${escapeHtml(note)}</p>`
-      }).catch(() => {});
+      }).catch((error) => console.error("Client portal sign-in email failed", owner, error?.message || error));
     }
     return htmlResponse(login({ sent: true }));
   }

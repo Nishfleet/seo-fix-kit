@@ -15,6 +15,7 @@ import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js
 import { ownerReportRow } from "../lib/report-data.js";
 import { sealJson } from "../lib/secret-box.js";
 import { isSafeReportId, parseJson } from "../lib/text.js";
+import { clearConnectionBroken } from "../lib/connection-alerts.js";
 import {
   VENDORS,
   VendorError,
@@ -146,6 +147,7 @@ export async function finishChannelConnect(request, env, params, options = {}) {
           new Date().toISOString()
         )
         .run();
+      await clearConnectionBroken(env, pending.ownerEmail, "gitlab", "gitlab");
       return backTo(request, reportId, provider, "connected");
     }
     const config = { accessToken: grant.accessToken, refreshToken: grant.refreshToken, expiresAt: grant.expiresAt };
