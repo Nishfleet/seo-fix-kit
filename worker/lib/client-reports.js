@@ -243,14 +243,30 @@ async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl,
 export async function scheduleForClientToken(env, token) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(String(token || ""))) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT s.* FROM audit_schedules s, json_each(s.client_emails_json) e
-      WHERE json_extract(e.value, '$.token') = ? LIMIT 1`
+    `SELECT s.* FROM client_report_tokens t JOIN audit_schedules s ON s.id = t.schedule_id WHERE t.token = ? LIMIT 1`
   )
     .bind(token)
     .first();
   if (!row) return null;
   const recipient = activeRecipients(row).find((item) => item.token === token);
   return recipient ? { schedule: row, recipient } : null;
+}
+
+export function clientTokenStatements(env, schedule, recipients, now = new Date().toISOString()) {
+  const db = env.WAITLIST_DB;
+  return [
+    db.prepare(`DELETE FROM client_report_tokens WHERE schedule_id = ?`).bind(schedule.id),
+    ...recipients
+      .filter((item) => !item.unsubscribedAt)
+      .map((item) =>
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO client_report_tokens (token, schedule_id, owner_email, email, created_at) VALUES
+              (?, ?, ?, ?, ?)`
+          )
+          .bind(item.token, schedule.id, schedule.owner_email, item.email, now)
+      )
+  ];
 }
 
 export async function removeClientRecipient(env, schedule, token) {
@@ -271,6 +287,7 @@ export async function removeClientRecipient(env, schedule, token) {
             `INSERT OR IGNORE INTO client_report_suppressions (owner_email, email, host, created_at) VALUES (?, ?, ?, ?)`
           ).bind(schedule.owner_email, recipient.email, schedule.target_host || "", now)
         ]
-      : [])
+      : []),
+    ...clientTokenStatements(env, schedule, updated, now)
   ]);
 }

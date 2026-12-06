@@ -142,3 +142,29 @@ export function issueRows(issues = [], plan = []) {
 export function issuesCsv(issues = [], plan = []) {
   return tableCsv(issueRows(issues, plan));
 }
+
+export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
+  const groups = new Map();
+  for (const issue of issues) {
+    const key = issuePatternKey(issue.title);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(issue);
+  }
+  const points = new Map(plan.map((item) => [item.title, item.scoreGain ?? ""]));
+  return [
+    { name: "All issues", rows: issueRows(issues, plan) },
+    ...[...groups.values()].slice(0, maxSheets).map((group) => ({
+      name: group[0].title,
+      rows: [
+        ["Severity", "Page", "Evidence", "Fix", "Points"],
+        ...group.map((issue) => [
+          issue.severity,
+          pageOf(issue),
+          issue.evidence,
+          issue.fix,
+          points.get(issue.title) ?? ""
+        ])
+      ]
+    }))
+  ];
+}

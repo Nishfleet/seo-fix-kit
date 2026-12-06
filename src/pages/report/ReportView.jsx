@@ -442,6 +442,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
             </DownloadLink>
+            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/issues.xlsx`}>
+              Download Excel
+            </DownloadLink>
             <a
               className="app-button-secondary"
               href={`/api/reports/${report.id}/brief.md`}

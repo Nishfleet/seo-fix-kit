@@ -141,6 +141,14 @@ async function setup({ agency }) {
     updated_at: NOW
   };
   db.insert("audit_schedules", schedule);
+  for (const item of recipients)
+    db.insert("client_report_tokens", {
+      token: item.token,
+      schedule_id: schedule.id,
+      owner_email: schedule.owner_email,
+      email: item.email,
+      created_at: NOW
+    });
   return { db, env, sent, schedule, recipients };
 }
 
@@ -238,7 +246,11 @@ test("an unsubscribed client stays off even when the agency saves the address ag
   const resaved = await save(["kim@client.example", "sam@client.example", "lee@client.example"]);
   assert.deepEqual(resaved.clientEmails, ["kim@client.example", "lee@client.example"]);
   assert.deepEqual(resaved.unsubscribedEmails, ["sam@client.example"]);
+  const tokens = () => db.rows("SELECT email FROM client_report_tokens ORDER BY email").map((row) => row.email);
+  assert.deepEqual(tokens(), ["kim@client.example", "lee@client.example"]);
   const trimmed = await save(["kim@client.example"]);
+  assert.deepEqual(tokens(), ["kim@client.example"]);
+  assert.equal(await showClientUnsubscribe(new Request(url), env).then((page) => page.status), 404);
   assert.deepEqual(trimmed.clientEmails, ["kim@client.example"]);
   assert.deepEqual(trimmed.unsubscribedEmails, ["sam@client.example"]);
 

@@ -2,6 +2,7 @@ import axeSource from "axe-core/axe.min.js?raw";
 import {
   activeRecipients,
   clientRecipients,
+  clientTokenStatements,
   mergeRecipients,
   parseClientEmails,
   sendClientReports,
@@ -515,11 +516,12 @@ async function updateScheduleClients(request, env) {
     ...existing.filter((item) => item.unsubscribedAt && !emails.emails.includes(item.email))
   ];
   const now = new Date().toISOString();
-  await env.WAITLIST_DB.prepare(
-    `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
-  )
-    .bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id)
-    .run();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
+    ).bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id),
+    ...clientTokenStatements(env, schedule, recipients, now)
+  ]);
   return jsonNoStore({
     ok: true,
     schedule: auditScheduleResponse({
