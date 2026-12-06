@@ -1,9 +1,8 @@
 @import "./design/tokens.css";
 
 :root {
-  color-scheme: dark;
   font-family: var(--font-sans);
-  background: #070908;
+  background: var(--bg);
   color: var(--ink);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -23,7 +22,7 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  background: #070908;
+  background: var(--bg);
   overflow-x: clip;
 }
 
@@ -172,7 +171,7 @@ a {
 .skip-link {
   background: var(--accent);
   border-radius: 8px;
-  color: #06100c;
+  color: var(--accent-ink);
   font-size: 14px;
   font-weight: 600;
   left: 12px;

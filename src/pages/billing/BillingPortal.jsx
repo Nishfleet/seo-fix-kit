@@ -21,6 +21,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
+const AppearanceCard = lazy(() => import("./AppearanceCard.jsx"));
 const SearchTermSharingCard = lazy(() => import("./SearchTermSharingCard.jsx"));
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
@@ -547,6 +548,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       )}
       <Suspense fallback={null}>
         <SecurityCard onSignedOut={onSignedOut} />
+        <AppearanceCard />
         <RegionalSettingsCard />
         <SearchTermSharingCard />
         <ActivityCard />
