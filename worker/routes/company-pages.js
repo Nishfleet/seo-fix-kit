@@ -1,6 +1,7 @@
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { publicProductPageHtml } from "./pages.js";
+import { invoiceBillingEmail } from "../../shared/pricing-flags.js";
 
 const priceOf = (key) => OFFER_CATALOG.find((offer) => offer.key === key)?.priceRange || "";
 const agencyLimits = () => OFFER_CATALOG.find((offer) => offer.key === OFFER_KEYS.AGENCY_WORKSPACE)?.limits || {};
@@ -207,8 +208,9 @@ function accessibilityHtml(origin) {
   });
 }
 
-function agenciesHtml(origin) {
+function agenciesHtml(origin, env = {}) {
   const limits = agencyLimits();
+  const invoiceEmail = invoiceBillingEmail(env);
   const price = priceOf(OFFER_KEYS.AGENCY_WORKSPACE);
   return publicProductPageHtml({
     origin,
@@ -237,7 +239,12 @@ function agenciesHtml(origin) {
       </section>
       <section class="band">
         <h2>Start</h2>
-        <p>${price ? `Agency Workspace is ${price}, cancel any time. ` : ""}See <a href="${origin}/pricing#plans">pricing</a>, or try the <a href="${origin}/check">free page check</a> on a client site first. Running more sites, or want to resell? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
+        <p>${price ? `Agency Workspace is ${price}, cancel any time. ` : ""}See <a href="${origin}/pricing#plans">pricing</a>, or try the <a href="${origin}/check">free page check</a> on a client site first. Running more sites, or want to resell? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>${
+          invoiceEmail
+            ? `
+        <p>Prefer to pay yearly by invoice or bank transfer? Email <a href="mailto:${invoiceEmail}">${invoiceEmail}</a>.</p>`
+            : ""
+        }
       </section>`,
     faq: [
       {

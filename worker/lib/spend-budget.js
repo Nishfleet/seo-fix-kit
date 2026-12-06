@@ -5,6 +5,8 @@ import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
 import { hasPaidFixPack } from "./paid-features.js";
 import { sendPushAlert } from "./push-alerts.js";
+import { dataCreditsUsd } from "./addons.js";
+import { allowanceSummary } from "../../shared/pricing-flags.js";
 
 const GLOBAL_OWNER = "*";
 const GLOBAL_VENDOR = "all";
@@ -51,15 +53,35 @@ async function spentUsd(env, owner, period) {
 }
 
 export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) {
-  const budget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
-  if (!env?.WAITLIST_DB) return createAllowance(Math.min(budget, dailyCeiling(env)), 0);
-  const [ownerSpent, todaySpent] = await Promise.all([
-    plan === "founder" || !ownerEmail ? 0 : spentUsd(env, ownerEmail, spendMonth(now)),
-    spentUsd(env, GLOBAL_OWNER, spendDay(now))
+  const planBudget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
+  if (!env?.WAITLIST_DB) return createAllowance(Math.min(planBudget, dailyCeiling(env)), 0);
+  const metered = plan !== "founder" && Boolean(ownerEmail);
+  const [ownerSpent, todaySpent, credits] = await Promise.all([
+    metered ? spentUsd(env, ownerEmail, spendMonth(now)) : 0,
+    spentUsd(env, GLOBAL_OWNER, spendDay(now)),
+    metered && plan ? dataCreditsUsd(env, ownerEmail, spendMonth(now)) : 0
   ]);
+  const budget = planBudget + credits;
   const ownerLeft = Math.max(0, budget - ownerSpent);
   const globalLeft = Math.max(0, dailyCeiling(env) - todaySpent);
   return createAllowance(Math.min(ownerLeft, globalLeft), 0);
+}
+
+export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", now = Date.now()) {
+  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const month = spendMonth(now);
+  if (!plan || plan === "founder" || !ownerEmail || !env?.WAITLIST_DB) {
+    return { plan, month, ...allowanceSummary({ budgetUsd: plan === "founder" ? Infinity : 0, spentUsd: 0 }) };
+  }
+  const [spent, credits] = await Promise.all([
+    spentUsd(env, ownerEmail, month),
+    dataCreditsUsd(env, ownerEmail, month)
+  ]);
+  return {
+    plan,
+    month,
+    ...allowanceSummary({ budgetUsd: MONTHLY_DATA_BUDGET_USD[plan] ?? 0, creditsUsd: credits, spentUsd: spent })
+  };
 }
 
 const UPSERT_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at)

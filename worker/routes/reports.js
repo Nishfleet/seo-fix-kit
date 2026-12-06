@@ -16,7 +16,7 @@ import { sendTeamEmail, teamAssignedMessage, teamInviteMessage } from "../lib/te
 import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
+import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/offers.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
@@ -105,10 +105,11 @@ async function createTeamMember(request, env) {
     .bind(access.ownerEmail)
     .first();
   const agency = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, { teamSeats: Number(count?.count || 0) });
-  if (Number(count?.count || 0) >= agency.limits.teamSeats) {
+  const seatLimit = await teamSeatLimitForOwner(env, access.ownerEmail, agency);
+  if (Number(count?.count || 0) >= seatLimit) {
     return jsonNoStore(
       {
-        error: `This workspace already has ${agency.limits.teamSeats} active teammates.`,
+        error: `This workspace already has ${seatLimit} active teammates.`,
         code: "AGENCY_TEAM_SEAT_LIMIT",
         agencyWorkspace: agency
       },

@@ -1,3 +1,4 @@
+import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
@@ -589,6 +590,7 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
@@ -3123,6 +3125,17 @@ function buildFindings({
         "Change each link to the URL it ends up at."
       );
 
+    const homeRedirects = redirectedInternalLinks.filter((check) => redirectsToHomepage(check.url, check.finalUrl));
+    if (homeRedirects.length)
+      issue(
+        "warning",
+        "Links go to old pages that redirect to the homepage",
+        "Google treats a removed page that redirects to the homepage as a soft 404: the old page's links and rankings are dropped instead of passed on, and visitors land somewhere they didn't ask for.",
+        formatResourceEvidence(homeRedirects),
+        "Redirect each old URL to the closest matching page, or let it return 404 or 410 if nothing replaces it. Then update these links to point at the right page.",
+        { source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors" }
+      );
+
     const temporaryRedirects = redirectedInternalLinks.filter((check) =>
       (check.redirectChain || []).some((step) => [302, 307].includes(Number(step.status)))
     );
@@ -4594,6 +4607,21 @@ export function isTransientCanonicalProbeFailure(check) {
   return Boolean(!check.status && !check.guarded && check.error);
 }
 
+export function redirectsToHomepage(from, to) {
+  try {
+    const source = new URL(from);
+    const target = new URL(to);
+    if (target.pathname !== "/" || target.search || source.origin !== target.origin) return false;
+    const path = source.pathname.replace(/\/+$/, "").toLowerCase();
+    if (!path || /^\/[a-z]{2}(?:-[a-z]{2})?$/.test(path)) return false;
+    return !/^\/(?:home|index\.(?:html?|php)|log-?out|sign-?out|log-?in|sign-?in|account|my-account|cart|checkout|wp-admin|admin)(?:\/|$)/.test(
+      path
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5191,8 +5219,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-06T02:02:22Z",
-  "/docs/api": "2026-12-05T21:34:47Z",
+  "/docs": "2026-12-06T02:16:25Z",
+  "/docs/api": "2026-12-06T02:16:25Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5202,11 +5230,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
+  "/docs/keyboard-shortcuts": "2026-12-06T02:16:25Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
-  "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
+  "/docs/monitoring-and-alerts": "2026-12-06T02:16:25Z",
   "/docs/chrome-extension": "2026-12-05T16:17:01Z",
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
@@ -5224,8 +5253,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T02:02:22Z",
-  "/issues": "2026-12-06T02:02:22Z",
+  "/checks": "2026-12-06T02:16:25Z",
+  "/issues": "2026-12-06T02:16:25Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
