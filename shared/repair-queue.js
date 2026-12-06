@@ -185,7 +185,11 @@ const agentActionResponse = (row = {}) => ({
   updatedAt: row.updated_at || "",
   approvedAt: row.approved_at || "",
   appliedAt: row.applied_at || "",
-  updatedByEmail: row.updated_by_email || ""
+  updatedByEmail: row.updated_by_email || "",
+  clientDecision: row.client_decision || "",
+  clientDecidedBy: row.client_decided_by || "",
+  clientDecidedAt: row.client_decided_at || "",
+  clientNote: row.client_note || ""
 });
 
 function apiRepairQueueStatusResponse(item = {}) {

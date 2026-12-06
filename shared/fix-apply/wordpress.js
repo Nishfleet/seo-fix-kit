@@ -1,4 +1,15 @@
-import { ALT_KEYS, FIELD_KEYS, altSource, isAltKey, stripTags } from "./ops.js";
+import { linkTextTo, setContentLinks } from "./content-links.js";
+import {
+  ALT_KEYS,
+  FIELD_KEYS,
+  SITE_KEYS,
+  LINK_KEYS,
+  altSource,
+  isAltKey,
+  isLinkKey,
+  linkTarget,
+  stripTags
+} from "./ops.js";
 
 export const WORDPRESS_APP_ID = "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42";
 export const WORDPRESS_PLUGIN_NAMESPACE = "seofixkit/v1";
@@ -50,17 +61,52 @@ async function wpJson(request, connection, method, route, query = {}, body = und
   return data;
 }
 
+const SITE_KIND = "site";
+
+function redirectPath(pageUrl = "") {
+  const url = new URL(pageUrl);
+  return url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
+}
+
+const siteTarget = (pageUrl) => ({
+  id: "site",
+  kind: SITE_KIND,
+  label: redirectPath(pageUrl) === "/robots.txt" ? "Site settings" : redirectPath(pageUrl),
+  adminUrl: "",
+  pageUrl
+});
+
 export function createWordPressAdapter({ request }) {
+  async function contentRoute(connection, target) {
+    const type = await wpJson(request, connection, "GET", `wp/v2/types/${encodeURIComponent(target.kind)}`, {
+      context: "edit"
+    });
+    const base = String(type?.rest_base || "");
+    if (!/^[\w-]+$/.test(base)) throw new Error("WordPress does not expose this kind of page to its REST API.");
+    return `${String(type?.rest_namespace || "wp/v2").replace(/[^\w/-]/g, "")}/${base}/${encodeURIComponent(target.id)}`;
+  }
+  async function rawContent(connection, target) {
+    const route = await contentRoute(connection, target);
+    const post = await wpJson(request, connection, "GET", route, { context: "edit", _fields: "content" });
+    if (typeof post?.content?.raw !== "string")
+      throw new Error("WordPress did not return this page's editable content.");
+    return { route, raw: post.content.raw };
+  }
   return {
     provider: "wordpress",
     label: "WordPress",
-    supportedKeys: () => [...FIELD_KEYS, ALT_KEYS],
+    supportedKeys: (connection, target) =>
+      target?.kind === SITE_KIND
+        ? redirectPath(target.pageUrl) === "/robots.txt"
+          ? SITE_KEYS
+          : ["redirect"]
+        : [...FIELD_KEYS.filter((key) => !SITE_KEYS.includes(key)), ALT_KEYS, LINK_KEYS],
     async resolve(connection, pageUrl) {
       try {
         const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/resolve`, {
           url: pageUrl
         });
-        if (!data?.id) return { ok: false, reason: "WordPress could not find a post or page at this URL." };
+        if (!data?.id) return { ok: true, target: siteTarget(pageUrl) };
         return {
           ok: true,
           target: {
@@ -68,7 +114,8 @@ export function createWordPressAdapter({ request }) {
             kind: String(data.type || "post"),
             label: String(data.title || pageUrl).slice(0, 200),
             adminUrl: String(data.editLink || ""),
-            seoPlugin: String(data.seoPlugin || "")
+            seoPlugin: String(data.seoPlugin || ""),
+            pageUrl
           }
         };
       } catch (error) {
@@ -78,11 +125,48 @@ export function createWordPressAdapter({ request }) {
             reason: "Install and activate the SEO Fix Kit Connector plugin on this WordPress site, then try again."
           };
         }
-        if (error.status === 404) return { ok: false, reason: "WordPress could not find a post or page at this URL." };
+        if (error.status === 404) return { ok: true, target: siteTarget(pageUrl) };
         throw error;
       }
     },
     async read(connection, target, keys) {
+      if (target.kind === SITE_KIND && keys.some((key) => SITE_KEYS.includes(key))) {
+        const settings = await wordpressSiteSettings(request, connection);
+        if (keys.includes("robotsTxt") && settings.physicalRobots)
+          throw new Error(
+            "This site has a robots.txt file on the server, which WordPress can't replace. Remove or rename that file first."
+          );
+        return Object.fromEntries(
+          keys.map((key) => [
+            key,
+            key === "robotsTxt"
+              ? emptyToNull(settings.robotsTxt)
+              : key === "indexNowKey"
+                ? emptyToNull(settings.indexNowKey)
+                : key === "contentSignal"
+                  ? emptyToNull(settings.contentSignal)
+                  : (settings.crawlCleanup || []).length
+                    ? settings.crawlCleanup.join(", ")
+                    : null
+          ])
+        );
+      }
+      const redirect = {};
+      if (keys.includes("redirect")) {
+        const path = redirectPath(target.pageUrl);
+        const rule = (await wordpressRedirects(request, connection)).find((item) => item.from === path);
+        redirect.redirect = rule?.to || null;
+        keys = keys.filter((key) => key !== "redirect");
+        if (!keys.length) return redirect;
+      }
+      const linkKeys = keys.filter(isLinkKey);
+      const links = {};
+      if (linkKeys.length) {
+        const { raw } = await rawContent(connection, target);
+        for (const key of linkKeys) links[key] = linkTextTo(raw, linkTarget(key), target.pageUrl);
+      }
+      keys = keys.filter((key) => !isLinkKey(key));
+      if (!keys.length) return { ...redirect, ...links };
       const altKeys = keys.filter(isAltKey);
       const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/fields`, {
         id: target.id,
@@ -93,16 +177,47 @@ export function createWordPressAdapter({ request }) {
       if (altKeys.length && alts.length !== altKeys.length) {
         throw new Error("Update the SEO Fix Kit Connector plugin to its latest version to set image alt text.");
       }
-      return Object.fromEntries(
-        keys.map((key) => {
+      return Object.fromEntries([
+        ...Object.entries(redirect),
+        ...Object.entries(links),
+        ...keys.map((key) => {
           if (!isAltKey(key)) return [key, emptyToNull(fields[key])];
           const alt = alts[altKeys.indexOf(key)];
           if (!alt?.found) throw new Error("WordPress can't find that image in the page or the media library.");
           return [key, typeof alt.alt === "string" ? alt.alt : null];
         })
-      );
+      ]);
     },
     async write(connection, target, values) {
+      if (target.kind === SITE_KIND && SITE_KEYS.some((key) => key in values)) {
+        const body = {};
+        if ("robotsTxt" in values) body.robotsTxt = values.robotsTxt ?? "";
+        if ("indexNowKey" in values) body.indexNowKey = values.indexNowKey ?? "";
+        if ("contentSignal" in values) body.contentSignal = values.contentSignal ?? "";
+        if ("crawlCleanup" in values)
+          body.crawlCleanup = values.crawlCleanup ? values.crawlCleanup.split(/,\s*/).filter(Boolean) : [];
+        await wordpressSiteSettings(request, connection, body);
+        return;
+      }
+      if ("redirect" in values) {
+        await wordpressRedirects(request, connection, [
+          { from: redirectPath(target.pageUrl), to: values.redirect ?? "" }
+        ]);
+        values = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "redirect"));
+        if (!Object.keys(values).length) return;
+      }
+      const linkValues = Object.fromEntries(
+        Object.entries(values)
+          .filter(([key]) => isLinkKey(key))
+          .map(([key, value]) => [linkTarget(key), value])
+      );
+      if (Object.keys(linkValues).length) {
+        const { route, raw } = await rawContent(connection, target);
+        const next = setContentLinks(raw, target.pageUrl, linkValues);
+        if (next !== raw) await wpJson(request, connection, "POST", route, {}, { content: next });
+      }
+      values = Object.fromEntries(Object.entries(values).filter(([key]) => !isLinkKey(key)));
+      if (!Object.keys(values).length) return;
       await wpJson(
         request,
         connection,
@@ -168,4 +283,19 @@ export async function wordpressSiteSchema(request, connection, jsonLd = undefine
       ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/site-schema`)
       : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/site-schema`, {}, { jsonLd });
   return String(data?.jsonLd || "");
+}
+
+export async function wordpressSiteSettings(request, connection, body = undefined) {
+  try {
+    return body === undefined
+      ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`)
+      : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`, {}, body);
+  } catch (error) {
+    if (error.status === 404 && /rest_no_route/.test(error.code))
+      throw new Error(
+        "Update the SEO Fix Kit Connector plugin to its latest version to change robots.txt or crawl cleanup.",
+        { cause: error }
+      );
+    throw error;
+  }
 }

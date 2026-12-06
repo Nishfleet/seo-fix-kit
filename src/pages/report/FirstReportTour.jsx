@@ -1,0 +1,146 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { storageGet, storageSet } from "../../storage.js";
+import { queryKeys } from "../../lib/queries.js";
+import { fetchTours, markTourSeen } from "../../lib/requests.js";
+import { placeCard, TOUR_STEPS, visibleTarget } from "../../lib/coach-marks.js";
+
+const TOUR = "first-report";
+const STORAGE_KEY = "sfk-tour-first-report";
+export default function FirstReportTour() {
+  const queryClient = useQueryClient();
+  const seenLocally = storageGet(STORAGE_KEY, "local") === "1";
+  const tours = useQuery({
+    queryKey: queryKeys.tours,
+    queryFn: fetchTours,
+    enabled: !seenLocally,
+    staleTime: Infinity
+  });
+  const seen = /** @type {{ seen?: string[] }} */ (tours.data)?.seen || [];
+  const ready = !seenLocally && tours.isSuccess && !seen.includes(TOUR);
+  const [steps, setSteps] = useState(null);
+  const [index, setIndex] = useState(0);
+  const [box, setBox] = useState(null);
+  const card = useRef(null);
+  const next = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    const timer = window.setTimeout(() => {
+      if (document.querySelector("dialog[open]")) return;
+      const available = TOUR_STEPS.filter((step) => visibleTarget(step.target));
+      if (available.length >= 2) setSteps(available);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+
+  const step = steps?.[index];
+
+  const finish = useCallback(
+    (outcome) => {
+      storageSet(STORAGE_KEY, "1", "local");
+      setSteps(null);
+      queryClient.setQueryData(queryKeys.tours, { ok: true, seen: [TOUR] });
+      markTourSeen(TOUR, outcome).catch(() => {});
+    },
+    [queryClient]
+  );
+
+  const measure = useCallback(() => {
+    if (!step || !card.current) return;
+    const target = visibleTarget(step.target);
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const size = card.current.getBoundingClientRect();
+    setBox({
+      spot: { top: rect.top - 6, left: rect.left - 6, width: rect.width + 12, height: rect.height + 12 },
+      ...placeCard(rect, size, { width: window.innerWidth, height: window.innerHeight })
+    });
+  }, [step]);
+
+  useLayoutEffect(() => {
+    if (!step) return undefined;
+    const target = visibleTarget(step.target);
+    target?.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
+    const frame = window.requestAnimationFrame(measure);
+    const settle = window.setTimeout(measure, 120);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [step, measure]);
+
+  useEffect(() => {
+    if (step) next.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  useEffect(() => {
+    if (!step) return undefined;
+    function onKeyDown(event) {
+      if (!card.current?.contains(document.activeElement)) return;
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        finish("skipped");
+      } else if (event.key === "ArrowRight") setIndex((current) => Math.min(current + 1, steps.length - 1));
+      else if (event.key === "ArrowLeft") setIndex((current) => Math.max(current - 1, 0));
+    }
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [step, steps, finish]);
+
+  if (!step) return null;
+  const last = index === steps.length - 1;
+
+  return createPortal(
+    <div className="coach-layer">
+      {box && (
+        <div
+          aria-hidden="true"
+          className="coach-spot"
+          style={{ top: box.spot.top, left: box.spot.left, width: box.spot.width, height: box.spot.height }}
+        />
+      )}
+      <div
+        aria-labelledby={titleId}
+        aria-modal="false"
+        className={`coach-card ${box?.side || "below"}`}
+        ref={card}
+        role="dialog"
+        style={box ? { top: box.top, left: box.left } : { visibility: "hidden" }}
+      >
+        <p className="coach-step">
+          {index + 1} of {steps.length}
+        </p>
+        <h2 id={titleId}>{step.title}</h2>
+        <p>{step.text}</p>
+        <div className="coach-actions">
+          <button className="text-button" onClick={() => finish("skipped")} type="button">
+            Skip tour
+          </button>
+          <div>
+            {index > 0 && (
+              <button className="app-button-secondary" onClick={() => setIndex(index - 1)} type="button">
+                Back
+              </button>
+            )}
+            <button
+              className="app-button"
+              onClick={() => (last ? finish("done") : setIndex(index + 1))}
+              ref={next}
+              type="button"
+            >
+              {last ? "Done" : "Next"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

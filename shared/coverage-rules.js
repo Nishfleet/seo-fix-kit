@@ -145,7 +145,13 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
-export function coverageFindings({ pages = [] } = {}) {
+export const BUSINESS_SIZES = {
+  micro: "Fewer than 10 people and under €2 million a year",
+  larger: "10 or more people, or over €2 million a year",
+  "no-eu": "We don't sell to people in the EU"
+};
+
+export function coverageFindings({ pages = [], businessSize = "" } = {}) {
   const findings = [];
   const rendered = pages.filter((page) => page.renderMode === "rendered" && page.isHtml !== false);
   if (!rendered.length) return findings;
@@ -271,17 +277,31 @@ export function coverageFindings({ pages = [] } = {}) {
       );
   }
 
-  if (merchant.length || rendered.some((page) => page.rendered?.schemaTypes?.includes?.("Product"))) {
-    const statement = rendered.some((page) => page.rendered?.accessibility?.statementLink);
-    if (!statement)
+  const store = merchant.length || rendered.some((page) => page.rendered?.schemaTypes?.includes?.("Product"));
+  const exempt = businessSize === "micro" || businessSize === "no-eu";
+  if (store && !exempt && !rendered.some((page) => page.rendered?.accessibility?.statementLink)) {
+    const fix =
+      "Publish an accessibility page that names the standard you aim for (WCAG 2.2 AA), known gaps, and a contact for problems, and link it from the footer.";
+    if (businessSize === "larger")
+      findings.push(
+        finding(
+          "warning",
+          "No accessibility statement",
+          "Since June 2025 the European Accessibility Act requires online shops selling to EU consumers to publish an accessibility statement and meet WCAG 2.2 AA. You told us the business has 10 or more people or over €2 million a year, so the micro-enterprise exemption doesn't apply.",
+          "No crawled page links to an accessibility page or statement.",
+          fix,
+          { workType: "content", effort: "30-60 min" }
+        )
+      );
+    else
       findings.push(
         finding(
           "notice",
           "No accessibility statement",
-          "Since June 2025 the European Accessibility Act requires online shops selling to EU consumers to publish an accessibility statement. It also tells disabled customers how to get help.",
+          "Since June 2025 the European Accessibility Act requires online shops selling to EU consumers to publish an accessibility statement. Micro-enterprises (fewer than 10 people and under €2 million turnover or balance sheet) are exempt. Tell us the business size and we'll say whether it applies to you.",
           "No crawled page links to an accessibility page or statement.",
-          "Publish an accessibility page that names the standard you aim for (WCAG 2.2 AA), known gaps, and a contact for problems, and link it from the footer.",
-          { confidence: "needs-review", workType: "content", effort: "30-60 min" }
+          fix,
+          { confidence: "needs-review", workType: "content", effort: "30-60 min", question: "eaa-business-size" }
         )
       );
   }

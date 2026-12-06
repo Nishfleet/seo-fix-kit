@@ -84,6 +84,7 @@ test("every limit the help center quotes matches the code that enforces it", asy
   const { PAID_API_CHECK_LIMITS } = await import("../worker/routes/public-check.js");
   const { GSC_LIMITS } = await import("../worker/routes/search-console-api.js");
   const { REFERRAL_PERCENT } = await import("../worker/lib/referrals.js");
+  const { READ_ONLY_GRACE_DAYS, PAUSE_MONTHS, DUNNING_FOLLOW_UP_DAYS } = await import("../worker/lib/retention.js");
   const constant = async (file, name) => {
     const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
     const match = source.match(new RegExp(`const ${name} = ([^;\\n]+)`));
@@ -94,6 +95,13 @@ test("every limit the help center quotes matches the code that enforces it", asy
   const text = (slug) => JSON.stringify(helpArticle(slug));
   const words = ["zero", "once", "two"];
   const claims = [
+    ["billing", `stay readable for ${READ_ONLY_GRACE_DAYS} days`],
+    ["send-to-trackers", `up to ${await number("shared/trackers.js", "TRACKER_PUSH_LIMIT")} per click`],
+    ["callrail", `import the last ${await number("shared/callrail.js", "CALLRAIL_FIRST_SYNC_DAYS")} days`],
+    ["site-migration", `the Wayback Machine, up to ${await number("shared/migration-kit.js", "MIGRATION_URL_LIMIT")}`],
+    ["bigquery-export", `up to ${await number("worker/lib/bigquery.js", "ROWS_PER_RUN")} rank or AI answer rows`],
+    ["billing", `pick ${PAUSE_MONTHS.slice(0, -1).join(", ")} or ${PAUSE_MONTHS.at(-1)} months`],
+    ["billing", `remind you on day ${DUNNING_FOLLOW_UP_DAYS.join(" and day ")}`],
     ["referrals", `${REFERRAL_PERCENT}% off their first Fix Pack`],
     [
       "api-keys",
@@ -211,4 +219,27 @@ test("every in-app help link opens a real help article", async () => {
   }
   assert.ok(used.length >= 15, used.join("\n"));
   for (const entry of used) assert.ok(helpArticle(entry.split(": ")[1]), entry);
+});
+
+test("help and support answers say plainly when an owner switch keeps a feature off", async () => {
+  const on = {
+    WAITLIST_DB: createTestD1(),
+    SEOFIXKIT_REFERRALS: "true",
+    DODO_SEOFIXKIT_API_KEY: "key",
+    DODO_SEOFIXKIT_ENVIRONMENT: "test_mode",
+    DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix",
+    GOOGLE_SITEMAP_SCOPE_READY: "true"
+  };
+  const fetchWith = (env, path) => app.fetch(new Request(`https://seofixkit.com${path}`), env, ctx);
+  const offReferrals = await (await get("/docs/referrals")).text();
+  assert.match(offReferrals, /Referrals aren(’|'|&#39;)t open yet/);
+  assert.match(await (await get("/docs/referrals.md")).text(), /Referrals aren't open yet/);
+  assert.doesNotMatch(await (await fetchWith(on, "/docs/referrals")).text(), /open yet/);
+  assert.match(await (await get("/docs/google-search-console")).text(), /isn(’|'|&#39;)t switched on yet/);
+  assert.doesNotMatch(await (await fetchWith(on, "/docs/google-search-console")).text(), /switched on yet/);
+  const affiliate = async (env) =>
+    (await (await fetchWith(env, "/api/support/answers")).json()).answers.find((entry) => entry.id === "affiliates");
+  assert.match((await affiliate({ WAITLIST_DB: createTestD1() })).answer, /^Not yet/);
+  assert.match((await affiliate(on)).answer, /^Yes/);
+  assert.equal((await affiliate(on)).whenOff, undefined);
 });

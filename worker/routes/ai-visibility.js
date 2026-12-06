@@ -17,6 +17,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { isSafeUuid, parseJson } from "../lib/text.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 const PLAN_MESSAGE = "AI visibility tracking comes with the Pro and Agency Workspace plans.";
 const RUN_NOW_COOLDOWN_HOURS = 24;
@@ -138,7 +139,8 @@ export async function getAiVisibility(request, env) {
     .bind(access.ownerEmail)
     .all();
   const sites = [];
-  for (const row of rows.results) sites.push(await siteView(env, row));
+  for (const row of filterVisible(access, rows.results, (item) => item.target_host))
+    sites.push(await siteView(env, row));
   return jsonNoStore({ ...base, sites });
 }
 

@@ -11,6 +11,7 @@ import { checkQuotaSet, randomToken, requestIpHash } from "../lib/security.js";
 import { cleanText, hourWindow, normalizeEmail, randomHex } from "../lib/text.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { publicProductPageHtml } from "./pages.js";
+import { referralsOn } from "../lib/referrals.js";
 
 const MESSAGES_PER_HOUR = 5;
 const MIN_SUBMIT_MS = 1500;
@@ -32,8 +33,12 @@ const TicketUpdateBody = body({
 });
 const DAY_MS = 86_400_000;
 
-export function getSupportAnswers() {
-  const response = json({ ok: true, answers: SUPPORT_ANSWERS, replyPromise: SUPPORT_REPLY_PROMISE.general });
+export function getSupportAnswers(request, env = {}) {
+  const features = { referrals: referralsOn(env) };
+  const answers = SUPPORT_ANSWERS.map(({ whenOff, ...entry }) =>
+    whenOff && !features[whenOff.feature] ? { ...entry, answer: whenOff.answer } : entry
+  );
+  const response = json({ ok: true, answers, replyPromise: SUPPORT_REPLY_PROMISE.general });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;
 }

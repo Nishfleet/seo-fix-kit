@@ -9,7 +9,13 @@ import { ACCESSIBILITY_CHECK_LIST } from "../shared/site-audit-rules.js";
 const SHARED = new URL("../shared/", import.meta.url);
 export const CHECK_CATALOGUE_FILE = fileURLToPath(new URL("check-catalogue.json", SHARED));
 
-const SKIP_FILES = new Set(["large-crawl-issues.js", "check-catalogue.js", "axe-rules.js"]);
+const SKIP_FILES = new Set([
+  "large-crawl-issues.js",
+  "check-catalogue.js",
+  "axe-rules.js",
+  "etsy-audit.js",
+  "amazon-listings.js"
+]);
 
 export function axeChecks() {
   const axe = createRequire(import.meta.url)("axe-core");
@@ -38,6 +44,9 @@ const FILE_AREAS = {
   "local-depth.js": "local",
   "google-listing-rules.js": "local",
   "security-audit.js": "security",
+  "js-secrets.js": "security",
+  "consent-audit.js": "privacy",
+  "personal-data.js": "security",
   "speed-rules.js": "speed",
   "resource-waterfall.js": "speed",
   "sitemap-rules.js": "indexing",
@@ -66,6 +75,7 @@ const CATEGORY_AREAS = {
   speed: "speed",
   images: "images",
   security: "security",
+  privacy: "privacy",
   mobile: "accessibility",
   other: "content"
 };
