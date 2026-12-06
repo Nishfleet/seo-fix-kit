@@ -1,5 +1,7 @@
 import { alertParts } from "./slack.js";
 import { cleanText, parseJson } from "./text.js";
+import { bareSiteHost, canReachMember } from "../../shared/team-access.js";
+import { memberHostsByEmail } from "./team-sites.js";
 
 export const PUSH_KINDS = Object.freeze({
   "page.critical_change": "A critical change on a page",
@@ -153,11 +155,13 @@ function pushFetch(input, init) {
   return fetch(input, init);
 }
 
+const PUSH_TIMEOUT_MS = 8000;
+
 export async function sendPush(
   env,
   subscription,
   message,
-  { fetcher = pushFetch, ttl = 86400, urgency = "normal" } = {}
+  { fetcher = pushFetch, ttl = 86400, urgency = "normal", timeoutMs = PUSH_TIMEOUT_MS } = {}
 ) {
   if (!isPushEndpoint(subscription.endpoint)) return { ok: false, gone: true, status: 0 };
   const body = await encryptPushPayload({
@@ -181,7 +185,8 @@ export async function sendPush(
           }
         : {})
     },
-    body
+    body,
+    signal: AbortSignal.timeout(timeoutMs)
   });
   return { ok: response.ok, gone: response.status === 404 || response.status === 410, status: response.status };
 }
@@ -253,14 +258,42 @@ async function subscriptionsFor(env, emails) {
   return rows.results || [];
 }
 
-async function workspaceEmails(env, ownerEmail) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT member_email FROM team_members WHERE owner_email = ? AND status = 'active' AND (revoked_at IS NULL OR
-      revoked_at = '') LIMIT 20`
-  )
-    .bind(ownerEmail)
-    .all();
-  return [ownerEmail, ...(rows.results || []).map((row) => String(row.member_email))];
+export function alertHost(data = {}) {
+  const candidates = [
+    data.host,
+    data.site?.host,
+    data.site?.url,
+    data.url,
+    data.target_url,
+    data.traffic_drop?.site_url,
+    data.traffic_drop?.site,
+    data.audit?.target_host,
+    data.audit?.url,
+    data.repair_action?.page_url
+  ];
+  for (const value of candidates) {
+    const raw = String(value || "").trim();
+    if (!raw || raw.startsWith("/")) continue;
+    const host = bareSiteHost(raw);
+    if (host.includes(".")) return host;
+  }
+  return "";
+}
+
+async function workspaceEmails(env, ownerEmail, host) {
+  const [rows, hosts] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT member_email FROM team_members WHERE owner_email = ? AND status = 'active' AND (revoked_at IS NULL OR
+        revoked_at = '') LIMIT 20`
+    )
+      .bind(ownerEmail)
+      .all(),
+    memberHostsByEmail(env, ownerEmail)
+  ]);
+  const members = (rows.results || [])
+    .map((row) => String(row.member_email))
+    .filter((email) => canReachMember(hosts.get(email), host));
+  return [ownerEmail, ...members];
 }
 
 async function deliverToSubscriptions(env, rows, eventType, message, options) {
@@ -294,7 +327,10 @@ export async function deliverPushAlerts(env, ownerEmail, eventType, data = {}, o
     return 0;
   try {
     const origin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-    const rows = await subscriptionsFor(env, await workspaceEmails(env, String(ownerEmail).toLowerCase()));
+    const rows = await subscriptionsFor(
+      env,
+      await workspaceEmails(env, String(ownerEmail).toLowerCase(), alertHost(data))
+    );
     return await deliverToSubscriptions(env, rows, eventType, pushMessage(eventType, data, origin), options);
   } catch (error) {
     console.error("Push alerts skipped", error?.message || error);

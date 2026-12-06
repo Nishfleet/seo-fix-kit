@@ -66,8 +66,18 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `get_keyword_trends` | Month-by-month search interest (0-100), volume and your average position for up to 5 tracked keywords, with year-on-year change and busiest month, from stored monthly volumes |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
+| `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days) |
+| `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
+| `get_rank_positions` | Latest position to 100 per tracked keyword, depth checked, change and 14 checks of history |
+| `set_daily_rank_checks` | Turn daily top-30 rank checks with drop alerts on or off (Pro, Agency) |
+| `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
 | `keyword_research` | Related keywords for a seed, or what any domain ranks for with the gap to yours (pay per call, cached) |
 | `backlink_history` | Backlink summary and 12 months of new and lost referring domains for any domain (pay per call, cached) |
+| `keyword_gap` | Merged top-20 keyword gap against up to 5 competitors, branded terms removed, grouped by intent (pay per call, cached) |
+| `find_competitors` | Domains that recur in the site's Google results, from stored results first (free), else one paid lookup |
+| `keyword_metrics` | Volume, CPC, difficulty, intent and click value for up to 100 keywords (pay per call, cached) |
+| `serp_results` | Google's top 10 for one term now, with the site's position and AI Overview sources (pay per call, cached) |
+| `competitor_playbook` | The competitor playbook from a Top Pages CSV, or the stored one (no data calls) |
 | `import_rank_history` | Bring past positions in from another rank tracker's CSV export |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
@@ -85,6 +95,12 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `bing_list_sitemaps` / `bing_submit_sitemap` | Sitemaps Bing knows; submit one |
 | `bing_submit_urls` | Ask Bing to crawl up to 100 URLs now, within the site's daily quota |
 | `bing_ai_citations` | Read a Bing AI Performance CSV export (the API has no AI citations data) |
+| `get_ai_crawlers` | AI and search crawler visits from the site's beacon, and crawls per visit for each AI engine |
+| `get_agent_desk` | Questions AI agents asked the site's hosted agent desk, which ones no page answers, and its endpoints |
+| `get_ai_referrals` | GA4 visits from AI assistants, key events per session against organic, and Google pages with no AI visits |
+| `get_ai_visibility` | Tracked sites' AI answer visibility, or one site's questions, answers, sources and lost citations with win-back drafts (no engine calls) |
+| `get_ai_visibility_trend` | Mention, citation and share-of-voice trend per check, with model changes and the daily top-question strip |
+| `ai_visibility_explore` | Ask chosen AI engines one question; returns the cost estimate first and answers once called with `confirm: true` (Pro 20, Agency 60 answers a day) |
 | `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
 | `add_site_note` | Adds your own dated note to a site ("Launched the new homepage") |
 | `delete_site_note` | Deletes one of your own notes |
@@ -167,6 +183,13 @@ steps under `project.verification`. Sites past your plan's limit are not added; 
 with `code: "SITE_LIMIT"`. The same list can be pasted or uploaded as a CSV on
 the Sites page.
 
+Content briefs back the live content editor, the WordPress block editor sidebar and the
+Google Docs add-on: `POST /v1/content-briefs` (`{"keyword":"trail running shoes","site":"example.com"}`,
+optional `country`, `competitorUrls` (up to 5) and a draft as `title` + `html` or Markdown to
+score at once), `GET /v1/content-briefs`, `GET /v1/content-briefs/{brief_id}` and
+`POST /v1/content-briefs/{brief_id}/score` (`{"title":"...","html":"..."}`). See
+[content-editor.md](content-editor.md).
+
 Then manage each site with `GET /v1/sites/{host}/settings` and
 `PATCH /v1/sites/{host}/settings`. The read returns verification status, the weekly
 check (on or off, every 7, 14 or 30 days, pages per crawl, next and last run), uptime,
@@ -193,6 +216,16 @@ OpenAPI 3.1 spec at `/openapi.json` (source: `shared/openapi.js`) and on `/docs/
 JavaScript and Python SDKs in `integrations/sdk-js` and `integrations/sdk-python` are generated
 from it with `npm run sdk`; a test fails if they fall behind the spec. Publishing them to npm
 (`@seofixkit/sdk`) and PyPI (`seofixkit`) needs the owner's accounts.
+
+## How agents find us
+
+Our own site passes the agent checks we sell:
+
+- `/.well-known/api-catalog` (RFC 9727) points at `/openapi.json`, `/docs/api` and the MCP server card.
+- `/.well-known/agents.json` lists the MCP server, the agent desk (A2A), `/ask` and the REST API.
+- `/.well-known/agent-card.json` (also `/.well-known/agent.json`) and `/a2a` are our own agent desk, and `/ask?query=` answers NLWeb-style. They answer from the help center, `llms.txt` and the live plan prices, never from guesses. Questions are logged under `seofixkit.com` like a customer's desk, with the same hourly cap.
+- Every HTML response carries `Link: </llms.txt>; rel="describedby"`, and the homepage also has the `<link>` tag.
+- Every MCP tool has to score at least 5 of 6 on our own tool grade, with an average of at least 5.8. `test/agent-tool-quality.test.mjs` enforces this, so new tools need "Use it when…", "Returns…" and an example.
 
 ## Directory listings
 

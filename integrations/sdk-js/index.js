@@ -54,6 +54,26 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listAiVisibilitySites() {
+    return this.request("GET", `/v1/ai-visibility/sites`);
+  }
+
+  getAiVisibilitySite(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`);
+  }
+
+  getAiVisibilityTrend(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/trend`);
+  }
+
+  runAiVisibilityCheck(params = {}) {
+    return this.request("POST", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/run`);
+  }
+
+  exploreAiVisibility(body) {
+    return this.request("POST", `/v1/ai-visibility/explore`, { body });
+  }
+
   listLookerAuditRows(params = {}) {
     return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
@@ -138,8 +158,42 @@ export class SeoFixKit {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/link-opportunities`);
   }
 
+  getRankDepth(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-depth`);
+  }
+
+  setDailyRankChecks(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-depth`, { body });
+  }
+
   keywordResearch(params = {}, body) {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-research`, {
+      body
+    });
+  }
+
+  keywordGap(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-gap`, { body });
+  }
+
+  findCompetitors(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/competitors`, { body });
+  }
+
+  keywordMetrics(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-metrics`, { body });
+  }
+
+  serpResults(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-results`, { body });
+  }
+
+  getCompetitorPlaybook(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/competitor-playbook`);
+  }
+
+  uploadCompetitorPlaybook(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/competitor-playbook`, {
       body
     });
   }
@@ -187,6 +241,14 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`, { body });
   }
 
+  getRankDevices(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`);
+  }
+
+  setRankDevices(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`, { body });
+  }
+
   getKeywordTrends(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-trends`, {
       query: pick(params, ["keywords", "years"])
@@ -195,6 +257,22 @@ export class SeoFixKit {
 
   saveOutreach(params = {}, body) {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/outreach`, { body });
+  }
+
+  listContentBriefs() {
+    return this.request("GET", `/v1/content-briefs`);
+  }
+
+  createContentBrief(body) {
+    return this.request("POST", `/v1/content-briefs`, { body });
+  }
+
+  getContentBrief(params = {}) {
+    return this.request("GET", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}`);
+  }
+
+  scoreContentDraft(params = {}, body) {
+    return this.request("POST", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}/score`, { body });
   }
 
   pageCheck(body) {
@@ -219,6 +297,20 @@ export class SeoFixKit {
 
   createProjectsBulk(body) {
     return this.request("POST", `/v1/projects/bulk`, { body });
+  }
+
+  getAiCrawlers(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-crawlers`);
+  }
+
+  getAgentDesk(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/agent-desk`);
+  }
+
+  getAiReferrals(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-referrals`, {
+      query: pick(params, ["period"])
+    });
   }
 
   listSiteNotes(params = {}) {

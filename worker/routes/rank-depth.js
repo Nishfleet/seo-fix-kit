@@ -1,0 +1,152 @@
+import { keywordHistories, positionChange, previousPosition } from "../../shared/rank-history.js";
+import { DAILY_DEPTH, DEEP_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { latestByKeyword } from "../../shared/serp-insights.js";
+import { registrableDomain } from "../../shared/link-graph.js";
+import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
+import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { dailyRankSettings, rankQueueOn, saveDailyRankSettings } from "../lib/rank-queue.js";
+import { serpProvider } from "../lib/rank-tracking.js";
+import { ownerReportRow } from "../lib/report-data.js";
+import { readSerpSnapshots } from "../lib/serp-snapshots.js";
+import { paidPlanKey } from "../lib/spend-budget.js";
+import { parseJson } from "../lib/text.js";
+import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
+
+const HISTORY_DAYS = 35;
+
+function tracked(report) {
+  const tracking = report?.rankTracking || report?.rank_tracking;
+  return tracking?.status === "ready" ? tracking : null;
+}
+
+export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now = Date.now()) {
+  const tracking = tracked(report);
+  const domain = registrableDomain(report?.url || "");
+  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const limits = rankPlan(plan, { provider: serpProvider(env) });
+  const daily = domain ? await dailyRankSettings(env, ownerEmail, domain) : { enabled: false, keywords: [] };
+  const base = {
+    available: rankQueueOn(env),
+    plan: {
+      keywords: limits.keywords,
+      deep: limits.deep,
+      daily: limits.daily,
+      deepDepth: DEEP_DEPTH,
+      dailyDepth: DAILY_DEPTH
+    },
+    daily: { enabled: daily.enabled, keywords: daily.keywords.slice(0, limits.daily) },
+    rows: []
+  };
+  if (!tracking || !domain) return base;
+  const keywords = tracking.keywords.map((row) => row.keyword);
+  const history = await readSerpSnapshots(env, ownerEmail, domain, {
+    days: HISTORY_DAYS,
+    now,
+    market: tracking.market
+  });
+  const wanted = new Set(keywords.map((keyword) => keyword.toLowerCase()));
+  const mine = history.filter((row) => wanted.has(row.keyword.toLowerCase()));
+  const histories = keywordHistories(
+    mine.map((row) => ({ keyword: row.keyword, checkedAt: row.checkedAt, position: row.position })),
+    keywords
+  );
+  const today = new Date(now).toISOString().slice(0, 10);
+  const latest = new Map(latestByKeyword(mine).map((row) => [row.keyword.toLowerCase(), row]));
+  const dailySet = new Set(base.daily.keywords.map((keyword) => String(keyword).toLowerCase()));
+  base.rows = keywords.map((keyword) => {
+    const key = keyword.toLowerCase();
+    const row = latest.get(key);
+    const points = histories.get(key) || [];
+    const previous = previousPosition(points, today) ?? previousPosition(points);
+    return {
+      keyword,
+      position: row?.position || 0,
+      depth: row?.depth || 10,
+      url: row?.url || "",
+      checkedAt: row?.checkedAt || null,
+      change: row ? positionChange(row.position, previous) : null,
+      daily: dailySet.has(key),
+      history: points.slice(-14)
+    };
+  });
+  return base;
+}
+
+async function ownedReport(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return { response: betaAccessResponse(access) };
+  const reportId = decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
+  const row = await ownerReportRow(env, reportId, access);
+  const parsed = row ? parseJson(row.report_json, null) : null;
+  if (!parsed) return { response: json({ error: "Report not found." }, 404) };
+  return {
+    who: { ownerEmail: row.owner_email || access.ownerEmail, accessMode: access.accessMode },
+    report: reportWithAuditRow(parsed, row, reportId)
+  };
+}
+
+async function writeDaily(request, env, who, report) {
+  const input = await request.json().catch(() => null);
+  if (!input || typeof input.daily !== "boolean") return jsonNoStore({ error: 'Send {"daily": true} or false.' }, 400);
+  const tracking = tracked(report);
+  const domain = registrableDomain(report?.url || "");
+  if (!tracking || !domain)
+    return jsonNoStore({ error: "Run an audit with rank tracking first, then turn on daily checks." }, 409);
+  const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode);
+  const limits = rankPlan(plan, { provider: serpProvider(env) });
+  if (input.daily && (!rankQueueOn(env) || !limits.daily))
+    return jsonNoStore(
+      {
+        error: rankQueueOn(env)
+          ? "Daily rank checks come with Pro and Agency Workspace."
+          : "Daily rank checks need the Google results provider to be set up."
+      },
+      402
+    );
+  await saveDailyRankSettings(env, {
+    ownerEmail: who.ownerEmail,
+    accessMode: who.accessMode,
+    domain,
+    market: tracking.market,
+    enabled: input.daily,
+    keywords: tracking.keywords.map((row) => row.keyword)
+  });
+  return jsonNoStore({ ok: true, rankDepth: await rankDepthFor(env, who, report) });
+}
+
+export async function getReportRankDepth(request, env) {
+  const loaded = await ownedReport(request, env);
+  if (loaded.response) return loaded.response;
+  return jsonNoStore({ ok: true, rankDepth: await rankDepthFor(env, loaded.who, loaded.report) });
+}
+
+export async function saveReportRankDepth(request, env) {
+  const loaded = await ownedReport(request, env);
+  if (loaded.response) return loaded.response;
+  return writeDaily(request, env, loaded.who, loaded.report);
+}
+
+async function apiResolved(request, env, allowTeaser) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return { response: apiAccessResponse(access) };
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/rank-depth");
+  const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser });
+  if (!resolved.ok)
+    return {
+      response: jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status)
+    };
+  return { who: { ownerEmail: access.ownerEmail, accessMode: access.accessMode }, report: resolved.report };
+}
+
+export async function apiGetRankDepth(request, env) {
+  const loaded = await apiResolved(request, env, false);
+  if (loaded.response) return loaded.response;
+  return jsonNoStore({ ok: true, rankDepth: await rankDepthFor(env, loaded.who, loaded.report) });
+}
+
+export async function apiSaveRankDepth(request, env) {
+  const loaded = await apiResolved(request, env, false);
+  if (loaded.response) return loaded.response;
+  return writeDaily(request, env, loaded.who, loaded.report);
+}

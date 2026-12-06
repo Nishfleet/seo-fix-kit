@@ -2,6 +2,8 @@ import { CRAWL_DEPTH_TIERS } from "./crawl-depth.js";
 import { KEYWORD_VOLUME_CAPS } from "./keyword-volume.js";
 import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
 import { RANK_TRACKING_CAPS } from "./rank-tracking.js";
+import { EXPLORE_DAILY_ANSWERS } from "./ai-visibility-depth.js";
+import { DAILY_DEPTH, DEEP_DEPTH, rankPlan } from "./rank-plan.js";
 
 const TIER = Object.fromEntries(CRAWL_DEPTH_TIERS.map((tier) => [tier.id, tier]));
 const pages = (count) => count.toLocaleString("en-US");
@@ -392,7 +394,7 @@ export const HELP_ARTICLES = [
       { heading: "Email" },
       "On **Alerts & API**, the email toggle sends a note when an audit finishes and after each weekly check: what got fixed, what's new and what to do next.",
       { heading: "Chat alerts" },
-      "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, and fixes that are confirmed or that regress. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
+      "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, fixes that are confirmed or that regress, ranking and traffic drops, lost AI citations, silent crawlers, broken connections and expiring domains. Traffic drops, silent crawlers, broken connections and @mentions always reach your chat channel. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
     ],
     related: ["repair-queue", "webhooks"]
   },
@@ -421,7 +423,9 @@ export const HELP_ARTICLES = [
     keywords: ["ai", "chatgpt", "claude", "perplexity", "gemini", "geo", "aeo", "citations", "share of voice", "llm"],
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
-      "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close.",
+      "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close. Your top questions are also checked daily, so a lost citation shows up the next day.",
+      "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
+      `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
       "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
     ],
@@ -436,10 +440,13 @@ export const HELP_ARTICLES = [
     body: [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
+      `Keywords outside the top 10 are checked again down to position ${DEEP_DEPTH} after each audit (up to ${rankPlan("proof_monitoring").deep} on Pro, ${rankPlan("agency_workspace").deep} on Agency Workspace). Turn on **daily checks** in the "Google rankings to 100" panel to follow your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords to position ${DAILY_DEPTH} every day, with drop alerts.`,
+      "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
-      `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
+      `Monthly search volumes come from Bing keyword data or Google Ads Keyword Planner, calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`,
+      "Moving from another rank tracker? Under the keyword list, click **Upload a CSV export** and pick an export from Semrush, SE Ranking, AccuRanker, AgencyAnalytics or Wincher. Its positions join your history, marked as imported, and use none of your plan's checks."
     ],
-    related: ["google-search-console", "ai-visibility"]
+    related: ["google-search-console", "ai-visibility", "keyword-research"]
   },
   {
     slug: "backlinks",
@@ -450,9 +457,62 @@ export const HELP_ARTICLES = [
     body: [
       "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
-      "Data comes from Common Crawl's public web graph, your own Bing Webmaster Tools, and links you import."
+      "Data comes from Common Crawl's public web graph, your own Bing Webmaster Tools, and links you import. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
     ],
-    related: ["bing-webmaster-tools", "ai-visibility"]
+    related: ["bing-webmaster-tools", "ai-visibility", "keyword-research"]
+  },
+  {
+    slug: "keyword-research",
+    category: "growth",
+    title: "Research keywords and any site's backlinks",
+    summary:
+      "Find related keywords, see what any domain ranks for, and check a domain's referring domains over 12 months.",
+    keywords: [
+      "keyword research",
+      "keyword gap",
+      "related keywords",
+      "backlink history",
+      "referring domains",
+      "cpc",
+      "difficulty"
+    ],
+    steps: [
+      "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
+      "Type a keyword to see related keywords, or a domain to see what it ranks for, then click **Find keywords**. Each row shows monthly volume, difficulty, cost per click and, for a domain, its position and estimated traffic.",
+      "Type a domain and click **Check backlinks** for its referring domains and backlinks, with new and lost referring domains for each of the last 12 months."
+    ],
+    body: [
+      "Each new keyword or domain uses one paid lookup from your plan's monthly data allowance. Answers are kept for up to a month, so asking again is free.",
+      "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Agents can run the same lookups with the `keyword_research` and `backlink_history` MCP tools."
+    ],
+    related: ["rank-tracking", "backlinks"]
+  },
+  {
+    slug: "post-stack",
+    category: "growth",
+    title: "Share a keyword's page on your own channels",
+    summary: "Get a different post for each channel you own, each linking to your page, then check they stay live.",
+    keywords: [
+      "post stack",
+      "linkedin",
+      "facebook",
+      "github gist",
+      "google doc",
+      "youtube",
+      "reddit",
+      "instagram",
+      "parasite"
+    ],
+    steps: [
+      "Open a report and go to **Insights**, then **Share each keyword's page on your own channels**.",
+      "Pick a keyword from **Keywords to start with**. We write a different, useful post for LinkedIn, your Facebook Page, a public Google Doc, a GitHub Gist, a YouTube community post, your subreddit and Instagram, each linking to your page.",
+      "Post each one from your own account and paste its link back. We check it stays live with your link and watch for it in Google results."
+    ],
+    body: [
+      "We never post for you and never use third-party indexing services. If Bing Webmaster Tools is connected, we also ask Bing to recrawl your page.",
+      "Agents can do the same with `create_post_stack`, `record_post` and `check_posts`."
+    ],
+    related: ["backlinks", "bing-webmaster-tools"]
   },
   {
     slug: "agency-white-label",
@@ -613,12 +673,23 @@ export const HELP_ARTICLES = [
   {
     slug: "privacy-analytics",
     category: "connect",
-    title: "Use Plausible, Matomo or Fathom instead of GA4",
+    title: "Use Plausible, Matomo, Fathom, PostHog or Umami instead of GA4",
     summary: "Bring search traffic from a privacy-first analytics tool into your reports, one site at a time.",
-    keywords: ["plausible", "matomo", "fathom", "analytics", "traffic", "privacy", "without ga4", "ga4 alternative"],
+    keywords: [
+      "plausible",
+      "matomo",
+      "fathom",
+      "posthog",
+      "umami",
+      "analytics",
+      "traffic",
+      "privacy",
+      "without ga4",
+      "ga4 alternative"
+    ],
     steps: [
       "Open **Sites & monitoring** and find **Traffic without GA4**. Your site needs to be verified first.",
-      "Next to the site, click **Use Plausible, Matomo or Fathom** and pick your tool.",
+      "Next to the site, click **Use Plausible, Fathom, Matomo, PostHog or Umami** and pick your tool.",
       "Fill in its details and click **Connect**. We test them by reading last week's search visits."
     ],
     body: [
@@ -626,7 +697,9 @@ export const HELP_ARTICLES = [
         list: [
           "**Plausible**: the site domain as Plausible shows it, and a Stats API key (Account settings, API keys, New API key, Stats API). Self-hosted? Add your https address.",
           "**Matomo**: your Matomo address, the site ID and an auth token (Administration, Personal, Security, Create new token). A view-only user is enough.",
-          "**Fathom**: the site ID (it's in the embed code) and an API key with read access to the site (Settings, API)."
+          "**Fathom**: the site ID (it's in the embed code) and an API key with read access to the site (Settings, API).",
+          "**PostHog**: the project ID (it's in the project's address) and a personal API key with Query read for this project (Settings, Personal API keys). For EU Cloud, add https://eu.posthog.com.",
+          "**Umami**: the website ID (Settings, Websites, Edit) and an API key (Settings, API keys). Self-hosted? Add your address and use an API token."
         ]
       },
       "We only read visits from search engines: daily visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia, Brave and others. Every audit and weekly check reads the latest numbers when it runs. Your details are encrypted when they're saved.",
@@ -731,6 +804,173 @@ export const HELP_ARTICLES = [
       "Under the map, we compare each old page with its match: whether it still loads and can be indexed, and whether the title, description, heading, text, internal links, structured data or score changed. Pages missing from the new site are listed too, and we warn you if the staging site blocks search engines."
     ],
     related: ["repair-queue", "first-audit"]
+  },
+  {
+    slug: "key-page-watch",
+    category: "connect",
+    title: "Key-page watch: catch broken pages between weekly checks",
+    summary:
+      "Pro checks your most important pages every day and Agency every hour, and emails you when one breaks in a way that hurts search.",
+    keywords: [
+      "key pages",
+      "watch",
+      "noindex",
+      "uptime",
+      "monitor pages",
+      "page broke",
+      "robots",
+      "canonical",
+      "hourly"
+    ],
+    body: [
+      "Turn on weekly checks for a site and we watch up to 10 key pages on top of the weekly audit: the start page, then the first pages from your latest report. You don't need to pick them.",
+      "**Pro** checks them every day and **Agency Workspace** every hour. Each check looks at the status code, redirects, noindex in the page or header, the title, description, first heading, canonical and structured data.",
+      "When a page breaks (it turns noindex, starts erroring, loses its title or gets blocked) we load it a second time to make sure, then email you and send a `page.critical_change` webhook to your alert channels. The email says what changed and on which page. If the change was on purpose, ignore the problem in your next report.",
+      "On **Sites**, the line under each site shows how many key pages are watched, when they were last checked and the latest change.",
+      { heading: "Turn it off" },
+      "Turn off weekly checks for the site, or use **Stop audit emails** at the bottom of any alert email."
+    ],
+    related: ["monitoring-and-alerts", "webhooks", "plans"]
+  },
+  {
+    slug: "ip-allowlist",
+    category: "plans",
+    title: "Only allow sign-ins and API keys from approved networks",
+    summary: "Limit your workspace to your office or VPN addresses. It covers you, every teammate and every API key.",
+    keywords: ["ip allowlist", "ip whitelist", "allowed networks", "vpn", "office ip", "security", "cidr"],
+    steps: [
+      "Open **Billing** and find **Sign-in and security**.",
+      "Under **Allowed networks**, click **Set up**.",
+      "Enter one IP address or range per line, like `203.0.113.0/24` or `2001:db8::/32`. **Add my address** fills in the network you're on now.",
+      "Click **Save allowed networks**."
+    ],
+    body: [
+      "After that, signing in and API key calls only work from those networks, for you, every teammate and every API key in the workspace. Teammates on another network land in their own workspace until they connect from an approved one. A change can take up to 30 seconds to apply everywhere.",
+      "You can add up to 50 addresses or ranges, IPv4 or IPv6. Lines starting with `#` are notes.",
+      "If the list leaves out the network you're on, we warn you before saving, because you'd lock yourself out. Click **Add** to include it, or save anyway if you mean it.",
+      "Only the workspace owner can change the list, and each change appears in the activity log.",
+      { heading: "Turn it off" },
+      "Clear the box and click **Save allowed networks**. Any network works again."
+    ],
+    related: ["company-sso", "teammates", "api-keys"]
+  },
+  {
+    slug: "company-sso",
+    category: "agency",
+    title: "Sign in with Google Workspace or Microsoft",
+    summary: "Agency teams can sign in with their work account, and require it for everyone on their company domain.",
+    keywords: [
+      "sso",
+      "single sign-on",
+      "google workspace",
+      "microsoft",
+      "entra",
+      "azure ad",
+      "company domain",
+      "work account"
+    ],
+    body: [
+      {
+        whenOff: "sso",
+        text: "Google and Microsoft sign-in isn't switched on yet. Sign in with the email link for now."
+      },
+      "On the sign-in page, choose **Continue with Google** or **Continue with Microsoft**. It works for an Agency Workspace owner and their teammates. Everyone else signs in with the email link.",
+      { heading: "Require it for your company domain" },
+      {
+        steps: [
+          "Open **Alerts & API** and find **Require single sign-on**.",
+          "Turn it on. It uses the domain of your own email address, so it needs a company domain, not Gmail or Outlook.com.",
+          "Add the DNS TXT record it shows (name `_seofixkit-sso.yourdomain.com`) at your DNS provider, then click **Check DNS**."
+        ]
+      },
+      "Once the domain is verified, everyone with an address on it signs in with Google Workspace or Microsoft instead of an email link. With Google, the account must be a Workspace account on that domain. Email links keep working until the record is verified.",
+      "This comes with Agency Workspace. We only ask Google or Microsoft for your email address and a verified sign-in token.",
+      { heading: "Turn it off" },
+      "Turn off **Require single sign-on**. Email links work again for your domain."
+    ],
+    related: ["teammates", "ip-allowlist", "agency-white-label"]
+  },
+  {
+    slug: "meta-templates",
+    category: "fixes",
+    title: "Fill in titles and descriptions with templates",
+    summary:
+      "Write one title, description and alt-text pattern per page type, preview the changes, and apply them to new pages every week.",
+    keywords: [
+      "meta templates",
+      "title template",
+      "description template",
+      "alt text",
+      "bulk titles",
+      "product titles",
+      "category pages"
+    ],
+    steps: [
+      "Open a report and connect your CMS in **Apply the fixes in your CMS**.",
+      "Open **Templates by page type** and fill in your shop or site name and brand.",
+      "For each page type, write a title, meta description or image alt text pattern, like `{name} | {category} | {shop}`.",
+      "Click **Save templates**. The changes join the fix preview, so you can check them before you apply."
+    ],
+    body: [
+      "Patterns can use `{name}`, `{category}`, `{brand}`, `{shop}`, `{excerpt}` (descriptions only) and `{n}` (the image number, for alt text). Each pattern needs at least one of them. Anything a page doesn't have is left out, and a title that would be cut off in search loses its last part.",
+      "We only touch titles and descriptions that are missing or weak, unless you tick **Also replace titles and descriptions that are already fine**. Results that come out too short or too long are skipped.",
+      "Tick **Each week, apply the templates to new pages in your CMS after the audit runs** to keep new products and posts filled in. The panel shows what the last weekly run changed.",
+      "Templates come with a Fix Pack for that report, Pro or Agency Workspace. To stop, untick the weekly box or clear a pattern and save."
+    ],
+    related: ["cms-fixes", "repair-queue", "index-now"]
+  },
+  {
+    slug: "index-now",
+    category: "fixes",
+    title: "Tell Bing and other engines about every fix with IndexNow",
+    summary: "Fixes you apply through a connected CMS are announced to Bing, Yandex, Seznam and Naver straight away.",
+    keywords: ["indexnow", "index now", "bing", "yandex", "fast indexing", "recrawl", "key file"],
+    body: [
+      "Connect your CMS in a report's **Apply the fixes in your CMS** panel. If your site doesn't have its IndexNow key file yet, or it has a different one, a fix called **IndexNow key file** appears in the preview. Apply it like any other fix.",
+      "Once the key file is live, the panel says **IndexNow is on**. From then on, every change you apply, by hand or by the weekly template run, is announced through IndexNow, which shares it with Bing, Yandex, Seznam and Naver. You don't need a Bing connection for this.",
+      "It works with WordPress, the edge worker and Shopify. On Shopify, reconnect once and allow URL redirects so the key file can be added.",
+      "Google doesn't use IndexNow. Google picks up changes from your sitemap and its normal crawling.",
+      "To stop, undo the key file fix. Without a matching key file, nothing is sent."
+    ],
+    related: ["cms-fixes", "bing-webmaster-tools", "meta-templates"]
+  },
+  {
+    slug: "excel-export",
+    category: "report",
+    title: "Download problems and tables as Excel",
+    summary:
+      "Export a report's problems as an Excel workbook, or any table as Excel, CSV or a paste for Google Sheets.",
+    keywords: ["excel", "xlsx", "export", "spreadsheet", "csv", "google sheets", "download"],
+    body: [
+      "In a report, click **Download Excel** next to **Download PDF**. The workbook has an **All issues** sheet with each problem's severity, category, page, evidence, fix and points, plus one sheet per type of problem.",
+      "Every table in the app also has **Download CSV**, **Download Excel** and **Copy for Sheets** above it: problems, crawled pages, AI visibility, clients and more. Each Excel file holds that table on one sheet.",
+      "Excel files hold up to 100000 rows. Very long cells are shortened to fit Excel's limit.",
+      "Downloads come with the same access as the report itself: a Fix Pack for that report, Pro or Agency Workspace."
+    ],
+    related: ["read-report", "share-report"]
+  },
+  {
+    slug: "n8n",
+    category: "api",
+    title: "Automate with n8n",
+    summary: "Start audits, read problems and react to alerts in n8n workflows with the SEO Fix Kit community node.",
+    keywords: ["n8n", "automation", "workflow", "community node", "zapier alternative", "trigger"],
+    body: [
+      {
+        note: "The community node is built and waiting to be published to n8n. Until it appears, point an n8n Webhook node at our [webhooks](/docs/webhooks) and call the API with an HTTP Request node."
+      },
+      {
+        steps: [
+          "In n8n, open **Settings**, **Community Nodes**, **Install** and enter `n8n-nodes-seofixkit`.",
+          "Create an API key under **Alerts & API**, **API keys**.",
+          "In n8n, add a **SEO Fix Kit API** credential and paste the key."
+        ]
+      },
+      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem) and **Find Latest Audit** for a site. AI agents in n8n can use it as a tool too.",
+      "The **SEO Fix Kit Trigger** node starts a workflow when an event happens, such as an audit finishing, a page breaking, search clicks dropping or a fix being applied. Turning the workflow on creates the webhook for you, turning it off removes it, and every delivery is verified before the workflow runs.",
+      "You can have up to 5 API keys and 5 webhooks at a time."
+    ],
+    related: ["api-keys", "webhooks", "mcp"]
   },
   {
     slug: "billing",
@@ -852,7 +1092,7 @@ export const HELP_ARTICLES = [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `crawlers.silent`, `connection.broken`, `site.expiring` and `lead.created` (a new audit-widget lead).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `crawlers.silent`, `connection.broken`, `site.expiring`, `lead.created` (a new audit-widget lead) and `comment.mentioned` (a teammate was @mentioned).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {
@@ -900,7 +1140,7 @@ export const HELP_ARTICLES = [
       { heading: "Tools" },
       "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
       { heading: "Skills" },
-      "`npx skills add seofixkit.com` installs five skills that tell your assistant how to use the tools: site audit and fix, Search Console, a weekly what-moved check-in, keyword gap and money pages, and link prospecting. Add `--skill seofixkit-weekly-check` for just one.",
+      "`npx skills add seofixkit.com` installs 15 skills that tell your assistant how to use the tools: site audit and fix, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, and international SEO. Add `--skill seofixkit-weekly-check` for just one.",
       "In Claude Code you can also install them with the MCP server in one step: `/plugin marketplace add Nishfleet/seo-fix-kit`, then `/plugin install seofixkit@seofixkit`."
     ],
     related: ["api-keys", "google-search-console"]

@@ -3,21 +3,35 @@ import { languageCode } from "../../shared/rank-tracking.js";
 import {
   BACKLINKS_HISTORY_COST_USD,
   BACKLINKS_SUMMARY_COST_USD,
+  COMPETITORS_COST_USD,
+  COMPETITOR_ROWS,
   LABS_COST_USD,
+  OVERVIEW_COST_USD,
   RESEARCH_ROWS,
   historyTrend,
+  multiKeywordGap,
   parseBacklinkHistory,
   parseBacklinkSummary,
+  parseCompetitorDomains,
+  parseKeywordOverview,
   parseRankedKeywords,
-  parseRelatedKeywords
+  parseRelatedKeywords,
+  rankedSize
 } from "../../shared/research-data.js";
-import { dataForSeoOn } from "./rank-tracking.js";
+import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
 const API = "https://api.dataforseo.com/v3";
 const TIMEOUT_MS = 60_000;
 const DAY_MS = 86_400_000;
-const CACHE = { related: 30 * DAY_MS, ranked: 14 * DAY_MS, summary: 7 * DAY_MS, history: 30 * DAY_MS };
+const CACHE = {
+  related: 30 * DAY_MS,
+  ranked: 14 * DAY_MS,
+  summary: 7 * DAY_MS,
+  history: 30 * DAY_MS,
+  overview: 30 * DAY_MS,
+  competitors: 14 * DAY_MS
+};
 
 export const researchOn = (env) => dataForSeoOn(env) && String(env?.PAID_RESEARCH ?? "").trim() !== "false";
 
@@ -65,7 +79,7 @@ async function cached(env, key, maxAge, now, load) {
 async function withAllowance(env, who, vendor, now, run) {
   if (!researchOn(env))
     throw new ResearchError("Keyword and backlink research needs the data provider to be set up.", 503);
-  const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode);
+  const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode, who.scope || null);
   if (!plan)
     throw new ResearchError("Keyword and backlink research comes with a Fix Pack, Pro or Agency Workspace.", 402);
   const allowance = await monthlyAllowance(env, who.ownerEmail, plan, now);
@@ -74,7 +88,7 @@ async function withAllowance(env, who, vendor, now, run) {
       throw new ResearchError("This month's data allowance for your plan is used up. It resets on the 1st.", 429);
   };
   try {
-    return await run(charge);
+    return await run(charge, allowance);
   } finally {
     await recordSpend(env, who.ownerEmail, vendor, allowance, now);
   }
@@ -91,7 +105,7 @@ export async function keywordResearch(
   { mode, seed, target, market },
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
-  const tag = `${market.toLowerCase()}-${marketTask(market).language_code}`;
+  const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     if (mode === "related") {
       const key = `research-cache/labs-related/${tag}/${await sha256(seed.toLowerCase())}.json`;
@@ -106,22 +120,127 @@ export async function keywordResearch(
         return { mode, seed, market, keywords: parseRelatedKeywords(payload) };
       });
     }
-    const key = `research-cache/labs-ranked/${tag}/${target}.json`;
-    return cached(env, key, CACHE.ranked, now, async () => {
-      charge(LABS_COST_USD);
+    return rankedFor(env, charge, { target, market, tag }, fetcher, now);
+  });
+}
+
+function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
+  const key = `research-cache/labs-ranked/${tag}/${target}.json`;
+  return cached(env, key, CACHE.ranked, now, async () => {
+    charge(LABS_COST_USD);
+    const payload = await ask(
+      env,
+      "/dataforseo_labs/google/ranked_keywords/live",
+      {
+        target,
+        ...marketTask(market),
+        limit: RESEARCH_ROWS,
+        order_by: ["keyword_data.keyword_info.search_volume,desc"]
+      },
+      fetcher
+    );
+    return { mode: "ranked", target, market, size: rankedSize(payload), keywords: parseRankedKeywords(payload) };
+  });
+}
+
+const marketTag = (market) => `${market.toLowerCase()}-${marketTask(market).language_code}`;
+
+export async function keywordGapResearch(
+  env,
+  who,
+  { own, competitors, market },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const tag = marketTag(market);
+  return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
+    const [mine, ...rivals] = await Promise.all(
+      [own, ...competitors].map((target) => rankedFor(env, charge, { target, market, tag }, fetcher, now))
+    );
+    return {
+      site: own,
+      market,
+      competitors: rivals.map((rival) => ({ domain: rival.target, size: rival.size || null })),
+      ...multiKeywordGap(
+        mine.keywords,
+        rivals.map((rival) => ({ domain: rival.target, keywords: rival.keywords })),
+        {
+          ownDomain: own
+        }
+      ),
+      cached: [mine, ...rivals].every((row) => row.cached)
+    };
+  });
+}
+
+export async function keywordMetrics(env, who, { keywords, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const tag = marketTag(market);
+  const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].sort();
+  return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
+    const key = `research-cache/labs-overview/${tag}/${await sha256(list.join("\n"))}.json`;
+    return cached(env, key, CACHE.overview, now, async () => {
+      charge(OVERVIEW_COST_USD(list.length));
       const payload = await ask(
         env,
-        "/dataforseo_labs/google/ranked_keywords/live",
-        {
-          target,
-          ...marketTask(market),
-          limit: RESEARCH_ROWS,
-          order_by: ["keyword_data.keyword_info.search_volume,desc"]
-        },
+        "/dataforseo_labs/google/keyword_overview/live",
+        { keywords: list, ...marketTask(market) },
         fetcher
       );
-      return { mode, target, market, keywords: parseRankedKeywords(payload) };
+      return { market, keywords: parseKeywordOverview(payload) };
     });
+  });
+}
+
+export async function competitorDomains(
+  env,
+  who,
+  { target, market },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const tag = marketTag(market);
+  return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
+    const key = `research-cache/labs-competitors/${tag}/${target}.json`;
+    return cached(env, key, CACHE.competitors, now, async () => {
+      charge(COMPETITORS_COST_USD);
+      const payload = await ask(
+        env,
+        "/dataforseo_labs/google/competitors_domain/live",
+        { target, ...marketTask(market), limit: COMPETITOR_ROWS + 1, exclude_top_domains: true },
+        fetcher
+      );
+      return { target, market, competitors: parseCompetitorDomains(payload, target) };
+    });
+  });
+}
+
+export async function serpResults(
+  env,
+  who,
+  { keyword, market, domain },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  if (!serpProvider(env)) throw new ResearchError("Page-one checks need the search data provider to be set up.", 503);
+  return withAllowance(env, who, `${serpProvider(env)}-serp-results`, now, async (charge, allowance) => {
+    try {
+      const serp = await googleSerp(env, keyword, market, fetcher, now, allowance);
+      const own = serp.organic.find((row) => row.domain === domain);
+      return {
+        keyword,
+        market,
+        provider: serp.provider,
+        checkedAt: serp.checkedAt,
+        cached: Boolean(serp.cached),
+        yourPosition: own?.position ?? null,
+        organic: serp.organic
+          .slice(0, 10)
+          .map((row) => ({ position: row.position, url: row.url, domain: row.domain, title: row.title || "" })),
+        aiOverview: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null,
+        features: serp.features || null
+      };
+    } catch (error) {
+      if (error instanceof BudgetSpentError)
+        throw new ResearchError("This month's data allowance for your plan is used up. It resets on the 1st.", 429);
+      throw error;
+    }
   });
 }
 

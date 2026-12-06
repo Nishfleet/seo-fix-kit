@@ -508,11 +508,85 @@ function depthFindings(depth, host) {
   return findings;
 }
 
+const VELOCITY_MIN_DAYS = 14;
+const VELOCITY_MAX_DAYS = 120;
+const countOf = (value) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : null);
+
+export function reviewCounts({ grid = null, listing = null } = {}) {
+  const fromGrid = grid?.status === "ready" ? countOf(grid.business?.ratingCount) : null;
+  const fromListing = countOf(listing?.reviews?.totalReviewCount);
+  const yours = fromGrid ?? (fromListing || null);
+  const rivals = (grid?.status === "ready" ? grid.rivals || [] : [])
+    .filter((rival) => rival?.name && countOf(rival.ratingCount) !== null)
+    .slice(0, 5)
+    .map((rival) => ({ name: String(rival.name), count: countOf(rival.ratingCount) }));
+  if (yours === null && !rivals.length) return null;
+  return { yours, rivals };
+}
+
+export function reviewVelocity(current, history = [], now = Date.now()) {
+  if (!current) return null;
+  const usable = history
+    .filter((row) => row?.reviews && Number.isFinite(Date.parse(row.checkedAt)))
+    .map((row) => ({ ...row, age: (now - Date.parse(row.checkedAt)) / DAY_MS }))
+    .filter((row) => row.age >= VELOCITY_MIN_DAYS)
+    .sort((a, b) => a.age - b.age);
+  const base = usable.filter((row) => row.age <= VELOCITY_MAX_DAYS).at(-1) || usable[0];
+  if (!base) return null;
+  const perMonth = (now, then) =>
+    now === null || then === null || then === undefined
+      ? null
+      : Math.max(0, Math.round(((now - then) / base.age) * 300) / 10);
+  const before = new Map((base.reviews.rivals || []).map((rival) => [normalizeName(rival.name), rival.count]));
+  const rivals = current.rivals
+    .filter((rival) => before.has(normalizeName(rival.name)))
+    .map((rival) => ({
+      name: rival.name,
+      count: rival.count,
+      perMonth: perMonth(rival.count, before.get(normalizeName(rival.name)))
+    }))
+    .filter((rival) => rival.perMonth !== null);
+  const yours = perMonth(current.yours, base.reviews.yours ?? null);
+  if (yours === null && !rivals.length) return null;
+  return {
+    since: String(base.checkedAt),
+    days: Math.round(base.age),
+    yours: { count: current.yours, perMonth: yours },
+    rivals: rivals.sort((a, b) => b.perMonth - a.perMonth)
+  };
+}
+
+function velocityFindings(velocity) {
+  if (!velocity || velocity.yours.perMonth === null || !velocity.rivals.length) return [];
+  const fastest = velocity.rivals[0];
+  const mine = velocity.yours.perMonth;
+  if (fastest.perMonth < 1 || fastest.perMonth < mine * 1.5 || fastest.perMonth - mine < 1) return [];
+  const faster = velocity.rivals.filter((rival) => rival.perMonth > mine && rival.perMonth >= 1);
+  return [
+    {
+      type: "issue",
+      severity: "warning",
+      title: `${faster.length === 1 ? "A rival is" : `${faster.length} rivals are`} gaining Google reviews faster than you`,
+      why: "How often new reviews arrive matters as much as the total: a steady flow keeps your rating current and signals an active business, and a rival who out-collects you will pass your count even if you lead today.",
+      evidence: `Over the last ${velocity.days} days you gained about ${mine} reviews a month. ${faster
+        .slice(0, 3)
+        .map((rival) => `${rival.name}: about ${rival.perMonth} a month (${rival.count} in total)`)
+        .join("; ")}.`,
+      fix: `Ask every customer for a review right after the job, with a direct review link in your receipt, follow-up email or text. Aim for at least ${Math.ceil(fastest.perMonth)} new reviews a month, reply to each one, and never offer anything in return.`,
+      acceptance: `Your new reviews per month match or beat ${fastest.name}'s on the next checks.`,
+      source: "https://support.google.com/business/answer/3474122",
+      workType: "listing",
+      effort: "ongoing"
+    }
+  ];
+}
+
 export function buildLocalDepth({
   grid = null,
   listing = null,
   googleUpdated = [],
   previous = null,
+  history = [],
   aiAnswers = null,
   host = "",
   now = Date.now()
@@ -524,7 +598,8 @@ export function buildLocalDepth({
   const changes = profileChanges(snapshot, previous?.profile);
   const compare = gridReady ? compareGridRuns(gridSnapshot(grid), previous?.grid) : null;
   const sameAddress = gridReady ? grid.sameAddress || [] : [];
-  const ready = askMaps || voice || changes.length || googleUpdated.length || aiAnswers?.prompts?.length;
+  const reviewTrend = reviewVelocity(reviewCounts({ grid, listing }), history, now);
+  const ready = askMaps || voice || changes.length || googleUpdated.length || aiAnswers?.prompts?.length || reviewTrend;
   if (!ready) return null;
   const depth = {
     status: "ready",
@@ -535,9 +610,10 @@ export function buildLocalDepth({
     aiAnswers: aiAnswers?.prompts?.length ? aiAnswers : null,
     changes,
     googleUpdated,
+    reviewTrend,
     previousAt: previous?.checkedAt || ""
   };
-  depth.findings = depthFindings(depth, host);
+  depth.findings = [...depthFindings(depth, host), ...velocityFindings(reviewTrend)];
   return depth;
 }
 

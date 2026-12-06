@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   DAILY_ANSWER_CAP,
+  EXPLORE_DAILY_ANSWERS,
   buildRunItems,
   dailyView,
   citationFormat,
   findObjections,
   inclusionConsistency,
   listPageMentions,
+  lossWithinNoise,
   lostCitations,
+  marginOfError,
+  trendMove,
   lostOverviewCitations,
   modelShifts,
   parseJudgeReply,
@@ -710,4 +714,134 @@ test("topics join Google rank, AI Overview citations and AI answers by keyword g
   });
   assert.equal(clustered.source, "cluster");
   assert.equal(clustered.topics[0].ai.questions.length, 2);
+});
+
+test("a citation lost on a prompt that was only sometimes cited is marked as noise, and noise never alerts first", () => {
+  const before = [
+    { provider: "openai", prompt: "q1", cited: true },
+    { provider: "openai", prompt: "q1", cited: false },
+    { provider: "openai", prompt: "q1", cited: false },
+    { provider: "gemini", prompt: "q2", cited: true }
+  ];
+  const now = [
+    { provider: "openai", prompt: "q1", cited: false },
+    { provider: "gemini", prompt: "q2", cited: false }
+  ];
+  const lost = lostCitations(before, now);
+  assert.deepEqual(
+    lost.map((row) => [row.source, Boolean(row.withinNoise)]),
+    [
+      ["gemini", false],
+      ["openai", true]
+    ]
+  );
+  assert.equal(lossWithinNoise(1, 1, 1), false);
+  assert.equal(lossWithinNoise(1, 3, 1), true);
+  assert.equal(lossWithinNoise(1, 3, 4), false);
+  assert.equal(lossWithinNoise(0, 0, 3), false);
+});
+
+test("trend moves smaller than the margin of error read as within noise", () => {
+  assert.ok(marginOfError(50, 20) > marginOfError(50, 200));
+  assert.ok(marginOfError(0, 10) > 0);
+  const small = trendMove(
+    [
+      { share: 30, answers: 40 },
+      { share: 34, answers: 40 }
+    ],
+    "share"
+  );
+  assert.deepEqual([small.change, small.withinNoise], [4, true]);
+  const big = trendMove(
+    [
+      { share: 10, answers: 400 },
+      { share: 40, answers: 400 }
+    ],
+    "share"
+  );
+  assert.equal(big.withinNoise, false);
+  assert.equal(trendMove([{ share: 10, answers: 5 }], "share"), null);
+});
+
+test("agents explore AI answers over the API: estimate first, answers on confirm, capped per day", async () => {
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const db = createTestD1();
+  const owner = "agent@acme.dev";
+  const at = new Date().toISOString();
+  const secret = "sfk_test_agent_key_0123456789";
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k", AI_VISIBILITY_PERPLEXITY_API_KEY: "k" };
+  const ask = (body) =>
+    app.fetch(
+      new Request("https://seofixkit.com/v1/ai-visibility/explore", {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+        body: JSON.stringify(body)
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+  assert.equal((await ask({ prompt: "Best saw for decks?" })).status, 402, "paid plans only");
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const estimate = await (await ask({ prompt: "Best saw for decks?", engines: ["openai"], host: "acme.com" })).json();
+  assert.equal(estimate.confirmRequired, true);
+  assert.deepEqual(
+    [estimate.estimate.answers, estimate.estimate.costUsd, estimate.estimate.leftToday],
+    [1, 0.02, EXPLORE_DAILY_ANSWERS.proof_monitoring]
+  );
+  assert.equal(db.rows(`SELECT * FROM ai_visibility_explores`).length, 0, "no call and no charge before confirm");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json({
+      model: "gpt-5-mini",
+      output: [
+        {
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text: "Acme makes the best deck saw.",
+              annotations: [{ type: "url_citation", url: "https://acme.com/saws", title: "Acme" }]
+            }
+          ]
+        }
+      ]
+    });
+  try {
+    const asked = await (
+      await ask({ prompt: "Best saw for decks?", engines: ["openai"], host: "acme.com", confirm: true })
+    ).json();
+    assert.equal(asked.answers.length, 1);
+    assert.equal(asked.answers[0].engine, "openai");
+    assert.equal(asked.answers[0].mentioned, true);
+    assert.equal(asked.answers[0].cited, true);
+    await db
+      .prepare(`UPDATE ai_visibility_explores SET answers = ? WHERE owner_email = ?`)
+      .bind(EXPLORE_DAILY_ANSWERS.proof_monitoring, owner)
+      .run();
+    const capped = await ask({ prompt: "Best saw for decks?", confirm: true });
+    assert.equal(capped.status, 429);
+    assert.equal((await capped.json()).code, "EXPLORE_CAP");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

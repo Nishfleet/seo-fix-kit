@@ -26,10 +26,13 @@ function collectDataForSeoReferences(item) {
   return [...(Array.isArray(item?.references) ? item.references : []), ...nested];
 }
 
-function overviewText(item) {
+export const OVERVIEW_FULL_TEXT = 4000;
+
+function overviewText(item, limit = 600) {
   const own = String(item?.markdown || item?.text || "");
-  const nested = Array.isArray(item?.items) ? item.items.map((child) => child?.text || "").join(" ") : "";
-  return (own || nested).replace(/\s+/g, " ").trim().slice(0, 600);
+  const nested = Array.isArray(item?.items) ? item.items.map((child) => child?.text || "").join("\n") : "";
+  const text = own || nested;
+  return limit > 600 ? text.trim().slice(0, limit) : text.replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
 export function parseDataForSeoSerp(payload) {
@@ -53,21 +56,72 @@ export function parseDataForSeoSerp(payload) {
       ? {
           shown: true,
           text: overviewText(overview),
+          fullText: overviewText(overview, OVERVIEW_FULL_TEXT),
           references: uniqueReferences(collectDataForSeoReferences(overview))
         }
       : { shown: false, text: "", references: [] }
   };
 }
 
+const SITE_CARD_TYPES = /site|navigation|brand/i;
+
+function isAnswer(row) {
+  if (!row || typeof row !== "object") return false;
+  if (row.type === "ai_overview") return true;
+  if (SITE_CARD_TYPES.test(String(row.type || ""))) return false;
+  return Boolean(overviewText(row)) || collectDataForSeoReferences(row).length > 0;
+}
+
+function siteCardOf(rows) {
+  const card = rows.find(
+    (row) =>
+      row && row.type !== "ai_overview" && SITE_CARD_TYPES.test(String(row.type || "")) && (row.url || row.domain)
+  );
+  if (!card) return { shown: false, domain: "", url: "", sitelinks: [] };
+  const url = String(card.url || (card.domain ? `https://${card.domain}/` : "")).slice(0, 500);
+  const links = [card.links, card.sitelinks, card.items].find(Array.isArray) || [];
+  return {
+    shown: true,
+    domain: registrableDomain(url) || registrableDomain(`https://${String(card.domain || "")}/`),
+    url,
+    sitelinks: links
+      .map((link) => ({ title: String(link?.title || "").slice(0, 120), url: String(link?.url || "").slice(0, 500) }))
+      .filter((link) => link.url)
+      .slice(0, 8)
+  };
+}
+
 export function parseDataForSeoAiMode(payload) {
   const items = payload?.tasks?.[0]?.result?.[0]?.items;
   const rows = Array.isArray(items) ? items : [];
-  if (!rows.length) return { shown: false, text: "", references: [] };
-  const answer = rows.find((row) => row?.type === "ai_overview") || rows[0];
+  const siteCard = siteCardOf(rows);
+  const answers = rows.filter(isAnswer);
+  if (!answers.length) return { shown: false, text: "", references: [], siteCard };
+  const answer = answers.find((row) => row.type === "ai_overview") || answers[0];
   return {
     shown: true,
     text: overviewText(answer),
-    references: uniqueReferences(rows.flatMap(collectDataForSeoReferences))
+    references: uniqueReferences(answers.flatMap(collectDataForSeoReferences)),
+    siteCard
+  };
+}
+
+export function brandSiteCard(query, answer, domain, competitors = []) {
+  const card = answer?.siteCard || { shown: false, domain: "" };
+  const owner = !card.shown
+    ? "none"
+    : card.domain === domain
+      ? "you"
+      : competitors.includes(card.domain)
+        ? "rival"
+        : "other";
+  return {
+    query,
+    shown: Boolean(card.shown),
+    owner,
+    domain: card.domain || "",
+    url: card.url || "",
+    answerShown: Boolean(answer?.shown)
   };
 }
 
@@ -81,6 +135,9 @@ export function parseSerperOverview(payload) {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 600),
+    fullText: String(block.text || block.snippet || "")
+      .trim()
+      .slice(0, OVERVIEW_FULL_TEXT),
     references: uniqueReferences(Array.isArray(refs) ? refs : [])
   };
 }

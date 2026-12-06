@@ -83,6 +83,9 @@
       li {
         margin-bottom: 6px;
       }
+      .terms li.covered {
+        color: var(--muted);
+      }
       .ok {
         color: var(--good);
       }
@@ -114,6 +117,8 @@
       <label for="competitors">Pages that rank today (optional, up to 5)</label>
       <textarea id="competitors" rows="3" placeholder="https://…"></textarea>
       <button id="run" type="button">Check draft</button>
+      <button id="brief" type="button">Score against the top results</button>
+      <button class="quiet" id="rescore" type="button" hidden>Rescore after edits</button>
       <div id="result" aria-live="polite"></div>
       <button class="quiet" id="forget" type="button">Disconnect</button>
     </section>
@@ -154,6 +159,48 @@
         }
         $("result").innerHTML = html;
         $("run").disabled = false;
+      };
+      let briefId = "";
+      const renderScore = (score) => {
+        for (const button of document.querySelectorAll("button")) button.disabled = false;
+        if (!score || score.status !== "ready") return;
+        const actions = (score.actions || []).slice(0, 5).map((a) => `<li>${text(a)}</li>`);
+        const terms = (score.terms || [])
+          .slice(0, 30)
+          .map((t) => `<li class="${text(t.status)}">${text(t.term)} (${t.yours}/${t.typical})</li>`);
+        $("result").innerHTML =
+          `<div class="score">${score.score}</div><p>${score.page.wordCount} words, typical ${score.benchmark.wordCount}. ${score.missingCount} terms missing.</p>` +
+          (score.factCoverage
+            ? `<p>${score.factCoverage.covered} of ${score.factCoverage.total} key facts covered.</p>`
+            : "") +
+          (score.inclusiveLanguage?.length
+            ? `<p>Wording to review: ${score.inclusiveLanguage
+                .slice(0, 5)
+                .map((w) => `${text(w.phrase)} (try ${text(w.instead)})`)
+                .join(", ")}</p>`
+            : "") +
+          (actions.length ? `<label>What to do next</label><ol>${actions.join("")}</ol>` : "") +
+          (terms.length ? `<label>Terms the top results use</label><ul class="terms">${terms.join("")}</ul>` : "");
+      };
+      $("brief").onclick = () => {
+        $("brief").disabled = true;
+        $("error").textContent = "";
+        google.script.run
+          .withSuccessHandler((data) => {
+            briefId = data.brief.id;
+            $("rescore").hidden = false;
+            renderScore(data.score);
+          })
+          .withFailureHandler(fail)
+          .startBrief({ keyword: $("keyword").value, title: $("title").value });
+      };
+      $("rescore").onclick = () => {
+        if (!briefId) return;
+        $("rescore").disabled = true;
+        google.script.run
+          .withSuccessHandler(renderScore)
+          .withFailureHandler(fail)
+          .scoreDocument({ briefId, title: $("title").value });
       };
       $("save").onclick = () => {
         $("save").disabled = true;

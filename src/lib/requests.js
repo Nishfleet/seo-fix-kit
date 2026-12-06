@@ -428,8 +428,8 @@ export const createSavedView = async (view) =>
   send("POST", "/api/saved-views", view, "That view didn’t save. Try again.");
 export const deleteSavedView = async (id) =>
   send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
-export const saveEmailPreferences = async (auditEmails) =>
-  send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
+export const saveEmailPreferences = async (changes) =>
+  send("POST", "/api/account/email-preferences", changes, "That setting didn’t save. Try again.");
 export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>
   send(
     "PUT",
@@ -542,10 +542,18 @@ export const cmsFixAction = async (reportId, action, body = {}) =>
     body,
     "Your CMS didn’t answer. Nothing was changed. Try again."
   );
+export const loadAutopilot = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/autopilot`, { fallbackError: "Autopilot settings didn’t load. Try again." });
+export const saveAutopilot = async (reportId, body) =>
+  send("PUT", `/api/reports/${enc(reportId)}/autopilot`, body, "Autopilot didn’t save. Try again.");
 export const loadAiFixes = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/ai-fixes`, { fallbackError: "AI-written fixes didn’t load. Try again." });
 export const aiFixAction = async (reportId, action, body = {}) =>
   send("POST", `/api/reports/${enc(reportId)}/ai-fixes/${action}`, body, "The AI writer didn’t answer. Try again.");
+export const loadGoldenPages = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/golden-pages`, {
+    fallbackError: "Pages losing clicks didn’t load. Try again."
+  });
 export const loadProof = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/proof`, { fallbackError: "Your results didn’t load. Try again." });
 export const saveGoal = async (reportId, goal) =>

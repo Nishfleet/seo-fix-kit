@@ -1,8 +1,57 @@
 {
   "skills": [
     {
+      "name": "seofixkit-ai-answers",
+      "description": "Check whether AI answer engines (ChatGPT, Claude, Perplexity, Gemini, Google AI Overviews, Copilot) can read, trust and cite a site, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp), then fix it in the codebase: AI crawler access, answer-first content, facts and sources, llms.txt, agent readiness. Use for GEO, AEO or \"why doesn't ChatGPT mention us?\".",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-backlink-audit",
+      "description": "Audit a site's backlinks and find what to fix or win back, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): authority, referring domains, 12 months of new and lost links, broken and spammy links, and the gap against competitors. Use for backlink audits, lost links or link profile health.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-bing-copilot",
+      "description": "Grow search traffic from Bing and Microsoft Copilot through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp) and the user's own Bing Webmaster Tools: queries, pages, crawl issues, Copilot citations, and instant URL and sitemap submission. Use for Bing SEO, Copilot visibility or IndexNow-style submits.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-competitor-strategy",
+      "description": "Reverse-engineer how competitors win search, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): who your real search competitors are, how big they are, the keywords and page groups they win that you don't, their links, and a weekly content plan to catch up. Use for competitor analysis, \"how does X rank?\" or \"why are they beating us?\".",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-content-brief",
+      "description": "Write a content brief and score the draft before it ships, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): target and related keywords with volume, questions people ask, what ranking pages cover, then a draft check against competing pages. Use for content briefs, blog outlines or \"what should this page say?\".",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-deploy-check",
+      "description": "Catch SEO regressions from a deploy, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): audit before and after, then compare titles, canonicals, noindex, structured data, status codes and scores page by page. Use around releases, migrations, redesigns or framework upgrades.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-international",
+      "description": "Check a multilingual or multi-country site, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): hreflang return links, codes and x-default, language mismatches, locale redirects and translated sitemaps, fixed in the codebase. Use for international SEO, hreflang errors or new language launches.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-keyword-gap",
-      "description": "Find the searches competitors win and you don't, and the money pages to build, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): a competitor's ranked keywords against yours, related keywords with volume, difficulty and CPC, comparison and question searches from your own Search Console. Use for keyword research, content gaps, competitor keywords or \"what should we write?\".",
+      "description": "Find the searches competitors win and you don't, and the money pages to build, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): up to 5 competitors' keywords against yours in one list, keyword value and page-one checks, comparison and question searches from your own Search Console. Use for keyword research, content gaps, competitor keywords or \"what should we write?\".",
       "files": [
         "SKILL.md"
       ]
@@ -15,8 +64,29 @@
       ]
     },
     {
+      "name": "seofixkit-prepublish",
+      "description": "Check a page before it goes live, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): an unpublished draft's headings, title width and keyword placement against competing pages, then a real-browser check of the preview URL. Use before shipping a new page, post or template change.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-rank-on-ai",
+      "description": "Get a brand recommended and cited by AI answers (ChatGPT, Claude, Perplexity, Gemini, Grok, Google AI Overviews and AI Mode), through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): run buyer prompts across engines, see who gets mentioned and cited, track the trend, and fix what keeps the site out. Use for \"rank on ChatGPT\", AI visibility, GEO or LLM share of voice.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-search-console",
       "description": "Query your own Google Search Console from your coding agent through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): sign in once in the browser, no Google Cloud project or API key. Use for clicks, impressions, CTR, rankings, striking- distance pages, CTR leaks, comparison and question searches, cannibalization, indexing, canonicals and sitemaps, then fix them in the codebase.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-seo-vs-ads",
+      "description": "Compare paid search with organic results to stop paying for clicks you already win, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): ad tracking and landing page checks, keywords you rank top 3 for, buyer-intent keywords worth bidding on, negative keywords. Use for Google Ads and SEO overlap, or PPC vs SEO budget questions.",
       "files": [
         "SKILL.md"
       ]

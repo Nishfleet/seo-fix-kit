@@ -212,3 +212,15 @@ file at `<origin>/<key>.txt`:
   Search Analytics queries. Turning the widget off removes the key from the plugin.
 - An optional GA4 measurement ID (`G-…`) makes the plugin print Google's tag in `wp_head`. It stays off when Site Kit,
   MonsterInsights or ExactMetrics is active, and the panel says so.
+
+## Autopilot
+
+Pro and Agency Workspace accounts can turn on Autopilot from the CMS panel on a report. After each new audit of a connected site, a scheduled run:
+
+1. reads the fix candidates and previews them against the CMS, exactly as the manual flow does;
+2. keeps only the kinds the owner allowed (titles, meta descriptions, image alt text, structured data), at most 3 a page and 20 a run;
+3. applies them with the preview values as the expected "before", so a page edited in the meantime is left alone;
+4. fetches each live page and undoes any change that didn't show;
+5. records the run (`autopilot_runs`) and emails the owner what changed.
+
+If more than half of a run's changes (4 or more) have to be undone, Autopilot pauses itself and says why. It also stops when the plan ends or the CMS connection goes. Settings: `GET`/`PUT /api/reports/:id/autopilot`.

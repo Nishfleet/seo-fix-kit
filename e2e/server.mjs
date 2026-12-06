@@ -76,6 +76,7 @@ globalThis.fetch = async (input, options = {}) => {
   if (url.startsWith("https://cloudflare-dns.com/"))
     return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
   if (url.startsWith("https://acme-widgets.example/")) return wordpress.handle(url, options);
+  if (/^https:\/\/rival-(one|two)\.example\/$/.test(url)) return rivalPage(url);
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
   }
@@ -114,6 +115,16 @@ globalThis.fetch = async (input, options = {}) => {
   if (github) return github;
   return realFetch(input, options);
 };
+
+function rivalPage(url) {
+  const filler = Array.from({ length: 400 }, (_, i) => `widget${i % 37} kitchen`).join(" ");
+  const html = `<html><head><title>Kitchen widgets guide</title></head><body><main><h1>Kitchen widgets</h1>
+    <h2>How to choose kitchen widgets?</h2><h2>Widget sizes for small kitchens</h2><h2>Warranty and care</h2>
+    <p>Kitchen widgets come in many widget sizes. Check the warranty claims process and stainless steel finish.
+    ${url.includes("one") ? "Dishwasher safe parts." : "Dishwasher safe handles."} ${filler}</p>
+    <p>A kitchen widget warranty usually lasts 5 years from the date of purchase.</p></main></body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html" } });
+}
 
 function fakeGoogle(url, options) {
   if (url === "https://oauth2.googleapis.com/token") {

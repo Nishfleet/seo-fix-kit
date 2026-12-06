@@ -8,6 +8,7 @@
  *   url?: string,
  *   report_id?: string,
  *   drops?: Array<{ keyword: string, from: number, to: number }>,
+ *   google_update?: { name?: string, start?: string, end?: string, url?: string } | null,
  *   traffic_drop?: SlackTrafficDrop,
  *   site?: { url?: string, host?: string },
  *   kind?: string,
@@ -18,6 +19,8 @@
  *   lost?: { prompt?: string }[],
  *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
  *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
+ *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
+ *   critical_count?: number,
  *   deploy?: SlackDeploy
  * }} SlackEventData
  */
@@ -253,16 +256,28 @@ function repairAction(eventType, data, origin) {
  */
 function rankDropped(data, origin) {
   const site = host(data.url);
-  /** @type {Array<{ keyword: string, from: number, to: number }>} */
+  /** @type {Array<{ keyword: string, from: number, to: number, depth?: number }>} */
   const drops = Array.isArray(data.drops) ? data.drops : [];
   const header = `${plural(drops.length, "keyword")} dropped on Google for ${site}`;
   return {
     text: header,
     header,
-    body: drops
-      .slice(0, 5)
-      .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`)
-      .join("\n"),
+    body: [
+      ...drops
+        .slice(0, 5)
+        .map(
+          (row) =>
+            `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : `out of the top ${row.depth || 10}`}`
+        ),
+      ...(data.google_update?.name
+        ? [
+            "",
+            data.google_update.end
+              ? `Google's ${esc(data.google_update.name)} ran ${esc(data.google_update.start)} to ${esc(data.google_update.end)}.`
+              : `Google's ${esc(data.google_update.name)} has been rolling out since ${esc(data.google_update.start)}.`
+          ]
+        : [])
+    ].join("\n"),
     action: {
       url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
       label: "Open the report"
@@ -428,6 +443,30 @@ function connectionBroken(data, origin) {
   };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function pageCriticalChange(data, origin) {
+  const site = host(data.url);
+  const changes = Array.isArray(data.critical) ? data.critical : [];
+  const count = Number(data.critical_count || changes.length || 1);
+  const header = `${plural(count, "critical SEO change")} on ${site}`;
+  const body = changes
+    .slice(0, 5)
+    .map((change) => `• ${esc(change.title || "Change")}${change.after ? `: ${esc(change.after)}` : ""}`)
+    .join("\n");
+  return {
+    text: header,
+    header,
+    body,
+    action: {
+      url: data.report_id ? `${origin}/beta/reports/${encodeURIComponent(data.report_id)}` : `${origin}/beta`,
+      label: data.report_id ? "Open the report" : "Open SEO Fix Kit"
+    }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -441,6 +480,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
+  if (eventType === "page.critical_change") return pageCriticalChange(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

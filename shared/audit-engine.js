@@ -1,4 +1,12 @@
 import { presenceFindings } from "./presence-rules.js";
+import { skillpackFindings } from "./skillpack-rules.js";
+import {
+  PAGESPEED_REASONS,
+  browserLaunchError,
+  browserLooksDead,
+  pageSpeedFailureReason,
+  retryOnceOnTransient
+} from "./failure-modes.js";
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
@@ -41,6 +49,7 @@ import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-ran
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
+import { gateGoldenPages } from "./golden-pages.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
@@ -63,6 +72,7 @@ import {
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
+import { staticContentSignals } from "./content-signals.js";
 import { authorImageTargets, buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
 import {
@@ -73,6 +83,7 @@ import {
   firewallBlocked,
   regionalCrawlersFor,
   robotsAccess,
+  rslLicenseOf,
   sectionBlocks
 } from "./robots-access.js";
 import {
@@ -134,6 +145,7 @@ import {
   verticalFindings
 } from "./vertical-rules.js";
 import { buildVisualSearch } from "./visual-search.js";
+import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -147,6 +159,8 @@ import {
   htmlToMarkdown,
   summariseAgentProbes
 } from "./agent-readiness.js";
+import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-quality.js";
+import { agentFormFacts } from "./agent-jobs.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
 import {
   ampProbeTargets,
@@ -311,13 +325,14 @@ export function createAuditEngine({
     if (!tabs) {
       browserPending = launchAuditBrowser();
       browserPending.catch(() => {});
-      tabs = createTabPool(browserPending, RENDER_TABS);
+      tabs = createTabPool(browserPending, RENDER_TABS, { relaunch: launchAuditBrowser });
     }
 
     const pageSpeedOptions = {
       pageSpeed: options.pageSpeed,
       pageSpeedApiKey: pagespeedApiKey,
       pageSpeedFetcher: options.pageSpeedFetcher,
+      pageSpeedSleep: options.pageSpeedSleep,
       disabled: pagespeedDisabled
     };
     const pageSpeedPending = Promise.resolve(browserPending).then(
@@ -403,12 +418,14 @@ export function createAuditEngine({
           () => null
         )
       : startConsentProbe();
+    const crawledPagesPending = crawlPending.then((crawl) => crawl.pages);
+    crawledPagesPending.catch(() => {});
     const startInventory = () =>
       Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
         buildCrawlInventory(startUrl, {
           robots,
           sitemap,
-          pages: crawlPending.then((crawl) => crawl.pages),
+          pages: crawledPagesPending,
           maxUrls: options.crawlInventoryMaxUrls,
           maxSitemaps: options.crawlInventoryMaxSitemaps,
           allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
@@ -438,10 +455,11 @@ export function createAuditEngine({
       : fetchCompetitorSitemaps();
     competitorSitemapsPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending, consentPending]).then(() =>
-      browserPending?.then((browser) => browser.close()).catch(() => {})
+      browserPending ? tabs.close() : null
     );
     let pages;
     let validated;
+    let failedPages;
     try {
       const crawl = await crawlPending;
       if (crawl.checkpoint) {
@@ -450,6 +468,7 @@ export function createAuditEngine({
         return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
       }
       ({ pages, validated } = crawl);
+      failedPages = crawl.failed || null;
       if (options.lateOptions) options = { ...options, ...(await options.lateOptions) };
     } catch (error) {
       await browserReleased;
@@ -548,6 +567,10 @@ export function createAuditEngine({
         detail: `To include them, add "User-agent: ${CRAWLER_AGENT}" followed by "Allow: /" to robots.txt.`
       });
     }
+    if (failedPages?.count) {
+      report.warnings.push(failedPagesWarning(failedPages));
+      if (failedPages.browserLost) report.partial = { reason: "browser-lost", pagesNotAudited: failedPages.count };
+    }
     const customExtraction = buildCustomExtraction(extractionRules, pages);
     if (customExtraction) report.customExtraction = customExtraction;
     const crawlSettingsUsed = crawlSettingsSummary(crawlSettings, Boolean(options.crawlAuthUsed));
@@ -588,6 +611,14 @@ export function createAuditEngine({
       delete report.crawlerAccess.aiHeads;
     }
     if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
+    const authority = skipSiteProbes
+      ? null
+      : await lookupBrandAuthority(fetchImpl, {
+          wikidata: siteProbes.wikidata,
+          profiles: pages[0]?.orgSameAs?.profiles || [],
+          youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
+        }).catch(() => null);
+    if (authority) report.brandAuthority = authority;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -600,6 +631,7 @@ export function createAuditEngine({
       listing: listedBusiness(options, startUrl),
       googleUpdated: listedBusiness(options, startUrl)?.googleUpdated || [],
       previous: options.localDepth?.previous || null,
+      history: options.localDepth?.history || [],
       aiAnswers: options.localDepth?.aiAnswers || null,
       host: new URL(startUrl).hostname,
       now: clock.now()
@@ -613,7 +645,13 @@ export function createAuditEngine({
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
-    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin, imageProbes });
+    const qualityAudit = buildQualityAudit({
+      pages,
+      search: options.searchQualityPages || null,
+      origin,
+      imageProbes,
+      rankTracking: options.rankTracking || null
+    });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
       report.qualityAudit = { ...qualityAudit };
@@ -627,7 +665,10 @@ export function createAuditEngine({
         heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
       };
     }
+    const rslUrl = skipSiteProbes ? "" : rslLicenseOf(robots?.ok ? robots.body : "")[0];
+    const rslProbe = rslUrl ? await fetchText(rslUrl, { anyType: true }).catch(() => null) : null;
     const siteFindings = [
+      ...skillpackFindings({ pages, robots, performance, rslProbe }),
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
@@ -819,7 +860,8 @@ export function createAuditEngine({
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
-        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys)
+        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys),
+        goldenPages: gateGoldenPages(options.searchOpportunities.goldenPages, pages)
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
@@ -863,12 +905,7 @@ export function createAuditEngine({
     try {
       return await launchBrowser();
     } catch (error) {
-      const busyError = new Error(
-        "Audit capacity is busy right now. Your audit stays queued and retries automatically."
-      );
-      busyError.code = "BROWSER_BUSY";
-      busyError.cause = error;
-      throw busyError;
+      throw browserLaunchError(error);
     }
   }
 
@@ -908,6 +945,11 @@ export function createAuditEngine({
     let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
     const pages = resume?.pages || [];
+    const failed = {
+      count: Number(resume?.failed?.count || 0),
+      reason: String(resume?.failed?.reason || ""),
+      browserLost: false
+    };
     const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
     const queued = new Set(queue.map(crawlKey));
     const visited = new Set(resume?.visited || []);
@@ -1003,7 +1045,8 @@ export function createAuditEngine({
               crawlOrigin,
               validationBudget: Math.max(0, resourceValidationBudget),
               renderPlan: renderPlan.snapshot(),
-              robotsSkipped: [...robotsSkipped]
+              robotsSkipped: [...robotsSkipped],
+              failed: { count: failed.count, reason: failed.reason }
             }
           };
         }
@@ -1022,7 +1065,14 @@ export function createAuditEngine({
           page = await pending;
         } catch (error) {
           if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
-          console.warn("Audit skipped a page that failed to load", nextUrl, error?.message);
+          failed.count += 1;
+          if (!failed.reason) failed.reason = failedPageReason(error);
+          if (error?.code === "BROWSER_GONE") {
+            failed.browserLost = true;
+            failed.reason = failedPageReason(error);
+            failed.count += Math.max(0, Math.min(queue.length - head, maxPages - pages.length - 1));
+            break;
+          }
           continue;
         }
         if (!page?.isHtml) continue;
@@ -1065,7 +1115,7 @@ export function createAuditEngine({
       finished = true;
     }
 
-    return { pages, validated: Promise.all(validations), checkpoint: null };
+    return { pages, failed, validated: Promise.all(validations), checkpoint: null };
   }
 
   async function inspectPage(
@@ -1565,11 +1615,15 @@ export function createAuditEngine({
       fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
       Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile))
     ]);
+    const files = Object.fromEntries(agentFiles);
+    const specUrl = serviceDescUrl(files.apiCatalog, origin);
+    const openapi = specUrl ? await fetchText(specUrl, { headers: { accept: "application/json" } }) : null;
     const agents = summariseAgentProbes({
       homeUrl,
       homeHeaders: home?.headers || {},
       markdown,
-      files: Object.fromEntries(agentFiles)
+      files,
+      openapi
     });
     agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots
@@ -1704,22 +1758,31 @@ export function createAuditEngine({
     if (typeof options.pageSpeedFetcher === "function") {
       return options.pageSpeedFetcher(url);
     }
-    const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
-    endpoint.searchParams.set("url", url);
-    endpoint.searchParams.set("strategy", "mobile");
-    endpoint.searchParams.append("category", "performance");
-    endpoint.searchParams.set("locale", "en_US");
-    if (options.pageSpeedApiKey) {
-      endpoint.searchParams.set("key", options.pageSpeedApiKey);
-    }
-    const response = await fetchImpl(endpoint.href, {
-      headers: {
-        "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
-      },
-      signal: AbortSignal.timeout(45_000)
-    });
+    const request = (agentic) => {
+      const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
+      endpoint.searchParams.set("url", url);
+      endpoint.searchParams.set("strategy", "mobile");
+      endpoint.searchParams.append("category", "performance");
+      if (agentic) endpoint.searchParams.append("category", "AGENTIC_BROWSING");
+      endpoint.searchParams.set("locale", "en_US");
+      if (options.pageSpeedApiKey) {
+        endpoint.searchParams.set("key", options.pageSpeedApiKey);
+      }
+      return fetchImpl(endpoint.href, {
+        headers: {
+          "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
+        },
+        signal: AbortSignal.timeout(45_000)
+      });
+    };
+    const send = (agentic) =>
+      retryOnceOnTransient(() => request(agentic), { sleep: options.pageSpeedSleep }).catch((error) => {
+        throw error?.name === "TimeoutError" ? new Error(PAGESPEED_REASONS.timeout, { cause: error }) : error;
+      });
+    let response = await send(true);
+    if (response.status === 400) response = await send(false);
     if (!response.ok) {
-      throw new Error(`PageSpeed Insights returned HTTP ${response.status}.`);
+      throw new Error(pageSpeedFailureReason(response.status));
     }
     return response.json();
   }
@@ -2075,22 +2138,90 @@ function memoized(compute) {
   };
 }
 
-function createTabPool(browser, size) {
+function createTabPool(browser, size, { relaunch = null } = {}) {
   let active = 0;
   const waiting = [];
+  let current = Promise.resolve(browser);
+  const launched = [current];
+  let relaunched = false;
+  let lost = null;
+  const goneError = (cause) =>
+    Object.assign(new Error("The audit browser stopped responding, so the crawl stopped early."), {
+      code: "BROWSER_GONE",
+      cause
+    });
+  const handled = new Set();
+  const recover = async (deadBrowser, cause) => {
+    if (lost) return false;
+    if (handled.has(deadBrowser)) {
+      await current.catch(() => null);
+      return !lost;
+    }
+    handled.add(deadBrowser);
+    if (relaunched || typeof relaunch !== "function") {
+      lost = cause;
+      return false;
+    }
+    relaunched = true;
+    Promise.resolve(deadBrowser?.close?.()).catch(() => {});
+    current = Promise.resolve().then(relaunch);
+    launched.push(current);
+    try {
+      await current;
+      return true;
+    } catch (error) {
+      lost = error;
+      return false;
+    }
+  };
+  const attempt = async (task, retried) => {
+    if (lost) throw goneError(lost);
+    const opened = await current;
+    try {
+      return await task(opened);
+    } catch (error) {
+      if (!browserLooksDead(opened, error)) throw error;
+      if (!retried && (await recover(opened, error))) return attempt(task, true);
+      throw goneError(lost || error);
+    }
+  };
   return {
     size,
+    get lost() {
+      return Boolean(lost);
+    },
     async run(task) {
       if (active < size) active += 1;
       else await new Promise((resolve) => waiting.push(resolve));
       try {
-        return await task(await browser);
+        return await attempt(task, false);
       } finally {
         const next = waiting.shift();
         if (next) next();
         else active -= 1;
       }
-    }
+    },
+    close: () =>
+      Promise.allSettled(launched.map((pending) => pending.then((opened) => opened?.close?.()))).then(() => {})
+  };
+}
+
+function failedPageReason(error) {
+  if (error?.code === "BROWSER_GONE") return "the audit browser stopped responding partway through the crawl";
+  const message = String(error?.message || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
+  return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
+}
+
+function failedPagesWarning({ count, reason, browserLost }) {
+  return {
+    title: `${count} ${count === 1 ? "page" : "pages"} could not be loaded`,
+    body: `${count} ${count === 1 ? "page was" : "pages were"} left out of this audit because ${reason || "the pages did not load"}. The score and findings only cover the pages we could load.`,
+    detail: browserLost
+      ? "This report is partial. Run the audit again to cover the rest of the site."
+      : "Run the audit again later. If the same pages keep failing, check that they load in a normal browser."
   };
 }
 
@@ -2686,6 +2817,56 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        firstScreen: (() => {
+          const fold = window.innerHeight || 800;
+          const shown = (node) => {
+            const box = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+          };
+          const above = (node) => node.getBoundingClientRect().top + window.scrollY < fold;
+          const chrome =
+            'nav, footer, [role="navigation"], [class*="cookie" i], [id*="cookie" i], [class*="consent" i]';
+          const label = (node) => (node.textContent || node.value || "").trim().replace(/\s+/g, " ");
+          const ctas = [
+            ...document.querySelectorAll(
+              'button, input[type="submit"], a[role="button"], a[class*="btn" i], a[class*="button" i], a[class*="cta" i]'
+            )
+          ].filter(
+            (node) =>
+              shown(node) && above(node) && label(node) && !node.closest(chrome) && !node.closest("form[role=search]")
+          );
+          const h1 = document.querySelector("h1");
+          const fieldsOf = (form) =>
+            [...form.elements].filter(
+              (field) =>
+                /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) &&
+                !/^(hidden|submit|button|image|reset)$/i.test(field.type || "") &&
+                shown(field)
+            ).length;
+          return {
+            fold,
+            ctas: ctas.slice(0, 3).map((node) => label(node).slice(0, 60)),
+            h1Above: Boolean(h1 && shown(h1) && above(h1)),
+            leadAbove: [...document.querySelectorAll("p")].some(
+              (node) => shown(node) && above(node) && !node.closest(chrome) && label(node).split(" ").length >= 8
+            ),
+            forms: [...document.forms]
+              .filter((form) => form.getAttribute("role") !== "search" && !form.querySelector('input[type="search"]'))
+              .slice(0, 10)
+              .map((form) => ({ fields: fieldsOf(form), action: (form.getAttribute("action") || "").slice(0, 120) }))
+              .filter((form) => form.fields > 0),
+            proof:
+              Boolean(
+                document.querySelector(
+                  '[class*="testimonial" i], [id*="testimonial" i], [class*="logos" i], [class*="customers" i], [class*="trusted" i], [class*="clients" i], [class*="review" i] blockquote'
+                )
+              ) ||
+              /\b(trusted by|loved by|what (our )?(customers|clients) say|testimonials?)\b/i.test(
+                bodyText.slice(0, 20000)
+              )
+          };
+        })(),
         domHygiene: (() => {
           const counts = new Map();
           for (const node of document.querySelectorAll("[id]")) counts.set(node.id, (counts.get(node.id) || 0) + 1);
@@ -3282,7 +3463,10 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     agent: {
       htmlTokens: estimateTokens(html),
       markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
-      tools: agentToolFacts(html)
+      tools: agentToolFacts(html),
+      declaredTools: webmcpPageTools(html),
+      head: agentHeadLinks(head, base.href),
+      jobs: agentFormFacts(html)
     },
     qualityFacts: {
       sentences: qualityTextFacts(
@@ -3290,7 +3474,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
           stripTags(contentMarkup.replace(/<\/(p|li|h[1-6]|div|td|th|tr|dd|dt|blockquote)>|<br\s*\/?>/gi, "\n"))
         )
       ),
-      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0
+      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0,
+      signals: staticContentSignals(contentMarkup, body.replace(/<(header|footer)\b[\s\S]*?<\/\1>/gi, ""))
     },
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
@@ -4500,8 +4685,29 @@ function parsePageSpeedResult(raw = {}) {
       }
     },
     labMetrics,
-    opportunities: topPageSpeedOpportunities(audits)
+    opportunities: topPageSpeedOpportunities(audits),
+    ...(agenticBrowsingOf(lighthouse) ? { agenticBrowsing: agenticBrowsingOf(lighthouse) } : {})
   };
+}
+
+export function agenticBrowsingOf(lighthouse = {}) {
+  const category = lighthouse.categories?.["agentic-browsing"] || lighthouse.categories?.agenticBrowsing;
+  if (!category?.auditRefs?.length) return null;
+  const audits = category.auditRefs
+    .map((ref) => {
+      const audit = lighthouse.audits?.[ref.id];
+      if (!audit) return null;
+      const result =
+        typeof audit.score !== "number" || ["notApplicable", "manual", "informative"].includes(audit.scoreDisplayMode)
+          ? "n/a"
+          : audit.score >= 1
+            ? "pass"
+            : "fail";
+      return { id: ref.id, title: String(audit.title || ref.id).slice(0, 120), result };
+    })
+    .filter(Boolean);
+  const scored = audits.filter((audit) => audit.result !== "n/a");
+  return { passed: scored.filter((audit) => audit.result === "pass").length, total: scored.length, audits };
 }
 
 function metricFromAudit(audit = {}) {
@@ -5521,8 +5727,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-06T03:12:33Z",
-  "/docs/api": "2026-12-06T06:33:38Z",
+  "/docs": "2026-12-06T07:49:55Z",
+  "/docs/api": "2026-12-06T07:49:55Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5537,11 +5743,13 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
-  "/docs/monitoring-and-alerts": "2026-12-06T06:11:22Z",
+  "/docs/monitoring-and-alerts": "2026-12-06T07:49:55Z",
   "/docs/chrome-extension": "2026-12-06T02:16:04Z",
-  "/docs/ai-visibility": "2026-12-05T16:17:01Z",
-  "/docs/rank-tracking": "2026-12-06T06:02:00Z",
-  "/docs/backlinks": "2026-12-05T16:17:01Z",
+  "/docs/ai-visibility": "2026-12-06T07:49:55Z",
+  "/docs/rank-tracking": "2026-12-06T07:49:55Z",
+  "/docs/backlinks": "2026-12-06T07:49:55Z",
+  "/docs/keyword-research": "2026-12-06T07:49:55Z",
+  "/docs/post-stack": "2026-12-06T07:49:55Z",
   "/docs/agency-white-label": "2026-12-05T21:33:54Z",
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
@@ -5550,20 +5758,27 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/plans": "2026-12-06T06:02:00Z",
   "/docs/bigquery-export": "2026-12-06T03:00:53Z",
   "/docs/callrail": "2026-12-06T03:00:53Z",
-  "/docs/privacy-analytics": "2026-12-06T03:00:53Z",
+  "/docs/privacy-analytics": "2026-12-06T07:49:55Z",
   "/docs/deploy-hooks": "2026-12-06T03:00:53Z",
   "/docs/send-to-trackers": "2026-12-06T03:00:53Z",
   "/docs/site-migration": "2026-12-06T03:00:53Z",
+  "/docs/key-page-watch": "2026-12-06T07:32:25Z",
+  "/docs/ip-allowlist": "2026-12-06T07:32:25Z",
+  "/docs/company-sso": "2026-12-06T07:32:25Z",
+  "/docs/meta-templates": "2026-12-06T07:32:25Z",
+  "/docs/index-now": "2026-12-06T07:32:25Z",
+  "/docs/excel-export": "2026-12-06T07:32:25Z",
+  "/docs/n8n": "2026-12-06T07:49:55Z",
   "/docs/billing": "2026-12-06T03:00:53Z",
   "/docs/refunds": "2026-12-06T03:00:53Z",
   "/docs/referrals": "2026-12-06T03:12:33Z",
   "/docs/delete-account": "2026-12-06T03:00:53Z",
   "/docs/api-keys": "2026-12-06T02:41:43Z",
-  "/docs/webhooks": "2026-12-06T03:20:18Z",
-  "/docs/mcp": "2026-12-06T06:33:38Z",
+  "/docs/webhooks": "2026-12-06T07:49:55Z",
+  "/docs/mcp": "2026-12-06T06:57:52Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T06:33:38Z",
-  "/issues": "2026-12-06T06:33:38Z",
+  "/checks": "2026-12-06T07:49:55Z",
+  "/issues": "2026-12-06T07:49:55Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
@@ -5637,7 +5852,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/ai-crawler-checker": "2026-12-05T16:19:14Z",
   "/tools/structured-data-validator": "2026-12-05T16:19:14Z",
   "/tools/core-web-vitals": "2026-12-05T16:19:14Z",
-  "/integrations": "2026-12-05T11:26:04Z",
+  "/integrations": "2026-12-06T07:32:25Z",
   "/integrations/google-search-console": "2026-12-05T16:05:30Z",
   "/integrations/google-analytics-4": "2026-12-05T16:05:30Z",
   "/integrations/bing-webmaster-tools": "2026-12-05T16:05:30Z",
@@ -5655,9 +5870,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/asana": "2026-12-05T16:05:30Z",
   "/integrations/google-ads": "2026-12-05T16:05:30Z",
   "/integrations/microsoft-advertising": "2026-12-05T16:05:30Z",
-  "/integrations/mcp": "2026-12-06T06:33:38Z",
-  "/integrations/api-webhooks": "2026-12-05T16:05:30Z",
-  "/integrations/zapier": "2026-12-05T16:05:30Z",
+  "/integrations/mcp": "2026-12-06T07:32:25Z",
+  "/integrations/api-webhooks": "2026-12-06T07:32:25Z",
+  "/integrations/zapier": "2026-12-06T07:32:25Z",
+  "/integrations/n8n": "2026-12-06T07:32:25Z",
   "/glossary": "2026-12-05T11:23:17Z",
   "/glossary/canonical-tag": "2026-12-05T16:05:30Z",
   "/glossary/noindex": "2026-12-05T16:05:30Z",

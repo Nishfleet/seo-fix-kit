@@ -1,3 +1,5 @@
+import { collectAgentTools } from "./agent-tool-quality.js";
+
 export const AGENT_DISCOVERY_FILES = [
   { key: "apiCatalog", path: "/.well-known/api-catalog", label: "API catalog (RFC 9727)", tier: "saas" },
   {
@@ -16,6 +18,7 @@ export const AGENT_DISCOVERY_FILES = [
   },
   { key: "agentSkills", path: "/.well-known/agent-skills/index.json", label: "Agent Skills index", tier: "saas" },
   { key: "aiCatalog", path: "/.well-known/ai-catalog.json", label: "AI catalog (draft)", tier: "any" },
+  { key: "agentsJson", path: "/.well-known/agents.json", label: "agents.json (IETF draft)", tier: "any" },
   {
     key: "oauth",
     path: "/.well-known/oauth-authorization-server",
@@ -162,6 +165,10 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
   return `${text}\n`;
 }
 
+const RISKY_TOOL =
+  /\b(?:delete|remove|destroy|cancel|buy|purchase|checkout|check out|pay|payment|order|place order|send|transfer|subscribe|unsubscribe|book)\b/i;
+const CONFIRM_STEP = /requestUserInteraction|\bconfirm\s*\(|userConfirm|requireConfirmation/;
+
 export function agentToolFacts(html = "") {
   const forms = [...String(html).matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((match) => match[0]);
   const declared = forms.filter((form) => /\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0])).length;
@@ -181,9 +188,32 @@ export function agentToolFacts(html = "") {
       return "";
     })
     .filter(Boolean);
+  const riskyForms = forms
+    .map((form) => form.match(/<form\b[^>]*>/i)[0])
+    .filter((open) => /\stoolname\s*=/i.test(open) && /\stoolautosubmit\b/i.test(open))
+    .map((open) => ({
+      name: open.match(/\stoolname\s*=\s*["']([^"']*)["']/i)?.[1] || "",
+      text: `${open.match(/\stoolname\s*=\s*["']([^"']*)["']/i)?.[1] || ""} ${open.match(/\stooldescription\s*=\s*["']([^"']*)["']/i)?.[1] || ""} ${open.match(/\saction\s*=\s*["']([^"']*)["']/i)?.[1] || ""}`
+    }))
+    .filter((form) => RISKY_TOOL.test(form.text))
+    .map((form) => form.name || "unnamed form");
+  const scripts = [...String(html).matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
+    (match) => match[1]
+  );
+  const riskyScripted = scripts
+    .filter((source) => /modelContext\s*\.\s*registerTool/.test(source) && !CONFIRM_STEP.test(source))
+    .flatMap((source) =>
+      [...source.matchAll(/registerTool\s*\(\s*\{[\s\S]{0,400}?\bname\s*:\s*["'`]([^"'`]+)["'`]/g)].map(
+        (match) => match[1]
+      )
+    )
+    .filter((name) => RISKY_TOOL.test(name.replace(/[_-]/g, " ")));
+  const usesNavigator = /navigator\s*\.\s*modelContext/.test(html);
   return {
     webmcpTools: declared,
     webmcpScript: /navigator\.modelContext|modelContext\.(registerTool|provideContext)/.test(html),
+    webmcpNavigatorOnly: usesNavigator && !/document\s*\.\s*modelContext/.test(html),
+    riskyTools: [...new Set([...riskyForms, ...riskyScripted])].slice(0, 5),
     callableForms: [...new Set(kinds)]
   };
 }
@@ -241,12 +271,13 @@ export function nlwebAnswer(result) {
   };
 }
 
-/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, files?: Record<string, any> }} [input] */
+/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, files?: Record<string, any>, openapi?: any }} [input] */
 export function summariseAgentProbes({
   homeUrl = "",
   homeHeaders = { vary: "", link: "" },
   markdown = null,
-  files = {}
+  files = {},
+  openapi = null
 } = {}) {
   const found = AGENT_DISCOVERY_FILES.map((file) => {
     const result = files[file.key];
@@ -274,7 +305,8 @@ export function summariseAgentProbes({
     files: found,
     nlweb: nlwebAnswer(files.nlweb),
     botSignatures: botSignatureDirectory(Object.entries(files).find(([key]) => key === "botSignatures")?.[1]),
-    paymentRequired: Object.values(files).some((result) => result?.status === 402)
+    paymentRequired: Object.values(files).some((result) => result?.status === 402),
+    tools: collectAgentTools({ files, openapi })
   };
 }
 
@@ -290,9 +322,17 @@ const isSaas = (pages) =>
     return /\/(docs|api|developers?|login|signin|sign-in|app)\b/i.test(href) && /\/pricing\b/i.test(href);
   });
 
+const hasProducts = (pages) =>
+  pages.some((page) =>
+    (page.static?.schemaTypes || page.rendered?.schemaTypes || []).some((type) =>
+      /^(product|productgroup)$/i.test(type)
+    )
+  );
+
 export function siteKind(pages = []) {
-  if (isStore(pages)) return "store";
+  if (hasProducts(pages)) return "store";
   if (isSaas(pages)) return "saas";
+  if (isStore(pages)) return "store";
   return "content";
 }
 
@@ -316,6 +356,8 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     ...(page.static?.agent?.tools || {})
   }));
   const webmcp = tools.some((row) => row.webmcpTools > 0 || row.webmcpScript);
+  const navigatorOnly = tools.filter((row) => row.webmcpNavigatorOnly);
+  const riskyTools = tools.filter((row) => row.riskyTools?.length);
   const callable = tools.filter((row) => row.callableForms?.length && !row.webmcpTools);
   const present = (probes.files || []).filter((file) => file.present);
   const access = checks.crawlerAccess || {};
@@ -375,6 +417,8 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     tokenSavingsPercent: Math.max(0, savings),
     sampleTokens: tokens[0] || null,
     webmcp,
+    navigatorOnly: navigatorOnly.slice(0, 10).map((row) => ({ url: row.url, label: row.label })),
+    riskyTools: riskyTools.slice(0, 10).map((row) => ({ url: row.url, label: row.label, tools: row.riskyTools })),
     callableForms: callable.slice(0, 10),
     botSignatures: probes.botSignatures || null,
     nlweb: probes.nlweb || null,
@@ -488,6 +532,38 @@ export function addAgentReadinessRepairs(check = {}, add) {
       estimatedEffort: "30-90 min",
       workType: "config",
       docsUrl: "https://developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/"
+    });
+  }
+  if (check.navigatorOnly?.length) {
+    add({
+      issueId: "agent-readiness-webmcp-navigator",
+      severity: "warning",
+      title: "AI Answer Readiness: WebMCP tools use the old navigator.modelContext API",
+      affectedPages: check.navigatorOnly,
+      proof: `${plural(check.navigatorOnly.length, "page")} register WebMCP tools on navigator.modelContext and never on document.modelContext.`,
+      why: "Chrome removed navigator.modelContext in favour of document.modelContext, so tools registered the old way no longer exist for browser agents.",
+      fix: "Call document.modelContext.registerTool(...) instead of navigator.modelContext.registerTool(...). If you must support older builds, feature-detect both.",
+      snippet:
+        "(document.modelContext || navigator.modelContext)?.registerTool({ name, description, inputSchema, execute })",
+      acceptance: "Lighthouse's Agentic Browsing category lists the tools as registered in current Chrome.",
+      estimatedEffort: "15-30 min",
+      workType: "code",
+      docsUrl: "https://developer.chrome.com/docs/ai/webmcp/updates"
+    });
+  }
+  if (check.riskyTools?.length) {
+    add({
+      issueId: "agent-readiness-webmcp-confirm",
+      severity: "warning",
+      title: "AI Answer Readiness: agent tools can buy, send or delete without asking the user",
+      affectedPages: check.riskyTools.map(({ url, label }) => ({ url, label })),
+      proof: `${check.riskyTools.map((row) => `${row.label}: ${row.tools.join(", ")}`).join("; ")}.`,
+      why: "A browser agent can call a WebMCP tool on its own. A tool that places an order, sends a message or deletes data without a confirmation step can act on a misunderstood prompt or a prompt injection.",
+      fix: "Drop toolautosubmit from forms that buy, send or delete, so the user presses submit. In scripted tools, call the agent's requestUserInteraction (or show your own confirm step) before the action runs.",
+      acceptance: "Every tool that spends money, sends something or deletes data waits for the user to confirm.",
+      estimatedEffort: "30-90 min",
+      workType: "code",
+      docsUrl: "https://developer.chrome.com/docs/ai/webmcp/imperative-api"
     });
   }
   if (check.kind === "store" && !check.present?.includes("Universal Commerce Protocol profile")) {

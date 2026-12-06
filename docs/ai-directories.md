@@ -67,6 +67,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `record_outreach`        | Record link outreach                                              | no        | no          | yes        | no         |
 | `serp_insights`          | Google results insights                                           | yes       | no          | yes        | no         |
 | `serp_settings`          | Group keywords or set the rank drop alert                         | no        | no          | yes        | no         |
+| `set_rank_devices`       | Track Google positions on desktop, mobile or both                 | no        | no          | yes        | no         |
 | `get_keyword_trends`     | Long-run keyword trends                                           | yes       | no          | yes        | no         |
 | `gsc_list_properties`    | List Search Console properties                                    | yes       | no          | yes        | yes        |
 | `gsc_opportunities`      | Find Search Console opportunities                                 | yes       | no          | yes        | yes        |
@@ -86,6 +87,11 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `bing_submit_urls` | Submit URLs to Bing | no | no | yes | yes |
 | `bing_submit_sitemap` | Submit a sitemap to Bing | no | no | yes | yes |
 | `bing_ai_citations` | Read a Bing AI Performance export | yes | no | yes | yes |
+| `get_ai_crawlers` | AI crawler visits to a site | yes | no | yes | no |
+| `get_ai_referrals` | AI referral visits from GA4 | yes | no | yes | yes |
+| `get_ai_visibility` | AI visibility for tracked sites | yes | no | yes | no |
+| `get_ai_visibility_trend` | AI visibility trend | yes | no | yes | no |
+| `ai_visibility_explore` | Ask AI engines one question | no | no | no | yes |
 | `list_site_notes`        | List chart notes for a site                                       | yes       | no          | yes        | no         |
 | `add_site_note`          | Add a chart note                                                  | no        | no          | no         | no         |
 | `delete_site_note`       | Delete a chart note                                               | no        | yes         | yes        | no         |

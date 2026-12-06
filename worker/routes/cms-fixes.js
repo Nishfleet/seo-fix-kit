@@ -155,7 +155,7 @@ export async function unlockedReportContext(request, env, reportId) {
 const repairItems = async (env, context) =>
   ensureRepairQueueRows(env, context.access, context.reportId, context.report);
 
-const candidateOps = async (env, context) =>
+export const candidateOps = async (env, context) =>
   opsFromDrafts(
     await loadAiDrafts(env, context.access.ownerEmail, context.reportId),
     mergeOps([
@@ -248,7 +248,7 @@ const loadApplication = async (env, context, applicationId) =>
     .bind(String(applicationId || ""), context.reportId, context.access.ownerEmail)
     .first();
 
-async function setQueueStatus(env, context, issueIds, status) {
+export async function setQueueStatus(env, context, issueIds, status) {
   const ids = [...new Set(issueIds.filter(Boolean))];
   if (!ids.length) return;
   await env.WAITLIST_DB.prepare(
@@ -941,7 +941,7 @@ function cmsSignInBroken(env, ownerEmail, connection, adapter) {
   });
 }
 
-async function finishApplication(
+export async function finishApplication(
   env,
   id,
   status,
@@ -999,6 +999,18 @@ export async function rollbackCmsFix(request, env, params) {
   return jsonNoStore({ ok: result.ok, application: publicApplication(await loadApplication(env, context, row.id)) });
 }
 
+export async function fetchLiveHtml(pageUrl) {
+  const url = new URL(pageUrl);
+  url.searchParams.set("sfk_verify", String(Date.now()));
+  const response = await customerSiteRequest(
+    url.href,
+    { headers: { accept: "text/html", "cache-control": "no-cache", "user-agent": "SEOFixKitVerifier/1.0" } },
+    { followRedirects: true }
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.text()).slice(0, 2_000_000);
+}
+
 export async function verifyCmsFix(request, env, params, ctx) {
   const context = await unlockedReportContext(request, env, params.id);
   if (context.response) return context.response;
@@ -1006,21 +1018,7 @@ export async function verifyCmsFix(request, env, params, ctx) {
   if (!row) return jsonNoStore({ error: "Change not found." }, 404);
   if (row.status !== "applied") return jsonNoStore({ error: "Only applied changes can be verified." }, 409);
   const changes = parseJson(row.changes_json, []);
-  const verify = await verifyLive(
-    async (pageUrl) => {
-      const url = new URL(pageUrl);
-      url.searchParams.set("sfk_verify", String(Date.now()));
-      const response = await customerSiteRequest(
-        url.href,
-        { headers: { accept: "text/html", "cache-control": "no-cache", "user-agent": "SEOFixKitVerifier/1.0" } },
-        { followRedirects: true }
-      );
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return (await response.text()).slice(0, 2_000_000);
-    },
-    changes,
-    { redirectTarget: siteRedirectTarget }
-  );
+  const verify = await verifyLive(fetchLiveHtml, changes, { redirectTarget: siteRedirectTarget });
   let rerunJobId = row.rerun_job_id || "";
   if (!rerunJobId) {
     const targetUrl = context.report.url || context.row.url;
@@ -1039,4 +1037,19 @@ export async function verifyCmsFix(request, env, params, ctx) {
     .run();
   const application = await withRerun(env, context, publicApplication(await loadApplication(env, context, row.id)));
   return jsonNoStore({ ok: true, application });
+}
+
+const APPLYING_STALE_MINUTES = 15;
+const INTERRUPTED_APPLY_MESSAGE =
+  "This change was interrupted before it finished, so some edits may already be live in your CMS. Roll it back to restore the previous values, then apply it again.";
+
+export async function sweepInterruptedFixApplications(env, { now = Date.now() } = {}) {
+  const at = new Date(now).toISOString();
+  const result = await env.WAITLIST_DB.prepare(
+    `UPDATE fix_applications SET status = 'failed', error = ?, updated_at = ?
+      WHERE rowid IN (SELECT rowid FROM fix_applications WHERE status = 'applying' AND updated_at < ? LIMIT 200)`
+  )
+    .bind(INTERRUPTED_APPLY_MESSAGE, at, new Date(now - APPLYING_STALE_MINUTES * 60_000).toISOString())
+    .run();
+  return Number(result?.meta?.changes || 0);
 }

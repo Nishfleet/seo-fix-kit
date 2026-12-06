@@ -26,7 +26,7 @@ const AREAS = [
   [/^\/v1\/audits\/[^/]+\/(repair-actions|repair-queue|ads-changes|ad-drafts|outreach|serp-insights)(\/|$)/, "fixes"],
   [/^\/v1\/audits\/[^/]+\/post-stacks\/check$/, "audits"],
   [/^\/v1\/audits\/[^/]+\/post-stacks(\/|$)/, "fixes"],
-  [/^\/v1\/(audits|page-check|draft-check|looker)(\/|$)/, "audits"],
+  [/^\/v1\/(audits|page-check|draft-check|looker|ai-visibility|content-briefs)(\/|$)/, "audits"],
   [/^\/v1\/large-crawls(\/|$)/, "large_crawls"],
   [/^\/v1\/(search-console|bing)(\/|$)/, "search_console"],
   [/^\/v1\/(projects|sites|webhooks|links)(\/|$)/, "projects"]

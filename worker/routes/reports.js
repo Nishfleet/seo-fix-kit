@@ -1,3 +1,5 @@
+import { issueSheets } from "../../shared/issue-list.js";
+import { XLSX_TYPE, xlsxWorkbook } from "../../shared/xlsx.js";
 import { issuePatternKey, projectedScore } from "../../shared/audit-engine.js";
 import { normalizeFixRequestStatus } from "../../shared/fulfillment.js";
 import { dodoRepairSprintCheckoutConfigStatus } from "../../shared/dodo.js";
@@ -36,7 +38,12 @@ import {
 import { hasAgencyExtras, hasAnyPaidPlan } from "../lib/paid-features.js";
 import { teaseReport } from "../../shared/report-teaser.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
-import { deleteReportRowsWithBlobs, ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
+import {
+  deleteReportRowsWithBlobs,
+  ownerReportRow,
+  reportDataUnavailable,
+  reportJsonForRow
+} from "../lib/report-data.js";
 import { fixRequestResponse, repairProposalResponse } from "../lib/serializers.js";
 import { cleanText, isSafeReportId, isSafeUuid, normalizeEmail, parseJson } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
@@ -700,11 +707,14 @@ async function getSavedReport(request, env) {
   const relative = decodeURIComponent(url.pathname.slice("/api/reports/".length));
   const wantsBrief = relative.endsWith("/brief.md");
   const wantsRemediationBrief = relative.endsWith("/remediation-brief.json");
+  const wantsWorkbook = relative.endsWith("/issues.xlsx");
   const id = wantsBrief
     ? relative.slice(0, -"/brief.md".length)
     : wantsRemediationBrief
       ? relative.slice(0, -"/remediation-brief.json".length)
-      : relative;
+      : wantsWorkbook
+        ? relative.slice(0, -"/issues.xlsx".length)
+        : relative;
   if (!isSafeReportId(id)) return json({ error: "Report not found." }, 404);
 
   const row = await env.WAITLIST_DB.prepare(
@@ -731,7 +741,10 @@ async function getSavedReport(request, env) {
   }
 
   const reportJson = await reportJsonForRow(env, row);
-  if (!reportJson) return json({ error: "Report not found." }, 404);
+  if (!reportJson) {
+    const unavailable = await reportDataUnavailable(env, row);
+    return json({ error: unavailable.message, code: unavailable.code }, unavailable.httpStatus);
+  }
   const report = applyIgnoredIssues(
     JSON.parse(reportJson),
     await ignoreRulesFor(env, row.owner_email || access.ownerEmail, row.target_host)
@@ -744,7 +757,19 @@ async function getSavedReport(request, env) {
 
   const fullAccess = await hasFullReportAccess(env, access, id);
   report.earlyBird = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE);
-  if (!fullAccess && (wantsBrief || wantsRemediationBrief)) return planRequiredResponse();
+  if (!fullAccess && (wantsBrief || wantsRemediationBrief || wantsWorkbook)) return planRequiredResponse();
+
+  if (wantsWorkbook) {
+    const issues = (report.findings || []).filter((finding) => finding.severity !== "good");
+    return new Response(xlsxWorkbook(issueSheets(issues, report.repairPlan || [])), {
+      headers: {
+        "cache-control": "no-store",
+        "content-disposition": `attachment; filename="seofixkit-${id}-issues.xlsx"`,
+        "content-type": XLSX_TYPE,
+        "x-robots-tag": "noindex, nofollow"
+      }
+    });
+  }
 
   if (wantsBrief) {
     return new Response(report.repairBrief || "# SEO Fix Kit repair brief\n", {

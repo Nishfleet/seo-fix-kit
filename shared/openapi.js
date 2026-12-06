@@ -1,4 +1,5 @@
 import { VERSION } from "./audit-engine.js";
+import { WEBHOOK_EVENTS } from "./webhook-events.js";
 
 export const OPENAPI = {
   openapi: "3.1.0",
@@ -27,9 +28,162 @@ export const OPENAPI = {
       name: "Bing",
       description:
         "Read and act on your connected Bing Webmaster Tools: queries, pages, crawl problems, URL and sitemap submits."
-    }
+    },
+    {
+      name: "AI visibility",
+      description:
+        "How ChatGPT, Claude, Perplexity, Gemini, Grok and Brave answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
+    },
+    { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." }
   ],
   paths: {
+    "/v1/ai-visibility/sites": {
+      get: {
+        operationId: "listAiVisibilitySites",
+        summary: "List AI visibility sites",
+        description:
+          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip and the plan's caps. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Sites, plan and engines.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilitySite",
+        summary: "Get one AI visibility site",
+        description:
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "The site and its latest answers.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/trend": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityTrend",
+        summary: "AI visibility trend",
+        description:
+          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Latest numbers, trend and daily strip.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/run": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      post: {
+        operationId: "runAiVisibilityCheck",
+        summary: "Queue a full AI visibility check",
+        description:
+          "Queues a full check of every tracked question on every engine within 15 minutes, once per 24 hours per site. Engine calls are included in the plan and capped per run (Pro 120 answers, Agency 180).",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Queued.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" },
+          429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/ai-visibility/explore": {
+      post: {
+        operationId: "exploreAiVisibility",
+        summary: "Ask AI engines one question",
+        description:
+          "Asks one question of the chosen engines (all that are on by default) with live web search, and returns each answer, its sources and, when brand or host is given, whether it names and cites the brand. Without confirm it only returns the estimate: answers, provider cost and how many of today's explore answers are left (Pro 20 a day, Agency 60). Send confirm: true to ask.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["prompt"],
+                properties: {
+                  prompt: { type: "string", maxLength: 400 },
+                  engines: {
+                    type: "array",
+                    items: { type: "string", enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "brave"] }
+                  },
+                  brand: { type: "string", maxLength: 60 },
+                  host: { type: "string", maxLength: 300 },
+                  competitors: { type: "array", maxItems: 5, items: { type: "string" } },
+                  confirm: { type: "boolean" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The estimate (confirmRequired: true) or the answers.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          503: {
+            description: "No answer engine is switched on.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          }
+        }
+      }
+    },
     "/v1/looker/audits": {
       get: {
         operationId: "listLookerAuditRows",
@@ -788,6 +942,73 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-depth": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getRankDepth",
+        summary: "Get rank positions to 100",
+        description:
+          "Latest Google position per tracked keyword, to 100 for keywords outside the top 10 (checked after each audit) and to 30 every day for keywords on daily checks, with the depth each check looked to, the ranking URL, change and up to 14 checks of history. Also returns the plan's limits and whether daily checks are on. No new data calls. Needs a paid plan.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "Positions and limits.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDepth"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDepth: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "setDailyRankChecks",
+        summary: "Turn daily rank checks on or off",
+        description:
+          "When on, the site's busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", required: ["daily"], properties: { daily: { type: "boolean" } } },
+              example: { daily: true }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Updated positions and settings.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDepth"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDepth: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/keyword-research": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       post: {
@@ -817,6 +1038,247 @@ export const OPENAPI = {
         responses: {
           200: {
             description: "Keywords, and gap for another domain.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/keyword-gap": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "keywordGap",
+        summary: "Keyword gap against competitors",
+        description:
+          "Keywords up to 5 competitor domains rank for in their top 20 where the audited site ranks lower or not at all, merged into one list, with branded terms of every domain removed and grouped by search intent (commercial, transactional, informational, navigational). Each keyword lists which competitors rank and where, with volume, CPC and difficulty; each competitor gets its estimated organic traffic and keyword count. One paid call from your plan's monthly data allowance per new domain, the audited site included; cached 14 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["competitors"],
+                properties: {
+                  competitors: { type: "array", items: { type: "string" }, maxItems: 5 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { competitors: ["rival.com", "other.com"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Merged gap, intent groups and competitor sizes.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/competitors": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "findCompetitors",
+        summary: "Find the site's search competitors",
+        description:
+          "The domains that keep showing up in Google's results for the audited site's keywords. First from the results already stored for the site's tracked keywords (free); with fewer than 3 found, one paid call finds the domains that share the most ranking keywords with the site, with shared keywords, average position, keyword count and estimated traffic (cached 14 days). Pass source stored to skip the paid call.",
+        tags: ["Links"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  source: { type: "string", enum: ["auto", "stored"] },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { source: "auto" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Competitor domains and where they came from.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/keyword-metrics": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "keywordMetrics",
+        summary: "Keyword metrics",
+        description:
+          'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, plus click value (monthly volume times CPC), for sizing pages such as "X vs Y" or "X for Y". One paid call from your plan\'s monthly data allowance per new list; cached 30 days.',
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["keywords"],
+                properties: {
+                  keywords: { type: "array", items: { type: "string", maxLength: 80 }, maxItems: 100 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { keywords: ["crm for startups", "hubspot vs pipedrive"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Metrics per keyword.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/serp-results": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "serpResults",
+        summary: "Check Google page one",
+        description:
+          "Google's top 10 for one search term right now, with the audited site's position, AI Overview sources and result features. One paid results call from your plan's monthly data allowance; the same term is reused from cache for 6 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["keyword"],
+                properties: {
+                  keyword: { type: "string", maxLength: 80 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { keyword: "best crm for startups" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The top 10 and the site's position.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/competitor-playbook": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getCompetitorPlaybook",
+        summary: "Get the competitor playbook",
+        description: "The competitor playbook last built for this audit, or null.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The stored playbook or null.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      post: {
+        operationId: "uploadCompetitorPlaybook",
+        summary: "Build a competitor playbook",
+        description:
+          "Send a competitor's Top Pages CSV export (from Ahrefs, Semrush or any tool, or a plain list of URLs) as csv, and get back the competitor's page groups you don't cover yet, ranked by their traffic, as a content calendar. Replaces the stored playbook. No data calls.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", required: ["csv"], properties: { csv: { type: "string" } } },
+              example: { csv: "URL,Traffic\\nhttps://rival.com/blog/a,1200" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The playbook.",
             content: {
               "application/json": {
                 schema: {
@@ -1258,6 +1720,90 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-devices": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getRankDevices",
+        summary: "Get the rank check device",
+        description:
+          "Which device the site's Google rank checks use: desktop, mobile or both, and whether mobile checks are available.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The device setting for the audited site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDevices"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDevices: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                        mobileReady: { type: "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "setRankDevices",
+        summary: "Track on desktop, mobile or both",
+        description:
+          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Mobile needs the DataForSEO results provider.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["devices"],
+                properties: { devices: { type: "string", enum: ["desktop", "mobile", "both"] } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The device setting for the audited site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDevices"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDevices: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                        mobileReady: { type: "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/keyword-trends": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -1369,6 +1915,149 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/content-briefs": {
+      get: {
+        operationId: "listContentBriefs",
+        summary: "List content briefs",
+        description:
+          "Your 30 most recent content briefs: id, search term, market, site and when the competing pages were read.",
+        tags: ["Content"],
+        responses: {
+          200: {
+            description: "Your briefs.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      post: {
+        operationId: "createContentBrief",
+        summary: "Build a content brief",
+        description:
+          "Reads the pages ranking in Google for a search term (or up to 5 URLs you pass) and returns the terms they share with typical counts, their sections, typical length and the key facts that the AI Overview or at least two pages state. The same term, market and URLs within 7 days returns the saved brief at no cost; otherwise Google's top results use one paid call from your plan's monthly data allowance. Pass a draft as html (HTML or Markdown) with title to get its score in the same call.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["keyword"],
+                properties: {
+                  keyword: { type: "string", maxLength: 120 },
+                  site: { type: "string", description: "Your site, so its own pages are left out of the comparison." },
+                  country: { type: "string", minLength: 2, maxLength: 2, description: "Market, like US or GB." },
+                  competitorUrls: { type: "array", maxItems: 5, items: { type: "string" } },
+                  refresh: { type: "boolean", description: "Read the pages again even if a saved brief is fresh." },
+                  title: { type: "string", maxLength: 300 },
+                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." }
+                }
+              },
+              example: { keyword: "trail running shoes", site: "example.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The brief, and the draft's score when one was sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          422: { $ref: "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+      ],
+      get: {
+        operationId: "getContentBrief",
+        summary: "Get a content brief",
+        description: "One saved brief: competing pages, shared terms with typical counts and common sections.",
+        tags: ["Content"],
+        responses: {
+          200: {
+            description: "The brief.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}/score": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+      ],
+      post: {
+        operationId: "scoreContentDraft",
+        summary: "Score a draft against a brief",
+        description:
+          "Scores a draft out of 100 against a saved brief with no data calls: missing and thin terms, length, where the search term appears, sections and structured data to add, fact coverage (factCoverage: key facts covered and missing), wording to review (inclusiveLanguage), and next actions. Call it as often as you like while writing.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  title: { type: "string", maxLength: 300 },
+                  html: { type: "string", description: "HTML or Markdown." }
+                }
+              },
+              example: { title: "Trail running shoes", html: "# Trail running shoes\n## Heel drop\n..." }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The score.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
         }
       }
     },
@@ -1688,6 +2377,127 @@ export const OPENAPI = {
           },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/sites/{host}/ai-crawlers": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAiCrawlers",
+        summary: "AI crawler visits and crawls per visit",
+        description:
+          "What the site's crawler beacon saw in the last 30 days: AI and search crawler hits, the pages AI crawlers read most, their errors, silent crawlers, pages read but never cited, and crawlToVisit, the crawls each AI engine made per visit it sent back, with a weekly trend. policy recommends allow, watch, charge or block for each AI bot, with robots.txt and Content-Signal lines. Returns connected false when no beacon is installed.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The crawler summary, or connected false with setup steps.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "connected"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    connected: { type: "boolean" },
+                    message: { type: "string" },
+                    connectedAt: { type: "string" },
+                    lastSeenAt: { type: "string" },
+                    summary: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
+    "/v1/sites/{host}/agent-desk": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAgentDesk",
+        summary: "Questions AI agents asked the site's agent desk",
+        description:
+          "The hosted agent desk answers AI agents from the site's own pages over MCP, an NLWeb-style /ask endpoint and A2A. This returns whether it is on, its endpoints and proxy snippets, the facts it serves, and the last 30 days of questions: totals, answered share, questions per agent, the most asked questions and the questions no page answered. Pro and Agency Workspace.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The desk state and question summary, or enabled false with how to turn it on.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "enabled"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    enabled: { type: "boolean" },
+                    message: { type: "string" },
+                    indexedAt: { type: "string" },
+                    pages: { type: "integer" },
+                    endpoints: { type: "object", additionalProperties: true },
+                    facts: { type: "object", additionalProperties: true },
+                    summary: { type: ["object", "null"], additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
+    "/v1/sites/{host}/ai-referrals": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAiReferrals",
+        summary: "AI referral visits from GA4",
+        description:
+          "Reads the connected GA4 property for the site: sessions and key events sent by AI assistants by source and landing page, key events per session for AI visitors against organic search, pages with Google organic visits but no AI visits, and crawls per AI visit when a crawler beacon is installed. Up to 100 reports a day.",
+        tags: ["Sites"],
+        parameters: [
+          {
+            name: "period",
+            in: "query",
+            required: false,
+            description: "How far back to look. Defaults to 28d.",
+            schema: { type: "string", enum: ["7d", "28d", "90d"] }
+          }
+        ],
+        responses: {
+          200: {
+            description: "The AI referral report.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "period", "ai", "organic", "strongInGoogleNoAi"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    period: { type: "string" },
+                    property: { type: "object", properties: { id: { type: "string" }, name: { type: "string" } } },
+                    ai: { type: "object", additionalProperties: true },
+                    organic: { type: "object", additionalProperties: true },
+                    strongInGoogleNoAi: { type: "array", items: { type: "object", additionalProperties: true } },
+                    crawlToVisit: { type: ["object", "null"], additionalProperties: true },
+                    policy: { type: ["object", "null"], additionalProperties: true },
+                    currencyCode: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" }
         }
       }
     },
@@ -2075,7 +2885,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts, up to 5 per account. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, repair_action.fixed, repair_action.regressed and site.expiring.",
+          "Adds a public HTTPS URL that receives event posts, up to 5 per account. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost and connection.broken. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -3722,21 +4532,7 @@ export const OPENAPI = {
       },
       WebhookEvent: {
         type: "string",
-        enum: [
-          "audit.completed",
-          "audit.failed",
-          "large_crawl.created",
-          "large_crawl.ready_to_merge",
-          "page.critical_change",
-          "repair_action.drafted",
-          "repair_action.approved",
-          "repair_action.applied",
-          "repair_action.fixed",
-          "repair_action.regressed",
-          "repair_action.client_approved",
-          "repair_action.client_rejected",
-          "site.expiring"
-        ]
+        enum: [...WEBHOOK_EVENTS]
       },
       Webhook: {
         type: "object",

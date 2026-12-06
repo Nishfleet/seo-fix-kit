@@ -3,7 +3,12 @@ import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
-import { apiDraftCheck, scoreContent } from "../worker/routes/content-score.js";
+import {
+  apiCreateContentBrief,
+  apiDraftCheck,
+  apiScoreContentDraft,
+  scoreContent
+} from "../worker/routes/content-score.js";
 import { pushToTracker } from "../worker/routes/integrations.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
@@ -215,7 +220,10 @@ test("a verified owner queues an audit, it is persisted and enqueued, and the ow
   assert.equal(rows[0].max_pages, 10);
   assert.ok(rows[0].expires_at > new Date().toISOString());
 
-  assert.deepEqual(world.queue.messages, [{ kind: "audit-job", jobId: body.jobId, appOrigin: ORIGIN }]);
+  assert.deepEqual(world.queue.messages, [
+    { kind: "audit-job", jobId: body.jobId, appOrigin: ORIGIN, enqueuedAt: rows[0].enqueued_at }
+  ]);
+  assert.ok(rows[0].enqueued_at, "the job carries the queue marker its message was sent with");
 
   const poll = await call(world, body.statusUrl, { session });
   assert.equal(poll.status, 200);
@@ -246,7 +254,7 @@ test("a verified owner queues an audit, it is persisted and enqueued, and the ow
 
 test("another owner cannot read a saved report, and anonymous requests are rejected", async () => {
   const world = createWorld();
-  signIn(world, OWNER);
+  const ownerSession = signIn(world, OWNER);
   const rivalSession = signIn(world, OTHER);
   const id = "shop-example-com-private-report-1";
   seedReport(world, { id, ownerEmail: OWNER });
@@ -254,7 +262,8 @@ test("another owner cannot read a saved report, and anonymous requests are rejec
   for (const path of [
     `/api/reports/${id}`,
     `/api/reports/${id}/remediation-brief.json`,
-    `/api/reports/${id}/brief.md`
+    `/api/reports/${id}/brief.md`,
+    `/api/reports/${id}/issues.xlsx`
   ]) {
     const rival = await call(world, path, { session: rivalSession });
     assert.ok([403, 404].includes(rival.status), `${path} -> ${rival.status}`);
@@ -264,6 +273,11 @@ test("another owner cannot read a saved report, and anonymous requests are rejec
     const anonymous = await call(world, path);
     assert.equal(anonymous.status, 401, path);
   }
+
+  const workbook = await call(world, `/api/reports/${id}/issues.xlsx`, { session: ownerSession });
+  assert.equal(workbook.status, 200, await workbook.clone().text());
+  assert.match(workbook.headers.get("content-type"), /spreadsheetml/);
+  assert.equal(new Uint8Array(await workbook.arrayBuffer())[0], 0x50);
 
   const missing = await call(world, "/api/reports/no-such-report-exists-here", { session: rivalSession });
   assert.equal(missing.status, 404);
@@ -613,6 +627,29 @@ test("an owner connects the AI crawler beacon and sees crawler visits; a wrong t
 
   const seen = await (await call(world, `${path}/crawler-hits`, { session })).json();
   assert.equal(seen.summary.totals.ai, 2);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const insert = world.db.sqlite.prepare(
+    "INSERT INTO crawler_hits (owner_email, target_host, day, crawler, path, status, hits) VALUES (?, ?, ?, ?, ?, ?, 1)"
+  );
+  const [{ target_host: host }] = world.db.sqlite.prepare("SELECT target_host FROM crawler_beacons").all();
+  for (let index = 0; index < 2000; index += 1) insert.run(OWNER, host, today, "Googlebot", `/p${index}`, 200);
+  await call(world, "/api/crawler-hits", {
+    method: "POST",
+    bearer: setup.token,
+    body: {
+      hits: [
+        { ua: "GPTBot/1.1", path: "/", status: 200 },
+        { ua: "GPTBot/1.1", path: "/brand-new", status: 200 },
+        { ua: "GPTBot/1.1", path: "/another-new", status: 200 }
+      ]
+    }
+  });
+  const hitsFor = (pathName) =>
+    world.db.sqlite.prepare("SELECT hits FROM crawler_hits WHERE crawler = 'GPTBot' AND path = ?").get(pathName)?.hits;
+  assert.equal(hitsFor("/"), 3, "a path already stored today keeps counting");
+  assert.equal(hitsFor("/brand-new"), undefined, "a full day stores no new paths");
+  assert.equal(hitsFor("(other)"), 2, "new paths roll into (other)");
   const stranger = await call(world, `${path}/crawler-hits`, { session: signIn(world, OTHER) });
   assert.equal(stranger.status, 404);
 });
@@ -672,6 +709,26 @@ test("real-visitor speed: a key from the report, beacons from the site only, p75
   );
   const stranger = await call(world, `${path}/real-visitors`, { session: signIn(world, OTHER) });
   assert.equal(stranger.status, 404);
+
+  world.db.sqlite.prepare("UPDATE rum_days SET views = 5000").run();
+  await beacon("https://shop.example.com", { p: "/late", lcp: 900, r: "chatgpt.com" });
+  const late = world.db.sqlite
+    .prepare("SELECT path, views FROM rum_ai_visits WHERE path IN ('/late', '(other)')")
+    .all();
+  assert.deepEqual(
+    late.map((row) => [row.path, row.views]),
+    [["(other)", 1]],
+    "past the daily cap AI visits still count, under (other)"
+  );
+  world.db.sqlite.prepare("UPDATE rum_days SET views = 20000").run();
+  await beacon("https://shop.example.com", { p: "/", lcp: 900 });
+  const capped = world.db.sqlite.prepare("SELECT views FROM rum_days").get().views;
+  for (let index = 0; index < 5; index += 1) await beacon("https://shop.example.com", { p: "/", lcp: 900 });
+  assert.equal(
+    world.db.sqlite.prepare("SELECT views FROM rum_days").get().views,
+    capped,
+    "a full day writes nothing more"
+  );
 });
 
 test("an owner scores a page against pasted competing pages and the score is kept on the report", async () => {
@@ -748,6 +805,70 @@ test("an owner scores a page against pasted competing pages and the score is kep
   assert.equal(checked.checks.title.fits, true);
   assert.equal(checked.checks.placement.title, true);
   assert.equal(checked.score.terms.find((term) => term.term === "heel drop").status, "missing");
+});
+
+test("an API key builds a content brief once and scores drafts against it live, owner only", async () => {
+  const world = createWorld();
+  const key = seedApiKey(world, OWNER);
+  const words = (seed) => Array.from({ length: 300 }, (_, i) => `w${seed}q${i}`).join(" ");
+  const pages = {
+    "https://a.example.net/": `<main><h2>Heel drop</h2><p>heel drop grip ${words(1)}</p></main>`,
+    "https://b.example.org/": `<main><h2>Heel drop</h2><p>heel drop grip ${words(2)}</p></main>`
+  };
+  let fetched = 0;
+  const fetcher = async (url) => {
+    fetched += 1;
+    return new Response(pages[url] || "", { status: pages[url] ? 200 : 404, headers: { "content-type": "text/html" } });
+  };
+  const post = (handler, path, body, secret = key) =>
+    handler(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+        body: JSON.stringify(body)
+      }),
+      world.env,
+      { fetcher, privateAddressResolver: async () => false }
+    );
+  const input = {
+    keyword: "trail running shoes",
+    site: "shop.example.com",
+    competitorUrls: ["https://a.example.net/", "https://b.example.org/"],
+    market: "US",
+    title: "Shoes",
+    html: "# Shoes\nRoad running shoes."
+  };
+  const overviewFact = "Trail shoes with a 4 mm lug depth grip loose gravel and wet roots better.";
+  world.reports.objects.set(
+    `serp-cache/us-en/${createHash("sha256").update(input.keyword).digest("hex")}.json`,
+    JSON.stringify({ checkedAt: "2026-01-01T00:00:00Z", organic: [], aiOverview: { shown: true, text: overviewFact } })
+  );
+  const first = await (await post(apiCreateContentBrief, "/v1/content-briefs", input)).json();
+  assert.equal(first.ok, true);
+  assert.match(first.brief.id, /^[a-f0-9]{20}$/);
+  assert.equal(first.score.terms.find((term) => term.term === "heel drop").status, "missing");
+  assert.equal(fetched, 2);
+  assert.equal(first.brief.overview, true);
+  assert.ok(first.brief.facts.some((fact) => fact.overview && fact.text === overviewFact));
+  const overviewRow = (score) => score.factCoverage.facts.find((fact) => fact.text === overviewFact);
+  assert.equal(overviewRow(first.score).covered, false);
+  const again = await (await post(apiCreateContentBrief, "/v1/content-briefs", input)).json();
+  assert.equal(again.brief.cached, true);
+  assert.equal(fetched, 2);
+
+  const path = `/v1/content-briefs/${first.brief.id}/score`;
+  const better = await (
+    await post(apiScoreContentDraft, path, {
+      title: "Trail running shoes",
+      html: `# Trail running shoes\n## Heel drop\nTrail running shoes: heel drop and grip. ${overviewFact} ${words(1)}`
+    })
+  ).json();
+  assert.ok(better.score.score > first.score.score + 20);
+  assert.equal(overviewRow(better.score).covered, true);
+  assert.ok(better.score.factCoverage.covered > first.score.factCoverage.covered);
+  assert.equal(better.score.terms.find((term) => term.term === "heel drop").status, "covered");
+  const stranger = await post(apiScoreContentDraft, path, { html: "x" }, seedApiKey(world, OTHER));
+  assert.equal(stranger.status, 404);
 });
 
 test("an owner sends problems to GitHub Issues once, and a Sheets feed serves the latest audit", async () => {

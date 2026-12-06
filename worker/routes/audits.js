@@ -1,5 +1,15 @@
+import { updateDuring } from "../../shared/google-updates.js";
+import { loadGoogleUpdates } from "../lib/site-notes.js";
 import axeSource from "axe-core/axe.min.js?raw";
-import { clientRecipients, mergeRecipients, parseClientEmails, sendClientReports } from "../lib/client-reports.js";
+import {
+  activeRecipients,
+  clientRecipients,
+  clientTokenStatements,
+  mergeRecipients,
+  parseClientEmails,
+  sendClientReports,
+  suppressedClientEmails
+} from "../lib/client-reports.js";
 import { siteProfileFor } from "./site-profile.js";
 import { hasAgencyExtras } from "../lib/paid-features.js";
 import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
@@ -52,6 +62,7 @@ import {
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
+import { sendRankDropEmail } from "../lib/rank-drop-email.js";
 import { deployAuditFinished } from "../lib/deploy-hooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { nextScheduledRun } from "../lib/workspace-settings.js";
@@ -73,6 +84,7 @@ import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
 import { filterVisible } from "../lib/team-sites.js";
+import { logServerError, runIsolatedSteps } from "../lib/server-errors.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -500,13 +512,20 @@ async function updateScheduleClients(request, env) {
       402
     );
   }
-  const recipients = mergeRecipients(clientRecipients(schedule), emails.emails);
+  const suppressed = await suppressedClientEmails(env, access.ownerEmail, emails.emails);
+  const existing = clientRecipients(schedule);
+  const merged = mergeRecipients(existing, emails.emails, suppressed);
+  const recipients = [
+    ...merged,
+    ...existing.filter((item) => item.unsubscribedAt && !emails.emails.includes(item.email))
+  ];
   const now = new Date().toISOString();
-  await env.WAITLIST_DB.prepare(
-    `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
-  )
-    .bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id)
-    .run();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
+    ).bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id),
+    ...clientTokenStatements(env, schedule, recipients, now)
+  ]);
   return jsonNoStore({
     ok: true,
     schedule: auditScheduleResponse({
@@ -783,8 +802,9 @@ async function runDueAuditSchedules(env) {
     .all();
 
   const queue = [...rows.results];
+  const tick = { queueDown: false };
   const lane = async () => {
-    while (queue.length) await runAuditSchedule(env, queue.shift());
+    while (queue.length) await runAuditSchedule(env, queue.shift(), { tick });
   };
   await Promise.all(Array.from({ length: Math.min(SCHEDULE_LANES, queue.length) }, lane));
 }
@@ -792,7 +812,7 @@ async function runDueAuditSchedules(env) {
 const SCHEDULES_PER_TICK = 60;
 const SCHEDULE_LANES = 6;
 
-async function runAuditSchedule(env, schedule) {
+async function runAuditSchedule(env, schedule, { tick = null } = {}) {
   if (!schedule?.id) return null;
   const now = new Date().toISOString();
   const access = {
@@ -851,7 +871,7 @@ async function runAuditSchedule(env, schedule) {
     )
       .bind(now, job.id, isoDaysFromDate(now, 1), now, schedule.id)
       .run();
-    await enqueueAuditJob(env, null, job.id, String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"));
+    await enqueueAuditJob(env, null, job.id, String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"), { tick });
     return job.id;
   } catch (error) {
     const retryAt = isoDaysFromDate(now, 1);
@@ -1041,36 +1061,113 @@ async function failStaleRunningAuditJobs(env, ownerEmail = "") {
   return failedCount;
 }
 
-async function resumeStaleQueuedAuditJobs(env, context = {}) {
-  const cutoff = isoSecondsFromNow(-AUDIT_JOB_QUEUED_STALE_MINUTES * 60);
+async function rankDropUpdate(env, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  const updates = await loadGoogleUpdates(env).catch(() => []);
+  const update = updateDuring(updates, new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10), day);
+  return update ? { name: update.name, start: update.start, end: update.end || "", url: update.url } : null;
+}
+
+const AUDIT_JOB_QUEUED_MAX_AGE_HOURS = 12;
+const QUEUED_RESENDS_PER_TICK = 20;
+const AUDIT_QUEUE_EXPIRED_MESSAGE =
+  "This audit never started because our audit queue was unavailable for too long. Run it again.";
+
+async function failExpiredQueuedAuditJobs(env) {
+  const cutoff = isoSecondsFromNow(-AUDIT_JOB_QUEUED_MAX_AGE_HOURS * 60 * 60);
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id FROM audit_jobs
-     WHERE status = 'queued' AND created_at < ?
+    `SELECT id, schedule_id FROM audit_jobs
+     WHERE status = 'queued' AND COALESCE(updated_at, created_at) < ?
      ORDER BY created_at ASC
-     LIMIT 20`
+     LIMIT 25`
   )
     .bind(cutoff)
     .all();
+  let failed = 0;
+  for (const job of rows.results) {
+    const now = new Date().toISOString();
+    const updated = await env.WAITLIST_DB.prepare(
+      `UPDATE audit_jobs SET status = 'failed', error = ?, completed_at = ?, updated_at = ?
+       WHERE id = ? AND status = 'queued'`
+    )
+      .bind(AUDIT_QUEUE_EXPIRED_MESSAGE, now, now, job.id)
+      .run();
+    if (Number(updated?.meta?.changes || 0) !== 1) continue;
+    failed += 1;
+    await env.REPORTS?.delete(auditCheckpointKey(job.id)).catch(() => {});
+    if (job.schedule_id) {
+      await env.WAITLIST_DB.prepare(
+        `UPDATE audit_schedules SET last_error = ?, next_run_at = ?, updated_at = ? WHERE id = ?`
+      )
+        .bind(AUDIT_QUEUE_EXPIRED_MESSAGE, isoDaysFromDate(now, 1), now, job.schedule_id)
+        .run();
+    }
+  }
+  return failed;
+}
+
+async function resumeStaleQueuedAuditJobs(env, context = {}) {
+  await failExpiredQueuedAuditJobs(env);
+  if (!env.AUDIT_QUEUE) return 0;
+  const cutoff = isoSecondsFromNow(-AUDIT_JOB_QUEUED_STALE_MINUTES * 60);
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id FROM audit_jobs
+     WHERE status = 'queued' AND COALESCE(enqueued_at, created_at) < ?
+     ORDER BY COALESCE(enqueued_at, created_at) ASC
+     LIMIT ?`
+  )
+    .bind(cutoff, QUEUED_RESENDS_PER_TICK)
+    .all();
+  const tick = { queueDown: false };
   let resumed = 0;
   for (const job of rows.results) {
-    await enqueueAuditJob(env, null, job.id, context.appOrigin || "https://seofixkit.com");
+    if (!(await enqueueAuditJob(env, null, job.id, context.appOrigin || "https://seofixkit.com", { tick }))) break;
     resumed += 1;
   }
   return resumed;
 }
 
-async function enqueueAuditJob(env, ctx, jobId, appOrigin) {
-  if (env.AUDIT_QUEUE) {
+const AUDIT_QUEUE_SEND_RETRY_MS = [200, 800];
+
+const queueSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function sendWithBackoff(send, { delays = AUDIT_QUEUE_SEND_RETRY_MS, sleep = queueSleep } = {}) {
+  let lastError = null;
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    if (attempt) await sleep(delays[attempt - 1]);
     try {
-      await env.AUDIT_QUEUE.send({ kind: "audit-job", jobId, appOrigin });
-      return;
+      await send();
+      return { ok: true, attempts: attempt + 1 };
     } catch (error) {
-      console.error("Audit queue send failed, processing inline", error);
+      lastError = error;
     }
   }
-  const processing = processAuditJob(env, jobId, { appOrigin });
-  if (ctx?.waitUntil) ctx.waitUntil(processing);
-  else await processing;
+  return { ok: false, attempts: delays.length + 1, error: lastError };
+}
+
+async function sendAuditQueueMessage(env, message, sendOptions, options = {}) {
+  if (!env.AUDIT_QUEUE) return false;
+  const enqueuedAt = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(`UPDATE audit_jobs SET enqueued_at = ? WHERE id = ?`)
+    .bind(enqueuedAt, message.jobId)
+    .run()
+    .catch((/** @type {unknown} */ error) => console.error("Audit queue marker was not saved", error));
+  const sent = await sendWithBackoff(() => env.AUDIT_QUEUE.send({ ...message, enqueuedAt }, sendOptions), options);
+  if (!sent.ok) await logServerError(env, `audit-queue:${message.jobId}`, sent.error, "QUEUE");
+  return sent.ok;
+}
+
+async function enqueueAuditJob(env, ctx, jobId, appOrigin, { tick = null, sleep } = {}) {
+  if (!env.AUDIT_QUEUE) {
+    const processing = processAuditJob(env, jobId, { appOrigin });
+    if (ctx?.waitUntil) ctx.waitUntil(processing);
+    else await processing;
+    return true;
+  }
+  if (tick?.queueDown) return false;
+  const sent = await sendAuditQueueMessage(env, { kind: "audit-job", jobId, appOrigin }, undefined, { sleep });
+  if (!sent && tick) tick.queueDown = true;
+  return sent;
 }
 
 const PROGRESS_WRITE_MS = 4000;
@@ -1117,11 +1214,13 @@ async function processAuditJob(env, jobId, context = {}) {
     .bind(startedAt, startedAt, jobId, AUDITS_RUNNING_PER_OWNER)
     .run();
   if (Number(claimed?.meta?.changes || 0) !== 1) {
-    const waiting = await env.WAITLIST_DB.prepare(`SELECT status FROM audit_jobs WHERE id = ? LIMIT 1`)
+    const waiting = await env.WAITLIST_DB.prepare(`SELECT status, enqueued_at FROM audit_jobs WHERE id = ? LIMIT 1`)
       .bind(jobId)
       .first();
-    if (waiting?.status === "queued" && env.AUDIT_QUEUE) {
-      await env.AUDIT_QUEUE.send(
+    const duplicate = Boolean(context.enqueuedAt && waiting?.enqueued_at && context.enqueuedAt !== waiting.enqueued_at);
+    if (waiting?.status === "queued" && !duplicate) {
+      await sendAuditQueueMessage(
+        env,
         { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
         { delaySeconds: OWNER_BUSY_RETRY_SECONDS }
       );
@@ -1182,7 +1281,7 @@ async function processAuditJob(env, jobId, context = {}) {
       )
         .bind(new Date().toISOString(), jobId)
         .run();
-      await env.AUDIT_QUEUE?.send({
+      await sendAuditQueueMessage(env, {
         kind: "audit-job",
         jobId,
         appOrigin: context.appOrigin || "https://seofixkit.com"
@@ -1231,101 +1330,7 @@ async function processAuditJob(env, jobId, context = {}) {
       .bind(saved.id, completedAt, completedAt, jobId)
       .run();
     if (Number(completed?.meta?.changes || 0) !== 1) return;
-    if (row.schedule_id) {
-      const schedule = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_schedules WHERE id = ? LIMIT 1`)
-        .bind(row.schedule_id)
-        .first();
-      if (schedule && clientRecipients(schedule).length) {
-        try {
-          const appOrigin = context.appOrigin || "https://seofixkit.com";
-          const domain = await primaryVerifiedReportDomain(env, row.owner_email);
-          await sendClientReports(env, {
-            schedule,
-            report: saved,
-            appOrigin,
-            branding: await reportBrandingForOwner(env, row.owner_email),
-            shareOrigin: domain?.domain ? `https://${domain.domain}` : ""
-          });
-        } catch (error) {
-          console.error("Client reports were not sent", jobId, error);
-        }
-      }
-      await env.WAITLIST_DB.prepare(
-        `UPDATE audit_schedules
-         SET last_report_id = ?, last_error = NULL, next_run_at = ?, updated_at = ?
-         WHERE id = ?`
-      )
-        .bind(
-          saved.id,
-          schedule
-            ? await nextScheduledRun(env, schedule, isoDaysFromDate(completedAt, Number(schedule.interval_days || 7)))
-            : isoDaysFromDate(completedAt, 7),
-          completedAt,
-          row.schedule_id
-        )
-        .run();
-    }
-    const autoSchedule = await autoEnableWeeklyCheck(env, row, completedAt);
-    try {
-      await deliverFixPacksForReport(
-        env,
-        { id: saved.id, owner_email: row.owner_email, target_host: row.target_host },
-        context.appOrigin || "https://seofixkit.com"
-      );
-    } catch (error) {
-      console.error("Fix Pack auto-delivery failed", jobId, error);
-    }
-    await sendAuditCompletedEmail(env, {
-      job: row,
-      autoSchedule,
-      report: saved,
-      appOrigin: context.appOrigin || "https://seofixkit.com"
-    });
-    await submitFixedPagesToBing(env, row, saved).catch((error) =>
-      console.error("Bing URL submission failed", jobId, error)
-    );
-    const fullAccess = await hasFullReportAccess(env, { ownerEmail: row.owner_email }, saved.id);
-    const completedAudit = apiAuditResponse({
-      ...row,
-      status: "completed",
-      report_id: saved.id,
-      completed_at: completedAt,
-      updated_at: completedAt
-    });
-    const deploy = await deployAuditFinished(env, jobId, saved).catch((/** @type {unknown} */ deployError) => {
-      console.error("Deploy audit summary failed", jobId, deployError);
-      return null;
-    });
-    await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
-      audit: completedAudit,
-      report: fullAccess ? apiReportResponse(saved) : teaseReport(saved),
-      ...(deploy ? { deploy } : {})
-    });
-    const pageChanges = saved.reportDelta?.pageChanges;
-    if (fullAccess && Number(pageChanges?.criticalCount || 0) > 0)
-      await deliverApiWebhooks(env, row.owner_email, "page.critical_change", {
-        audit: completedAudit,
-        report_id: saved.id,
-        url: saved.url,
-        critical: pageChanges.critical,
-        critical_count: pageChanges.criticalCount
-      });
-    const rankDrops = rankTracking?.drops?.rows || [];
-    if (fullAccess && rankDrops.length)
-      await deliverApiWebhooks(env, row.owner_email, "rank.dropped", {
-        audit: completedAudit,
-        report_id: saved.id,
-        url: saved.url,
-        threshold: rankTracking.drops.threshold,
-        drops: rankDrops.slice(0, 50)
-      });
-    if (fullAccess)
-      await pushGhlSummaryForHost(
-        env,
-        row.owner_email,
-        row.target_host,
-        context.appOrigin || "https://seofixkit.com"
-      ).catch((error) => console.error("HighLevel summary failed", jobId, error?.status || ""));
+    await runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTracking, context });
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
     if (error?.code === "BROWSER_BUSY" && row.created_at && row.created_at > isoSecondsFromNow(-2 * 60 * 60)) {
@@ -1336,12 +1341,11 @@ async function processAuditJob(env, jobId, context = {}) {
       )
         .bind(new Date().toISOString(), jobId)
         .run();
-      if (env.AUDIT_QUEUE) {
-        await env.AUDIT_QUEUE.send(
-          { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
-          { delaySeconds: BROWSER_BUSY_RETRY_SECONDS }
-        ).catch((/** @type {unknown} */ sendError) => console.error("Audit retry could not be queued", sendError));
-      }
+      await sendAuditQueueMessage(
+        env,
+        { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
+        { delaySeconds: BROWSER_BUSY_RETRY_SECONDS }
+      );
       return;
     }
     const completedAt = new Date().toISOString();
@@ -1381,6 +1385,156 @@ async function processAuditJob(env, jobId, context = {}) {
       error: message
     });
   }
+}
+
+async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTracking, context }) {
+  const appOrigin = context.appOrigin || "https://seofixkit.com";
+  let schedule = null;
+  let autoSchedule = null;
+  let fullAccess = false;
+  let deploy = null;
+  const completedAudit = apiAuditResponse({
+    ...row,
+    status: "completed",
+    report_id: saved.id,
+    completed_at: completedAt,
+    updated_at: completedAt
+  });
+  const steps = [];
+  if (row.schedule_id) {
+    steps.push(
+      [
+        "loadSchedule",
+        async () => {
+          schedule = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_schedules WHERE id = ? LIMIT 1`)
+            .bind(row.schedule_id)
+            .first();
+        }
+      ],
+      [
+        "clientReports",
+        async () => {
+          if (!schedule || !activeRecipients(schedule).length) return;
+          const domain = await primaryVerifiedReportDomain(env, row.owner_email);
+          await sendClientReports(env, {
+            schedule,
+            report: saved,
+            appOrigin,
+            branding: await reportBrandingForOwner(env, row.owner_email),
+            shareOrigin: domain?.domain ? `https://${domain.domain}` : ""
+          });
+        }
+      ],
+      [
+        "scheduleUpdate",
+        async () => {
+          const fallbackNext = isoDaysFromDate(completedAt, Number(schedule?.interval_days || 7));
+          const nextRun = schedule
+            ? await nextScheduledRun(env, schedule, fallbackNext).catch(async (error) => {
+                await logServerError(env, `post-audit:nextScheduledRun`, error);
+                return fallbackNext;
+              })
+            : fallbackNext;
+          await env.WAITLIST_DB.prepare(
+            `UPDATE audit_schedules
+             SET last_report_id = ?, last_error = NULL, next_run_at = ?, updated_at = ?
+             WHERE id = ?`
+          )
+            .bind(saved.id, nextRun, completedAt, row.schedule_id)
+            .run();
+        }
+      ]
+    );
+  }
+  steps.push(
+    [
+      "autoWeeklyCheck",
+      async () => {
+        autoSchedule = await autoEnableWeeklyCheck(env, row, completedAt);
+      }
+    ],
+    [
+      "fixPackDelivery",
+      () =>
+        deliverFixPacksForReport(
+          env,
+          { id: saved.id, owner_email: row.owner_email, target_host: row.target_host },
+          appOrigin
+        )
+    ],
+    ["completionEmail", () => sendAuditCompletedEmail(env, { job: row, autoSchedule, report: saved, appOrigin })],
+    ["bingSubmit", () => submitFixedPagesToBing(env, row, saved)],
+    [
+      "reportAccess",
+      async () => {
+        fullAccess = Boolean(await hasFullReportAccess(env, { ownerEmail: row.owner_email }, saved.id));
+      }
+    ],
+    [
+      "deploySummary",
+      async () => {
+        deploy = await deployAuditFinished(env, jobId, saved);
+      }
+    ],
+    [
+      "auditCompletedWebhook",
+      () =>
+        deliverApiWebhooks(env, row.owner_email, "audit.completed", {
+          audit: completedAudit,
+          report: fullAccess ? apiReportResponse(saved) : teaseReport(saved),
+          ...(deploy ? { deploy } : {})
+        })
+    ],
+    [
+      "criticalChangeWebhook",
+      async () => {
+        const pageChanges = saved.reportDelta?.pageChanges;
+        if (!fullAccess || !(Number(pageChanges?.criticalCount || 0) > 0)) return;
+        await deliverApiWebhooks(env, row.owner_email, "page.critical_change", {
+          audit: completedAudit,
+          report_id: saved.id,
+          url: saved.url,
+          critical: pageChanges.critical,
+          critical_count: pageChanges.criticalCount
+        });
+      }
+    ],
+    [
+      "rankDropEmail",
+      async () => {
+        const rankDrops = rankTracking?.drops?.rows || [];
+        if (!fullAccess || !rankDrops.length) return;
+        await sendRankDropEmail(env, row.owner_email, {
+          site: rankTracking.domain || saved.url,
+          drops: rankDrops,
+          threshold: rankTracking.drops.threshold,
+          reportUrl: `${context.appOrigin || env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta/reports/${encodeURIComponent(saved.id)}`
+        });
+      }
+    ],
+    [
+      "rankDroppedWebhook",
+      async () => {
+        const rankDrops = rankTracking?.drops?.rows || [];
+        if (!fullAccess || !rankDrops.length) return;
+        await deliverApiWebhooks(env, row.owner_email, "rank.dropped", {
+          audit: completedAudit,
+          report_id: saved.id,
+          url: saved.url,
+          threshold: rankTracking.drops.threshold,
+          drops: rankDrops.slice(0, 50),
+          google_update: await rankDropUpdate(env)
+        });
+      }
+    ],
+    [
+      "highLevelPush",
+      async () => {
+        if (fullAccess) await pushGhlSummaryForHost(env, row.owner_email, row.target_host, appOrigin);
+      }
+    ]
+  );
+  return runIsolatedSteps(env, `post-audit:${jobId}`, steps);
 }
 
 async function getAuditJob(request, env) {
@@ -1535,6 +1689,7 @@ export {
   deleteAuditSchedule,
   updateScheduleClients,
   enqueueAuditJob,
+  failExpiredQueuedAuditJobs,
   failStaleRunningAuditJobs,
   getAuditJob,
   listAuditSchedules,
@@ -1547,5 +1702,6 @@ export {
   runAuditSchedule,
   autoEnableWeeklyCheck,
   runDueAuditSchedules,
+  sendWithBackoff,
   runPrivateAudit
 };

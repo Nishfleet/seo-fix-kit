@@ -907,17 +907,23 @@ test("a report shows each keyword's ranking trend and compares periods", async (
     competitors: [],
     checkedAt: new Date().toISOString(),
     keywords: [
-      keyword("widget pricing", 3, [
-        [day(45), 14],
-        [day(21), 8],
-        [day(0), 3]
-      ]),
+      {
+        ...keyword("widget pricing", 3, [
+          [day(45), 14],
+          [day(21), 8],
+          [day(0), 3]
+        ]),
+        mobile: { position: 6, url: "https://acme-widgets.example/", history: [], previousPosition: null }
+      },
       keyword("buy widgets", 0, [
         [day(45), 6],
         [day(0), 0]
       ])
     ],
     summary: { tracked: 2, top10: 1, top3: 1, averageDifficulty: 30 },
+    devices: "both",
+    device: "desktop",
+    mobileSummary: { tracked: 1, top10: 1, top3: 0, notInTop10: 0, averageDifficulty: 30 },
     warnings: []
   };
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, rankTracking } })).json();
@@ -925,6 +931,14 @@ test("a report shows each keyword's ranking trend and compares periods", async (
   await page.getByRole("tab", { name: "Insights" }).click();
   const panel = page.getByRole("region", { name: "Where acme-widgets.example ranks on Google" });
   await expect(panel.getByText("▲ 5", { exact: true })).toBeVisible();
+  await expect(panel.getByText("You: #3 on desktop, #6 on mobile")).toBeVisible();
+  await expect(panel.getByText("On mobile: top 10 for 1 of 1, top 3 for 0.", { exact: false })).toBeVisible();
+  const devices = panel.getByRole("group", { name: "Device for rank checks" });
+  await expect(devices.getByRole("button", { name: "Desktop", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(devices.getByRole("button", { name: "Mobile", exact: true })).toBeDisabled();
+  await expect(
+    panel.getByText("Mobile checks turn on once the DataForSEO results provider is connected.", { exact: false })
+  ).toBeVisible();
   await expect(panel.getByText("Dropped out")).toBeVisible();
   await expect(panel.getByRole("img", { name: /widget pricing: #14 on .*#3 on/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");

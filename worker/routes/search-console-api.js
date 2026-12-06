@@ -473,7 +473,7 @@ export async function apiGscOpportunities(request, env) {
     performance: data.searchPerformance,
     warnings: data.warnings,
     next_steps:
-      "Map each URL to its file in the codebase, then: rewrite <title> and meta for ctrLeaks, expand and interlink strikingDistance pages, answer breakouts and fanOut queries on the ranking page, merge or retarget cannibalization pairs, and fix the blockers listed under index.notIndexed and sitemaps."
+      "Map each URL to its file in the codebase, then: rewrite <title> and meta for goldenPages first (pages scored against this site's own click-through curve, already checked for indexing and canonicals; lead with each page's top queries) and then ctrLeaks, expand and interlink strikingDistance pages, answer breakouts and fanOut queries on the ranking page, merge or retarget cannibalization pairs, and fix the blockers listed under index.notIndexed and sitemaps."
   });
 }
 

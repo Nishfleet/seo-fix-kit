@@ -4,6 +4,8 @@ An editor add-on that checks a draft before it is published: word count, section
 where the search term appears. With up to 5 competing URLs it also scores the draft against them and lists the missing
 terms and sections. It calls `POST /v1/draft-check` with the user's own SEO Fix Kit API key (paid plans).
 
+"Score against the top results" needs only the search term: it calls `POST /v1/content-briefs`, which finds the pages that rank, and then "Rescore after edits" calls `POST /v1/content-briefs/{id}/score` against that saved brief, with no new search.
+
 Files: `appsscript.json` (scopes: current document only, sidebar, outbound calls to seofixkit.com), `Code.gs`,
 `Sidebar.html`.
 

@@ -60,6 +60,29 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_ai_visibility_sites(self):
+        """List AI visibility sites. GET /v1/ai-visibility/sites"""
+        return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)
+
+    def get_ai_visibility_site(self, params=None):
+        """Get one AI visibility site. GET /v1/ai-visibility/sites/{id}"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=None, query=None)
+
+    def get_ai_visibility_trend(self, params=None):
+        """AI visibility trend. GET /v1/ai-visibility/sites/{id}/trend"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/trend", body=None, query=None)
+
+    def run_ai_visibility_check(self, params=None):
+        """Queue a full AI visibility check. POST /v1/ai-visibility/sites/{id}/run"""
+        params = params or {}
+        return self.request("POST", f"/v1/ai-visibility/sites/{_need(params, 'id')}/run", body=None, query=None)
+
+    def explore_ai_visibility(self, body=None):
+        """Ask AI engines one question. POST /v1/ai-visibility/explore"""
+        return self.request("POST", f"/v1/ai-visibility/explore", body=body, query=None)
+
     def list_looker_audit_rows(self, params=None):
         """Audit history for Looker Studio. GET /v1/looker/audits"""
         params = params or {}
@@ -148,10 +171,50 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
+    def get_rank_depth(self, params=None):
+        """Get rank positions to 100. GET /v1/audits/{audit_id}/rank-depth"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-depth", body=None, query=None)
+
+    def set_daily_rank_checks(self, params=None, body=None):
+        """Turn daily rank checks on or off. PUT /v1/audits/{audit_id}/rank-depth"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-depth", body=body, query=None)
+
     def keyword_research(self, params=None, body=None):
         """Keyword research. POST /v1/audits/{audit_id}/keyword-research"""
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-research", body=body, query=None)
+
+    def keyword_gap(self, params=None, body=None):
+        """Keyword gap against competitors. POST /v1/audits/{audit_id}/keyword-gap"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-gap", body=body, query=None)
+
+    def find_competitors(self, params=None, body=None):
+        """Find the site's search competitors. POST /v1/audits/{audit_id}/competitors"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/competitors", body=body, query=None)
+
+    def keyword_metrics(self, params=None, body=None):
+        """Keyword metrics. POST /v1/audits/{audit_id}/keyword-metrics"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-metrics", body=body, query=None)
+
+    def serp_results(self, params=None, body=None):
+        """Check Google page one. POST /v1/audits/{audit_id}/serp-results"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/serp-results", body=body, query=None)
+
+    def get_competitor_playbook(self, params=None):
+        """Get the competitor playbook. GET /v1/audits/{audit_id}/competitor-playbook"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/competitor-playbook", body=None, query=None)
+
+    def upload_competitor_playbook(self, params=None, body=None):
+        """Build a competitor playbook. POST /v1/audits/{audit_id}/competitor-playbook"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/competitor-playbook", body=body, query=None)
 
     def backlink_history(self, params=None, body=None):
         """Backlink summary and history. POST /v1/audits/{audit_id}/backlink-depth"""
@@ -198,6 +261,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=body, query=None)
 
+    def get_rank_devices(self, params=None):
+        """Get the rank check device. GET /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=None, query=None)
+
+    def set_rank_devices(self, params=None, body=None):
+        """Track on desktop, mobile or both. PUT /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=body, query=None)
+
     def get_keyword_trends(self, params=None):
         """Get long-run keyword trends. GET /v1/audits/{audit_id}/keyword-trends"""
         params = params or {}
@@ -207,6 +280,24 @@ class SeoFixKit:
         """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
+
+    def list_content_briefs(self):
+        """List content briefs. GET /v1/content-briefs"""
+        return self.request("GET", f"/v1/content-briefs", body=None, query=None)
+
+    def create_content_brief(self, body=None):
+        """Build a content brief. POST /v1/content-briefs"""
+        return self.request("POST", f"/v1/content-briefs", body=body, query=None)
+
+    def get_content_brief(self, params=None):
+        """Get a content brief. GET /v1/content-briefs/{brief_id}"""
+        params = params or {}
+        return self.request("GET", f"/v1/content-briefs/{_need(params, 'brief_id')}", body=None, query=None)
+
+    def score_content_draft(self, params=None, body=None):
+        """Score a draft against a brief. POST /v1/content-briefs/{brief_id}/score"""
+        params = params or {}
+        return self.request("POST", f"/v1/content-briefs/{_need(params, 'brief_id')}/score", body=body, query=None)
 
     def page_check(self, body=None):
         """Check one page. POST /v1/page-check"""
@@ -232,6 +323,21 @@ class SeoFixKit:
     def create_projects_bulk(self, body=None):
         """Add many sites. POST /v1/projects/bulk"""
         return self.request("POST", f"/v1/projects/bulk", body=body, query=None)
+
+    def get_ai_crawlers(self, params=None):
+        """AI crawler visits and crawls per visit. GET /v1/sites/{host}/ai-crawlers"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-crawlers", body=None, query=None)
+
+    def get_agent_desk(self, params=None):
+        """Questions AI agents asked the site's agent desk. GET /v1/sites/{host}/agent-desk"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/agent-desk", body=None, query=None)
+
+    def get_ai_referrals(self, params=None):
+        """AI referral visits from GA4. GET /v1/sites/{host}/ai-referrals"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-referrals", body=None, query=_pick(params, ['period']))
 
     def list_site_notes(self, params=None):
         """List a site's chart notes. GET /v1/sites/{host}/notes"""

@@ -6,7 +6,7 @@ const CATEGORY_RULES = [
     key: "quality",
     label: "Content quality",
     pattern:
-      /helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve/i
+      /helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve|affiliate links with no disclosure|newer year than the content|tl;dr or key takeaways|table of contents|<article> and <time>|authors show no credentials|hard for ai answers to quote|match what google shows|button in the first screen|value proposition above the fold|too many fields|testimonials or customer logos/i
   },
   {
     key: "privacy",
@@ -141,4 +141,30 @@ export function issueRows(issues = [], plan = []) {
 
 export function issuesCsv(issues = [], plan = []) {
   return tableCsv(issueRows(issues, plan));
+}
+
+export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
+  const groups = new Map();
+  for (const issue of issues) {
+    const key = issuePatternKey(issue.title);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(issue);
+  }
+  const points = new Map(plan.map((item) => [item.title, item.scoreGain ?? ""]));
+  return [
+    { name: "All issues", rows: issueRows(issues, plan) },
+    ...[...groups.values()].slice(0, maxSheets).map((group) => ({
+      name: group[0].title,
+      rows: [
+        ["Severity", "Page", "Evidence", "Fix", "Points"],
+        ...group.map((issue) => [
+          issue.severity,
+          pageOf(issue),
+          issue.evidence,
+          issue.fix,
+          points.get(issue.title) ?? ""
+        ])
+      ]
+    }))
+  ];
 }

@@ -54,6 +54,7 @@ const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
 const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
+const AgentDeskPanel = lazy(() => import("./AgentDeskPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
@@ -76,6 +77,7 @@ const ResearchPanel = lazy(() => import("./ResearchPanel.jsx"));
 const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
+const RankDepthPanel = lazy(() => import("./RankDepthPanel.jsx"));
 const KeywordTrendsPanel = lazy(() => import("./KeywordTrendsPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
@@ -99,6 +101,7 @@ const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
 const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
 const SerpInsightsPanel = lazy(() => import("./SerpInsightsPanel.jsx"));
+const BrandAuthorityPanel = lazy(() => import("./BrandAuthorityPanel.jsx"));
 const PostStackPanel = lazy(() =>
   import("./PostStackPanel.jsx").then((module) => ({ default: module.PostStackPanel }))
 );
@@ -272,6 +275,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       </Suspense>
     ),
     aiAnswerReadiness?.status === "ready" && <AiAnswerReadinessPanel key="ai" audit={aiAnswerReadiness} />,
+    !report.teaser && report.brandAuthority?.signals && (
+      <Suspense key="brand-authority" fallback={null}>
+        <BrandAuthorityPanel authority={report.brandAuthority} />
+      </Suspense>
+    ),
     aiAnswerReadiness?.status === "ready" && report.id && (
       <Suspense key="fan-out" fallback={null}>
         <FanOutPanel reportId={report.id} />
@@ -282,6 +290,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     rankTracking?.status === "ready" && (
       <Suspense key="ranks" fallback={null}>
         <RankTrackingPanel reportId={report.teaser ? "" : report.id} tracking={rankTracking} />
+      </Suspense>
+    ),
+    report.id && rankTracking?.status === "ready" && !report.teaser && (
+      <Suspense key="rank-depth" fallback={null}>
+        <RankDepthPanel reportId={report.id} />
       </Suspense>
     ),
     !report.teaser && report.id && rankTracking?.status === "ready" && (
@@ -341,7 +354,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     localSeoPack?.status === "ready" && (
       <Suspense key="local-pack" fallback={null}>
-        <LocalSeoPackPanel pack={localSeoPack} />
+        <LocalSeoPackPanel pack={localSeoPack} reviewTrend={localDepth?.reviewTrend || null} />
       </Suspense>
     ),
     (localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready")) && (
@@ -441,6 +454,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
             <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
+            </DownloadLink>
+            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/issues.xlsx`}>
+              Download Excel
             </DownloadLink>
             <a
               className="app-button-secondary"
@@ -768,6 +784,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 <Suspense fallback={null}>
                   <RealVisitorPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
+                  <AgentDeskPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />
                   <CallRailPanel />
                   <BigQueryPanel host={new URL(report.url).hostname} />
