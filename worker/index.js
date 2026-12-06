@@ -656,6 +656,7 @@ app.patch("/api/reports/:id/repair-actions/:actionId", route(repairAgent.updateR
 app.patch("/api/reports/:id/repair-proposals/:proposalId", route(reports.updateRepairProposalApproval));
 app.get("/api/reports/:id/brief.md", route(reports.getSavedReport));
 app.get("/api/reports/:id/remediation-brief.json", route(reports.getSavedReport));
+app.get("/api/reports/:id/issues.xlsx", route(reports.getSavedReport));
 app.get("/api/reports/:id", route(reports.getSavedReport));
 
 app.post("/api/large-crawls", route(createLargeRenderedCrawl));

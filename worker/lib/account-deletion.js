@@ -41,6 +41,8 @@ const OWNER_TABLES = [
   "agency_intake_submissions",
   "agency_intake_links",
   "agency_sender_settings",
+  "client_report_suppressions",
+  "client_report_tokens",
   "microsoft_ads_connections",
   "vendor_connections",
   "vendor_spend",

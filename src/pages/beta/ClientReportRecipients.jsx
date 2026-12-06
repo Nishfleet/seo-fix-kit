@@ -8,6 +8,7 @@ import { saveScheduleClients } from "../../lib/requests.js";
 export function ClientReportRecipients({ schedule }) {
   const queryClient = useQueryClient();
   const saved = schedule.clientEmails || [];
+  const unsubscribed = schedule.unsubscribedEmails || [];
   const [open, setOpen] = useState(false);
   const [emails, setEmails] = useState(saved.join(", "));
   const [clientName, setClientName] = useState(schedule.clientName || "");
@@ -23,10 +24,21 @@ export function ClientReportRecipients({ schedule }) {
         .split(/[\s,;]+/)
         .map((value) => value.trim())
         .filter(Boolean);
-      await saveScheduleClients(schedule.id, list, clientName);
+      const result = await saveScheduleClients(schedule.id, list, clientName);
       await queryClient.invalidateQueries({ queryKey: queryKeys.account });
+      const active = result?.schedule?.clientEmails || list;
+      const skipped = list.filter((email) =>
+        (result?.schedule?.unsubscribedEmails || []).includes(email.toLowerCase())
+      );
       setStatus("success");
-      setMessage(list.length ? `Each new report goes to ${list.join(", ")}.` : "Client reports are off.");
+      setMessage(
+        [
+          active.length ? `Each new report goes to ${active.join(", ")}.` : "Client reports are off.",
+          skipped.length ? `${skipped.join(", ")} unsubscribed, so they won’t get reports.` : ""
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
       setOpen(false);
     } catch (error) {
       setStatus("error");
@@ -42,6 +54,12 @@ export function ClientReportRecipients({ schedule }) {
           <button className="text-button accent-text" onClick={() => setOpen(true)} type="button">
             {saved.length ? "Change client emails" : "Email each report to a client"}
           </button>
+        </p>
+      )}
+      {unsubscribed.length > 0 && (
+        <p className="field-note client-recipients-unsubscribed">
+          Unsubscribed: {unsubscribed.join(", ")}. They opted out from the report email, so reports won’t go to them
+          even if you add them again.
         </p>
       )}
       {open && (

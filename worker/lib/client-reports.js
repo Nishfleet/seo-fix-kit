@@ -32,13 +32,37 @@ export function clientRecipients(row = {}) {
   return Array.isArray(list) ? list.filter((item) => item?.email && item?.token) : [];
 }
 
-export function mergeRecipients(existing = [], emails = []) {
-  const tokens = new Map(existing.map((item) => [item.email, item.token]));
-  return emails.map((email) => ({ email, token: tokens.get(email) || randomToken() }));
+export function activeRecipients(row = {}) {
+  return clientRecipients(row).filter((item) => !item.unsubscribedAt);
+}
+
+export function mergeRecipients(existing = [], emails = [], suppressed = new Map()) {
+  const known = new Map(existing.map((item) => [item.email, item]));
+  return emails.map((email) => {
+    const token = known.get(email)?.token || randomToken();
+    const unsubscribedAt = known.get(email)?.unsubscribedAt || suppressed.get(email) || "";
+    return unsubscribedAt ? { email, token, unsubscribedAt } : { email, token };
+  });
 }
 
 export function scheduleClientResponse(row = {}) {
-  return { clientEmails: clientRecipients(row).map((item) => item.email), clientName: row.client_name || "" };
+  const all = clientRecipients(row);
+  return {
+    clientEmails: all.filter((item) => !item.unsubscribedAt).map((item) => item.email),
+    unsubscribedEmails: all.filter((item) => item.unsubscribedAt).map((item) => item.email),
+    clientName: row.client_name || ""
+  };
+}
+
+export async function suppressedClientEmails(env, ownerEmail, emails = []) {
+  const list = [...new Set(emails.map((email) => String(email || "").toLowerCase()).filter(Boolean))];
+  if (!ownerEmail || !list.length) return new Map();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT email, created_at FROM client_report_suppressions WHERE owner_email = ? AND email IN (${list.map(() => "?").join(", ")})`
+  )
+    .bind(ownerEmail, ...list)
+    .all();
+  return new Map(results.map((row) => [String(row.email), String(row.created_at)]));
 }
 
 export function buildClientReportEmail({
@@ -124,7 +148,13 @@ export async function sendClientReports(
   env,
   { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "" }
 ) {
-  const recipients = clientRecipients(schedule);
+  const active = activeRecipients(schedule);
+  const suppressed = await suppressedClientEmails(
+    env,
+    schedule.owner_email,
+    active.map((item) => item.email)
+  );
+  const recipients = active.filter((item) => !suppressed.has(item.email));
   if (!recipients.length || !report?.id) return { sent: 0, reason: "no-recipients" };
   if (!env.EMAIL || !emailSender(env)) return { sent: 0, reason: "email-not-configured" };
   if (!(await hasAgencyExtras(env, schedule.owner_email))) return { sent: 0, reason: "not-agency" };
@@ -213,19 +243,51 @@ async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl,
 export async function scheduleForClientToken(env, token) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(String(token || ""))) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT s.* FROM audit_schedules s, json_each(s.client_emails_json) e
-      WHERE json_extract(e.value, '$.token') = ? LIMIT 1`
+    `SELECT s.* FROM client_report_tokens t JOIN audit_schedules s ON s.id = t.schedule_id WHERE t.token = ? LIMIT 1`
   )
     .bind(token)
     .first();
   if (!row) return null;
-  const recipient = clientRecipients(row).find((item) => item.token === token);
+  const recipient = activeRecipients(row).find((item) => item.token === token);
   return recipient ? { schedule: row, recipient } : null;
 }
 
+export function clientTokenStatements(env, schedule, recipients, now = new Date().toISOString()) {
+  const db = env.WAITLIST_DB;
+  return [
+    db.prepare(`DELETE FROM client_report_tokens WHERE schedule_id = ?`).bind(schedule.id),
+    ...recipients
+      .filter((item) => !item.unsubscribedAt)
+      .map((item) =>
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO client_report_tokens (token, schedule_id, owner_email, email, created_at) VALUES
+              (?, ?, ?, ?, ?)`
+          )
+          .bind(item.token, schedule.id, schedule.owner_email, item.email, now)
+      )
+  ];
+}
+
 export async function removeClientRecipient(env, schedule, token) {
-  const remaining = clientRecipients(schedule).filter((item) => item.token !== token);
-  await env.WAITLIST_DB.prepare(`UPDATE audit_schedules SET client_emails_json = ?, updated_at = ? WHERE id = ?`)
-    .bind(JSON.stringify(remaining), new Date().toISOString(), schedule.id)
-    .run();
+  const now = new Date().toISOString();
+  const recipient = clientRecipients(schedule).find((item) => item.token === token);
+  const updated = clientRecipients(schedule).map((item) =>
+    item.token === token && !item.unsubscribedAt ? { ...item, unsubscribedAt: now } : item
+  );
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(`UPDATE audit_schedules SET client_emails_json = ?, updated_at = ? WHERE id = ?`).bind(
+      JSON.stringify(updated),
+      now,
+      schedule.id
+    ),
+    ...(recipient
+      ? [
+          env.WAITLIST_DB.prepare(
+            `INSERT OR IGNORE INTO client_report_suppressions (owner_email, email, host, created_at) VALUES (?, ?, ?, ?)`
+          ).bind(schedule.owner_email, recipient.email, schedule.target_host || "", now)
+        ]
+      : []),
+    ...clientTokenStatements(env, schedule, updated, now)
+  ]);
 }
