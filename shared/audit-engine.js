@@ -5118,6 +5118,31 @@ function isSameSiteOrigin(originA = "", originB = "") {
   }
 }
 
+const HREFLANG_MIXUPS = {
+  jp: "ja",
+  cn: "zh",
+  kr: "ko",
+  dk: "da",
+  gr: "el",
+  cz: "cs",
+  ua: "uk",
+  rs: "sr",
+  vn: "vi",
+  il: "he"
+};
+const HREFLANG_REGION_MIXUPS = { uk: "gb", eu: "", ww: "", en: "" };
+
+export function hreflangSlip(code) {
+  const [language, region] = code.split("-");
+  if (HREFLANG_MIXUPS[language])
+    return `"${language}" is a country code; the language code is "${HREFLANG_MIXUPS[language]}"`;
+  if (region && region.length === 2 && region in HREFLANG_REGION_MIXUPS)
+    return HREFLANG_REGION_MIXUPS[region]
+      ? `"${region}" isn't a country code; use "${language}-${HREFLANG_REGION_MIXUPS[region]}"`
+      : `"${region}" isn't a country, so Google ignores it; use the language alone ("${language}")`;
+  return "";
+}
+
 function validateHreflang(hreflangs = [], pageUrl = "") {
   const issues = [];
   if (!hreflangs.length) return issues;
@@ -5125,12 +5150,13 @@ function validateHreflang(hreflangs = [], pageUrl = "") {
   const seen = new Map();
   for (const tag of hreflangs) {
     const code = String(tag.hreflang || "").toLowerCase();
-    if (!code || !/^(x-default|[a-z]{2,3}(-[a-z0-9]{2,8})*)$/i.test(code)) {
+    const slip = code && code !== "x-default" ? hreflangSlip(code) : "";
+    if (!code || !/^(x-default|[a-z]{2,3}(-[a-z0-9]{2,8})*)$/i.test(code) || slip) {
       issues.push({
         severity: "warning",
         title: "Invalid hreflang code",
         why: "Google ignores hreflang tags with invalid codes, so it may show the wrong language version.",
-        evidence: `Invalid hreflang value "${tag.hreflang || "missing"}" points to ${tag.href || "missing href"}.`,
+        evidence: `Invalid hreflang value "${tag.hreflang || "missing"}" points to ${tag.href || "missing href"}.${slip ? ` ${slip[0].toUpperCase()}${slip.slice(1)}.` : ""}`,
         fix: 'Use codes like "en" or "en-gb", or "x-default" for the fallback page.'
       });
     }

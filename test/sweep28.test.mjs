@@ -44,3 +44,24 @@ test("Japanese passages count words, and repeated words never span a line break"
   assert.deepEqual(writingSlips("Read more about\nabout us"), []);
   assert.equal(writingSlips("the the cat").length, 1);
 });
+
+test("rating values outside their scale or zero counts are flagged as values Google rejects", async () => {
+  const { structuredDataProblems } = await import("../shared/site-audit-rules.js");
+  const rating = (extra) =>
+    structuredDataProblems([
+      JSON.stringify({ "@type": "Product", name: "Lamp", aggregateRating: { "@type": "AggregateRating", ...extra } })
+    ]).find((problem) => problem.type === "AggregateRating");
+  assert.equal(rating({ ratingValue: "4.6", reviewCount: 12 }), undefined);
+  assert.deepEqual(rating({ ratingValue: 9, reviewCount: 12 }).invalid, ["ratingValue 9 outside its 1-5 scale"]);
+  assert.equal(rating({ ratingValue: 9, bestRating: 10, reviewCount: 3 }), undefined);
+  assert.deepEqual(rating({ ratingValue: 4, ratingCount: 0 }).invalid, ["ratingCount 0, which must be above 0"]);
+});
+
+test("hreflang country codes used as languages and en-uk are flagged with the right code", async () => {
+  const { hreflangSlip } = await import("../shared/audit-engine.js");
+  assert.match(hreflangSlip("en-uk"), /en-gb/);
+  assert.match(hreflangSlip("jp"), /"ja"/);
+  assert.match(hreflangSlip("de-eu"), /language alone/);
+  assert.equal(hreflangSlip("en-gb"), "");
+  assert.equal(hreflangSlip("se"), "");
+});
