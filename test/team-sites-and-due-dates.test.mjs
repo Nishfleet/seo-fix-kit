@@ -448,3 +448,46 @@ test("a member limited to one site only sees and changes that agency client", as
   const ownerProposals = await call(env, "/api/agency/proposals", { cookie: owner });
   assert.equal(ownerProposals.json.proposals.length, 2);
 });
+
+test("only the workspace owner can approve an app sign-in", async () => {
+  const { env, db, owner, mate } = await setup();
+  const registered = await call(env, "/oauth/register", {
+    method: "POST",
+    body: { client_name: "Claude Code", redirect_uris: ["http://localhost:33418/callback"] }
+  });
+  assert.equal(registered.status, 201, registered.text);
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id: registered.json.client_id,
+    redirect_uri: "http://localhost:40001/callback",
+    state: "st8",
+    code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    code_challenge_method: "S256"
+  }).toString();
+  const approve = (cookie) =>
+    worker.fetch(
+      new Request(`${ORIGIN}/oauth/authorize`, {
+        method: "POST",
+        headers: { origin: ORIGIN, cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: query
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+  const page = await worker.fetch(
+    new Request(`${ORIGIN}/oauth/authorize?${query}`, { headers: { cookie: mate } }),
+    env,
+    {
+      waitUntil() {},
+      passThroughOnException() {}
+    }
+  );
+  assert.equal(page.status, 403);
+  assert.match(await page.text(), /Only the workspace owner can connect apps/);
+  const refused = await approve(mate);
+  assert.equal(refused.status, 403);
+  assert.equal(db.rows("SELECT code_hash FROM oauth_codes").length, 0);
+  const allowed = await approve(owner);
+  assert.equal(allowed.status, 303);
+  assert.match(allowed.headers.get("location"), /^http:\/\/localhost:40001\/callback\?code=/);
+});
