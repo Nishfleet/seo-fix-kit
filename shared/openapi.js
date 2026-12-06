@@ -2,6 +2,75 @@ import { VERSION } from "./audit-engine.js";
 import { WEBHOOK_EVENTS } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
 
+const LOCAL_ERRORS = {
+  400: { $ref: "#/components/responses/BadRequest" },
+  401: { $ref: "#/components/responses/Unauthorized" },
+  402: { $ref: "#/components/responses/PlanRequired" },
+  404: { $ref: "#/components/responses/NotFound" },
+  409: { $ref: "#/components/responses/Conflict" }
+};
+
+const localOp = (operationId, summary, description, body) => ({
+  operationId,
+  summary,
+  description,
+  tags: ["Local"],
+  ...(body
+    ? { requestBody: { required: true, content: { "application/json": { schema: { type: "object", ...body } } } } }
+    : {}),
+  responses: {
+    200: {
+      description: summary,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["ok"],
+            properties: { ok: { type: "boolean" } },
+            additionalProperties: true
+          }
+        }
+      }
+    },
+    ...LOCAL_ERRORS
+  }
+});
+
+const GBP_EDIT_BODY = {
+  required: ["edit"],
+  properties: {
+    edit: {
+      type: "object",
+      required: ["field", "value"],
+      properties: {
+        field: {
+          type: "string",
+          enum: [
+            "description",
+            "websiteUri",
+            "regularHours",
+            "specialHours",
+            "attributes",
+            "primaryCategory",
+            "services",
+            "photo"
+          ]
+        },
+        value: {
+          description:
+            "description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; services: list of names"
+        }
+      }
+    },
+    locations: {
+      type: "array",
+      maxItems: 200,
+      items: { type: "string" },
+      description: "Location names; all when left out"
+    }
+  }
+};
+
 export const OPENAPI = {
   openapi: "3.1.0",
   info: {
@@ -41,6 +110,11 @@ export const OPENAPI = {
       name: "Agency",
       description:
         "Clients, work logs, client report emails, white-label links, client summaries, prospects, leads and proposals."
+    },
+    {
+      name: "Local",
+      description:
+        "Google Business Profile and Maps: rank grid, performance, reviews and replies, posts and profile edits. Needs a connected Google account and a paid plan."
     }
   ],
   paths: {
@@ -1357,6 +1431,155 @@ export const OPENAPI = {
           409: { $ref: "#/components/responses/Conflict" }
         }
       }
+    },
+    "/v1/audits/{audit_id}/local-grid": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getLocalGrid",
+        "Read the Google Maps rank grid",
+        "From the audit: the rank at each grid point per keyword with its summary and top rivals, share of local voice, the change since the last run and review velocity against rivals."
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-performance": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getGbpPerformance",
+        "Read Business Profile performance",
+        "Calls, direction requests, website clicks, bookings and views for the last 28 days against the 28 before, plus three months of search terms, from the audit."
+      )
+    },
+    "/v1/audits/{audit_id}/reviews": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "listReviews",
+        "List unanswered Google reviews",
+        "Reads the unanswered reviews on the site's Business Profile: id, stars, reviewer, comment and date."
+      )
+    },
+    "/v1/audits/{audit_id}/review-drafts": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "draftReviewReplies",
+        "Draft review replies",
+        "Writes a reply for each review, without posting anything. Send up to 10 reviews from listReviews.",
+        {
+          required: ["reviews"],
+          properties: {
+            reviews: {
+              type: "array",
+              minItems: 1,
+              maxItems: 10,
+              items: {
+                type: "object",
+                required: ["id"],
+                properties: {
+                  id: { type: "string" },
+                  stars: { type: "integer" },
+                  reviewer: { type: "string" },
+                  comment: { type: "string" }
+                }
+              }
+            }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/reviews/{review_id}/reply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ReviewId" }],
+      put: localOp(
+        "postReviewReply",
+        "Post a review reply",
+        "Posts the owner's reply under one review, publicly, replacing any reply already there. Only call it after the owner approved the text.",
+        { required: ["comment"], properties: { comment: { type: "string", maxLength: 4000 } } }
+      )
+    },
+    "/v1/audits/{audit_id}/review-watch": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewWatch",
+        "Read the review alert setting",
+        "The review alert mode (off, alerts, or alerts plus auto replies to 4 and 5 star reviews) and the auto replies sent. Pro and Agency Workspace."
+      ),
+      put: localOp(
+        "setReviewWatch",
+        "Set the review alert mode",
+        "Turns low-star review alerts on or off, and optionally auto replies to 4 and 5 star reviews. Pro and Agency Workspace.",
+        { required: ["mode"], properties: { mode: { type: "string", enum: ["off", "alerts", "auto_positive"] } } }
+      )
+    },
+    "/v1/audits/{audit_id}/review-watch/replies/{review_id}": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ReviewId" }],
+      delete: localOp("undoAutoReply", "Undo an auto reply", "Deletes an auto reply from the review on Google.")
+    },
+    "/v1/audits/{audit_id}/gbp-posts": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "listGbpPosts",
+        "List Business Profile posts",
+        "Published, scheduled and failed posts for the site."
+      ),
+      post: localOp(
+        "createGbpPost",
+        "Publish or schedule a Business Profile post",
+        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). Google rejects phone numbers in the text.",
+        {
+          required: ["summary"],
+          properties: {
+            summary: { type: "string", maxLength: 1500 },
+            type: { type: "string", enum: ["STANDARD", "OFFER", "EVENT"] },
+            title: { type: "string", maxLength: 58 },
+            startAt: { type: "string" },
+            endAt: { type: "string" },
+            couponCode: { type: "string" },
+            redeemUrl: { type: "string" },
+            terms: { type: "string" },
+            action: { type: "string", enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"] },
+            actionUrl: { type: "string" },
+            imageUrl: { type: "string" },
+            publishAt: { type: "string", format: "date-time" }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-posts/{post_id}": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/PostId" }],
+      delete: localOp("cancelGbpPost", "Cancel a scheduled post", "Cancels a post that hasn't been published yet.")
+    },
+    "/v1/audits/{audit_id}/gbp-edits": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getGbpEdits",
+        "List Business Profile locations and edits",
+        "The site's Business Profile locations with their current fields, changes Google made, and the last 50 edits with Google's status."
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-edits/preview": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "previewGbpEdit",
+        "Preview a Business Profile edit",
+        "Shows, per location, the current value and what it would become, without changing anything. Pass each row's before as expectedBefore when applying.",
+        GBP_EDIT_BODY
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-edits/apply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "applyGbpEdit",
+        "Apply a Business Profile edit",
+        "Sends the edit to Google per location and saves the old value for undo. Only call it after the owner approved the preview. expectedBefore (location name to before text) skips a location changed since, with status changed.",
+        {
+          ...GBP_EDIT_BODY,
+          properties: {
+            ...GBP_EDIT_BODY.properties,
+            expectedBefore: { type: "object", additionalProperties: { type: "string" } }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-edits/{edit_id}/undo": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/EditId" }],
+      post: localOp("undoGbpEdit", "Undo a Business Profile edit", "Puts back the value saved before an applied edit.")
     },
     "/v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ActionId" }],
@@ -4844,6 +5067,27 @@ export const OPENAPI = {
         in: "path",
         required: true,
         description: "The post stack id from createPostStack or listPostStacks.",
+        schema: { type: "string" }
+      },
+      ReviewId: {
+        name: "review_id",
+        in: "path",
+        required: true,
+        description: "The review id from listReviews.",
+        schema: { type: "string" }
+      },
+      PostId: {
+        name: "post_id",
+        in: "path",
+        required: true,
+        description: "The post id from listGbpPosts.",
+        schema: { type: "string" }
+      },
+      EditId: {
+        name: "edit_id",
+        in: "path",
+        required: true,
+        description: "The edit id from applyGbpEdit or getGbpEdits.",
         schema: { type: "string" }
       },
       ApplicationId: {

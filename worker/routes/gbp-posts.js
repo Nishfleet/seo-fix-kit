@@ -1,27 +1,8 @@
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { GbpPostError, cancelGbpPost, createGbpPost, listGbpPosts } from "../lib/gbp-posts.js";
 import { jsonNoStore } from "../lib/http.js";
-import { hasAnyPaidPlan } from "../lib/paid-features.js";
-import { ownerReportRow } from "../lib/report-data.js";
-import { parseJson, safeHostname } from "../lib/text.js";
+import { pathPart, paidLocalSite } from "./local-report.js";
 
-async function loadSite(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return { response: betaAccessResponse(access) };
-  const reportId = decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: jsonNoStore({ error: "Report not found." }, 404) };
-  const report = reportWithAuditRow(parsed, row, reportId);
-  const ownerEmail = row.owner_email || access.ownerEmail;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: access.accessMode }))) {
-    return {
-      response: jsonNoStore({ error: "Google posts come with a paid plan.", code: "PAID_FEATURE_LOCKED" }, 402)
-    };
-  }
-  return { ownerEmail, site: safeHostname(report.url || "").replace(/^www\./, "") };
-}
+const loadSite = (request, env) => paidLocalSite(request, env, "Google posts come with a paid plan.");
 
 export async function getReportGbpPosts(request, env) {
   const loaded = await loadSite(request, env);
@@ -47,7 +28,7 @@ export async function createReportGbpPost(request, env) {
 export async function cancelReportGbpPost(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
-  const id = decodeURIComponent(new URL(request.url).pathname.split("/")[5] || "");
+  const id = pathPart(request, 5);
   const cancelled = await cancelGbpPost(env, loaded.ownerEmail, loaded.site, id);
   return cancelled ? jsonNoStore({ ok: true }) : jsonNoStore({ error: "That post isn't scheduled any more." }, 404);
 }

@@ -78,6 +78,13 @@
       ]
     },
     {
+      "name": "seofixkit-local-seo",
+      "description": "Run a local business's Google presence through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): Google Maps rank grid, Business Profile performance, unanswered reviews and replies, update, offer and event posts, and profile edits (hours, holiday hours, attributes, description, category, services) with a preview first and an undo after. Use for local SEO, Google Business Profile or \"reply to our reviews\".",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-prepublish",
       "description": "Check a page before it goes live, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): an unpublished draft's headings, title width and keyword placement against competing pages, then a real-browser check of the preview URL. Use before shipping a new page, post or template change.",
       "files": [

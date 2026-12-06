@@ -241,8 +241,24 @@ export async function applyGbpEdit(env, ownerEmail, site, body, { google = googl
     pickLocations(found.listings, body?.locations),
     cleaned.edit
   );
+  const expected = body?.expectedBefore && typeof body.expectedBefore === "object" ? body.expectedBefore : {};
   for (const listing of picked) {
     const plan = cleaned.edit.field === "photo" ? null : gbpEditPlan(cleaned.edit, listing);
+    if (
+      plan &&
+      Object.hasOwn(expected, listing.name) &&
+      String(expected[listing.name] ?? "") !== gbpEditSummary(cleaned.edit.field, plan.before)
+    ) {
+      results.push({
+        location: listing.name,
+        locationTitle: cleanText(listing.title || "", 160),
+        field: cleaned.edit.field,
+        label: GBP_EDIT_FIELDS[cleaned.edit.field],
+        status: "changed",
+        error: "This changed on Google since the preview. Preview it again before applying."
+      });
+      continue;
+    }
     results.push(
       await sendPlan(env, google, found.accessToken, listing, cleaned.edit.field, cleaned.edit, plan, {
         ownerEmail,

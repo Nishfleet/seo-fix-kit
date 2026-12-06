@@ -877,7 +877,22 @@ test("Business Profile edits: validation, plans, preview, apply, Google updates 
     changed: true
   });
   await assert.rejects(previewGbpEdit(env, owner, "bean.example", { edit, locations: [] }, { google }), /location/);
-  const [applied] = await applyGbpEdit(env, owner, "bean.example", { edit, locations: ["locations/111"] }, { google });
+  const [stale] = await applyGbpEdit(
+    env,
+    owner,
+    "bean.example",
+    { edit, locations: ["locations/111"], expectedBefore: { "locations/111": "Older words" } },
+    { google }
+  );
+  assert.equal(stale.status, "changed");
+  assert.equal(calls.length, 0);
+  const [applied] = await applyGbpEdit(
+    env,
+    owner,
+    "bean.example",
+    { edit, locations: ["locations/111"], expectedBefore: { "locations/111": "Old words" } },
+    { google }
+  );
   assert.equal(applied.status, "applied");
   assert.deepEqual(calls[0].slice(0, 3), ["patch", "locations/111", "profile.description"]);
   const [photo] = await applyGbpEdit(

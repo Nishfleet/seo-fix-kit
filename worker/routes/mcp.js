@@ -22,6 +22,15 @@ import {
   apiAskAudit
 } from "./developer-api.js";
 import { apiDraftCheck } from "./content-score.js";
+import {
+  draftReportReviewReplies,
+  getReportReviewWatch,
+  getReportReviews,
+  postReportReviewReply
+} from "./review-replies.js";
+import { createReportGbpPost } from "./gbp-posts.js";
+import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
+import { getGbpPerformance, getLocalGrid } from "./local-report.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
@@ -114,7 +123,8 @@ Google results and research: serp_insights, serp_settings, serp_results, get_ran
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
-Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves), find_leads, start_prospects, list_prospects, create_proposal and list_proposals.`;
+Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves), find_leads, start_prospects, list_prospects, create_proposal and list_proposals.
+Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit and undo_gbp_edit. Show the owner every reply, post and profile edit and get their go-ahead before posting or applying.`;
 
 const siteParam = z
   .string()
@@ -539,6 +549,260 @@ function createServer(request, env, ctx) {
         { id: audit_id, applicationId: application_id },
         { method: "POST", body: {} }
       )
+  );
+
+  const localPath = (auditId, rest) => `/v1/audits/${encodeURIComponent(auditId)}/${rest}`;
+
+  server.registerTool(
+    "get_reviews",
+    {
+      title: "Google reviews waiting for a reply",
+      annotations: { title: "Google reviews waiting for a reply", ...READ_ONLY_WEB },
+      description:
+        "Reads the unanswered Google reviews on the site's Business Profile (id, stars, reviewer, comment, date) and the review alert setting (watch: off, alerts, or auto_positive for alerts plus auto replies to 4 and 5 stars) with the auto replies sent so far. Use it before draft_review_replies. Returns connected, reviews and watch. Needs an API key, a connected Google account and a paid plan. Example: 'which reviews still need a reply?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    async ({ audit_id }) => {
+      const reviews = await call(localPath(audit_id, "reviews"), getReportReviews, { method: "GET" });
+      if (reviews.isError) return reviews;
+      const watch = await call(localPath(audit_id, "review-watch"), getReportReviewWatch, { method: "GET" });
+      const merged = { ...JSON.parse(reviews.content[0].text), watch: JSON.parse(watch.content[0].text) };
+      return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
+    }
+  );
+
+  server.registerTool(
+    "draft_review_replies",
+    {
+      title: "Draft replies to Google reviews",
+      annotations: {
+        title: "Draft replies to Google reviews",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Writes a short, specific reply for each review from get_reviews, in the owner's voice, without posting anything. Send up to 10 reviews. Returns replies (id and text). Show them to the owner, and let them edit, before post_review_reply. Needs an API key and a paid plan. Example: 'draft replies to the new reviews'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        reviews: z
+          .array(
+            z.object({
+              id: z.string().max(200).describe("The review id from get_reviews"),
+              stars: z.number().int().min(1).max(5).optional(),
+              reviewer: z.string().max(120).optional(),
+              comment: z.string().max(4000).optional()
+            })
+          )
+          .min(1)
+          .max(10)
+          .describe("Reviews from get_reviews")
+      })
+    },
+    ({ audit_id, reviews }) =>
+      call(localPath(audit_id, "review-drafts"), draftReportReviewReplies, { method: "POST", body: { reviews } })
+  );
+
+  server.registerTool(
+    "post_review_reply",
+    {
+      title: "Post a reply to a Google review",
+      annotations: {
+        title: "Post a reply to a Google review",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Posts the owner's reply under one Google review, publicly, replacing any reply already there. Before calling, show the owner the exact text and get their explicit approval; then pass confirm: true. Returns ok. Needs an API key, a connected Google account and a paid plan. Example: 'post the reply to Sam's review'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        review_id: z.string().max(200).describe("The review id from get_reviews"),
+        comment: z.string().min(1).max(4000).describe("The reply the owner approved"),
+        confirm: z.literal(true).describe("true only after the owner approved this exact reply")
+      })
+    },
+    ({ audit_id, review_id, comment }) =>
+      call(localPath(audit_id, `reviews/${encodeURIComponent(review_id)}/reply`), postReportReviewReply, {
+        method: "PUT",
+        body: { comment }
+      })
+  );
+
+  server.registerTool(
+    "schedule_gbp_post",
+    {
+      title: "Publish or schedule a Google Business Profile post",
+      annotations: {
+        title: "Publish or schedule a Google Business Profile post",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Publishes an update, offer or event post on the site's Business Profile now, or at publish_at (up to a year ahead). Offers and events need a title, start_at and end_at as local times (YYYY-MM-DDTHH:MM); offers can carry a coupon code, a redeem link and terms. Google rejects phone numbers in the text. Before calling, show the owner the post and get their approval; then pass confirm: true. Returns the post with its status. Needs an API key and a paid plan. Example: 'post our Saturday open day as an event'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        summary: z.string().min(1).max(1500).describe("The post text"),
+        type: z.enum(["STANDARD", "OFFER", "EVENT"]).optional().describe("Update (default), offer or event"),
+        title: z.string().max(58).optional().describe("Offer or event title"),
+        start_at: z.string().max(16).optional().describe("Offer or event start, YYYY-MM-DDTHH:MM local time"),
+        end_at: z.string().max(16).optional().describe("Offer or event end, YYYY-MM-DDTHH:MM local time"),
+        coupon_code: z.string().max(58).optional(),
+        redeem_url: z.string().max(2048).optional(),
+        terms: z.string().max(5000).optional(),
+        action: z.enum(["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"]).optional(),
+        action_url: z.string().max(2048).optional().describe("https:// page the button opens"),
+        image_url: z.string().max(2048).optional().describe("https:// photo for the post"),
+        publish_at: z.string().max(40).optional().describe("ISO time to publish; leave out to publish now"),
+        confirm: z.literal(true).describe("true only after the owner approved this post")
+      })
+    },
+    ({ audit_id, start_at, end_at, coupon_code, redeem_url, action_url, image_url, publish_at, ...rest }) =>
+      call(localPath(audit_id, "gbp-posts"), createReportGbpPost, {
+        method: "POST",
+        body: {
+          summary: rest.summary,
+          type: rest.type,
+          title: rest.title,
+          terms: rest.terms,
+          action: rest.action,
+          startAt: start_at,
+          endAt: end_at,
+          couponCode: coupon_code,
+          redeemUrl: redeem_url,
+          actionUrl: action_url,
+          imageUrl: image_url,
+          publishAt: publish_at
+        }
+      })
+  );
+
+  const gbpEdit = z.object({
+    field: z
+      .enum(["description", "websiteUri", "regularHours", "specialHours", "attributes", "primaryCategory", "services"])
+      .describe("The profile field to change"),
+    value: z
+      .unknown()
+      .describe(
+        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names'
+      )
+  });
+
+  server.registerTool(
+    "get_gbp_edit_preview",
+    {
+      title: "Preview a Business Profile edit",
+      annotations: {
+        title: "Preview a Business Profile edit",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Reads the site's Business Profile locations and shows, for each, the current value of the field and what it would become, without changing anything. Leave locations out for every location on the site. Returns listings, the recent edit log (with undo ids and Google's status) and rows (location, title, before, after, changed). Use it before apply_gbp_edit, and show the rows to the owner. Needs an API key and a paid plan. Example: 'set our Christmas hours to closed'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        edit: gbpEdit.describe("The field to change and its new value"),
+        locations: z.array(z.string().max(200)).max(200).optional().describe("Location names from the listings")
+      })
+    },
+    async ({ audit_id, edit, locations }) => {
+      const state = await call(localPath(audit_id, "gbp-edits"), getReportGbpEdits, { method: "GET" });
+      if (state.isError) return state;
+      const preview = await call(localPath(audit_id, "gbp-edits/preview"), previewReportGbpEdit, {
+        method: "POST",
+        body: { edit, ...(locations ? { locations } : {}) }
+      });
+      if (preview.isError) return preview;
+      const merged = { ...JSON.parse(state.content[0].text), ...JSON.parse(preview.content[0].text) };
+      return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
+    }
+  );
+
+  server.registerTool(
+    "apply_gbp_edit",
+    {
+      title: "Apply an approved Business Profile edit",
+      annotations: {
+        title: "Apply an approved Business Profile edit",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Sends the edit to Google for each location and logs the old value so undo_gbp_edit can put it back. Before calling, show the owner the get_gbp_edit_preview rows and get their explicit approval; pass each row's before text in expected_before (location name to before) so a location edited since is skipped with status changed, and confirm: true. Google may review the change before it shows. Returns results with an id per location. Needs an API key and a paid plan. Example: 'apply the new hours to all three locations'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        edit: gbpEdit.describe("The field to change and its new value"),
+        locations: z.array(z.string().max(200)).max(200).optional().describe("The locations the owner approved"),
+        expected_before: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe("Location name to the before text seen in the preview"),
+        confirm: z.literal(true).describe("true only after the owner approved this exact edit")
+      })
+    },
+    ({ audit_id, edit, locations, expected_before }) =>
+      call(localPath(audit_id, "gbp-edits/apply"), applyReportGbpEdit, {
+        method: "POST",
+        body: {
+          edit,
+          ...(locations ? { locations } : {}),
+          ...(expected_before ? { expectedBefore: expected_before } : {})
+        }
+      })
+  );
+
+  server.registerTool(
+    "undo_gbp_edit",
+    {
+      title: "Undo a Business Profile edit",
+      annotations: {
+        title: "Undo a Business Profile edit",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Puts back the value saved before an applied Business Profile edit (a photo is deleted). Ask the owner first unless they asked for the undo. Returns undone. Needs an API key and a paid plan. Example: 'undo the description change'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        edit_id: z.string().max(64).describe("The id from apply_gbp_edit or the edit log")
+      })
+    },
+    ({ audit_id, edit_id }) =>
+      call(localPath(audit_id, `gbp-edits/${encodeURIComponent(edit_id)}/undo`), undoReportGbpEdit, {
+        method: "POST",
+        body: {}
+      })
+  );
+
+  server.registerTool(
+    "get_local_grid",
+    {
+      title: "Google Maps rank grid and Business Profile performance",
+      annotations: { title: "Google Maps rank grid and Business Profile performance", ...READ_ONLY },
+      description:
+        "From the audit: the Google Maps rank grid (per keyword, the rank at each point around the business, its summary and top rivals), share of local voice, the change since the last run, review velocity against rivals, and Business Profile performance (calls, direction requests, website clicks and views for 28 days against the 28 before, plus search terms). Returns grid, shareOfVoice, compare, reviewTrend and performance. Needs an API key and a paid plan. Example: 'where do we rank on the map?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    async ({ audit_id }) => {
+      const grid = await call(localPath(audit_id, "local-grid"), getLocalGrid, { method: "GET" });
+      if (grid.isError) return grid;
+      const performance = await call(localPath(audit_id, "gbp-performance"), getGbpPerformance, { method: "GET" });
+      const merged = {
+        ...JSON.parse(grid.content[0].text),
+        performance: JSON.parse(performance.content[0].text).performance || null
+      };
+      return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
+    }
   );
 
   server.registerTool(
