@@ -279,6 +279,8 @@ export async function rankTrackingForAudit(
           top: serp.organic.map((row, index) => ({
             position: row.position,
             domain: row.domain,
+            url: row.url,
+            title: row.title,
             authority: authorities[index]
           })),
           aiOverview: overviewRow(serp.aiOverview, domain, competitors),
