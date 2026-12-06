@@ -216,6 +216,11 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM bigquery_exports WHERE owner_email = ?`, e),
     run(`DELETE FROM deploy_hooks WHERE owner_email = ?`, e),
     shareLinks,
+    run(
+      `DELETE FROM agent_desk_questions WHERE target_host IN (SELECT target_host FROM agent_desks WHERE owner_email = ?)`,
+      e
+    ),
+    run(`DELETE FROM agent_desks WHERE owner_email = ?`, e),
     run(`DELETE FROM crawler_hits WHERE owner_email = ?`, e),
     run(`DELETE FROM crawler_beacons WHERE owner_email = ?`, e),
     run(`DELETE FROM rum_keys WHERE owner_email = ?`, e),

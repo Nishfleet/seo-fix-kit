@@ -299,6 +299,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-crawlers", body=None, query=None)
 
+    def get_agent_desk(self, params=None):
+        """Questions AI agents asked the site's agent desk. GET /v1/sites/{host}/agent-desk"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/agent-desk", body=None, query=None)
+
     def get_ai_referrals(self, params=None):
         """AI referral visits from GA4. GET /v1/sites/{host}/ai-referrals"""
         params = params or {}

@@ -2173,6 +2173,43 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/agent-desk": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAgentDesk",
+        summary: "Questions AI agents asked the site's agent desk",
+        description:
+          "The hosted agent desk answers AI agents from the site's own pages over MCP, an NLWeb-style /ask endpoint and A2A. This returns whether it is on, its endpoints and proxy snippets, the facts it serves, and the last 30 days of questions: totals, answered share, questions per agent, the most asked questions and the questions no page answered. Pro and Agency Workspace.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The desk state and question summary, or enabled false with how to turn it on.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "enabled"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    enabled: { type: "boolean" },
+                    message: { type: "string" },
+                    indexedAt: { type: "string" },
+                    pages: { type: "integer" },
+                    endpoints: { type: "object", additionalProperties: true },
+                    facts: { type: "object", additionalProperties: true },
+                    summary: { type: ["object", "null"], additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
     "/v1/sites/{host}/ai-referrals": {
       parameters: [{ $ref: "#/components/parameters/Host" }],
       get: {

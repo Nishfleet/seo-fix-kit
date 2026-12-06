@@ -54,6 +54,7 @@ const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
 const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
+const AgentDeskPanel = lazy(() => import("./AgentDeskPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
@@ -783,6 +784,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 <Suspense fallback={null}>
                   <RealVisitorPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
+                  <AgentDeskPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />
                   <CallRailPanel />
                   <BigQueryPanel host={new URL(report.url).hostname} />
