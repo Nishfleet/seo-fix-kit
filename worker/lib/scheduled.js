@@ -1,3 +1,4 @@
+import { releaseHeldClientReports } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { resumeDuePauses } from "./retention.js";
@@ -111,7 +112,11 @@ function scheduledLanes(env, extra = {}) {
       ["sendDailyOpsDigest", sendDailyOpsDigest],
       ["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)],
       ["publishDueGbpPosts", (scheduledEnv) => publishDueGbpPosts(scheduledEnv)],
-      ["runReviewRequests", (scheduledEnv) => runReviewRequests(scheduledEnv)]
+      ["runReviewRequests", (scheduledEnv) => runReviewRequests(scheduledEnv)],
+      [
+        "releaseHeldClientReports",
+        (scheduledEnv) => releaseHeldClientReports(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ]
     ],
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],

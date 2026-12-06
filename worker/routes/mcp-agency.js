@@ -86,12 +86,16 @@ export function registerAgencyTools(server, call) {
     "set_client_report",
     "Set who gets a client's scheduled report",
     SET,
-    `Set the client emails (up to 5) that get a branded report email after each scheduled check, the client name, and the summary mode: off, review (a summary is drafted and the agency is emailed to publish it) or publish (written and sent automatically). Fields left out are kept. Use it when the user wants a client to get reports by email. Returns the recipients, the mode and the next run. The site needs a scheduled check.${AGENCY} Example: emails ['owner@acme.example'], summary_mode 'review'.`,
+    `Set the client emails (up to 5) that get a branded report email after each scheduled check, the client name, and the summary mode: off, review (a summary is drafted and the client email waits until the agency approves and sends it) or publish (written and sent automatically). Fields left out are kept. Use it when the user wants a client to get reports by email. Returns the recipients, the mode and the next run. The site needs a scheduled check.${AGENCY} Example: emails ['owner@acme.example'], summary_mode 'review'.`,
     z.object({
       host,
       emails: z.array(z.string().email()).max(5).optional().describe("Client addresses; an empty list stops emails"),
       client_name: z.string().max(120).optional().describe("Name used in the greeting"),
-      summary_mode: z.enum(["off", "review", "publish"]).optional().describe("How the AI summary is handled")
+      summary_mode: z.enum(["off", "review", "publish"]).optional().describe("How the AI summary is handled"),
+      summary_fallback: z
+        .enum(["send", "skip"])
+        .optional()
+        .describe("In review mode, after 3 days without approval: send without the summary, or skip")
     }),
     ({ host: client, ...body }) =>
       call(
@@ -166,9 +170,10 @@ export function registerAgencyTools(server, call) {
       next_steps: items.optional(),
       note: z.string().max(2000).optional().describe("A personal note shown under the headline"),
       unpublish: z.boolean().optional().describe("true takes a published summary down"),
+      send: z.boolean().optional().describe("With confirm, also email the report to the client now (Approve and send)"),
       confirm: z.boolean().optional().describe("true publishes it, only after the user approves the text")
     }),
-    ({ audit_id, language: code, confirm, unpublish, next_steps, ...edits }) =>
+    ({ audit_id, language: code, confirm, unpublish, send, next_steps, ...edits }) =>
       call(
         `/v1/audits/${enc(audit_id)}/client-summary`,
         api.apiEditClientSummary,
@@ -179,10 +184,58 @@ export function registerAgencyTools(server, call) {
             language: code || "en",
             ...edits,
             ...(next_steps ? { nextSteps: next_steps } : {}),
-            ...(unpublish ? { published: false } : confirm ? { published: true } : {})
+            ...(unpublish ? { published: false } : confirm ? { published: true, send: Boolean(send) } : {})
           }
         }
       )
+  );
+
+  tool(
+    server,
+    "send_client_report",
+    "Email the report to the client",
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    `Email an audit's branded report to the client addresses on the site's scheduled check, with the published summary when there is one. It also releases a report held for approval in review mode. Call it first without confirm to see who it goes to, show that to the user, then call again with confirm true. Returns how many emails went out. 20 sends a day.${AGENCY} Example: audit_id from list_clients, confirm true.`,
+    z.object({
+      audit_id: auditId,
+      confirm: z.boolean().optional().describe("true sends it, only after the user agrees")
+    }),
+    async ({ audit_id, confirm }) => {
+      if (!confirm) {
+        const preview = await call(`/v1/audits/${enc(audit_id)}/client-summary`, api.apiGetClientSummary, {
+          id: audit_id
+        });
+        if (preview.isError) return preview;
+        const data = JSON.parse(preview.content[0].text);
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  confirm_needed: true,
+                  recipients: data.clientEmail?.recipients || [],
+                  summary_published: Boolean(data.published),
+                  held_for_approval: Boolean(data.clientEmail?.held)
+                },
+                null,
+                2
+              )
+            }
+          ],
+          isError: false
+        };
+      }
+      return call(
+        `/v1/audits/${enc(audit_id)}/send-to-clients`,
+        api.apiSendToClients,
+        { id: audit_id },
+        {
+          method: "POST",
+          body: {}
+        }
+      );
+    }
   );
 
   tool(

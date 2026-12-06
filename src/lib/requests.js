@@ -447,11 +447,17 @@ export const deleteSavedView = async (id) =>
   send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
 export const saveEmailPreferences = async (changes) =>
   send("POST", "/api/account/email-preferences", changes, "That setting didn’t save. Try again.");
-export const saveScheduleClients = async (scheduleId, clientEmails, clientName, clientSummaryMode = undefined) =>
+export const saveScheduleClients = async (
+  scheduleId,
+  clientEmails,
+  clientName,
+  clientSummaryMode = undefined,
+  clientSummaryFallback = undefined
+) =>
   send(
     "PUT",
     `/api/audit/schedules/${enc(scheduleId)}/clients`,
-    { clientEmails, clientName, clientSummaryMode },
+    { clientEmails, clientName, clientSummaryMode, clientSummaryFallback },
     "The client addresses didn’t save. Try again."
   );
 export const loadScoreBadge = async (reportId) =>

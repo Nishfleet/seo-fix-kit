@@ -116,6 +116,10 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/client-summary`, { body });
   }
 
+  sendReportToClients(params = {}) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/send-to-clients`);
+  }
+
   listAiVisibilitySites() {
     return this.request("GET", `/v1/ai-visibility/sites`);
   }

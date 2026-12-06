@@ -144,7 +144,8 @@ export async function apiSetClientReport(request, env, params) {
   const forwarded = {
     clientEmails: body.emails ?? body.clientEmails ?? current.clientEmails,
     clientName: body.clientName ?? current.clientName,
-    clientSummaryMode: body.summaryMode ?? body.clientSummaryMode ?? current.clientSummaryMode
+    clientSummaryMode: body.summaryMode ?? body.clientSummaryMode ?? current.clientSummaryMode,
+    clientSummaryFallback: body.summaryFallback ?? body.clientSummaryFallback ?? current.clientSummaryFallback
   };
   const response = await updateScheduleClients(
     inner(request, allowed.access, `/api/audit/schedules/${enc(schedule.id)}/clients`, "PUT", forwarded),
@@ -161,6 +162,8 @@ export async function apiSetClientReport(request, env, params) {
     unsubscribedEmails: saved.unsubscribedEmails || [],
     clientName: saved.clientName || "",
     summaryMode: saved.clientSummaryMode || "off",
+    summaryFallback: saved.clientSummaryFallback || "send",
+    awaitingApprovalAuditId: saved.awaitingApprovalReportId || "",
     cadenceLabel: saved.cadenceLabel || "",
     nextRunAt: saved.nextRunAt || ""
   });
@@ -201,3 +204,4 @@ export const apiCreateShare = auditRoute(createReportShare, "share");
 export const apiGetClientSummary = auditRoute(agency.getClientSummary, "client-summary");
 export const apiDraftClientSummary = auditRoute(agency.runClientSummary, "client-summary");
 export const apiEditClientSummary = auditRoute(agency.updateClientSummary, "client-summary");
+export const apiSendToClients = auditRoute(agency.sendReportToClientsNow, "send-to-clients");
