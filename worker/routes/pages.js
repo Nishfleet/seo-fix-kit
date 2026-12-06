@@ -6,6 +6,7 @@ import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js
 import { publicPlans } from "../lib/plan-pricing.js";
 import { CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
+import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { RUM_WINDOW_DAYS, ownRumTag } from "../../shared/real-visitors.js";
@@ -612,8 +613,23 @@ function customerQuotesHtml(quotes = []) {
       </section>`;
 }
 
+function planPackagingLines(key, packaging) {
+  const lines = [];
+  if (key === "proof_monitoring" && packaging.proSeats) {
+    lines.push(`Invite ${packaging.proSeats} ${packaging.proSeats === 1 ? "teammate" : "teammates"}.`);
+  }
+  if (key === "agency_workspace" && packaging.invoiceEmail) {
+    lines.push(
+      `Prefer to pay yearly by invoice or bank transfer? Email <a href="mailto:${escapeHtml(packaging.invoiceEmail)}">${escapeHtml(packaging.invoiceEmail)}</a>.`
+    );
+    return lines.map((line) => `<p class="plan-annual">${line}</p>`).join("");
+  }
+  return lines.map((line) => `<p class="plan-annual">${escapeHtml(line)}</p>`).join("");
+}
+
 function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
   const { teaser, plans } = pricing;
+  const packaging = pricing.packaging || {};
   const features = [
     ...PRICING_FEATURES,
     ...(pricing.extras || []).map((extra) => ({ label: extra.label, values: () => extra.values }))
@@ -629,6 +645,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
           ${earlyBirdLine(plan.earlyBird)}
           ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
+          ${planPackagingLines(plan.key, packaging)}
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
@@ -695,6 +712,8 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       </section>
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
+      ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI Overviews or Maps grid this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
+      ${packaging.nonprofit ? `<p class="plan-note">Students, schools and nonprofits can ask for a discount on Pro. Sign in and ask under Billing.</p>` : ""}
       <section class="band">
         <h2>Compare plans</h2>
         <table class="compare">
@@ -720,6 +739,14 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
         q: "Who processes payment?",
         a: "Dodo Payments handles checkout as merchant of record: cards, local taxes and receipts. We never see or store your card details."
       },
+      ...(packaging.vatInvoices
+        ? [
+            {
+              q: "Can I get a VAT or GST invoice?",
+              a: `Yes. ${VAT_INVOICE_LINE} Add your business name and tax ID at checkout.`
+            }
+          ]
+        : []),
       {
         q: "Can I cancel or get a refund?",
         a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel or pause any time under Billing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
