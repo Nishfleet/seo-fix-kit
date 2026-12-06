@@ -489,22 +489,44 @@ test("an Agency customer who says it costs too much is offered Pro, switched at 
   }
 });
 
-test("a Pro customer who upgrades to Agency is switched on the same subscription with proration, not cancelled", async () => {
+const UPGRADE_ENV = {
+  ...DODO,
+  DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency",
+  DODO_SEOFIXKIT_BRAND_ID: "brand-1",
+  DODO_SEOFIXKIT_WEBHOOK_SECRET: "whsec_dGVzdA=="
+};
+
+const upgradePreview = (call) =>
+  call.url.endsWith("/change-plan/preview")
+    ? {
+        immediate_charge: { summary: { total_amount: 1850, currency: "USD" } },
+        new_plan: { recurring_pre_tax_amount: 9900, currency: "USD", next_billing_date: "2027-01-06T00:00:00Z" }
+      }
+    : {};
+
+const upgrade = (db, session, confirm) =>
+  call(db, "/api/beta/agency-checkout", session, UPGRADE_ENV, {
+    method: "POST",
+    body: JSON.stringify(confirm ? { confirm: true } : {})
+  });
+
+test("a Pro customer sees the prorated amount, confirms, and is switched on the same subscription", async () => {
   const db = createTestD1();
   plan(db, { id: "pro-up", owner: "pro@acme.dev", productId: "pdt_pro" });
   const session = signIn(db, "pro@acme.dev");
-  const env = {
-    ...DODO,
-    DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency",
-    DODO_SEOFIXKIT_BRAND_ID: "brand-1",
-    DODO_SEOFIXKIT_WEBHOOK_SECRET: "whsec_dGVzdA=="
-  };
-  const dodo = stubFetch(() => ({}));
+  const dodo = stubFetch(upgradePreview);
   try {
-    const response = await call(db, "/api/beta/agency-checkout", session, env, {
-      method: "POST",
-      body: JSON.stringify({})
+    const preview = await (await upgrade(db, session, false)).json();
+    assert.equal(preview.mode, "upgrade_preview", JSON.stringify(preview));
+    assert.deepEqual(preview.upgrade, {
+      trial: false,
+      dueToday: "$18.50",
+      nextAmount: "$99.00",
+      nextBillingDate: "2027-01-06T00:00:00Z"
     });
+    assert.ok(!dodo.calls.some((c) => c.url.endsWith("/change-plan")), "nothing changes before the customer confirms");
+
+    const response = await upgrade(db, session, true);
     const body = await response.json();
     assert.equal(response.status, 200, JSON.stringify(body));
     assert.equal(body.mode, "upgraded");
@@ -513,11 +535,71 @@ test("a Pro customer who upgrades to Agency is switched on the same subscription
       product_id: "pdt_agency",
       quantity: 1,
       proration_billing_mode: "prorated_immediately",
-      effective_at: "immediately"
+      effective_at: "immediately",
+      on_payment_failure: "prevent_change"
     });
     assert.ok(!dodo.calls.some((c) => c.url.endsWith("/checkouts")), "no second subscription is opened");
     assert.ok(!dodo.calls.some((c) => c.body?.status === "cancelled"), "Pro is not cancelled outright");
   } finally {
     dodo.restore();
   }
+});
+
+test("a Pro trial upgrades to Agency without a charge today and keeps its trial end", async () => {
+  const db = createTestD1();
+  const trialEnd = iso(-5);
+  plan(db, { id: "pro-trial", owner: "trial@acme.dev", productId: "pdt_pro", periodEnd: trialEnd });
+  db.sqlite.prepare("UPDATE offer_entitlements SET trial_ends_at = ? WHERE id = 'pro-trial'").run(trialEnd);
+  const session = signIn(db, "trial@acme.dev");
+  const dodo = stubFetch(upgradePreview);
+  try {
+    const preview = await (await upgrade(db, session, false)).json();
+    assert.equal(preview.upgrade.trial, true);
+    assert.equal(preview.upgrade.dueToday, "$0.00");
+    assert.equal(preview.upgrade.nextBillingDate, trialEnd);
+    assert.equal((await upgrade(db, session, true)).status, 200);
+    const change = dodo.calls.find((c) => c.url.endsWith("/change-plan"));
+    assert.equal(change.body.proration_billing_mode, "do_not_bill");
+    assert.equal(change.body.on_payment_failure, "prevent_change");
+  } finally {
+    dodo.restore();
+  }
+});
+
+test("a declined upgrade payment leaves Pro on and tells the customer", async () => {
+  const db = createTestD1();
+  plan(db, { id: "pro-dec", owner: "declined@acme.dev", productId: "pdt_pro" });
+  const session = signIn(db, "declined@acme.dev");
+  const dodo = stubFetch(upgradePreview);
+  try {
+    assert.equal((await upgrade(db, session, true)).status, 200);
+  } finally {
+    dodo.restore();
+  }
+  const { createHmac } = await import("node:crypto");
+  const body = JSON.stringify({
+    type: "payment.failed",
+    data: { payment_id: "pay_dec", subscription_id: "sub_pro-dec", status: "failed", customer: {} }
+  });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const key = Buffer.from("dGVzdA==", "base64");
+  const signature = `v1,${createHmac("sha256", key).update(`wh_dec.${timestamp}.${body}`).digest("base64")}`;
+  const hook = await app.fetch(
+    new Request(`${ORIGIN}/api/webhooks/dodo`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "webhook-id": "wh_dec",
+        "webhook-timestamp": timestamp,
+        "webhook-signature": signature
+      },
+      body
+    }),
+    { ...UPGRADE_ENV, WAITLIST_DB: db },
+    ctx
+  );
+  assert.equal(hook.status, 200, await hook.clone().text());
+  const summary = await (await call(db, "/api/billing/summary", session, UPGRADE_ENV)).json();
+  assert.ok(summary.monitoring.upgradeFailedAt, JSON.stringify(summary.monitoring));
+  assert.equal(summary.monitoring.status, "active");
 });

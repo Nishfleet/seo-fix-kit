@@ -282,23 +282,49 @@ export const cancelDodoNow = (env, id, { reason = "", comment = "" } = {}, optio
 export const undoDodoCancel = (env, id, options = {}) =>
   dodoCall(env, subscriptionPath(id), { ...options, method: "PATCH", body: { cancel_at_next_billing_date: false } });
 
-export const changeDodoPlan = (
-  env,
-  id,
-  { productId, discountCodes, effectiveAt = "next_billing_date" },
-  options = {}
-) =>
-  dodoCall(env, `${subscriptionPath(id)}/change-plan`, {
+const changePlanBody = ({
+  productId,
+  discountCodes,
+  effectiveAt = "next_billing_date",
+  proration,
+  onPaymentFailure
+}) => ({
+  product_id: productId,
+  quantity: 1,
+  proration_billing_mode: proration || (effectiveAt === "immediately" ? "prorated_immediately" : "do_not_bill"),
+  effective_at: effectiveAt,
+  ...(discountCodes ? { discount_codes: discountCodes } : {}),
+  ...(onPaymentFailure ? { on_payment_failure: onPaymentFailure } : {})
+});
+
+export const changeDodoPlan = (env, id, change, options = {}) =>
+  dodoCall(env, `${subscriptionPath(id)}/change-plan`, { ...options, method: "POST", body: changePlanBody(change) });
+
+export async function previewDodoPlanChange(env, id, change, options = {}) {
+  const payload = await dodoCall(env, `${subscriptionPath(id)}/change-plan/preview`, {
     ...options,
     method: "POST",
-    body: {
-      product_id: productId,
-      quantity: 1,
-      proration_billing_mode: effectiveAt === "immediately" ? "prorated_immediately" : "do_not_bill",
-      effective_at: effectiveAt,
-      ...(discountCodes ? { discount_codes: discountCodes } : {})
-    }
+    body: changePlanBody(change)
   });
+  const summary = payload?.immediate_charge?.summary || {};
+  const plan = payload?.new_plan || {};
+  return {
+    amountMinor: Number.isFinite(summary.total_amount) ? summary.total_amount : null,
+    currency: String(summary.currency || plan.currency || ""),
+    nextAmountMinor: Number.isFinite(plan.recurring_pre_tax_amount) ? plan.recurring_pre_tax_amount : null,
+    nextBillingDate: String(plan.next_billing_date || "")
+  };
+}
+
+export function moneyLabel(minor, currency) {
+  if (!Number.isFinite(minor) || !currency) return "";
+  try {
+    const format = new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() });
+    return format.format(minor / 10 ** format.resolvedOptions().maximumFractionDigits);
+  } catch {
+    return "";
+  }
+}
 
 export async function createDodoPercentDiscount(
   env,
