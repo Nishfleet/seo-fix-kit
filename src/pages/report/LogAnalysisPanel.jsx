@@ -86,6 +86,42 @@ export function LogAnalysisPanel({ reportId }) {
             </ul>
           )}
           <BotPurposeFunnel purposes={analysis.purposes} />
+          {analysis.agentBrowsers?.length > 0 && (
+            <div className="scroll-x">
+              <table className="log-bots">
+                <caption>AI agents browsing like Chrome</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Agent</th>
+                    <th scope="col">Requests</th>
+                    <th scope="col">Product</th>
+                    <th scope="col">Cart</th>
+                    <th scope="col">Checkout</th>
+                    <th scope="col">Refused</th>
+                    <th scope="col">Top paths</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analysis.agentBrowsers.map((row) => (
+                    <tr key={row.agent}>
+                      <th scope="row">{row.agent}</th>
+                      <td>{formatCount(row.hits)}</td>
+                      <td>{formatCount(row.steps.product)}</td>
+                      <td>{formatCount(row.steps.cart)}</td>
+                      <td>{formatCount(row.steps.checkout)}</td>
+                      <td>{formatCount(row.blocked)}</td>
+                      <td>
+                        {row.topPaths
+                          .slice(0, 3)
+                          .map((item) => item.path)
+                          .join(", ")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           <div className="scroll-x">
             <TableExport
               filename="log-crawlers"
