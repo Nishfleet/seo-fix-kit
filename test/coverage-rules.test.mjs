@@ -535,3 +535,46 @@ test("store markup: adult products without hasAdultConsideration", async () => {
   assert.match(adult.evidence, /1 marked adult/);
   assert.doesNotMatch(adult.evidence, /labelled|mug/);
 });
+
+test("store markup: free Shopping listing clicks per product", async () => {
+  const { freeListingSummary, storeMarkupFindings, buildStoreMarkupAudit } = await import("../shared/store-markup.js");
+  const googleListings = {
+    merchant: {
+      checked: true,
+      products: [
+        { offerId: "SKU-1", productAttributes: { link: "https://shop.example/p/lamp" } },
+        { offerId: "sku-2", productAttributes: { link: "https://shop.example/p/chair" } }
+      ],
+      freeListings: {
+        checked: true,
+        days: 28,
+        products: [
+          { offerId: "sku-1", title: "Lamp", clicks: 30, impressions: 600 },
+          { offerId: "SKU-2", title: "Chair", clicks: 0, impressions: 450 },
+          { offerId: "SKU-3", title: "Stool", clicks: 0, impressions: 20 }
+        ]
+      }
+    }
+  };
+  const summary = freeListingSummary(googleListings);
+  assert.equal(summary.clicks, 30);
+  assert.equal(summary.impressions, 1070);
+  assert.equal(summary.ctr, 2.8);
+  assert.deepEqual(
+    summary.top.map((row) => [row.title, row.label, row.ctr]),
+    [["Lamp", "/p/lamp", 5]]
+  );
+  assert.deepEqual(
+    summary.unclicked.map((row) => row.title),
+    ["Chair"]
+  );
+  assert.equal(freeListingSummary({ merchant: { checked: true, products: [] } }), null);
+  const found = storeMarkupFindings({ pages: [], googleListings }).find(
+    (item) => item.title === "Free Shopping listings are seen but never clicked"
+  );
+  assert.match(found.evidence, /Chair \(450 impressions, 0 clicks\)/);
+  assert.equal(found.pageUrl, "https://shop.example/p/chair");
+  const audit = buildStoreMarkupAudit({ pages: [] }, { googleListings });
+  assert.equal(audit.status, "listings");
+  assert.equal(audit.freeListings.products, 3);
+});
