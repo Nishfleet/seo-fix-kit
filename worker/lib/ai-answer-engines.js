@@ -8,7 +8,7 @@ const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
   "Answer the question the way you would for a buyer researching options. Name specific companies or products where relevant and cite your sources.";
 
-const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini", "xai", "brave", AI_MODE_ENGINE];
+const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave", AI_MODE_ENGINE];
 const OPT_IN_ENGINES = new Set([AI_MODE_ENGINE]);
 const AI_MODE_URL = "https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced";
 const JUDGE_ORDER = ["openai", "gemini", "anthropic", "xai"];
@@ -64,6 +64,7 @@ function parseOpenAi(payload) {
   for (const url of Array.isArray(payload?.citations) ? payload.citations : []) {
     citations.push(typeof url === "string" ? citation(url) : citation(url?.url, url?.title));
   }
+  if (!parts.length && typeof payload?.output_text === "string") parts.push(payload.output_text);
   return { text: parts.join("\n"), citations: uniqueCitations(citations), model: servedModel(payload?.model) };
 }
 
@@ -223,6 +224,21 @@ ENGINES.xai = {
       "https://api.x.ai/v1/responses",
       { authorization: `Bearer ${env.AI_VISIBILITY_XAI_API_KEY}` },
       { model, instructions: SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }], store: false }
+    );
+    return parseOpenAi(payload);
+  }
+};
+
+ENGINES.meta = {
+  keys: ["AI_VISIBILITY_META_API_KEY"],
+  modelVar: "AI_VISIBILITY_META_MODEL",
+  defaultModel: "muse-spark-1.3",
+  async ask(env, model, prompt, fetcher) {
+    const payload = await postJson(
+      fetcher,
+      "https://api.meta.ai/v1/responses",
+      { authorization: `Bearer ${env.AI_VISIBILITY_META_API_KEY}` },
+      { model, instructions: SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }] }
     );
     return parseOpenAi(payload);
   }

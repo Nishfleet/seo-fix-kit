@@ -99,6 +99,7 @@ Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed unt
 | Perplexity | `AI_VISIBILITY_PERPLEXITY_API_KEY` | `perplexity/sonar` on the Agent API, `/v1/agent`, with web search forced (`AI_VISIBILITY_PERPLEXITY_MODEL`; a bare `sonar` is read as `perplexity/sonar`) |
 | Gemini | `AI_VISIBILITY_GEMINI_API_KEY` | `gemini-2.5-flash` (`AI_VISIBILITY_GEMINI_MODEL`) |
 | Grok | `AI_VISIBILITY_XAI_API_KEY` | `grok-4.7` on the xAI Responses API with `web_search` (`AI_VISIBILITY_XAI_MODEL`) |
+| Meta AI | `AI_VISIBILITY_META_API_KEY` | `muse-spark-1.3` on Meta's Model API (`https://api.meta.ai/v1/responses`) with the `web_search` tool (`AI_VISIBILITY_META_MODEL`). About $1.25 / $4.25 per million tokens plus $2.50 per 1,000 searches, so roughly $0.006 an answer. The answer is read the way the OpenAI Responses API is read (message text, `url_citation` notes, or `output_text`). Check it against one live answer when the key is first set. |
 | Brave top 10 | `BRAVE_SEARCH_API_KEY` | Brave Web Search, top 10 results read as the answer (`BRAVE_SEARCH_COUNTRY`, two letters, optional). Brave's index feeds several AI engines' web search. |
 | Google AI Mode (opt in per site) | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO's live AI Mode results, asked from the site's local areas. Never asked unless a site picks it. |
 
@@ -121,7 +122,7 @@ npx cf secret put AI_VISIBILITY_OPENAI_API_KEY
 | Grok | ~$0.03 | ~$2.57 |
 | Brave top 10 | ~$0.005 ($5 per 1,000 searches) | ~$0.43 |
 
-All four original LLM engines: about **$10 per site per month**; Grok and Brave add about $3. Judge reads add at most about $0.70 (one per named answer). Repeat asks are capped per run by plan. The page shows the live estimate for the engines that are on.
+All four original LLM engines: about **$10 per site per month**; Grok and Brave add about $3, and Meta AI about $0.50. Judge reads add at most about $0.70 (one per named answer). Repeat asks are capped per run by plan. The page shows the live estimate for the engines that are on.
 
 ## AI follow-up searches (fan-out) on a report
 
