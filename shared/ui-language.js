@@ -16,7 +16,10 @@ export const UI_LANGUAGE_NAMES_EN = Object.freeze({
   id: "Indonesian",
   ko: "Korean",
   zh: "Simplified Chinese",
-  ar: "Arabic"
+  ar: "Arabic",
+  he: "Hebrew",
+  fa: "Persian",
+  ur: "Urdu"
 });
 
 const LETTER = /\p{L}/u;

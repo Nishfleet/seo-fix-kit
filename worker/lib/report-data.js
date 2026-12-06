@@ -21,7 +21,12 @@ async function ownerReportRow(env, reportId, access) {
     row.expires_at = null;
   }
   if (row.owner_email && row.owner_email !== access.ownerEmail) return null;
-  if (row.owner_invite_id && access.accessMode !== "founder-override" && row.owner_invite_id !== access.inviteId) {
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
     return null;
   }
   const hydrated = await hydrateReportRow(env, row);
@@ -143,6 +148,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     reportUrl: `${origin}/beta/reports/${id}`,
     reportDelta,
     segmentBaseline: segmentBaseline(previousReport),
+    ...(current.carbon ? { carbon: { ...current.carbon, previousAvg: previousReport?.carbon?.avgGrams ?? null } } : {}),
     repairBrief: appendReportDeltaBrief(current.repairBrief || "", reportDelta),
     owner: { email: access.ownerEmail, inviteId: access.inviteId || null, accessMode: access.accessMode || "invite" },
     retention: { expiresAt, days: REPORT_RETENTION_DAYS }

@@ -51,6 +51,7 @@ const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
 const CallRailProofPanel = lazy(() =>
   import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
 );
+const BigQueryPanel = lazy(() => import("./BigQueryPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -58,10 +59,12 @@ const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
+const MigrationPanel = lazy(() => import("./MigrationPanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
 const LocalDepthPanel = lazy(() => import("./LocalDepthPanel.jsx"));
@@ -170,6 +173,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const localDepth = report.localDepth || report.local_depth || null;
   const multiLocation = report.multiLocation || report.multi_location || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
+  const bingOrganic =
+    (report.bingOrganic || report.bing_organic)?.status === "ready" ? report.bingOrganic || report.bing_organic : null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const storeMarkup = report.storeMarkup || report.store_markup || null;
@@ -195,7 +200,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const insightPanels = [
     ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
     searchPerformance?.status === "ready" && (
-      <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} />
+      <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} bing={bingOrganic} />
+    ),
+    searchPerformance?.status !== "ready" && bingOrganic && (
+      <Suspense key="bing-organic" fallback={null}>
+        <BingOrganicPanel bing={bingOrganic} />
+      </Suspense>
     ),
     report.id && !report.teaser && (
       <Suspense key="callrail" fallback={null}>
@@ -234,6 +244,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.id && !report.teaser && (
       <Suspense key="content-score" fallback={null}>
         <ContentScorePanel reportId={report.id} siteUrl={report.url} />
+      </Suspense>
+    ),
+    report.id && !report.teaser && (
+      <Suspense key="migration" fallback={null}>
+        <MigrationPanel reportId={report.id} siteUrl={report.url} />
       </Suspense>
     ),
     aiAnswerReadiness?.status === "ready" && <AiAnswerReadinessPanel key="ai" audit={aiAnswerReadiness} />,
@@ -699,6 +714,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <AiCrawlerPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />
                   <CallRailPanel />
+                  <BigQueryPanel host={new URL(report.url).hostname} />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">

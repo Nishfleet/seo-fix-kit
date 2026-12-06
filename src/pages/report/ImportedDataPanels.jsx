@@ -554,7 +554,36 @@ function TrafficAlertNote({ alert }) {
   );
 }
 
-export function SearchPerformancePanel({ performance, site = "" }) {
+const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
+
+export function SearchEngineSwitch({ engine, onChange }) {
+  return (
+    <div className="severity-filter" role="group" aria-label="Search engine">
+      {[
+        ["google", "Google"],
+        ["bing", "Bing"]
+      ].map(([key, label]) => (
+        <button aria-pressed={engine === key} data-tone="all" key={key} onClick={() => onChange(key)} type="button">
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchPerformancePanel({ performance, site = "", bing = null }) {
+  const [engine, setEngine] = useState("google");
+  if (bing && engine === "bing") {
+    return (
+      <Suspense fallback={null}>
+        <BingOrganicPanel bing={bing} engineSwitch={<SearchEngineSwitch engine={engine} onChange={setEngine} />} />
+      </Suspense>
+    );
+  }
+  return <GoogleSearchPerformance performance={performance} site={site} bing={bing} onEngine={setEngine} />;
+}
+
+function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
   const totals = performance.totals || {};
   const pages = (performance.pages || []).slice(0, 8);
   const analytics = performance.sources?.analytics;
@@ -578,10 +607,14 @@ export function SearchPerformancePanel({ performance, site = "" }) {
           Last {performance.windowDays} days
           {performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}, from{" "}
           {[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that converts
-          comes before a fix on a page nobody visits.
+          comes before a fix on a page nobody visits.{" "}
+          <a href="/docs/search-console-numbers" target="_blank" rel="noopener">
+            Why these can differ from Search Console or GA4
+          </a>
         </p>
         {analytics && !conversions && <p>Traffic from {sourceLabel}: visits that arrived from a search engine.</p>}
       </div>
+      {bing && <SearchEngineSwitch engine="google" onChange={onEngine} />}
       <div className="keyword-rank-metrics" aria-label="Search performance summary">
         {gsc && <Metric label="Clicks" value={formatCount(totals.clicks)} />}
         {gsc && (
