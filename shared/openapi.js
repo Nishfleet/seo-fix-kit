@@ -2279,7 +2279,7 @@ export const OPENAPI = {
         operationId: "submitSearchConsoleSitemap",
         summary: "Submit a sitemap to Google",
         description:
-          "Submits a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the Google connection (code GOOGLE_SITEMAP_SCOPE with connect_url when it is missing).",
+          "Submits a sitemap URL of the property to Google Search Console. Answers 409 with code GOOGLE_SITEMAP_SCOPE while sitemap submits aren't switched on for the service, or when the Google connection lacks the optional sitemap permission (then connect_url says where to add it).",
         tags: ["Search Console"],
         requestBody: {
           required: true,

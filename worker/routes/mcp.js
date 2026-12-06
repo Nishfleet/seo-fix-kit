@@ -30,6 +30,7 @@ import { json } from "../lib/http.js";
 import { apiAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
+import { sitemapScopeReady } from "../lib/google.js";
 import {
   GSC_DIMENSIONS,
   GSC_FILTER_DIMENSIONS,
@@ -66,7 +67,7 @@ export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes
 Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
 - gsc_opportunities runs every workflow below in one call: striking-distance pages (positions 5-20), CTR leaks against position floors, breakout and AI fan-out queries, cannibalization, comparison (vs/alternatives) searches, unanswered question searches, vanished pages, unindexed pages and sitemap errors.
 - gsc_comparison_queries and gsc_question_queries pull just those two buyer-intent cuts.
-- Bing: bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_submit_urls, bing_list_sitemaps and bing_submit_sitemap read and act on the user's connected Bing Webmaster Tools the same way; gsc_submit_sitemap submits a sitemap to Google when the user allowed it.
+- Bing: bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_submit_urls, bing_list_sitemaps and bing_submit_sitemap read and act on the user's connected Bing Webmaster Tools the same way; gsc_submit_sitemap submits a sitemap to Google when the service has it switched on and the user allowed it.
 - For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance/brandedClassification, filters incl. branded vs non-branded, filterLists for several countries or devices, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
 Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
 
@@ -596,7 +597,7 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-history`, apiRankImport, { method: "POST", body: { csv } })
   );
 
-  registerSearchConsoleTools(server, call);
+  registerSearchConsoleTools(server, call, env);
   registerBingTools(server, call);
   registerPrompts(server);
   return server;
@@ -764,7 +765,7 @@ function registerPrompts(server) {
   }
 }
 
-function registerSearchConsoleTools(server, call) {
+function registerSearchConsoleTools(server, call, env = {}) {
   server.registerTool(
     "gsc_list_properties",
     {
@@ -909,8 +910,9 @@ function registerSearchConsoleTools(server, call) {
     {
       title: "Submit a sitemap to Google",
       annotations: { title: "Submit a sitemap to Google", ...WRITE_WEB },
-      description:
-        "Submit a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the user's Google connection; without it the error says how to add it. Needs a Fix Pack, Pro or Agency Workspace.",
+      description: sitemapScopeReady(env)
+        ? "Submit a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the user's Google connection; without it the error says how to add it. Needs a Fix Pack, Pro or Agency Workspace."
+        : "Not switched on for this service yet: every call answers GOOGLE_SITEMAP_SCOPE. Ask the user to submit the sitemap in Search Console, or use bing_submit_sitemap for Bing.",
       inputSchema: z.object({
         site: siteParam,
         sitemap: z.string().describe("Sitemap URL on the property, like https://example.com/sitemap.xml")
