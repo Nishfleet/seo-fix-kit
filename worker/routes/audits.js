@@ -72,6 +72,7 @@ import { bingBacklinksForAudit, bingOrganicForAudit, submitFixedPagesToBing } fr
 import { googleListingsForAudit, searchDataForAudit } from "../lib/google.js";
 import { googleAdsAccountForAudit } from "../lib/google-ads.js";
 import { microsoftAdsAccountForAudit } from "../lib/microsoft-ads.js";
+import { openaiAdsAccountForAudit } from "../lib/openai-ads.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { poolSearchTerms } from "../lib/keyword-library.js";
 import { marketFor } from "../../shared/keyword-volume.js";
@@ -982,6 +983,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     localCitations,
     adsAccount,
     microsoftAdsAccount,
+    openaiAdsAccount,
     cruxHistory,
     importHistory
   ] = await Promise.all([
@@ -992,6 +994,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     localCitationsForAudit(env, row, { localSeo }),
     googleAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
     microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
+    openaiAdsAccountForAudit(env, row).catch(() => null),
     cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null),
     importHistoryForAudit(env, row, {
       backlinks: importedBacklinkRows.length > 0,
@@ -1012,6 +1015,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     localCitations,
     adsAccount,
     microsoftAdsAccount,
+    openaiAdsAccount,
     cruxHistory,
     importHistory,
     webRisk,
@@ -1046,6 +1050,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     keywordIdeas,
     adsAccount: inputs.adsAccount || null,
     microsoftAdsAccount: inputs.microsoftAdsAccount || null,
+    openaiAdsAccount: inputs.openaiAdsAccount || null,
     cruxHistory: inputs.cruxHistory || null,
     importHistory: inputs.importHistory || null,
     discoverNews: searchData.discoverNews || null,
@@ -1335,6 +1340,7 @@ async function processAuditJob(env, jobId, context = {}) {
       ...(localCitations?.warnings || []),
       ...(adsAccount?.warnings || []),
       ...(microsoftAdsAccount?.warnings || []),
+      ...(inputs.openaiAdsAccount?.warnings || []),
       ...(inputs.cruxHistory?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
