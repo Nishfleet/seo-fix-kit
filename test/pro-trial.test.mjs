@@ -189,3 +189,39 @@ test("the pricing page offers the Pro trial and says a card is required", async 
   const off = publicPlans({ ...BASE_ENV, SEOFIXKIT_PRO_TRIAL_DAYS: "0" });
   assert.equal(off.plans.find((plan) => plan.key === "proof_monitoring").trialDays, undefined);
 });
+
+test("upgrading to Agency during the Pro trial keeps the trial end, its limits and the reminder email", async () => {
+  const db = createTestD1();
+  const env = {
+    ...BASE_ENV,
+    DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency",
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const sent = [];
+  assert.equal((await send(env, webhook(proEvent("subscription.active", { trialDays: 2 }), "wh_u1"))).status, 200);
+  const changed = proEvent("subscription.plan_changed", { trialDays: 2 });
+  changed.data.product_cart = [{ product_id: "pdt_agency", quantity: 1 }];
+  assert.equal((await send(env, webhook(changed, "wh_u2"))).status, 200);
+  const rows = db.rows("SELECT offer_key, status, trial_ends_at FROM offer_entitlements ORDER BY offer_key");
+  assert.equal(rows.length, 2, JSON.stringify(rows));
+  const [agency, pro] = rows;
+  assert.equal(agency.offer_key, "agency_workspace");
+  assert.equal(agency.status, "active");
+  assert.equal(pro.status, "plan_changed");
+  assert.equal(agency.trial_ends_at, pro.trial_ends_at, "the trial carries over to the new plan");
+  assert.equal((await dataAllowanceForOwner(env, OWNER)).trial, true);
+
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ status: "active", recurring_pre_tax_amount: 24900, currency: "USD" });
+  try {
+    await sendLifecycleEmails(env);
+    await sendLifecycleEmails(env);
+  } finally {
+    globalThis.fetch = original;
+  }
+  const trial = sent.filter((m) => m.headers?.["X-SEOFIXKIT-Tag"] === "trial-ending");
+  assert.equal(trial.length, 1);
+  assert.match(trial[0].subject, /free Agency trial/);
+});

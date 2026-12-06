@@ -116,7 +116,7 @@ async function creditsWithCarryover(env, ownerEmail, plan, month) {
 
 async function planBudgetUsd(env, ownerEmail, plan, now) {
   const budget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
-  if (plan !== "proof_monitoring" || !ownerEmail) return budget;
+  if (!["proof_monitoring", "agency_workspace"].includes(plan) || !ownerEmail) return budget;
   return (await proTrialEndsAt(env, ownerEmail, now)) ? Math.min(budget, TRIAL_DATA_BUDGET_USD) : budget;
 }
 
