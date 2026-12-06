@@ -79,7 +79,7 @@
     },
     {
       "name": "seofixkit-local-seo",
-      "description": "Run a local business's Google presence through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): Google Maps rank grid, Business Profile performance, unanswered reviews and replies, update, offer and event posts, and profile edits (hours, holiday hours, attributes, description, category, services) with a preview first and an undo after. Use for local SEO, Google Business Profile or \"reply to our reviews\".",
+      "description": "Run a local business's Google presence through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): Google Maps rank grid, Business Profile performance, unanswered reviews and replies, update, offer and event posts, profile edits (hours, holiday hours, attributes, description, category, services) with a preview first and an undo after, review requests by email or text, and Facebook, Tripadvisor and Trustpilot ratings. Use for local SEO, Google Business Profile, \"reply to our reviews\" or \"ask customers for reviews\".",
       "files": [
         "SKILL.md"
       ]
