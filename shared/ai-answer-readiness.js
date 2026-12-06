@@ -1,5 +1,11 @@
 import { addAgentReadinessRepairs, agentReadinessCheck, agentReadinessPenalty } from "./agent-readiness.js";
 import {
+  addAgentToolQualityRepairs,
+  agentToolQualityCheck,
+  agentToolQualityPenalty,
+  collectAgentTools
+} from "./agent-tool-quality.js";
+import {
   articleMeta,
   brandGroups,
   brandKey,
@@ -94,6 +100,14 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
     ...aeoChecks(pages, report, options)
   };
   checks.agentReadiness = agentReadinessCheck(report, checks);
+  checks.agentToolQuality = agentToolQualityCheck(
+    [...(report.crawlerAccess?.agents?.tools || []), ...collectAgentTools({ pages: report.pages || [] })],
+    {
+      llmsTxtOk: Boolean(checks.discoveryFiles?.llmsTxt?.ok),
+      homeLinks: report.pages?.[0]?.static?.agent?.head || null,
+      linkHeader: report.crawlerAccess?.agents?.linkHeader || []
+    }
+  );
   const repairOpportunities = aiReadinessRepairOpportunities(checks, trafficIndex);
   const findings = repairOpportunities.map(repairToFinding);
   const summary = aiReadinessSummary(pages, checks, repairOpportunities, trafficIndex);
@@ -720,6 +734,7 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
 
   addAeoRepairs(checks, add);
   addAgentReadinessRepairs(checks.agentReadiness, add);
+  addAgentToolQualityRepairs(checks.agentToolQuality, add);
 
   return prioritizeReadinessRepairs(items, trafficIndex);
 }
@@ -1046,7 +1061,8 @@ function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
     (checks.sitemapDates?.status === "needs_repair" ? 3 : 0) +
     (checks.priceConsistency?.conflicts?.length ? 8 : 0) +
     (checks.offerSchema?.pages?.length ? 3 : 0) +
-    agentReadinessPenalty(checks.agentReadiness);
+    agentReadinessPenalty(checks.agentReadiness) +
+    agentToolQualityPenalty(checks.agentToolQuality);
   const trafficRanked = Boolean(trafficIndex.rowCount);
   return {
     method: "proof-derived-readiness-v1",

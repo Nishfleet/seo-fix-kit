@@ -208,7 +208,7 @@ function originOf(c) {
   return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
 }
 
-const LLMS_LINK = '</llms.txt>; rel="alternate"; type="text/plain"';
+const LLMS_LINK = '</llms.txt>; rel="describedby"; type="text/plain"';
 
 function textResponse(body, contentType, extraHeaders = {}) {
   const llms = contentType.startsWith("text/html") ? { link: LLMS_LINK } : {};

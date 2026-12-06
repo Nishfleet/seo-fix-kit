@@ -728,6 +728,13 @@
     "issue": "unsafe-site"
   },
   {
+    "title": "AI agents can't tell when or how to use your tools",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-tool-quality.js",
+    "issue": ""
+  },
+  {
     "title": "AI Answer Readiness: agent tools can buy, send or delete without asking the user",
     "severity": "warning",
     "area": "ai",
@@ -950,6 +957,20 @@
     "area": "ai",
     "source": "ai-answer-readiness.js",
     "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "Two agent tools share a name",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-tool-quality.js",
+    "issue": ""
+  },
+  {
+    "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-tool-quality.js",
+    "issue": "llms-txt"
   },
   {
     "title": "Your Web Bot Auth key directory can't be used to verify your bot",

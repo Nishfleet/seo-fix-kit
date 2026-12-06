@@ -152,6 +152,7 @@ import {
   htmlToMarkdown,
   summariseAgentProbes
 } from "./agent-readiness.js";
+import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-quality.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
 import {
   ampProbeTargets,
@@ -1589,11 +1590,15 @@ export function createAuditEngine({
       fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
       Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile))
     ]);
+    const files = Object.fromEntries(agentFiles);
+    const specUrl = serviceDescUrl(files.apiCatalog, origin);
+    const openapi = specUrl ? await fetchText(specUrl, { headers: { accept: "application/json" } }) : null;
     const agents = summariseAgentProbes({
       homeUrl,
       homeHeaders: home?.headers || {},
       markdown,
-      files: Object.fromEntries(agentFiles)
+      files,
+      openapi
     });
     agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots
@@ -3361,7 +3366,9 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     agent: {
       htmlTokens: estimateTokens(html),
       markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
-      tools: agentToolFacts(html)
+      tools: agentToolFacts(html),
+      declaredTools: webmcpPageTools(html),
+      head: agentHeadLinks(head, base.href)
     },
     qualityFacts: {
       sentences: qualityTextFacts(
