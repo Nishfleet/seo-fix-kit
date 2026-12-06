@@ -60,6 +60,7 @@ async function fetchRepairBoard(reportId) {
     team: teamPayload.members || [],
     sites: teamPayload.sites || [],
     viewerEmail: collaborationPayload.viewerEmail || "",
+    today: collaborationPayload.today || "",
     issues: mergeRepairQueueWithCollaboration(queuePayload.items || [], collaborationPayload.issues || [])
   };
 }
@@ -132,6 +133,7 @@ export function TeamRepairBoard({ report }) {
   const team = board.data?.team || NO_ITEMS;
   const sites = board.data?.sites || NO_ITEMS;
   const issues = board.data?.issues || NO_ITEMS;
+  const today = board.data?.today || localDay();
   const [draftMember, setDraftMember] = useState(NEW_MEMBER);
   const [boardFilters, setBoardFilters] = useUrlFilters("repair");
   const statusFilter = boardFilters.board;
@@ -140,7 +142,6 @@ export function TeamRepairBoard({ report }) {
     queryClient.getQueryData(queryKeys.session)
   );
   const myEmail = String(session?.userEmail || session?.ownerEmail || "").toLowerCase();
-  const today = localDay();
   const [editing, setEditing] = useState(
     /** @type {{ id: string, role: string, all: boolean, hosts: string[] } | null} */ (null)
   );

@@ -10,7 +10,7 @@ export default function MyFixes() {
       query.data?.fixes || []
     );
   if (!fixes.length) return null;
-  const today = localDay();
+  const today = query.data?.today || localDay();
   const overdue = fixes.filter((fix) => fix.dueOn && fix.dueOn < today).length;
   return (
     <section className="app-card my-fixes" aria-labelledby="my-fixes-title">

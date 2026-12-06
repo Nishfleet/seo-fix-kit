@@ -1,3 +1,4 @@
+import { csvCell } from "./table-csv.js";
 export const AD_LIMITS = Object.freeze({
   headline: 30,
   description: 90,
@@ -107,11 +108,6 @@ export function validAdGroups(payload) {
 }
 
 export const AI_GENERATED_LABEL = "AI-generated - review before publishing";
-
-const csvCell = (value) => {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
 
 export function adGroupsCsv(groups = [], finalUrl = "") {
   const header = [

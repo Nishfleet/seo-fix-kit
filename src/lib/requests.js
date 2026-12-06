@@ -1,5 +1,5 @@
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
-import { ApiError, apiErrorMessage, apiFetch, apiRequest, isAbortError } from "../api.js";
+import { ApiError, apiFetch, apiRequest, downloadFile, isAbortError } from "../api.js";
 import { DEVELOPER_WEBHOOK_EVENTS } from "../developer-webhooks.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
@@ -281,27 +281,8 @@ export function delay(milliseconds, signal) {
   });
 }
 
-export async function fetchBrief(id) {
-  const response = await fetch(`/api/reports/${enc(id)}/brief.md`, { credentials: "same-origin" });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    throw new ApiError(
-      apiErrorMessage(
-        payload,
-        response.status === 401 ? "Your session expired. Sign in again." : "The brief didn’t download. Try again."
-      ),
-      { status: response.status, payload }
-    );
-  }
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `seofixkit-${id}.md`;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
+export function fetchBrief(id) {
+  return downloadFile(`/api/reports/${enc(id)}/brief.md`, `seofixkit-${id}.md`);
 }
 
 export async function requestFixQuote(reportId, selectedRepair) {

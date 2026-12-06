@@ -97,7 +97,9 @@ export async function addComment(request, env) {
   if (!title) return json({ error: "That problem isn't in this report." }, 400);
   const text = cleanCommentBody(parsed.data.body);
   if (!text) return json({ error: "Write a comment first." }, 400);
-  const count = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS total FROM issue_comments WHERE report_id = ?`)
+  const count = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(*) AS total FROM issue_comments WHERE report_id = ? AND deleted_at IS NULL`
+  )
     .bind(reportId)
     .first();
   if (Number(count?.total || 0) >= MAX_COMMENTS_PER_REPORT)
@@ -129,7 +131,12 @@ export async function addComment(request, env) {
   const origin = String(env.SEOFIXKIT_APP_ORIGIN || new URL(request.url).origin).replace(/\/+$/, "");
   const link = `${origin}/beta/reports/${encodeURIComponent(reportId)}#repair`;
   for (const email of mentions) {
-    await sendTeamEmail(env, email, teamMentionMessage({ authorEmail: actor, issueTitle: title, body: text, link }));
+    await sendTeamEmail(
+      env,
+      email,
+      (t) => teamMentionMessage({ authorEmail: actor, issueTitle: title, body: text, link, t }),
+      access.ownerEmail
+    );
     await deliverPushToUser(env, email, "comment.mentioned", {
       title: `${actor} mentioned you`,
       body: `${title}: ${text}`,
