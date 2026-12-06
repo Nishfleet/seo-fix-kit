@@ -244,7 +244,7 @@ function buildAuditEmail({
     subject = `${host}: ${plural(newCount, "new problem")} found`;
     headline = `${plural(newCount, "new problem")} showed up on ${host}.`;
   } else if (delta) {
-    subject = scheduled ? `${host}: weekly check done, score ${score}` : `${host}: rerun done, score ${score}`;
+    subject = scheduled ? `${host}: scheduled check done, score ${score}` : `${host}: rerun done, score ${score}`;
     headline = openCount ? `No change on ${host} since the last check.` : `${host} is still clean.`;
   } else {
     subject = `Your ${host} report is ready: score ${score}`;
@@ -253,7 +253,7 @@ function buildAuditEmail({
       : `${host} scored ${score}. We found nothing to fix.`;
   }
 
-  const kicker = scheduled ? "Weekly check" : "Audit finished";
+  const kicker = scheduled ? "Scheduled check" : "Audit finished";
   const scoreNote = delta && scoreDelta ? ` (${signed(scoreDelta)} since last check)` : "";
   const stats = delta
     ? [
@@ -313,7 +313,7 @@ function buildAuditEmail({
     : "";
 
   const why = scheduled
-    ? `You get this because weekly checks are on for ${host}.`
+    ? `You get this because scheduled checks are on for ${host}.`
     : "You get this when an audit you started finishes.";
 
   const html = [

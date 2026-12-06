@@ -186,6 +186,8 @@ async function getDeveloperApiSummary(request, env) {
         "record_outreach",
         "serp_insights",
         "serp_settings",
+        "keyword_research",
+        "backlink_history",
         "import_rank_history"
       ]
     },
