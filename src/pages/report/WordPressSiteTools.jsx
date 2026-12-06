@@ -12,7 +12,11 @@ function NotFoundRow({ item, onSave, busy }) {
       <div>
         <strong>{item.path}</strong>
         <span className="cms-site-meta">
-          {item.hits} visit{item.hits === 1 ? "" : "s"}
+          {item.reason === "trashed"
+            ? "Moved to the trash in WordPress"
+            : item.reason === "unpublished"
+              ? "Unpublished in WordPress"
+              : `${item.hits} visit${item.hits === 1 ? "" : "s"}`}
           {item.referrer ? `, linked from ${item.referrer}` : ""}
         </span>
       </div>
@@ -56,6 +60,20 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
     mutationFn: (/** @type {string} */ jsonLd) => wordpressSiteAction(reportId, "schema", { connectionId, jsonLd }),
     onSuccess: () => {
       setMessage({ tone: "good", text: "Site schema saved. Every page now carries it." });
+      refresh();
+    },
+    onError: (caught) => setMessage({ tone: "error", text: caught.message })
+  });
+  const settings = useMutation({
+    mutationFn: (/** @type {boolean} */ autoRedirects) =>
+      wordpressSiteAction(reportId, "settings", { connectionId, autoRedirects }),
+    onSuccess: (result) => {
+      setMessage({
+        tone: "good",
+        text: result.autoRedirects
+          ? "Address changes now redirect automatically."
+          : "Address changes no longer redirect automatically."
+      });
       refresh();
     },
     onError: (caught) => setMessage({ tone: "error", text: caught.message })
@@ -104,6 +122,17 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
       ) : (
         <p>No 404s logged yet. The plugin records them as visitors arrive.</p>
       )}
+      {data.autoRedirects !== null && data.autoRedirects !== undefined && (
+        <label className="cms-row-check">
+          <input
+            checked={data.autoRedirects}
+            disabled={settings.isPending}
+            onChange={(event) => settings.mutate(event.target.checked)}
+            type="checkbox"
+          />
+          <span>Redirect the old address when you change a published page’s address in WordPress</span>
+        </label>
+      )}
       {data.redirects.length > 0 && (
         <>
           <h3>Your redirects</h3>
@@ -112,6 +141,7 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
               <li className="cms-site-row" key={rule.from}>
                 <span>
                   {rule.from} → {rule.to} ({rule.code})
+                  {rule.source === "url-change" && <span className="cms-site-meta">Made when the address changed</span>}
                 </span>
                 <button
                   className="cms-link"

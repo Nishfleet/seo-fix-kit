@@ -1676,6 +1676,71 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/settings": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getSiteSettings",
+        summary: "Get a site's settings",
+        description:
+          "Verification status, the weekly check (on or off, cadence, pages per crawl, next and last run), uptime, domain and certificate expiry, page segments and how many weekly checks the plan has left.",
+        tags: ["Sites"],
+        responses: {
+          200: { $ref: "#/components/responses/SiteSettingsResponse" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      patch: {
+        operationId: "updateSiteSettings",
+        summary: "Change a site's settings",
+        description:
+          "Send only what changes. weekly_check.enabled turns the weekly check and its uptime checks on or off; interval_days and max_pages change the cadence and crawl size within the plan. segments replaces the page segments, and an empty list goes back to automatic segments. Returns the full settings.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  weekly_check: {
+                    type: "object",
+                    additionalProperties: false,
+                    properties: {
+                      enabled: { type: "boolean", description: "Turn the weekly check and uptime checks on or off." },
+                      interval_days: { type: "integer", enum: [7, 14, 30], description: "Days between checks." },
+                      max_pages: { type: "integer", minimum: 1, description: "Pages per crawl, capped by the plan." }
+                    }
+                  },
+                  segments: {
+                    type: "array",
+                    maxItems: 20,
+                    description: "Replaces the page segments. An empty list goes back to automatic segments.",
+                    items: { $ref: "#/components/schemas/PageSegment" }
+                  }
+                }
+              },
+              example: { weekly_check: { enabled: true, interval_days: 7, max_pages: 100 } }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/SiteSettingsResponse" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          403: {
+            description: "The site needs verifying first.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          },
+          404: { $ref: "#/components/responses/NotFound" },
+          429: {
+            description: "The plan's weekly checks are all in use, or the cadence is faster than the plan allows.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
     "/v1/sites/{host}/segments": {
       parameters: [{ $ref: "#/components/parameters/Host" }],
       get: {
@@ -2495,6 +2560,72 @@ export const OPENAPI = {
       }
     },
     responses: {
+      SiteSettingsResponse: {
+        description: "The site's settings.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok", "site", "verification", "weekly_check", "uptime", "segments", "monitoring"],
+              properties: {
+                ok: { type: "boolean", const: true },
+                site: { type: "string" },
+                verification: { $ref: "#/components/schemas/Project" },
+                weekly_check: {
+                  type: "object",
+                  properties: {
+                    enabled: { type: "boolean" },
+                    interval_days: { type: "integer", enum: [7, 14, 30] },
+                    cadence: { type: "string" },
+                    max_pages: { type: "integer" },
+                    url: { type: "string" },
+                    next_run_at: { type: "string" },
+                    last_run_at: { type: "string" },
+                    last_report_id: { type: "string" },
+                    last_error: { type: "string" },
+                    paused_at: { type: "string" }
+                  }
+                },
+                uptime: {
+                  type: "object",
+                  description: "Checked about every 15 minutes while the weekly check is on.",
+                  properties: {
+                    monitored: { type: "boolean" },
+                    status: { type: "string", description: "up, down or empty before the first check" },
+                    checked_at: { type: "string" },
+                    down_since: { type: "string" },
+                    last_error: { type: "string" }
+                  }
+                },
+                expiry: {
+                  type: "object",
+                  properties: {
+                    domain_expires_at: { type: "string" },
+                    certificate_expires_at: { type: "string" },
+                    checked_at: { type: "string" }
+                  }
+                },
+                segments: {
+                  type: "object",
+                  properties: {
+                    custom: { type: "boolean" },
+                    segments: { type: "array", items: { $ref: "#/components/schemas/PageSegment" } }
+                  }
+                },
+                monitoring: {
+                  type: "object",
+                  properties: {
+                    limit: { type: "integer" },
+                    active: { type: "integer" },
+                    remaining: { type: "integer" },
+                    fastest_interval_days: { type: "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       SegmentsResponse: {
         description: "The site's segments.",
         content: {

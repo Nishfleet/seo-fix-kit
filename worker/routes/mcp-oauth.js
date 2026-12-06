@@ -9,6 +9,7 @@ import { insertApiToken } from "./developer-api.js";
 
 export const OAUTH_SCOPE = "seofixkit";
 export const MCP_OAUTH_SCOPE = "mcp:oauth";
+export const EXTENSION_SCOPE = "extension";
 const CODE_TTL_SECONDS = 300;
 const PENDING_COOKIE = "sfk_mcp_oauth";
 const PENDING_TTL_SECONDS = 1800;
@@ -223,6 +224,11 @@ async function loadClient(env, clientId) {
   return { id: row.id, name: row.client_name, redirectUris: Array.isArray(redirectUris) ? redirectUris : [] };
 }
 
+const isExtension = (params) =>
+  String(params.scope || "")
+    .split(" ")
+    .includes(EXTENSION_SCOPE);
+
 const AUTHORIZE_KEYS = [
   "response_type",
   "client_id",
@@ -339,11 +345,15 @@ export async function authorizePage(request, env) {
   cancel.searchParams.set("error", "access_denied");
   if (params.state) cancel.searchParams.set("state", params.state);
   cancel.searchParams.set("iss", url.origin);
+  const extension = isExtension(params);
+  const abilities = extension
+    ? "<li>show the open problems, assignee and 28-day clicks for the page you're viewing</li><li>approve AI fixes and re-check that page</li>"
+    : "<li>check pages and run audits of your verified sites</li><li>read your reports, problems and fixes</li><li>read your connected Search Console data (read-only)</li>";
   const response = htmlPage(
-    "Connect your AI assistant",
+    extension ? "Connect the Chrome extension" : "Connect your AI assistant",
     `<h1>Connect ${escapeHtml(checked.client.name)} to SEO Fix Kit?</h1>
 <p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. ${escapeHtml(checked.client.name)} will be able to:</p>
-<ul><li>check pages and run audits of your verified sites</li><li>read your reports, problems and fixes</li><li>read your connected Search Console data (read-only)</li></ul>
+<ul>${abilities}</ul>
 ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a>.</p>`}
 <form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
 <p class="small">You'll return to ${escapeHtml(returnsTo)}. Disconnect any time under Developer API in your account.</p>`,
@@ -374,8 +384,8 @@ export async function approveAuthorize(request, env) {
   if (!access.ok) return signInHandoff(request, params, url);
   const code = randomHex(32);
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at) VALUES
-      (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at, scope)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       await sha256Hex(code),
@@ -383,7 +393,8 @@ export async function approveAuthorize(request, env) {
       access.ownerEmail,
       checked.redirectUri,
       params.code_challenge,
-      new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString()
+      new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(),
+      isExtension(params) ? EXTENSION_SCOPE : null
     )
     .run();
   return redirectWithParams(checked.redirectUri, { code, state: params.state, iss: url.origin });
@@ -420,20 +431,28 @@ export async function exchangeToken(request, env) {
     return oauthError("invalid_grant", "The code does not match this client, return address or code_verifier.");
   }
   const client = await loadClient(env, row.client_id);
+  const extension = row.scope === EXTENSION_SCOPE;
+  const tokenScope = extension ? EXTENSION_SCOPE : MCP_OAUTH_SCOPE;
   const label = `${client?.name || "MCP client"} (sign-in)`.slice(0, 80);
   await env.WAITLIST_DB.prepare(
     `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE owner_email = ? AND label = ? AND
-      status = 'active' AND scopes_json LIKE '%"${MCP_OAUTH_SCOPE}"%'`
+      status = 'active' AND scopes_json LIKE '%"${tokenScope}"%'`
   )
     .bind(now, now, row.owner_email, label)
     .run();
-  const { tokenSecret } = await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE]);
+  const { tokenSecret } = extension
+    ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true })
+    : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE]);
   await env.WAITLIST_DB.prepare(
     `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE id IN (SELECT id FROM api_tokens
-      WHERE owner_email = ? AND status = 'active' AND scopes_json LIKE '%"${MCP_OAUTH_SCOPE}"%' ORDER BY created_at
+      WHERE owner_email = ? AND status = 'active' AND scopes_json LIKE '%"${tokenScope}"%' ORDER BY created_at
       DESC LIMIT -1 OFFSET ${MAX_OAUTH_KEYS})`
   )
     .bind(now, now, row.owner_email)
     .run();
-  return oauthJson({ access_token: tokenSecret, token_type: "Bearer", scope: OAUTH_SCOPE });
+  return oauthJson({
+    access_token: tokenSecret,
+    token_type: "Bearer",
+    scope: extension ? EXTENSION_SCOPE : OAUTH_SCOPE
+  });
 }

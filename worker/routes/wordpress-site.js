@@ -1,5 +1,10 @@
 import { buildSiteSchema, suggestRedirect } from "../../shared/fix-apply/site-tools.js";
-import { wordpressNotFound, wordpressRedirects, wordpressSiteSchema } from "../../shared/fix-apply/wordpress.js";
+import {
+  wordpressNotFound,
+  wordpressRedirects,
+  wordpressSiteSchema,
+  wordpressSiteSettings
+} from "../../shared/fix-apply/wordpress.js";
 import { customerSiteRequest } from "../lib/fix-connections.js";
 import { jsonNoStore } from "../lib/http.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
@@ -13,6 +18,7 @@ const RedirectBody = body({
     .max(200)
 });
 const SchemaBody = body({ connectionId: text(64), jsonLd: z.string().max(20000) });
+const SettingsBody = body({ connectionId: text(64), autoRedirects: z.boolean() });
 
 async function wordpressContext(request, env, params, connectionId) {
   const context = await unlockedReportContext(request, env, params.id);
@@ -42,17 +48,19 @@ export async function getWordPressSite(request, env, params) {
     .filter((page) => page.ok !== false)
     .map((page) => page.finalUrl || page.url);
   try {
-    const [notFound, redirects, siteSchema] = await Promise.all([
+    const [notFound, redirects, siteSchema, settings] = await Promise.all([
       wordpressNotFound(customerSiteRequest, context.connection),
       wordpressRedirects(customerSiteRequest, context.connection),
-      wordpressSiteSchema(customerSiteRequest, context.connection)
+      wordpressSiteSchema(customerSiteRequest, context.connection),
+      wordpressSiteSettings(customerSiteRequest, context.connection).catch(() => null)
     ]);
     return jsonNoStore({
       ok: true,
       notFound: notFound.map((item) => ({ ...item, suggestion: suggestRedirect(item.path, urls) })),
       redirects,
       siteSchema,
-      siteSchemaDraft: buildSiteSchema(context.report)
+      siteSchemaDraft: buildSiteSchema(context.report),
+      autoRedirects: typeof settings?.autoRedirects === "boolean" ? settings.autoRedirects : null
     });
   } catch (error) {
     return pluginError(error);
@@ -87,6 +95,21 @@ export async function saveWordPressSiteSchema(request, env, params) {
     });
   } catch (error) {
     if (error?.status === 400) return jsonNoStore({ error: error.message }, 400);
+    return pluginError(error);
+  }
+}
+
+export async function saveWordPressSettings(request, env, params) {
+  const parsed = await parseJsonBody(request, SettingsBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const context = await wordpressContext(request, env, params, parsed.data.connectionId);
+  if (context.response) return context.response;
+  try {
+    const settings = await wordpressSiteSettings(customerSiteRequest, context.connection, {
+      autoRedirects: parsed.data.autoRedirects
+    });
+    return jsonNoStore({ ok: true, autoRedirects: settings?.autoRedirects !== false });
+  } catch (error) {
     return pluginError(error);
   }
 }
