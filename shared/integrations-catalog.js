@@ -3,6 +3,7 @@ export const INTEGRATION_CATEGORIES = [
   { id: "fixes", label: "Ship fixes" },
   { id: "alerts", label: "Alerts and tasks" },
   { id: "ads", label: "Paid search" },
+  { id: "leads", label: "Outreach and leads" },
   { id: "developers", label: "Developers and AI agents" }
 ];
 
@@ -418,6 +419,556 @@ export const INTEGRATIONS = [
       "Subscribe a URL to the events you need."
     ],
     docs: "/docs#api"
+  },
+  {
+    slug: "ghost",
+    name: "Ghost",
+    category: "fixes",
+    status: "live",
+    summary: "Apply SEO fixes to Ghost posts and pages, then undo any of them.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Add a custom integration in Ghost (Settings, Integrations) and paste its Admin API URL and key.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "contentful",
+    name: "Contentful",
+    category: "fixes",
+    status: "live",
+    summary: "Write fixed SEO fields straight into Contentful entries, including a linked SEO entry.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Paste your space ID, environment and a personal access token (Settings, CMA tokens).",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "sanity",
+    name: "Sanity",
+    category: "fixes",
+    status: "live",
+    summary: "Write fixed SEO fields into Sanity documents, matched by slug.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Paste your project ID, dataset and an Editor token from sanity.io/manage.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "bigcommerce",
+    name: "BigCommerce",
+    category: "fixes",
+    status: "live",
+    summary: "Apply SEO fixes to BigCommerce products, categories and pages.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Create a store-level API account with Products and Content modify access, then paste the store hash and token.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "magento",
+    name: "Magento (Adobe Commerce)",
+    category: "fixes",
+    status: "live",
+    summary: "Apply SEO fixes to Magento products, categories and CMS pages.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Add an integration with Catalog and Content access (System, Integrations) and paste your store address and token.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "strapi",
+    name: "Strapi",
+    category: "fixes",
+    status: "live",
+    summary: "Write fixed SEO fields into Strapi entries that use the shared SEO component.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Paste your Strapi address, the collections to update and an API token with update access.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "storyblok",
+    name: "Storyblok",
+    category: "fixes",
+    status: "live",
+    summary: "Write fixed SEO fields into Storyblok stories.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Paste your space ID, region and a personal access token.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "duda",
+    name: "Duda",
+    category: "fixes",
+    status: "live",
+    summary: "Apply SEO fixes to Duda sites.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Paste the site ID and your Duda partner API user and password.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "payload",
+    name: "Payload",
+    category: "fixes",
+    status: "live",
+    summary: "Write fixed meta fields into Payload documents that use the SEO plugin.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Turn on API keys for your users collection and paste your Payload address and an editor's key.",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "datocms",
+    name: "DatoCMS",
+    category: "fixes",
+    status: "live",
+    summary: "Write fixed SEO fields into DatoCMS records.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "Open an unlocked report and find Apply the fixes in your CMS.",
+      "Paste an API token with read and write access (Project settings, API tokens).",
+      "Preview each change, apply it, check it worked, and undo it if you need to."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "wix",
+    name: "Wix",
+    category: "fixes",
+    status: "soon",
+    summary: "Apply SEO fixes to Wix pages, posts and products.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "The Wix app is built and waiting for its Wix App Market listing. Until then, fix files and the edge worker cover Wix sites."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "hubspot-cms",
+    name: "HubSpot CMS",
+    category: "fixes",
+    status: "soon",
+    summary: "Apply SEO fixes to HubSpot website pages, landing pages and blog posts.",
+    does: [
+      "Writes titles, meta descriptions, canonicals, noindex, social tags and alt text where the platform stores them.",
+      "Shows every change before and after, and keeps a copy so you can undo it."
+    ],
+    steps: [
+      "The HubSpot app is built and waiting for its HubSpot Marketplace listing. Until then, problems can go to HubSpot as tasks."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/cms-fixes"
+  },
+  {
+    slug: "indexnow",
+    name: "IndexNow",
+    category: "fixes",
+    status: "live",
+    summary: "Tell Bing, Yandex, Seznam and Naver about every fix the moment you apply it.",
+    does: [
+      "Adds your IndexNow key file as a fix you can preview and undo.",
+      "Announces every change you apply, by hand or by the weekly template run.",
+      "Works with WordPress, Shopify and the edge worker. No Bing connection needed."
+    ],
+    steps: [
+      "Connect your CMS in a report's Apply the fixes in your CMS panel.",
+      "Apply the IndexNow key file fix when it appears in the preview.",
+      "The panel then says IndexNow is on."
+    ],
+    plan: FIX_PLAN,
+    docs: "/docs/index-now"
+  },
+  {
+    slug: "google-business-profile",
+    name: "Google Business Profile",
+    category: "data",
+    status: "live",
+    summary: "Check that your hours, categories, website link, name, address and phone match your site.",
+    does: [
+      "Reads your Business Profile locations, read-only.",
+      "Flags a profile that links to the wrong page or disagrees with your site's name, address or phone."
+    ],
+    steps: [
+      "Sign in, open Sites and choose Connect Google, or add it from the Google card if you already connected.",
+      "Tick Business Profile and approve access with the Google account that manages the profile."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/google-search-console"
+  },
+  {
+    slug: "google-merchant-center",
+    name: "Google Merchant Center",
+    category: "data",
+    status: "live",
+    summary: "See which products Google Shopping rejected or limited, next to the page fixes that solve them.",
+    does: ["Reads product statuses and issues, read-only.", "Matches each rejected product to its page in your audit."],
+    steps: [
+      "Sign in, open Sites and choose Connect Google, or add it from the Google card if you already connected.",
+      "Click Add Merchant Center and approve access."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/google-search-console"
+  },
+  {
+    slug: "plausible",
+    name: "Plausible",
+    category: "data",
+    status: "live",
+    summary: "Use Plausible instead of GA4 for search traffic in your reports.",
+    does: [
+      "Reads daily search visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia and Brave.",
+      "Every audit and weekly check reads the latest numbers. Self-hosted works too."
+    ],
+    steps: [
+      "Verify your site, then open Sites & monitoring and find Traffic without GA4.",
+      "Click Use Plausible, Fathom, Matomo, PostHog or Umami and pick Plausible.",
+      "Fill in its details and click Connect. We test them by reading last week's search visits."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/privacy-analytics"
+  },
+  {
+    slug: "matomo",
+    name: "Matomo",
+    category: "data",
+    status: "live",
+    summary: "Use Matomo instead of GA4 for search traffic in your reports.",
+    does: [
+      "Reads daily search visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia and Brave.",
+      "Every audit and weekly check reads the latest numbers. A view-only user is enough."
+    ],
+    steps: [
+      "Verify your site, then open Sites & monitoring and find Traffic without GA4.",
+      "Click Use Plausible, Fathom, Matomo, PostHog or Umami and pick Matomo.",
+      "Fill in its details and click Connect. We test them by reading last week's search visits."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/privacy-analytics"
+  },
+  {
+    slug: "fathom",
+    name: "Fathom",
+    category: "data",
+    status: "live",
+    summary: "Use Fathom instead of GA4 for search traffic in your reports.",
+    does: [
+      "Reads daily search visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia and Brave.",
+      "Every audit and weekly check reads the latest numbers. Needs an API key with read access to the site."
+    ],
+    steps: [
+      "Verify your site, then open Sites & monitoring and find Traffic without GA4.",
+      "Click Use Plausible, Fathom, Matomo, PostHog or Umami and pick Fathom.",
+      "Fill in its details and click Connect. We test them by reading last week's search visits."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/privacy-analytics"
+  },
+  {
+    slug: "posthog",
+    name: "PostHog",
+    category: "data",
+    status: "live",
+    summary: "Use PostHog instead of GA4 for search traffic in your reports.",
+    does: [
+      "Reads daily search visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia and Brave.",
+      "Every audit and weekly check reads the latest numbers. US and EU Cloud, or your own address."
+    ],
+    steps: [
+      "Verify your site, then open Sites & monitoring and find Traffic without GA4.",
+      "Click Use Plausible, Fathom, Matomo, PostHog or Umami and pick PostHog.",
+      "Fill in its details and click Connect. We test them by reading last week's search visits."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/privacy-analytics"
+  },
+  {
+    slug: "umami",
+    name: "Umami",
+    category: "data",
+    status: "live",
+    summary: "Use Umami instead of GA4 for search traffic in your reports.",
+    does: [
+      "Reads daily search visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia and Brave.",
+      "Every audit and weekly check reads the latest numbers. Umami Cloud or self-hosted."
+    ],
+    steps: [
+      "Verify your site, then open Sites & monitoring and find Traffic without GA4.",
+      "Click Use Plausible, Fathom, Matomo, PostHog or Umami and pick Umami.",
+      "Fill in its details and click Connect. We test them by reading last week's search visits."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/privacy-analytics"
+  },
+  {
+    slug: "callrail",
+    name: "CallRail",
+    category: "data",
+    status: "live",
+    summary: "Count phone calls from organic search as leads, and see whether they rose after your fixes.",
+    does: [
+      "Imports the last 90 days, then syncs daily.",
+      "Shows organic calls, first-time callers and qualified leads, before and after your fixes and per landing page.",
+      "Stores daily counts only, never phone numbers or names."
+    ],
+    steps: [
+      "In CallRail, create a v3 API key (Settings, API keys).",
+      "Open a report, go to the Pages tab and find Count phone calls as leads.",
+      "Paste the key, pick the account and click Connect."
+    ],
+    plan: DATA_PLAN,
+    docs: "/docs/callrail"
+  },
+  {
+    slug: "bigquery",
+    name: "BigQuery",
+    category: "data",
+    status: "live",
+    summary: "Send audits, problems, rankings and AI answers to your own BigQuery dataset every day.",
+    does: [
+      "Fills four day-partitioned tables: audits, issues, ranks and ai_visibility.",
+      "Exports daily, or on demand with Export now.",
+      "Works for one site or all your sites."
+    ],
+    steps: [
+      "In Google Cloud, create a service account with BigQuery Data Editor and Job User, and download a JSON key.",
+      "Open a report, go to the Pages tab and find Send audits, rankings and AI answers to BigQuery.",
+      "Paste the key and click Connect BigQuery."
+    ],
+    plan: "Comes with Pro or Agency Workspace.",
+    docs: "/docs/bigquery-export"
+  },
+  {
+    slug: "server-logs",
+    name: "Server logs (Cloudflare, Vercel, Fastly, CloudFront)",
+    category: "data",
+    status: "live",
+    summary: "See which pages Googlebot and AI crawlers actually request, from your own access logs.",
+    does: [
+      "Reads Apache and Nginx logs, Cloudflare Logpush JSON, Vercel log drains, Fastly JSON, and CloudFront or IIS W3C logs, plain or gzipped.",
+      "Checks each bot against the IP ranges its owner publishes, so fakes are left out.",
+      "Shows crawl waste, pages bots never visit and AI crawler activity."
+    ],
+    steps: [
+      "Export an access log from your host or CDN.",
+      "Open a report and find See what Googlebot and AI crawlers actually request.",
+      "Upload the file."
+    ],
+    plan: FIX_PLAN
+  },
+  {
+    slug: "vercel",
+    name: "Vercel",
+    category: "alerts",
+    status: "live",
+    summary: "Re-audit your site after every Vercel production deploy and get the score change in your alert channels.",
+    does: [
+      "Posts the score change, new critical problems and what got fixed.",
+      "Skips preview deploys, other domains and deploys within 10 minutes of the last audit.",
+      "Turns away unsigned calls once you save a secret."
+    ],
+    steps: [
+      "Turn on monitoring for the site.",
+      "Open its report, go to the Pages tab, find Audit this site each time you ship and create a deploy hook URL.",
+      "In Vercel, add a webhook for Deployment succeeded and paste the URL and secret."
+    ],
+    plan: "Comes with Pro or Agency Workspace.",
+    docs: "/docs/deploy-hooks"
+  },
+  {
+    slug: "netlify",
+    name: "Netlify",
+    category: "alerts",
+    status: "live",
+    summary:
+      "Re-audit your site after every Netlify production deploy and get the score change in your alert channels.",
+    does: [
+      "Posts the score change, new critical problems and what got fixed.",
+      "Skips preview deploys, other domains and deploys within 10 minutes of the last audit.",
+      "Turns away unsigned calls once you save a secret."
+    ],
+    steps: [
+      "Turn on monitoring for the site.",
+      "Open its report, go to the Pages tab, find Audit this site each time you ship and create a deploy hook URL.",
+      "In Netlify, add an HTTP POST deploy notification for Deploy succeeded and paste the URL."
+    ],
+    plan: "Comes with Pro or Agency Workspace.",
+    docs: "/docs/deploy-hooks"
+  },
+  {
+    slug: "gmail-outlook",
+    name: "Gmail and Outlook",
+    category: "leads",
+    status: "live",
+    summary: "Send link outreach from your own Gmail or Outlook mailbox, with scheduled follow-ups.",
+    does: [
+      "Sends from your Gmail or Outlook address, so replies land in your inbox.",
+      "Follow-ups stop when the prospect replies or you mark them as replied, and each prospect is tracked as contacted, replied, won or lost."
+    ],
+    steps: [
+      "Open a report's Who to ask for a link next panel and click Connect Gmail or Connect Outlook.",
+      "Approve sending for that mailbox.",
+      "Pick prospects and send."
+    ],
+    plan: "Comes with Pro or Agency Workspace."
+  },
+  {
+    slug: "audit-widget",
+    name: "Audit widget",
+    category: "leads",
+    status: "live",
+    summary: "Embed a free SEO check on your agency site and get each lead by email.",
+    does: [
+      "Visitors enter their site and email and get a quick check.",
+      "Each lead is emailed to you and listed under Leads."
+    ],
+    steps: [
+      "Open Alerts & API and find Audit widget.",
+      "Click Get the widget, then Copy embed code.",
+      "Paste it into any page of your site."
+    ],
+    plan: "Comes with Agency Workspace.",
+    docs: "/docs/audit-widget"
+  },
+  {
+    slug: "highlevel",
+    name: "HighLevel",
+    category: "leads",
+    status: "soon",
+    summary:
+      "Turn audit widget leads into HighLevel contacts and opportunities, and put each client's score in merge fields.",
+    does: [
+      "Creates or updates a contact and an opportunity in the pipeline you choose, with the score and top problems in a note.",
+      "Keeps score, critical problems, report link and last audit as custom values for emails, SMS and funnels."
+    ],
+    steps: ["The app is built and waiting for its HighLevel Marketplace listing."],
+    plan: "Comes with Agency Workspace."
+  },
+  {
+    slug: "chrome-extension",
+    name: "Chrome extension",
+    category: "developers",
+    status: "live",
+    summary: "Check the page in your current tab in one click, then open a full audit.",
+    does: [
+      "Checks title, description, canonical, noindex, headings, structured data, alt text, Open Graph, hreflang and more.",
+      "Connected, it shows the page's open problems, who owns them, its Google clicks and AI fixes waiting for you."
+    ],
+    steps: [
+      "Add the extension to Chrome.",
+      "Click it on any page.",
+      "Optional: click Connect account to see your audit data for that page."
+    ],
+    plan: "The page check is free. Your audit data needs a paid plan.",
+    docs: "/docs/chrome-extension"
+  },
+  {
+    slug: "github-action",
+    name: "GitHub Action",
+    category: "developers",
+    status: "live",
+    summary: "Fail a pull request when its preview deploy adds critical SEO problems.",
+    does: [
+      "Checks each path on the preview and on your live site, or a saved baseline.",
+      "Posts one comment on the pull request and updates it every run.",
+      "Works with Vercel, Netlify, Cloudflare Pages or any preview URL."
+    ],
+    steps: [
+      "Create an API key under Developer API.",
+      "Add it as the repository secret SEOFIXKIT_API_KEY.",
+      "Add the workflow from the guide."
+    ],
+    plan: "Needs an API key, which comes with a paid plan.",
+    docs: "https://github.com/Nishfleet/seo-fix-kit/tree/main/integrations/github-action"
+  },
+  {
+    slug: "gitlab-ci",
+    name: "GitLab CI",
+    category: "developers",
+    status: "live",
+    summary: "Fail a merge request when its review app adds critical SEO problems.",
+    does: [
+      "Runs the same check as the GitHub Action in a merge request pipeline.",
+      "Can post the result as a merge request note."
+    ],
+    steps: [
+      "Add your API key as the masked CI/CD variable SEOFIXKIT_API_KEY.",
+      "Copy the job from the template into .gitlab-ci.yml and set your preview and live URLs."
+    ],
+    plan: "Needs an API key, which comes with a paid plan.",
+    docs: "https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/gitlab-ci/seo-check.gitlab-ci.yml"
   },
   {
     slug: "zapier",

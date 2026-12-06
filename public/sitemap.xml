@@ -173,6 +173,37 @@
   <url><loc>https://seofixkit.com/integrations/microsoft-advertising</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/integrations/mcp</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/integrations/api-webhooks</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/ghost</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/contentful</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/sanity</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/bigcommerce</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/magento</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/strapi</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/storyblok</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/duda</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/payload</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/datocms</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/wix</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/hubspot-cms</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/indexnow</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-business-profile</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-merchant-center</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/plausible</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/matomo</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/fathom</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/posthog</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/umami</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/callrail</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/bigquery</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/server-logs</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/vercel</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/netlify</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/gmail-outlook</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/audit-widget</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/highlevel</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/chrome-extension</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/github-action</loc><lastmod>undefined</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/gitlab-ci</loc><lastmod>undefined</lastmod></url>
   <url><loc>https://seofixkit.com/integrations/zapier</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/integrations/n8n</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/glossary</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
