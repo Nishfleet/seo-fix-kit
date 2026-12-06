@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CLIENT_RECIPIENT_LIMIT,
+  activeRecipients,
   buildClientReportEmail,
   clientRecipients,
   mergeRecipients,
@@ -9,6 +10,8 @@ import {
   sendClientReports
 } from "../worker/lib/client-reports.js";
 import { confirmClientUnsubscribe, showClientUnsubscribe } from "../worker/routes/email-preferences.js";
+import { createHash, randomBytes } from "node:crypto";
+import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const NOW = "2026-12-05T12:00:00.000Z";
@@ -195,11 +198,63 @@ test("a client unsubscribes from their own link without touching the other clien
   assert.equal(done.status, 200);
   const row = await db.prepare("SELECT client_emails_json FROM audit_schedules").first();
   assert.deepEqual(
-    clientRecipients(row).map((item) => item.email),
+    activeRecipients(row).map((item) => item.email),
     ["kim@client.example"]
   );
+  assert.ok(clientRecipients(row).find((item) => item.email === "sam@client.example").unsubscribedAt);
   const again = await confirmClientUnsubscribe(new Request(url, { method: "POST" }), env);
   assert.equal(again.status, 404);
   const bad = await showClientUnsubscribe(new Request("https://seofixkit.com/email/client-unsubscribe/x'--"), env);
   assert.equal(bad.status, 404);
+});
+
+test("an unsubscribed client stays off even when the agency saves the address again", async () => {
+  const { db, env, sent, recipients, schedule } = await setup({ agency: true });
+  const url = `https://seofixkit.com/email/client-unsubscribe/${recipients[0].token}`;
+  await confirmClientUnsubscribe(new Request(url, { method: "POST" }), env);
+
+  const token = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(token).digest("hex"),
+    owner_email: "owner@agency.example",
+    created_at: NOW,
+    expires_at: "2099-01-01T00:00:00.000Z",
+    last_seen_at: NOW,
+    access_mode: "self-serve"
+  });
+  const save = async (clientEmails) => {
+    const response = await app.fetch(
+      new Request(`https://seofixkit.com/api/audit/schedules/${schedule.id}/clients`, {
+        method: "PUT",
+        headers: { cookie: `sfk_beta_session=${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ clientEmails, clientName: "Sam" })
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    return (await response.json()).schedule;
+  };
+  const resaved = await save(["kim@client.example", "sam@client.example", "lee@client.example"]);
+  assert.deepEqual(resaved.clientEmails, ["kim@client.example", "lee@client.example"]);
+  assert.deepEqual(resaved.unsubscribedEmails, ["sam@client.example"]);
+  const trimmed = await save(["kim@client.example"]);
+  assert.deepEqual(trimmed.clientEmails, ["kim@client.example"]);
+  assert.deepEqual(trimmed.unsubscribedEmails, ["sam@client.example"]);
+
+  const stored = await db.prepare("SELECT * FROM audit_schedules").first();
+  const sneaky = { ...stored, client_emails_json: JSON.stringify(mergeRecipients([], ["sam@client.example"])) };
+  const blocked = await sendClientReports(env, {
+    schedule: sneaky,
+    report,
+    appOrigin: "https://seofixkit.com",
+    now: NOW,
+    branding
+  });
+  assert.deepEqual(blocked, { sent: 0, reason: "no-recipients" });
+  await sendClientReports(env, { schedule: stored, report, appOrigin: "https://seofixkit.com", now: NOW, branding });
+  assert.deepEqual(
+    sent.map((message) => message.to),
+    ["kim@client.example"]
+  );
 });
