@@ -57,6 +57,7 @@ export function AiVisibilityPage() {
             data.sites.map((site) => (
               <SiteCard
                 dailyTopLimit={data.plan.dailyTopLimit || 0}
+                engines={engines}
                 key={site.id}
                 ready={data.ready}
                 repeatLimit={data.plan.repeatLimit || 1}
@@ -146,7 +147,7 @@ function AddSiteCard({ full, limit }) {
   );
 }
 
-function SiteCard({ site, ready, repeatLimit, dailyTopLimit }) {
+function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -216,6 +217,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit }) {
       {editing && (
         <EditForm
           dailyTopLimit={dailyTopLimit}
+          engines={engines}
           onSaved={() => setEditing(false)}
           repeatLimit={repeatLimit}
           site={site}
@@ -454,7 +456,7 @@ function SiteDetail({ id }) {
   );
 }
 
-function EditForm({ site, onSaved, repeatLimit, dailyTopLimit }) {
+function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
   const queryClient = useQueryClient();
   const [brand, setBrand] = useState(site.brand.name);
   const [aliases, setAliases] = useState(site.brand.aliases.join(", "));
@@ -467,6 +469,18 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit }) {
   const [facts, setFacts] = useState(site.facts || "");
   const [repeats, setRepeats] = useState(Math.min(site.repeats || 1, repeatLimit));
   const [dailyTop, setDailyTop] = useState(Math.min(site.dailyTop || 0, dailyTopLimit));
+  const [picked, setPicked] = useState(() => {
+    const saved = (site.engines || []).filter((key) => engines.some((engine) => engine.key === key));
+    return new Set(saved.length ? saved : engines.map((engine) => engine.key));
+  });
+  const togglePicked = (key) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        if (next.size > 1) next.delete(key);
+      } else next.add(key);
+      return next;
+    });
   const chosen = new Set(lines(prompts).map((line) => line.toLowerCase()));
   const save = useMutation({
     mutationFn: () =>
@@ -479,7 +493,8 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit }) {
         places: lines(places),
         facts,
         repeats,
-        dailyTop
+        dailyTop,
+        engines: picked.size === engines.length ? [] : [...picked]
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -541,6 +556,17 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit }) {
         rows={3}
         value={facts}
       />
+      {engines.length > 1 && (
+        <fieldset className="aiv-engine-pick">
+          <legend>AI engines to ask</legend>
+          {engines.map((engine) => (
+            <label key={engine.key}>
+              <input checked={picked.has(engine.key)} onChange={() => togglePicked(engine.key)} type="checkbox" />
+              {PROVIDER_LABELS[engine.key] || engine.key}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {repeatLimit > 1 && (
         <>
           <label htmlFor={`aiv-repeats-${site.id}`}>Times to ask each question per check</label>
