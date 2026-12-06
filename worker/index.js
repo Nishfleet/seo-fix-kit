@@ -88,6 +88,7 @@ import * as integrations from "./routes/integrations.js";
 import * as analyticsSources from "./routes/analytics-sources.js";
 import * as bigquery from "./routes/bigquery.js";
 import * as deployHooks from "./routes/deploy-hooks.js";
+import * as highLevel from "./routes/gohighlevel.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
@@ -324,6 +325,7 @@ app.use("*", async (c, next) => {
     API_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
     pathname !== "/api/webhooks/dodo" &&
     pathname !== "/api/webhooks/shopify" &&
+    pathname !== "/api/webhooks/gohighlevel" &&
     (c.req.header("content-type") || "").toLowerCase().includes("application/json")
   ) {
     const text = await c.req.raw.clone().text();
@@ -799,6 +801,14 @@ app.post("/api/reports/:id/assistant", paramRoute(aiFixes.askReportAssistant));
 app.get("/api/analytics-sources", route(analyticsSources.listSources));
 app.put("/api/analytics-sources", route(analyticsSources.saveSource));
 app.delete("/api/analytics-sources/:host", paramRoute(analyticsSources.deleteSource));
+app.get("/api/gohighlevel", route(highLevel.getHighLevel));
+app.post("/api/gohighlevel/connect", route(highLevel.startHighLevelConnect));
+app.get("/api/gohighlevel/callback", route(highLevel.finishHighLevelConnect));
+app.get("/api/gohighlevel/locations/:locationId/pipelines", paramRoute(highLevel.listHighLevelPipelines));
+app.put("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.saveHighLevelLocation));
+app.post("/api/gohighlevel/locations/:locationId/summary", paramRoute(highLevel.pushHighLevelSummary));
+app.delete("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.deleteHighLevelLocation));
+app.post("/api/webhooks/gohighlevel", route(highLevel.highLevelWebhook));
 app.get("/api/trackers", route(integrations.listTrackers));
 app.post("/api/trackers", route(integrations.saveTracker));
 app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
