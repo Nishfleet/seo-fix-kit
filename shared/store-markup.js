@@ -833,6 +833,10 @@ function feedProducts(report = {}) {
   };
 }
 
+export function storeProducts(report = {}) {
+  return feedProducts(report).products;
+}
+
 const tsv = (rows) =>
   `${rows.map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n")}\n`;
 const priceCell = (product) =>

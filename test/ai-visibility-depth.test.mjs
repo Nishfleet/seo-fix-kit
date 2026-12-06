@@ -1046,3 +1046,68 @@ test("the position of each site in an answer's source list is recorded and summa
     { name: "Rival", isBrand: false, cited: 1, averageRank: 1, firstSource: 25, topThree: 25 }
   ]);
 });
+
+test("products named in AI shopping answers, the price each answer gives, and wrong prices", async () => {
+  const { productList, productMentions, productSummary, statedPrice } =
+    await import("../shared/ai-product-mentions.js");
+  const { storeProducts } = await import("../shared/store-markup.js");
+  const report = {
+    pages: [
+      {
+        url: "https://acme.com/p/tee",
+        storeFacts: {
+          org: {},
+          products: [
+            { name: "Acme Organic Cotton Tee", brand: "Acme", price: "25.00", currency: "USD", hasOffer: true },
+            { name: "Acme Trail Runner 2", brand: "Acme", price: "1299,00", currency: "EUR", hasOffer: true },
+            { name: "Gift Card", price: "", currency: "", hasOffer: false }
+          ]
+        }
+      }
+    ]
+  };
+  const products = productList(storeProducts(report));
+  assert.deepEqual(
+    products.map((item) => [item.name, item.price, item.currency]),
+    [
+      ["Acme Organic Cotton Tee", 25, "USD"],
+      ["Acme Trail Runner 2", 1299, "EUR"]
+    ]
+  );
+  assert.deepEqual(statedPrice("costs 1.299,00 € today"), { amount: 1299, currency: "EUR" });
+  assert.deepEqual(statedPrice("around USD 30"), { amount: 30, currency: "USD" });
+  const text =
+    "1. **Organic Cotton Tee** by Acme – $29, soft and light.\n2. Rival Tee – $20\n\nThe Acme Trail Runner 2 sells for €1,299.";
+  assert.deepEqual(productMentions(text, products), [
+    { name: "Acme Organic Cotton Tee", price: 29, currency: "$" },
+    { name: "Acme Trail Runner 2", price: 1299, currency: "EUR" }
+  ]);
+  assert.deepEqual(productMentions("Acme Organic Cotton Tee is nice.\n- Rival: $20", products), [
+    { name: "Acme Organic Cotton Tee", price: null, currency: "" }
+  ]);
+  const samples = [
+    { provider: "openai", products: productMentions(text, products) },
+    { provider: "perplexity", products: [{ name: "Acme Organic Cotton Tee", price: 25, currency: "$" }] },
+    { provider: "gemini", products: [] },
+    { provider: "claude", error: "x", products: null }
+  ];
+  const summary = productSummary(samples, products);
+  assert.deepEqual([summary.tracked, summary.named, summary.answers, summary.wrongPrices], [2, 2, 2, 1]);
+  assert.deepEqual(summary.rows[0], {
+    name: "Acme Organic Cotton Tee",
+    url: "https://acme.com/p/tee",
+    answers: 2,
+    engines: ["openai", "perplexity"],
+    yourPrice: 25,
+    currency: "USD",
+    statedPrice: 29,
+    statedCurrency: "$",
+    wrongPrice: 1
+  });
+  assert.equal(productSummary(samples, []), null);
+  const recs = aiVisibilityRecommendations(
+    { answers: 3, prompts: [], topSources: [], byProvider: {}, products: summary },
+    { brand: { name: "Acme", host: "acme.com" }, competitors: [] }
+  );
+  assert.ok(recs.some((item) => item.kind === "product_price" && /\$?29/.test(item.detail)));
+});
