@@ -8,6 +8,13 @@
       ]
     },
     {
+      "name": "seofixkit-ai-search-audit",
+      "description": "Free one-off audit of how AI answers (ChatGPT, Claude, Perplexity, Gemini, Google AI) treat a brand, run with the assistant's own web search and no account: 20 buyer questions, who gets recommended and in what order, which pages the answers lean on, how many mention the brand versus each rival, what blocks the site, and a 30-day plan. Use for \"audit yourbrand.com\", GEO or AEO.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-backlink-audit",
       "description": "Audit a site's backlinks and find what to fix or win back, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): authority, referring domains, 12 months of new and lost links, broken and spammy links, and the gap against competitors. Use for backlink audits, lost links or link profile health.",
       "files": [
