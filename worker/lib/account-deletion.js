@@ -52,6 +52,7 @@ const OWNER_TABLES = [
   "site_profiles",
   "saved_views",
   "local_snapshots",
+  "gbp_posts",
   "retention_actions"
 ];
 const R2_DELETE_CHUNK = 1000;

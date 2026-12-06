@@ -48,3 +48,9 @@ For the listing that matches the audited site, the audit reads the Business Prof
 - monthly search terms that showed the profile over the last three full months. Small counts come back from Google as "fewer than N".
 
 A warning fires when calls, clicks, directions, messages and bookings together fall 30% or more from at least 20. The Business Profile Performance API must be enabled in the Google Cloud project that owns the OAuth client.
+
+## Google posts
+
+On paid plans, the Local depth panel can publish an update to the connected Business Profile listing, either straight away or at a chosen time. Each update has text up to 1,500 characters, an optional button (Learn more, Book, Order online, Buy, Sign up or Call now) and an optional photo URL. The API is `accounts/*/locations/*/localPosts` (Business Profile API v4).
+
+Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.
