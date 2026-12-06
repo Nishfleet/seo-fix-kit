@@ -34,6 +34,7 @@ import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { zipFiles } from "../../shared/zip.js";
 import { loadAiDrafts } from "../lib/ai-page-fixes.js";
+import { templateOpsFor } from "../lib/meta-templates.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   adapterFor,
@@ -58,6 +59,7 @@ import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audits.js";
 import { endShopifyPlansForShop, shopifySubscriptionUpdated } from "./billing.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 export const PROVIDER_LABELS = {
   wordpress: "WordPress",
@@ -158,7 +160,8 @@ const candidateOps = async (env, context) =>
       ...opsFromRepairItems(await repairItems(env, context)),
       ...opsFromLinkSuggestions(context.report),
       ...(await robotsOps(context.report)),
-      ...suggestedSiteOps(context.report)
+      ...suggestedSiteOps(context.report),
+      ...(await templateOpsFor(env, context.access.ownerEmail, context.siteHost, context.report))
     ])
   );
 
@@ -259,7 +262,7 @@ export async function listFixConnections(request, env) {
   return jsonNoStore({
     ok: true,
     providers: providerAvailability(env),
-    connections: await listConnections(env, base.access.ownerEmail)
+    connections: filterVisible(base.access, await listConnections(env, base.access.ownerEmail), (row) => row.siteHost)
   });
 }
 
@@ -749,7 +752,11 @@ async function withRerun(env, context, application) {
     const rerunReport = row ? parseJson(row.report_json, null) : null;
     if (rerunReport) {
       const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))].filter(
-        (issueId) => !issueId.startsWith("ai-") && !issueId.startsWith("suggest-") && issueId !== LINK_ISSUE_ID
+        (issueId) =>
+          !issueId.startsWith("ai-") &&
+          !issueId.startsWith("suggest-") &&
+          !issueId.startsWith("template-") &&
+          issueId !== LINK_ISSUE_ID
       );
       rerun.issues = issueIds.map((issueId) => {
         const issue = repairProofIssueForAction(context.report, { issue_id: issueId });
@@ -805,50 +812,23 @@ export async function applyCmsFixes(request, env, params) {
   const resolved = await connectionForReport(env, context, parsed.data.connectionId);
   if (resolved.response) return resolved.response;
   const { connection, adapter } = resolved;
-  const applicationId = crypto.randomUUID();
-  const now = new Date().toISOString();
-  let snapshotSaved = false;
-  let result;
+  let applied;
   try {
-    result = await applyFixes(adapter, connection, parsed.data.ops, {
+    applied = await recordedApply(env, {
+      ownerEmail: context.access.ownerEmail,
+      reportId: context.reportId,
+      connection,
+      adapter,
+      ops: parsed.data.ops,
       expectedBefore: parsed.data.expectedBefore,
       publish: Boolean(parsed.data.publish),
-      publishAll: Boolean(parsed.data.publishAll),
-      saveSnapshot: async (changes) => {
-        await env.WAITLIST_DB.prepare(
-          `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status,
-            changes_json, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'applying', ?, ?, ?, ?)`
-        )
-          .bind(
-            applicationId,
-            context.access.ownerEmail,
-            context.reportId,
-            connection.id,
-            connection.provider,
-            connection.siteHost,
-            JSON.stringify(changes),
-            parsed.data.publish ? 1 : 0,
-            now,
-            now
-          )
-          .run();
-        snapshotSaved = true;
-      }
+      publishAll: Boolean(parsed.data.publishAll)
     });
   } catch (error) {
-    if (snapshotSaved)
-      await finishApplication(env, applicationId, "failed", { error: String(error?.message || error) });
     return cmsError(error);
   }
-  await touchConnection(env, connection.id);
+  const { result, applicationId } = applied;
   if (!result.ok) {
-    if (snapshotSaved) {
-      await finishApplication(env, applicationId, result.rolledBack ? "rolled_back" : "failed", {
-        error: result.error,
-        result: { restoreErrors: result.restoreErrors || [] },
-        changes: result.changes || null
-      });
-    }
     return jsonNoStore(
       {
         error: result.error,
@@ -861,6 +841,61 @@ export async function applyCmsFixes(request, env, params) {
     );
   }
   if (result.noop) return jsonNoStore({ ok: true, noop: true, message: "Every field already has that value." });
+  const row = await loadApplication(env, context, applicationId);
+  return jsonNoStore({ ok: true, application: publicApplication(row) }, 201);
+}
+
+export async function recordedApply(
+  env,
+  { ownerEmail, reportId, connection, adapter, ops, expectedBefore, publish = false, publishAll = false }
+) {
+  const applicationId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  let snapshotSaved = false;
+  let result;
+  try {
+    result = await applyFixes(adapter, connection, ops, {
+      expectedBefore,
+      publish,
+      publishAll,
+      saveSnapshot: async (changes) => {
+        await env.WAITLIST_DB.prepare(
+          `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status,
+            changes_json, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'applying', ?, ?, ?, ?)`
+        )
+          .bind(
+            applicationId,
+            ownerEmail,
+            reportId,
+            connection.id,
+            connection.provider,
+            connection.siteHost,
+            JSON.stringify(changes),
+            publish ? 1 : 0,
+            now,
+            now
+          )
+          .run();
+        snapshotSaved = true;
+      }
+    });
+  } catch (error) {
+    if (snapshotSaved)
+      await finishApplication(env, applicationId, "failed", { error: String(error?.message || error) });
+    throw error;
+  }
+  await touchConnection(env, connection.id);
+  if (!result.ok) {
+    if (snapshotSaved) {
+      await finishApplication(env, applicationId, result.rolledBack ? "rolled_back" : "failed", {
+        error: result.error,
+        result: { restoreErrors: result.restoreErrors || [] },
+        changes: result.changes || null
+      });
+    }
+    return { result, applicationId };
+  }
+  if (result.noop) return { result, applicationId };
   await finishApplication(env, applicationId, "applied", {
     result: { afterApply: result.afterApply },
     appliedAt: now,
@@ -868,12 +903,11 @@ export async function applyCmsFixes(request, env, params) {
   });
   await setQueueStatus(
     env,
-    context,
+    { access: { ownerEmail }, reportId },
     result.changes.flatMap((change) => change.issueIds),
     "applied"
   );
-  const row = await loadApplication(env, context, applicationId);
-  return jsonNoStore({ ok: true, application: publicApplication(row) }, 201);
+  return { result, applicationId };
 }
 
 async function finishApplication(

@@ -35,6 +35,8 @@ export async function launchAuditBrowser() {
         on: (event, handler) => page.on(event, handler),
         route: (pattern, handler) => page.route(pattern, handler),
         evaluate: (pageFunction, ...args) => page.evaluate(pageFunction, ...args),
+        setExtraHTTPHeaders: (headers) => page.setExtraHTTPHeaders(headers),
+        evaluateOnNewDocument: (script, arg) => page.addInitScript(script, arg),
         close: () => (context ? context.close() : page.close())
       };
     },

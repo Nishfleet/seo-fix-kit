@@ -1,3 +1,5 @@
+import { sortByDueOn } from "../../shared/team-access.js";
+
 export function mergeRepairQueueWithCollaboration(queueItems = [], collaborationIssues = []) {
   const collaborationByIssue = new Map(collaborationIssues.map((issue) => [issue.issueId, issue]));
   return queueItems.map((item) => {
@@ -5,6 +7,7 @@ export function mergeRepairQueueWithCollaboration(queueItems = [], collaboration
     return {
       ...item,
       assigneeEmail: collaboration.assigneeEmail || "",
+      dueOn: collaboration.dueOn || "",
       note: collaboration.note || "",
       collaborationStatus: collaboration.status || "",
       collaborationUpdatedAt: collaboration.updatedAt || "",
@@ -55,4 +58,21 @@ export function boardIssues(issues = [], { status = "active", assignee = "", me 
   if (assignee === "unassigned") return byStatus.filter((issue) => !who(issue));
   const target = assignee === "me" ? String(me || "").toLowerCase() : assignee;
   return target ? byStatus.filter((issue) => who(issue) === target) : [];
+}
+
+export function myFixes(issues = [], email = "") {
+  if (!email) return [];
+  return sortByDueOn(
+    issues.filter((issue) => issue.assigneeEmail === email && !["fixed", "ignored"].includes(issue.status))
+  );
+}
+
+export const localDay = (date = new Date()) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+
+export function dueText(dueOn, today = localDay()) {
+  if (!dueOn) return "";
+  if (dueOn === today) return "Due today";
+  const label = new Date(`${dueOn}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return dueOn < today ? `Overdue · ${label}` : `Due ${label}`;
 }

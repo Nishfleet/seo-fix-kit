@@ -151,3 +151,22 @@ public page whose markup the owner likes (`POST /api/reports/:id/ai-fixes/schema
 - The result is saved as a normal `schema` draft, so it goes through the same approve, preview, apply, verify and undo
   flow as the other JSON-LD fixes. Paid plans only, $0.08 from the monthly allowance, charged only once the source page
   has markup.
+
+## Templates by page type
+
+"Templates by page type" in the CMS fixes panel holds one pattern per page type (product, category, article and the
+other types from `pageTypeOf`) for titles, meta descriptions and image alt text, such as
+`{product} – {brand} | {shop}`.
+
+- `shared/meta-templates.js` fills in `{name}` (alias `{product}`, `{title}`: the H1, else the first part of the
+  title), `{category}` (the parent folder in the address), `{brand}`, `{shop}` (alias `{site}`: the owner's value, else
+  the title suffix most pages share), `{excerpt}` (descriptions; trimmed to fit) and `{n}` (alt text image number). A
+  token the page lacks is dropped with its separator, and a title that would be cut off loses its last part.
+- By default only pages with a missing, cut-off, too-short or duplicate title or description change; "Also replace
+  titles and descriptions that are already fine" covers every page of that type. Alt text only fills images with no alt.
+- Saved sets live in `meta_template_sets` (one per owner and site). Their ops (issue ids `template-<type>-<field>`) join
+  the CMS fix candidates, so they go through the normal preview, apply, verify and undo flow.
+- With "Each week, apply the templates to new pages" on, the `runMetaTemplates` scheduled task takes the newest audit of
+  the site at most once every 6.5 days, applies the template ops (up to 100) through the saved connection and records a
+  normal undoable application. Pages that already carry the template's value are left alone. It stops when the Fix
+  Pack or plan has ended or the connection is gone, and the panel shows the last run's result.

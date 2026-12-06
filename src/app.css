@@ -901,6 +901,217 @@
   overflow-wrap: anywhere;
 }
 
+.team-member-form {
+  display: grid;
+  gap: 10px;
+}
+
+.team-member-row .team-member-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 0;
+}
+
+.team-member-edit {
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.team-member-edit label {
+  margin-top: 2px;
+}
+
+.team-member-edit-actions {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.team-sites {
+  border: 0;
+  display: grid;
+  gap: 8px;
+  margin: 2px 0 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.team-sites legend {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.team-sites-toggle {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: grid;
+  gap: 2px;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+}
+
+.team-sites-toggle button {
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 30px;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.team-sites-toggle button.active {
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+}
+
+.team-sites-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.team-sites-toggle button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.team-sites-list {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: grid;
+  max-height: 188px;
+  overflow-y: auto;
+}
+
+.team-member-card .team-site-option {
+  align-items: center;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 10px;
+  padding: 9px 12px;
+}
+
+.team-site-option + .team-site-option {
+  border-top: 1px solid var(--line);
+}
+
+.team-site-option input {
+  accent-color: var(--accent);
+  flex: none;
+  height: 16px;
+  margin: 0;
+  width: 16px;
+}
+
+.team-site-option span {
+  color: var(--ink);
+  display: block;
+  font-size: 13px;
+  margin-top: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-sites-hint {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.due-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+
+.due-chip.today {
+  background: var(--warning-surface);
+  border-color: transparent;
+  color: var(--warning);
+}
+
+.due-chip.overdue {
+  background: var(--error-surface);
+  border-color: transparent;
+  color: var(--error);
+}
+
+.my-fixes-count {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.my-fixes-list {
+  display: grid;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.my-fixes-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.my-fixes-row {
+  align-items: center;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 12px 8px;
+  text-decoration: none;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.my-fixes-row:hover {
+  background: var(--surface-hover);
+}
+
+.my-fixes-title {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.my-fixes-title strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-fixes-title small {
+  color: var(--ink-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .repair-proof-block {
   display: grid;
   gap: 12px;
@@ -4630,6 +4841,17 @@
 .verdict-actions small {
   color: var(--ink-muted);
   font-size: 13px;
+}
+
+.business-size-question {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  max-width: 420px;
+}
+
+.business-size-question label {
+  font-weight: 600;
 }
 
 .score-badge-preview {

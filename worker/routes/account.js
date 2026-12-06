@@ -2,11 +2,18 @@ import { hasAgencyExtras } from "../lib/paid-features.js";
 import { jsonNoStore } from "../lib/http.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
+import { hostInClause } from "../lib/team-sites.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { exportAccountData } from "../lib/account-export.js";
 import { listWorkspaceEvents, workspaceEventsCsv } from "../lib/audit-log.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
-import { agencyWorkspaceAccessForOwner, monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
+import {
+  agencyWorkspaceAccessForOwner,
+  monitoringAccessForOwner,
+  offerCatalogForOwner,
+  offerEntitlementsForOwner
+} from "../lib/offers.js";
+import { KEY_PAGE_CADENCE, keyPageWatchPlan } from "../../shared/key-page-watch.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
 import {
   auditJobResponse,
@@ -103,6 +110,11 @@ async function getAccountSummary(request, env) {
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, schedules.length);
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail);
   const uptimeAlerts = { included: await uptimeAlertsIncluded(env, access.ownerEmail, access) };
+  const keyPagePlan = keyPageWatchPlan(await offerEntitlementsForOwner(env, access.ownerEmail));
+  const keyPageWatch = {
+    included: Boolean(keyPagePlan),
+    cadence: keyPagePlan ? KEY_PAGE_CADENCE[keyPagePlan].label : ""
+  };
   const agencyExtras = await hasAgencyExtras(env, access.ownerEmail, access);
   const progress = await withProgressNotes(
     env,
@@ -148,6 +160,7 @@ async function getAccountSummary(request, env) {
     monitoring,
     agencyWorkspace,
     uptimeAlerts,
+    keyPageWatch,
     agencyExtras,
     nextActions: accountNextActions(recentReports, requests, sites, recentAuditJobs, repairAgent)
   });
@@ -318,15 +331,17 @@ async function listReports(request, env) {
   const cursor = new URL(request.url).searchParams.get("cursor") || "";
   const [cursorCreatedAt, cursorId] = cursor.split("|");
   const hasCursor = Boolean(cursorCreatedAt && cursorId);
+  const scope = hostInClause(access, "target_host");
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email = ?
-      AND (expires_at IS NULL OR expires_at > ?)
+      AND (expires_at IS NULL OR expires_at > ?)${scope.sql}
       ${hasCursor ? "AND (created_at < ? OR (created_at = ? AND id < ?))" : ""} ORDER BY created_at DESC, id DESC
       LIMIT ?`
   )
     .bind(
       access.ownerEmail,
       new Date().toISOString(),
+      ...scope.binds,
       ...(hasCursor ? [cursorCreatedAt, cursorCreatedAt, cursorId] : []),
       REPORT_LIST_PAGE_SIZE + 1
     )

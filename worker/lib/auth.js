@@ -8,6 +8,7 @@ import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, 
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
+import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
 
@@ -216,11 +217,16 @@ async function betaAccessStatus(request, env) {
   const url = new URL(request.url);
   const decision = teamAccessDecision({ path: url.pathname, method: request.method, role: member.role });
   if (!decision.ok) return { ok: false, status: 403, code: "TEAM_ROLE", error: decision.error };
+  const hosts = await memberHostsFor(env, String(row.workspace_owner), row.owner_email);
+  const allowedHosts = hosts.length ? hosts : null;
+  const blocked = await siteScopeBlock(request, env, allowedHosts);
+  if (blocked) return blocked;
   return {
     ...own,
     ownerEmail: String(row.workspace_owner),
     memberEmail: row.owner_email,
     teamRole: member.role,
+    allowedHosts,
     inviteId: null
   };
 }

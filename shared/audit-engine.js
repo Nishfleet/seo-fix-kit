@@ -1,3 +1,4 @@
+import { presenceFindings } from "./presence-rules.js";
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
@@ -110,6 +111,7 @@ import {
   scanForSecrets,
   sourceMapCandidate
 } from "./js-secrets.js";
+import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -323,6 +325,17 @@ export function createAuditEngine({
     );
     const resume = options.crawlResume || null;
     const stopAt = Number(options.crawlStopAt || 0);
+    const startConsentProbe = () =>
+      skipSiteProbes || options.consentProbe === false
+        ? null
+        : tabs
+            .run((browser) =>
+              probeConsent(browser, startUrl, {
+                prepare: (page) => installRenderRequestGuard(page, { urlGuard, privateDnsGuard }),
+                gpcFile: fetchText(`${origin}/.well-known/gpc.json`, { anyType: true }).then(gpcFileStatus, () => null)
+              })
+            )
+            .catch(() => null);
     const competitorsPending = resume?.competitors
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
@@ -377,6 +390,12 @@ export function createAuditEngine({
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
+    const consentPending = stopAt
+      ? crawlPending.then(
+          (crawl) => (crawl.checkpoint ? null : startConsentProbe()),
+          () => null
+        )
+      : startConsentProbe();
     const startInventory = () =>
       Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
         buildCrawlInventory(startUrl, {
@@ -411,7 +430,7 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
       : fetchCompetitorSitemaps();
     competitorSitemapsPending.catch(() => {});
-    const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
+    const browserReleased = Promise.allSettled([crawlPending, competitorsPending, consentPending]).then(() =>
       browserPending?.then((browser) => browser.close()).catch(() => {})
     );
     let pages;
@@ -552,6 +571,8 @@ export function createAuditEngine({
     delete report.crawlInventory.urls;
 
     const siteProbes = await siteProbesPending;
+    const consentProbe = await consentPending;
+    if (consentProbe) report.consent = consentProbe;
     const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
@@ -601,12 +622,14 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...presenceFindings({ pages }),
       ...carouselFindings({ pages }),
       ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
       ...jsSecretFindings(siteProbes.publicJs || {}),
+      ...consentFindings(consentProbe),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -617,7 +640,7 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
-      ...coverageFindings({ pages }),
+      ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
       ...storeMarkupFindings({ pages, googleListings: options.googleListings, imageProbes, now: clock.now() }),
       ...verticalFindings({
         pages,
@@ -2329,6 +2352,120 @@ async function extractRenderedFacts(browser, url, options = {}) {
           )
             focusOutlineRemoved = true;
       }
+      const shortTag = (node) =>
+        `<${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}${
+          typeof node.className === "string" && node.className.trim()
+            ? `.${node.className.trim().split(/\s+/).slice(0, 2).join(".")}`
+            : ""
+        }>`;
+      const viewWidth = window.innerWidth;
+      const viewHeight = window.innerHeight;
+      const fixedBars = [];
+      let barsChecked = 0;
+      for (const node of document.body ? document.body.querySelectorAll("*") : []) {
+        if (barsChecked >= 3000 || fixedBars.length >= 6) break;
+        barsChecked += 1;
+        const position = getComputedStyle(node).position;
+        if (position !== "fixed" && position !== "sticky") continue;
+        if (fixedBars.some((bar) => bar.contains(node)) || !visible(node)) continue;
+        const box = node.getBoundingClientRect();
+        if (box.width < viewWidth * 0.5 || box.height < 30 || box.height > viewHeight * 0.4) continue;
+        if (/cookie|consent|gdpr/i.test(`${node.id} ${node.className} ${(node.textContent || "").slice(0, 400)}`))
+          continue;
+        fixedBars.push(node);
+      }
+      const focusObscured = [];
+      if (fixedBars.length) {
+        const [startX, startY] = [window.scrollX, window.scrollY];
+        const focusables = [
+          ...document.querySelectorAll(
+            "a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex='-1'])"
+          )
+        ].filter((node) => !fixedBars.some((bar) => bar.contains(node)) && visible(node));
+        const hiddenBehind = (node) => {
+          const box = node.getBoundingClientRect();
+          const points = [
+            [box.left + 1, box.top + 1],
+            [box.right - 1, box.top + 1],
+            [box.left + 1, box.bottom - 1],
+            [box.right - 1, box.bottom - 1],
+            [box.left + box.width / 2, box.top + box.height / 2]
+          ].filter(([x, y]) => x >= 0 && y >= 0 && x < viewWidth && y < viewHeight);
+          let cover = null;
+          for (const [x, y] of points) {
+            const hit = document.elementFromPoint(x, y);
+            const bar = hit && fixedBars.find((item) => item.contains(hit));
+            if (!bar) return null;
+            cover = bar;
+          }
+          return cover;
+        };
+        const step = Math.max(1, Math.floor(focusables.length / 12));
+        for (let index = 0; index < focusables.length && focusObscured.length < 5; index += step) {
+          const node = focusables[index];
+          for (const block of ["start", "end"]) {
+            node.scrollIntoView({ block, inline: "nearest", behavior: "instant" });
+            const bar = hiddenBehind(node);
+            if (bar) {
+              focusObscured.push(`${describe(node).slice(0, 80)} hides behind ${shortTag(bar)}`);
+              break;
+            }
+          }
+        }
+        window.scrollTo(startX, startY);
+      }
+      const pasteBlocked = [];
+      for (const field of document.querySelectorAll(
+        "input[type=password], input[autocomplete~='one-time-code'], input[autocomplete~='username'], input[type=email], input[name*=user i]"
+      )) {
+        if (pasteBlocked.length >= 5) break;
+        const signIn =
+          field.type === "password" ||
+          /one-time-code/.test(field.getAttribute("autocomplete") || "") ||
+          Boolean(field.form?.querySelector("input[type=password]"));
+        if (!signIn || !visible(field)) continue;
+        let blocked = /return\s+false|preventDefault/.test(field.getAttribute("onpaste") || "");
+        if (!blocked) {
+          try {
+            const paste = new window.ClipboardEvent("paste", {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: new window.DataTransfer()
+            });
+            field.dispatchEvent(paste);
+            blocked = paste.defaultPrevented;
+          } catch {
+            blocked = false;
+          }
+        }
+        if (blocked) pasteBlocked.push(describe(field));
+      }
+      const dragLists = new Set();
+      for (const node of document.querySelectorAll(
+        "[draggable=true], .ui-sortable > *, .ui-draggable, [data-rbd-draggable-id], [aria-roledescription*=sortable i], [data-swapy-item], [data-sortable-id]"
+      )) {
+        if (dragLists.size >= 20) break;
+        if (["A", "IMG"].includes(node.tagName) || !visible(node) || !node.parentElement) continue;
+        dragLists.add(node.parentElement);
+      }
+      const dragOnly = [...dragLists]
+        .filter((list) => {
+          const parent = list.parentElement;
+          const area =
+            parent &&
+            parent !== document.body &&
+            parent.querySelectorAll("*").length <= list.querySelectorAll("*").length + 20
+              ? parent
+              : list;
+          return ![...area.querySelectorAll("button, select, input:not([type=hidden]), [role=button]")].some(
+            (control) =>
+              visible(control) &&
+              !control.matches(
+                "[draggable=true], [data-rbd-drag-handle-draggable-id], [aria-roledescription*=draggable i], .handle, .drag-handle"
+              )
+          );
+        })
+        .map(shortTag);
       const accessibility = {
         unlabeledControls: sample(unlabeledControls),
         unnamedButtons: sample(unnamedButtons),
@@ -2340,6 +2477,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
         zoomBlocked,
         contrastChecked,
         smallTargets: sample(smallTargets),
+        focusObscured: sample(focusObscured),
+        pasteBlocked: sample(pasteBlocked),
+        dragOnly: sample(dragOnly),
         noMainLandmark: !document.querySelector("main, [role=main]"),
         focusOutlineRemoved,
         statementLink: [...document.querySelectorAll("a[href]")].some((node) =>
@@ -2524,6 +2664,42 @@ async function extractRenderedFacts(browser, url, options = {}) {
                 }
               }
               return found.filter((item) => item.cover >= 15).slice(0, 4);
+            })(),
+            adDensity: (() => {
+              const width = window.innerWidth || 0;
+              const height = window.innerHeight || 0;
+              const slots = [
+                ...document.querySelectorAll(
+                  'ins.adsbygoogle, [id^="div-gpt-ad"], [data-ad-slot], [data-ad-unit], [data-google-query-id], iframe[src*="doubleclick.net"], iframe[src*="googlesyndication.com"], iframe[src*="amazon-adsystem.com"], iframe[src*="adnxs.com"], iframe[src*="criteo"], iframe[src*="taboola.com"], iframe[src*="outbrain.com"], iframe[id^="google_ads_iframe"]'
+                )
+              ].filter(
+                (node, index, all) => !all.some((other, at) => at !== index && other !== node && other.contains(node))
+              );
+              const visible = slots
+                .map((node) => node.getBoundingClientRect())
+                .filter((box) => box.width >= 50 && box.height >= 30);
+              if (!visible.length) return null;
+              const main = document.querySelector("main, article, [role='main']");
+              const mainBox = main?.getBoundingClientRect();
+              const inMain = mainBox
+                ? visible.filter((box) => box.bottom > mainBox.top && box.top < mainBox.bottom).length
+                : 0;
+              const foldArea = visible.reduce(
+                (sum, box) =>
+                  sum +
+                  Math.max(0, Math.min(box.right, width) - Math.max(box.left, 0)) *
+                    Math.max(0, Math.min(box.bottom, height) - Math.max(box.top, 0)),
+                0
+              );
+              const mainWords = String(main?.innerText || "")
+                .split(/\s+/)
+                .filter(Boolean).length;
+              return {
+                slots: visible.length,
+                inMain,
+                mainWords,
+                aboveFoldShare: width && height ? Math.min(100, Math.round((100 * foldArea) / (width * height))) : 0
+              };
             })()
           };
         })(),

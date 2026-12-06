@@ -23,7 +23,9 @@ import {
   collaborationStatusForQueueStatus,
   manualRepairQueueStatus,
   actionTypeForMode,
-  boardIssues
+  boardIssues,
+  dueText,
+  localDay
 } from "../../lib/repair-board.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
@@ -36,23 +38,86 @@ import {
   createRepairAction,
   updateRepairAction,
   createTeamMember,
-  revokeTeamMember
+  updateTeamMember,
+  revokeTeamMember,
+  loadTeam
 } from "../../lib/requests.js";
 import { TableExport } from "../../components/TableExport.jsx";
 
 const NO_ITEMS = [];
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
+const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
 
 async function fetchRepairBoard(reportId) {
-  const [collaborationPayload, queuePayload] = await Promise.all([
+  const [collaborationPayload, queuePayload, teamPayload] = await Promise.all([
     loadReportCollaboration(reportId),
-    loadRepairQueue(reportId)
+    loadRepairQueue(reportId),
+    loadTeam().catch(() => ({ members: [], sites: [] }))
   ]);
   return {
     members: collaborationPayload.members || [],
+    team: teamPayload.members || [],
+    sites: teamPayload.sites || [],
+    viewerEmail: collaborationPayload.viewerEmail || "",
     issues: mergeRepairQueueWithCollaboration(queuePayload.items || [], collaborationPayload.issues || [])
   };
 }
+
+function SitesPicker({ id, sites, value, onChange }) {
+  const pickedAll = value.all || !sites.length;
+  function toggle(host) {
+    const hosts = value.hosts.includes(host) ? value.hosts.filter((item) => item !== host) : [...value.hosts, host];
+    onChange({ all: false, hosts });
+  }
+  return (
+    <fieldset className="team-sites" aria-describedby={`${id}-hint`}>
+      <legend>Sites</legend>
+      <div className="team-sites-toggle" role="radiogroup" aria-label="Site access">
+        <button
+          aria-checked={pickedAll}
+          className={pickedAll ? "active" : ""}
+          onClick={() => onChange({ all: true, hosts: [] })}
+          role="radio"
+          type="button"
+        >
+          All sites
+        </button>
+        <button
+          aria-checked={!pickedAll}
+          className={pickedAll ? "" : "active"}
+          disabled={!sites.length}
+          onClick={() => onChange({ all: false, hosts: value.hosts })}
+          role="radio"
+          type="button"
+        >
+          Choose sites
+        </button>
+      </div>
+      {!pickedAll && (
+        <div className="team-sites-list">
+          {sites.map((host) => (
+            <label className="team-site-option" key={host}>
+              <input checked={value.hosts.includes(host)} onChange={() => toggle(host)} type="checkbox" />
+              <span>{host}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <small className="team-sites-hint" id={`${id}-hint`}>
+        {pickedAll
+          ? "Includes sites you add later."
+          : value.hosts.length
+            ? `Sees ${value.hosts.length === 1 ? "1 site" : `${value.hosts.length} sites`} only.`
+            : "Pick at least one site."}
+      </small>
+    </fieldset>
+  );
+}
+
+const sitesSummary = (hosts = []) =>
+  !hosts.length ? "All sites" : hosts.length === 1 ? hosts[0] : `${hosts.length} sites`;
+
+const hostsPayload = (value) => (value.all ? [] : value.hosts);
 
 export function TeamRepairBoard({ report }) {
   const queryClient = useQueryClient();
@@ -63,8 +128,10 @@ export function TeamRepairBoard({ report }) {
     enabled: Boolean(report.id)
   });
   const members = board.data?.members || NO_ITEMS;
+  const team = board.data?.team || NO_ITEMS;
+  const sites = board.data?.sites || NO_ITEMS;
   const issues = board.data?.issues || NO_ITEMS;
-  const [draftMember, setDraftMember] = useState({ email: "", name: "", role: "editor" });
+  const [draftMember, setDraftMember] = useState(NEW_MEMBER);
   const [boardFilters, setBoardFilters] = useUrlFilters("repair");
   const statusFilter = boardFilters.board;
   const setStatusFilter = (board) => setBoardFilters({ board });
@@ -72,6 +139,10 @@ export function TeamRepairBoard({ report }) {
     queryClient.getQueryData(queryKeys.session)
   );
   const myEmail = String(session?.userEmail || session?.ownerEmail || "").toLowerCase();
+  const today = localDay();
+  const [editing, setEditing] = useState(
+    /** @type {{ id: string, role: string, all: boolean, hosts: string[] } | null} */ (null)
+  );
   const [savingIssueId, setSavingIssueId] = useState("");
   const [actingIssueId, setActingIssueId] = useState("");
   const [actionStatus, setStatus] = useState("idle");
@@ -131,12 +202,32 @@ export function TeamRepairBoard({ report }) {
     setStatus("loading");
     setMessage("Adding teammate…");
     try {
-      await createTeamMember(draftMember);
-      setDraftMember({ email: "", name: "", role: "editor" });
+      const { all, hosts, ...member } = draftMember;
+      await createTeamMember({ ...member, hosts: hostsPayload({ all, hosts }) });
+      setDraftMember(NEW_MEMBER);
       await reloadBoard("Teammate added.");
     } catch (error) {
       setStatus("error");
       setMessage(error.message || "The teammate wasn’t added. Check the email and try again.");
+    }
+  }
+
+  function startEdit(member) {
+    setEditing({ id: member.id, role: member.role, all: !member.hosts?.length, hosts: member.hosts || [] });
+  }
+
+  async function onMemberUpdate(event) {
+    event.preventDefault();
+    if (!editing) return;
+    setStatus("loading");
+    setMessage("Saving teammate…");
+    try {
+      await updateTeamMember(editing.id, { role: editing.role, hosts: hostsPayload(editing) });
+      setEditing(null);
+      await reloadBoard("Teammate updated.");
+    } catch (error) {
+      setStatus("error");
+      setMessage(error.message || "The teammate wasn’t updated. Try again.");
     }
   }
 
@@ -172,6 +263,7 @@ export function TeamRepairBoard({ report }) {
                 issueId: issue.issueId,
                 status: collaborationStatusForQueueStatus(issue.status),
                 assigneeEmail: issue.assigneeEmail,
+                dueOn: issue.dueOn || "",
                 note: issue.note
               }
             ]
@@ -302,63 +394,115 @@ export function TeamRepairBoard({ report }) {
       </div>
 
       <div className="team-collab-grid">
-        <form className="team-member-card" onSubmit={onMemberCreate}>
-          <div className="client-report-card-head">
-            <strong>Teammates</strong>
-            <button disabled={status === "loading"} type="submit">
-              Add
-            </button>
-          </div>
-          <label htmlFor="team-email">Email</label>
-          <input
-            id="team-email"
-            inputMode="email"
-            onChange={(event) => setDraftMember((current) => ({ ...current, email: event.target.value }))}
-            placeholder="teammate@example.com"
-            required
-            type="email"
-            value={draftMember.email}
-          />
-          <label htmlFor="team-name">Name</label>
-          <input
-            id="team-name"
-            onChange={(event) => setDraftMember((current) => ({ ...current, name: event.target.value }))}
-            placeholder="Optional"
-            value={draftMember.name}
-          />
-          <label htmlFor="team-role">Role</label>
-          <select
-            id="team-role"
-            onChange={(event) => setDraftMember((current) => ({ ...current, role: event.target.value }))}
-            value={draftMember.role}
-          >
-            <option value="editor">Editor</option>
-            <option value="viewer">Viewer</option>
-            <option value="admin">Admin</option>
-          </select>
+        <div className="team-member-card">
+          <form className="team-member-form" onSubmit={onMemberCreate}>
+            <div className="client-report-card-head">
+              <strong>Teammates</strong>
+              <button disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)} type="submit">
+                Add
+              </button>
+            </div>
+            <label htmlFor="team-email">Email</label>
+            <input
+              id="team-email"
+              inputMode="email"
+              onChange={(event) => setDraftMember((current) => ({ ...current, email: event.target.value }))}
+              placeholder="teammate@example.com"
+              required
+              type="email"
+              value={draftMember.email}
+            />
+            <label htmlFor="team-name">Name</label>
+            <input
+              id="team-name"
+              onChange={(event) => setDraftMember((current) => ({ ...current, name: event.target.value }))}
+              placeholder="Optional"
+              value={draftMember.name}
+            />
+            <label htmlFor="team-role">Role</label>
+            <select
+              id="team-role"
+              onChange={(event) => setDraftMember((current) => ({ ...current, role: event.target.value }))}
+              value={draftMember.role}
+            >
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+              <option value="admin">Admin</option>
+            </select>
+            <SitesPicker
+              id="team-new-sites"
+              onChange={(next) => setDraftMember((current) => ({ ...current, ...next }))}
+              sites={sites}
+              value={draftMember}
+            />
+          </form>
 
           <div className="team-member-list">
-            {members.map((member) => (
-              <div className="team-member-row" key={member.id}>
-                <div>
+            {team.map((member) =>
+              editing?.id === member.id ? (
+                <form className="team-member-row team-member-edit" key={member.id} onSubmit={onMemberUpdate}>
                   <strong>{member.name || member.email}</strong>
-                  <span>
-                    {member.email} · {teamRoleLabel(member.role)}
+                  <label htmlFor={`team-role-${member.id}`}>Role</label>
+                  <select
+                    id={`team-role-${member.id}`}
+                    onChange={(event) => setEditing((current) => current && { ...current, role: event.target.value })}
+                    value={editing.role}
+                  >
+                    <option value="editor">Editor</option>
+                    <option value="viewer">Viewer</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <SitesPicker
+                    id={`team-sites-${member.id}`}
+                    onChange={(next) => setEditing((current) => current && { ...current, ...next })}
+                    sites={sites}
+                    value={editing}
+                  />
+                  <div className="team-member-edit-actions">
+                    <button className="text-button" onClick={() => setEditing(null)} type="button">
+                      Cancel
+                    </button>
+                    <button
+                      className="action-link paid-action"
+                      disabled={status === "loading" || (!editing.all && !editing.hosts.length)}
+                      type="submit"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="team-member-row" key={member.id}>
+                  <div>
+                    <strong>{member.name || member.email}</strong>
+                    <span>
+                      {member.email} · {teamRoleLabel(member.role)} · {sitesSummary(member.hosts)}
+                    </span>
+                  </div>
+                  <span className="team-member-actions">
+                    <button
+                      className="text-button"
+                      disabled={status === "loading"}
+                      onClick={() => startEdit(member)}
+                      type="button"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="text-button"
+                      disabled={status === "loading"}
+                      onClick={() => onMemberRevoke(member.id)}
+                      type="button"
+                    >
+                      Remove
+                    </button>
                   </span>
                 </div>
-                <button
-                  className="text-button"
-                  disabled={status === "loading"}
-                  onClick={() => onMemberRevoke(member.id)}
-                  type="button"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-            {!members.length && <p className="quiet-note">No teammates yet. Add one to assign problems.</p>}
+              )
+            )}
+            {!team.length && <p className="quiet-note">No teammates yet. Add one to assign problems.</p>}
           </div>
-        </form>
+        </div>
 
         <TableExport
           filename="repair-board"
@@ -386,6 +530,13 @@ export function TeamRepairBoard({ report }) {
                   <small>{issue.pageLabel || safeUrlLabel(issue.pageUrl)}</small>
                 </span>
                 <span className="issue-board-meta">
+                  {issue.dueOn && !["fixed", "ignored"].includes(issue.status) && (
+                    <span
+                      className={`due-chip ${issue.dueOn < today ? "overdue" : issue.dueOn === today ? "today" : ""}`}
+                    >
+                      {dueText(issue.dueOn, today)}
+                    </span>
+                  )}
                   {issue.assigneeEmail && (
                     <small>
                       {members.find((member) => member.email === issue.assigneeEmail)?.name || issue.assigneeEmail}
@@ -453,6 +604,16 @@ export function TeamRepairBoard({ report }) {
                           </option>
                         ))}
                       </select>
+                    </label>
+                  )}
+                  {issue.sourceKind !== "repair_plan" && (
+                    <label>
+                      Due
+                      <input
+                        onChange={(event) => updateIssue(issue.issueId, { dueOn: event.target.value })}
+                        type="date"
+                        value={issue.dueOn || ""}
+                      />
                     </label>
                   )}
                   {issue.latestAction?.executionState === "applied" && (
@@ -632,7 +793,11 @@ export function TeamRepairBoard({ report }) {
               </div>
             </details>
           ))}
-          {!visibleIssues.length && <p className="quiet-note">No fixes with this status.</p>}
+          {!visibleIssues.length && (
+            <p className="quiet-note">
+              {statusFilter === "mine" ? "Nothing is assigned to you on this site." : "No fixes with this status."}
+            </p>
+          )}
         </div>
       </div>
     </section>
