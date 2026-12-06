@@ -774,3 +774,75 @@ test("outreach checks the address's mail server first, and a bounce stops the fo
   const other = await sendOutreach(env, OWNER, "site.com", input("editor@blog.net"), { fetcher, now: now + 4 * DAY });
   assert.equal(other.ok, true, "another address at the same site can be tried");
 });
+
+test("won links are re-checked weekly and a removed one alerts once", async () => {
+  const { lostWonLinks, watchWonLinks, buildLostLinkEmail } = await import("../worker/lib/won-link-watch.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  subscribe(db, OWNER);
+  const row = (domain, status, linkStatus, checkedAt) => ({
+    owner_email: OWNER,
+    site_domain: "site.com",
+    prospect_domain: domain,
+    status,
+    link_url: `https://${domain}/post`,
+    link_status: linkStatus,
+    link_checked_at: checkedAt,
+    contact_email: `ed@${domain}`,
+    created_at: "2026-11-01T00:00:00.000Z",
+    updated_at: "2026-11-01T00:00:00.000Z"
+  });
+  db.insert("outreach_prospects", row("kept.net", "won", "live", "2026-11-20T00:00:00.000Z"));
+  db.insert("outreach_prospects", row("gone.net", "won", "live", "2026-11-20T00:00:00.000Z"));
+  db.insert("outreach_prospects", row("down.net", "won", "live", "2026-11-20T00:00:00.000Z"));
+  const pages = {
+    "https://kept.net/post": '<a href="https://site.com/">Site</a>',
+    "https://gone.net/post": "<p>No link here any more</p>"
+  };
+  const fetcher = async (url) => {
+    const text = String(url);
+    if (text.endsWith("/robots.txt")) return new Response("", { status: 404 });
+    if (text.startsWith("https://down.net/")) return new Response("", { status: 503 });
+    return new Response(pages[text] || "", {
+      status: pages[text] ? 200 : 404,
+      headers: { "content-type": "text/html" }
+    });
+  };
+  const options = { fetcher, privateAddressResolver: async () => false };
+  const now = Date.parse("2026-12-01T00:00:00.000Z");
+  assert.deepEqual(await watchWonLinks(env, { now, ...options }), { sites: 1, lost: 1 });
+  const statuses = await db
+    .prepare(`SELECT prospect_domain, link_status FROM outreach_prospects ORDER BY prospect_domain`)
+    .all();
+  assert.deepEqual(
+    statuses.results.map((item) => [item.prospect_domain, item.link_status]),
+    [
+      ["down.net", "unreachable"],
+      ["gone.net", "missing"],
+      ["kept.net", "live"]
+    ]
+  );
+  assert.deepEqual(
+    await watchWonLinks(env, { now: now + DAY, ...options }),
+    { sites: 0, lost: 0 },
+    "weekly, not daily"
+  );
+  assert.deepEqual(await watchWonLinks(env, { now: now + 8 * DAY, ...options }), { sites: 1, lost: 0 }, "alerts once");
+
+  const lost = lostWonLinks(
+    [{ prospect_domain: "a.net", link_status: "live", contact_email: "ed@a.net" }],
+    [{ domain: "a.net", linkUrl: "https://a.net/p", status: "nofollow" }]
+  );
+  assert.equal(lost[0].label, "Live, nofollow");
+  const email = buildLostLinkEmail("site.com", lost, {
+    appOrigin: "https://seofixkit.com",
+    unsubscribeUrl: "https://u"
+  });
+  assert.equal(email.subject, "A link you won on a.net is gone");
+  const chat = alertParts("link.lost", {
+    site: { host: "site.com" },
+    links: [{ domain: "a.net", page: "https://a.net/p", reason: "nofollow" }]
+  });
+  assert.match(chat.body, /a\.net: now nofollow/);
+});

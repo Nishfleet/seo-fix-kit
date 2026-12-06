@@ -23,6 +23,7 @@
  *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
  *   critical_count?: number,
  *   reviews?: Array<{ stars?: number, reviewer?: string, comment?: string }>,
+ *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string }>,
  *   deploy?: SlackDeploy,
  *   client_name?: string,
  *   title?: string,
@@ -575,6 +576,31 @@ function reviewLowStar(data, origin) {
   return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "Draft a reply" } };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function linkLost(data, origin) {
+  const links = data.links || [];
+  const site = data.site?.host || "your site";
+  const header =
+    links.length === 1 ? `A link you won for ${site} is gone` : `${links.length} links you won for ${site} are gone`;
+  const reasons = new Map([
+    ["missing", "link removed"],
+    ["page-gone", "page gone"],
+    ["nofollow", "now nofollow"],
+    ["noindex", "page noindexed"]
+  ]);
+  const body = links
+    .slice(0, 8)
+    .map(
+      (row) =>
+        `• ${esc(row.domain || "")}: ${reasons.get(String(row.reason || "")) || esc(row.reason || "")} on ${esc(row.page || "")}${row.contact ? ` (contact ${esc(row.contact)})` : ""}`
+    )
+    .join("\n");
+  return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "See your links" } };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -590,6 +616,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
   if (eventType === "review.low_star") return reviewLowStar(data, base);
+  if (eventType === "link.lost") return linkLost(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
   if (eventType === "page.critical_change") return pageCriticalChange(data, base);
   if (["client_report.sent", "proposal.viewed", "portal.comment"].includes(eventType))
