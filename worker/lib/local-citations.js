@@ -1,5 +1,6 @@
 import { directoriesFor, tradesFor } from "../../shared/citation-directories.js";
 import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
+import { GAP_RIVAL_CAPS, citationGap, rivalCitationQuery } from "../../shared/citation-gap.js";
 import { citationQuery, citationResult } from "../../shared/local-seo-pack.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import { cleanText } from "../../shared/text.js";
@@ -99,6 +100,75 @@ export async function localCitationsForAudit(env, job, { localSeo, fetcher = ven
     return {
       status: "skipped",
       warnings: [`Directory listings could not be checked: ${cleanText(error?.message || "error", 200)}.`]
+    };
+  }
+}
+
+export async function competitorCitationsForAudit(
+  env,
+  job,
+  { localSeo, localRankGrid, localCitations, fetcher = vendorFetch, now = Date.now() }
+) {
+  if (localCitations?.status !== "ready" || localRankGrid?.status !== "ready") return null;
+  try {
+    const ownerEmail = String(job?.owner_email || "");
+    const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
+    const rivals = (localRankGrid.rivals || [])
+      .filter((rival) => rivalCitationQuery(rival))
+      .slice(0, GAP_RIVAL_CAPS[plan] || 0);
+    if (!rivals.length) return null;
+    const business = {
+      name: localSeo?.businessName || localRankGrid.business?.name || "",
+      phone: localSeo?.phone || localRankGrid.business?.phone || "",
+      address: localSeo?.address || localRankGrid.business?.address || "",
+      website: localRankGrid.business?.website || ""
+    };
+    const host = (() => {
+      try {
+        return new URL(job.target_url).hostname;
+      } catch {
+        return "";
+      }
+    })();
+    const gl = String(localCitations.country || "US").toLowerCase();
+    const hl = languageCode(KEYWORD_MARKETS[localCitations.country]?.language);
+    const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+    const ask = (q) => search(env, { q, gl, hl, num: 10 }, fetcher, now, allowance).catch(() => null);
+    const ownQuery = rivalCitationQuery(business);
+    const [ownResults, ...rivalResults] = await runBounded(
+      [ownQuery, ...rivals.map(rivalCitationQuery)],
+      CONCURRENCY,
+      (q) => (q ? ask(q) : Promise.resolve([]))
+    );
+    await recordSpend(env, ownerEmail, "serper-citation-gap", allowance, now);
+    const answered = rivalResults.filter(Boolean).length;
+    if (!answered) {
+      return {
+        status: "skipped",
+        warnings: [
+          "Where your Maps rivals are listed was not checked because this month's Google data allowance is used up."
+        ]
+      };
+    }
+    return {
+      status: "ready",
+      rivalsChecked: rivals.filter((_, index) => rivalResults[index]).map((rival) => rival.name),
+      sources: citationGap({
+        rivals,
+        rivalResults: rivalResults.map((rows) => rows || []),
+        ownResults: ownResults || [],
+        business,
+        listed: (localCitations.directories || []).filter((row) => row.status === "listed"),
+        host
+      }),
+      cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) }
+    };
+  } catch (error) {
+    return {
+      status: "skipped",
+      warnings: [
+        `Where your Maps rivals are listed could not be checked: ${cleanText(error?.message || "error", 200)}.`
+      ]
     };
   }
 }
