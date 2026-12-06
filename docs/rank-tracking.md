@@ -128,11 +128,9 @@ routes, or pass `place` to MCP `set_rank_engines`; `""` stops it.
   `rank.dropped` webhook with `place`.
 - The report shows the place as another block in `rankTracking.engines`
   (`engine` = `google`, `key` = `near<code>`, `place` = its name).
-- With no place saved and Google Business Profile connected, the listing's town
-  (then its postal code) is matched and saved with `place_source` =
-  `business_profile`, if the listing is in the site's market. Clearing the place
-  sets `place_source` = `off`, so the profile never brings it back; nothing found
-  does the same, so the lookup runs once.
+- With no place saved and Google Business Profile connected, the settings carry
+  `businessPlace` (the listing's town, else its postal code) and the panel offers
+  it as a one-click choice. Nothing is checked or spent until the owner sets it.
 - White-label client reports and their PDF get a Rankings table: each tracked
   keyword's Google position, then one column per extra engine and the place.
 

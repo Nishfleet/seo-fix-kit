@@ -6,6 +6,7 @@ import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { cleanPlaceQuery } from "../../shared/rank-places.js";
+import { businessProfileAddress } from "../lib/google.js";
 import { findPlace, rankQueueOn } from "../lib/rank-queue.js";
 import {
   rankDevicesFor,
@@ -24,13 +25,18 @@ const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
 async function settings(env, ownerEmail, site) {
+  const place = await rankPlaceFor(env, ownerEmail, site);
+  const address =
+    !place && rankQueueOn(env) ? await businessProfileAddress(env, ownerEmail, site).catch(() => null) : null;
+  const businessPlace = address ? address.locality || address.postalCode : null;
   return {
     site,
     devices: await rankDevicesFor(env, ownerEmail, site),
     mobileReady: serpProvider(env) === "dataforseo",
     engines: await rankEnginesFor(env, ownerEmail, site),
     enginesReady: rankQueueOn(env),
-    place: await rankPlaceFor(env, ownerEmail, site)
+    place,
+    businessPlace
   };
 }
 

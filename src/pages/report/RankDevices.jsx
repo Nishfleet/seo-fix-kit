@@ -102,8 +102,7 @@ export default function RankDevices({ reportId, current }) {
         <label htmlFor={`rank-place-${reportId}`}>Also check from a city or ZIP code</label>
         {settings.place ? (
           <p className="field-note">
-            Checking Google near <strong>{settings.place.name}</strong> after each audit
-            {settings.place.source === "business_profile" ? ", from your Business Profile address." : "."}{" "}
+            Checking Google near <strong>{settings.place.name}</strong> after each audit.{" "}
             <button
               className="text-button"
               disabled={state.status === "saving"}
@@ -133,6 +132,18 @@ export default function RankDevices({ reportId, current }) {
             </button>
           </div>
         )}
+        {!settings.place && settings.businessPlace && suggestions.length === 0 && (
+          <div className="severity-filter" role="group" aria-label="Place from your Business Profile">
+            <button
+              data-tone="all"
+              disabled={!settings.enginesReady || state.status === "saving"}
+              onClick={() => savePlace(null, settings.businessPlace)}
+              type="button"
+            >
+              Use {settings.businessPlace}, from your Business Profile
+            </button>
+          </div>
+        )}
         {suggestions.length > 0 && (
           <div className="severity-filter" role="group" aria-label="Places that match">
             {suggestions.map((name) => (
@@ -144,7 +155,7 @@ export default function RankDevices({ reportId, current }) {
         )}
         <p className="field-note">
           {settings.enginesReady
-            ? "Local searches rank differently. Your tracked keywords’ Google top 10 from that place, from your data allowance. With Business Profile connected, its town is used until you pick one."
+            ? "Local searches rank differently. Your tracked keywords’ Google top 10 from that place, from your data allowance. With Business Profile connected, its town is offered here."
             : "City and ZIP checks aren’t available yet."}
         </p>
       </form>

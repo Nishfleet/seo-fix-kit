@@ -5,12 +5,7 @@ import { matchPlace, placeCodeOfMarket, placeMarket } from "../shared/rank-place
 import { engineOfMarket } from "../shared/rank-engines.js";
 import { collectRankTasks, findPlace } from "../worker/lib/rank-queue.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
-import {
-  placeWithBusinessDefault,
-  rankPlaceFor,
-  rankTrackingForAudit,
-  saveRankPlace
-} from "../worker/lib/rank-tracking.js";
+import { rankPlaceFor, rankTrackingForAudit, saveRankPlace } from "../worker/lib/rank-tracking.js";
 import { buildWhiteLabelReportHtml, rankingsSection } from "../shared/white-label-report.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -91,13 +86,20 @@ test("local positions are queued from the place, kept apart from country results
     lookups.push(String(url));
     return Response.json({ tasks: [{ status_code: 20000, result: LOCATIONS }] });
   };
+  db.insert("api_webhooks", {
+    id: "w1",
+    owner_email: "owner@site.com",
+    url: "https://hooks.example.com/in",
+    events_json: '["rank.dropped"]',
+    created_at: new Date(now).toISOString(),
+    updated_at: new Date(now).toISOString()
+  });
   const found = await findPlace(env, "US", "10001", { fetcher: locations });
   assert.match(lookups[0], /\/serp\/google\/locations\/us$/);
   await saveRankPlace(env, "owner@site.com", "site.com", found.place);
   assert.deepEqual(await rankPlaceFor(env, "owner@site.com", "site.com"), {
     code: 9073477,
-    name: "10001,New York,United States",
-    source: "user"
+    name: "10001,New York,United States"
   });
 
   const posted = [];
@@ -146,46 +148,13 @@ test("local positions are queued from the place, kept apart from country results
   await collectRankTasks(env, { fetcher, now: later + 120_000 });
   assert.equal(emails.length, 1, "a local drop emails the owner");
   assert.match(emails[0].subject, /Google near 10001/);
-  const events = (
-    await db
-      .prepare("SELECT payload_json FROM api_webhook_events")
-      .all()
-      .catch(() => ({ results: [] }))
-  ).results;
-  for (const row of events) assert.equal(JSON.parse(row.payload_json).place, "10001,New York,United States");
+  const events = (await db.prepare("SELECT event_type, payload_json FROM api_webhook_events").all()).results;
+  assert.equal(events.length, 1, "the drop goes out as a webhook");
+  assert.equal(events[0].event_type, "rank.dropped");
+  assert.equal(JSON.parse(events[0].payload_json).data.place, "10001,New York,United States");
 
   await saveRankPlace(env, "owner@site.com", "site.com", null);
   assert.equal(await rankPlaceFor(env, "owner@site.com", "site.com"), null);
-});
-
-test("a connected Business Profile's town is the default place until the owner picks or stops one", async () => {
-  const db = createTestD1();
-  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", WAITLIST_DB: db };
-  const fetcher = async () => Response.json({ tasks: [{ status_code: 20000, result: LOCATIONS }] });
-  let lookups = 0;
-  const lookupAddress = async () => {
-    lookups += 1;
-    return { locality: "New York", postalCode: "10001", regionCode: "US" };
-  };
-  const first = await placeWithBusinessDefault(env, "owner@site.com", "site.com", "US", { fetcher, lookupAddress });
-  assert.deepEqual(first, { code: 1023191, name: "New York,New York,United States", source: "business_profile" });
-  assert.equal((await rankPlaceFor(env, "owner@site.com", "site.com")).source, "business_profile");
-  await placeWithBusinessDefault(env, "owner@site.com", "site.com", "US", { fetcher, lookupAddress });
-  assert.equal(lookups, 1, "a saved default is not looked up again");
-
-  await saveRankPlace(env, "owner@site.com", "site.com", null);
-  assert.equal(
-    await placeWithBusinessDefault(env, "owner@site.com", "site.com", "US", { fetcher, lookupAddress }),
-    null
-  );
-  assert.equal(lookups, 1, "stopping it keeps the Business Profile from coming back");
-
-  const abroad = async () => ({ locality: "Leeds", postalCode: "LS1", regionCode: "GB" });
-  assert.equal(
-    await placeWithBusinessDefault(env, "owner@other.com", "other.com", "US", { fetcher, lookupAddress: abroad }),
-    null,
-    "a listing in another country is not used"
-  );
 });
 
 test("client reports show each tracked keyword's Google, engine and place positions side by side", () => {

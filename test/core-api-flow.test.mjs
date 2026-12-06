@@ -1070,3 +1070,55 @@ test("/mcp passes a key's real refusal through instead of calling every key inva
   assert.equal(unknown.response.status, 401);
   assert.notEqual(response.status, 401, "an extension-only key is a 403, not an invalid token");
 });
+
+test("an owner sets a rank place by city: an ambiguous name offers choices, a full name saves, and empty clears it", async () => {
+  const world = createWorld();
+  Object.assign(world.env, { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" });
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "shop-example-com-place", ownerEmail: OWNER });
+  const path = "/api/reports/shop-example-com-place/rank-devices";
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    asked.push(String(url));
+    return Response.json({
+      tasks: [
+        {
+          status_code: 20000,
+          result: [
+            { location_code: 1016367, location_name: "Springfield,Illinois,United States", location_type: "City" },
+            { location_code: 1025197, location_name: "Springfield,Missouri,United States", location_type: "City" }
+          ]
+        }
+      ]
+    });
+  };
+  try {
+    const before = await (await call(world, path, { session })).json();
+    assert.equal(before.rankDevices.place, null);
+    assert.equal(before.rankDevices.businessPlace, null, "no Business Profile, nothing offered");
+
+    const bad = await call(world, path, { method: "PUT", body: { place: 12 }, session });
+    assert.equal(bad.status, 400);
+
+    const ambiguous = await call(world, path, { method: "PUT", body: { place: "Springfield" }, session });
+    assert.equal(ambiguous.status, 422);
+    const { suggestions } = await ambiguous.json();
+    assert.deepEqual(suggestions, ["Springfield,Illinois,United States", "Springfield,Missouri,United States"]);
+    assert.match(asked[0], /\/serp\/google\/locations\/us$/, "the site's own market is searched");
+
+    const saved = await call(world, path, { method: "PUT", body: { place: suggestions[1] }, session });
+    assert.equal(saved.status, 200);
+    const got = await (await call(world, path, { session })).json();
+    assert.deepEqual(got.rankDevices.place, { code: 1025197, name: "Springfield,Missouri,United States" });
+
+    const cleared = await (await call(world, path, { method: "PUT", body: { place: "" }, session })).json();
+    assert.equal(cleared.rankDevices.place, null);
+
+    world.env.RANK_QUEUE = "false";
+    const off = await call(world, path, { method: "PUT", body: { place: "Springfield" }, session });
+    assert.equal(off.status, 409, "no queue, no place checks");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
