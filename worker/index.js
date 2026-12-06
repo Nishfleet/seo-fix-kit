@@ -73,6 +73,7 @@ import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { pingIndexingApi } from "./lib/verticals.js";
 import { apiDraftCheck, getContentScores, scoreContent } from "./routes/content-score.js";
+import { buildSiteMigration, pushShopifyRedirects } from "./routes/site-migration.js";
 import * as callrail from "./routes/callrail.js";
 import * as integrations from "./routes/integrations.js";
 import * as analyticsSources from "./routes/analytics-sources.js";
@@ -480,6 +481,8 @@ for (const path of [
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
+  "/api/reports/:id/migration",
+  "/api/reports/:id/migration/shopify",
   "/api/reports/:id/tracker-push",
   "/api/reports/:id/tracker-pushes",
   "/api/reports/:id/feed",
@@ -534,6 +537,8 @@ app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook)
 app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
+app.post("/api/reports/:id/migration", route(buildSiteMigration));
+app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));

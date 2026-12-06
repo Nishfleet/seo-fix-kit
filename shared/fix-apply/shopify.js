@@ -11,7 +11,8 @@ export const SHOPIFY_SCOPES = [
   "read_online_store_pages",
   "write_online_store_pages",
   "read_themes",
-  "write_themes"
+  "write_themes",
+  "write_online_store_navigation"
 ];
 export const SHOPIFY_ROBOTS_FILE = "templates/robots.txt.liquid";
 const RAW_OPEN = "{% raw %}";
