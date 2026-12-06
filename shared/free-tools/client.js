@@ -109,9 +109,17 @@ function wireTool(root, tool) {
     edited = true;
     update();
   });
-  form.addEventListener("submit", async (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!tool.live) return update();
+    const done = submitTool();
+    if (event.agentInvoked && typeof event.respondWith === "function") event.respondWith(done);
+  });
+
+  async function submitTool() {
+    if (!tool.live) {
+      update();
+      return agentResult();
+    }
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
     button.disabled = true;
@@ -131,7 +139,17 @@ function wireTool(root, tool) {
     edited = true;
     lastHtml = "";
     update();
-  });
+    return agentResult();
+  }
+
+  function agentResult() {
+    if (liveData?.error) return liveData.error;
+    const notes = String(output.textContent || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 4000);
+    return lastCode ? `${notes}\n\n${lastFilename || "Output"}:\n${lastCode}` : notes;
+  }
 
   root.querySelector("[data-tool-clear]")?.addEventListener("click", () => {
     for (const field of tool.fields) {

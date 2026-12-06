@@ -262,6 +262,90 @@ export const INTEGRATIONS = [
     plan: FIX_PLAN
   },
   {
+    slug: "clickup",
+    name: "ClickUp",
+    category: "alerts",
+    status: "live",
+    summary: "Send audit findings to a ClickUp list as tasks.",
+    does: ["Creates one task per finding with the evidence and fix in the description."],
+    steps: [
+      "Create a personal API token in ClickUp's settings under Apps.",
+      "Open a report, go to Integrations and add the token and list ID.",
+      "Pick findings and push them."
+    ],
+    plan: FIX_PLAN
+  },
+  {
+    slug: "trello",
+    name: "Trello",
+    category: "alerts",
+    status: "live",
+    summary: "Send audit findings to a Trello list as cards.",
+    does: ["Creates one card per finding with the evidence and fix in the description."],
+    steps: [
+      "Get your API key and a token from Trello's Power-Up admin page.",
+      "Open a report, go to Integrations and add the key, token and list ID.",
+      "Pick findings and push them."
+    ],
+    plan: FIX_PLAN
+  },
+  {
+    slug: "monday",
+    name: "monday.com",
+    category: "alerts",
+    status: "live",
+    summary: "Send audit findings to a monday.com board as items.",
+    does: ["Creates one item per finding, in the group you choose, with the evidence and fix as an update."],
+    steps: [
+      "Copy your personal API token from monday.com's Developers page.",
+      "Open a report, go to Integrations and add the token, board ID and, if you like, a group ID.",
+      "Pick findings and push them."
+    ],
+    plan: FIX_PLAN
+  },
+  {
+    slug: "notion",
+    name: "Notion",
+    category: "alerts",
+    status: "live",
+    summary: "Send audit findings to a Notion database as pages.",
+    does: ["Creates one page per finding with the evidence and fix in the body."],
+    steps: [
+      "Create an internal integration in Notion and share your database with it.",
+      "Open a report, go to Integrations and add the integration secret and database ID.",
+      "Pick findings and push them."
+    ],
+    plan: FIX_PLAN
+  },
+  {
+    slug: "hubspot",
+    name: "HubSpot",
+    category: "alerts",
+    status: "live",
+    summary: "Send audit findings to HubSpot as tasks.",
+    does: ["Creates one task per finding, assigned to the owner you choose, with the evidence and fix in the notes."],
+    steps: [
+      "Create a private app in HubSpot that can create tasks, and copy its access token.",
+      "Open a report, go to Integrations and add the token, your portal ID and, if you like, an owner ID.",
+      "Pick findings and push them."
+    ],
+    plan: FIX_PLAN
+  },
+  {
+    slug: "gitlab",
+    name: "GitLab",
+    category: "alerts",
+    status: "live",
+    summary: "Send audit findings to a GitLab project as issues.",
+    does: ["Creates one issue per finding with the evidence and fix. Works with GitLab.com or your own GitLab server."],
+    steps: [
+      "Create a personal or project access token with the api scope.",
+      "Open a report, go to Integrations and add the token, project path and, for your own server, its address.",
+      "Pick findings and push them."
+    ],
+    plan: FIX_PLAN
+  },
+  {
     slug: "google-ads",
     name: "Google Ads",
     category: "ads",

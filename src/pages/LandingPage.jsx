@@ -506,22 +506,39 @@ function AccessForm() {
     }
   }
 
-  async function requestAccess(event) {
+  function requestAccess(event) {
     event.preventDefault();
+    const typed = String(new FormData(event.currentTarget).get("email") || email);
+    const done = sendAccess(typed);
+    const native = event.nativeEvent;
+    if (native?.agentInvoked && typeof native.respondWith === "function") native.respondWith(done);
+  }
+
+  async function sendAccess(address) {
     setStatus("submitting");
     setMessage("");
 
     try {
-      const payload = await postAccessRequest({ email, company, source: "homepage-access", formStartedAt, funnelKey });
+      const payload = await postAccessRequest({
+        email: address,
+        company,
+        source: "homepage-access",
+        formStartedAt,
+        funnelKey
+      });
+      const sent = payload.message || "Check your inbox for a sign-in link.";
       setStatus("success");
-      setMessage(payload.message || "Check your inbox for a sign-in link.");
+      setMessage(sent);
       setAccessUrl(payload.accessUrl || "");
       setEmail("");
       setCompany("");
+      return sent;
     } catch (error) {
+      const failed = error.message || "We couldn’t send the link. Check the address and try again.";
       setStatus("error");
       setAccessUrl("");
-      setMessage(error.message || "We couldn’t send the link. Check the address and try again.");
+      setMessage(failed);
+      return failed;
     }
   }
 
