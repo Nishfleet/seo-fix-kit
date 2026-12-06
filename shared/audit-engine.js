@@ -3604,6 +3604,11 @@ function buildFindings({
 
   const plainRequestsBlocked = pages.some((page) => page.rawUnavailable);
   const refusedByBotWall = (check) => plainRequestsBlocked && (!check.status || [401, 403].includes(check.status));
+  const externalChecks = pages.flatMap((page) => (page.linkChecks || []).filter((check) => check.kind === "external"));
+  const externalNoAnswer = externalChecks.filter((check) => !check.status).length;
+  const externalUnreachable =
+    externalNoAnswer >= EXTERNAL_UNREACHABLE_MIN &&
+    externalNoAnswer >= externalChecks.length * EXTERNAL_UNREACHABLE_SHARE;
   for (const page of pages) {
     activePage = page;
     const rendered = page.rendered;
@@ -3627,7 +3632,19 @@ function buildFindings({
     const brokenInternalLinks = linkChecks.filter(
       (check) => check.kind === "internal" && isBrokenResource(check) && !refusedByBotWall(check)
     );
-    const brokenExternalLinks = linkChecks.filter((check) => check.kind === "external" && isBrokenResource(check));
+    const brokenExternalLinks = linkChecks.filter(
+      (check) => check.kind === "external" && isBrokenResource(check) && !(externalUnreachable && !check.status)
+    );
+    if (externalUnreachable && page === pages[0])
+      add({
+        type: "guard",
+        severity: "good",
+        title: "False positive guarded: external links could not be reached from the audit's network",
+        why: "Nearly every link to another site failed before any answer came back, which points at the network the audit ran from rather than at the linked sites. Reporting them as broken would be a false alarm.",
+        evidence: `${externalNoAnswer} of ${externalChecks.length} external links returned no HTTP status at all.`,
+        fix: "Nothing to fix on the site. Rerun the audit to check external links again.",
+        source: DOCS.linkBestPractices
+      });
     const redirectedInternalLinks = linkChecks.filter(
       (check) =>
         check.kind === "internal" &&
@@ -5266,6 +5283,9 @@ export function redirectsToHomepage(from, to) {
   }
 }
 
+const EXTERNAL_UNREACHABLE_MIN = 5;
+const EXTERNAL_UNREACHABLE_SHARE = 0.8;
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5850,7 +5870,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/pricing": "2026-12-06T10:56:36Z",
   "/small-business-seo-audit": "2026-12-06T10:56:36Z",
   "/rendered-vs-static-seo-audit": "2026-12-06T10:56:36Z",
-  "/ai-answer-readiness": "2026-12-06T10:56:36Z",
+  "/ai-answer-readiness": "2026-12-06T12:55:02Z",
   "/shopify-seo-audit": "2026-12-06T10:56:36Z",
   "/wordpress-seo-audit": "2026-12-06T10:56:36Z",
   "/webflow-seo-audit": "2026-12-06T10:56:36Z",
@@ -5874,7 +5894,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/share-report": "2026-12-06T09:28:08Z",
   "/docs/fix-files": "2026-12-06T09:28:08Z",
   "/docs/github-pull-requests": "2026-12-06T09:28:08Z",
-  "/docs/cms-fixes": "2026-12-06T12:56:54Z",
+  "/docs/cms-fixes": "2026-12-06T09:28:08Z",
   "/docs/repair-queue": "2026-12-06T09:28:08Z",
   "/docs/keyboard-shortcuts": "2026-12-06T09:28:08Z",
   "/docs/google-search-console": "2026-12-06T09:28:08Z",
@@ -5915,8 +5935,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-06T09:28:08Z",
   "/docs/mcp": "2026-12-06T09:28:08Z",
   "/changelog": "2026-12-06T09:28:08Z",
-  "/checks": "2026-12-06T12:56:54Z",
-  "/issues": "2026-12-06T12:56:54Z",
+  "/checks": "2026-12-06T12:55:02Z",
+  "/issues": "2026-12-06T12:55:02Z",
   "/issues/missing-title": "2026-12-06T11:08:52Z",
   "/issues/long-title": "2026-12-06T11:08:52Z",
   "/issues/duplicate-titles": "2026-12-06T09:28:08Z",
@@ -5990,65 +6010,65 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/ai-crawler-checker": "2026-12-06T10:56:36Z",
   "/tools/structured-data-validator": "2026-12-06T10:56:36Z",
   "/tools/core-web-vitals": "2026-12-06T10:56:36Z",
-  "/integrations": "2026-12-06T12:56:54Z",
-  "/integrations/google-search-console": "2026-12-06T12:56:54Z",
-  "/integrations/google-analytics-4": "2026-12-06T12:56:54Z",
-  "/integrations/bing-webmaster-tools": "2026-12-06T12:56:54Z",
-  "/integrations/google-sheets-looker-studio": "2026-12-06T12:56:54Z",
-  "/integrations/github": "2026-12-06T12:56:54Z",
-  "/integrations/wordpress": "2026-12-06T12:56:54Z",
-  "/integrations/shopify": "2026-12-06T12:56:54Z",
-  "/integrations/webflow": "2026-12-06T12:56:54Z",
-  "/integrations/slack": "2026-12-06T12:56:54Z",
-  "/integrations/microsoft-teams": "2026-12-06T12:56:54Z",
-  "/integrations/discord": "2026-12-06T12:56:54Z",
-  "/integrations/google-chat": "2026-12-06T12:56:54Z",
-  "/integrations/jira": "2026-12-06T12:56:54Z",
-  "/integrations/linear": "2026-12-06T12:56:54Z",
-  "/integrations/asana": "2026-12-06T12:56:54Z",
-  "/integrations/clickup": "2026-12-06T12:56:54Z",
-  "/integrations/trello": "2026-12-06T12:56:54Z",
-  "/integrations/monday": "2026-12-06T12:56:54Z",
-  "/integrations/notion": "2026-12-06T12:56:54Z",
-  "/integrations/hubspot": "2026-12-06T12:56:54Z",
-  "/integrations/gitlab": "2026-12-06T12:56:54Z",
+  "/integrations": "2026-12-06T11:08:52Z",
+  "/integrations/google-search-console": "2026-12-06T09:28:08Z",
+  "/integrations/google-analytics-4": "2026-12-06T09:28:08Z",
+  "/integrations/bing-webmaster-tools": "2026-12-06T09:28:08Z",
+  "/integrations/google-sheets-looker-studio": "2026-12-06T09:28:08Z",
+  "/integrations/github": "2026-12-06T09:28:08Z",
+  "/integrations/wordpress": "2026-12-06T09:28:08Z",
+  "/integrations/shopify": "2026-12-06T09:28:08Z",
+  "/integrations/webflow": "2026-12-06T09:28:08Z",
+  "/integrations/slack": "2026-12-06T11:08:52Z",
+  "/integrations/microsoft-teams": "2026-12-06T11:08:52Z",
+  "/integrations/discord": "2026-12-06T11:08:52Z",
+  "/integrations/google-chat": "2026-12-06T11:08:52Z",
+  "/integrations/jira": "2026-12-06T11:08:52Z",
+  "/integrations/linear": "2026-12-06T11:08:52Z",
+  "/integrations/asana": "2026-12-06T11:08:52Z",
+  "/integrations/clickup": "2026-12-06T11:08:52Z",
+  "/integrations/trello": "2026-12-06T11:08:52Z",
+  "/integrations/monday": "2026-12-06T11:08:52Z",
+  "/integrations/notion": "2026-12-06T11:08:52Z",
+  "/integrations/hubspot": "2026-12-06T11:08:52Z",
+  "/integrations/gitlab": "2026-12-06T11:08:52Z",
   "/integrations/google-ads": "2026-12-06T09:28:08Z",
   "/integrations/microsoft-advertising": "2026-12-06T09:28:08Z",
-  "/integrations/mcp": "2026-12-06T12:56:54Z",
-  "/integrations/api-webhooks": "2026-12-06T12:56:54Z",
-  "/integrations/ghost": "2026-12-06T12:56:54Z",
-  "/integrations/contentful": "2026-12-06T12:56:54Z",
-  "/integrations/sanity": "2026-12-06T12:56:54Z",
-  "/integrations/bigcommerce": "2026-12-06T12:56:54Z",
-  "/integrations/magento": "2026-12-06T12:56:54Z",
-  "/integrations/strapi": "2026-12-06T12:56:54Z",
-  "/integrations/storyblok": "2026-12-06T12:56:54Z",
-  "/integrations/duda": "2026-12-06T12:56:54Z",
-  "/integrations/payload": "2026-12-06T12:56:54Z",
-  "/integrations/datocms": "2026-12-06T12:56:54Z",
-  "/integrations/wix": "2026-12-06T12:56:54Z",
-  "/integrations/hubspot-cms": "2026-12-06T12:56:54Z",
-  "/integrations/indexnow": "2026-12-06T12:56:54Z",
-  "/integrations/google-business-profile": "2026-12-06T12:56:54Z",
-  "/integrations/google-merchant-center": "2026-12-06T12:56:54Z",
-  "/integrations/plausible": "2026-12-06T12:56:54Z",
-  "/integrations/matomo": "2026-12-06T12:56:54Z",
-  "/integrations/fathom": "2026-12-06T12:56:54Z",
-  "/integrations/posthog": "2026-12-06T12:56:54Z",
-  "/integrations/umami": "2026-12-06T12:56:54Z",
-  "/integrations/callrail": "2026-12-06T12:56:54Z",
-  "/integrations/bigquery": "2026-12-06T12:56:54Z",
-  "/integrations/server-logs": "2026-12-06T12:56:54Z",
-  "/integrations/vercel": "2026-12-06T12:56:54Z",
-  "/integrations/netlify": "2026-12-06T12:56:54Z",
-  "/integrations/gmail-outlook": "2026-12-06T12:56:54Z",
-  "/integrations/audit-widget": "2026-12-06T12:56:54Z",
-  "/integrations/highlevel": "2026-12-06T12:56:54Z",
-  "/integrations/chrome-extension": "2026-12-06T12:56:54Z",
-  "/integrations/github-action": "2026-12-06T12:56:54Z",
-  "/integrations/gitlab-ci": "2026-12-06T12:56:54Z",
-  "/integrations/zapier": "2026-12-06T12:56:54Z",
-  "/integrations/n8n": "2026-12-06T12:56:54Z",
+  "/integrations/mcp": "2026-12-06T09:28:08Z",
+  "/integrations/api-webhooks": "2026-12-06T09:28:08Z",
+  "/integrations/ghost": "undefined",
+  "/integrations/contentful": "undefined",
+  "/integrations/sanity": "undefined",
+  "/integrations/bigcommerce": "undefined",
+  "/integrations/magento": "undefined",
+  "/integrations/strapi": "undefined",
+  "/integrations/storyblok": "undefined",
+  "/integrations/duda": "undefined",
+  "/integrations/payload": "undefined",
+  "/integrations/datocms": "undefined",
+  "/integrations/wix": "undefined",
+  "/integrations/hubspot-cms": "undefined",
+  "/integrations/indexnow": "undefined",
+  "/integrations/google-business-profile": "undefined",
+  "/integrations/google-merchant-center": "undefined",
+  "/integrations/plausible": "undefined",
+  "/integrations/matomo": "undefined",
+  "/integrations/fathom": "undefined",
+  "/integrations/posthog": "undefined",
+  "/integrations/umami": "undefined",
+  "/integrations/callrail": "undefined",
+  "/integrations/bigquery": "undefined",
+  "/integrations/server-logs": "undefined",
+  "/integrations/vercel": "undefined",
+  "/integrations/netlify": "undefined",
+  "/integrations/gmail-outlook": "undefined",
+  "/integrations/audit-widget": "undefined",
+  "/integrations/highlevel": "undefined",
+  "/integrations/chrome-extension": "undefined",
+  "/integrations/github-action": "undefined",
+  "/integrations/gitlab-ci": "undefined",
+  "/integrations/zapier": "2026-12-06T09:28:08Z",
+  "/integrations/n8n": "2026-12-06T09:28:08Z",
   "/glossary": "2026-12-06T09:28:08Z",
   "/glossary/canonical-tag": "2026-12-06T09:28:08Z",
   "/glossary/noindex": "2026-12-06T09:28:08Z",
