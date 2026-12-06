@@ -1,5 +1,6 @@
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
+import { resumeDuePauses } from "./retention.js";
 import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
 import { cleanupExpiredRows } from "./db.js";
@@ -28,6 +29,7 @@ import { refreshGoogleUpdates } from "./site-notes.js";
 import { recordHeartbeats } from "./reliability.js";
 import { pollUpstreamStatus } from "./upstream-status.js";
 import { recheckDuePostStacks } from "./post-stack.js";
+import { runOutreachMail } from "./outreach-mail.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -49,6 +51,7 @@ function scheduledTasks(env) {
   ];
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],
+    ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
     ["sendLifecycleEmails", sendLifecycleEmails],
     ["sendFeedbackAsks", sendFeedbackAsks],
     ["sendDailyOpsDigest", sendDailyOpsDigest],
@@ -63,6 +66,7 @@ function scheduledTasks(env) {
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
   tasks.push(["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)]);
   tasks.push(["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]);
+  tasks.push(["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)]);
   tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
   tasks.push(["runBigQueryExports", runBigQueryExports]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
