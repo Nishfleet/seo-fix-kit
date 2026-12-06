@@ -15,7 +15,12 @@ export function proTrialDays(env) {
   return Math.min(days, PRO_TRIAL_MAX_DAYS);
 }
 
-const trialKey = (ownerEmail) => sha256Hex(`pro-trial:${String(ownerEmail || "").trim().toLowerCase()}`);
+const trialKey = (ownerEmail) =>
+  sha256Hex(
+    `pro-trial:${String(ownerEmail || "")
+      .trim()
+      .toLowerCase()}`
+  );
 
 export async function proTrialEligible(env, ownerEmail) {
   if (!proTrialDays(env) || !ownerEmail || !env?.WAITLIST_DB) return false;

@@ -2365,7 +2365,17 @@ async function previewDodoFixPackPricing(request, env, access) {
 async function createDodoCheckout(
   request,
   env,
-  { productId, tier = "", returnPath, returnParams, email, metadata, label, discountCodes = [], subscriptionData = null }
+  {
+    productId,
+    tier = "",
+    returnPath,
+    returnParams,
+    email,
+    metadata,
+    label,
+    discountCodes = [],
+    subscriptionData = null
+  }
 ) {
   const returnUrl = new URL(request.url);
   returnUrl.pathname = returnPath;

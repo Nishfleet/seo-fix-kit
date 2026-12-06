@@ -347,7 +347,7 @@ export function extractDodoPayment(payment = {}) {
 }
 
 /** @param {DodoWebhookObject} [subscription]
- * @returns {{ subscriptionId: string, customerEmail: string, metadataOfferKey: string, metadataOwnerEmail: string, metadataProductKey: string, metadataTargetHost: string, metadataSiteClaimId: string, metadataAuditScheduleId: string, businessId: string, brandId: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, status: string, currentPeriodStart: string, currentPeriodEnd: string }}
+ * @returns {{ subscriptionId: string, customerEmail: string, metadataOfferKey: string, metadataOwnerEmail: string, metadataProductKey: string, metadataTargetHost: string, metadataSiteClaimId: string, metadataAuditScheduleId: string, businessId: string, brandId: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, status: string, trialPeriodDays: number, metadataTrialDays: number, nextBillingDate: string, currentPeriodStart: string, currentPeriodEnd: string }}
  */
 export function extractDodoSubscription(subscription = {}) {
   const metadata = objectOrEmpty(subscription.metadata);

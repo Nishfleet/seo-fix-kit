@@ -259,10 +259,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
     <>
       Pro is on. Every report is unlocked and your verified sites are rerun every week.
       {trialEndsAt ? (
-        <>
-          {" "}
-          Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.
-        </>
+        <> Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.</>
       ) : renewsAt ? (
         <> Renews {formatDate(renewsAt)}.</>
       ) : (
