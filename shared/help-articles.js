@@ -736,6 +736,173 @@ export const HELP_ARTICLES = [
     related: ["repair-queue", "first-audit"]
   },
   {
+    slug: "key-page-watch",
+    category: "connect",
+    title: "Key-page watch: catch broken pages between weekly checks",
+    summary:
+      "Pro checks your most important pages every day and Agency every hour, and emails you when one breaks in a way that hurts search.",
+    keywords: [
+      "key pages",
+      "watch",
+      "noindex",
+      "uptime",
+      "monitor pages",
+      "page broke",
+      "robots",
+      "canonical",
+      "hourly"
+    ],
+    body: [
+      "Turn on weekly checks for a site and we watch up to 10 key pages on top of the weekly audit: the start page, then the first pages from your latest report. You don't need to pick them.",
+      "**Pro** checks them every day and **Agency Workspace** every hour. Each check looks at the status code, redirects, noindex in the page or header, the title, description, first heading, canonical and structured data.",
+      "When a page breaks (it turns noindex, starts erroring, loses its title or gets blocked) we load it a second time to make sure, then email you and send a `page.critical_change` webhook to your alert channels. The email says what changed and on which page. If the change was on purpose, ignore the problem in your next report.",
+      "On **Sites**, the line under each site shows how many key pages are watched, when they were last checked and the latest change.",
+      { heading: "Turn it off" },
+      "Turn off weekly checks for the site, or use **Stop audit emails** at the bottom of any alert email."
+    ],
+    related: ["monitoring-and-alerts", "webhooks", "plans"]
+  },
+  {
+    slug: "ip-allowlist",
+    category: "plans",
+    title: "Only allow sign-ins and API keys from approved networks",
+    summary: "Limit your workspace to your office or VPN addresses. It covers you, every teammate and every API key.",
+    keywords: ["ip allowlist", "ip whitelist", "allowed networks", "vpn", "office ip", "security", "cidr"],
+    steps: [
+      "Open **Billing** and find **Sign-in and security**.",
+      "Under **Allowed networks**, click **Set up**.",
+      "Enter one IP address or range per line, like `203.0.113.0/24` or `2001:db8::/32`. **Add my address** fills in the network you're on now.",
+      "Click **Save allowed networks**."
+    ],
+    body: [
+      "After that, signing in and API key calls only work from those networks, for you, every teammate and every API key in the workspace. Teammates on another network land in their own workspace until they connect from an approved one. A change can take up to 30 seconds to apply everywhere.",
+      "You can add up to 50 addresses or ranges, IPv4 or IPv6. Lines starting with `#` are notes.",
+      "If the list leaves out the network you're on, we warn you before saving, because you'd lock yourself out. Click **Add** to include it, or save anyway if you mean it.",
+      "Only the workspace owner can change the list, and each change appears in the activity log.",
+      { heading: "Turn it off" },
+      "Clear the box and click **Save allowed networks**. Any network works again."
+    ],
+    related: ["company-sso", "teammates", "api-keys"]
+  },
+  {
+    slug: "company-sso",
+    category: "agency",
+    title: "Sign in with Google Workspace or Microsoft",
+    summary: "Agency teams can sign in with their work account, and require it for everyone on their company domain.",
+    keywords: [
+      "sso",
+      "single sign-on",
+      "google workspace",
+      "microsoft",
+      "entra",
+      "azure ad",
+      "company domain",
+      "work account"
+    ],
+    body: [
+      {
+        whenOff: "sso",
+        text: "Google and Microsoft sign-in isn't switched on yet. Sign in with the email link for now."
+      },
+      "On the sign-in page, choose **Continue with Google** or **Continue with Microsoft**. It works for an Agency Workspace owner and their teammates. Everyone else signs in with the email link.",
+      { heading: "Require it for your company domain" },
+      {
+        steps: [
+          "Open **Alerts & API** and find **Require single sign-on**.",
+          "Turn it on. It uses the domain of your own email address, so it needs a company domain, not Gmail or Outlook.com.",
+          "Add the DNS TXT record it shows (name `_seofixkit-sso.yourdomain.com`) at your DNS provider, then click **Check DNS**."
+        ]
+      },
+      "Once the domain is verified, everyone with an address on it signs in with Google Workspace or Microsoft instead of an email link. With Google, the account must be a Workspace account on that domain. Email links keep working until the record is verified.",
+      "This comes with Agency Workspace. We only ask Google or Microsoft for your email address and a verified sign-in token.",
+      { heading: "Turn it off" },
+      "Turn off **Require single sign-on**. Email links work again for your domain."
+    ],
+    related: ["teammates", "ip-allowlist", "agency-white-label"]
+  },
+  {
+    slug: "meta-templates",
+    category: "fixes",
+    title: "Fill in titles and descriptions with templates",
+    summary:
+      "Write one title, description and alt-text pattern per page type, preview the changes, and apply them to new pages every week.",
+    keywords: [
+      "meta templates",
+      "title template",
+      "description template",
+      "alt text",
+      "bulk titles",
+      "product titles",
+      "category pages"
+    ],
+    steps: [
+      "Open a report and connect your CMS in **Apply the fixes in your CMS**.",
+      "Open **Templates by page type** and fill in your shop or site name and brand.",
+      "For each page type, write a title, meta description or image alt text pattern, like `{name} | {category} | {shop}`.",
+      "Click **Save templates**. The changes join the fix preview, so you can check them before you apply."
+    ],
+    body: [
+      "Patterns can use `{name}`, `{category}`, `{brand}`, `{shop}`, `{excerpt}` (descriptions only) and `{n}` (the image number, for alt text). Each pattern needs at least one of them. Anything a page doesn't have is left out, and a title that would be cut off in search loses its last part.",
+      "We only touch titles and descriptions that are missing or weak, unless you tick **Also replace titles and descriptions that are already fine**. Results that come out too short or too long are skipped.",
+      "Tick **Each week, apply the templates to new pages in your CMS after the audit runs** to keep new products and posts filled in. The panel shows what the last weekly run changed.",
+      "Templates come with a Fix Pack for that report, Pro or Agency Workspace. To stop, untick the weekly box or clear a pattern and save."
+    ],
+    related: ["cms-fixes", "repair-queue", "index-now"]
+  },
+  {
+    slug: "index-now",
+    category: "fixes",
+    title: "Tell Bing and other engines about every fix with IndexNow",
+    summary: "Fixes you apply through a connected CMS are announced to Bing, Yandex, Seznam and Naver straight away.",
+    keywords: ["indexnow", "index now", "bing", "yandex", "fast indexing", "recrawl", "key file"],
+    body: [
+      "Connect your CMS in a report's **Apply the fixes in your CMS** panel. If your site doesn't have its IndexNow key file yet, or it has a different one, a fix called **IndexNow key file** appears in the preview. Apply it like any other fix.",
+      "Once the key file is live, the panel says **IndexNow is on**. From then on, every change you apply, by hand or by the weekly template run, is announced through IndexNow, which shares it with Bing, Yandex, Seznam and Naver. You don't need a Bing connection for this.",
+      "It works with WordPress, the edge worker and Shopify. On Shopify, reconnect once and allow URL redirects so the key file can be added.",
+      "Google doesn't use IndexNow. Google picks up changes from your sitemap and its normal crawling.",
+      "To stop, undo the key file fix. Without a matching key file, nothing is sent."
+    ],
+    related: ["cms-fixes", "bing-webmaster-tools", "meta-templates"]
+  },
+  {
+    slug: "excel-export",
+    category: "report",
+    title: "Download problems and tables as Excel",
+    summary:
+      "Export a report's problems as an Excel workbook, or any table as Excel, CSV or a paste for Google Sheets.",
+    keywords: ["excel", "xlsx", "export", "spreadsheet", "csv", "google sheets", "download"],
+    body: [
+      "In a report, click **Download Excel** next to **Download PDF**. The workbook has an **All issues** sheet with each problem's severity, category, page, evidence, fix and points, plus one sheet per type of problem.",
+      "Every table in the app also has **Download CSV**, **Download Excel** and **Copy for Sheets** above it: problems, crawled pages, AI visibility, clients and more. Each Excel file holds that table on one sheet.",
+      "Excel files hold up to 100000 rows. Very long cells are shortened to fit Excel's limit.",
+      "Downloads come with the same access as the report itself: a Fix Pack for that report, Pro or Agency Workspace."
+    ],
+    related: ["read-report", "share-report"]
+  },
+  {
+    slug: "n8n",
+    category: "api",
+    title: "Automate with n8n",
+    summary: "Start audits, read problems and react to alerts in n8n workflows with the SEO Fix Kit community node.",
+    keywords: ["n8n", "automation", "workflow", "community node", "zapier alternative", "trigger"],
+    body: [
+      {
+        note: "The community node is built and waiting to be published to n8n. Until it appears, point an n8n Webhook node at our [webhooks](/docs/webhooks) and call the API with an HTTP Request node."
+      },
+      {
+        steps: [
+          "In n8n, open **Settings**, **Community Nodes**, **Install** and enter `n8n-nodes-seofixkit`.",
+          "Create an API key under **Alerts & API**, **API keys**.",
+          "In n8n, add a **SEO Fix Kit API** credential and paste the key."
+        ]
+      },
+      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem) and **Find Latest Audit** for a site. AI agents in n8n can use it as a tool too.",
+      "The **SEO Fix Kit Trigger** node starts a workflow when an event happens, such as an audit finishing, a page breaking, search clicks dropping or a fix being applied. Turning the workflow on creates the webhook for you, turning it off removes it, and every delivery is verified before the workflow runs.",
+      "You can have up to 5 API keys and 5 webhooks at a time."
+    ],
+    related: ["api-keys", "webhooks", "mcp"]
+  },
+  {
     slug: "billing",
     category: "plans",
     title: "Manage billing, cancel or pause your plan",

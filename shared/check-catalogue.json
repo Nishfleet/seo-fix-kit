@@ -728,6 +728,20 @@
     "issue": "unsafe-site"
   },
   {
+    "title": "AI agents can't finish a booking on your site",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
+  },
+  {
+    "title": "AI agents can't finish a purchase on your site",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
+  },
+  {
     "title": "AI agents can't tell when or how to use your tools",
     "severity": "warning",
     "area": "ai",
@@ -838,6 +852,20 @@
     "area": "ai",
     "source": "geo-readiness.js",
     "issue": "structured-data"
+  },
+  {
+    "title": "AI agents can't send you a message",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
+  },
+  {
+    "title": "AI agents can't sign a user up",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
   },
   {
     "title": "AI Answer Readiness: agents can't call your search or booking forms",

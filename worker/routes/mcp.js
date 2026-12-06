@@ -759,26 +759,18 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Use this before writing or rewriting a page that should rank for one search term. Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key.",
+        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
       inputSchema: z.object({
-        keyword: z
-          .string()
-          .min(1)
-          .max(120)
-          .describe('The search term the page should rank for, like "best running shoes"'),
+        keyword: z.string().min(1).max(120).describe("The search term the page should rank for"),
         site: z.string().max(200).optional().describe("The site the page is for, so its own pages are left out"),
         country: z.string().length(2).optional().describe("Two-letter market, like US or GB"),
         competitor_urls: z
           .array(z.string())
           .max(5)
           .optional()
-          .describe("Up to 5 page URLs to compare against instead of Google's top results"),
-        title: z.string().max(300).optional().describe("A name for the brief so you can find it later"),
-        draft: z
-          .string()
-          .max(400000)
-          .optional()
-          .describe("Your draft as HTML or Markdown, to score against the brief now")
+          .describe("Up to 5 pages to compare against instead of Google's top results"),
+        title: z.string().max(300).optional().describe("The draft's planned title tag"),
+        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once")
       })
     },
     ({ keyword, site, country, competitor_urls, title, draft }) =>
