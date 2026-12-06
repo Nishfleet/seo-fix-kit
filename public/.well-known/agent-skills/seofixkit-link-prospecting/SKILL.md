@@ -34,6 +34,7 @@ A ranked list of sites to contact, a reason for each, and a pipeline that rememb
 | `domain_links` | Authority score, referring domains and the link gap against up to 5 competitors |
 | `link_opportunities` | One ranked list from the link gap, Google results for your tracked keywords, AI answer citations and your server logs |
 | `backlink_history` | 12 months of backlinks and referring domains, new and lost (paid, cached) |
+| `backlink_report` | Up to 100 backlinks, referring domains, anchors, links new or lost in 30 days, or sites linking to rivals but not you (paid, cached 7 days) |
 | `record_outreach` | Log contacted, replied, won (with `link_url`), lost or skipped |
 
 ## Workflow

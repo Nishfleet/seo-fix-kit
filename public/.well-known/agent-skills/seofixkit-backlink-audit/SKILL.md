@@ -33,6 +33,7 @@ The state of the link profile, what was lost, and what to do about it.
 | --- | --- |
 | `domain_links` | Authority score, referring domains, strongest linking sites, gap against up to 5 competitors |
 | `backlink_history` | Live, broken and lost backlinks, spam score, and 12 months of new and lost referring domains (paid, cached) |
+| `backlink_report` | Up to 100 backlinks, referring domains, anchors, links new or lost in 30 days, or sites linking to rivals but not you (paid, cached 7 days) |
 | `link_opportunities` | Sites worth asking next |
 | `record_outreach` | Log a reclaim or outreach attempt |
 

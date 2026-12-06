@@ -482,11 +482,11 @@ export const HELP_ARTICLES = [
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
       "Type a keyword to see related keywords, or a domain to see what it ranks for, then click **Find keywords**. Each row shows monthly volume, difficulty, cost per click and, for a domain, its position and estimated traffic.",
-      "Type a domain and click **Check backlinks** for its referring domains and backlinks, with new and lost referring domains for each of the last 12 months."
+      "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you."
     ],
     body: [
-      "Each new keyword or domain uses one paid lookup from your plan's monthly data allowance. Answers are kept for up to a month, so asking again is free.",
-      "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Agents can run the same lookups with the `keyword_research` and `backlink_history` MCP tools."
+      "Each new keyword, domain or backlinks report uses one paid lookup from your plan's monthly data allowance. Answers are kept for a week to a month, so asking again is free.",
+      "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Agents can run the same lookups with the `keyword_research`, `backlink_report` and `backlink_history` MCP tools."
     ],
     related: ["rank-tracking", "backlinks"]
   },

@@ -195,6 +195,7 @@ async function getDeveloperApiSummary(request, env) {
         "get_keyword_trends",
         "keyword_research",
         "backlink_history",
+        "backlink_report",
         "keyword_gap",
         "find_competitors",
         "keyword_metrics",

@@ -1303,14 +1303,24 @@ export const OPENAPI = {
         operationId: "backlinkHistory",
         summary: "Backlink summary and history",
         description:
-          "Live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains. Two paid calls from your plan's monthly data allowance per new domain; cached 7 and 30 days.",
+          "Without report: live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains (two paid calls per new domain; cached 7 and 30 days). With report: up to 100 rows of backlinks (best first, one per linking domain), referring_domains, anchors, new_lost (new or lost in the last 30 days) or intersect (sites linking to up to 3 rivals but not the audited site). One paid call from your plan's monthly data allowance per new lookup; cached 7 days.",
         tags: ["Links"],
         requestBody: {
           required: false,
           content: {
             "application/json": {
-              schema: { type: "object", properties: { target: { type: "string" } } },
-              example: { target: "rival.com" }
+              schema: {
+                type: "object",
+                properties: {
+                  target: { type: "string" },
+                  report: {
+                    type: "string",
+                    enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect"]
+                  },
+                  rivals: { type: "array", items: { type: "string" }, maxItems: 3 }
+                }
+              },
+              example: { report: "intersect", rivals: ["rival.com", "other.com"] }
             }
           }
         },
