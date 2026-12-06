@@ -3,6 +3,7 @@ import { HELP_ARTICLES, HELP_CATEGORIES, helpArticle, helpArticleMarkdown } from
 import { llmsText, publicProductPageHtml } from "./pages.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import { referralsOn } from "../lib/referrals.js";
+import { ssoProviders } from "../lib/sso.js";
 
 const inline = (text, origin) =>
   escapeHtml(text)
@@ -158,7 +159,11 @@ export function helpInstallLinks(env = {}) {
   const chrome = String(env.CHROME_EXTENSION_URL || "");
   return {
     chrome: /^https:\/\/chromewebstore\.google\.com\//.test(chrome) ? chrome : "",
-    features: { referrals: referralsOn(env), sitemapSubmit: sitemapScopeReady(env) }
+    features: {
+      referrals: referralsOn(env),
+      sitemapSubmit: sitemapScopeReady(env),
+      sso: ssoProviders(env).length > 0
+    }
   };
 }
 
