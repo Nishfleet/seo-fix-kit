@@ -41,7 +41,7 @@ function siteHost(value) {
     .trim()
     .replace(/^https?:\/\//i, "")
     .replace(/^www\./i, "")
-    .replace(/[/?#].*$/, "")
+    .split(/[/?#]/, 1)[0]
     .toLowerCase();
 }
 
