@@ -3,7 +3,7 @@ import http from "node:http";
 import { after, before, test } from "node:test";
 import { createAuditEngine, extractStaticFacts } from "../shared/audit-engine.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
-import { robotsAccess } from "../shared/robots-access.js";
+import { contentSignalGroups, robotsAccess } from "../shared/robots-access.js";
 import { readFileSync } from "node:fs";
 
 let site;
@@ -92,9 +92,10 @@ test("our own robots.txt lets AI search and answer bots in, keeps training bots 
     "https://seofixkit.com/"
   );
   assert.deepEqual(access.blockedAnswerBots, []);
+  assert.ok(contentSignalGroups(robots).every((group) => group.signal));
   for (const bot of ["GPTBot", "ClaudeBot", "CCBot", "Google-Extended"])
-    assert.match(robots, new RegExp(`User-agent: ${bot}\\n(User-agent: .*\\n)*Disallow: /`));
+    assert.match(robots, new RegExp(`User-agent: ${bot}\\n(User-agent: .*\\n)*(Content-Signal: .*\\n)?Disallow: /`));
   for (const bot of ["PerplexityBot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot"])
-    assert.match(robots, new RegExp(`User-agent: ${bot}\\n(User-agent: .*\\n)*Allow: /`));
+    assert.match(robots, new RegExp(`User-agent: ${bot}\\n(User-agent: .*\\n)*(Content-Signal: .*\\n)?Allow: /`));
   assert.equal(readFileSync(new URL("../public/robots.txt", import.meta.url), "utf8"), robots);
 });
