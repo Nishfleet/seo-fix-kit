@@ -1,6 +1,6 @@
 import { alertParts } from "./slack.js";
 import { cleanText, parseJson } from "./text.js";
-import { bareSiteHost, canSeeHost } from "../../shared/team-access.js";
+import { bareSiteHost, canReachMember } from "../../shared/team-access.js";
 import { memberHostsByEmail } from "./team-sites.js";
 
 export const PUSH_KINDS = Object.freeze({
@@ -277,7 +277,7 @@ export function alertHost(data = {}) {
   return "";
 }
 
-async function workspaceEmails(env, ownerEmail, host = "") {
+async function workspaceEmails(env, ownerEmail, host) {
   const [rows, hosts] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT member_email FROM team_members WHERE owner_email = ? AND status = 'active' AND (revoked_at IS NULL OR
@@ -289,10 +289,7 @@ async function workspaceEmails(env, ownerEmail, host = "") {
   ]);
   const members = (rows.results || [])
     .map((row) => String(row.member_email))
-    .filter((email) => {
-      const allowed = hosts.get(email) || [];
-      return host ? canSeeHost(allowed, host) : !allowed.length;
-    });
+    .filter((email) => canReachMember(hosts.get(email), host));
   return [ownerEmail, ...members];
 }
 

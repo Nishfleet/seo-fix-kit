@@ -59,6 +59,11 @@ export function canSeeHost(allowedHosts, host) {
   return Boolean(bare) && allowedHosts.includes(bare);
 }
 
+export function canReachMember(allowedHosts, host) {
+  const limited = Array.isArray(allowedHosts) && allowedHosts.length > 0;
+  return bareSiteHost(host) ? canSeeHost(allowedHosts, host) : !limited;
+}
+
 export function canManageMember(allowedHosts, memberHosts = []) {
   if (!Array.isArray(allowedHosts) || !allowedHosts.length) return true;
   return memberHosts.length > 0 && memberHosts.every((host) => allowedHosts.includes(host));

@@ -9,7 +9,7 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { deliverPushToUser } from "../lib/web-push.js";
 import { memberHostsByEmail } from "../lib/team-sites.js";
-import { canSeeHost } from "../../shared/team-access.js";
+import { canReachMember } from "../../shared/team-access.js";
 
 const CommentBody = body({
   issueId: z.string().min(1).max(200),
@@ -22,7 +22,7 @@ const MAX_COMMENTS_PER_REPORT = 1000;
 const reportIdOf = (request) => decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
 const actorOf = (access) => String(access.memberEmail || access.userEmail || access.ownerEmail).toLowerCase();
 
-export async function workspacePeople(env, ownerEmail, host = "") {
+export async function workspacePeople(env, ownerEmail, host) {
   const [rows, hosts] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT member_email, member_name AS name FROM team_members WHERE owner_email = ? AND status = 'active' AND
@@ -35,7 +35,7 @@ export async function workspacePeople(env, ownerEmail, host = "") {
   return [
     { email: String(ownerEmail).toLowerCase(), name: "" },
     ...(rows.results || [])
-      .filter((row) => canSeeHost(hosts.get(row.member_email) || [], host))
+      .filter((row) => canReachMember(hosts.get(row.member_email), host))
       .map((row) => ({ email: String(row.member_email).toLowerCase(), name: row.name || "" }))
   ];
 }

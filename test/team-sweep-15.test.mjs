@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../worker/index.js";
-import { canManageMember, zonedDay } from "../shared/team-access.js";
+import { canManageMember, canReachMember, zonedDay } from "../shared/team-access.js";
 import { localizeEmail } from "../worker/lib/email-language.js";
 import { sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
 import {
@@ -158,6 +158,10 @@ test("a site-limited admin manages only teammates inside their own sites", async
   assert.equal(canManageMember(null, []), true);
   assert.equal(canManageMember(["alpha.dev"], []), false);
   assert.equal(canManageMember(["alpha.dev"], ["alpha.dev"]), true);
+  assert.equal(canReachMember([], ""), true);
+  assert.equal(canReachMember(["alpha.dev"], ""), false);
+  assert.equal(canReachMember(["alpha.dev"], "https://www.alpha.dev/"), true);
+  assert.equal(canReachMember(["alpha.dev"], "bravo.dev"), false);
 });
 
 test("removing a teammate unassigns their fixes", async () => {
@@ -345,4 +349,15 @@ test("a teammate can stop the daily due fixes email from the link or the app", a
   });
   assert.equal(back.status, 200, back.text);
   assert.equal(back.json.teamDueEmails, true);
+  const ownerSetting = await call(env, "/api/account/email-preferences", {
+    method: "POST",
+    cookie: mate,
+    body: { auditEmails: false }
+  });
+  assert.equal(ownerSetting.status, 403, ownerSetting.text);
+  const ownerRow = await db
+    .prepare(`SELECT audit_emails FROM email_preferences WHERE owner_email = ?`)
+    .bind(OWNER)
+    .first();
+  assert.notEqual(ownerRow?.audit_emails, "off", "a teammate can't turn off the owner's audit emails");
 });
