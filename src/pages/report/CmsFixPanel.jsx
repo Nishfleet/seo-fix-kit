@@ -18,7 +18,14 @@ const PROVIDERS = {
   contentful: "Contentful",
   sanity: "Sanity",
   hubspot: "HubSpot",
-  wix: "Wix"
+  wix: "Wix",
+  bigcommerce: "BigCommerce",
+  magento: "Magento",
+  strapi: "Strapi",
+  storyblok: "Storyblok",
+  duda: "Duda",
+  payload: "Payload",
+  datocms: "DatoCMS"
 };
 const STATUS_LABELS = {
   applying: "Applying",
@@ -128,9 +135,42 @@ function ConnectForm({ reportId, siteHost, providers }) {
   );
 }
 
+const OPT_IN_KEYS = ["robots", "redirect", "robotsTxt", "crawlCleanup"];
+
+function lineDiff(before = "", after = "") {
+  const old = String(before || "").split("\n");
+  const next = String(after || "").split("\n");
+  const oldSet = new Set(old);
+  const nextSet = new Set(next);
+  return [
+    ...old.filter((line) => line.trim() && !nextSet.has(line)).map((line) => ({ sign: "-", line })),
+    ...next.filter((line) => line.trim() && !oldSet.has(line)).map((line) => ({ sign: "+", line }))
+  ];
+}
+
+function RobotsDiff({ before, after }) {
+  const lines = lineDiff(before, after);
+  if (!lines.length) return <p className="cms-before">No line changes.</p>;
+  return (
+    <pre className="cms-diff" aria-label="Changed robots.txt lines">
+      {lines.map(({ sign, line }, index) => (
+        <span className={sign === "+" ? "cms-diff-add" : "cms-diff-remove"} key={`${index}${sign}${line}`}>
+          {sign} {line}
+          {"\n"}
+        </span>
+      ))}
+    </pre>
+  );
+}
+
 function Preview({ reportId, connection, preview, onApplied }) {
   const [selected, setSelected] = useState(
-    () => new Set(preview.rows.filter((row) => row.changed).map((row) => rowKey(row)))
+    () =>
+      new Set(
+        preview.rows
+          .filter((row) => row.changed && !OPT_IN_KEYS.includes(row.key) && !row.key.startsWith("link:"))
+          .map((row) => rowKey(row))
+      )
   );
   const [values, setValues] = useState(() => Object.fromEntries(preview.rows.map((row) => [rowKey(row), row.after])));
   const [publish, setPublish] = useState(false);
@@ -177,16 +217,20 @@ function Preview({ reportId, connection, preview, onApplied }) {
                     <strong>{row.label}</strong> on {row.target.label || pathOf(row.pageUrl)}
                   </span>
                 </label>
-                <p className="cms-before">
-                  <span>Now</span>{" "}
-                  {row.before === null || row.before === undefined || row.before === "" ? "Not set" : row.before}
-                </p>
+                {row.key === "robotsTxt" ? (
+                  <RobotsDiff after={values[key]} before={row.before} />
+                ) : (
+                  <p className="cms-before">
+                    <span>Now</span>{" "}
+                    {row.before === null || row.before === undefined || row.before === "" ? "Not set" : row.before}
+                  </p>
+                )}
                 <label className="cms-after">
                   <span>New</span>
                   <textarea
                     aria-label={`New ${row.label} for ${pathOf(row.pageUrl)}`}
                     onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
-                    rows={row.key === "jsonLd" ? 4 : 2}
+                    rows={row.key === "robotsTxt" ? 10 : row.key === "jsonLd" ? 4 : 2}
                     value={values[key] ?? ""}
                   />
                 </label>
@@ -216,10 +260,12 @@ function Preview({ reportId, connection, preview, onApplied }) {
           in your theme.
         </p>
       )}
-      {connection.provider === "webflow" && (
+      {["webflow", "duda"].includes(connection.provider) && (
         <label className="cms-row-check">
           <input checked={publish} onChange={(event) => setPublish(event.target.checked)} type="checkbox" />
-          <span>Publish the site after applying (otherwise publish it yourself in Webflow)</span>
+          <span>
+            Publish the site after applying (otherwise publish it yourself in {PROVIDERS[connection.provider]})
+          </span>
         </label>
       )}
       {error?.code === "WEBFLOW_UNPUBLISHED_CHANGES" && (
@@ -414,7 +460,7 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
           <WordPressSiteTools connectionId={connection.id} reportId={reportId} />
         </Suspense>
       )}
-      {["squarespace", "wix"].includes(data.platform) && (
+      {["squarespace", "wix", "framer"].includes(data.platform) && (
         <Suspense fallback={null}>
           <GuidedSteps candidates={data.candidates} platform={data.platform} />
         </Suspense>

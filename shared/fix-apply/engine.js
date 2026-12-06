@@ -3,10 +3,14 @@ import {
   altSource,
   fieldLabel,
   isAltKey,
+  isLinkKey,
+  LINK_KEYS,
+  linkTarget,
   liveFieldMatches,
   opKey,
   readHeadFields,
   sameFieldValue,
+  SITE_KEYS,
   validateOp
 } from "./ops.js";
 
@@ -41,7 +45,12 @@ async function resolvePages(adapter, connection, ops) {
     const supported = new Set(adapter.supportedKeys(connection, result.target));
     const usable = [];
     for (const op of pageOps) {
-      if (supported.has(op.key) || (isAltKey(op.key) && supported.has(ALT_KEYS))) usable.push(op);
+      if (
+        supported.has(op.key) ||
+        (isAltKey(op.key) && supported.has(ALT_KEYS)) ||
+        (isLinkKey(op.key) && supported.has(LINK_KEYS))
+      )
+        usable.push(op);
       else
         unsupported.push({
           ...op,
@@ -265,13 +274,23 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
   };
 }
 
-export async function verifyLive(fetchHtml, changes = []) {
+export async function verifyLive(fetchHtml, changes = [], { redirectTarget = null } = {}) {
   const results = [];
   for (const [pageUrl, pageChanges] of groupByPage(changes)) {
     let live = null;
     let error = "";
     try {
-      live = readHeadFields(await fetchHtml(pageUrl), pageUrl);
+      const redirects = pageChanges.some((change) => change.key === "redirect");
+      const siteOnly = pageChanges.every((change) => SITE_KEYS.includes(change.key));
+      live =
+        redirects && pageChanges.every((change) => change.key === "redirect")
+          ? {}
+          : siteOnly
+            ? pageChanges.some((change) => change.key === "robotsTxt")
+              ? { robotsTxt: await fetchHtml(pageUrl) }
+              : {}
+            : readHeadFields(await fetchHtml(pageUrl), pageUrl);
+      if (redirects && redirectTarget) live.redirect = (await redirectTarget(pageUrl)) || "";
     } catch (caught) {
       error = errorMessage(caught);
     }
@@ -291,6 +310,8 @@ export async function verifyLive(fetchHtml, changes = []) {
 
 function liveValue(key, live) {
   if (isAltKey(key)) return live.imageAlts?.[altSource(key)] ?? null;
+  if (isLinkKey(key)) return live.links?.[linkTarget(key)] ?? null;
   if (key === "jsonLd") return (live.jsonLdBlocks || []).length ? `${live.jsonLdBlocks.length} JSON-LD block(s)` : null;
+  if (key === "crawlCleanup") return "checked by the next audit";
   return live[key] ?? null;
 }

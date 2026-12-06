@@ -1,3 +1,4 @@
+import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
@@ -19,6 +20,7 @@ import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import {
+  CRAWL_USER_AGENTS,
   EMPTY_CRAWL_SETTINGS,
   crawlScope,
   crawlSettingsSummary,
@@ -54,6 +56,7 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
+import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
 import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
@@ -63,6 +66,7 @@ import {
   contentUsageOf,
   describeBlocked,
   firewallBlocked,
+  regionalCrawlersFor,
   robotsAccess,
   sectionBlocks
 } from "./robots-access.js";
@@ -74,12 +78,24 @@ import {
   pageRuleFindings,
   robotsMetaNotes,
   robotsRules,
+  hreflangProbeTargets,
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
+import { headMetadata, platformFindings, platformProbeTargets } from "./platform-rules.js";
+import {
+  appLookupUrl,
+  appProbeTargets,
+  feedProbeTarget,
+  mediaAppFindings,
+  podcastFeedFacts,
+  videoProbeTargets,
+  youtubeOembedUrl
+} from "./media-app-rules.js";
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -97,6 +113,7 @@ import {
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { aiActFindings } from "./ai-act-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
   MARKDOWN_ACCEPT,
@@ -109,6 +126,7 @@ import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } f
 import {
   ampProbeTargets,
   docsProbeHosts,
+  carbonSummary,
   experienceFindings,
   pdfFacts,
   pdfProbeTargets,
@@ -510,7 +528,10 @@ export function createAuditEngine({
 
     const siteProbes = await siteProbesPending;
     const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
-    if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
+    if (report.crawlerAccess && siteProbes.aiReach) {
+      Object.assign(report.crawlerAccess, siteProbes.aiReach);
+      delete report.crawlerAccess.aiHeads;
+    }
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -542,10 +563,21 @@ export function createAuditEngine({
       report.qualityAudit = { ...qualityAudit };
       delete report.qualityAudit.findings;
     }
+    const carbon = carbonSummary(pages, { sessions28: options.searchPerformance?.totals?.sessions || 0 });
+    if (carbon) {
+      const { heaviest, ...stored } = carbon;
+      report.carbon = {
+        ...stored,
+        heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
+      };
+    }
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
+      ...scrollPaginationFindings({ pages }),
+      ...shopifyThinPageFindings({ pages }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -568,9 +600,19 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
+      ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
-      ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...experienceFindings({
+        pages,
+        probes: { ...(siteProbes.signalProbes || {}), sessions28: options.searchPerformance?.totals?.sessions || 0 }
+      }),
+      ...mediaAppFindings({ probes: siteProbes.signalProbes || {}, emailDns: siteProbes.emailDns }),
+      ...platformFindings({
+        pages,
+        probes: { ...(siteProbes.signalProbes || {}), aiHeads: siteProbes.aiReach?.aiHeads || [] }
+      }),
+      ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -1108,7 +1150,15 @@ export function createAuditEngine({
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
     const pdfTargets = pdfProbeTargets(pages);
+    const cloakTargets = cloakProbeTargets(pages);
     const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
+    const hreflangTargets = hreflangProbeTargets(pages);
+    const videoTargets = checkGreenHost ? videoProbeTargets(pages) : [];
+    const appTargets = checkGreenHost ? appProbeTargets(pages) : [];
+    const feedTarget = feedProbeTarget(pages);
+    const platformTargets = home
+      ? platformProbeTargets(JSON.stringify(home.static || {}).slice(0, 500_000), hostname)
+      : [];
     const docsHosts = docsProbeHosts(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
@@ -1132,7 +1182,13 @@ export function createAuditEngine({
       appLinkResults,
       localeResult,
       pdfResults,
-      greenResult
+      greenResult,
+      hreflangResults,
+      platformResults,
+      videoResults,
+      appResults,
+      feedResult,
+      cloakResults
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1165,7 +1221,24 @@ export function createAuditEngine({
         ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
             anyType: true
           })
-        : null
+        : null,
+      Promise.all(hreflangTargets.map((url) => fetchText(url))),
+      Promise.all(platformTargets.map((host) => fetchText(`https://${host}/`))),
+      Promise.all(videoTargets.map((video) => fetchText(youtubeOembedUrl(video.id), { anyType: true }))),
+      Promise.all(appTargets.map((id) => fetchText(appLookupUrl(id), { anyType: true }))),
+      feedTarget ? fetchText(feedTarget, { anyType: true }) : null,
+      Promise.all(
+        cloakTargets.map((url) =>
+          Promise.all([
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS.chrome.value }),
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS["googlebot-smartphone"].value }),
+            fetchText(url, {
+              userAgent: CRAWL_USER_AGENTS.chrome.value,
+              headers: { referer: "https://www.google.com/" }
+            })
+          ])
+        )
+      )
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1220,7 +1293,51 @@ export function createAuditEngine({
         bytes: { desktop: desktop.body.length, mobile: mobile.body.length }
       }));
     const ownSite = hostname.replace(/^www\./, "");
+    const hreflangProbes = hreflangResults.map((result, position) => {
+      const url = hreflangTargets[position];
+      const facts = factsFor(result, url);
+      return {
+        url,
+        finalUrl: result.url,
+        status: result.status,
+        headers: result.headers,
+        static: facts,
+        rendered: facts
+      };
+    });
     const signalProbes = {
+      videos: videoTargets.map((video, position) => ({ ...video, status: videoResults[position].status })),
+      apps: appTargets.map((id, position) => {
+        const result = appResults[position];
+        try {
+          return { id, found: result.status === 200 ? JSON.parse(result.body).resultCount > 0 : null };
+        } catch {
+          return { id, found: null };
+        }
+      }),
+      podcast:
+        feedResult?.status === 200
+          ? (() => {
+              const facts = podcastFeedFacts(feedResult.body);
+              return facts ? { url: feedTarget, ...facts } : null;
+            })()
+          : null,
+      platformHosts: platformTargets.map((host, position) => {
+        const result = platformResults[position];
+        const facts = factsFor(result, `https://${host}/`);
+        return {
+          host,
+          status: result.status,
+          finalUrl: result.url,
+          canonical: facts.canonical || "",
+          title: facts.title || "",
+          robotsNoindex: /noindex/i.test(facts.robots || "") || /noindex/i.test(result.headers?.["x-robots-tag"] || "")
+        };
+      }),
+      cloak: cloakTargets.map((url, position) => {
+        const [browser, googlebot, fromGoogle] = cloakResults[position];
+        return { url, browser: cloakView(browser), googlebot: cloakView(googlebot), fromGoogle: cloakView(fromGoogle) };
+      }),
       amp: ampTargets.map((target, position) => ({
         ...target,
         status: ampResults[position].status,
@@ -1299,7 +1416,8 @@ export function createAuditEngine({
       slashProbe,
       parity,
       conditionalProbe,
-      signalProbes
+      signalProbes,
+      hreflangProbes
     };
   }
 
@@ -1353,7 +1471,14 @@ export function createAuditEngine({
           : null
       )
       .filter(Boolean);
-    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents };
+    const aiHeads = probes
+      .map((probe, position) => ({
+        agent: AI_PROBE_AGENTS[position].agent,
+        status: probe.status,
+        ...(probe.status === 200 && /html/i.test(probe.contentType || "") ? headMetadata(probe.body) : {})
+      }))
+      .filter((probe) => probe.head);
+    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents, aiHeads };
   }
 
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
@@ -2250,7 +2375,21 @@ async function extractRenderedFacts(browser, url, options = {}) {
         navigationTiming,
         resourceTimings,
         resourceTimingsTotal: allResourceTimings.length,
-        wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
+        wordCount: (() => {
+          if (!bodyText) return 0;
+          if (
+            /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(
+              bodyText
+            ) &&
+            typeof Intl.Segmenter === "function"
+          ) {
+            let count = 0;
+            for (const segment of new Intl.Segmenter(undefined, { granularity: "word" }).segment(bodyText))
+              if (segment.isWordLike) count += 1;
+            return count;
+          }
+          return bodyText.split(/\s+/).filter(Boolean).length;
+        })(),
         bodyText: bodyText.slice(0, 6000),
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
@@ -2806,7 +2945,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     schemaErrors: schemaResults
       .filter((item) => item.error || item.missingContext)
       .map((item) => item.error || `JSON-LD block ${item.index} is missing @context.`),
-    wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
+    wordCount: countWords(bodyText),
     bodyText: bodyText.slice(0, 6000),
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
@@ -3227,7 +3366,8 @@ function buildFindings({
     }))
       issue(note.severity, note.title, note.why, note.evidence, note.fix, { source: note.source });
 
-    if (!rendered.title || rendered.title.length < 12) {
+    const titleWidth = displayWidth(rendered.title || "");
+    if (!rendered.title || titleWidth < 12) {
       issue(
         "critical",
         "Missing or weak title",
@@ -3236,14 +3376,22 @@ function buildFindings({
         "Write a title that names what this page offers, used on no other page.",
         { source: DOCS.title, snippet: `<title>${escapeHtml(suggestTitle(page.url, rendered))}</title>` }
       );
-    } else if (rendered.title.length > 65) {
+    } else if (titleWidth > 65) {
+      const wide = hasWideCharacters(rendered.title);
       issue(
         "warning",
         "Long title",
         "Search results cut off long titles, so the end of this one won't show.",
-        `${rendered.title.length} characters: "${rendered.title}"`,
-        "Cut the title to about 60 characters and put the main topic first.",
-        { source: DOCS.title, snippet: `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>` }
+        wide
+          ? `${[...rendered.title].length} characters, as wide as ${titleWidth} Latin letters: "${rendered.title}"`
+          : `${rendered.title.length} characters: "${rendered.title}"`,
+        wide
+          ? "Cut the title to about 30 Chinese, Japanese or Korean characters and put the main topic first."
+          : "Cut the title to about 60 characters and put the main topic first.",
+        {
+          source: DOCS.title,
+          snippet: wide ? undefined : `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>`
+        }
       );
     }
 
@@ -3574,6 +3722,20 @@ function buildFindings({
       evidence: `For ${access.path}, robots.txt blocks ${productBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
       fix: "Remove the Disallow lines from those User-agent groups unless you mean to opt out of that Google product.",
       source: "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
+    });
+  const audienceCrawlers = new Set(
+    regionalCrawlersFor(pages[0]?.rendered?.lang || pages[0]?.static?.lang || "").map((bot) => bot.agent)
+  );
+  const regionalBlocks = (access?.blockedRegionalSearch || []).filter((bot) => audienceCrawlers.has(bot.agent));
+  if (regionalBlocks.length)
+    add({
+      type: "issue",
+      severity: "warning",
+      title: "Robots.txt blocks a search engine your visitors use",
+      why: "Apple's Applebot feeds Spotlight, Siri and Safari suggestions on every iPhone and Mac, and Yandex, Baidu, Naver and Seznam lead search in their markets. Each obeys its own robots.txt group, so a block there hides you from that engine even though Googlebot and Bingbot are allowed.",
+      evidence: `For ${access.path}, robots.txt blocks ${regionalBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
+      fix: "Remove the Disallow lines from those User-agent groups. To keep Apple from training AI on your pages while staying in Spotlight and Siri, block Applebot-Extended instead of Applebot.",
+      source: "https://support.apple.com/en-us/119829"
     });
   if (access?.blockedSearch.length)
     add({
@@ -4986,7 +5148,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-05T16:21:58Z",
+  "/pricing": "2026-12-06T02:02:22Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -4995,8 +5157,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
   "/privacy": "2026-12-05T21:02:22Z",
   "/proof": "2026-12-05T16:12:12Z",
-  "/support": "2026-12-05T16:21:58Z",
-  "/terms": "2026-12-05T16:21:58Z",
+  "/support": "2026-12-06T02:02:22Z",
+  "/terms": "2026-12-06T02:02:22Z",
   "/dpa": "2026-12-04T19:47:40Z",
   "/about": "2026-12-04T19:47:40Z",
   "/agencies": "2026-12-05T11:23:17Z",
@@ -5004,18 +5166,19 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-05T21:33:54Z",
+  "/docs": "2026-12-06T02:02:22Z",
   "/docs/api": "2026-12-05T21:34:47Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-05T16:36:45Z",
+  "/docs/read-report": "2026-12-06T02:02:22Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
   "/docs/fix-files": "2026-12-05T16:17:01Z",
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
+  "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
   "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
@@ -5036,8 +5199,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:34:47Z",
-  "/issues": "2026-12-05T21:34:47Z",
+  "/checks": "2026-12-06T02:02:22Z",
+  "/issues": "2026-12-06T02:02:22Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

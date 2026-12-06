@@ -13,10 +13,13 @@ export const REPORT_LANGUAGES = {
   id: "Bahasa Indonesia",
   ko: "한국어",
   zh: "简体中文",
-  ar: "العربية"
+  ar: "العربية",
+  he: "עברית",
+  fa: "فارسی",
+  ur: "اردو"
 };
 
-export const RTL_LANGUAGES = Object.freeze(["ar"]);
+export const RTL_LANGUAGES = Object.freeze(["ar", "he", "fa", "ur"]);
 
 export function languageDirection(code) {
   return RTL_LANGUAGES.includes(String(code || "")) ? "rtl" : "ltr";

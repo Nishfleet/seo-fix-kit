@@ -2,6 +2,7 @@ import { hasFixFileSubscription } from "../../shared/offers.js";
 import { json } from "./http.js";
 import { offerEntitlementsForOwner } from "./offers.js";
 import { hasPaidFixPackForReport } from "./paid-features.js";
+import { readOnlyGraceCovers } from "./retention.js";
 
 export const PLAN_REQUIRED_MESSAGE =
   "This report's details and fixes come with a paid plan, or unlock just this report with a Fix Pack.";
@@ -16,7 +17,8 @@ export async function hasFullReportAccess(env, access, reportId = "") {
   const ownerEmail = access?.ownerEmail || "";
   if (!ownerEmail) return false;
   if (await hasPaidFixPackForReport(env, ownerEmail, reportId)) return true;
-  return hasFixFileSubscription(await offerEntitlementsForOwner(env, ownerEmail));
+  if (hasFixFileSubscription(await offerEntitlementsForOwner(env, ownerEmail))) return true;
+  return readOnlyGraceCovers(env, ownerEmail, reportId);
 }
 
 export function planRequiredResponse() {

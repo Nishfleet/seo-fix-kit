@@ -30,7 +30,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
 import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
-import { previousVerticalPagesForAudit } from "../lib/verticals.js";
+import { previousPagesForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
@@ -900,7 +900,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     webRiskForAudit(env, row),
     googleListingsForAudit(env, row).catch(() => null)
   ]);
-  const previousVerticalPages = await previousVerticalPagesForAudit(env, row).catch(() => []);
+  const previous = await previousPagesForAudit(env, row).catch(() => ({ verticalPages: [], cacheStates: [] }));
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
@@ -941,7 +941,8 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     cruxHistory,
     webRisk,
     googleListings,
-    previousVerticalPages
+    previousVerticalPages: previous.verticalPages,
+    previousCacheStates: previous.cacheStates
   };
 }
 function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows }) {
@@ -969,7 +970,8 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     microsoftAdsAccount: inputs.microsoftAdsAccount || null,
     cruxHistory: inputs.cruxHistory || null,
     discoverNews: searchData.discoverNews || null,
-    previousVerticalPages: inputs.previousVerticalPages || []
+    previousVerticalPages: inputs.previousVerticalPages || [],
+    previousCacheStates: inputs.previousCacheStates || []
   };
 }
 
