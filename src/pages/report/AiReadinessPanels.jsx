@@ -140,6 +140,7 @@ export function AiAnswerReadinessPanel({ audit }) {
             }
           />
         ))}
+        {checks.agentReadiness?.nlweb?.checked && <NlwebRow nlweb={checks.agentReadiness.nlweb} />}
         {summary.llmsTxtStatus === "reachable" ? (
           <AiReadinessRow
             state="live"
@@ -159,6 +160,32 @@ export function AiAnswerReadinessPanel({ audit }) {
         )}
       </div>
     </section>
+  );
+}
+
+function NlwebRow({ nlweb }) {
+  if (nlweb.schemaOrg)
+    return (
+      <AiReadinessRow
+        state="live"
+        label="NLWeb"
+        title="NLWeb /ask answers with schema.org"
+        detail={`${nlweb.results} result${nlweb.results === 1 ? "" : "s"}: ${nlweb.types.join(", ")}`}
+        proof="Agents can ask your site questions in plain language and get structured answers."
+      />
+    );
+  return (
+    <AiReadinessRow
+      state="lost"
+      label="NLWeb"
+      title={nlweb.answers ? "NLWeb /ask answers without schema.org items" : "No NLWeb /ask endpoint"}
+      detail="Optional endpoint"
+      proof={
+        nlweb.answers
+          ? "Return each result as a schema.org object (schema_object) so agents can read it."
+          : "Optional. NLWeb lets agents ask your site questions; Cloudflare AutoRAG and the open-source NLWeb server can add it."
+      }
+    />
   );
 }
 

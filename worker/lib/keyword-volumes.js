@@ -12,7 +12,7 @@ import { monthPoints } from "../../shared/keyword-trends.js";
 import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
-import { paidPlanKey } from "./spend-budget.js";
+import { jobScope, paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const TIMEOUT_MS = 30_000;
@@ -75,13 +75,13 @@ export function keywordVolumeProviders(env) {
   return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
 }
 
-export async function paidPlanCap(env, ownerEmail, accessMode, caps) {
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+export async function paidPlanCap(env, ownerEmail, accessMode, caps, scope = null) {
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, scope);
   return plan ? caps[plan] || 0 : 0;
 }
 
-export function keywordVolumeCap(env, ownerEmail, accessMode = "") {
-  return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS);
+export function keywordVolumeCap(env, ownerEmail, accessMode = "", scope = null) {
+  return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS, scope);
 }
 
 async function requestJson(fetcher, url, init) {
@@ -411,7 +411,12 @@ export async function keywordVolumesForAudit(
   const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
   if (!host || !rows.length) return null;
   try {
-    const cap = await keywordVolumeCap(env, String(job.owner_email || ""), String(job.access_mode || ""));
+    const cap = await keywordVolumeCap(
+      env,
+      String(job.owner_email || ""),
+      String(job.access_mode || ""),
+      jobScope(job)
+    );
     const keywords = pickVolumeKeywords(rows, cap);
     if (!keywords.length) return null;
     const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
@@ -462,7 +467,13 @@ export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsol
   const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
   if (!KEYWORD_MARKETS[market].googleGeo) return null;
   try {
-    const cap = await paidPlanCap(env, String(job.owner_email || ""), String(job.access_mode || ""), KEYWORD_IDEA_CAPS);
+    const cap = await paidPlanCap(
+      env,
+      String(job.owner_email || ""),
+      String(job.access_mode || ""),
+      KEYWORD_IDEA_CAPS,
+      jobScope(job)
+    );
     if (!cap) return null;
     const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
     const known = pickVolumeKeywords(rows, 1000);

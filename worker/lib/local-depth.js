@@ -4,7 +4,7 @@ import { pickListing } from "../../shared/google-listing-rules.js";
 import { cityOf } from "../../shared/local-seo-pack.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, configuredEngines } from "./ai-answer-engines.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson, safeHostname } from "./text.js";
 
 export const LOCAL_AI_PROMPT_CAPS = Object.freeze({
@@ -100,7 +100,7 @@ export async function localDepthForAudit(
   const gridReady = localRankGrid?.status === "ready";
   if (!listing && !gridReady && !localSeo?.enabled) return null;
   try {
-    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""));
+    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
     if (!plan) return null;
     const previous = await previousLocalSnapshot(env, ownerEmail, site);
     const profile = profileSnapshot({ listing, business: gridReady ? localRankGrid.business : null });

@@ -335,8 +335,74 @@ test("the uninstall webhook needs HighLevel's signature and then deletes the tok
   assert.equal(db.rows("SELECT * FROM ghl_connections").length, 0);
 });
 
+test("a replayed or stale uninstall can't delete a newer install", async (t) => {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { call, db } = world(t, {
+    GHL_WEBHOOK_PUBLIC_KEY: publicKey.export({ type: "spki", format: "pem" }).toString()
+  });
+  const send = async (event) => {
+    const raw = JSON.stringify(event);
+    return (
+      await call("/api/webhooks/gohighlevel", {
+        method: "POST",
+        cookie: "",
+        body: raw,
+        headers: { "x-ghl-signature": sign(null, Buffer.from(raw), privateKey).toString("base64") }
+      })
+    ).json();
+  };
+  const base = { type: "UNINSTALL", appId: "app123", locationId: "loc_1" };
+  const installedBefore = new Date(Date.now() - 60_000).toISOString();
+  await call("/api/gohighlevel/callback?code=loc-code");
+  const old = await send({ ...base, webhookId: "w-old", timestamp: new Date(Date.now() - 3_600_000).toISOString() });
+  assert.match(old.ignored, /too old/);
+  const beforeInstall = await send({ ...base, webhookId: "w-1", timestamp: installedBefore });
+  assert.equal(beforeInstall.removed, 0, "an uninstall sent before the reinstall leaves it alone");
+  assert.equal(db.rows("SELECT * FROM ghl_connections").length, 1);
+  const fresh = { ...base, webhookId: "w-2", timestamp: new Date(Date.now() + 1000).toISOString() };
+  assert.equal((await send(fresh)).removed, 1);
+  await call("/api/gohighlevel/callback?code=loc-code");
+  const replay = await send(fresh);
+  assert.match(replay.ignored, /already handled/);
+  assert.equal(db.rows("SELECT * FROM ghl_connections").length, 1);
+});
+
 test("the webhook is refused while its public key is missing", async (t) => {
   const { call } = world(t);
   const response = await call("/api/webhooks/gohighlevel", { method: "POST", cookie: "", body: { type: "UNINSTALL" } });
   assert.equal(response.status, 503);
+});
+
+test("two refreshes at once spend the refresh token once, and a lost race keeps the good token", async (t) => {
+  const { call, db, env, fake } = world(t);
+  await call("/api/gohighlevel/callback?code=loc-code");
+  const row = () => db.rows("SELECT * FROM ghl_connections")[0];
+  const later = Date.now() + 25 * HOUR;
+  const tokens = await Promise.all([
+    ghlAccessToken(env, row(), undefined, later),
+    ghlAccessToken(env, row(), undefined, later)
+  ]);
+  assert.deepEqual(tokens, ["at_2", "at_2"]);
+  assert.equal(fake.calls.filter((item) => item.form?.grant_type === "refresh_token").length, 1);
+
+  const sealed = await import("../worker/lib/secret-box.js");
+  const stale = {
+    ...row(),
+    token_sealed: await sealed.sealJson(
+      env,
+      { accessToken: "x", refreshToken: "dead", expiresAt: 0 },
+      `ghl:${OWNER}:loc_1`
+    )
+  };
+  assert.equal(await ghlAccessToken(env, stale, undefined, later), "at_2", "another isolate already refreshed");
+  assert.equal(row().status, "active");
+  assert.equal(db.rows("SELECT * FROM broken_connections").length, 0);
+
+  db.sqlite.prepare("UPDATE ghl_connections SET token_sealed = ?").run(stale.token_sealed);
+  await assert.rejects(ghlAccessToken(env, row(), undefined, later), /Reconnect HighLevel/);
+  assert.deepEqual(
+    db.rows("SELECT service, ref FROM broken_connections"),
+    [{ service: "highlevel", ref: "loc_1" }],
+    "a real expiry is queued for a connection.broken alert"
+  );
 });

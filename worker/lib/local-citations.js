@@ -4,7 +4,7 @@ import { citationQuery, citationResult } from "../../shared/local-seo-pack.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 
 const SEARCH_URL = "https://google.serper.dev/search";
 const TIMEOUT_MS = 20_000;
@@ -49,7 +49,7 @@ export async function localCitationsForAudit(env, job, { localSeo, fetcher = ven
   if (!String(env?.SERPER_API_KEY || "").trim() || !localSeo?.enabled || !localSeo.businessName) return null;
   try {
     const ownerEmail = String(job?.owner_email || "");
-    const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""));
+    const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
     if (!plan) return null;
     const host = (() => {
       try {

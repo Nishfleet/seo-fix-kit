@@ -54,6 +54,28 @@ export async function hasAgencyWorkspace(env, ownerEmail, access = null) {
   return Boolean(row);
 }
 
+export const SUBSCRIPTION_MESSAGE =
+  "This keeps running every day, so it comes with Pro and Agency Workspace. A Fix Pack is one-time and doesn't include it.";
+
+export const SUBSCRIPTION_OWNERS_SQL = `SELECT owner_email FROM offer_entitlements WHERE offer_key IN
+  ('proof_monitoring', 'agency_workspace') AND status = 'active' AND revoked_at IS NULL`;
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {{ accessMode?: unknown } | null} [access]
+ * @returns {Promise<boolean>}
+ */
+export async function hasSubscriptionPlan(env, ownerEmail, access = null) {
+  if (access?.accessMode === "founder-override") return true;
+  if (!ownerEmail) return false;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS paid FROM (${SUBSCRIPTION_OWNERS_SQL}) s WHERE s.owner_email = ? LIMIT 1`
+  )
+    .bind(ownerEmail)
+    .first();
+  return Boolean(row);
+}
+
 export function agencyWorkspaceLockedResponse() {
   return json({ error: AGENCY_WORKSPACE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
 }
