@@ -213,3 +213,33 @@ test("every report language is a two-letter route code with an English name, and
   assert.deepEqual(Object.keys(UI_LANGUAGE_NAMES_EN).sort(), [...codes].sort());
   assert.equal(languageDirection(undefined), "ltr");
 });
+
+test("sentences built from values translate through {0} patterns, in text and attributes alike", async () => {
+  const { translateText, uiPatternOf } = await import("../shared/ui-language.js");
+  const { extractStrings } = await import("../server/extract-ui-strings.js");
+  const found = extractStrings(
+    "const a = `Copied ${count} rows. Paste into a Google Sheet.`; const b = <a className={`tab-${key}`} href={`/beta/reports/${id}`} />;",
+    "x.jsx"
+  );
+  assert.ok(found.includes("Copied {0} rows. Paste into a Google Sheet."));
+  assert.ok(!found.some((text) => /tab-|beta\/reports/.test(text)), "class names and paths stay out");
+  for (const noise of [
+    ["https://", "/"],
+    ["", " · ", ""],
+    ["", "px"]
+  ])
+    assert.equal(uiPatternOf(noise), "", noise.join("|"));
+  const dictionary = {
+    "Renews {0} on {1}.": "Se renueva el {1}, {0}.",
+    monthly: "mensual",
+    "Copied {0} rows. Paste into a Google Sheet.": "Copiadas {0} filas. Pégalas en una hoja de Google.",
+    "Copy for Sheets": "Copiar para Sheets"
+  };
+  assert.equal(translateText(" Renews monthly on 3 Jan 2027. ", dictionary), " Se renueva el 3 Jan 2027, mensual. ");
+  assert.equal(
+    translateText("Copied 12 rows. Paste into a Google Sheet.", dictionary),
+    "Copiadas 12 filas. Pégalas en una hoja de Google."
+  );
+  assert.equal(translateText("Copy for Sheets", dictionary), "Copiar para Sheets");
+  assert.equal(translateText("Renews soon", dictionary), "Renews soon");
+});

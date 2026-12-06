@@ -49,6 +49,7 @@ import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerD
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
 import "../../app.css";
+import { sentences } from "../../lib/sentences.js";
 const loadReportView = () => import("../report/ReportView.jsx");
 const ReportView = lazy(() => loadReportView().then((module) => ({ default: module.ReportView })));
 
@@ -210,7 +211,7 @@ export function BetaApp() {
   const [siteStatus, setSiteStatus] = useState("idle");
   const [siteMessage, setSiteMessage] = useState("");
   const [scheduleStatus, setScheduleStatus] = useState("idle");
-  const [scheduleMessage, setScheduleMessage] = useState("");
+  const [scheduleMessage, setScheduleMessage] = useState(/** @type {string | string[]} */ (""));
   const [developerStatus, setDeveloperStatus] = useState("idle");
   const [developerMessage, setDeveloperMessage] = useState("");
   const [apiTokenSecret, setApiTokenSecret] = useState("");
@@ -433,13 +434,11 @@ export function BetaApp() {
     const done = batch.length - failed;
     setScheduleStatus(failed || skipped ? "error" : "success");
     setScheduleMessage(
-      [
+      sentences([
         `Weekly checks are on for ${done} ${done === 1 ? "site" : "sites"}.`,
         failed ? `${failed} didn’t turn on. Try those again.` : "",
         skipped ? `${skipped} skipped because you’ve used all your weekly checks.` : ""
-      ]
-        .filter(Boolean)
-        .join(" ")
+      ])
     );
     await refreshAccount();
   }

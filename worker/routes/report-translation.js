@@ -25,7 +25,7 @@ export const translatorConfigured = (env) => Boolean(env.AI_VISIBILITY_ANTHROPIC
 
 const REPORT_AUDIENCE = "for the owner of a website reading an SEO audit.";
 export const UI_AUDIENCE =
-  "for the buttons, labels and messages of an SEO audit web app. Some strings are pieces of one sentence split around a number or a name (they may start or end with a space or comma); translate each piece so the sentence still reads naturally when the pieces are joined back in order.";
+  "for the buttons, labels and messages of an SEO audit web app. Some strings are pieces of one sentence split around a number or a name (they may start or end with a space or comma); translate each piece so the sentence still reads naturally when the pieces are joined back in order. Placeholders such as {0} and {1} stand for a number or a name: keep each one exactly as written, once, and move it where the language needs it.";
 
 function translatorPrompt(language, strings, audience = REPORT_AUDIENCE) {
   return [

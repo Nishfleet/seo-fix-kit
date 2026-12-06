@@ -5,6 +5,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { aiFixAction, loadAiFixes } from "../../lib/requests.js";
 import "./AiFixesPanel.css";
+import { sentences } from "../../lib/sentences.js";
 
 const GoldenPages = lazy(() => import("./GoldenPages.jsx"));
 
@@ -188,10 +189,10 @@ export default function AiFixesPanel({ reportId }) {
       const notes = [
         result.problems?.length ? `Still missing for rich results: ${result.problems.join("; ")}.` : "",
         result.leftOut?.length ? `Left out because your page doesn’t say it: ${result.leftOut.join(", ")}.` : ""
-      ].filter(Boolean);
+      ];
       setMessage({
         tone: "good",
-        text: `Added ${(result.types || []).join(", ") || "structured data"} for review below. ${notes.join(" ")}`.trim()
+        text: sentences([`Added ${(result.types || []).join(", ") || "structured data"} for review below.`, ...notes])
       });
     },
     onError: (caught) => setMessage({ tone: "error", text: caught.message })

@@ -61,12 +61,57 @@ export function pickUiLanguage(stored, browserLanguages = []) {
   return "en";
 }
 
+const SLOT = /\{(\d)\}/g;
+const patternCache = new WeakMap();
+
+export function uiPatternOf(quasis) {
+  if (quasis.length < 2) return "";
+  const pattern = collapse(quasis.map((part, index) => (index ? `{${index - 1}}${part}` : part)).join(""));
+  const literal = collapse(quasis.join(" "));
+  if (!/\p{L}{3,}/u.test(literal)) return "";
+  if (!uiStringOf(pattern.replace(SLOT, "Name"))) return "";
+  return pattern;
+}
+
+function compiledPatterns(dictionary) {
+  let list = patternCache.get(dictionary);
+  if (list) return list;
+  list = [];
+  for (const [source, target] of Object.entries(dictionary)) {
+    if (!source.includes("{0}") || typeof target !== "string") continue;
+    const pieces = source.split(SLOT);
+    const literals = pieces.filter((_, index) => index % 2 === 0);
+    const slots = pieces.filter((_, index) => index % 2 === 1).map(Number);
+    const body = literals.map((part) => part.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&")).join("([\\s\\S]+?)");
+    const longest = literals.reduce((best, part) => (part.length > best.length ? part : best), "");
+    list.push({ regex: new RegExp(`^${body}$`), slots, target, longest, weight: literals.join("").length });
+  }
+  list.sort((a, b) => b.weight - a.weight);
+  patternCache.set(dictionary, list);
+  return list;
+}
+
+function translatePattern(key, dictionary) {
+  for (const { regex, slots, target, longest } of compiledPatterns(dictionary)) {
+    if (!key.includes(longest)) continue;
+    const found = key.match(regex);
+    if (!found) continue;
+    const values = [];
+    slots.forEach((slot, index) => {
+      const value = found[index + 1];
+      values[slot] = dictionary[collapse(value)] || value;
+    });
+    return target.replace(SLOT, (whole, slot) => values[Number(slot)] ?? whole);
+  }
+  return "";
+}
+
 export function translateText(value, dictionary) {
   const raw = String(value ?? "");
   if (!dictionary) return raw;
   const match = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
   const key = collapse(match[2]);
-  const hit = key && dictionary[key];
+  const hit = key && (dictionary[key] || (/\p{L}/u.test(key) && translatePattern(key, dictionary)));
   return hit ? `${match[1]}${hit}${match[3]}` : raw;
 }
 
