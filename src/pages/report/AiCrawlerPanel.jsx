@@ -196,6 +196,38 @@ export default function AiCrawlerPanel({ reportId }) {
               </ul>
             </details>
           )}
+          {summary.crawledNeverCited?.count > 0 && (
+            <details>
+              <summary>
+                {`Pages AI crawlers read but no AI answer cites (${formatCount(summary.crawledNeverCited.count)} of ${formatCount(summary.crawledNeverCited.readPages)})`}
+              </summary>
+              <p className="quiet-note">
+                Read by AI crawlers in the last {summary.windowDays} days and never cited in your tracked AI answers in
+                90 days. Answer-time fetches come first: those pages were read for a live question and still lost.
+              </p>
+              <TableExport
+                filename="pages-crawled-never-cited"
+                label="pages AI read but never cited"
+                rows={[
+                  ["Page", "AI visits", "Crawlers", "Read for a live answer"],
+                  ...summary.crawledNeverCited.pages.map((page) => [
+                    page.path,
+                    page.hits,
+                    page.crawlers.join(" "),
+                    page.answers ? "yes" : "no"
+                  ])
+                ]}
+              />
+              <ul>
+                {summary.crawledNeverCited.pages.map((page) => (
+                  <li key={page.path}>
+                    {page.path}{" "}
+                    <span className="quiet-note">{`${formatCount(page.hits)} visits · ${page.crawlers.join(", ")}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {summary.neverCrawledByAi.length > 0 && (
             <details>
               <summary>Audited pages no AI crawler fetched in {summary.windowDays} days</summary>
