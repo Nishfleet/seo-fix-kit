@@ -81,6 +81,7 @@ import * as sso from "./routes/sso.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
 import * as realVisitors from "./routes/real-visitors.js";
+import * as aiTrafficApi from "./routes/ai-traffic-api.js";
 import * as siteNotes from "./routes/site-notes.js";
 import * as siteSegments from "./routes/site-segments.js";
 import * as siteProfile from "./routes/site-profile.js";
@@ -170,7 +171,9 @@ import {
   markLargeRenderedCrawlReadyToMerge,
   processLargeRenderedCrawlBatch,
   retryLargeRenderedCrawl,
-  saveLargeRenderedCrawlBatchProof
+  saveLargeRenderedCrawlBatchProof,
+  LARGE_CRAWL_FRONTIER_MESSAGE,
+  storeLargeCrawlFrontierChunk
 } from "./routes/large-crawls.js";
 
 const CANONICAL_HOST = "seofixkit.com";
@@ -715,6 +718,8 @@ app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
+app.get("/v1/sites/:host/ai-crawlers", route(aiTrafficApi.apiGetAiCrawlers));
+app.get("/v1/sites/:host/ai-referrals", route(aiTrafficApi.apiGetAiReferrals));
 app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
 app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));
 app.get("/v1/sites/:host/segments", route(siteSegments.apiGetSiteSegments));
@@ -1247,6 +1252,7 @@ export default {
         if (body.kind === "audit-job" && isSafeUuid(String(body.jobId || ""))) {
           await processAuditJob(env, body.jobId, { appOrigin: body.appOrigin || "https://seofixkit.com" });
         }
+        if (body.kind === LARGE_CRAWL_FRONTIER_MESSAGE) await storeLargeCrawlFrontierChunk(env, body);
         if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {
           await agency.processProspect(env, body.id, { appOrigin: body.appOrigin || "https://seofixkit.com" });
         }

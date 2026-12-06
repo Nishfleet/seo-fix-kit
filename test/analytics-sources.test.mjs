@@ -150,7 +150,7 @@ test("fake fetch per provider, errors read plainly, and private addresses are re
     RANGE,
     { fetcher: plausibleFetch, privateAddressResolver: async () => assert.fail("fixed host needs no DNS check") }
   );
-  assert.equal(seen.length, 3);
+  assert.equal(seen.length, 4, "search days, pages, engines and AI referrals");
   assert.equal(traffic.label, "Plausible");
 
   const matomoFetch = async (url) => {
@@ -330,4 +330,119 @@ test("connections refuse private hosts, bad keys and a missing seal key calmly",
   );
   assert.equal(off.status, 503);
   assert.match((await off.json()).error, /switching on soon/);
+});
+
+test("PostHog and Umami: keys checked, documented requests, search visits and AI referrals", async () => {
+  const phx = `phx_${"a".repeat(40)}`;
+  assert.match(cleanSourceConfig("posthog", { projectId: "abc", apiKey: phx }).error, /project ID/);
+  assert.match(cleanSourceConfig("posthog", { projectId: "123", apiKey: "phc_public" }).error, /personal API key/);
+  const posthog = cleanSourceConfig("posthog", { projectId: "123", apiKey: phx, baseUrl: "https://eu.posthog.com" });
+  assert.equal(posthog.config.baseUrl, "https://eu.posthog.com");
+  assert.equal(
+    cleanSourceConfig("posthog", { projectId: "123", apiKey: phx }).config.baseUrl,
+    "https://us.posthog.com"
+  );
+  const websiteId = "4fb7fa4c-5b46-438d-94b3-3a8fb9bc2e8b";
+  assert.match(cleanSourceConfig("umami", { websiteId: "nope", apiKey: "k".repeat(20) }).error, /website ID/);
+  const umami = cleanSourceConfig("umami", { websiteId, apiKey: "k".repeat(20) }).config;
+  assert.equal(umami.baseUrl, "https://api.umami.is/v1");
+
+  const hog = sourceRequests("posthog", posthog.config, RANGE);
+  assert.equal(hog.daily.url, "https://eu.posthog.com/api/projects/123/query/");
+  assert.equal(hog.daily.init.headers.authorization, `Bearer ${phx}`);
+  const sql = JSON.parse(hog.daily.init.body).query;
+  assert.equal(sql.kind, "HogQLQuery");
+  assert.match(sql.query, /toDateTime\('2026-11-01 00:00:00'\)/);
+  assert.match(sql.query, /toDateTime\('2026-11-04 00:00:00'\)/);
+  assert.equal(
+    new URL(sourceRequests("umami", umami, RANGE).referrers.url).pathname,
+    `/v1/websites/${websiteId}/metrics`
+  );
+  assert.equal(
+    new URL(sourceRequests("umami", { ...umami, baseUrl: "https://stats.example.com" }, RANGE).referrers.url).pathname,
+    `/api/websites/${websiteId}/metrics`
+  );
+
+  const hogFetch = async (url, init) => {
+    const query = JSON.parse(init.body).query.query;
+    return Response.json({
+      results: query.includes("toDate(timestamp)")
+        ? [
+            ["2026-11-01", "www.google.com", 5, 6],
+            ["2026-11-02", "duckduckgo.com", 1, 1],
+            ["2026-11-01", "chatgpt.com", 2, 3],
+            ["2026-11-01", "news.ycombinator.com", 9, 9]
+          ]
+        : [
+            ["/pricing", "www.google.com", 4, 5],
+            ["/guide", "perplexity.ai", 1, 2]
+          ]
+    });
+  };
+  const hogTraffic = await fetchSourceTraffic("posthog", posthog.config, RANGE, { fetcher: hogFetch, ...publicDns });
+  assert.deepEqual(hogTraffic.totals, { visitors: 6, sessions: 7 });
+  assert.deepEqual(
+    hogTraffic.engines.map((row) => row.source),
+    ["Google", "DuckDuckGo"]
+  );
+  assert.deepEqual(hogTraffic.pages[0], { path: "/pricing", visitors: 4, sessions: 5 });
+  assert.equal(hogTraffic.aiReferrals.sessions, 3);
+  assert.deepEqual(hogTraffic.aiReferrals.sources, [{ source: "ChatGPT", sessions: 3 }]);
+  assert.deepEqual(hogTraffic.aiReferrals.pages, [{ path: "/guide", sessions: 2 }]);
+
+  const asked = [];
+  const umamiFetch = async (url, init) => {
+    const parsed = new URL(url);
+    asked.push(
+      `${parsed.pathname.split("/").at(-1)}:${parsed.searchParams.get("referrer") || parsed.searchParams.get("type")}`
+    );
+    assert.equal(init.headers["x-umami-api-key"], "k".repeat(20));
+    if (parsed.searchParams.get("type") === "referrer")
+      return Response.json([
+        { x: "google.com", y: 12 },
+        { x: "bing.com", y: 3 },
+        { x: "claude.ai", y: 4 },
+        { x: "github.com", y: 7 }
+      ]);
+    if (parsed.pathname.endsWith("/pageviews"))
+      return Response.json({
+        pageviews: [],
+        sessions: [{ x: "2026-11-01 00:00:00", y: parsed.searchParams.get("referrer") === "google.com" ? 12 : 3 }]
+      });
+    return Response.json([{ x: "/", y: 2 }]);
+  };
+  const umamiTraffic = await fetchSourceTraffic("umami", umami, RANGE, { fetcher: umamiFetch, ...publicDns });
+  assert.deepEqual(asked.sort(), [
+    "metrics:bing.com",
+    "metrics:google.com",
+    "metrics:referrer",
+    "pageviews:bing.com",
+    "pageviews:google.com"
+  ]);
+  assert.deepEqual(umamiTraffic.totals, { visitors: 15, sessions: 15 });
+  assert.deepEqual(umamiTraffic.daily, [{ date: "2026-11-01", visitors: 15, sessions: 15 }]);
+  assert.deepEqual(umamiTraffic.aiReferrals.sources, [{ source: "Claude", sessions: 4 }]);
+});
+
+test("the older sources report AI assistant visits too", () => {
+  const plausible = mapSourceResponses("plausible", {
+    ai: {
+      results: [
+        { dimensions: ["ChatGPT", "/blog/a"], metrics: [4, 5] },
+        { dimensions: ["Twitter", "/"], metrics: [9, 9] }
+      ]
+    }
+  });
+  assert.deepEqual(plausible.aiReferrals, {
+    sessions: 5,
+    sources: [{ source: "ChatGPT", sessions: 5 }],
+    pages: [{ path: "/blog/a", sessions: 5 }]
+  });
+  const fathom = mapSourceResponses("fathom", {
+    daily: [{ date: "2026-11-01", referrer_hostname: "www.perplexity.ai", visits: 2, uniques: 2 }],
+    pages: [{ pathname: "/x", referrer_hostname: "www.perplexity.ai", visits: 2, uniques: 2 }]
+  });
+  assert.equal(fathom.aiReferrals.sources[0].source, "Perplexity");
+  const matomo = mapSourceResponses("matomo", { ai: [{ label: "gemini.google.com", nb_visits: 6 }] });
+  assert.equal(matomo.aiReferrals.sessions, 6);
 });

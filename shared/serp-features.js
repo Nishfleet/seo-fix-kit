@@ -11,7 +11,8 @@ export const FEATURE_LABELS = Object.freeze({
   img: "Images",
   forum: "Forums",
   ad: "Ads",
-  kg: "Knowledge panel"
+  kg: "Knowledge panel",
+  aimode_site: "AI Mode site card"
 });
 
 const BLOCK_PIXELS = Object.freeze({
