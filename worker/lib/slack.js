@@ -222,7 +222,9 @@ const REPAIR_HEADERS = {
   "repair_action.approved": "Fix approved",
   "repair_action.applied": "Fix applied, waiting for a rerun",
   "repair_action.fixed": "Fix confirmed by rerun",
-  "repair_action.regressed": "A fixed problem is back"
+  "repair_action.regressed": "A fixed problem is back",
+  "repair_action.client_approved": "Your client approved a fix",
+  "repair_action.client_rejected": "Your client rejected a fix"
 };
 
 /** @param {string} eventType

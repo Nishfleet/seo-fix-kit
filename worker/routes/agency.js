@@ -11,6 +11,7 @@ import {
   formatMoney,
   mergeWorkLog,
   parseProspectList,
+  portalFixesHtml,
   portalHomeHtml,
   portalLoginHtml,
   portalMessageHtml,
@@ -33,11 +34,19 @@ import { implementationByHost, reportInsights } from "../lib/agency-insights.js"
 import { clientEmailBrand, clientEmailSender } from "../lib/agency-sender.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail } from "../lib/email.js";
+import { scheduleRepairActionWebhook, updateRepairActionRecord } from "../lib/repair-agent-actions.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
-import { checkQuotaSet, randomToken, requestIpHash, sha256Hex } from "../lib/security.js";
+import {
+  checkQuotaSet,
+  constantTimeEqual,
+  hmacSha256Hex,
+  randomToken,
+  requestIpHash,
+  sha256Hex
+} from "../lib/security.js";
 import { cleanText, dayWindow, hourWindow, normalizeEmail, parseJson, randomHex, workerAppHost } from "../lib/text.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
@@ -296,7 +305,7 @@ export async function getAgencyWorkLog(request, env, params) {
   if (!host) return json({ error: "Client not found." }, 404);
   const [first, second] = hostVariants(host);
   const db = env.WAITLIST_DB;
-  const [audits, fixes, shares, proposals, notes] = await Promise.all([
+  const [audits, fixes, shares, proposals, notes, decisions] = await Promise.all([
     db
       .prepare(
         `SELECT id, score, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? ORDER BY created_at
@@ -331,6 +340,15 @@ export async function getAgencyWorkLog(request, env, params) {
           LIMIT 200`
       )
       .bind(gate.owner, host)
+      .all(),
+    db
+      .prepare(
+        `SELECT a.report_id, a.client_decision, a.client_decided_by, a.client_decided_at, a.client_note, q.title FROM
+          repair_agent_actions a JOIN audit_reports r ON r.id = a.report_id JOIN repair_queue_items q ON q.id =
+          a.queue_item_id WHERE a.owner_email = ? AND r.owner_email = ? AND r.target_host IN (?, ?) AND
+          a.client_decided_at IS NOT NULL ORDER BY a.client_decided_at DESC LIMIT 100`
+      )
+      .bind(gate.owner, gate.owner, first, second)
       .all()
   ]);
   const entries = [];
@@ -373,6 +391,15 @@ export async function getAgencyWorkLog(request, env, params) {
       entries.push({ at: row.first_viewed_at, kind: "proposal", text: `Client opened ${row.title}` });
   }
   for (const row of notes.results) entries.push({ at: row.created_at, kind: row.kind, text: row.note });
+  for (const row of decisions.results) {
+    const note = row.client_note ? `: “${cleanText(row.client_note, 300)}”` : "";
+    entries.push({
+      at: row.client_decided_at,
+      kind: "approval",
+      text: `${row.client_decided_by} ${row.client_decision === "approved" ? "approved" : "rejected"} ${cleanText(row.title, 220)}${note}`,
+      reportId: row.report_id
+    });
+  }
   return jsonNoStore({ ok: true, host, entries: mergeWorkLog(entries) });
 }
 
@@ -980,7 +1007,7 @@ async function portalLoginQuota(request, env, userEmail) {
   ]);
 }
 
-export async function clientPortal(request, env, _params, origin) {
+export async function clientPortal(request, env, _params, origin, ctx) {
   const context = await portalContext(request, env);
   if (!context || !(await hasAgencyExtras(env, context.owner))) {
     return htmlResponse(
@@ -1087,8 +1114,11 @@ export async function clientPortal(request, env, _params, origin) {
   if (!userEmail || !hosts.length) return htmlResponse(portalLoginHtml({ branding, origin, action: `${base}/login` }));
   if (request.method === "POST" && action === "reports" && value && rest[2] === "comments")
     return portalComment(request, env, { owner, hosts, reportId: value, base, origin, userEmail });
-  if (action === "reports" && value)
-    return portalReport(env, { owner, hosts, reportId: value, branding, origin, base });
+  if (action === "reports" && value) {
+    const portal = { owner, hosts, reportId: value, branding, origin, base, userEmail };
+    if (request.method === "POST" && rest[2] === "fixes") return portalDecision(request, env, ctx, portal);
+    return portalReport(request, env, portal);
+  }
   const clients = [];
   const implementation = await implementationByHost(
     env,
@@ -1125,6 +1155,119 @@ export async function clientPortal(request, env, _params, origin) {
   return htmlResponse(portalHomeHtml({ branding, origin, base, email: userEmail, clients }));
 }
 
+const portalCsrf = async (request) => {
+  const token = cookieValue(request, PORTAL_COOKIE);
+  return token ? hmacSha256Hex(token, "portal-csrf") : "";
+};
+
+async function pendingClientFixes(env, owner, host) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT a.id, a.proposed_change, q.title, q.severity, q.page_label, q.page_url FROM repair_agent_actions a JOIN
+      repair_queue_items q ON q.id = a.queue_item_id JOIN audit_reports r ON r.id = a.report_id WHERE a.owner_email = ?
+      AND r.owner_email = ? AND r.target_host = ? AND a.approval_state = 'drafted' AND a.execution_state = 'not_started'
+      AND NOT EXISTS ( SELECT 1 FROM repair_agent_actions b WHERE b.queue_item_id = a.queue_item_id AND b.created_at >
+      a.created_at ) ORDER BY a.created_at DESC LIMIT 50`
+  )
+    .bind(owner, owner, host)
+    .all();
+  return rows.results.map((row) => ({
+    id: row.id,
+    title: cleanText(row.title, 220),
+    severity: cleanText(row.severity, 20),
+    page: cleanText(row.page_label || row.page_url, 200),
+    change: cleanText(row.proposed_change, 1200)
+  }));
+}
+
+async function portalDecisionQuota(request, env, owner, userEmail) {
+  const hour = hourWindow(new Date());
+  return checkQuotaSet(env, [
+    {
+      bucket: `portal-decision:ip:${hour.key}:${await requestIpHash(request)}`,
+      limit: 120,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "limit"
+    },
+    {
+      bucket: `portal-decision:email:${hour.key}:${await sha256Hex(`${owner}|${userEmail}`)}`,
+      limit: 60,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "limit"
+    }
+  ]);
+}
+
+async function portalDecision(request, env, ctx, { owner, hosts, reportId, branding, origin, base, userEmail }) {
+  const back = (notice) =>
+    new Response(null, {
+      status: 303,
+      headers: secureHeaders({
+        location: `${base}/reports/${reportId}?done=${notice}#fixes`
+      })
+    });
+  const form = await request.formData().catch(() => null);
+  const expected = await portalCsrf(request);
+  if (!expected || !constantTimeEqual(String(form?.get("csrf") || ""), expected)) {
+    return htmlResponse(
+      portalMessageHtml({ branding, origin, title: "Request refused", message: "Reload the report and try again." }),
+      403
+    );
+  }
+  const decision = { approve: "approved", reject: "rejected" }[String(form.get("decision") || "")];
+  const actionId = String(form.get("action_id") || "").slice(0, 80);
+  if (!decision || !actionId) return back("stale");
+  const quota = await portalDecisionQuota(request, env, owner, userEmail);
+  if (!quota.ok) return back("limit");
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT a.report_id, r.id, r.url, r.target_host, r.report_json, r.created_at, r.updated_at, q.title FROM
+      repair_agent_actions a JOIN audit_reports r ON r.id = a.report_id JOIN repair_queue_items q ON q.id =
+      a.queue_item_id WHERE a.id = ? AND a.owner_email = ? AND r.owner_email = ? LIMIT 1`
+  )
+    .bind(actionId, owner, owner)
+    .first();
+  if (!row || !hosts.some((item) => item.host === row.target_host)) {
+    return htmlResponse(
+      portalMessageHtml({ branding, origin, title: "Fix not available", message: "Ask your agency for an update." }),
+      404
+    );
+  }
+  const report = { ...parseJson(await reportJsonForRow(env, row), {}), id: row.id };
+  const note = decision === "rejected" ? cleanText(String(form.get("note") || ""), 300) : "";
+  const result = await updateRepairActionRecord(
+    env,
+    { ownerEmail: owner },
+    row.id,
+    report,
+    actionId,
+    { approvalState: decision === "approved" ? "approved" : "ignored" },
+    { client: { decision, decidedBy: userEmail, note } }
+  );
+  if (!result.ok) return back("stale");
+  for (const eventType of result.events) {
+    scheduleRepairActionWebhook(
+      { env, ownerEmail: owner, ctx, report, label: "portal decision webhook failed" },
+      eventType,
+      result.action
+    );
+  }
+  const client = hosts.find((item) => item.host === row.target_host);
+  const site = client?.name || row.target_host;
+  const title = cleanText(row.title, 220);
+  const verb = decision === "approved" ? "approved" : "rejected";
+  const link = `${String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "")}/beta/reports/${encodeURIComponent(row.id)}`;
+  await sendWorkerEmail(env, {
+    to: owner,
+    subject: `${site}: ${userEmail} ${verb} a fix`,
+    preheader: title,
+    tag: "client-portal-decision",
+    text: `${userEmail} ${verb} "${title}" on ${row.target_host}.${note ? `\n\nTheir note: ${note}` : ""}\n\nOpen the repair queue: ${link}`,
+    html: `<p>${escapeHtml(userEmail)} ${verb} <strong>${escapeHtml(title)}</strong> on ${escapeHtml(row.target_host)}.</p>${note ? `<p>Their note: ${escapeHtml(note)}</p>` : ""}<p><a href="${escapeHtml(link)}">Open the repair queue</a></p>`
+  }).catch(() => {});
+  return back(decision);
+}
+
 async function portalReportRow(env, { owner, hosts, reportId }) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json, target_host, expires_at FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
@@ -1142,7 +1285,7 @@ const portalIssues = (report) =>
     .filter((finding) => finding?.id && finding.title && finding.severity !== "good")
     .map((finding) => ({ id: finding.id, title: finding.title }));
 
-async function portalReport(env, { owner, hosts, reportId, branding, origin, base }) {
+async function portalReport(request, env, { owner, hosts, reportId, branding, origin, base }) {
   const row = await portalReportRow(env, { owner, hosts, reportId });
   if (!row) {
     return htmlResponse(
@@ -1152,22 +1295,32 @@ async function portalReport(env, { owner, hosts, reportId, branding, origin, bas
   }
   const report = parseJson(await reportJsonForRow(env, row), {});
   const client = hosts.find((item) => item.host === row.target_host);
-  const comments = (await reportComments(env, owner, row.id, { clientOnly: true })).map((item) =>
-    commentResponse(item)
-  );
+  const [fixes, csrf, clientSummary, rawComments] = await Promise.all([
+    pendingClientFixes(env, owner, row.target_host),
+    portalCsrf(request),
+    latestClientSummary(env, row.id),
+    reportComments(env, owner, row.id, { clientOnly: true })
+  ]);
+  const extraSection = portalFixesHtml({
+    fixes,
+    csrf,
+    action: `${base}/reports/${encodeURIComponent(row.id)}/fixes`,
+    notice: new URL(request.url).searchParams.get("done") || ""
+  });
   const html = buildWhiteLabelReportHtml({
     report,
     branding,
     origin,
     share: { clientName: client?.name || "" },
-    clientSummary: await latestClientSummary(env, row.id),
+    clientSummary,
+    extraSection,
     ...(await reportInsights(env, owner, report))
   });
   return htmlResponse(
     withPortalDiscussion(
       html,
       portalDiscussionHtml({
-        comments,
+        comments: rawComments.map((item) => commentResponse(item)),
         issues: portalIssues(report),
         action: `${base}/reports/${encodeURIComponent(row.id)}/comments`,
         agencyName: branding.agencyName || "your agency",

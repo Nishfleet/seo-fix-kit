@@ -173,6 +173,7 @@ function apiReportResponse(report = {}, options = {}) {
     platform_seo_audit: report.platformSeoAudit || null,
     store_markup: report.storeMarkup || null,
     vertical_audit: report.verticalAudit || null,
+    visual_search: report.visualSearch || null,
     search_forecast: report.searchForecast || null,
     ai_answer_readiness: report.aiAnswerReadiness || null,
     growth_opportunities: report.growthOpportunities || null,
