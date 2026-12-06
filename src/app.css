@@ -3586,7 +3586,57 @@
 }
 
 .app-table-row-keys {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.3fr) auto;
+}
+
+.visual-search-tips {
+  color: var(--ink-muted);
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding-left: 18px;
+}
+
+.key-cap {
+  align-items: baseline;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.key-cap-usage {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.key-cap-usage.is-near {
+  color: var(--warning);
+}
+
+.key-cap-link {
+  background: none;
+  border: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.key-cap-link:hover {
+  color: var(--ink);
+}
+
+.key-cap-form {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.key-cap-form input {
+  max-width: 120px;
+  min-height: 36px;
 }
 
 .app-table-row-hooks {
@@ -3837,6 +3887,7 @@
 
   .app-table-row-keys > :nth-child(2),
   .app-table-row-keys > :nth-child(3),
+  .app-table-row-keys > :nth-child(4),
   .app-table-row-hooks > :nth-child(2) {
     display: none;
   }

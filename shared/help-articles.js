@@ -599,6 +599,9 @@ export const HELP_ARTICLES = [
       'Add sites with `POST /v1/projects` or `POST /v1/projects/bulk`. Then `GET /v1/sites/{host}/settings` shows verification, the weekly check, uptime and page segments, and `PATCH` the same path changes them, for example `{"weekly_check":{"enabled":true,"interval_days":7}}`. Every endpoint is listed at `/docs/api`.',
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
+      "To keep a client or script within budget, choose Set cap next to a key under Alerts & API. Each API call and each MCP tool call uses one unit. Once a key reaches its monthly cap it gets a 429 with code `API_KEY_MONTHLY_LIMIT` until the 1st of next month (UTC). Your other keys keep working.",
+      { heading: "Brand and country filters" },
+      'Search Console queries can split branded from non-branded searches with the filter `{"dimension":"brandedClassification","expression":"NON_BRANDED"}`. Google accepts only `equals` here and won’t combine it with a query filter. To match several countries or devices in one call, use `filterLists`, for example `[{"dimension":"device","expressions":["MOBILE","TABLET"]}]`.',
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
     ],
     related: ["webhooks", "mcp"]

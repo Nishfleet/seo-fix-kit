@@ -438,6 +438,7 @@ app.get("/api/account/audit-log", route(account.getAuditLog));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
+app.patch("/api/developer/tokens/:id", route(developerApi.updateDeveloperApiToken));
 app.delete("/api/developer/tokens/:id", route(developerApi.revokeDeveloperApiToken));
 app.post("/api/developer/webhooks", route(developerApi.createDeveloperWebhook));
 app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebhook));

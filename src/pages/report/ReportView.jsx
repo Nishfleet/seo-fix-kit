@@ -64,6 +64,7 @@ const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
+const VisualSearchPanel = lazy(() => import("./VisualSearchPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const ConsentGapPanel = lazy(() => import("./ConsentGapPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
@@ -185,6 +186,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const storeMarkup = report.storeMarkup || report.store_markup || null;
   const verticalAudit = report.verticalAudit || report.vertical_audit || null;
+  const visualSearch = report.visualSearch || report.visual_search || null;
   const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness || null;
   const growthOpportunities = report.growthOpportunities || report.growth_opportunities || null;
   const geoReadiness = report.geoReadiness || report.geo_readiness || null;
@@ -364,6 +366,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     verticalAudit?.status === "ready" && (
       <Suspense key="verticals" fallback={null}>
         <VerticalPanel audit={verticalAudit} reportId={report.id} />
+      </Suspense>
+    ),
+    visualSearch?.status === "ready" && (
+      <Suspense key="visual-search" fallback={null}>
+        <VisualSearchPanel audit={visualSearch} />
       </Suspense>
     )
   ].filter(Boolean);
