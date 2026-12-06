@@ -129,6 +129,96 @@ export const AGENCY_PATHS = {
       responses: { 200: anyObject("The saved recipients and mode."), ...errors(400, 401, 402, 404) }
     }
   },
+  "/v1/agency/clients/{host}/portal-users": {
+    parameters: host,
+    get: {
+      operationId: "listPortalUsers",
+      summary: "List a client's portal logins",
+      description: `The client's people who can sign in to your client portal, with when they last signed in. ${AGENCY}`,
+      tags: ["Agency"],
+      responses: { 200: anyObject("The portal logins."), ...errors(400, 401, 402) }
+    },
+    post: {
+      operationId: "addPortalUser",
+      summary: "Give a client a portal login",
+      description: `Adds a portal login for the client and emails them a branded invite with the portal link. Up to 500 logins. ${AGENCY}`,
+      tags: ["Agency"],
+      requestBody: jsonBody(
+        { email: { type: "string", format: "email" } },
+        { required: ["email"], example: { email: "owner@client.example" } }
+      ),
+      responses: {
+        200: anyObject("The portal URL and whether the invite went out."),
+        ...errors(400, 401, 402, 404, 429)
+      }
+    },
+    delete: {
+      operationId: "removePortalUser",
+      summary: "Remove a client's portal login",
+      description: `Ends a portal login straight away. ${AGENCY}`,
+      tags: ["Agency"],
+      parameters: [
+        {
+          name: "email",
+          in: "query",
+          required: true,
+          description: "The login's email address.",
+          schema: { type: "string", format: "email" }
+        }
+      ],
+      responses: { 200: anyObject("The removed login."), ...errors(400, 401, 402, 404) }
+    }
+  },
+  "/v1/agency/intake-links": {
+    post: {
+      operationId: "createIntakeLink",
+      summary: "Get a client intake link",
+      description: `Returns the intake form link for a client (or a general one without host). New clients fill in goals, competitors, keywords and location, and the answers land on the Agency page. Calling again returns the same link. ${AGENCY}`,
+      tags: ["Agency"],
+      requestBody: jsonBody(
+        { host: { type: "string", description: "An existing client's domain; leave out for a new-client link." } },
+        { example: { host: "client.example" } }
+      ),
+      responses: { 200: anyObject("The intake link."), ...errors(400, 401, 402, 404) }
+    }
+  },
+  "/v1/agency/proposals/{proposal_id}": {
+    parameters: [
+      {
+        name: "proposal_id",
+        in: "path",
+        required: true,
+        description: "The proposal id from listProposals or createProposal.",
+        schema: { type: "string" }
+      }
+    ],
+    delete: {
+      operationId: "revokeProposal",
+      summary: "Withdraw a proposal",
+      description: `Takes a proposal page down so its link stops working. ${AGENCY}`,
+      tags: ["Agency"],
+      responses: { 200: anyObject("The revoked proposal."), ...errors(401, 402, 404) }
+    }
+  },
+  "/v1/audits/{audit_id}/shares/{share_id}": {
+    parameters: [
+      ...audit,
+      {
+        name: "share_id",
+        in: "path",
+        required: true,
+        description: "The client link id from listClientLinks or createClientLink.",
+        schema: { type: "string" }
+      }
+    ],
+    delete: {
+      operationId: "revokeClientLink",
+      summary: "Revoke a client link",
+      description: "Stops a white-label client link and its PDF from working.",
+      tags: ["Agency"],
+      responses: { 200: anyObject("The revoked link."), ...errors(401, 402, 404, 409) }
+    }
+  },
   "/v1/agency/prospects": {
     get: {
       operationId: "listProspects",
