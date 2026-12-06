@@ -40,6 +40,11 @@ function SaveOffer({ offer, plan, pauseMonths, reason, onSaved }) {
       text: `Take a break from ${plan.name}. You won’t be charged, reports you made stay readable, and it resumes on its own.`,
       action: `Pause for ${monthsLabel(months)}`
     },
+    downgrade: {
+      title: "Switch to Pro instead",
+      text: "Keep every report unlocked, weekly checks and AI answer tracking for less. Client branding, report domains and the audit widget turn off. The switch happens at your next renewal, so nothing changes until then.",
+      action: "Switch to Pro"
+    },
     yearly: {
       title: "Pay yearly instead",
       text: "Pay once a year for less than twelve monthly payments. The switch happens at your next renewal, and you see the yearly price under Manage billing.",
@@ -135,9 +140,11 @@ function CancelPanel({ data, onClose, onDone }) {
             onDone(
               result.offer === "pause"
                 ? `Paused until ${formatDate(result.resumeAt)}. You won’t be charged until then.`
-                : result.offer === "yearly"
-                  ? "Done. You move to yearly billing at your next renewal."
-                  : "Done. Your next payment is discounted."
+                : result.offer === "downgrade"
+                  ? "Done. You move to Pro at your next renewal, and keep Agency Workspace until then."
+                  : result.offer === "yearly"
+                    ? "Done. You move to yearly billing at your next renewal."
+                    : "Done. Your next payment is discounted."
             )
           }
           pauseMonths={pauseMonths}
@@ -223,7 +230,11 @@ export function PlanLifecycle() {
       )}
       {plan.status === "active" && !plan.cancelAtPeriodEnd && !open && (
         <p className="plan-lifecycle-line">
-          <span>{renewText}</span>
+          <span>
+            {plan.scheduledChange
+              ? `Moves to ${plan.scheduledChange.name}${plan.scheduledChange.interval === "year" ? " (yearly)" : ""} on ${formatDate(plan.scheduledChange.effectiveAt)}.`
+              : renewText}
+          </span>
           {plan.cancellable && (
             <button className="text-button" onClick={() => setOpen(true)} type="button">
               Cancel plan

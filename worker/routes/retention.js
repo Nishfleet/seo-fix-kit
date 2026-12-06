@@ -1,4 +1,5 @@
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { OFFER_KEYS } from "../../shared/offers.js";
 import { jsonNoStore } from "../lib/http.js";
 import { CANCEL_REASONS as REASON_LABELS } from "./feedback.js";
 import { buildCancelScheduled, claimAndSend } from "../lib/lifecycle-emails.js";
@@ -20,6 +21,7 @@ import {
   pauseDodoSubscription,
   pauseOfferOn,
   pickSaveOffer,
+  planForProduct,
   planName,
   matchingProductId,
   READ_ONLY_GRACE_DAYS,
@@ -40,7 +42,7 @@ const CancelBody = body({
 });
 
 const SaveBody = body({
-  offer: z.enum(["pause", "yearly", "discount"]),
+  offer: z.enum(["pause", "yearly", "downgrade", "discount"]),
   reason: z.enum(/** @type {[string, ...string[]]} */ (CANCEL_REASONS)),
   months: z.coerce.number().int().nullish()
 });
@@ -56,6 +58,7 @@ function saveOffersFor(env, row) {
     offerKey: row.offer_key,
     interval,
     yearlyAvailable: Boolean(matchingProductId(env, row.offer_key, "year", row.product_id)),
+    downgradeAvailable: Boolean(matchingProductId(env, OFFER_KEYS.MONITORING, interval, row.product_id)),
     pauseOn: pauseOfferOn(env),
     discountPercent: saveDiscountPercent(env)
   };
@@ -70,6 +73,18 @@ async function liveSubscription(env, row) {
     console.error("Dodo subscription lookup failed", error?.message);
     return null;
   }
+}
+
+function scheduledChangeFor(env, row, live) {
+  const change = live?.scheduledChange;
+  if (!change?.productId) return null;
+  const offerKey = planForProduct(env, change.productId);
+  if (!offerKey) return null;
+  return {
+    name: planName(offerKey),
+    interval: intervalForProduct(env, offerKey, change.productId),
+    effectiveAt: change.effectiveAt || row.current_period_end || ""
+  };
 }
 
 async function billingLifecycle(request, env) {
@@ -100,6 +115,7 @@ async function billingLifecycle(request, env) {
     interval: intervalForProduct(env, row.offer_key, row.product_id),
     renewsAt: live?.nextBillingDate || row.current_period_end || "",
     cancelAtPeriodEnd: Boolean(live?.cancelAtPeriodEnd),
+    scheduledChange: scheduledChangeFor(env, row, live),
     amount: live?.amountMinor && live?.currency ? formatMinorCurrency(live.amountMinor, live.currency) : "",
     cancellable: ready && (row.status === "active" || row.status === "paused") && !live?.cancelAtPeriodEnd,
     resumable: ready && row.status === "paused"
@@ -206,6 +222,11 @@ async function acceptSaveOffer(request, env) {
       }
       await pauseDodoSubscription(env, row.subscription_id);
       resumeAt = addMonths(now.toISOString(), Number(months));
+    } else if (offer === "downgrade") {
+      const interval = intervalForProduct(env, row.offer_key, row.product_id);
+      await changeDodoPlan(env, row.subscription_id, {
+        productId: matchingProductId(env, OFFER_KEYS.MONITORING, interval, row.product_id)
+      });
     } else if (offer === "yearly") {
       await changeDodoPlan(env, row.subscription_id, {
         productId: matchingProductId(env, row.offer_key, "year", row.product_id)
