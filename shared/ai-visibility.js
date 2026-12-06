@@ -145,20 +145,56 @@ export function analyzeAnswer(answer, site) {
     .map((row) => row.entity.key);
   const brand = seen[0];
   const strength = (row) => recommendationStrength(text, row.at, order.indexOf(row.entity.key) + 1);
+  const sourceRank = (entity) => {
+    if (!entity.host) return null;
+    const index = citedHosts.findIndex((host) => hostMatches(host, entity.host));
+    return index >= 0 ? index + 1 : null;
+  };
   return {
     mentioned: brand.at >= 0,
     cited: brand.cited,
     position: brand.at >= 0 ? order.indexOf("brand") + 1 : null,
     strength: strength(brand),
+    sourceRank: sourceRank(brand.entity),
+    sources: citedHosts.length,
     competitors: seen.slice(1).map((row) => ({
       name: row.entity.name,
       host: row.entity.host || "",
       mentioned: row.at >= 0,
       cited: row.cited,
-      strength: strength(row)
+      strength: strength(row),
+      sourceRank: sourceRank(row.entity)
     })),
     citedHosts
   };
+}
+
+export function sourcePositionSummary(answered = [], site = {}) {
+  const ranked = answered.filter((sample) => sample.sources !== undefined && sample.sources !== null);
+  if (!ranked.length) return [];
+  const entities = [
+    { name: site.brand?.name || "", isBrand: true, rank: (sample) => sample.sourceRank },
+    ...(site.competitors || [])
+      .filter((entity) => entity.host)
+      .map((entity) => ({
+        name: entity.name,
+        isBrand: false,
+        rank: (sample) => (sample.competitors || []).find((row) => row.name === entity.name)?.sourceRank
+      }))
+  ];
+  return entities.map((entity) => {
+    const ranks = ranked.map(entity.rank).filter((value) => Number(value) > 0);
+    return {
+      name: entity.name,
+      isBrand: entity.isBrand,
+      cited: ranks.length,
+      averageRank: ranks.length
+        ? Math.round((ranks.reduce((sum, value) => sum + value, 0) / ranks.length) * 10) / 10
+        : null,
+      firstSource: rate(ranks.filter((value) => value === 1).length, ranked.length),
+      topThree: rate(ranks.filter((value) => value <= 3).length, ranked.length)
+    };
+  });
 }
 
 export function percentShares(counts) {
@@ -214,6 +250,7 @@ export function summarizeRun(samples, site) {
   ];
 
   const recommendation = recommendationSummary(answered, site);
+  const sourcePosition = sourcePositionSummary(answered, site);
 
   const byProvider = {};
   for (const sample of samples) {
@@ -277,6 +314,7 @@ export function summarizeRun(samples, site) {
       : null,
     shareOfVoice,
     recommendation,
+    sourcePosition,
     byProvider,
     prompts: [...promptMap.values()],
     topSources,

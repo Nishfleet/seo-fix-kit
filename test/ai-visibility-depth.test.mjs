@@ -996,3 +996,25 @@ test("recommendation strength separates the top pick from a passing mention and 
   );
   assert.ok(aiVisibilityRecommendations(summary, site).some((item) => item.kind === "recommendation_strength"));
 });
+
+test("the position of each site in an answer's source list is recorded and summarized", async () => {
+  const { analyzeAnswer, summarizeRun } = await import("../shared/ai-visibility.js");
+  const site = {
+    brand: { name: "Acme", aliases: [], host: "acme.com" },
+    competitors: [{ name: "Rival", host: "rival.com" }]
+  };
+  const answer = (urls) => analyzeAnswer({ text: "Acme and Rival.", citations: urls.map((url) => ({ url })) }, site);
+  const first = answer(["https://www.rival.com/a", "https://wiki.org/x", "https://acme.com/b", "https://rival.com/c"]);
+  assert.deepEqual([first.sourceRank, first.sources, first.competitors[0].sourceRank], [3, 3, 1]);
+  const samples = [
+    first,
+    answer(["https://acme.com/a"]),
+    answer(["https://x.org", "https://y.org", "https://z.org", "https://acme.com"]),
+    answer([])
+  ].map((row, index) => ({ provider: "openai", prompt: `q${index}`, ...row }));
+  const summary = summarizeRun(samples, site);
+  assert.deepEqual(summary.sourcePosition, [
+    { name: "Acme", isBrand: true, cited: 3, averageRank: 2.7, firstSource: 25, topThree: 50 },
+    { name: "Rival", isBrand: false, cited: 1, averageRank: 1, firstSource: 25, topThree: 25 }
+  ]);
+});

@@ -321,7 +321,7 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
       depth?.sentiment || null,
       JSON.stringify({
         ...(depth ? { objections: depth.objections, wrongFacts: depth.wrongFacts, judged: depth.judged } : {}),
-        ...(scored ? { strength: scored.strength } : {})
+        ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {})
       })
     )
     .run();
@@ -516,6 +516,8 @@ const sampleFromRow = (row) => ({
   persona: row.persona || "",
   place: row.place || "",
   strength: parseJson(row.analysis_json, {}).strength ?? null,
+  sourceRank: parseJson(row.analysis_json, {}).sourceRank ?? null,
+  sources: parseJson(row.analysis_json, {}).sources ?? null,
   depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 

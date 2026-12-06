@@ -253,6 +253,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           <LocalAreas areas={summary.areas} directories={summary.directories} />
           <ShareOfVoice rows={summary.shareOfVoice} />
           <RecommendationStrength rows={summary.recommendation} />
+          <SourcePosition rows={summary.sourcePosition} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
           <TopicCompare id={site.id} />
@@ -396,6 +397,35 @@ function RecommendationStrength({ rows }) {
       <p className="app-card-subtle">
         Top pick: named first and called the best or recommended. Recommended: praised or listed as an option.
       </p>
+    </div>
+  );
+}
+
+function SourcePosition({ rows }) {
+  if (!rows?.some((row) => row.cited)) return null;
+  return (
+    <div className="aiv-local">
+      <h3>Where each site sits in the answers’ source lists</h3>
+      <table className="app-table">
+        <thead>
+          <tr>
+            <th scope="col">Site</th>
+            <th scope="col">First source</th>
+            <th scope="col">In the top 3</th>
+            <th scope="col">Average place when cited</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
+              <td>{row.firstSource}%</td>
+              <td>{row.topThree}%</td>
+              <td>{row.averageRank ? `#${row.averageRank}` : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
