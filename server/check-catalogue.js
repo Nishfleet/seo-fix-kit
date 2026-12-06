@@ -64,7 +64,8 @@ const FILE_AREAS = {
   "search-opportunities.js": "search",
   "backlink-audit.js": "links",
   "nav-rules.js": "links",
-  "paid-ads.js": "ads"
+  "paid-ads.js": "ads",
+  "openai-ads-audit.js": "ads"
 };
 
 const CATEGORY_AREAS = {

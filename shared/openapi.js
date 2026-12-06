@@ -572,7 +572,7 @@ export const OPENAPI = {
         operationId: "applyAdsChanges",
         summary: "Apply proposed ad account changes",
         description:
-          "Applies changes proposed in the report's ad account audit to the connected Google Ads or Microsoft Advertising account. Only send this after the owner approves the changes. Needs a paid plan.",
+          "Applies changes proposed in the report's ad account audit to the connected Google Ads, Microsoft Advertising or OpenAI Ads (ChatGPT ads) account. Only send this after the owner approves the changes. Needs a paid plan.",
         tags: ["Paid ads"],
         requestBody: {
           required: true,
@@ -589,7 +589,7 @@ export const OPENAPI = {
                     items: { type: "string", maxLength: 200 },
                     description: "Change ids from getPaidAds."
                   },
-                  platform: { type: "string", enum: ["google", "microsoft"], default: "google" },
+                  platform: { type: "string", enum: ["google", "microsoft", "openai"], default: "google" },
                   confirm: { type: "boolean", const: true, description: "Must be true." }
                 }
               },

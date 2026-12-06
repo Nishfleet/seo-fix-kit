@@ -12,6 +12,7 @@ import { githubAppConfigured } from "../lib/github-app.js";
 import { adsAccountReady } from "../lib/google-ads.js";
 import { googleConfigured, sealingConfigured } from "../lib/google.js";
 import { microsoftAdsConfigured } from "../lib/microsoft-ads.js";
+import { openaiAdsConfigured } from "../lib/openai-ads.js";
 
 const CHECK_BUCKET_MS = 15 * 60_000;
 const HISTORY_DAYS = 90;
@@ -81,6 +82,12 @@ export async function integrationStatus(env = {}, now = Date.now()) {
       name: "Microsoft Advertising",
       ok: true,
       detail: "Account audits and approved changes."
+    },
+    openaiAdsConfigured(env) && {
+      key: "openai-ads",
+      name: "OpenAI Ads",
+      ok: true,
+      detail: "ChatGPT ads account audits and approved pauses, with your own key."
     },
     bingConfigured(env) && {
       key: "bing",

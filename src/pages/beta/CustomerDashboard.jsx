@@ -47,6 +47,7 @@ const SsoCard = lazy(() => import("./SsoCard.jsx").then((module) => ({ default: 
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
+const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => ({ default: module.OpenaiAdsCard })));
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const metrics = accountData?.metrics || {};
@@ -792,6 +793,7 @@ export function SitesPage({
         <AnalyticsSourceCard sites={sites} />
         <BingWebmasterCard />
         <MicrosoftAdsCard />
+        <OpenaiAdsCard />
       </Suspense>
     </div>
   );

@@ -14,6 +14,48 @@ function download(name, text) {
   URL.revokeObjectURL(url);
 }
 
+const PLATFORM_NAMES = { google: "Google Ads", microsoft: "Microsoft Advertising", openai: "OpenAI Ads" };
+
+function OpenaiAccountSection({ account, reportId }) {
+  const money = (value) =>
+    new Intl.NumberFormat(undefined, { style: "currency", currency: account.currency || "USD" }).format(value || 0);
+  const { totals } = account;
+  return (
+    <>
+      <h3>ChatGPT ads (OpenAI Ads){account.account?.name ? <>: {account.account.name}</> : ""}</h3>
+      <p>
+        Last {account.days} days: {money(totals.spend)} spent, {formatCount(totals.impressions)} impressions,{" "}
+        {formatCount(totals.clicks)} clicks ({totals.ctr}% CTR)
+        {totals.clicks ? <>, {money(totals.cpc)} a click</> : ""}. Compare it with how often ChatGPT names you for free
+        on <a href="/beta/ai-visibility">AI visibility</a>.
+      </p>
+      <TableExport
+        filename="chatgpt-ads-campaigns"
+        label="ChatGPT ad campaigns"
+        rows={[
+          ["Campaign", "Status", "Spend", "Impressions", "Clicks", "CTR %"],
+          ...account.campaigns.map((row) => [row.name, row.status, row.spend, row.impressions, row.clicks, row.ctr])
+        ]}
+      />
+      <div className="keyword-rank-grid">
+        {account.problems.map((item) => (
+          <KeywordRankRow
+            key={item.key}
+            label={item.severity}
+            title={item.title}
+            detail={item.evidence}
+            proof={item.fix}
+            tone={item.severity === "notice" ? "is-live" : "is-lost"}
+          />
+        ))}
+      </div>
+      {reportId && account.changes?.length > 0 && (
+        <ApplyChanges account={account} reportId={reportId} platform="openai" />
+      )}
+    </>
+  );
+}
+
 function checkLine(ok, good, bad) {
   return <li className={ok ? "is-live" : "is-lost"}>{ok ? good : bad}</li>;
 }
@@ -24,7 +66,7 @@ function AdsAccountSection({ account, reportId, platform = "google" }) {
   return (
     <>
       <h3>
-        {platform === "microsoft" ? "Microsoft Advertising" : "Google Ads"} account
+        {PLATFORM_NAMES[platform]} account
         {account.account?.name ? <>: {account.account.name}</> : ""}
       </h3>
       <p>
@@ -105,10 +147,7 @@ function ApplyChanges({ account, reportId, platform }) {
   return (
     <>
       <h4>Changes we can make for you</h4>
-      <p>
-        Tick the ones you want. Nothing changes in {platform === "microsoft" ? "Microsoft Advertising" : "Google Ads"}{" "}
-        until you confirm.
-      </p>
+      <p>Tick the ones you want. Nothing changes in {PLATFORM_NAMES[platform]} until you confirm.</p>
       <ul className="paid-ads-checks">
         {account.changes.map((change) => (
           <li key={change.id}>
@@ -129,7 +168,7 @@ function ApplyChanges({ account, reportId, platform }) {
           onClick={() => setConfirming(true)}
           type="button"
         >
-          Apply {picked.size || ""} to {platform === "microsoft" ? "Microsoft Advertising" : "Google Ads"}
+          Apply {picked.size || ""} to {PLATFORM_NAMES[platform]}
         </button>
       ) : (
         <p>
@@ -301,7 +340,8 @@ export default function PaidAdsPanel({ ads, reportId }) {
           )}{" "}
           {!ads.account &&
             !ads.microsoftAccount &&
-            "Connect Google Ads or Microsoft Advertising on Sites to check spend, search terms and Quality Score too."}
+            !ads.openaiAccount &&
+            "Connect Google Ads, Microsoft Advertising or OpenAI Ads on Sites to check spend, search terms and Quality Score too."}
         </p>
       </div>
       <ul className="paid-ads-checks">
@@ -327,6 +367,7 @@ export default function PaidAdsPanel({ ads, reportId }) {
       {ads.microsoftAccount && (
         <AdsAccountSection account={ads.microsoftAccount} reportId={reportId} platform="microsoft" />
       )}
+      {ads.openaiAccount && <OpenaiAccountSection account={ads.openaiAccount} reportId={reportId} />}
 
       {plan.alreadyWinning.length > 0 && (
         <>

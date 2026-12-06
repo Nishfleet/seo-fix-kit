@@ -836,7 +836,8 @@ export function createAuditEngine({
       clickIdProbes: siteProbes.clickIdProbes,
       keywordRows: keywordInput,
       account: options.adsAccount,
-      microsoftAccount: options.microsoftAdsAccount
+      microsoftAccount: options.microsoftAdsAccount,
+      openaiAccount: options.openaiAdsAccount
     });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
     const storeMarkup = buildStoreMarkupAudit(report, { googleListings: options.googleListings });

@@ -1,6 +1,7 @@
 import { csvCell } from "./table-csv.js";
 import robotsParser from "robots-parser";
 import { adsAccountTeaser } from "./google-ads-audit.js";
+import { openaiAccountTeaser } from "./openai-ads-audit.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 
 export const CLICK_ID_PARAMS = ["gclid", "msclkid", "fbclid", "utm_source", "utm_medium", "utm_campaign"];
@@ -617,7 +618,15 @@ export function adCopyDraft({ home = null, host = "", keywords = [] } = {}) {
 
 export function buildPaidAds(
   report = {},
-  { pages = [], robots = null, clickIdProbes = [], keywordRows = [], account = null, microsoftAccount = null } = {}
+  {
+    pages = [],
+    robots = null,
+    clickIdProbes = [],
+    keywordRows = [],
+    account = null,
+    microsoftAccount = null,
+    openaiAccount = null
+  } = {}
 ) {
   const signals = siteAdsSignals({ pages, robots, clickIdProbes });
   const host = hostOf(report.url || pages[0]?.url || "");
@@ -664,7 +673,8 @@ export function buildPaidAds(
     negatives,
     adCopy,
     account: account?.status === "ready" ? account : null,
-    microsoftAccount: microsoftAccount?.status === "ready" ? microsoftAccount : null
+    microsoftAccount: microsoftAccount?.status === "ready" ? microsoftAccount : null,
+    openaiAccount: openaiAccount?.status === "ready" ? openaiAccount : null
   };
 }
 
@@ -679,7 +689,8 @@ export function paidAdsTeaser(paidAds) {
     alreadyWinning: paidAds.keywordPlan.alreadyWinning.length,
     negatives: paidAds.negatives.keywords.length,
     account: adsAccountTeaser(paidAds.account),
-    microsoftAccount: adsAccountTeaser(paidAds.microsoftAccount)
+    microsoftAccount: adsAccountTeaser(paidAds.microsoftAccount),
+    openaiAccount: openaiAccountTeaser(paidAds.openaiAccount)
   };
 }
 
@@ -723,6 +734,18 @@ export function paidAdsBriefLines(paidAds) {
       lines.push(`- ${item.severity}: ${item.title}. ${item.evidence} Fix: ${item.fix}`);
     if (account.negatives.keywords.length)
       lines.push("", "Negative keywords from your search terms:", "", "```text", account.negatives.text, "```");
+  }
+  const openai = paidAds.openaiAccount;
+  if (openai?.status === "ready") {
+    const money = (value) => `${Number(value).toFixed(2)} ${openai.currency}`;
+    lines.push(
+      "",
+      `### OpenAI Ads (ChatGPT) account ${openai.account?.name || ""} (last ${openai.days} days)`,
+      "",
+      `- Spend ${money(openai.totals.spend)}, ${openai.totals.impressions} impressions, ${openai.totals.clicks} clicks (${openai.totals.ctr}% CTR).`
+    );
+    for (const item of openai.problems)
+      lines.push(`- ${item.severity}: ${item.title}. ${item.evidence} Fix: ${item.fix}`);
   }
   if (paidAds.adCopy?.headlines?.length) {
     lines.push("", `Responsive search ad draft for ${paidAds.adCopy.finalUrl}:`, "");

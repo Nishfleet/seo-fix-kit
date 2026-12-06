@@ -383,6 +383,23 @@ export const INTEGRATIONS = [
     plan: DATA_PLAN
   },
   {
+    slug: "openai-ads",
+    name: "OpenAI Ads (ChatGPT ads)",
+    category: "ads",
+    status: "soon",
+    summary: "See ChatGPT ad spend, clicks and click rate next to how often ChatGPT names you for free.",
+    does: [
+      "Reads the last 30 days of campaigns, spend, impressions and clicks with your own API key.",
+      "Flags campaigns spending with no clicks and pauses them only when you approve."
+    ],
+    steps: [
+      "Create an API key in OpenAI Ads Manager, Settings.",
+      "Sign in, open Sites and paste it on the ChatGPT ads card.",
+      "Open the Paid ads panel in a report."
+    ],
+    plan: DATA_PLAN
+  },
+  {
     slug: "mcp",
     name: "Claude, Cursor and Codex (MCP)",
     category: "developers",

@@ -360,9 +360,18 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Connect Google Ads or Microsoft Advertising",
     summary: "Audit recent ad spend for wasted searches, and apply approved changes or paused ad drafts.",
-    keywords: ["google ads", "microsoft ads", "ppc", "paid ads", "negative keywords", "adwords"],
+    keywords: [
+      "google ads",
+      "microsoft ads",
+      "chatgpt ads",
+      "openai ads",
+      "ppc",
+      "paid ads",
+      "negative keywords",
+      "adwords"
+    ],
     body: [
-      "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card.",
+      "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card. For ChatGPT ads, paste an OpenAI Ads API key (Ads Manager, Settings) on the **ChatGPT ads** card.",
       "Reports then show spend on searches that never convert, negative keywords to add, paid searches you already rank top 3 for, low Quality Score keywords, limited campaigns and broken conversion tracking.",
       "Nothing changes in your account unless you approve it in the report's paid ads panel. New ads are always added paused. You can also download everything for Google Ads Editor."
     ],
