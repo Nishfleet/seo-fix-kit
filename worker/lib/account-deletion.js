@@ -8,6 +8,9 @@ import { cancelDodoNow, dodoRetentionReady, fetchDodoSubscription } from "./rete
 import { sha256Hex } from "./security.js";
 import { DELETED_ACCOUNT_PREFIX, cleanText, isoSecondsFromNow, normalizeEmail } from "./text.js";
 
+const LIVE_DODO_PLAN = `source = 'dodo_subscription' AND (revoked_at IS NULL OR status IN ('paused', 'on_hold',
+  'failed'))`;
+
 const OPEN_FIX_REQUEST_STATUSES = ["paid", "in_progress", "refund_failed", "disputed"];
 
 const UNPAID_FIX_REQUEST = `paid_at IS NULL
@@ -97,8 +100,7 @@ async function accountDeletionBlockers(env, ownerEmail) {
       .bind(ownerEmail, ...OPEN_FIX_REQUEST_STATUSES)
       .first(),
     env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND source = 'dodo_subscription' AND
-        revoked_at IS NULL`
+      `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_DODO_PLAN}`
     )
       .bind(ownerEmail)
       .first(),
@@ -132,7 +134,7 @@ async function accountDeletionBlockers(env, ownerEmail) {
   return blockers;
 }
 
-const DODO_ENDED = new Set(["cancelled", "canceled", "expired"]);
+const DODO_ENDED = new Set(["cancelled", "canceled", "expired", "failed"]);
 
 async function dodoSubscriptionEnded(env, subscriptionId) {
   try {
@@ -150,7 +152,7 @@ async function cancelSubscriptionsForDeletion(env, ownerEmail) {
   if (!dodoRetentionReady(env)) return;
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, status, subscription_id FROM offer_entitlements WHERE owner_email = ? AND
-      source = 'dodo_subscription' AND revoked_at IS NULL AND COALESCE(subscription_id, '') != ''`
+      ${LIVE_DODO_PLAN} AND COALESCE(subscription_id, '') != ''`
   )
     .bind(ownerEmail)
     .all();
@@ -163,8 +165,8 @@ async function cancelSubscriptionsForDeletion(env, ownerEmail) {
     const now = new Date().toISOString();
     await env.WAITLIST_DB.batch([
       env.WAITLIST_DB.prepare(
-        `UPDATE offer_entitlements SET status = 'cancelled', revoked_at = ?, updated_at = ? WHERE id = ? AND
-          revoked_at IS NULL`
+        `UPDATE offer_entitlements SET status = 'cancelled', revoked_at = COALESCE(revoked_at, ?), updated_at = ? WHERE
+          id = ? AND ${LIVE_DODO_PLAN}`
       ).bind(now, now, row.id),
       env.WAITLIST_DB.prepare(
         `INSERT INTO offer_entitlement_events (id, offer_key, owner_email, entitlement_id, event, from_status,
