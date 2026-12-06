@@ -854,7 +854,9 @@ function EmailUpdatesCard() {
     mutationFn: saveEmailPreferences,
     onSuccess: (data) => queryClient.setQueryData(queryKeys.emailPreferences, data)
   });
-  const enabled = save.isPending ? save.variables : Boolean(preferences.data?.auditEmails);
+  const pending = save.isPending ? save.variables || {} : {};
+  const enabled = pending.auditEmails ?? Boolean(preferences.data?.auditEmails);
+  const dueEnabled = pending.teamDueEmails ?? Boolean(preferences.data?.teamDueEmails);
   return (
     <section className="app-card email-updates" aria-labelledby="email-updates-title">
       <div className="app-card-head">
@@ -862,18 +864,21 @@ function EmailUpdatesCard() {
           <h2 id="email-updates-title">
             Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
           </h2>
-          <p className="app-card-subtle">
-            Get an email when an audit finishes, after each weekly check, and on Mondays with only the top three fixes
-            for your site.
-          </p>
+          {preferences.data?.auditEmails !== null && (
+            <p className="app-card-subtle">
+              Get an email when an audit finishes, after each weekly check, on Mondays with only the top three fixes for
+              your site, and when a site goes down, a domain or certificate is about to expire, traffic drops or a
+              connection breaks.
+            </p>
+          )}
         </div>
-        {preferences.isSuccess && (
+        {preferences.isSuccess && preferences.data?.auditEmails !== null && (
           <button
             aria-checked={enabled}
             aria-labelledby="email-updates-title"
             className={`app-switch${enabled ? " on" : ""}`}
             disabled={save.isPending}
-            onClick={() => save.mutate(!enabled)}
+            onClick={() => save.mutate({ auditEmails: !enabled })}
             role="switch"
             type="button"
           >
@@ -881,6 +886,27 @@ function EmailUpdatesCard() {
           </button>
         )}
       </div>
+      {preferences.data?.teammate && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="team-due-title">Fixes due</h3>
+            <p className="app-card-subtle">
+              A daily email when a fix assigned to you is overdue or due soon, in any workspace you belong to.
+            </p>
+          </div>
+          <button
+            aria-checked={dueEnabled}
+            aria-labelledby="team-due-title"
+            className={`app-switch${dueEnabled ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ teamDueEmails: !dueEnabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {preferences.isPending && <SkeletonRows rows={1} label="Loading email settings" />}
       {preferences.isError && <LoadError message={preferences.error.message} onRetry={() => preferences.refetch()} />}
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}

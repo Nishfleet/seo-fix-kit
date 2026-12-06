@@ -5,7 +5,7 @@ import { languageCode, positionOf } from "../../shared/rank-tracking.js";
 import { rankDrops } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
-import { dataForSeoOn } from "./rank-tracking.js";
+import { dataForSeoOn, rankDevicesFor } from "./rank-tracking.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { deliverApiWebhooks } from "./webhooks.js";
@@ -60,7 +60,7 @@ async function recentlyQueued(env, ownerEmail, domain, kind, now) {
 
 export async function queueRankChecks(
   env,
-  { ownerEmail, domain, market, keywords, depth, kind, allowance },
+  { ownerEmail, domain, market, keywords, depth, kind, allowance, device = "desktop" },
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB || !ownerEmail || !domain || !allowance) return { queued: 0 };
@@ -97,7 +97,8 @@ export async function queueRankChecks(
           keyword,
           location_code: location,
           language_code: language,
-          device: "desktop",
+          device: device === "mobile" ? "mobile" : "desktop",
+          ...(device === "mobile" ? { os: "android" } : {}),
           depth,
           tag: kind
         }))
@@ -252,7 +253,8 @@ export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = D
         keywords: parseJson(site.keywords_json, []).slice(0, limit),
         depth: DAILY_DEPTH,
         kind: "daily",
-        allowance
+        allowance,
+        device: (await rankDevicesFor(env, site.owner_email, site.site_domain)) === "mobile" ? "mobile" : "desktop"
       },
       { fetcher, now }
     );

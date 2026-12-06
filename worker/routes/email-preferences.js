@@ -1,18 +1,32 @@
 import { escapeHtml } from "../../shared/html.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { emailPreferencesFor, preferencesForToken, setAuditEmails } from "../lib/audit-emails.js";
+import { betaAccessResponse, betaAccessStatus, workspacesFor } from "../lib/auth.js";
+import { emailPreferencesFor, preferencesForToken, setAuditEmails, setTeamDueEmails } from "../lib/audit-emails.js";
 import { removeClientRecipient, scheduleForClientToken } from "../lib/client-reports.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
-const EmailPreferencesBody = body({ auditEmails: z.boolean() });
+const EmailPreferencesBody = body({ auditEmails: z.boolean().optional(), teamDueEmails: z.boolean().optional() });
+
+async function preferencesView(env, access) {
+  const userEmail = access.userEmail || access.ownerEmail;
+  const [own, mine, workspaces] = await Promise.all([
+    emailPreferencesFor(env, access.ownerEmail),
+    emailPreferencesFor(env, userEmail),
+    workspacesFor(env, userEmail)
+  ]);
+  return {
+    ok: true,
+    auditEmails: access.memberEmail ? null : own ? own.auditEmails : false,
+    teamDueEmails: mine ? mine.teamDueEmails : false,
+    teammate: workspaces.length > 0
+  };
+}
 
 async function getEmailPreferences(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const preferences = await emailPreferencesFor(env, access.ownerEmail);
-  return jsonNoStore({ ok: true, auditEmails: preferences ? preferences.auditEmails : false });
+  return jsonNoStore(await preferencesView(env, access));
 }
 
 async function saveEmailPreferences(request, env) {
@@ -20,9 +34,19 @@ async function saveEmailPreferences(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, EmailPreferencesBody);
   if (parsed.error) return json(parsed.error, 400);
-  const preferences = await setAuditEmails(env, access.ownerEmail, parsed.data.auditEmails);
-  if (!preferences) return json({ error: "This account has no email address to send to." }, 400);
-  return jsonNoStore({ ok: true, auditEmails: preferences.auditEmails });
+  const { auditEmails, teamDueEmails } = parsed.data;
+  if (auditEmails === undefined && teamDueEmails === undefined)
+    return json({ error: "Pick a setting to change." }, 400);
+  if (auditEmails !== undefined && access.memberEmail)
+    return json({ error: "Only the workspace owner can change this workspace's audit emails." }, 403);
+  const saved = [
+    auditEmails === undefined ? true : await setAuditEmails(env, access.ownerEmail, auditEmails),
+    teamDueEmails === undefined
+      ? true
+      : await setTeamDueEmails(env, access.userEmail || access.ownerEmail, teamDueEmails)
+  ];
+  if (saved.some((item) => !item)) return json({ error: "This account has no email address to send to." }, 400);
+  return jsonNoStore(await preferencesView(env, access));
 }
 
 function maskEmail(value = "") {
@@ -97,7 +121,7 @@ async function showUnsubscribe(request, env) {
   return htmlResponse(
     unsubscribePageHtml(origin, {
       title: "Stop audit emails?",
-      message: `${who} will stop getting “report ready”, weekly check and weekly task emails. Weekly checks keep running, and the results stay in the app.`,
+      message: `${who} will stop getting “report ready”, weekly check and weekly task emails, and email alerts when a site goes down, a domain or certificate is about to expire, a key page changes, traffic drops, a crawler stops visiting or a connection breaks. Checks keep running, and the results stay in the app.`,
       action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop audit emails</button></form>`
     })
   );
@@ -156,8 +180,49 @@ async function confirmClientUnsubscribe(request, env) {
   );
 }
 
+const teamDueToken = (request) => new URL(request.url).pathname.split("/").at(-2) || "";
+
+async function showTeamDueUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const preferences = await preferencesForToken(env, teamDueToken(request));
+  if (!preferences) return notFoundPage(url.origin);
+  const who = escapeHtml(maskEmail(preferences.ownerEmail));
+  if (!preferences.teamDueEmails) {
+    return htmlResponse(
+      unsubscribePageHtml(url.origin, {
+        title: "You’re already unsubscribed",
+        message: `${who} doesn’t get the daily email about fixes that are due. Your fixes are still listed under My fixes in the app.`,
+        action: `<div class="links"><a class="btn btn-secondary" href="${url.origin}/beta/developers">Turn it back on</a></div>`
+      })
+    );
+  }
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "Stop the daily due fixes email?",
+      message: `${who} will stop getting the daily email about assigned fixes that are overdue or due soon. Assignment and mention emails still arrive.`,
+      action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop this email</button></form>`
+    })
+  );
+}
+
+async function confirmTeamDueUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const preferences = await preferencesForToken(env, teamDueToken(request));
+  if (!preferences) return notFoundPage(url.origin);
+  await setTeamDueEmails(env, preferences.ownerEmail, false);
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "You’re unsubscribed",
+      message: `${escapeHtml(maskEmail(preferences.ownerEmail))} won’t get the daily due fixes email any more. Changed your mind? Turn it back on under Email updates in the app.`,
+      action: `<div class="links"><a class="btn btn-secondary" href="${url.origin}/beta/developers">Email settings</a></div>`
+    })
+  );
+}
+
 export {
   confirmClientUnsubscribe,
+  confirmTeamDueUnsubscribe,
+  showTeamDueUnsubscribe,
   confirmUnsubscribe,
   getEmailPreferences,
   maskEmail,

@@ -1325,6 +1325,138 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-devices": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getRankDevices",
+        summary: "Get the rank check device",
+        description:
+          "Which device the site's Google rank checks use: desktop, mobile or both, and whether mobile checks are available.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The device setting for the audited site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDevices"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDevices: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                        mobileReady: { type: "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "setRankDevices",
+        summary: "Track on desktop, mobile or both",
+        description:
+          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Mobile needs the DataForSEO results provider.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["devices"],
+                properties: { devices: { type: "string", enum: ["desktop", "mobile", "both"] } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The device setting for the audited site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDevices"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDevices: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                        mobileReady: { type: "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/keyword-trends": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getKeywordTrends",
+        summary: "Get long-run keyword trends",
+        description:
+          "Month-by-month search demand for up to 5 tracked keywords from monthly volumes stored over time, with no new data calls: interest scaled 0-100 against the busiest month (Google Trends style), raw volume, the site's average position each month, year-over-year change and peak month. Without a paid plan this returns counts with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        parameters: [
+          {
+            name: "keywords",
+            in: "query",
+            description: "Comma-separated keywords, up to 5. Defaults to the tracked keywords with the most history.",
+            schema: { type: "string" }
+          },
+          {
+            name: "years",
+            in: "query",
+            description: "Limit to the last 2 or 5 years. Defaults to all stored months.",
+            schema: { type: "integer", enum: [2, 5] }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Keyword trends, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "trends"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        trends: { type: "object", additionalProperties: true }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/outreach": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       put: {

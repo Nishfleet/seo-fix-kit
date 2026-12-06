@@ -438,6 +438,7 @@ export const HELP_ARTICLES = [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
       `Keywords outside the top 10 are checked again down to position ${DEEP_DEPTH} after each audit (up to ${rankPlan("proof_monitoring").deep} on Pro, ${rankPlan("agency_workspace").deep} on Agency Workspace). Turn on **daily checks** in the "Google rankings to 100" panel to follow your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords to position ${DAILY_DEPTH} every day, with drop alerts.`,
+      "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
       `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
     ],
@@ -901,7 +902,9 @@ export const HELP_ARTICLES = [
       "Send an API key as `Authorization: Bearer sfk_live_...`. See [API keys](/docs/api-keys).",
       { heading: "Tools" },
       "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
-      "`npx skills add seofixkit.com` installs a matching skill that tells your assistant how to use them."
+      { heading: "Skills" },
+      "`npx skills add seofixkit.com` installs five skills that tell your assistant how to use the tools: site audit and fix, Search Console, a weekly what-moved check-in, keyword gap and money pages, and link prospecting. Add `--skill seofixkit-weekly-check` for just one.",
+      "In Claude Code you can also install them with the MCP server in one step: `/plugin marketplace add Nishfleet/seo-fix-kit`, then `/plugin install seofixkit@seofixkit`."
     ],
     related: ["api-keys", "google-search-console"]
   }

@@ -77,6 +77,7 @@ const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const RankDepthPanel = lazy(() => import("./RankDepthPanel.jsx"));
+const KeywordTrendsPanel = lazy(() => import("./KeywordTrendsPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
 const MigrationPanel = lazy(() => import("./MigrationPanel.jsx"));
@@ -287,6 +288,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.id && rankTracking?.status === "ready" && !report.teaser && (
       <Suspense key="rank-depth" fallback={null}>
         <RankDepthPanel reportId={report.id} />
+      </Suspense>
+    ),
+    !report.teaser && report.id && rankTracking?.status === "ready" && (
+      <Suspense key="keyword-trends" fallback={null}>
+        <KeywordTrendsPanel reportId={report.id} />
       </Suspense>
     ),
     report.id && rankTracking?.status === "ready" && (
