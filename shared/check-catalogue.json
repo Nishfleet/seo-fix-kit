@@ -2842,6 +2842,13 @@
     "issue": "local-seo"
   },
   {
+    "title": "Your Google Business Profile has no holiday hours",
+    "severity": "notice",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "local-seo"
+  },
+  {
     "title": "Your Google Business Profile uses only one category",
     "severity": "notice",
     "area": "local",

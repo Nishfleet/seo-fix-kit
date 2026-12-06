@@ -139,6 +139,7 @@ test("Business Profile reviews flag missing replies and a low rating", () => {
   const listing = {
     ...shop,
     regularHours: { periods: [{}] },
+    specialHours: { specialHourPeriods: [{ startDate: { year: 2026, month: 12, day: 25 }, closed: true }] },
     profile: { description: "Coffee" },
     categories: { ...shop.categories, additionalCategories: [{}] },
     reviews
@@ -845,4 +846,106 @@ test("Business Profile edits: validation, plans, preview, apply, Google updates 
   await undoGbpEdit(env, owner, "bean.example", photo.id, { google });
   assert.deepEqual(calls.at(-1), ["delete", "accounts/9/locations/111/media/photo-1"]);
   await assert.rejects(undoGbpEdit(env, "other@example.com", "bean.example", photo.id, { google }), /isn't in the log/);
+});
+
+test("Business Profile holiday hours and attributes: finding, plans and undo", async () => {
+  const { cleanGbpEdit, gbpEditPlan, gbpEditSummary } = await import("../shared/gbp-edits.js");
+  const { applyGbpEdit, gbpAttributeOptions, undoGbpEdit } = await import("../worker/lib/gbp-edits.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const listing = { ...shop, regularHours: { periods: [{}] }, profile: { description: "Coffee" } };
+  const titles = (location, at) =>
+    googleListingFindings({
+      googleListings: { business: { checked: true, locations: [location] } },
+      hostname: "beanthere.example",
+      now: at
+    }).map((finding) => finding.title);
+  assert.ok(titles(listing, now).includes("Your Google Business Profile has no holiday hours for Christmas Day"));
+  assert.ok(!titles(listing, Date.parse("2026-10-01T00:00:00Z")).some((title) => /holiday hours/.test(title)));
+  assert.ok(
+    titles({ ...listing, regularHours: undefined }, now).every((title) => !/holiday hours/.test(title)),
+    "no regular hours is its own finding"
+  );
+
+  assert.match(
+    cleanGbpEdit({ field: "specialHours", value: [{ date: "2026-12-01", closed: true }] }, now).error,
+    /from today/
+  );
+  assert.match(
+    cleanGbpEdit({ field: "specialHours", value: [{ date: "2026-12-25", closed: true }, { date: "2026-12-25" }] }, now)
+      .error,
+    /twice/
+  );
+  assert.match(cleanGbpEdit({ field: "attributes", value: { "attributes/x y": true } }, now).error, /Google's list/);
+  const special = cleanGbpEdit(
+    {
+      field: "specialHours",
+      value: [
+        { date: "2026-12-31", open: "20:00", close: "02:00" },
+        { date: "2026-12-25", closed: true }
+      ]
+    },
+    now
+  ).edit;
+  const location = {
+    name: "locations/111",
+    specialHours: {
+      specialHourPeriods: [
+        { startDate: { year: 2026, month: 12, day: 25 }, openTime: { hours: 10 }, closeTime: { hours: 14 } },
+        { startDate: { year: 2026, month: 12, day: 26 }, closed: true }
+      ]
+    },
+    attributes: [{ name: "attributes/has_wheelchair_accessible_entrance", valueType: "BOOL", values: [false] }]
+  };
+  const plan = gbpEditPlan(special, location);
+  assert.equal(plan.mask, "specialHours");
+  assert.equal(
+    gbpEditSummary("specialHours", plan.after),
+    "2026-12-25 closed, 2026-12-26 closed, 2026-12-31 20:00-02:00"
+  );
+  assert.deepEqual(plan.after.specialHours.specialHourPeriods[2].endDate, { year: 2027, month: 1, day: 1 });
+
+  const attributes = cleanGbpEdit(
+    {
+      field: "attributes",
+      value: { "attributes/has_wheelchair_accessible_entrance": true, "attributes/has_outdoor_seating": null }
+    },
+    now
+  ).edit;
+  const attributePlan = gbpEditPlan(attributes, location);
+  assert.equal(attributePlan.mask, "attributes/has_wheelchair_accessible_entrance,attributes/has_outdoor_seating");
+  assert.deepEqual(attributePlan.after.attributes, [
+    { name: "attributes/has_wheelchair_accessible_entrance", valueType: "BOOL", values: [true] }
+  ]);
+  assert.equal(gbpEditSummary("attributes", attributePlan.before), "Wheelchair accessible entrance: no");
+
+  const calls = [];
+  const google = {
+    businessSiteListings: async () => ({
+      accessToken: "t",
+      listings: [{ name: "locations/111", account: "accounts/9", title: "Bean" }]
+    }),
+    readBusinessAttributes: async () => location.attributes,
+    businessAttributeOptions: async () => [
+      { name: "attributes/has_wheelchair_accessible_entrance", label: "Wheelchair accessible entrance", group: "" },
+      { name: "attributes/has_outdoor_seating", label: "Outdoor seating", group: "" }
+    ],
+    updateBusinessAttributes: async (token, name, list, mask) => calls.push([name, mask, list])
+  };
+  const env = { WAITLIST_DB: createTestD1() };
+  const options = await gbpAttributeOptions(env, "o@example.com", "bean.example", "locations/111", { google });
+  assert.deepEqual(
+    options.map((row) => row.value),
+    [false, null]
+  );
+  const [applied] = await applyGbpEdit(
+    env,
+    "o@example.com",
+    "bean.example",
+    { edit: { field: "attributes", value: attributes.value }, locations: ["locations/111"] },
+    { google, now }
+  );
+  assert.equal(applied.status, "applied");
+  await undoGbpEdit(env, "o@example.com", "bean.example", applied.id, { google, now });
+  assert.deepEqual(calls[1], ["locations/111", attributePlan.mask, location.attributes]);
 });

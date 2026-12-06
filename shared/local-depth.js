@@ -421,7 +421,7 @@ function depthFindings(depth, host) {
       title: `Your Google profile is ${askMaps.score}% ready for Ask Maps`,
       why: "Google Maps now answers questions with Gemini (Ask Maps) from your profile's description, services, attributes, photos, Updates and reviews. Missing details mean it answers from other sites, or names a competitor.",
       evidence: missing.map((check) => `${check.label}: ${check.detail}`).join(" "),
-      fix: "In Google Business Profile, fill in each missing part: a 250 to 750 character description, every service you offer, the attributes that apply, fresh photos, a weekly Update, and a reply to every review.",
+      fix: "Fill in each missing part from the Local depth panel: a 250 to 750 character description, every service you offer and the attributes that apply (Edit your Business Profile), fresh photos, a weekly Update (Google posts), and a reply to every review.",
       acceptance: "A rerun scores the profile 80% or more.",
       source: "https://support.google.com/business/answer/3038177",
       workType: "listing",

@@ -767,6 +767,7 @@ app.post("/api/reports/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
 app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
 app.get("/api/reports/:id/gbp-edits", route(gbpEdits.getReportGbpEdits));
 app.get("/api/reports/:id/gbp-edits/categories", route(gbpEdits.searchReportGbpCategories));
+app.get("/api/reports/:id/gbp-edits/attributes", route(gbpEdits.getReportGbpAttributes));
 app.post("/api/reports/:id/gbp-edits/preview", route(gbpEdits.previewReportGbpEdit));
 app.post("/api/reports/:id/gbp-edits/apply", route(gbpEdits.applyReportGbpEdit));
 app.post("/api/reports/:id/gbp-edits/google-updates", route(gbpEdits.resolveReportGoogleUpdate));

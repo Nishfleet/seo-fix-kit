@@ -74,7 +74,7 @@ const MAX_ANALYTICS_PROPERTIES = 25;
 const BUSINESS_ACCOUNTS_API = "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
 const BUSINESS_INFO_API = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const BUSINESS_READ_MASK =
-  "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata,serviceItems,serviceArea";
+  "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,specialHours,categories,profile,metadata,serviceItems,serviceArea";
 const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const BUSINESS_PERFORMANCE_API = "https://businessprofileperformance.googleapis.com/v1";
@@ -739,6 +739,41 @@ export async function patchBusinessLocation(accessToken, name, body, updateMask)
   });
   if (!response.ok) throw await googleError(response);
   return response.json();
+}
+
+export async function readBusinessAttributes(accessToken, name) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const payload = await googleApi(accessToken, `${BUSINESS_INFO_API}/${name}/attributes`);
+  return Array.isArray(payload?.attributes) ? payload.attributes : [];
+}
+
+export async function updateBusinessAttributes(accessToken, name, attributes, attributeMask) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const response = await googleFetch(
+    `${BUSINESS_INFO_API}/${name}/attributes?attributeMask=${encodeURIComponent(attributeMask)}`,
+    {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ name: `${name}/attributes`, attributes })
+    }
+  );
+  if (!response.ok) throw await googleError(response);
+  return response.json();
+}
+
+export async function businessAttributeOptions(accessToken, name) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const params = new URLSearchParams({ parent: name, languageCode: "en", pageSize: "200" });
+  const payload = await googleApi(accessToken, `${BUSINESS_INFO_API}/attributes?${params}`);
+  return (payload?.attributeMetadata || [])
+    .filter(
+      (row) => row?.valueType === "BOOL" && !row.deprecated && /^attributes\/[a-z0-9_]{2,100}$/.test(row.parent || "")
+    )
+    .map((row) => ({
+      name: String(row.parent),
+      label: cleanText(row.displayName || "", 120),
+      group: cleanText(row.groupDisplayName || "", 80)
+    }));
 }
 
 export async function addBusinessPhoto(accessToken, listing, sourceUrl) {

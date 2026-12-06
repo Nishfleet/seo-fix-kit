@@ -65,8 +65,10 @@ Settings live in D1 table `review_watch` (migration 0206), which also keeps the 
 
 ## Editing the Business Profile
 
-On paid plans, the Local depth panel edits the connected listing directly through the Business Information API (`locations.patch` with an `updateMask`): the description, the website, the opening hours, the primary category, the free-form services, and new photos (v4 `media`, from an https address). The current primary category moves to the additional categories. Structured services stay as they are.
+On paid plans, the Local depth panel edits the connected listing directly through the Business Information API (`locations.patch` with an `updateMask`): the description, the website, the opening hours, holiday hours (`specialHours`, merged by date so dates you leave out keep their hours), yes-or-no attributes (`locations.updateAttributes` with an `attributeMask`, offered from `attributes.list` for the location's category), the primary category, the free-form services, and new photos (v4 `media`, from an https address). The current primary category moves to the additional categories. Structured services stay as they are.
 
 Each change shows a before and after preview first. One change can go to every location on the account whose website is this site, up to 50 at a time. Every change is logged in D1 table `gbp_edits` (migration 0208) with the previous value, and Undo sends that value back (for a photo, it deletes the photo).
 
 The log shows each edit's state: sent, under Google's review (the field is in `getGoogleUpdated`'s `pendingMask`), live (the listing now shows the new value), or changed on Google (Google shows something else, which usually means it rejected or overrode the edit). When Google has changed a field itself (`metadata.hasGoogleUpdated`), the panel shows both versions with "Keep mine", which sends your value again, and "Take Google's", which saves Google's value as yours. Both are logged and can be undone.
+
+A listing with regular hours but no special hours within 21 days of Christmas Day or New Year's Day gets a notice that points to the editor.
