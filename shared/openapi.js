@@ -2759,7 +2759,12 @@ export const OPENAPI = {
                         monthly_limit: { type: ["integer", "null"] },
                         used: { type: "integer" },
                         remaining: { type: ["integer", "null"] },
-                        resets_at: { type: "string", format: "date-time" }
+                        resets_at: { type: "string", format: "date-time" },
+                        expires_at: {
+                          type: ["string", "null"],
+                          format: "date-time",
+                          description: "When this key stops working, or null if it never expires."
+                        }
                       }
                     },
                     data_allowance: {

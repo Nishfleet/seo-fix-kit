@@ -85,7 +85,16 @@ import { linkProfile } from "../lib/link-graph.js";
 import { linkProfileTeaser } from "../../shared/link-graph.js";
 import { backlinksFor, refPairs } from "../lib/backlinks.js";
 
-const DeveloperApiTokenBody = body({ label: text(80) });
+export const API_KEY_EXPIRY_DAYS = [30, 90, 365];
+
+const DeveloperApiTokenBody = body({
+  label: text(80),
+  expires_in_days: z
+    .number()
+    .int()
+    .refine((days) => API_KEY_EXPIRY_DAYS.includes(days))
+    .nullish()
+});
 
 const DeveloperApiTokenCapBody = body({
   monthly_limit: z.number().int().min(0).max(API_KEY_MONTHLY_LIMIT_MAX).nullable()
@@ -262,8 +271,9 @@ const API_TOKEN_SCOPES = [
   "search_console:read"
 ];
 
-async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false } = {}) {
+async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false, expiresInDays = null } = {}) {
   const now = new Date().toISOString();
+  const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString() : null;
   const tokenSecret = randomApiTokenSecret();
   const row = {
     id: crypto.randomUUID(),
@@ -276,13 +286,27 @@ async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only =
     created_at: now,
     updated_at: now,
     last_used_at: "",
-    revoked_at: ""
+    revoked_at: "",
+    expires_at: expiresAt
   };
   await env.WAITLIST_DB.prepare(
     `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
-      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      updated_at, last_used_at, revoked_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(row.id, ownerEmail, row.token_hash, row.token_prefix, label, row.scopes_json, "active", now, now, null, null)
+    .bind(
+      row.id,
+      ownerEmail,
+      row.token_hash,
+      row.token_prefix,
+      label,
+      row.scopes_json,
+      "active",
+      now,
+      now,
+      null,
+      null,
+      expiresAt
+    )
     .run();
   return { row, tokenSecret };
 }
@@ -296,15 +320,17 @@ async function createDeveloperApiToken(request, env) {
 
   const count = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active' AND scopes_json NOT LIKE
-      '%"mcp:oauth"%' AND scopes_json <> '["extension"]'`
+      '%"mcp:oauth"%' AND scopes_json <> '["extension"]' AND (expires_at IS NULL OR expires_at > ?)`
   )
-    .bind(access.ownerEmail)
+    .bind(access.ownerEmail, new Date().toISOString())
     .first();
   if (Number(count?.count || 0) >= 5) {
     return jsonNoStore({ error: "You already have 5 active API keys. Revoke one before creating another." }, 429);
   }
 
-  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key");
+  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key", [], {
+    expiresInDays: body.expires_in_days || null
+  });
 
   return jsonNoStore({
     ok: true,
@@ -442,7 +468,9 @@ const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webh
 async function apiGetUsage(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  const row = await env.WAITLIST_DB.prepare(`SELECT id, label, monthly_limit FROM api_tokens WHERE id = ? LIMIT 1`)
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, label, monthly_limit, expires_at FROM api_tokens WHERE id = ? LIMIT 1`
+  )
     .bind(access.apiTokenId)
     .first();
   const used = (await apiKeyUsage(env, [access.apiTokenId]))[access.apiTokenId] || 0;
@@ -456,7 +484,8 @@ async function apiGetUsage(request, env) {
       monthly_limit: limit,
       used,
       remaining: limit === null ? null : Math.max(0, limit - used),
-      resets_at: apiKeyMonthResetAt().toISOString()
+      resets_at: apiKeyMonthResetAt().toISOString(),
+      expires_at: row?.expires_at || null
     },
     data_allowance: {
       plan: allowance.plan || null,
@@ -1098,6 +1127,7 @@ const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",
   lastUsedAt: row.last_used_at || "",
+  expiresAt: row.expires_at || "",
   revokedAt: row.revoked_at || ""
 });
 
