@@ -33,6 +33,10 @@ Bing Webmaster Tools added a Topics Portfolio tab to AI Performance on 13 Oct 20
 
 `GET /api/ai-visibility/sites/:id/topics` (`shared/ai-visibility-topics.js`, no paid calls) joins rank tracking with AI answers per topic. Topics are the owner's keyword groups, or keywords that share Google results when there are no groups. Each tracked question goes to the topic whose keywords it uses (a whole keyword counts 2, each shared word 1; at least 2 to match). Per topic: keywords in Google's top 10 and average rank, AI Overviews that cite the site (`serp_snapshots.ai_sources_json`, last 90 days), and the share of the latest full check's answers that name and cite the site. Each topic is read as "ranks, but AI skips you", "AI names you, Google doesn't rank you", strong or weak in both, or "no AI question yet". The site card loads it on demand ("Compare with Google rank by topic").
 
+## API and MCP
+
+API key, Pro or Agency Workspace: `GET /v1/ai-visibility/sites`, `GET /v1/ai-visibility/sites/{id}`, `GET /v1/ai-visibility/sites/{id}/trend` and `POST /v1/ai-visibility/sites/{id}/run` (the same 24-hour limit as Check now) serve the same data as the app. `POST /v1/ai-visibility/explore` asks one question of the chosen engines: without `confirm` it returns only the estimate (answers, provider cost, answers left today); with `confirm: true` it asks and returns each answer, its sources and, given `brand` or `host`, whether it names and cites the brand. Explore answers are capped per day (`EXPLORE_DAILY_ANSWERS`: Pro 20, Agency 60; table `ai_visibility_explores`). MCP tools: `get_ai_visibility`, `get_ai_visibility_trend` and `ai_visibility_explore`.
+
 ## Switching it on
 
 Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed until a key is set, and only sites of owners with an active paid plan are ever sampled (Pro: 3 sites, Agency: 25; 25 questions per site; weekly; one manual re-check a day). Google AI Overviews come from rank tracking (DataForSEO, see docs/rank-tracking.md); lost AI Overview citations are read from its stored results. Each engine turns on independently:

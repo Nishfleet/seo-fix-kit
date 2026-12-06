@@ -8,6 +8,7 @@
  *   url?: string,
  *   report_id?: string,
  *   drops?: Array<{ keyword: string, from: number, to: number }>,
+ *   google_update?: { name?: string, start?: string, end?: string, url?: string } | null,
  *   traffic_drop?: SlackTrafficDrop,
  *   site?: { url?: string, host?: string },
  *   kind?: string,
@@ -259,12 +260,22 @@ function rankDropped(data, origin) {
   return {
     text: header,
     header,
-    body: drops
-      .slice(0, 5)
-      .map(
-        (row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : `out of the top ${row.depth || 10}`}`
-      )
-      .join("\n"),
+    body: [
+      ...drops
+        .slice(0, 5)
+        .map(
+          (row) =>
+            `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : `out of the top ${row.depth || 10}`}`
+        ),
+      ...(data.google_update?.name
+        ? [
+            "",
+            data.google_update.end
+              ? `Google's ${esc(data.google_update.name)} ran ${esc(data.google_update.start)} to ${esc(data.google_update.end)}.`
+              : `Google's ${esc(data.google_update.name)} has been rolling out since ${esc(data.google_update.start)}.`
+          ]
+        : [])
+    ].join("\n"),
     action: {
       url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
       label: "Open the report"

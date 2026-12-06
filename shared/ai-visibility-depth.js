@@ -807,3 +807,10 @@ export function dailyView(runsNewestFirst, days = 7) {
     lost: done[0].summary.lostCitations || []
   };
 }
+
+export const EXPLORE_DAILY_ANSWERS = Object.freeze({ proof_monitoring: 20, agency_workspace: 60, founder: 100 });
+
+export function exploreEstimate(engineKeys, unitCosts) {
+  const costUsd = engineKeys.reduce((sum, key) => sum + (unitCosts[key] || 0), 0);
+  return { answers: engineKeys.length, costUsd: Math.round(costUsd * 1000) / 1000 };
+}

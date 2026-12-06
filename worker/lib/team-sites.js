@@ -89,8 +89,8 @@ async function workspaceSiteHosts(env, ownerEmail) {
 
 function hostInClause(access, column) {
   if (!access?.allowedHosts?.length) return { sql: "", binds: [] };
-  const binds = access.allowedHosts.flatMap((host) => [host, `www.${host}`]);
-  return { sql: ` AND ${column} IN (${binds.map(() => "?").join(", ")})`, binds };
+  const hosts = access.allowedHosts.flatMap((host) => [host, `www.${host}`]);
+  return { sql: ` AND ${column} IN (SELECT value FROM json_each(?))`, binds: [JSON.stringify(hosts)] };
 }
 
 const visibleToMember = (access, host) => canSeeHost(access?.allowedHosts, host);

@@ -41,6 +41,8 @@ const OWNER_TABLES = [
   "agency_intake_submissions",
   "agency_intake_links",
   "agency_sender_settings",
+  "client_report_suppressions",
+  "client_report_tokens",
   "microsoft_ads_connections",
   "vendor_connections",
   "vendor_spend",
@@ -248,6 +250,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     ),
     run(`DELETE FROM ai_visibility_runs WHERE owner_email = ?`, e),
     run(`DELETE FROM ai_visibility_sites WHERE owner_email = ?`, e),
+    run(`DELETE FROM ai_visibility_explores WHERE owner_email = ?`, e),
 
     run(`DELETE FROM large_crawl_url_proofs WHERE crawl_job_id IN (${ownedCrawls})`, e),
     run(`DELETE FROM large_crawl_dead_letters WHERE crawl_job_id IN (${ownedCrawls})`, e),
