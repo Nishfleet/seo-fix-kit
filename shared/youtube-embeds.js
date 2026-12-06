@@ -10,7 +10,11 @@ export function youtubeIdFromUrl(src = "") {
 export function youtubeEmbedsByVideo(pages = []) {
   const byId = new Map();
   for (const page of pages) {
-    const sources = [...(page?.rendered?.videoEmbeds || []), ...(page?.static?.videoEmbeds || [])];
+    const sources = [
+      ...(page?.rendered?.videoEmbeds || []),
+      ...(page?.static?.videoEmbeds || []),
+      ...(page?.static?.videoSources || [])
+    ];
     for (const src of sources) {
       const id = youtubeIdFromUrl(src);
       if (!id) continue;

@@ -1,4 +1,5 @@
 import { presenceFindings } from "./presence-rules.js";
+import { videoSourcesFromMarkup } from "./video-sources.js";
 import { skillpackFindings } from "./skillpack-rules.js";
 import {
   PAGESPEED_REASONS,
@@ -3582,6 +3583,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
       .slice(0, 20),
+    videoSources: videoSourcesFromMarkup(staticMarkup, base.href),
     pinterest: pinterestFacts(html, head)
   };
 }
@@ -5910,7 +5912,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T16:42:04Z",
+  "/": "2026-12-06T21:07:04Z",
   "/demo": "2026-12-06T09:28:08Z",
   "/check": "2026-12-06T10:56:36Z",
   "/methodology": "2026-12-06T16:42:04Z",
@@ -5933,7 +5935,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-06T18:01:48Z",
-  "/docs/api": "2026-12-06T18:43:03Z",
+  "/docs/api": "2026-12-06T21:07:04Z",
   "/docs/first-audit": "2026-12-06T17:00:33Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
@@ -5980,7 +5982,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/referrals": "2026-12-06T17:00:33Z",
   "/docs/delete-account": "2026-12-06T16:42:04Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
-  "/docs/webhooks": "2026-12-06T18:30:00Z",
+  "/docs/webhooks": "2026-12-06T21:07:04Z",
   "/docs/mcp": "2026-12-06T16:42:04Z",
   "/changelog": "2026-12-06T16:42:04Z",
   "/checks": "2026-12-06T18:43:03Z",
