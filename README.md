@@ -234,6 +234,10 @@ Large rendered crawls come with the paid plans: Pro crawls up to 10,000 pages (4
 
 Large-crawl browser workers run on the scheduled Worker whenever a crawl is queued and the `BROWSER` binding exists. Set `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=false` to pause them. Each tick works up to `SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES` crawls side by side (default 3, max 5), claims `SEOFIXKIT_LARGE_CRAWL_WORKER_URLS` URLs at a time (default and max 50), and stops at `SEOFIXKIT_LARGE_CRAWL_WORKER_PAGES` pages (default 2,000, which keeps one invocation under the 10,000-subrequest limit) or after `SEOFIXKIT_LARGE_CRAWL_WORKER_BUDGET_MS` (default 10 minutes, max 12, inside the 15-minute cron wall clock). Renders honour each crawl's `max_concurrency` and `crawl_delay_ms`.
 
+### Key page monitoring
+
+Every scheduled site on Pro has up to 10 key pages (the start URL plus the first pages of its latest report) re-fetched every day, and every hour on Agency (`worker/lib/key-page-watch.js`, cron task `runKeyPageWatch`). Each run compares status, noindex (meta and header), canonical, title, robots.txt and redirects with the last run using `shared/page-changes.js`; a critical change is fetched a second time before the `page.critical_change` webhook (with `source: "key_page_watch"`) and an email go out, and the same change is never alerted twice. `SEOFIXKIT_KEY_PAGE_WATCH=false` pauses it.
+
 ### Scheduled run and D1 load
 
 The Worker's cron tick (`worker/lib/scheduled.js`) runs its tasks one after another. D1 answers "DB is overloaded. Requests queued for too long." and drops the connection when one tick holds too many queries at once, so the two tasks that fan out over a list — the uptime sweep and the ops digest — run their work through `worker/lib/bounded.js`, which holds at most eight D1 calls in flight. `D1_MAX_CONCURRENCY` in that file is the ceiling both of them read.

@@ -147,3 +147,17 @@ export function uptimeDetail(schedule = {}, included = true) {
   if (uptime.status === "up") return "Up. We check it answers every 15 minutes and email you if it goes down.";
   return "We’ll check it answers every 15 minutes and email you if it goes down.";
 }
+
+export function keyPageDetail(schedule = {}, watch = {}) {
+  if (!watch.included)
+    return "Pro checks your key pages every day, and Agency every hour, for noindex, errors, lost titles and robots blocks.";
+  const pages = schedule.keyPages || {};
+  const cadence = watch.cadence || "every day";
+  if (pages.lastChangeAt && pages.lastChange) {
+    const more = pages.lastChangeCount > 1 ? ` and ${pages.lastChangeCount - 1} more` : "";
+    return `Key pages: ${pages.lastChange}${more} (${formatDate(pages.lastChangeAt)}). We check ${cadence} and email you when one breaks.`;
+  }
+  if (pages.checkedAt)
+    return `Key pages: ${pages.pages} watched, nothing broken. Last checked ${formatDate(pages.checkedAt)}, again ${cadence}.`;
+  return `We’ll check up to 10 key pages ${cadence} for noindex, errors, lost titles and robots blocks.`;
+}
