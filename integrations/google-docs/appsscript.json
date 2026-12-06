@@ -7,12 +7,5 @@
     "https://www.googleapis.com/auth/script.container.ui",
     "https://www.googleapis.com/auth/script.external_request"
   ],
-  "urlFetchWhitelist": ["https://seofixkit.com/"],
-  "addOns": {
-    "common": {
-      "name": "SEO Fix Kit content score",
-      "logoUrl": "https://seofixkit.com/apple-touch-icon.png"
-    },
-    "docs": {}
-  }
+  "urlFetchWhitelist": ["https://seofixkit.com/"]
 }

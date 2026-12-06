@@ -21,7 +21,7 @@ scores every page exactly like the one-shot score after a JSON round trip.
 | --- | --- |
 | Report, "Content score" panel | "Write with a live score": search term, title, Markdown or HTML draft; scores in the browser; drafts stay in localStorage per brief |
 | WordPress block editor | Connector plugin 1.4.0 adds a "SEO Fix Kit content score" sidebar that rescores about a second after each edit. Each editor saves their own API key there (WordPress user meta, or `SEOFIXKIT_API_KEY` in wp-config.php); the plugin proxies to the API so the key never reaches the browser |
-| Google Docs | Apps Script add-on in `integrations/google-docs`, rescored with a button (owner publishes it to the Workspace Marketplace) |
+| Google Docs | The same Apps Script add-on as the draft check, in `integrations/google-docs`: "Score against the top results" starts a brief from the search term, and "Rescore after edits" scores the document against it (owner publishes it to the Workspace Marketplace) |
 | API and MCP | `POST /v1/content-briefs`, `POST /v1/content-briefs/{id}/score`; MCP `content_brief` and `get_content_score` |
 
 ## Cost and caps

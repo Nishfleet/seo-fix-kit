@@ -1,0 +1,153 @@
+import "./billing-extras.css";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiFetch } from "../../api.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import { Badge } from "../../components/AppStates.jsx";
+import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
+
+const extrasKey = ["billing-extras"];
+
+const fetchExtras = () => apiFetch("/api/billing/extras", { fallbackError: "Usage didn’t load." });
+
+async function openAddonCheckout(addon) {
+  const payload = await apiFetch("/api/billing/addon-checkout", {
+    method: "POST",
+    body: { addon },
+    fallbackError: "Checkout didn’t open. Try again."
+  });
+  if (payload.checkoutUrl) window.location.href = payload.checkoutUrl;
+  return payload;
+}
+
+const sendNonprofitRequest = (body) =>
+  apiFetch("/api/billing/nonprofit-request", {
+    method: "POST",
+    body,
+    fallbackError: "Your request wasn’t sent. Try again."
+  });
+
+function AddonButtons({ addons }) {
+  const checkout = useMutation({ mutationFn: openAddonCheckout });
+  if (!addons.length) return null;
+  return (
+    <div className="billing-addons">
+      {addons.map((addon) => (
+        <div className="billing-addon" key={addon.key}>
+          <div>
+            <strong>{addon.name}</strong>
+            <p>{addon.detail}</p>
+          </div>
+          <button
+            className="app-button-secondary"
+            disabled={checkout.isPending || checkout.isSuccess}
+            onClick={() => checkout.mutate(addon.key)}
+            type="button"
+          >
+            {checkout.isPending && checkout.variables === addon.key ? "Opening…" : "Buy"}
+          </button>
+        </div>
+      ))}
+      {checkout.isError && <StatusMessage tone="error">{checkout.error.message}</StatusMessage>}
+      <p className="app-footnote">One-time payment, not a subscription. You see the price before you pay.</p>
+    </div>
+  );
+}
+
+const NONPROFIT_STATUS = {
+  pending: ["info", "We’re reviewing your request and will email you within two working days."],
+  approved: ["good", "Approved. Your discount is applied when you get Pro."],
+  used: ["good", "Your discount was applied to Pro."],
+  declined: ["neutral", "We couldn’t approve this one. Reply to our email if you have questions."]
+};
+
+function NonprofitCard({ status }) {
+  const queryClient = useQueryClient();
+  const [organisation, setOrganisation] = useState("");
+  const [note, setNote] = useState("");
+  const send = useMutation({
+    mutationFn: sendNonprofitRequest,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: extrasKey })
+  });
+  const known = NONPROFIT_STATUS[status];
+  return (
+    <section className="app-card" aria-labelledby="nonprofit-title">
+      <div className="app-card-head">
+        <h2 id="nonprofit-title">Student and nonprofit discount</h2>
+        {known && <Badge tone={known[0]}>{status[0].toUpperCase() + status.slice(1)}</Badge>}
+      </div>
+      {known ? (
+        <p className="app-card-text">{known[1]}</p>
+      ) : (
+        <form
+          className="billing-nonprofit-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send.mutate({ organisation, note });
+          }}
+        >
+          <p className="app-card-text">
+            Students, schools and nonprofits can get a discount on Pro. Signed in with an .edu, .ac or .org email? Just
+            send this. Otherwise, tell us a little about your organisation.
+          </p>
+          <label htmlFor="nonprofit-organisation">Organisation</label>
+          <input
+            id="nonprofit-organisation"
+            maxLength={160}
+            onChange={(event) => setOrganisation(event.target.value)}
+            value={organisation}
+          />
+          <label htmlFor="nonprofit-note">About your organisation</label>
+          <textarea
+            id="nonprofit-note"
+            maxLength={1000}
+            onChange={(event) => setNote(event.target.value)}
+            rows={3}
+            value={note}
+          />
+          <div>
+            <button className="app-button-secondary" disabled={send.isPending} type="submit">
+              {send.isPending ? "Sending…" : "Ask for the discount"}
+            </button>
+          </div>
+          {send.isError && <StatusMessage tone="error">{send.error.message}</StatusMessage>}
+        </form>
+      )}
+    </section>
+  );
+}
+
+export default function BillingExtras({ checkoutReturn = "" }) {
+  const query = useQuery({ queryKey: extrasKey, queryFn: fetchExtras, retry: false });
+  const extras = query.data;
+  if (!extras) return null;
+  const allowance = extras.allowance || {};
+  const credits = (extras.addons || []).filter((addon) => addon.kind === "data_credits");
+  const agencyAddons = (extras.addons || []).filter((addon) => addon.kind === "agency_limit");
+  return (
+    <>
+      {checkoutReturn === "addon-return" && (
+        <StatusMessage tone="success">Thanks. Your purchase shows here once Dodo confirms the payment.</StatusMessage>
+      )}
+      {allowance.level && allowance.level !== "none" && (
+        <section className="app-card" aria-labelledby="paid-data-title">
+          <div className="app-card-head">
+            <h2 id="paid-data-title">Paid data</h2>
+          </div>
+          <DataAllowanceBar allowance={allowance} />
+          <p className="app-footnote">Covers rank checks, AI Overviews and the Maps grid. Resets on the 1st.</p>
+          <AddonButtons addons={credits} />
+        </section>
+      )}
+      {agencyAddons.length > 0 && (
+        <section className="app-card" aria-labelledby="agency-addons-title">
+          <div className="app-card-head">
+            <h2 id="agency-addons-title">Agency add-ons</h2>
+          </div>
+          <AddonButtons addons={agencyAddons} />
+        </section>
+      )}
+      {extras.nonprofit?.available && <NonprofitCard status={extras.nonprofit.status} />}
+    </>
+  );
+}

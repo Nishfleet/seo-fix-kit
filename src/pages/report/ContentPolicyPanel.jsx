@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const EXAMPLE = `ban: guaranteed results
 require /blog/: This post contains affiliate links
@@ -64,6 +65,11 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
           checked on every page of every audit of this site.
         </p>
       </div>
+      <TableExport
+        filename="content-policy"
+        label="content policy results"
+        rows={[["Rule", "Pages breaking it"], ...results.map((item) => [item.rule, item.pages])]}
+      />
       {results.length > 0 && (
         <div className="search-performance-scroll">
           <table className="search-performance-table">

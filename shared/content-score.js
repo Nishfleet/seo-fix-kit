@@ -91,7 +91,7 @@ const median = (values) => {
 
 const per1000 = (count, wordCount) => (wordCount ? (count * 1000) / wordCount : 0);
 
-function keywordPlacement(facts, keyword) {
+export function keywordPlacement(facts, keyword) {
   const wanted = words(keyword).filter((word) => !STOPWORDS.has(word));
   const has = (text) => wanted.length > 0 && wanted.every((word) => words(text).includes(word));
   return {

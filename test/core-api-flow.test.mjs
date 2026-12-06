@@ -3,7 +3,12 @@ import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
-import { apiCreateContentBrief, apiScoreContentDraft, scoreContent } from "../worker/routes/content-score.js";
+import {
+  apiCreateContentBrief,
+  apiDraftCheck,
+  apiScoreContentDraft,
+  scoreContent
+} from "../worker/routes/content-score.js";
 import { pushToTracker } from "../worker/routes/integrations.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
@@ -363,7 +368,9 @@ test("the MCP directory listing matches the live server and its tools", async ()
     assert.ok(!(annotations.readOnlyHint && annotations.destructiveHint), tool.name);
     assert.equal(
       annotations.readOnlyHint,
-      /^(page_check|list_|get_|domain_links|link_opportunities|serp_insights|gsc_)/.test(tool.name),
+      /^(page_check|list_|get_|domain_links|link_opportunities|serp_insights|gsc_(?!submit)|bing_(?!submit))/.test(
+        tool.name
+      ),
       tool.name
     );
   }
@@ -712,6 +719,40 @@ test("an owner scores a page against pasted competing pages and the score is kep
   assert.deepEqual(score.unreadable, [{ url: "https://gone.example.com/", reason: "HTTP 404" }]);
   const kept = await (await call(world, "/api/reports/shop-example-com-content/content-score", { session })).json();
   assert.equal(kept.scores[0].keyword, "trail running shoes");
+
+  const key = seedApiKey(world, OWNER);
+  const draftCheck = (body) =>
+    apiDraftCheck(
+      new Request(`${ORIGIN}/v1/draft-check`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify(body)
+      }),
+      world.env,
+      { fetcher, privateAddressResolver: async () => false }
+    );
+  const draft = { html: "<h1>Trail shoes</h1><p>Our trail running shoes grip.</p>", title: "Trail running shoes" };
+  world.env.SEOFIXKIT_TEASER_REPORTS = "true";
+  assert.equal((await draftCheck(draft)).status, 402, "drafts are checked on paid plans only");
+  world.db.insert("offer_entitlements", {
+    id: "ent-draft",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  });
+  const checked = await (
+    await draftCheck({
+      ...draft,
+      keyword: "trail running shoes",
+      competitor_urls: ["https://a.example.net/", "https://b.example.org/"]
+    })
+  ).json();
+  assert.equal(checked.checks.title.fits, true);
+  assert.equal(checked.checks.placement.title, true);
+  assert.equal(checked.score.terms.find((term) => term.term === "heel drop").status, "missing");
 });
 
 test("an API key builds a content brief once and scores drafts against it live, owner only", async () => {

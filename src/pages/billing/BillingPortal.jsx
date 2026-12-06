@@ -19,8 +19,10 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
+const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
+const BillingExtras = lazy(() => import("./BillingExtras.jsx"));
 
 const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
 
@@ -133,7 +135,8 @@ function ReferralCard({ referral }) {
       </div>
       <p className="app-card-text">
         Share your link. Anyone who signs up with it gets {referral.percent}% off their first Fix Pack. When they pay,
-        your next Fix Pack is {referral.percent}% off too, applied at checkout with no code to enter.
+        your next Fix Pack or first month of Pro is {referral.percent}% off too, applied at checkout with no code to
+        enter.
       </p>
       <div className="referral-link">
         <code>{referral.url}</code>
@@ -317,6 +320,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
             </section>
           )}
 
+          <Suspense fallback={null}>
+            <BillingExtras checkoutReturn={new URLSearchParams(window.location.search).get("checkout") || ""} />
+          </Suspense>
+
           {billing.referral && <ReferralCard referral={billing.referral} />}
 
           <section className="app-card" aria-labelledby="fixpack-title">
@@ -449,6 +456,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       )}
       <Suspense fallback={null}>
         <SecurityCard onSignedOut={onSignedOut} />
+        <RegionalSettingsCard />
         <ActivityCard />
       </Suspense>
       <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />

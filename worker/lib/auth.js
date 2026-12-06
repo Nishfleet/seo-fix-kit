@@ -1,11 +1,14 @@
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
+import { spendApiKeyUnit } from "./api-key-caps.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "./security.js";
 import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
+import { ipAccessStatus } from "./ip-allowlist.js";
+import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
 
@@ -185,7 +188,17 @@ async function betaAccessStatus(request, env) {
     return { ok: false, status: 401, error: "Your session expired. Sign in again to continue." };
   }
 
-  const member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
+  let member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
+
+  let blockedWorkspace = "";
+  if (member && !(await ipAccessStatus(request, env, row.workspace_owner)).ok) {
+    blockedWorkspace = String(row.workspace_owner);
+    member = null;
+  }
+  if (!member) {
+    const ip = await ipAccessStatus(request, env, row.owner_email);
+    if (!ip.ok) return ip;
+  }
   await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET last_seen_at = ?, workspace_owner = ? WHERE token_hash = ?`)
     .bind(now, member ? row.workspace_owner : null, tokenHash)
     .run();
@@ -197,17 +210,23 @@ async function betaAccessStatus(request, env) {
     inviteId: row.invite_id || null,
     accessMode: cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override")),
     sessionHash: row.token_hash,
-    expiresAt: row.expires_at
+    expiresAt: row.expires_at,
+    ...(blockedWorkspace ? { blockedWorkspace } : {})
   };
   if (!member) return own;
   const url = new URL(request.url);
   const decision = teamAccessDecision({ path: url.pathname, method: request.method, role: member.role });
   if (!decision.ok) return { ok: false, status: 403, code: "TEAM_ROLE", error: decision.error };
+  const hosts = await memberHostsFor(env, String(row.workspace_owner), row.owner_email);
+  const allowedHosts = hosts.length ? hosts : null;
+  const blocked = await siteScopeBlock(request, env, allowedHosts);
+  if (blocked) return blocked;
   return {
     ...own,
     ownerEmail: String(row.workspace_owner),
     memberEmail: row.owner_email,
     teamRole: member.role,
+    allowedHosts,
     inviteId: null
   };
 }
@@ -245,11 +264,22 @@ async function setSessionWorkspace(env, tokenHash, userEmail, workspaceOwner) {
 }
 
 function betaAccessResponse(access) {
-  const response = jsonNoStore({ error: access.error }, access.status);
+  const response = jsonNoStore({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
   if (access.status === 401) {
     for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
   }
   return response;
+}
+
+const EXTENSION_API_PREFIX = "/api/extension/";
+
+function extensionOnlyKey(scopesJson) {
+  try {
+    const scopes = JSON.parse(scopesJson || "[]");
+    return Array.isArray(scopes) && scopes.length === 1 && scopes[0] === "extension";
+  } catch {
+    return false;
+  }
 }
 
 async function apiAccessStatus(request, env) {
@@ -259,8 +289,8 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status FROM api_tokens WHERE token_hash = ? AND status = 'active' AND
-      revoked_at IS NULL LIMIT 1`
+    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit FROM api_tokens WHERE token_hash = ? AND status = 'active'
+      AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -270,15 +300,36 @@ async function apiAccessStatus(request, env) {
       status: 401,
       error: "API key is invalid or revoked. Create a new key in your SEO Fix Kit account."
     };
+  const ip = await ipAccessStatus(request, env, row.owner_email);
+  if (!ip.ok) return ip;
+  const pathname = new URL(request.url).pathname;
+  if (extensionOnlyKey(row.scopes_json) && !pathname.startsWith(EXTENSION_API_PREFIX))
+    return {
+      ok: false,
+      status: 403,
+      error: "This key belongs to the Chrome extension and only works there. Create an API key for other uses."
+    };
   await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
     .bind(now, now, row.id)
     .run();
-  if (new URL(request.url).pathname !== "/mcp")
+  if (pathname !== "/mcp") {
+    const spent = await spendApiKeyUnit(env, row);
+    if (!spent.ok)
+      return { ok: false, status: 429, code: "API_KEY_MONTHLY_LIMIT", error: spent.error, resetAt: spent.resetAt };
     await recordProductEvent(env, row.owner_email, request.headers.has(MCP_TOOL_HEADER) ? "mcp_call" : "api_call");
+  }
   return { ok: true, ownerEmail: row.owner_email, accessMode: "api", sessionHash: row.token_hash, apiTokenId: row.id };
 }
 
-const apiAccessResponse = (access) => jsonNoStore({ error: access.error }, access.status);
+const apiAccessResponse = (access) =>
+  jsonNoStore(
+    {
+      error: access.error,
+      ...(access.code ? { code: access.code } : {}),
+      ...(access.resetAt ? { reset_at: access.resetAt } : {})
+    },
+    access.status
+  );
 
 async function adminFailureQuotaStatus(request, env) {
   const hour = hourWindow(new Date());

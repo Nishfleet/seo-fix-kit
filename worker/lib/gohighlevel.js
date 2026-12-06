@@ -1,0 +1,355 @@
+import {
+  GHL_API,
+  GHL_API_VERSION,
+  GHL_SUMMARY_FIELDS,
+  ghlLeadContact,
+  ghlLeadNote,
+  ghlLeadOpportunity,
+  ghlSummaryValues,
+  ghlTokenForm,
+  ghlTokenFresh,
+  ghlTokenRecord,
+  ghlUninstallTarget
+} from "../../shared/gohighlevel.js";
+import { hasAgencyWorkspace } from "./paid-features.js";
+import { hasFullReportAccess } from "./plan-access.js";
+import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
+import { parseJson } from "./text.js";
+
+const AGENCY_LOCATION_LIMIT = 50;
+
+export class HighLevelError extends Error {
+  constructor(message, status = 0, code = "") {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function ghlConfigured(env) {
+  return Boolean(env.GHL_CLIENT_ID && env.GHL_CLIENT_SECRET && env.GHL_APP_ID && secretBoxConfigured(env));
+}
+
+const sealContext = (ownerEmail, locationId) => `ghl:${ownerEmail}:${locationId}`;
+
+function vendorFetch(input, init) {
+  // eslint-disable-next-line no-restricted-globals -- fixed HighLevel API host services.leadconnectorhq.com
+  return fetch(input, init);
+}
+
+export async function ghlCall(path, { method = "GET", token = "", body, form, fetcher = vendorFetch } = {}) {
+  const headers = { accept: "application/json", version: GHL_API_VERSION };
+  if (token) headers.authorization = `Bearer ${token}`;
+  let payload;
+  if (form) {
+    headers["content-type"] = "application/x-www-form-urlencoded";
+    payload = form.toString();
+  } else if (body !== undefined) {
+    headers["content-type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  const response = await fetcher(`${GHL_API}${path}`, {
+    method,
+    headers,
+    body: payload,
+    signal: AbortSignal.timeout(15_000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = Array.isArray(data?.message) ? data.message.join(", ") : data?.message || data?.error;
+    throw new HighLevelError(
+      String(message || `HighLevel answered ${response.status}`).slice(0, 200),
+      response.status,
+      response.status === 401 || data?.error === "invalid_grant" ? "needs_reconnect" : ""
+    );
+  }
+  return data;
+}
+
+export async function exchangeGhlCode(env, { code, redirectUri }, fetcher, now = Date.now()) {
+  const form = ghlTokenForm({
+    clientId: env.GHL_CLIENT_ID,
+    clientSecret: env.GHL_CLIENT_SECRET,
+    code,
+    redirectUri
+  });
+  const record = ghlTokenRecord(await ghlCall("/oauth/token", { method: "POST", form, fetcher }), now);
+  if (!record) throw new HighLevelError("HighLevel sent no access token.");
+  return record;
+}
+
+async function locationName(token, locationId, fetcher) {
+  try {
+    const data = await ghlCall(`/locations/${encodeURIComponent(locationId)}`, { token, fetcher });
+    return { name: String(data?.location?.name || "").slice(0, 200), website: String(data?.location?.website || "") };
+  } catch {
+    return { name: "", website: "" };
+  }
+}
+
+async function storeLocation(env, ownerEmail, record, fetcher, now) {
+  const { name, website } = await locationName(record.accessToken, record.locationId, fetcher);
+  const stamp = new Date(now).toISOString();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO ghl_connections (owner_email, location_id, company_id, location_name, location_website, token_sealed,
+      status, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'active', '', ?, ?)
+      ON CONFLICT(owner_email, location_id) DO UPDATE SET company_id = excluded.company_id,
+      location_name = excluded.location_name, location_website = excluded.location_website,
+      token_sealed = excluded.token_sealed, status = 'active', last_error = '', updated_at = excluded.updated_at`
+  )
+    .bind(
+      ownerEmail,
+      record.locationId,
+      record.companyId,
+      name,
+      website.slice(0, 500),
+      await sealJson(env, record, sealContext(ownerEmail, record.locationId)),
+      stamp,
+      stamp
+    )
+    .run();
+  return { locationId: record.locationId, name };
+}
+
+export async function saveGhlInstall(env, ownerEmail, record, fetcher = vendorFetch, now = Date.now()) {
+  if (record.userType === "Location") {
+    if (!record.locationId) throw new HighLevelError("HighLevel did not say which sub-account was connected.");
+    return [await storeLocation(env, ownerEmail, record, fetcher, now)];
+  }
+  const query = new URLSearchParams({ companyId: record.companyId, appId: env.GHL_APP_ID, isInstalled: "true" });
+  const installed = await ghlCall(`/oauth/installedLocations?${query}`, { token: record.accessToken, fetcher });
+  const saved = [];
+  for (const location of (installed?.locations || []).slice(0, AGENCY_LOCATION_LIMIT)) {
+    const locationId = String(location?._id || location?.id || "");
+    if (!locationId) continue;
+    const minted = ghlTokenRecord(
+      await ghlCall("/oauth/locationToken", {
+        method: "POST",
+        token: record.accessToken,
+        form: new URLSearchParams({ companyId: record.companyId, locationId }),
+        fetcher
+      }),
+      now
+    );
+    if (!minted) continue;
+    saved.push(
+      await storeLocation(
+        env,
+        ownerEmail,
+        { ...minted, userType: "Location", locationId, companyId: record.companyId },
+        fetcher,
+        now
+      )
+    );
+  }
+  return saved;
+}
+
+export async function ghlAccessToken(env, row, fetcher = vendorFetch, now = Date.now()) {
+  const context = sealContext(row.owner_email, row.location_id);
+  let record;
+  try {
+    record = await openJson(env, row.token_sealed, context);
+  } catch {
+    throw new HighLevelError("Reconnect HighLevel. The saved sign-in can't be read.", 0, "needs_reconnect");
+  }
+  if (ghlTokenFresh(record, now)) return record.accessToken;
+  if (!record.refreshToken) throw new HighLevelError("Reconnect HighLevel to keep sending.", 0, "needs_reconnect");
+  try {
+    const form = ghlTokenForm({
+      clientId: env.GHL_CLIENT_ID,
+      clientSecret: env.GHL_CLIENT_SECRET,
+      refreshToken: record.refreshToken,
+      userType: "Location"
+    });
+    const fresh = ghlTokenRecord(await ghlCall("/oauth/token", { method: "POST", form, fetcher }), now);
+    if (!fresh) throw new HighLevelError("HighLevel sent no access token.");
+    const next = {
+      ...record,
+      accessToken: fresh.accessToken,
+      refreshToken: fresh.refreshToken || record.refreshToken,
+      expiresAt: fresh.expiresAt
+    };
+    await env.WAITLIST_DB.prepare(
+      `UPDATE ghl_connections SET token_sealed = ?, status = 'active', last_error = '', updated_at = ? WHERE
+        owner_email = ? AND location_id = ?`
+    )
+      .bind(await sealJson(env, next, context), new Date(now).toISOString(), row.owner_email, row.location_id)
+      .run();
+    return next.accessToken;
+  } catch (error) {
+    if (error instanceof HighLevelError && (error.code === "needs_reconnect" || error.status === 400)) {
+      await markGhlError(env, row, "Reconnect HighLevel. Its sign-in has expired.", "reconnect");
+      throw new HighLevelError("Reconnect HighLevel. Its sign-in has expired.", error.status, "needs_reconnect");
+    }
+    throw error;
+  }
+}
+
+export async function markGhlError(env, row, message, status = "active") {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE ghl_connections SET status = ?, last_error = ?, updated_at = ? WHERE owner_email = ? AND location_id = ?`
+  )
+    .bind(status, String(message).slice(0, 300), new Date().toISOString(), row.owner_email, row.location_id)
+    .run();
+}
+
+export async function ghlConnection(env, ownerEmail, locationId) {
+  return env.WAITLIST_DB.prepare(`SELECT * FROM ghl_connections WHERE owner_email = ? AND location_id = ? LIMIT 1`)
+    .bind(ownerEmail, String(locationId || ""))
+    .first();
+}
+
+export async function pushGhlLead(env, ownerEmail, lead, problems = [], origin = "", fetcher = vendorFetch) {
+  if (!ghlConfigured(env) || !(await hasAgencyWorkspace(env, ownerEmail))) return null;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM ghl_connections WHERE owner_email = ? AND widget_leads = 1 AND status = 'active' LIMIT 1`
+  )
+    .bind(ownerEmail)
+    .first();
+  if (!row) return null;
+  try {
+    const token = await ghlAccessToken(env, row, fetcher);
+    const contact = await ghlCall("/contacts/upsert", {
+      method: "POST",
+      token,
+      body: ghlLeadContact(row.location_id, lead),
+      fetcher
+    });
+    const contactId = String(contact?.contact?.id || "");
+    if (!contactId) throw new HighLevelError("HighLevel did not return the contact.");
+    let opportunityId = "";
+    if (row.pipeline_id) {
+      const opportunity = await ghlCall("/opportunities/upsert", {
+        method: "POST",
+        token,
+        body: ghlLeadOpportunity(
+          { locationId: row.location_id, pipelineId: row.pipeline_id, stageId: row.stage_id },
+          contactId,
+          lead
+        ),
+        fetcher
+      });
+      opportunityId = String(opportunity?.opportunity?.id || "");
+    }
+    await ghlCall(`/contacts/${encodeURIComponent(contactId)}/notes`, {
+      method: "POST",
+      token,
+      body: ghlLeadNote(lead, problems, origin),
+      fetcher
+    });
+    await env.WAITLIST_DB.prepare(
+      `UPDATE ghl_connections SET last_pushed_at = ?, last_error = '' WHERE owner_email = ? AND location_id = ?`
+    )
+      .bind(new Date().toISOString(), ownerEmail, row.location_id)
+      .run();
+    return { contactId, opportunityId };
+  } catch (error) {
+    if (!(error instanceof HighLevelError) || error.code !== "needs_reconnect")
+      await markGhlError(env, row, `A lead didn’t reach HighLevel: ${error?.message || "no answer"}`);
+    return null;
+  }
+}
+
+export async function latestSummaryFor(env, ownerEmail, host, origin) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, score, summary_json, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? ORDER BY
+      created_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, host)
+    .first();
+  if (!row || !(await hasFullReportAccess(env, { ownerEmail }, row.id))) return null;
+  const summary = parseJson(row.summary_json, {});
+  return {
+    score: row.score,
+    critical: summary.critical || 0,
+    reportUrl: `${origin}/beta/reports/${encodeURIComponent(row.id)}`,
+    auditedAt: row.created_at
+  };
+}
+
+export async function pushGhlSummary(env, row, summary, fetcher = vendorFetch) {
+  const token = await ghlAccessToken(env, row, fetcher);
+  const base = `/locations/${encodeURIComponent(row.location_id)}/customValues`;
+  const listed = await ghlCall(base, { token, fetcher });
+  const existing = new Map(
+    (listed?.customValues || []).map((value) => [String(value?.name || "").toLowerCase(), value?.id])
+  );
+  for (const value of ghlSummaryValues(summary)) {
+    const id = existing.get(value.name.toLowerCase());
+    await ghlCall(id ? `${base}/${encodeURIComponent(id)}` : base, {
+      method: id ? "PUT" : "POST",
+      token,
+      body: value,
+      fetcher
+    });
+  }
+  await env.WAITLIST_DB.prepare(
+    `UPDATE ghl_connections SET last_pushed_at = ?, last_error = '' WHERE owner_email = ? AND location_id = ?`
+  )
+    .bind(new Date().toISOString(), row.owner_email, row.location_id)
+    .run();
+  return Object.keys(GHL_SUMMARY_FIELDS).length;
+}
+
+export async function pushGhlSummaryForHost(env, ownerEmail, host, origin, fetcher = vendorFetch) {
+  if (!ghlConfigured(env) || !host || !(await hasAgencyWorkspace(env, ownerEmail))) return 0;
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM ghl_connections WHERE owner_email = ? AND target_host = ? AND status = 'active' LIMIT 10`
+  )
+    .bind(ownerEmail, host)
+    .all();
+  if (!rows.results?.length) return 0;
+  const summary = await latestSummaryFor(env, ownerEmail, host, origin);
+  if (!summary) return 0;
+  let sent = 0;
+  for (const row of rows.results) {
+    try {
+      await pushGhlSummary(env, row, summary, fetcher);
+      sent += 1;
+    } catch (error) {
+      if (!(error instanceof HighLevelError) || error.code !== "needs_reconnect")
+        await markGhlError(env, row, `The latest score didn’t reach HighLevel: ${error?.message || "no answer"}`);
+    }
+  }
+  return sent;
+}
+
+function pemBytes(pem) {
+  const base64 = String(pem || "")
+    .replace(/\\n/g, "\n")
+    .replace(/-----[^-]+-----/g, "")
+    .replace(/\s+/g, "");
+  return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+export async function verifyGhlSignature(env, rawBody, signature) {
+  if (!env.GHL_WEBHOOK_PUBLIC_KEY || !signature) return false;
+  try {
+    const key = await crypto.subtle.importKey(
+      "spki",
+      pemBytes(env.GHL_WEBHOOK_PUBLIC_KEY),
+      { name: "Ed25519" },
+      false,
+      ["verify"]
+    );
+    return await crypto.subtle.verify(
+      { name: "Ed25519" },
+      key,
+      Uint8Array.from(atob(String(signature).trim()), (character) => character.charCodeAt(0)),
+      new TextEncoder().encode(rawBody)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function removeGhlInstall(env, event) {
+  const target = ghlUninstallTarget(event);
+  if (!target) return 0;
+  if (event?.appId && env.GHL_APP_ID && String(event.appId) !== String(env.GHL_APP_ID)) return 0;
+  const result = target.locationId
+    ? await env.WAITLIST_DB.prepare(`DELETE FROM ghl_connections WHERE location_id = ?`).bind(target.locationId).run()
+    : await env.WAITLIST_DB.prepare(`DELETE FROM ghl_connections WHERE company_id = ?`).bind(target.companyId).run();
+  return result.meta?.changes || 0;
+}

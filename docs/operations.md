@@ -228,13 +228,16 @@ and otherwise once a year.
 | Encryption at rest | `FIX_APPLY_ENCRYPTION_KEY`, `GOOGLE_TOKEN_KEY` | Do not rotate casually: stored CMS and Google tokens become unreadable and customers must reconnect. |
 | Payments | `DODO_SEOFIXKIT_API_KEY`, `DODO_SEOFIXKIT_WEBHOOK_SECRET`, `DODO_SEOFIXKIT_WEBHOOK_KEY`, `DODO_SEOFIXKIT_BRAND_ID`, `DODO_SEOFIXKIT_BUSINESS_ID`, `DODO_SEOFIXKIT_PRODUCT_*_ID`, `DODO_SEOFIXKIT_ENVIRONMENT` | Dodo dashboard, Developer: new key, update secret, delete old key. |
 | GitHub fix PRs | `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` | GitHub App settings: new private key or client secret, update, revoke old. |
-| Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `GOOGLE_WEB_RISK_API_KEY` | Google Cloud console, Credentials. |
+| Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `GOOGLE_WEB_RISK_API_KEY`, `GOOGLE_SITEMAP_SCOPE_READY` (switch) | Google Cloud console, Credentials. |
+| Company sign-in (SSO) | `GOOGLE_SSO_CLIENT_ID`, `GOOGLE_SSO_CLIENT_SECRET`, `MICROSOFT_SSO_CLIENT_ID`, `MICROSOFT_SSO_CLIENT_SECRET`, `MICROSOFT_SSO_TENANT` | Google Cloud Credentials, or Entra Certificates & secrets (Microsoft client secrets expire, 24 months at most). Sessions that are already signed in keep working. |
+| Channels | `GITLAB_CLIENT_ID`, `GITLAB_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`, `ETSY_KEYSTRING`, `ETSY_SHARED_SECRET`, `AMAZON_SPAPI_CLIENT_ID`, `AMAZON_SPAPI_CLIENT_SECRET`, `AMAZON_SPAPI_APP_ID` | Each vendor's developer console ([docs/channel-integrations.md](channel-integrations.md)). Customers reconnect after a client secret change. |
 | CMS apps | `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `WEBFLOW_CLIENT_ID`, `WEBFLOW_CLIENT_SECRET` | Each app's partner dashboard. |
 | AI visibility | `AI_VISIBILITY_{OPENAI,ANTHROPIC,PERPLEXITY,GEMINI}_API_KEY`, optional `_MODEL` overrides | Each provider console. Set a hard monthly spend cap there too. |
 | Keyword volumes | `MSADS_*`, `GOOGLE_ADS_*`, `KEYWORD_VOLUME_COUNTRY`, `KEYWORD_PLANNER_ENABLED`, `SERPER_API_KEY` | Each provider console. |
 | Developer webhooks | `SEOFIXKIT_API_WEBHOOK_SECRET` | Setting a new value; customers re-verify signatures. |
+| Push alerts | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Do not rotate casually: every subscribed device stops receiving push until the person turns it on again. `npm run push:keys` makes a new pair. |
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
-| Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `INTERNAL_EMAIL_DOMAINS` | n/a |
+| Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS` (see `docs/white-label-email.md`), `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
 | Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
 
@@ -242,6 +245,19 @@ Accounts that hold the business, each with a hardware key or app 2FA and
 recovery codes stored offline: GitHub, Cloudflare, Dodo, Google (Cloud and
 Workspace mail), Porkbun, Shopify Partners, WordPress.org, OpenAI, Anthropic,
 Perplexity, Google AI Studio, Microsoft Advertising.
+
+## Owner switches for advertised features
+
+These features are built and promised in the app or help centre, but stay off
+until the owner sets their values. While a feature is off, the help centre shows a
+note saying so, and the app hides its buttons. Set each with
+`npx cf workers secrets update NAME --worker seo-fix-kit --text ...`.
+
+| Feature | Set | Owner step first | While it's off |
+| --- | --- | --- | --- |
+| Referrals: "Give 20%, get 20%" card on Billing, `?ref=` links and the referral discount at checkout (`worker/lib/referrals.js`) | `SEOFIXKIT_REFERRALS=true`. Also needs `DODO_SEOFIXKIT_API_KEY` and `DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID`, which are already set. | Decide to open referrals. The discount codes are created in Dodo automatically. | No card on Billing. `/docs/referrals` says referrals aren't open yet, and the support chat's affiliate answer says "not yet". |
+| Google sitemap submits: the "Allow sitemap submits" option on the Google card, the `gsc_submit_sitemap` MCP tool and `POST /v1/search-console/sitemaps` (`worker/lib/google.js` `sitemapScopeReady`) | `GOOGLE_SITEMAP_SCOPE_READY=true` | Add the `https://www.googleapis.com/auth/webmasters` scope under Google Auth Platform, Data Access, and get it through Google verification. It is a sensitive scope that asks for edit access to Search Console. See [google-connect.md](google-connect.md#optional-sitemap-submits). | The option is hidden, the API and MCP answer 409 `GOOGLE_SITEMAP_SCOPE`, the MCP tool description says it isn't switched on, and `/docs/google-search-console` says so. |
+| Company sign-in: **Continue with Google** and **Continue with Microsoft** on the sign-in page, and the Agency "Single sign-on" card that locks a company email domain to SSO (`worker/lib/sso.js`) | Google: `GOOGLE_SSO_CLIENT_ID` and `GOOGLE_SSO_CLIENT_SECRET`. Microsoft: `MICROSOFT_SSO_CLIENT_ID` and `MICROSOFT_SSO_CLIENT_SECRET`, plus optional `MICROSOFT_SSO_TENANT` (`organizations` by default; `common` or a tenant GUID also work). Each provider switches on alone. | **Google:** in Google Cloud, Clients, Create client, Web application, with redirect URI `https://seofixkit.com/api/sso/google/callback`. Use a separate client from the Search Console connection, with scopes `openid` and `email` only. **Microsoft:** in Microsoft Entra, App registrations, New registration, choose "Accounts in any organizational directory", add a Web redirect URI `https://seofixkit.com/api/sso/microsoft/callback`, then create a client secret under Certificates & secrets. Put the secret's expiry date in the calendar. | No SSO buttons appear, and the SSO card answers "Single sign-on isn't switched on for SEO Fix Kit yet." |
 
 ## AI model retirements
 

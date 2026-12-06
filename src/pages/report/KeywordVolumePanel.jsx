@@ -1,6 +1,7 @@
 import { calibrationSourceLabel } from "../../../shared/keyword-volume.js";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export default function KeywordVolumePanel({ volumes }) {
   const calibration = volumes.calibration || {};
@@ -15,6 +16,22 @@ export default function KeywordVolumePanel({ volumes }) {
           {calibrationSourceLabel(calibration)}.
         </p>
       </div>
+      <TableExport
+        filename="keyword-volumes"
+        label="keyword volumes"
+        rows={[
+          ["Keyword", "Monthly searches", "Low", "High", "Confidence", "Peak month", "Lowest month"],
+          ...(volumes.keywords || []).map((row) => [
+            row.keyword,
+            row.monthly,
+            row.low,
+            row.high,
+            row.confidence,
+            row.seasonality?.peakMonth,
+            row.seasonality?.lowMonth
+          ])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {(volumes.keywords || []).slice(0, 12).map((row) => (
           <KeywordRankRow

@@ -61,6 +61,11 @@ export const SUPPORT_ANSWERS = [
     keywords: ["affiliate", "referral", "refer", "commission", "partner", "earn"],
     answer:
       "Yes: give 20%, get 20%. Friends who use your link get 20% off their first Fix Pack, and you get 20% off your next Fix Pack or first month of Pro. Your link is on the Billing page.",
+    whenOff: {
+      feature: "referrals",
+      answer:
+        "Not yet. Give 20%, get 20% referrals are coming: friends will get 20% off their first Fix Pack and you 20% off your next one. Your link will appear on the Billing page when they open."
+    },
     link: "/docs/referrals"
   }
 ];

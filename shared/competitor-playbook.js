@@ -764,8 +764,8 @@ export function competitorPlaybookTeaser(playbook) {
   };
 }
 
-export function calendarCsv(calendar) {
-  return csv([
+export function calendarRows(calendar) {
+  return [
     ["Week of", "Working title", "Target keyword", "Page type", "Suggested URL", "Competitors", "Reference", "Why"],
     ...(calendar || []).map((item) => [
       item.weekOf,
@@ -777,7 +777,11 @@ export function calendarCsv(calendar) {
       item.references[0] || "",
       item.reason
     ])
-  ]);
+  ];
+}
+
+export function calendarCsv(calendar) {
+  return csv(calendarRows(calendar));
 }
 
 const icsText = (value) =>

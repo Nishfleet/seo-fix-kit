@@ -1,84 +1,141 @@
-const SERVICE = "https://seofixkit.com";
+var API_ORIGIN = "https://seofixkit.com";
+var KEY_PROPERTY = "SEOFIXKIT_API_KEY";
 
 function onOpen() {
-  DocumentApp.getUi().createAddonMenu().addItem("Open content score", "showSidebar").addToUi();
+  DocumentApp.getUi().createAddonMenu().addItem("Check this draft", "showSidebar").addToUi();
 }
 
-function onInstall() {
-  onOpen();
+function onInstall(e) {
+  onOpen(e);
 }
 
 function showSidebar() {
-  const html = HtmlService.createHtmlOutputFromFile("Sidebar").setTitle("SEO Fix Kit content score");
-  DocumentApp.getUi().showSidebar(html);
+  DocumentApp.getUi().showSidebar(HtmlService.createHtmlOutputFromFile("Sidebar").setTitle("SEO Fix Kit"));
 }
 
-function hasKey() {
-  return Boolean(PropertiesService.getUserProperties().getProperty("SEOFIXKIT_API_KEY"));
+function sidebarState() {
+  return {
+    connected: Boolean(PropertiesService.getUserProperties().getProperty(KEY_PROPERTY)),
+    title: DocumentApp.getActiveDocument().getName()
+  };
 }
 
-function saveKey(key) {
-  const clean = String(key || "").trim();
-  if (!/^sfk_[A-Za-z0-9_]+$/.test(clean)) throw new Error("That doesn't look like an SEO Fix Kit API key.");
-  PropertiesService.getUserProperties().setProperty("SEOFIXKIT_API_KEY", clean);
-  return true;
+function saveApiKey(key) {
+  var clean = String(key || "").trim();
+  if (!/^sfk_live_[a-f0-9]{48}$/.test(clean))
+    throw new Error("That doesn't look like an SEO Fix Kit API key (sfk_live_…).");
+  PropertiesService.getUserProperties().setProperty(KEY_PROPERTY, clean);
+  return sidebarState();
 }
 
-function call(path, body) {
-  const key = PropertiesService.getUserProperties().getProperty("SEOFIXKIT_API_KEY");
-  if (!key) throw new Error("Add your API key first.");
-  const response = UrlFetchApp.fetch(SERVICE + path, {
-    method: "post",
-    contentType: "application/json",
-    headers: { authorization: "Bearer " + key },
-    payload: JSON.stringify(body),
-    muteHttpExceptions: true
-  });
-  const data = JSON.parse(response.getContentText() || "{}");
-  if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit couldn't answer right now.");
-  return data;
+function forgetApiKey() {
+  PropertiesService.getUserProperties().deleteProperty(KEY_PROPERTY);
+  return sidebarState();
 }
 
 function escapeHtml(text) {
   return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function documentHtml() {
-  const doc = DocumentApp.getActiveDocument();
-  const tags = {};
-  tags[DocumentApp.ParagraphHeading.TITLE] = "h1";
-  tags[DocumentApp.ParagraphHeading.HEADING1] = "h1";
-  tags[DocumentApp.ParagraphHeading.HEADING2] = "h2";
-  tags[DocumentApp.ParagraphHeading.HEADING3] = "h3";
-  const parts = [];
-  const body = doc.getBody();
-  for (let index = 0; index < body.getNumChildren(); index += 1) {
-    const child = body.getChild(index);
-    const type = child.getType();
+var HEADING_TAGS = {};
+HEADING_TAGS[DocumentApp.ParagraphHeading.TITLE] = "h1";
+HEADING_TAGS[DocumentApp.ParagraphHeading.HEADING1] = "h1";
+HEADING_TAGS[DocumentApp.ParagraphHeading.HEADING2] = "h2";
+HEADING_TAGS[DocumentApp.ParagraphHeading.HEADING3] = "h3";
+HEADING_TAGS[DocumentApp.ParagraphHeading.HEADING4] = "h4";
+
+function draftHtml() {
+  var body = DocumentApp.getActiveDocument().getBody();
+  var out = [];
+  var inList = false;
+  for (var index = 0; index < body.getNumChildren(); index += 1) {
+    var child = body.getChild(index);
+    var type = child.getType();
+    if (type === DocumentApp.ElementType.LIST_ITEM) {
+      if (!inList) out.push("<ul>");
+      inList = true;
+      out.push("<li>" + escapeHtml(child.asListItem().getText()) + "</li>");
+      continue;
+    }
+    if (inList) out.push("</ul>");
+    inList = false;
     if (type === DocumentApp.ElementType.PARAGRAPH) {
-      const paragraph = child.asParagraph();
-      const text = paragraph.getText().trim();
-      if (!text) continue;
-      const tag = tags[paragraph.getHeading()] || "p";
-      parts.push("<" + tag + ">" + escapeHtml(text) + "</" + tag + ">");
-    } else if (type === DocumentApp.ElementType.LIST_ITEM) {
-      parts.push("<ul><li>" + escapeHtml(child.asListItem().getText()) + "</li></ul>");
+      var paragraph = child.asParagraph();
+      var text = paragraph.getText();
+      if (!text.trim()) {
+        if (paragraph.findElement(DocumentApp.ElementType.INLINE_IMAGE)) out.push("<img>");
+        continue;
+      }
+      var tag = HEADING_TAGS[paragraph.getHeading()] || "p";
+      out.push("<" + tag + ">" + escapeHtml(text) + "</" + tag + ">");
+    } else if (type === DocumentApp.ElementType.TABLE) {
+      out.push("<table><tr><td>" + escapeHtml(child.asTable().getText()) + "</td></tr></table>");
     }
   }
-  return { title: doc.getName(), html: parts.join("\n") };
+  if (inList) out.push("</ul>");
+  return "<main>" + out.join("") + "</main>";
 }
 
-function startBrief(keyword, country) {
-  const draft = documentHtml();
-  return call("/v1/content-briefs", {
-    keyword: keyword,
-    country: country || undefined,
-    title: draft.title,
-    html: draft.html
+function checkDraft(form) {
+  var key = PropertiesService.getUserProperties().getProperty(KEY_PROPERTY);
+  if (!key) throw new Error("Add your SEO Fix Kit API key first.");
+  var competitors = String(form.competitors || "")
+    .split(/\s+/)
+    .filter(function (url) {
+      return /^https:\/\//.test(url);
+    })
+    .slice(0, 5);
+  var response = UrlFetchApp.fetch(API_ORIGIN + "/v1/draft-check", {
+    method: "post",
+    contentType: "application/json",
+    headers: { authorization: "Bearer " + key },
+    muteHttpExceptions: true,
+    payload: JSON.stringify({
+      html: draftHtml(),
+      title: String(form.title || "").slice(0, 300),
+      keyword: String(form.keyword || "").slice(0, 120),
+      competitor_urls: competitors
+    })
+  });
+  var data = {};
+  try {
+    data = JSON.parse(response.getContentText());
+  } catch (error) {
+    data = {};
+  }
+  if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
+  return data;
+}
+
+function callApi(path, body) {
+  var key = PropertiesService.getUserProperties().getProperty(KEY_PROPERTY);
+  if (!key) throw new Error("Add your SEO Fix Kit API key first.");
+  var response = UrlFetchApp.fetch(API_ORIGIN + path, {
+    method: "post",
+    contentType: "application/json",
+    headers: { authorization: "Bearer " + key },
+    muteHttpExceptions: true,
+    payload: JSON.stringify(body)
+  });
+  var data = {};
+  try {
+    data = JSON.parse(response.getContentText());
+  } catch (error) {
+    data = {};
+  }
+  if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
+  return data;
+}
+
+function startBrief(form) {
+  return callApi("/v1/content-briefs", {
+    keyword: String(form.keyword || "").slice(0, 120),
+    title: String(form.title || "").slice(0, 300),
+    html: draftHtml()
   });
 }
 
-function scoreDocument(briefId) {
-  const draft = documentHtml();
-  return call("/v1/content-briefs/" + encodeURIComponent(briefId) + "/score", draft).score;
+function scoreDocument(form) {
+  var path = "/v1/content-briefs/" + encodeURIComponent(String(form.briefId || "")) + "/score";
+  return callApi(path, { title: String(form.title || "").slice(0, 300), html: draftHtml() }).score;
 }

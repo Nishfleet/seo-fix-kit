@@ -1,15 +1,18 @@
 import { readTextLimited } from "../../shared/audit-engine.js";
+import { AI_FIX_LIMITS, titlePixels } from "../../shared/ai-page-fixes.js";
 import {
   CONTENT_SCORE_MAX_COMPETITORS,
   buildContentBenchmark,
   buildContentScore,
   extractContentFacts,
+  keywordPlacement,
   scoreDraft
 } from "../../shared/content-score.js";
 import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { fetchPublicUrl, publicUrlStatus, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { BudgetSpentError, googleSerp, serpProvider } from "../lib/rank-tracking.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -369,4 +372,55 @@ export async function apiScoreContentDraft(request, env) {
   if (!brief) return jsonNoStore({ error: "Brief not found. Create one with POST /v1/content-briefs." }, 404);
   const input = await request.json().catch(() => ({}));
   return jsonNoStore({ ok: true, score: scoreBriefDraft(brief, input) });
+}
+
+const DRAFT_HTML_MAX = 400_000;
+
+export async function apiDraftCheck(request, env, options = {}) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  if (!(await hasFullReportAccess(env, access)))
+    return jsonNoStore(
+      { error: PLAN_REQUIRED_MESSAGE, code: "PLAN_REQUIRED", upgrade_url: `${new URL(request.url).origin}/pricing` },
+      402
+    );
+  const body = await request.json().catch(() => ({}));
+  const html = String(body?.html || "").slice(0, DRAFT_HTML_MAX);
+  const title = String(body?.title || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+  const keyword = String(body?.keyword || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  if (!html.trim()) return jsonNoStore({ error: "Send the draft as html." }, 400);
+  const escapedTitle = title.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const draft = extractContentFacts(`<title>${escapedTitle}</title>${html}`, "draft");
+  const pixels = titlePixels(title);
+  const checks = {
+    wordCount: draft.wordCount,
+    headings: draft.headings.length,
+    questions: draft.questions,
+    title: { text: title, pixels, fits: Boolean(title) && pixels <= AI_FIX_LIMITS.titlePx },
+    placement: keyword ? keywordPlacement(draft, keyword) : null
+  };
+  const urls = cleanUrls(body?.competitor_urls, "");
+  if (!urls.length) return jsonNoStore({ ok: true, keyword, checks, score: null });
+  const rivals = await Promise.all(
+    urls.map((url) =>
+      pageFacts(url, options.fetcher, options.privateAddressResolver).catch((error) => ({
+        url,
+        failed: String(error?.message || "fetch failed").slice(0, 120)
+      }))
+    )
+  );
+  const result = buildContentScore({ keyword, page: draft, competitors: rivals.filter((facts) => !facts.failed) });
+  return jsonNoStore({
+    ok: true,
+    keyword,
+    checks,
+    score: result.status === "ready" ? result : null,
+    unreadable: rivals.filter((facts) => facts.failed).map((facts) => ({ url: facts.url, reason: facts.failed }))
+  });
 }

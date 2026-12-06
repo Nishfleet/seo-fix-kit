@@ -2,123 +2,217 @@
 <html>
   <head>
     <base target="_top" />
-    <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css" />
     <style>
+      :root {
+        --ink: #0d1411;
+        --muted: #5b6862;
+        --line: #e3e9e6;
+        --accent: #0f7a56;
+        --good: #0f7a56;
+        --bad: #b42318;
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
-        padding: 12px;
+        margin: 0;
+        padding: 16px;
+        font:
+          13px/1.5 Inter,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        color: var(--ink);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 12px;
+        color: var(--muted);
+      }
+      label {
+        display: block;
+        margin: 12px 0 4px;
+        font-weight: 500;
+      }
+      input,
+      textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font: inherit;
+      }
+      input:focus,
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      button {
+        margin-top: 14px;
+        padding: 8px 14px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.quiet {
+        background: none;
+        color: var(--muted);
+        padding: 4px 0;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
       }
       .score {
+        margin: 16px 0 8px;
         font-size: 32px;
-        font-weight: 600;
-        margin: 12px 0 0;
+        font-weight: 700;
       }
-      .muted {
-        color: #5f6368;
-      }
-      li.covered {
-        color: #5f6368;
-      }
-      ul,
-      ol {
+      ul {
+        margin: 0 0 12px;
         padding-left: 18px;
+      }
+      li {
+        margin-bottom: 6px;
+      }
+      .terms li.covered {
+        color: var(--muted);
+      }
+      .ok {
+        color: var(--good);
+      }
+      .no {
+        color: var(--bad);
+      }
+      .error {
+        color: var(--bad);
+      }
+      [hidden] {
+        display: none;
       }
     </style>
   </head>
   <body>
-    <div id="key" style="display: none">
-      <p>Paste an API key from your SEO Fix Kit account (Developers). It stays in your Google account.</p>
-      <input id="key-input" type="password" style="width: 100%" placeholder="sfk_live_..." />
-      <p><button class="action" onclick="saveKey()">Save key</button></p>
-    </div>
-    <div id="main" style="display: none">
-      <div class="form-group">
-        <label for="keyword">Search term</label>
-        <input id="keyword" type="text" style="width: 100%" />
-      </div>
-      <p>
-        <button class="action" id="start" onclick="start()">Score this document</button>
-        <button id="rescore" onclick="rescore()" disabled>Rescore</button>
-      </p>
-      <p class="muted">Press Rescore after you edit the document.</p>
-      <div id="result"></div>
-    </div>
-    <p id="error" class="error"></p>
+    <h1>SEO Fix Kit</h1>
+    <section id="connect" hidden>
+      <p>Paste an API key from your SEO Fix Kit account (Settings, Developer API). It stays in your Google account.</p>
+      <label for="key">API key</label>
+      <input id="key" autocomplete="off" placeholder="sfk_live_…" type="password" />
+      <button id="save" type="button">Connect</button>
+    </section>
+    <section id="check" hidden>
+      <p>Check this draft before it goes live: length, headings, title width and where your search term appears.</p>
+      <label for="keyword">Search term</label>
+      <input id="keyword" placeholder="trail running shoes" />
+      <label for="title">Title tag</label>
+      <input id="title" />
+      <label for="competitors">Pages that rank today (optional, up to 5)</label>
+      <textarea id="competitors" rows="3" placeholder="https://…"></textarea>
+      <button id="run" type="button">Check draft</button>
+      <button id="brief" type="button">Score against the top results</button>
+      <button class="quiet" id="rescore" type="button" hidden>Rescore after edits</button>
+      <div id="result" aria-live="polite"></div>
+      <button class="quiet" id="forget" type="button">Disconnect</button>
+    </section>
+    <p class="error" id="error" role="alert"></p>
     <script>
-      var briefId = "";
-      function show(id) {
-        document.getElementById("key").style.display = id === "key" ? "block" : "none";
-        document.getElementById("main").style.display = id === "main" ? "block" : "none";
-      }
-      function fail(error) {
-        document.getElementById("error").textContent = error.message || String(error);
-        document.getElementById("start").disabled = false;
-      }
-      function esc(text) {
-        var div = document.createElement("div");
-        div.textContent = text;
-        return div.innerHTML;
-      }
-      function render(score) {
-        document.getElementById("error").textContent = "";
+      const $ = (id) => document.getElementById(id);
+      const text = (value) =>
+        String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const fail = (error) => {
+        $("error").textContent = error.message || String(error);
+        for (const button of document.querySelectorAll("button")) button.disabled = false;
+      };
+      const show = (state) => {
+        $("error").textContent = "";
+        $("connect").hidden = state.connected;
+        $("check").hidden = !state.connected;
+        if (!$("title").value) $("title").value = state.title;
+      };
+      const mark = (ok, label) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text(label)}</li>`;
+      const render = (data) => {
+        const checks = data.checks;
+        const rows = [
+          mark(checks.title.fits, `Title is ${checks.title.pixels}px wide (Google shows about 580px)`),
+          mark(checks.headings >= 2, `${checks.headings} section headings`),
+          `<li>${checks.wordCount} words</li>`
+        ];
+        if (checks.placement) {
+          rows.push(mark(checks.placement.title, "Search term in the title"));
+          rows.push(mark(checks.placement.h1, "Search term in the main heading"));
+          rows.push(mark(checks.placement.intro, "Search term in the first 100 words"));
+          rows.push(mark(checks.placement.headings, "Search term in a section heading"));
+        }
+        let html = `<ul>${rows.join("")}</ul>`;
+        if (data.score) {
+          html = `<div class="score">${data.score.score}</div><p>${text(data.score.grade)} against ${data.score.benchmark.competitors.length} competing pages</p>${html}`;
+          if (data.score.actions?.length)
+            html += `<label>What to do next</label><ul>${data.score.actions.map((a) => `<li>${text(a)}</li>`).join("")}</ul>`;
+        }
+        $("result").innerHTML = html;
+        $("run").disabled = false;
+      };
+      let briefId = "";
+      const renderScore = (score) => {
+        for (const button of document.querySelectorAll("button")) button.disabled = false;
         if (!score || score.status !== "ready") return;
-        var html = '<p class="score">' + score.score + "/100</p>";
-        html +=
-          '<p class="muted">' +
-          score.page.wordCount +
-          " words, typical " +
-          score.benchmark.wordCount +
-          ". " +
-          score.missingCount +
-          " terms missing.</p>";
-        html +=
-          "<ol>" +
-          score.actions
-            .slice(0, 5)
-            .map(function (a) {
-              return "<li>" + esc(a) + "</li>";
-            })
-            .join("") +
-          "</ol>";
-        html +=
-          "<ul>" +
-          score.terms
-            .slice(0, 30)
-            .map(function (t) {
-              return '<li class="' + t.status + '">' + esc(t.term) + " (" + t.yours + "/" + t.typical + ")</li>";
-            })
-            .join("") +
-          "</ul>";
-        document.getElementById("result").innerHTML = html;
-      }
-      function saveKey() {
+        const actions = (score.actions || []).slice(0, 5).map((a) => `<li>${text(a)}</li>`);
+        const terms = (score.terms || [])
+          .slice(0, 30)
+          .map((t) => `<li class="${text(t.status)}">${text(t.term)} (${t.yours}/${t.typical})</li>`);
+        $("result").innerHTML =
+          `<div class="score">${score.score}</div><p>${score.page.wordCount} words, typical ${score.benchmark.wordCount}. ${score.missingCount} terms missing.</p>` +
+          (actions.length ? `<label>What to do next</label><ol>${actions.join("")}</ol>` : "") +
+          (terms.length ? `<label>Terms the top results use</label><ul class="terms">${terms.join("")}</ul>` : "");
+      };
+      $("brief").onclick = () => {
+        $("brief").disabled = true;
+        $("error").textContent = "";
         google.script.run
-          .withSuccessHandler(function () {
-            show("main");
-          })
-          .withFailureHandler(fail)
-          .saveKey(document.getElementById("key-input").value);
-      }
-      function start() {
-        document.getElementById("start").disabled = true;
-        google.script.run
-          .withSuccessHandler(function (data) {
+          .withSuccessHandler((data) => {
             briefId = data.brief.id;
-            document.getElementById("start").disabled = false;
-            document.getElementById("rescore").disabled = false;
-            render(data.score);
+            $("rescore").hidden = false;
+            renderScore(data.score);
           })
           .withFailureHandler(fail)
-          .startBrief(document.getElementById("keyword").value);
-      }
-      function rescore() {
+          .startBrief({ keyword: $("keyword").value, title: $("title").value });
+      };
+      $("rescore").onclick = () => {
         if (!briefId) return;
-        google.script.run.withSuccessHandler(render).withFailureHandler(fail).scoreDocument(briefId);
-      }
-      google.script.run
-        .withSuccessHandler(function (has) {
-          show(has ? "main" : "key");
-        })
-        .hasKey();
+        $("rescore").disabled = true;
+        google.script.run
+          .withSuccessHandler(renderScore)
+          .withFailureHandler(fail)
+          .scoreDocument({ briefId, title: $("title").value });
+      };
+      $("save").onclick = () => {
+        $("save").disabled = true;
+        google.script.run
+          .withSuccessHandler((state) => {
+            $("save").disabled = false;
+            show(state);
+          })
+          .withFailureHandler(fail)
+          .saveApiKey($("key").value);
+      };
+      $("forget").onclick = () => google.script.run.withSuccessHandler(show).withFailureHandler(fail).forgetApiKey();
+      $("run").onclick = () => {
+        $("run").disabled = true;
+        $("error").textContent = "";
+        google.script.run
+          .withSuccessHandler(render)
+          .withFailureHandler(fail)
+          .checkDraft({ keyword: $("keyword").value, title: $("title").value, competitors: $("competitors").value });
+      };
+      google.script.run.withSuccessHandler(show).withFailureHandler(fail).sidebarState();
     </script>
   </body>
 </html>
