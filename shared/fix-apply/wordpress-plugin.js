@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.7.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.9.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -32,6 +32,8 @@ final class SEOFixKit_Connector {
 	const ROBOTS_TXT = 'seofixkit_robots_txt';
 	const CRAWL_CLEANUP = 'seofixkit_crawl_cleanup';
 	const AUTO_REDIRECTS = 'seofixkit_auto_redirects';
+	const INDEXNOW_KEY = 'seofixkit_indexnow_key';
+	const CONTENT_SIGNAL = 'seofixkit_content_signal';
 	private static $old_links = array();
 
 	public static function boot() {
@@ -48,6 +50,7 @@ final class SEOFixKit_Connector {
 		add_filter('robots_txt', array(__CLASS__, 'robots_txt'), 999, 2);
 		add_action('template_redirect', array(__CLASS__, 'crawl_cleanup'), 2);
 		add_action('init', array(__CLASS__, 'crawl_cleanup_head'));
+		add_action('parse_request', array(__CLASS__, 'indexnow_key_file'), 0);
 		add_action('pre_post_update', array(__CLASS__, 'remember_link'), 10, 1);
 		add_action('post_updated', array(__CLASS__, 'link_changed'), 10, 3);
 		add_action('wp_trash_post', array(__CLASS__, 'link_gone'), 10, 1);
@@ -197,6 +200,8 @@ final class SEOFixKit_Connector {
 			'robotsTxt' => (string) get_option(self::ROBOTS_TXT, ''),
 			'crawlCleanup' => self::cleanup_flags(),
 			'autoRedirects' => 'off' !== get_option(self::AUTO_REDIRECTS, 'on'),
+			'indexNowKey' => (string) get_option(self::INDEXNOW_KEY, ''),
+			'contentSignal' => self::content_signal(),
 			'physicalRobots' => file_exists(ABSPATH . 'robots.txt'),
 		);
 	}
@@ -210,6 +215,22 @@ final class SEOFixKit_Connector {
 				delete_option(self::ROBOTS_TXT);
 			} else {
 				update_option(self::ROBOTS_TXT, $text, false);
+			}
+		}
+		if (is_array($params) && array_key_exists('contentSignal', $params)) {
+			$signal = self::clean_signal(is_string($params['contentSignal']) ? $params['contentSignal'] : '');
+			if ('' !== $signal) {
+				update_option(self::CONTENT_SIGNAL, $signal);
+			} else {
+				delete_option(self::CONTENT_SIGNAL);
+			}
+		}
+		if (is_array($params) && array_key_exists('indexNowKey', $params)) {
+			$key = is_string($params['indexNowKey']) ? $params['indexNowKey'] : '';
+			if (preg_match('/^[A-Za-z0-9-]{8,128}$/', $key)) {
+				update_option(self::INDEXNOW_KEY, $key);
+			} else {
+				delete_option(self::INDEXNOW_KEY);
 			}
 		}
 		if (is_array($params) && array_key_exists('autoRedirects', $params)) {
@@ -226,10 +247,69 @@ final class SEOFixKit_Connector {
 		return self::site_settings_get();
 	}
 
+	// Serves the IndexNow key file at the site root, so Bing, Yandex, Seznam and Naver accept change notices for this site.
+	public static function indexnow_key_file() {
+		$key = (string) get_option(self::INDEXNOW_KEY, '');
+		if ('' === $key) {
+			return;
+		}
+		$path = (string) wp_parse_url(isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '', PHP_URL_PATH);
+		if ('/' . $key . '.txt' !== $path) {
+			return;
+		}
+		status_header(200);
+		header('Content-Type: text/plain; charset=utf-8');
+		header('X-Robots-Tag: noindex');
+		echo esc_html($key);
+		exit;
+	}
+
 	// Serves the approved robots.txt in place of the one WordPress or an SEO plugin builds.
 	public static function robots_txt($output, $public) {
 		$text = (string) get_option(self::ROBOTS_TXT, '');
-		return ('' !== trim($text) && $public) ? $text : $output;
+		$text = ('' !== trim($text) && $public) ? $text : $output;
+		return $public ? self::with_signal($text) : $text;
+	}
+
+	// Keeps only search, ai-input and ai-train set to yes or no, in that order.
+	private static function clean_signal($value) {
+		$found = array();
+		foreach (preg_split('/[,;]+/', strtolower((string) $value)) as $part) {
+			if ('' === trim($part)) {
+				continue;
+			}
+			if (!preg_match('/^\s*(search|ai-input|ai-train)\s*=\s*(yes|no)\s*$/', $part, $m)) {
+				return '';
+			}
+			$found[$m[1]] = $m[2];
+		}
+		$out = array();
+		foreach (array('search', 'ai-input', 'ai-train') as $name) {
+			if (isset($found[$name])) {
+				$out[] = $name . '=' . $found[$name];
+			}
+		}
+		return implode(', ', $out);
+	}
+
+	private static function content_signal() {
+		return self::clean_signal(get_option(self::CONTENT_SIGNAL, ''));
+	}
+
+	// Adds the approved Content-Signal line to the User-agent: * group of robots.txt.
+	private static function with_signal($text) {
+		$signal = self::content_signal();
+		if ('' === $signal || preg_match('/^\s*content-signal\s*:/im', $text)) {
+			return $text;
+		}
+		$lines = explode("\n", (string) $text);
+		foreach ($lines as $i => $line) {
+			if (preg_match('/^\s*user-agent\s*:\s*\*\s*$/i', $line)) {
+				array_splice($lines, $i + 1, 0, 'Content-Signal: ' . $signal);
+				return implode("\n", $lines);
+			}
+		}
+		return "User-agent: *\nContent-Signal: " . $signal . "\nAllow: /\n\n" . $text;
 	}
 
 	// Approved crawl cleanup: attachment pages go to their parent, feeds are noindexed, reply links lose replytocom.
@@ -1075,6 +1155,13 @@ final class SEOFixKit_Connector {
 			return;
 		}
 		header('Vary: Accept', false);
+		$signal = self::content_signal();
+		if ('' !== $signal) {
+			header('Content-Signal: ' . $signal);
+		}
+		if (is_singular() && 'publish' === get_post_status(get_queried_object_id())) {
+			header('Link: <' . esc_url_raw(get_permalink(get_queried_object_id())) . '>; rel="alternate"; type="text/markdown"', false);
+		}
 		$path = isset($_SERVER['REQUEST_URI']) ? (string) wp_parse_url(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH) : '';
 		$home = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
 		$sitemap = self::sitemap_url();
@@ -1110,6 +1197,9 @@ final class SEOFixKit_Connector {
 		header('Content-Type: text/markdown; charset=utf-8');
 		header('Vary: Accept', false);
 		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
+		if ('' !== self::content_signal()) {
+			header('Content-Signal: ' . self::content_signal());
+		}
 		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
 		exit;
 	}
@@ -1219,6 +1309,13 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.9.0 =
+* New: optional content signals (search, AI answers, AI training) approved in SEO Fix Kit are sent as a Content-Signal header and added to robots.txt.
+* New: posts and pages point agents at their Markdown version with a Link header.
+
+= 1.8.0 =
+* New: serves your site's IndexNow key file once you approve it in SEO Fix Kit, so the fixes you apply are announced to Bing, Yandex, Seznam and Naver straight away.
 
 = 1.7.0 =
 * New: when you change a published page's address (its slug or parent), the old address redirects to the new one straight away. Turn this off in SEO Fix Kit if you manage redirects elsewhere.

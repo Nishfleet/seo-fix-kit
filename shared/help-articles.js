@@ -213,7 +213,17 @@ export const HELP_ARTICLES = [
     category: "fixes",
     title: "Rerun an audit and track each fix",
     summary: "Use Check again after you ship, and the repair board marks each fix fixed only when a rerun proves it.",
-    keywords: ["rerun", "re-audit", "check again", "repair board", "fixed", "regressed", "assign"],
+    keywords: [
+      "rerun",
+      "re-audit",
+      "check again",
+      "repair board",
+      "fixed",
+      "regressed",
+      "assign",
+      "comments",
+      "mention"
+    ],
     body: [
       "Click **Check again** in the report header once your fixes are live.",
       "A Fix Pack includes a rerun. If you don't run one, we re-audit the site for you 3 or more days after payment (within 30 days) and tell you how the score moved.",
@@ -222,6 +232,10 @@ export const HELP_ARTICLES = [
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
       { heading: "Change many at once" },
       "Tick the box beside each item, or **Select all**, and a bar appears. Assign, set a status or a due date, ignore, draft changes, have AI write titles, descriptions and alt text, or send them to your connected Jira, Linear, ClickUp or other tracker in one go.",
+      { heading: "Comments and mentions" },
+      "Open any item to discuss it. Type **@** to mention a teammate: they get an email, your Slack, Teams or Discord alert channel gets a message, and the comment shows in your activity log.",
+      "Tick **Client can see this** to share a comment in your client portal. Clients can reply there, and you get an email when they do. Other comments stay inside your team.",
+      "Viewers can read comments but not post. You can delete your own comments, and the owner or an admin can delete any.",
       { heading: "Saved views" },
       "Filters on the problem list and the repair board live in the page address, so a bookmark or a pasted link opens the same list. Click **Save view** to name it, and tick **Share with the team** so every teammate sees it too. On the repair board, **Assigned to: Me** shows only your fixes.",
       "Pro and Agency Workspace re-audit verified sites every week. See [Weekly checks and alerts](/docs/monitoring-and-alerts)."
@@ -257,7 +271,7 @@ export const HELP_ARTICLES = [
     keywords: ["google", "gsc", "search console", "ga4", "analytics", "oauth", "business profile", "merchant center"],
     steps: [
       "On **Sites**, find **Google data** and click **Connect Google**.",
-      "Approve read-only access to Search Console and Google Analytics.",
+      "Approve read-only access to Search Console and Google Analytics. Sitemap submission is optional and asks for edit access to Search Console only when you turn it on.",
       "Link each site to its Search Console property and GA4 property."
     ],
     body: [

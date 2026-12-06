@@ -26,6 +26,7 @@ import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
 import * as bulk from "./routes/bulk.js";
+import * as comments from "./routes/comments.js";
 import * as tours from "./routes/tours.js";
 import * as savedViews from "./routes/saved-views.js";
 import * as onboarding from "./routes/agency-onboarding.js";
@@ -507,6 +508,8 @@ for (const path of [
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
   "/api/reports/:id/bulk",
+  "/api/reports/:id/comments",
+  "/api/reports/:id/comments/:commentId",
   "/api/reports/:id/ignored-issues",
   "/api/reports/:id/content-policy",
   "/api/reports/:id/log-analysis",
@@ -553,6 +556,9 @@ app.delete("/api/report-shares/:id", route(shares.revokeReportShare));
 app.get("/api/reports/:id/shares", route(shares.listReportShares));
 app.post("/api/reports/:id/share", route(shares.createReportShare));
 app.get("/api/reports/:id/client.pdf", route(shares.getPrivateReportPdf));
+app.get("/api/reports/:id/comments", route(comments.listComments));
+app.post("/api/reports/:id/comments", route(comments.addComment));
+app.delete("/api/reports/:id/comments/:commentId", route(comments.deleteComment));
 app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
 app.post("/api/reports/:id/bulk", route(bulk.bulkUpdate));
@@ -924,6 +930,15 @@ for (const keyPath of indexNowKeyFilePaths()) {
     textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
   );
 }
+app.get("/indexnow/:file", (c) => {
+  const match = /^([A-Za-z0-9-]{8,128})\.txt$/.exec(c.req.param("file"));
+  if (!match)
+    return new Response("Not found", {
+      status: 404,
+      headers: secureHeaders({ "content-type": "text/plain; charset=utf-8" })
+    });
+  return textResponse(match[1], "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" });
+});
 app.get("/sitemap.xml", async (c) => {
   const origin = originOf(c);
   const localized = await localizedSitemapEntries(c.env, origin);

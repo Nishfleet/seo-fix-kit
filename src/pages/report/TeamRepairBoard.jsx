@@ -46,6 +46,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 
 const NO_ITEMS = [];
 const BulkBar = lazy(() => import("./BulkBar.jsx"));
+const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
 
 async function fetchRepairBoard(reportId) {
@@ -840,6 +841,9 @@ export function TeamRepairBoard({ report }) {
                       {savingIssueId === issue.issueId ? "Saving…" : "Save"}
                     </button>
                   </div>
+                  <Suspense fallback={null}>
+                    <IssueComments issueId={issue.issueId} reportId={report.id} />
+                  </Suspense>
                 </div>
               </details>
             </div>
