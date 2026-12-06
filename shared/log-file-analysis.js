@@ -193,6 +193,36 @@ function requestPath(value = "") {
 const CLF =
   /^(\S+) \S+ \S+ \[([^\]]+)\] "(?:([A-Z]+) )?(\S+)(?: [^"]*)?" (\d{3}) \S+(?: "((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)")?/;
 
+const SIGNATURE_AGENT_KEYS = [
+  "signature_agent",
+  "signatureAgent",
+  "Signature-Agent",
+  "signature-agent",
+  "http_signature_agent"
+];
+
+function signatureAgentOf(entry) {
+  const headers = [entry, entry.RequestHeaders, entry.request_headers, entry.headers].find(
+    (value) => value && typeof value === "object" && pick(value, SIGNATURE_AGENT_KEYS)
+  );
+  const raw = headers ? pick(headers, SIGNATURE_AGENT_KEYS) : "";
+  return String(Array.isArray(raw) ? raw[0] : raw || "")
+    .replace(/^"|"$/g, "")
+    .trim()
+    .slice(0, 200);
+}
+
+function signatureHost(value = "") {
+  try {
+    return new URL(value).hostname.toLowerCase();
+  } catch {
+    return String(value)
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .split("/")[0];
+  }
+}
+
 function pick(object, keys) {
   for (const key of keys)
     if (object[key] !== undefined && object[key] !== null && object[key] !== "") return object[key];
@@ -281,7 +311,8 @@ export function parseLogLine(line = "", { fields = null } = {}) {
         pick(entry, ["ClientRequestUserAgent", "user_agent", "http_user_agent", "userAgent", "request_user_agent"]) ||
           ""
       ),
-      referer: String(pick(entry, ["ClientRequestReferer", "referer", "http_referer", "referrer"]) || "")
+      referer: String(pick(entry, ["ClientRequestReferer", "referer", "http_referer", "referrer"]) || ""),
+      signatureAgent: signatureAgentOf(entry)
     };
   }
   const match = text.match(CLF);
@@ -407,6 +438,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
   const bots = new Map();
   const googlePaths = new Map();
   const aiPaths = new Map();
+  const signedAgents = new Map();
   const referrers = new Map();
   const aiReferrals = new Map();
   const site = registrableDomain(report.url || report.origin || "");
@@ -437,13 +469,22 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
       if (!from || entry.time < from) from = entry.time;
       if (!to || entry.time > to) to = entry.time;
     }
+    if (entry.signatureAgent) {
+      const host = signatureHost(entry.signatureAgent);
+      if (host) signedAgents.set(host, (signedAgents.get(host) || 0) + 1);
+    }
     const crawler = classifyCrawler(entry.userAgent);
     if (!crawler) {
       countReferer(entry, site, referrers, aiReferrals);
       continue;
     }
     const published = crawler.ranges ? ranges[crawler.ranges] : null;
-    const verification = published?.length ? (ipInRanges(entry.ip, published) ? "verified" : "spoofed") : "unchecked";
+    const ipVerified = published?.length ? ipInRanges(entry.ip, published) : null;
+    const verification = ipVerified
+      ? "verified"
+      : ipVerified === false && !entry.signatureAgent
+        ? "spoofed"
+        : "unchecked";
     if (!bots.has(crawler.name)) {
       bots.set(crawler.name, {
         name: crawler.name,
@@ -508,7 +549,11 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
     googlebotUrls: googlePaths.size,
     spoofedGooglebotHits: google?.spoofed || 0,
     auditedPagesNotCrawled: notCrawled.length,
-    auditedPages: audited.length
+    auditedPages: audited.length,
+    signedAgents: [...signedAgents.entries()]
+      .map(([agent, hits]) => ({ agent, hits }))
+      .sort((a, b) => b.hits - a.hits || (a.agent < b.agent ? -1 : 1))
+      .slice(0, 20)
   };
 
   return {
@@ -539,7 +584,8 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
       nextParamHits,
       notCrawled,
       windowDays,
-      bots
+      bots,
+      signedAgents
     }),
     links: {
       referrers: [...referrers.values()]
@@ -588,8 +634,33 @@ function list(items, limit = 5) {
 
 const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
-function logFindings({ google, errorPaths, redirectPaths, paramHits, nextParamHits, notCrawled, windowDays, bots }) {
+function logFindings({
+  google,
+  errorPaths,
+  redirectPaths,
+  paramHits,
+  nextParamHits,
+  notCrawled,
+  windowDays,
+  bots,
+  signedAgents = new Map()
+}) {
   const findings = [];
+  if (signedAgents.size) {
+    const rows = [...signedAgents.entries()].sort((a, b) => b[1] - a[1]);
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Signed AI agents visit your site",
+      why: "These requests carried a Signature-Agent header, the Web Bot Auth standard that lets a bot prove who it is with a signature instead of an IP list. Your CDN can check the signature against the agent's published keys, so you can let real agents in by name while fakes that only copy the user agent stay out. We only read the header here; we don't check the signature itself.",
+      evidence: `${rows.reduce((sum, [, hits]) => sum + hits, 0)} signed request${rows.length === 1 && rows[0][1] === 1 ? "" : "s"} from ${list(rows.map(([agent, hits]) => `${agent} (${hits})`))}.`,
+      fix: "If your firewall or CDN blocks bots, allow verified Web Bot Auth agents (Cloudflare's Verified Bots and Signed Agents do this) rather than allowing by user agent, which anyone can fake.",
+      source: "https://developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/",
+      confidence: "verified",
+      effort: "5-15 min",
+      workType: "config"
+    });
+  }
   const hits = google?.hits || 0;
   if (errorPaths.length) {
     findings.push({
