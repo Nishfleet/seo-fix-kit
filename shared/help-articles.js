@@ -460,7 +460,7 @@ export const HELP_ARTICLES = [
     body: [
       "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
-      "Data comes from Common Crawl's public web graph, your own Bing Webmaster Tools, and links you import. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
+      "Data comes from Common Crawl's public web graph, our own crawler's re-checks and news scans, DataForSEO on paid plans, your own Bing Webmaster Tools, and links you import. They are merged into one list, and each link says which sources found it (**found by**), so a link Bing knows about but Common Crawl missed still shows. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
     ],
     related: ["bing-webmaster-tools", "ai-visibility", "keyword-research"]
   },

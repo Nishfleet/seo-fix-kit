@@ -8,7 +8,8 @@ import {
   backlinksLiveKey,
   newsLinksKey,
   mergeBacklinkTargets,
-  mergeVendorBacklinks
+  mergeVendorBacklinks,
+  withLinkSources
 } from "../../shared/backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { vendorBacklinksFor } from "./paid-backlinks.js";
@@ -144,7 +145,7 @@ export async function rememberBacklinkTargets(env, urls, today = new Date().toIS
   }
 }
 
-export async function addPaidBacklinks(env, job, competitorUrls, profile) {
+export async function addPaidBacklinks(env, job, competitorUrls, profile, { bingRows = [] } = {}) {
   try {
     if (!env.REPORTS || !(await hasAnyPaidPlan(env, job.owner_email || "", { accessMode: job.access_mode }))) return;
   } catch {
@@ -157,7 +158,11 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile) {
     vendorBacklinksFor(env, job, profile.target.domain).catch(() => null),
     siteActivityFor(env, [job.target_url, ...competitorUrls]).catch(() => [])
   ]);
-  const backlinks = mergeVendorBacklinks(crawled, withAuthority(vendor, profile));
+  const backlinks = withLinkSources(mergeVendorBacklinks(crawled, withAuthority(vendor, profile)), {
+    vendorLinks: vendor?.links,
+    bingRows,
+    authority: new Map(refPairs(profile))
+  });
   if (backlinks) {
     const { topTargets: crawledTargets, ...shown } = backlinks;
     const topTargets = vendor

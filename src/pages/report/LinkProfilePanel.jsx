@@ -2,6 +2,9 @@ import DataAge from "../../components/DataAge.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { LINK_SOURCES } from "../../../shared/backlinks.js";
+
+const foundBy = (link) => (link.sources || []).map((source) => LINK_SOURCES[source] || source).join(", ");
 
 const SiteRow = ({ row, label }) => (
   <KeywordRankRow
@@ -119,7 +122,8 @@ export default function LinkProfilePanel({ profile }) {
               "New",
               "In the news",
               "Verified",
-              "Verified on"
+              "Verified on",
+              "Found by"
             ],
             ...(profile.backlinks?.links || []).map((link) => [
               link.source,
@@ -131,7 +135,8 @@ export default function LinkProfilePanel({ profile }) {
               link.isNew ? "Yes" : "No",
               link.news ? (link.seenAt || "Yes").slice(0, 10) : "",
               link.verified,
-              (link.verifiedAt || "").slice(0, 10)
+              (link.verifiedAt || "").slice(0, 10),
+              foundBy(link)
             ])
           ]}
         />
@@ -243,6 +248,7 @@ export default function LinkProfilePanel({ profile }) {
                 {link.news ? <> · in the news {day(link.seenAt)}</> : link.isNew ? " · new" : ""}
                 {link.nofollow ? " · nofollow" : ""}
                 {link.verified === "live" ? <> · live {day(link.verifiedAt)}</> : ""}
+                {link.sources?.length ? <> · found by {foundBy(link)}</> : ""}
               </>
             }
             title={link.source}
@@ -331,6 +337,23 @@ export default function LinkProfilePanel({ profile }) {
               {formatCount(profile.backlinks.liveCounts.live)} still link,{" "}
               {formatCount(profile.backlinks.liveCounts.removed + profile.backlinks.liveCounts["page-gone"])} were
               removed.
+            </>
+          )}
+          {profile.backlinks.bing?.added > 0 && (
+            <>
+              {" "}
+              Your Bing Webmaster Tools account added {formatCount(profile.backlinks.bing.added)} links no other source
+              had.
+            </>
+          )}
+          {profile.backlinks.sourceCounts && Object.keys(profile.backlinks.sourceCounts).length > 1 && (
+            <>
+              {" "}
+              Links shown, by where we found them:{" "}
+              {Object.entries(profile.backlinks.sourceCounts)
+                .map(([source, total]) => `${LINK_SOURCES[source] || source} ${formatCount(total)}`)
+                .join(", ")}
+              .
             </>
           )}
           {profile.backlinks.assetLinksFiltered > 0 && (
