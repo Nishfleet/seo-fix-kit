@@ -572,6 +572,20 @@ export const fetchAiVisibilityIdeas = (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
     fallbackError: "Suggested questions didn’t load. Try again."
   });
+export const fetchAiSearchPerformance = (host) =>
+  apiFetch(`/api/sites/${enc(host)}/ai-search-performance`, {
+    fallbackError: "Your AI search history didn’t load. Try again."
+  });
+export const importAiSearchPerformance = (host, source, file) =>
+  apiFetch(`/api/sites/${enc(host)}/ai-search-performance?source=${enc(source)}`, {
+    init: {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": file.type || "application/octet-stream" },
+      body: file
+    },
+    fallbackError: "That file didn’t upload. Try again."
+  });
 export const fetchAiVisibilityTopics = (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}/topics`, {
     fallbackError: "The topic comparison didn’t load. Try again."

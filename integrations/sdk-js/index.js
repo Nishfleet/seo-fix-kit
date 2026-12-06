@@ -313,6 +313,17 @@ export class SeoFixKit {
     });
   }
 
+  getAiSearchPerformance(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-search-performance`);
+  }
+
+  importAiSearchPerformance(params = {}, body) {
+    return this.request("POST", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-search-performance`, {
+      body,
+      query: pick(params, ["source"])
+    });
+  }
+
   listSiteNotes(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes`, {
       query: pick(params, ["from", "to"])

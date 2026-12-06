@@ -145,3 +145,13 @@ Each audit scores how easily search engines and AI assistants can confirm who th
 - YouTube channel from Wikidata (P2397) or a `youtube.com/@handle` in `sameAs`, read with the YouTube Data API (`YOUTUBE_API_KEY`, 1 quota unit): 10, plus 5, 10 or 15 at 1,000, 10,000 and 100,000 subscribers.
 
 Without a YouTube key that signal is left out and the score is out of the rest. LinkedIn and Reddit count only as linked profiles, with no API calls, and there are no Google lookups. The report shows the panel to paid plans, with the three changes that would raise the score most. The teaser shows the score only.
+
+## AI search history (Search Console and Bing AI imports)
+
+Search Console's generative AI report (Performance, Generative AI; rolled out worldwide by 31 Aug 2026) and Bing Webmaster Tools' AI Performance report have no API, so the sites page has an "AI search history" card that imports their exports (`shared/ai-search-performance.js`, `worker/routes/ai-search-performance.js`).
+
+- **Formats.** Google: the CSV, the Excel file or the zip of CSVs (`shared/zip-read.js` reads zips and .xlsx). Bing: the CSV.
+- **How columns are read.** Tables are recognised by meaning: a date, page, country, device, query or appearance column, plus impressions and, if present, clicks. When the chart has one impressions column per surface (for example AI Overviews and AI Mode), each is kept and they are summed. "~" and "-" read as 0, as Google's help page says. Google's export column names aren't documented, so check against a real export.
+- **Storage.** Daily numbers go to `gsc_ai_history` (impressions, clicks, citations per site, source and day; migration 0198) and are kept after Google's 16-month cutoff. The latest import's top pages, countries, devices and queries go to `gsc_ai_imports`. Importing the same days again replaces them.
+- **Bing uploads.** Uploads from the report's AI crawler panel are now stored the same way (source `bing`).
+- **API and MCP.** `GET` and `POST /v1/sites/{host}/ai-search-performance` (raw body, or JSON with `csv` or `base64`; `?source=google|bing`). MCP tools: `gsc_ai_performance` (read) and `import_ai_performance`. Paid plans.

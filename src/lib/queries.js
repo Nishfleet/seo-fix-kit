@@ -45,5 +45,6 @@ export const queryKeys = {
   aiVisibility: ["ai-visibility"],
   aiVisibilitySite: (id) => ["ai-visibility", id],
   aiVisibilityIdeas: (id) => ["ai-visibility", id, "ideas"],
-  aiVisibilityTopics: (id) => ["ai-visibility", id, "topics"]
+  aiVisibilityTopics: (id) => ["ai-visibility", id, "topics"],
+  aiSearchPerformance: (host) => ["ai-search-performance", host]
 };

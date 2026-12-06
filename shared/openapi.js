@@ -2501,6 +2501,92 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/ai-search-performance": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAiSearchPerformance",
+        summary: "Stored AI search impressions and citations",
+        description:
+          "Imported Search Console generative AI report data (impressions and clicks by day, top pages, countries and devices) and Bing AI Performance data (citations by day, top queries and pages), with monthly totals kept past each tool's retention.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "History per source.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "google", "bing"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    google: { type: "object", additionalProperties: true },
+                    bing: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      },
+      post: {
+        operationId: "importAiSearchPerformance",
+        summary: "Import an AI search report export",
+        description:
+          "Send a Search Console generative AI export (CSV, .xlsx or the zip of CSVs) or a Bing AI Performance CSV as the raw body, or JSON with csv or base64. Days already stored are replaced. Up to 5 MB.",
+        tags: ["Sites"],
+        parameters: [
+          {
+            name: "source",
+            in: "query",
+            required: false,
+            description: "google (default) or bing.",
+            schema: { type: "string", enum: ["google", "bing"] }
+          }
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "text/csv": { schema: { type: "string" } },
+            "application/octet-stream": { schema: { type: "string", format: "binary" } },
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: { csv: { type: "string" }, base64: { type: "string" } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "What was read and saved.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "source", "saved", "analysis"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    source: { type: "string" },
+                    saved: { type: "object", properties: { days: { type: "integer" } } },
+                    analysis: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          413: { description: "The export is over 5 MB." },
+          422: { description: "The file isn't a recognised export." }
+        }
+      }
+    },
     "/v1/sites/{host}/notes": {
       parameters: [{ $ref: "#/components/parameters/Host" }],
       get: {
