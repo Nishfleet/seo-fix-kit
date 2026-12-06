@@ -5905,7 +5905,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/chrome-extension": "2026-12-06T09:28:08Z",
   "/docs/ai-visibility": "2026-12-06T09:28:08Z",
   "/docs/rank-tracking": "2026-12-06T13:52:45Z",
-  "/docs/backlinks": "2026-12-06T13:52:45Z",
+  "/docs/backlinks": "2026-12-06T14:08:54Z",
   "/docs/keyword-research": "2026-12-06T14:01:48Z",
   "/docs/post-stack": "2026-12-06T09:28:08Z",
   "/docs/agency-white-label": "2026-12-06T09:28:08Z",

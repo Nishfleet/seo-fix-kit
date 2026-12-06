@@ -963,7 +963,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     siteProfileFor(env, row.owner_email, row.target_url),
     storePriceHistoryForAudit(env, row).catch(() => [])
   ]);
-  await addPaidBacklinks(env, row, competitorUrls, links);
+  await addPaidBacklinks(env, row, competitorUrls, links, { bingRows: bingBacklinks?.rows || [] });
   const host = safeHostname(row.target_url).replace(/^www\./, "");
   await poolSearchTerms(env, {
     ownerEmail: row.owner_email,

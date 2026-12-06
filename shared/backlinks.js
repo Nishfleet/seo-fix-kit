@@ -185,24 +185,26 @@ export function parseDataForSeoBacklinks(payload, now = Date.now()) {
 
 const rankOf = (link) => link.authority ?? link.vendorRank ?? -1;
 
+const emptyBacklinks = () => ({
+  crawl: "",
+  previousCrawl: "",
+  builtAt: "",
+  total: 0,
+  freshLinks: [],
+  newsUpdatedAt: "",
+  checkedAt: "",
+  liveCounts: null,
+  lostLinks: [],
+  sourceDomains: 0,
+  assetLinksFiltered: 0,
+  links: [],
+  lostSourceDomains: [],
+  topTargets: []
+});
+
 export function mergeVendorBacklinks(backlinks, vendor) {
   if (!vendor?.links) return backlinks;
-  const base = backlinks || {
-    crawl: "",
-    previousCrawl: "",
-    builtAt: "",
-    total: 0,
-    freshLinks: [],
-    newsUpdatedAt: "",
-    checkedAt: "",
-    liveCounts: null,
-    lostLinks: [],
-    sourceDomains: 0,
-    assetLinksFiltered: 0,
-    links: [],
-    lostSourceDomains: [],
-    topTargets: []
-  };
+  const base = backlinks || emptyBacklinks();
   const known = new Set(base.links.map((link) => link.source));
   const added = vendor.links.filter((link) => !known.has(link.source));
   return {
@@ -216,5 +218,78 @@ export function mergeVendorBacklinks(backlinks, vendor) {
       newLast30: vendor.links.filter((link) => link.isNew).length,
       checkedAt: vendor.checkedAt
     }
+  };
+}
+
+export const LINK_SOURCES = Object.freeze({
+  "common-crawl": "Common Crawl",
+  crawler: "Our crawler",
+  news: "News",
+  dataforseo: "DataForSEO",
+  bing: "Bing Webmaster"
+});
+export const BING_LINKS_SHOWN = 50;
+
+const linkKey = (url) => {
+  const clean = cleanUrl(url);
+  return clean ? `${clean.host.replace(/^www\./, "")}${clean.pathname.replace(/\/+$/, "")}${clean.search}` : "";
+};
+
+function firstSources(link) {
+  if (link.bing) return ["bing"];
+  if (link.vendor) return ["dataforseo"];
+  if (link.news) return ["news"];
+  if (link.discovered) return ["crawler"];
+  return link.verified === "live" ? ["common-crawl", "crawler"] : ["common-crawl"];
+}
+
+export function withLinkSources(backlinks, { vendorLinks = [], bingRows = [], authority = new Map() } = {}) {
+  const extra = (bingRows || []).filter((row) => cleanUrl(row?.sourceUrl) && cleanUrl(row?.targetUrl));
+  if (!backlinks && !extra.length) return backlinks;
+  const base = backlinks || emptyBacklinks();
+  const vendorKeys = new Set((vendorLinks || []).map((link) => linkKey(link.source)).filter(Boolean));
+  const byKey = new Map();
+  const links = base.links.map((link) => {
+    const sources = new Set(link.sources || firstSources(link));
+    if (vendorKeys.has(linkKey(link.source))) sources.add("dataforseo");
+    const entry = { ...link, sources: [...sources] };
+    byKey.set(linkKey(link.source), entry);
+    return entry;
+  });
+  const added = [];
+  for (const row of extra) {
+    const key = linkKey(row.sourceUrl);
+    const known = byKey.get(key);
+    if (known) {
+      if (!known.sources.includes("bing")) known.sources.push("bing");
+      continue;
+    }
+    if (added.length >= BING_LINKS_SHOWN) continue;
+    const entry = {
+      source: cleanUrl(row.sourceUrl).href,
+      target: cleanUrl(row.targetUrl).href,
+      anchor: String(row.anchorText || "").slice(0, 200),
+      nofollow: false,
+      authority: authority.get(registrableDomain(row.sourceUrl)) ?? null,
+      isNew: false,
+      verified: null,
+      verifiedAt: null,
+      bing: true,
+      sources: ["bing"]
+    };
+    byKey.set(key, entry);
+    added.push(entry);
+  }
+  const all = [...links, ...added];
+  const sourceCounts = {};
+  for (const source of Object.keys(LINK_SOURCES)) {
+    const total = all.filter((link) => link.sources.includes(source)).length;
+    if (total) sourceCounts[source] = total;
+  }
+  return {
+    ...base,
+    links: all,
+    sourceCounts,
+    ...(extra.length ? { bing: { links: extra.length, added: added.length } } : {})
   };
 }
