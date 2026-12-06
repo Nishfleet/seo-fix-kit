@@ -733,8 +733,11 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace only.",
-      inputSchema: z.object({ audit_id: auditId, daily: z.boolean() })
+        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Use it when the user wants to hear about rank drops within a day. Returns the saved setting. Pro and Agency Workspace only. Example: daily true.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        daily: z.boolean().describe("true checks the busiest keywords every day, false goes back to each audit")
+      })
     },
     ({ audit_id, daily }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiSaveRankDepth, {
