@@ -74,7 +74,7 @@ export function teamAssignedMessage({ assignerEmail, items = [], reportId, appOr
 
 const fixLine = (item) => `${item.title}${item.host ? ` · ${item.host}` : ""}`;
 
-export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOrigin, t = same }) {
+export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOrigin, unsubscribeUrl = "", t = same }) {
   const late = overdue.length;
   const subject = late
     ? t("You have overdue fixes")
@@ -97,6 +97,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
   const href = `${appOrigin}/beta/reports`;
   const label = t("Open my fixes");
   const why = t("You get this once a day when a fix assigned to you is overdue or due soon.");
+  const stop = t("Stop these emails");
   const html = [
     emailEyebrow(t("My fixes"), late ? "bad" : "accent"),
     emailHeading(subject),
@@ -106,7 +107,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
         emailSubheading(title) + emailList(lines.slice(0, 15), { tone: /** @type {any} */ (tone), mark })
     ),
     emailButton(href, label),
-    emailFootnote(why)
+    emailFootnote(why, unsubscribeUrl ? { unsubscribeUrl, unsubscribeLabel: stop } : {})
   ].join("");
   const text = [
     subject,
@@ -116,7 +117,8 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
     "",
     `${label}: ${href}`,
     "",
-    why
+    why,
+    ...(unsubscribeUrl ? [`${stop}: ${unsubscribeUrl}`] : [])
   ].join("\n");
   return { subject, html, text, preheader: lead, tag: "team-due" };
 }

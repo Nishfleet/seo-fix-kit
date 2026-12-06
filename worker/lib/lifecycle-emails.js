@@ -702,7 +702,17 @@ async function dueDataAllowanceAlerts(env, now) {
 
 async function claimAndSend(
   env,
-  { ownerEmail, kind, now, build, appOrigin, marketing = true, settings = {}, dictionaries = new Map() }
+  {
+    ownerEmail,
+    kind,
+    now,
+    build,
+    appOrigin,
+    marketing = true,
+    teamDue = false,
+    settings = {},
+    dictionaries = new Map()
+  }
 ) {
   if (!isNudgeableEmail(ownerEmail)) return false;
   if (marketing && settings.timeZone && !isLocalSendHour(now, settings.timeZone)) return false;
@@ -716,7 +726,12 @@ async function claimAndSend(
     const preferences = await emailPreferencesFor(env, ownerEmail);
     if (!preferences) return false;
     if (marketing && !preferences.auditEmails) return false;
-    const unsubscribeUrl = marketing ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}` : "";
+    if (teamDue && !preferences.teamDueEmails) return false;
+    const unsubscribeUrl = marketing
+      ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`
+      : teamDue
+        ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}/team-due`
+        : "";
     const language = settings.language || "en";
     const dictionary = await dictionaryFor(env, language, dictionaries);
     const message = await localizeEmail((t) => build(unsubscribeUrl, t), dictionary, language);
@@ -1281,7 +1296,8 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         ownerEmail: row.memberEmail,
         kind: `team-due:${utcDay(now)}`,
         marketing: false,
-        build: (unsubscribeUrl, t) => teamDueMessage({ ...row, appOrigin, t })
+        teamDue: true,
+        build: (unsubscribeUrl, t) => teamDueMessage({ ...row, appOrigin, unsubscribeUrl, t })
       })),
     async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
