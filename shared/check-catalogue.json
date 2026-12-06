@@ -1477,6 +1477,13 @@
     "issue": ""
   },
   {
+    "title": "Robots.txt blocks a search engine your visitors use",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
+  },
+  {
     "title": "Robots.txt could not be loaded",
     "severity": "warning",
     "area": "indexing",
