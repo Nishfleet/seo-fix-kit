@@ -1014,13 +1014,16 @@ const PERCENT_OFF =
 const LOWEST_PRICE_TEXT =
   /lowest price|lowest.{0,40}30|niedrigste[rn]?\s+(?:gesamt)?preis|tiefstpreis|prix le plus bas|precio más bajo|prezzo più basso|laagste prijs|najniższa cena|preço mais baixo|lägsta pris|laveste pris|alhaisin hinta|nejnižší cena|najnižšia cena|legalacsonyabb ár|cel mai mic preț|30[- ](?:days|tage[n]?|jours|días|giorni|dagen|dni|dias|dagar|dage|päivän|dní)/i;
 const REVIEW_WIDGETS = [
-  ["Judge.me", /judge\.me|jdgm-/i],
-  ["Yotpo", /yotpo/i],
-  ["Trustpilot", /trustpilot/i],
-  ["Okendo", /okendo/i],
-  ["Reviews.io", /reviews\.io|reviewsio/i],
-  ["Stamped", /stamped\.io/i],
-  ["Loox", /loox\.io/i]
+  ["Judge.me", /cdn\.judge\.me|class=["'][^"']*\bjdgm-|id=["']judgeme_/i],
+  ["Yotpo", /(?:cdn-widgetsrepository|staticw2)\.yotpo\.com|class=["'][^"']*\byotpo[-_ ]/i],
+  ["Trustpilot", /widget\.trustpilot\.com|class=["'][^"']*\btrustpilot-widget\b/i],
+  ["Okendo", /(?:cdn-static|d3hw6dc1ow8pp2)\.okendo\.io|data-oke-|class=["'][^"']*\boke-w/i],
+  ["Reviews.io", /widget\.reviews\.io|class=["'][^"']*\breviewsio/i],
+  [
+    "Stamped",
+    /cdn\d?\.stamped\.io|id=["']stamped-main-widget|class=["'][^"']*\bstamped-(?:main-widget|product-reviews)/i
+  ],
+  ["Loox", /loox\.io\/widget|id=["']looxReviews/i]
 ];
 const REVIEW_VERIFICATION =
   /verified (?:buyer|purchase|purchaser|customer|owner|review)|reviews? (?:are|is) (?:checked|verified|moderated|collected)|how (?:we|reviews are) (?:verif|check|collect|moderat)|review (?:policy|guidelines)|verifizierte?[rns]? (?:kauf|käufer|bewertung)|avis vérifiés?|achat vérifié|compra verificada|acquisto verificato|geverifieerde|zweryfikowan/i;
@@ -1110,9 +1113,11 @@ function saleClaimFindings(pages, priceHistory, now, label) {
   }
   const inflated = [];
   for (const { page, product, sale } of saleRows) {
-    const reference = Math.max(0, ...sale.struck);
     const current = Number(String(product?.price || "").replace(/[^\d.]/g, ""));
-    if (!reference || !(current > 0) || reference <= current) continue;
+    if (!(current > 0)) continue;
+    const above = sale.struck.filter((price) => price > current);
+    if (!above.length) continue;
+    const reference = Math.min(...above);
     const seen = (history.get(urlKey(page.finalUrl || page.url)) || []).filter((price) => price > current + 0.005);
     if (!seen.length) continue;
     const lowest = Math.min(...seen);
@@ -1124,7 +1129,7 @@ function saleClaimFindings(pages, priceHistory, now, label) {
         "warning",
         "Struck-through prices are higher than your recent prices",
         "The was price on a sale must be the lowest price of the last 30 days in the EU, and the UK's price rules (DMCC Act) ban reference prices that mislead. Our earlier crawls saw these products at a lower price than the was price now shown.",
-        `${listed(inflated.map(({ page, reference, lowest, currency }) => `${label(page)} (was ${reference} shown, ${lowest} seen in the last 30 days${currency ? ` ${currency}` : ""})`))}.`,
+        `${listed(inflated.map(({ page, reference, lowest, currency }) => `${label(page)} (was ${currency ? `${currency} ` : ""}${reference} shown, ${currency ? `${currency} ` : ""}${lowest} seen in the last 30 days)`))}.`,
         "Set the struck-through price to the lowest price of the 30 days before the sale, or remove it and show only the sale price.",
         { source: "https://eur-lex.europa.eu/eli/dir/2019/2161/oj", effort: "15-30 min", workType: "content" }
       )
@@ -1138,7 +1143,10 @@ We publish all reviews, good and bad, unless they break our rules: abuse, person
 Reviews marked "Verified buyer" are tied to an order. Reviews that were imported from another site or received as part of a free sample say so.
 To report a review, email us at [your email].`;
 
+const sellsProducts = (pages) => pages.some((page) => page.storeFacts?.products?.some((product) => product.hasOffer));
+
 function reviewVerificationFindings(pages, label) {
+  if (!sellsProducts(pages)) return [];
   const withReviews = pages.filter(
     (page) =>
       page.storeLegal?.reviewWidgets?.length ||
@@ -1173,7 +1181,7 @@ function ebookAccessibilityFindings(pages, label) {
     const ebooks = page.storeFacts?.ebooks || [];
     const missing = ebooks.filter((book) => book.missingA11y.length);
     if (missing.length) rows.push({ page, url, book: missing[0], fields: missing[0].missingA11y });
-    else if (!ebooks.length && page.storeLegal?.epubLinks)
+    else if (!ebooks.length && page.storeLegal?.epubLinks && sellsProducts(pages))
       rows.push({
         page,
         url,

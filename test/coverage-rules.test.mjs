@@ -461,7 +461,10 @@ test("store legal checks: EU sale prices, review verification, e-book accessibil
   const findings = storeMarkupFindings({ pages, priceHistory, now });
   const byTitle = Object.fromEntries(findings.map((item) => [item.title, item]));
   assert.match(byTitle["Sale prices don't show the lowest price of the last 30 days"].evidence, /\/lamp/);
-  assert.match(byTitle["Struck-through prices are higher than your recent prices"].evidence, /was 100 shown, 80 seen/);
+  assert.match(
+    byTitle["Struck-through prices are higher than your recent prices"].evidence,
+    /was EUR 100 shown, EUR 80 seen/
+  );
   const reviews = byTitle["Reviews don't say how they are verified"];
   assert.match(reviews.evidence, /Judge\.me/);
   assert.equal(reviews.snippet, REVIEW_POLICY_DRAFT);

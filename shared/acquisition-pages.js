@@ -338,7 +338,9 @@ export const CHANGELOG = [
 ];
 
 export function articleFor(word, capital = false) {
-  const article = /^[aeiou]/i.test(String(word || "")) ? "an" : "a";
+  const value = String(word || "");
+  const acronym = /^[A-Z]{2,}\b/.test(value);
+  const article = (acronym ? /^[AEFHILMNORSX]/.test(value) : /^[aeiou]/i.test(value)) ? "an" : "a";
   return capital ? article[0].toUpperCase() + article.slice(1) : article;
 }
 
@@ -351,8 +353,13 @@ const PROPER_NOUNS = new Set(
 export function lowerFirst(text) {
   const value = String(text || "");
   const word = value.match(/^[\p{L}\p{N}'’.-]+/u)?.[0] || "";
-  if (/^(Search Console|Core Web Vitals|Business Profile)\b/.test(value)) return value;
-  if (!word || PROPER_NOUNS.has(word.replace(/[’'.]s?$/, "")) || word.slice(1) !== word.slice(1).toLowerCase())
+  if (/^(Search Console|Core Web Vitals|Business Profile|Open Graph)\b/.test(value)) return value;
+  if (
+    !word ||
+    PROPER_NOUNS.has(word.replace(/[’'.]s?$/, "")) ||
+    /\d/.test(word) ||
+    word.slice(1) !== word.slice(1).toLowerCase()
+  )
     return value;
   return value.charAt(0).toLowerCase() + value.slice(1);
 }
