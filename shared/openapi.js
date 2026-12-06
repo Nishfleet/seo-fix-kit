@@ -1020,6 +1020,63 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-history": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "importRankHistory",
+        summary: "Import rank history from another tool",
+        description:
+          "Adds past Google positions to the audited site's rank history from another rank tracker's CSV export: Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher, or any file with a Keyword column plus either Date and Position columns or one column per date. Up to 2,000 keywords and five years back. Rows are marked imported and never replace our own checks; sending the same file again adds nothing.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["csv"],
+                properties: { csv: { type: "string", maxLength: 8000000, description: "The CSV file's text." } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "What was read and saved.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "import"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    import: {
+                      type: "object",
+                      additionalProperties: true,
+                      properties: {
+                        format: { type: "string", enum: ["long", "wide"] },
+                        keywords: { type: "integer" },
+                        rows: { type: "integer" },
+                        saved: { type: "integer" },
+                        alreadyThere: { type: "integer" },
+                        skipped: { type: "integer" },
+                        from: { type: "string", format: "date" },
+                        to: { type: "string", format: "date" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          422: { $ref: "#/components/responses/BadRequest" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/serp-insights": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {

@@ -165,6 +165,10 @@ export class SeoFixKit {
     );
   }
 
+  importRankHistory(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-history`, { body });
+  }
+
   getSerpInsights(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`);
   }

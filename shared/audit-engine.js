@@ -1,3 +1,4 @@
+import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
@@ -113,6 +114,7 @@ import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
+import { aiActFindings } from "./ai-act-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
   MARKDOWN_ACCEPT,
@@ -574,6 +576,9 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
+      ...scrollPaginationFindings({ pages }),
+      ...shopifyThinPageFindings({ pages }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -597,6 +602,7 @@ export function createAuditEngine({
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
       ...complianceFindings({ pages }),
+      ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...experienceFindings({
@@ -5144,7 +5150,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-05T16:21:58Z",
+  "/pricing": "2026-12-06T02:02:22Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -5153,8 +5159,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
   "/privacy": "2026-12-05T21:02:22Z",
   "/proof": "2026-12-05T16:12:12Z",
-  "/support": "2026-12-05T16:21:58Z",
-  "/terms": "2026-12-05T16:21:58Z",
+  "/support": "2026-12-06T02:02:22Z",
+  "/terms": "2026-12-06T02:02:22Z",
   "/dpa": "2026-12-04T19:47:40Z",
   "/about": "2026-12-04T19:47:40Z",
   "/agencies": "2026-12-05T11:23:17Z",
@@ -5162,18 +5168,19 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-05T21:33:54Z",
+  "/docs": "2026-12-06T02:02:22Z",
   "/docs/api": "2026-12-05T21:34:47Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-05T16:36:45Z",
+  "/docs/read-report": "2026-12-06T02:02:22Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
   "/docs/fix-files": "2026-12-05T16:17:01Z",
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
+  "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
   "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
@@ -5194,8 +5201,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:34:47Z",
-  "/issues": "2026-12-05T21:34:47Z",
+  "/checks": "2026-12-06T02:02:22Z",
+  "/issues": "2026-12-06T02:02:22Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
