@@ -164,7 +164,7 @@ test("every push kind turns into a short title, body and an in-app link", () => 
     assert.ok(message.title.length > 0 && message.title.length <= 120, kind);
     assert.ok(message.body.length <= 240, kind);
     assert.doesNotMatch(`${message.title} ${message.body}`, /[*<>|]/, `${kind} has no chat markup`);
-    assert.ok(String(message.url).startsWith(ORIGIN), `${kind} links into the app: ${message.url}`);
+    assert.equal(new URL(message.url).origin, ORIGIN, `${kind} links into the app: ${message.url}`);
   }
   assert.equal(pushMessage("page.critical_change", data, ORIGIN).body, "Homepage is now noindex: noindex and 1 more");
 });
@@ -313,7 +313,8 @@ test("workspace alerts reach the owner and opted-in teammates, and assignments r
   assert.deepEqual(pushes.map((push) => devices[push.url].email).sort(), ["mate@example.com", "owner@example.com"]);
   const first = devices[pushes[0].url];
   const message = JSON.parse(await decryptPush(pushes[0].body, first.privateKey, first.p256dh, first.auth));
-  assert.ok(message.title && message.url.startsWith(ORIGIN));
+  assert.ok(message.title);
+  assert.equal(new URL(message.url).origin, ORIGIN);
 
   pushes.length = 0;
   await deliverApiWebhooks(env, "owner@example.com", "issue.assigned", { title: "x" });
