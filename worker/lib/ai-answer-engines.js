@@ -197,7 +197,7 @@ const ENGINES = {
   gemini: {
     keys: ["AI_VISIBILITY_GEMINI_API_KEY"],
     modelVar: "AI_VISIBILITY_GEMINI_MODEL",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     async ask(env, model, prompt, fetcher) {
       const payload = await postJson(
         fetcher,
@@ -278,7 +278,7 @@ const JUDGES = {
   },
   gemini: {
     modelVar: "AI_VISIBILITY_JUDGE_GEMINI_MODEL",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     async ask(env, model, { system, user }, fetcher) {
       const payload = await postJson(
         fetcher,
