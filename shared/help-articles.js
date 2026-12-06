@@ -195,7 +195,8 @@ export const HELP_ARTICLES = [
         list: [
           "**WordPress**: install the free SEO Fix Kit Connector plugin (Plugins, Add New, Upload, using the zip the panel links to), then click **Connect WordPress** and approve access on your site. It works with Yoast, Rank Math, SEOPress and AIOSEO, and needs Application Passwords turned on.",
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
-          "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying."
+          "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying.",
+          "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]
       },
       { heading: "Preview, apply, undo" },

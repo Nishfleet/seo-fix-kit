@@ -141,6 +141,129 @@ function LiveScore({ score, benchmark }) {
   );
 }
 
+const ENGINE_NAMES = {
+  openai: "ChatGPT",
+  anthropic: "Claude",
+  perplexity: "Perplexity",
+  gemini: "Gemini",
+  xai: "Grok",
+  brave: "Brave top 10",
+  google_aio: "Google AI Overview"
+};
+
+function AiVisibilityCard({ reportId, keyword }) {
+  const [pageUrl, setPageUrl] = useState("");
+  const [state, setState] = useState({ status: "idle", data: null, error: "" });
+
+  async function check(event) {
+    event.preventDefault();
+    setState({ status: "loading", data: null, error: "" });
+    const query = new URLSearchParams({ keyword, ...(pageUrl.trim() ? { url: pageUrl.trim() } : {}) });
+    const { ok, payload } = await apiRequest(
+      `/api/reports/${encodeURIComponent(reportId)}/content-ai-visibility?${query}`
+    );
+    if (!ok || !payload.ok) {
+      setState({ status: "error", data: null, error: apiErrorMessage(payload, "That didn’t load. Try again.") });
+      return;
+    }
+    setState({ status: "ready", data: payload, error: "" });
+  }
+
+  const data = state.data;
+  return (
+    <aside aria-label="AI visibility for this search term" className="content-editor-ai">
+      <h4>AI answers for “{keyword}”</h4>
+      <form className="content-score-form" onSubmit={check}>
+        <label>
+          Page address (optional)
+          <input
+            onChange={(event) => setPageUrl(event.target.value)}
+            placeholder="https://"
+            type="url"
+            value={pageUrl}
+          />
+        </label>
+        <button className="app-button-secondary" disabled={state.status === "loading"} type="submit">
+          {state.status === "loading" ? "Checking…" : "Check AI answers"}
+        </button>
+      </form>
+      {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {data && (
+        <div aria-live="polite">
+          {data.overview && (
+            <p>
+              {data.overview.shown
+                ? data.overview.cited
+                  ? `Google’s AI Overview cites you${data.overview.citedUrl ? ` (${data.overview.citedUrl})` : ""}.`
+                  : `Google’s AI Overview cites ${data.overview.sources.slice(0, 3).join(", ") || "other sites"}, not you.`
+                : "Google showed no AI Overview for this term at the last check."}
+              {data.overview.pageCited === false && " It cites a different page of yours."}
+            </p>
+          )}
+          {!data.tracked ? (
+            <p>Track this site on the AI visibility page to see how ChatGPT, Claude, Perplexity and Gemini answer.</p>
+          ) : !data.questions.length ? (
+            <p>None of your tracked AI questions match this term. Add one on the AI visibility page.</p>
+          ) : (
+            <ul>
+              {data.questions.map((question) => (
+                <li key={question.prompt}>
+                  {question.prompt}{" "}
+                  <small>
+                    {question.engines
+                      .map(
+                        (cell) =>
+                          `${ENGINE_NAMES[cell.provider] || cell.provider}: ${cell.cited ? "cites you" : cell.named ? "names you" : "skips you"}`
+                      )
+                      .join(" · ")}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          )}
+          {data.page && (
+            <p>
+              {data.page.citations
+                ? `This page was cited ${formatCount(data.page.citations)} times in those answers.`
+                : "This page isn’t cited in those answers yet."}
+            </p>
+          )}
+          {data.rivalPages.length > 0 && (
+            <details>
+              <summary>Pages AI cites instead</summary>
+              <ul>
+                {data.rivalPages.map((row) => (
+                  <li key={row.url}>
+                    <a href={row.url} rel="noopener noreferrer" target="_blank">
+                      {row.title || row.url}
+                    </a>{" "}
+                    <small>{formatCount(row.count)}×</small>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {data.lost.length > 0 && (
+            <details open>
+              <summary>Citations lost on this topic</summary>
+              <ul>
+                {data.lost.map((row) => (
+                  <li key={`${row.source}-${row.prompt}`}>
+                    {row.prompt}{" "}
+                    <small>
+                      {`${ENGINE_NAMES[row.source] || row.source}${row.withinNoise ? " · within noise" : ""}${row.citesInstead.length ? ` · now cites ${row.citesInstead[0]}` : ""}`}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+}
+
 export default function ContentEditor({ reportId, serpAvailable }) {
   const [setup, setSetup] = useState({ keyword: "", competitorUrls: "" });
   const [brief, setBrief] = useState(null);
@@ -232,6 +355,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
           <LiveScore benchmark={brief.benchmark} score={score} />
         </div>
       )}
+      {brief && <AiVisibilityCard keyword={brief.keyword || setup.keyword} reportId={reportId} />}
     </div>
   );
 }

@@ -391,3 +391,247 @@ test("the GA4 AI referral report compares key events per session and lists Googl
   assert.equal(report.organic.keyEventsPerSession, 0.033);
   assert.deepEqual(report.strongInGoogleNoAi, [{ path: "/guide", organicSessions: 100, keyEvents: 0 }]);
 });
+
+test("Search Console's generative AI export is read from CSV, a zip of CSVs or Excel, and kept past Google's limit", async () => {
+  const { analyzeGscAiPerformance } = await import("../shared/ai-search-performance.js");
+  const { zipFiles } = await import("../shared/zip.js");
+  const { xlsxWorkbook } = await import("../shared/xlsx.js");
+  const chart = "Date,Impressions\n2026-11-02,~\n2026-11-01,120\n";
+  const csv = await analyzeGscAiPerformance(chart);
+  assert.deepEqual(
+    [csv.status, csv.impressions, csv.range, csv.daily.map((row) => row.impressions)],
+    ["ready", 120, { start: "2026-11-01", end: "2026-11-02" }, [120, 0]]
+  );
+  const zip = zipFiles([
+    { path: "Chart.csv", content: chart },
+    { path: "Pages.csv", content: "Top pages,Impressions\nhttps://acme.com/a,90\nhttps://acme.com/b,30\n" },
+    { path: "Countries.csv", content: "Country,Impressions\nUnited States,100\nIndia,20\n" },
+    { path: "Filters.csv", content: "Filter,Value\nSearch type,Generative AI\n" }
+  ]);
+  const zipped = await analyzeGscAiPerformance(zip);
+  assert.deepEqual(
+    [zipped.pages[0].key, zipped.countries.map((row) => row.key), zipped.impressions],
+    ["https://acme.com/a", ["United States", "India"], 120]
+  );
+  const xlsx = xlsxWorkbook([
+    {
+      name: "Chart",
+      rows: [
+        ["Date", "AI Overviews impressions", "AI Mode impressions"],
+        ["2026-11-01", 50, 25]
+      ]
+    },
+    {
+      name: "Devices",
+      rows: [
+        ["Device", "Impressions"],
+        ["Mobile", 75]
+      ]
+    }
+  ]);
+  const excel = await analyzeGscAiPerformance(xlsx);
+  assert.deepEqual(excel.daily[0], {
+    day: "2026-11-01",
+    impressions: 75,
+    clicks: 0,
+    surfaces: { "AI Overviews impressions": 50, "AI Mode impressions": 25 }
+  });
+  assert.equal(excel.devices[0].key, "Mobile");
+  assert.equal((await analyzeGscAiPerformance("Name,Value\na,b\n")).status, "unrecognized");
+});
+
+test("AI search exports are saved per day, replaced on re-import, and readable over the API and MCP", async () => {
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const db = createTestD1();
+  const owner = "owner@acme.com";
+  const at = new Date().toISOString();
+  const secret = "sfk_test_ai_search_key_012345";
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const env = { WAITLIST_DB: db };
+  const send = (path, init = {}) =>
+    app.fetch(
+      new Request(`https://seofixkit.com${path}`, {
+        ...init,
+        headers: { authorization: `Bearer ${secret}`, ...(init.headers || {}) }
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+  const path = "/v1/sites/www.acme.com/ai-search-performance";
+  assert.equal((await send(path)).status, 402, "paid plans only");
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const post = (body, source = "google") =>
+    send(`${path}?source=${source}`, { method: "POST", headers: { "content-type": "text/csv" }, body });
+  assert.equal((await post("Date,Impressions\n2025-01-01,10\n2026-11-01,40\n")).status, 200);
+  assert.equal((await post("Date,Impressions\n2026-11-01,45\n")).status, 200);
+  assert.equal((await post("Date,Citations\n2026-11-01,7\n", "bing")).status, 200);
+  assert.equal((await post("nothing here")).status, 422);
+  const history = await (await send(path)).json();
+  assert.equal(history.site, "acme.com");
+  assert.deepEqual(
+    history.google.daily.map((row) => [row.day, row.impressions]),
+    [
+      ["2025-01-01", 10],
+      ["2026-11-01", 45]
+    ]
+  );
+  assert.deepEqual(
+    history.google.monthly.map((row) => row.month),
+    ["2025-01", "2026-11"]
+  );
+  assert.equal(history.bing.daily[0].citations, 7);
+  const viaJson = await send(`${path}?source=google`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ csv: "Date,Impressions\n2026-11-02,5\n" })
+  });
+  assert.equal((await viaJson.json()).saved.days, 1);
+});
+
+test("the editor's AI card matches tracked questions to the search term and checks the page and AI Overview", async () => {
+  const { editorAiVisibility, promptMatch } = await import("../shared/editor-ai-visibility.js");
+  assert.equal(promptMatch("deck saw", "What is the best deck saw?"), 1);
+  assert.equal(promptMatch("deck saw", "Cheap pizza near me"), 0);
+  const samples = [
+    {
+      provider: "openai",
+      prompt: "What is the best deck saw?",
+      mentioned: true,
+      cited: true,
+      citations: [{ url: "https://www.acme.com/saws/deck/" }, { url: "https://rival.com/top-saws", title: "Top saws" }]
+    },
+    {
+      provider: "gemini",
+      prompt: "What is the best deck saw?",
+      mentioned: false,
+      cited: false,
+      citations: [{ url: "https://rival.com/top-saws" }]
+    },
+    { provider: "openai", prompt: "Pizza near me?", cited: false, citations: [{ url: "https://pizza.com" }] }
+  ];
+  const view = editorAiVisibility({
+    keyword: "deck saw",
+    url: "https://acme.com/saws/deck",
+    host: "acme.com",
+    samples,
+    lostCitations: [
+      {
+        source: "perplexity",
+        prompt: "Which deck saw lasts?",
+        lostPage: { url: "https://acme.com/saws/deck" },
+        replacedPages: [{ url: "https://rival.com/x" }]
+      }
+    ],
+    overview: { shown: true, cited: true, citedUrl: "https://acme.com/blog", sources: ["acme.com", "rival.com"] }
+  });
+  assert.deepEqual(
+    view.questions.map((row) => [row.prompt, row.engines.map((cell) => [cell.provider, cell.cited])]),
+    [
+      [
+        "What is the best deck saw?",
+        [
+          ["openai", 1],
+          ["gemini", 0]
+        ]
+      ]
+    ]
+  );
+  assert.deepEqual(view.page, {
+    url: "https://acme.com/saws/deck",
+    citations: 1,
+    prompts: ["What is the best deck saw?"]
+  });
+  assert.deepEqual(
+    view.rivalPages.map((row) => [row.host, row.count]),
+    [["rival.com", 2]]
+  );
+  assert.equal(view.lost[0].citesInstead[0], "https://rival.com/x");
+  assert.equal(view.overview.pageCited, false);
+});
+
+test("the editor's AI card reads the latest full check over the API without calling an engine", async () => {
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const db = createTestD1();
+  const owner = "writer@acme.com";
+  const at = new Date().toISOString();
+  const secret = "sfk_test_editor_key_0123456789";
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const get = (query) =>
+    app.fetch(
+      new Request(`https://seofixkit.com/v1/content-ai-visibility?${new URLSearchParams(query)}`, {
+        headers: { authorization: `Bearer ${secret}` }
+      }),
+      { WAITLIST_DB: db },
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+  assert.equal((await get({ site: "acme.com" })).status, 400);
+  const empty = await (await get({ site: "acme.com", keyword: "deck saw" })).json();
+  assert.deepEqual([empty.tracked, empty.questions], [false, []]);
+  db.insert("ai_visibility_sites", {
+    id: "s1",
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: "{}",
+    status: "active",
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("ai_visibility_runs", {
+    id: "r1",
+    site_id: "s1",
+    owner_email: owner,
+    status: "done",
+    kind: "full",
+    started_at: at,
+    finished_at: at,
+    summary_json: JSON.stringify({ lostCitations: [] }),
+    plan_json: "{}",
+    total: 1
+  });
+  db.insert("ai_visibility_samples", {
+    run_id: "r1",
+    item_index: 0,
+    site_id: "s1",
+    provider: "openai",
+    prompt: "Best deck saw?",
+    mentioned: 1,
+    cited: 1,
+    citations_json: JSON.stringify([{ url: "https://acme.com/deck" }]),
+    created_at: at
+  });
+  const view = await (await get({ site: "acme.com", keyword: "deck saw", url: "https://acme.com/deck" })).json();
+  assert.deepEqual([view.tracked, view.checked, view.page.citations], [true, true, 1]);
+});

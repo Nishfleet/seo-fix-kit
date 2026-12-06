@@ -1,0 +1,155 @@
+import { siteKey } from "../../shared/chart-notes.js";
+import {
+  AI_SEARCH_SOURCES,
+  MAX_AI_EXPORT_BYTES,
+  analyzeGscAiPerformance,
+  isoDay,
+  monthlyTotals
+} from "../../shared/ai-search-performance.js";
+import { analyzeBingAiPerformance } from "../../shared/bing-ai-performance.js";
+import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { jsonNoStore } from "../lib/http.js";
+import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { parseJson } from "../lib/text.js";
+
+const PATH = /^\/(api|v1)\/sites\/([^/]+)\/ai-search-performance$/;
+const HISTORY_DAYS_LIMIT = 2000;
+const TOO_BIG = "That export is over 5 MB. Export a shorter date range.";
+
+async function access(request, env, api) {
+  const status = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
+  if (!status.ok) return { error: api ? apiAccessResponse(status) : betaAccessResponse(status) };
+  const match = new URL(request.url).pathname.match(PATH);
+  const host = siteKey(decodeURIComponent(match?.[2] || ""));
+  if (!host) return { error: jsonNoStore({ error: "Use a site domain, like example.com." }, 400) };
+  if (!(await hasAnyPaidPlan(env, status.ownerEmail, status))) {
+    return { error: jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PLAN_REQUIRED" }, 402) };
+  }
+  return { ownerEmail: status.ownerEmail, host };
+}
+
+export async function saveAiSearchImport(env, ownerEmail, host, source, analysis, now = new Date().toISOString()) {
+  const db = env.WAITLIST_DB;
+  const days = (analysis.daily || []).map((row) => ({ ...row, day: isoDay(row.day) })).filter((row) => row.day);
+  const statements = days.map((row) =>
+    db
+      .prepare(
+        `INSERT INTO gsc_ai_history (owner_email, target_host, source, day, impressions, clicks, citations, imported_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, source, day) DO UPDATE SET impressions =
+          excluded.impressions, clicks = excluded.clicks, citations = excluded.citations, imported_at = excluded.imported_at`
+      )
+      .bind(
+        ownerEmail,
+        host,
+        source,
+        row.day,
+        Math.round(Number(row.impressions) || 0),
+        Math.round(Number(row.clicks) || 0),
+        Math.round(Number(row.citations) || 0),
+        now
+      )
+  );
+  const { daily, ...summary } = analysis;
+  statements.push(
+    db
+      .prepare(
+        `INSERT INTO gsc_ai_imports (owner_email, target_host, source, imported_at, summary_json) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(owner_email, target_host, source) DO UPDATE SET imported_at = excluded.imported_at, summary_json =
+          excluded.summary_json`
+      )
+      .bind(ownerEmail, host, source, now, JSON.stringify({ ...summary, days: daily?.length || 0 }))
+  );
+  for (let start = 0; start < statements.length; start += 50) await db.batch(statements.slice(start, start + 50));
+  return { days: days.length };
+}
+
+export async function aiSearchHistory(env, ownerEmail, host) {
+  const [days, imports] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT source, day, impressions, clicks, citations FROM gsc_ai_history WHERE owner_email = ? AND target_host = ?
+        ORDER BY day DESC LIMIT ?`
+    )
+      .bind(ownerEmail, host, HISTORY_DAYS_LIMIT)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT source, imported_at, summary_json FROM gsc_ai_imports WHERE owner_email = ? AND target_host = ?`
+    )
+      .bind(ownerEmail, host)
+      .all()
+  ]);
+  const rows = (days.results || []).reverse();
+  return Object.fromEntries(
+    AI_SEARCH_SOURCES.map((source) => {
+      const own = rows.filter((row) => row.source === source);
+      const latest = (imports.results || []).find((row) => row.source === source);
+      return [
+        source,
+        {
+          days: own.length,
+          first: own[0]?.day || "",
+          last: own.at(-1)?.day || "",
+          daily: own
+            .slice(-120)
+            .map(({ day, impressions, clicks, citations }) => ({ day, impressions, clicks, citations })),
+          monthly: monthlyTotals(own),
+          latest: latest ? { importedAt: latest.imported_at, ...parseJson(latest.summary_json, {}) } : null
+        }
+      ];
+    })
+  );
+}
+
+async function readBody(request) {
+  if (Number(request.headers.get("content-length") || 0) > MAX_AI_EXPORT_BYTES * 1.4) return null;
+  let bytes = new Uint8Array(await request.arrayBuffer());
+  if (/application\/json/i.test(request.headers.get("content-type") || "")) {
+    const body = parseJson(new TextDecoder().decode(bytes), {});
+    if (typeof body.base64 === "string") {
+      try {
+        bytes = Uint8Array.from(atob(body.base64.replace(/\s+/g, "")), (char) => char.charCodeAt(0));
+      } catch {
+        return new Uint8Array();
+      }
+    } else bytes = new TextEncoder().encode(typeof body.csv === "string" ? body.csv : "");
+  }
+  return bytes.length > MAX_AI_EXPORT_BYTES ? null : bytes;
+}
+
+const getHistory = (api) => async (request, env) => {
+  const owned = await access(request, env, api);
+  if (owned.error) return owned.error;
+  return jsonNoStore({ ok: true, site: owned.host, ...(await aiSearchHistory(env, owned.ownerEmail, owned.host)) });
+};
+
+const importExport = (api) => async (request, env) => {
+  const owned = await access(request, env, api);
+  if (owned.error) return owned.error;
+  const source = new URL(request.url).searchParams.get("source") || "google";
+  if (!AI_SEARCH_SOURCES.includes(source)) return jsonNoStore({ error: "source must be google or bing." }, 400);
+  const bytes = await readBody(request);
+  if (!bytes) return jsonNoStore({ error: TOO_BIG }, 413);
+  const analysis =
+    source === "google"
+      ? await analyzeGscAiPerformance(bytes)
+      : analyzeBingAiPerformance(new TextDecoder().decode(bytes), { host: owned.host });
+  if (analysis.status !== "ready") {
+    return jsonNoStore(
+      {
+        error:
+          source === "bing"
+            ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export it as CSV."
+            : analysis.status === "empty"
+              ? "That export has no impressions in it."
+              : "That file isn't a Search Console generative AI export. Open Performance, choose Generative AI, pick a date range and use Export (CSV, Excel or the zip of CSVs)."
+      },
+      422
+    );
+  }
+  const saved = await saveAiSearchImport(env, owned.ownerEmail, owned.host, source, analysis);
+  return jsonNoStore({ ok: true, site: owned.host, source, saved, analysis });
+};
+
+export const getAiSearchPerformance = getHistory(false);
+export const postAiSearchPerformance = importExport(false);
+export const apiGetAiSearchPerformance = getHistory(true);
+export const apiPostAiSearchPerformance = importExport(true);

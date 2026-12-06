@@ -26,6 +26,9 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
 );
+const AiSearchHistoryCard = lazy(() =>
+  import("./AiSearchHistoryCard.jsx").then((module) => ({ default: module.AiSearchHistoryCard }))
+);
 const BingWebmasterCard = lazy(() =>
   import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
 );
@@ -785,6 +788,7 @@ export function SitesPage({
       <Suspense fallback={null}>
         <LargeCrawlCard sites={sites} />
         <GoogleDataCard sites={sites} />
+        <AiSearchHistoryCard sites={sites} />
         <AnalyticsSourceCard sites={sites} />
         <BingWebmasterCard />
         <MicrosoftAdsCard />

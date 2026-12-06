@@ -155,7 +155,7 @@ export function integrationHtml(origin, slug) {
         <h2>${item.status === "soon" ? `When the ${esc(item.name)} integration ships` : `How to set up the ${esc(item.name)} integration`}</h2>
         <p>${esc(item.status === "soon" ? `The ${item.name} integration is not live yet. Here is where it stands:` : `The ${item.name} integration takes ${item.steps.length === 1 ? "one step" : `${item.steps.length} steps`} to set up:`)}</p>
         <ol class="growth-steps">${list(item.steps)}</ol>
-        ${item.docs ? `<p class="growth-note"><a class="link-arrow" href="${origin}${item.docs}">More detail</a></p>` : ""}
+        ${item.docs ? `<p class="growth-note"><a class="link-arrow" href="${item.docs.startsWith("https://") ? item.docs : `${origin}${item.docs}`}">More detail</a></p>` : ""}
       </section>
       ${
         siblings.length

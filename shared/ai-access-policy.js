@@ -96,16 +96,12 @@ export function policyRobotsTxt(rows = []) {
   return lines.join("\n").trim();
 }
 
+const OWN_CONTENT_SIGNAL = "Content-Signal: search=yes, ai-input=yes, ai-train=no";
+
 export function ownRobotsTxt(origin) {
   const rows = AI_CRAWLERS.map((bot) => ({ agent: bot.agent, action: bot.purpose === "training" ? "block" : "allow" }));
-  return [
-    "User-agent: *",
-    "Content-Signal: search=yes, ai-input=yes, ai-train=no",
-    "Allow: /",
-    "",
-    policyRobotsTxt(rows),
-    "",
-    `Sitemap: ${origin}/sitemap.xml`,
-    ""
-  ].join("\n");
+  const groups = policyRobotsTxt(rows).replace(/^((?:Allow|Disallow): .*)$/gm, `${OWN_CONTENT_SIGNAL}\n$1`);
+  return ["User-agent: *", OWN_CONTENT_SIGNAL, "Allow: /", "", groups, "", `Sitemap: ${origin}/sitemap.xml`, ""].join(
+    "\n"
+  );
 }

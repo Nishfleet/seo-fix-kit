@@ -6323,6 +6323,21 @@
   top: 1rem;
 }
 
+.content-editor-ai {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: var(--space-4);
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+}
+
+.content-editor-ai ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
 .content-editor-score progress {
   width: 100%;
   margin: 0.5rem 0 0.25rem;

@@ -209,7 +209,7 @@ function BingAiUpload({ reportId }) {
       <p>
         Bing Webmaster Tools shows how often Copilot and Bing’s AI answers cite your pages, but has no API for it yet.
         Open AI Performance there, export the grounding queries, pages or Topics Portfolio as CSV, and drop the file
-        here. It isn’t stored.
+        here. Daily citations are kept in AI search history on your sites page.
       </p>
       <input
         accept=".csv,.tsv,.txt,text/csv"
