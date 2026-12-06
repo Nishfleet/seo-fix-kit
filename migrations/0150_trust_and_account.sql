@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS sso_domains (
   domain TEXT PRIMARY KEY,
   owner_email TEXT NOT NULL,
   require_sso INTEGER NOT NULL DEFAULT 1,
+  verify_token TEXT NOT NULL,
+  verified_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

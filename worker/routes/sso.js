@@ -1,5 +1,6 @@
 import { serialize as serializeCookie } from "cookie";
 import { recordAccessEvent } from "../lib/access-events.js";
+import { dnsRecordCheck } from "../lib/dns.js";
 import { betaAccessResponse, betaAccessStatus, createBetaSession } from "../lib/auth.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { hasAgencyExtras } from "../lib/paid-features.js";
@@ -15,7 +16,7 @@ import {
   ssoProviders,
   verifyIdToken
 } from "../lib/sso.js";
-import { hourWindow, isoSecondsFromNow } from "../lib/text.js";
+import { hourWindow, isoSecondsFromNow, normalizeDnsTxt } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 
 const SSO_STATE_COOKIE = "sfk_sso_state";
@@ -58,7 +59,8 @@ async function ssoDomainRow(env, domain) {
   if (!domain) return null;
   return env.WAITLIST_DB.prepare(
     `SELECT d.domain, d.owner_email, d.require_sso FROM sso_domains d
-     JOIN agency_extras_owners a ON a.owner_email = d.owner_email WHERE d.domain = ? LIMIT 1`
+     JOIN agency_extras_owners a ON a.owner_email = d.owner_email
+     WHERE d.domain = ? AND d.verified_at IS NOT NULL LIMIT 1`
   )
     .bind(domain)
     .first();
@@ -76,7 +78,7 @@ async function agencySignInAllowed(env, email) {
      UNION ALL SELECT 1 FROM team_members t JOIN agency_extras_owners a ON a.owner_email = t.owner_email
        WHERE t.member_email = ? AND t.status = 'active'
      UNION ALL SELECT 1 FROM sso_domains d JOIN agency_extras_owners a ON a.owner_email = d.owner_email
-       WHERE d.domain = ?
+       WHERE d.domain = ? AND d.verified_at IS NOT NULL
      LIMIT 1`
   )
     .bind(email, email, emailDomain(email))
@@ -204,22 +206,35 @@ async function finishSso(request, env, params) {
   return redirect(request, pending.return_to, [session.cookie, stateCookie(request, "", 0)]);
 }
 
+const verificationName = (domain) => `_seofixkit-sso.${domain}`;
+const verificationValue = (token) => `seofixkit-sso=${token}`;
+
+async function domainRow(env, domain) {
+  if (!domain) return null;
+  return env.WAITLIST_DB.prepare(
+    `SELECT owner_email, require_sso, verify_token, verified_at FROM sso_domains WHERE domain = ? LIMIT 1`
+  )
+    .bind(domain)
+    .first();
+}
+
 async function settingsFor(env, access) {
   const domain = emailDomain(access.ownerEmail);
   const unlocked = await hasAgencyExtras(env, access.ownerEmail, access);
-  const row = domain
-    ? await env.WAITLIST_DB.prepare(`SELECT owner_email, require_sso FROM sso_domains WHERE domain = ? LIMIT 1`)
-        .bind(domain)
-        .first()
-    : null;
+  const row = await domainRow(env, domain);
+  const mine = Boolean(row && row.owner_email === access.ownerEmail);
   return {
     ok: true,
     providers: ssoProviders(env),
     unlocked,
     domain,
     eligible: Boolean(domain) && !isPublicEmailDomain(domain),
-    claimedByOther: Boolean(row && row.owner_email !== access.ownerEmail),
-    requireSso: Boolean(row && row.owner_email === access.ownerEmail && Number(row.require_sso) === 1)
+    claimedByOther: Boolean(row && !mine && row.verified_at),
+    requireSso: Boolean(mine && Number(row.require_sso) === 1),
+    verified: Boolean(mine && row.verified_at),
+    verification: mine
+      ? { type: "TXT", name: verificationName(domain), value: verificationValue(row.verify_token) }
+      : null
   };
 }
 
@@ -248,13 +263,21 @@ async function saveSsoSettings(request, env) {
     return json({ error: `Another account already manages sign-in for ${current.domain}.` }, 409);
   }
   const now = new Date().toISOString();
-  if (parsed.data.requireSso) {
+  if (parsed.data.requireSso && current.verification) {
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO sso_domains (domain, owner_email, require_sso, created_at, updated_at) VALUES (?, ?, 1, ?, ?)
-       ON CONFLICT(domain) DO UPDATE SET require_sso = 1, updated_at = excluded.updated_at
-       WHERE sso_domains.owner_email = excluded.owner_email`
+      `UPDATE sso_domains SET require_sso = 1, updated_at = ? WHERE domain = ? AND owner_email = ?`
     )
-      .bind(current.domain, access.ownerEmail, now, now)
+      .bind(now, current.domain, access.ownerEmail)
+      .run();
+  } else if (parsed.data.requireSso) {
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO sso_domains (domain, owner_email, require_sso, verify_token, verified_at, created_at, updated_at)
+       VALUES (?, ?, 1, ?, NULL, ?, ?)
+       ON CONFLICT(domain) DO UPDATE SET owner_email = excluded.owner_email, require_sso = 1,
+         verify_token = excluded.verify_token, verified_at = NULL, updated_at = excluded.updated_at
+       WHERE sso_domains.verified_at IS NULL`
+    )
+      .bind(current.domain, access.ownerEmail, randomUrlToken(18), now, now)
       .run();
   } else {
     await env.WAITLIST_DB.prepare(`DELETE FROM sso_domains WHERE domain = ? AND owner_email = ?`)
@@ -264,4 +287,28 @@ async function saveSsoSettings(request, env) {
   return jsonNoStore(await settingsFor(env, access));
 }
 
-export { finishSso, getSsoProviders, getSsoSettings, saveSsoSettings, ssoRequiredForEmail, startSso };
+async function verifySsoDomain(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const current = await settingsFor(env, access);
+  if (!current.unlocked) {
+    return json({ error: "Single sign-on comes with Agency Workspace.", code: "PAID_FEATURE_LOCKED" }, 402);
+  }
+  if (!current.verification) {
+    return json({ error: "Turn on single sign-on first to get your DNS record." }, 409);
+  }
+  if (current.verified) return jsonNoStore(current);
+  const check = await dnsRecordCheck(current.verification.name, "TXT", (data) =>
+    normalizeDnsTxt(data).includes(current.verification.value)
+  );
+  if (!check.ok) return json({ ...current, error: check.error }, 409);
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE sso_domains SET verified_at = ?, updated_at = ? WHERE domain = ? AND owner_email = ? AND verified_at IS NULL`
+  )
+    .bind(now, now, current.domain, access.ownerEmail)
+    .run();
+  return jsonNoStore(await settingsFor(env, access));
+}
+
+export { finishSso, getSsoProviders, getSsoSettings, saveSsoSettings, ssoRequiredForEmail, startSso, verifySsoDomain };

@@ -354,6 +354,7 @@ app.post("/api/access/verify", route(access.verifyAccessLink));
 app.get("/api/sso/providers", route(sso.getSsoProviders));
 app.get("/api/sso/settings", route(sso.getSsoSettings));
 app.post("/api/sso/settings", route(sso.saveSsoSettings));
+app.post("/api/sso/verify", route(sso.verifySsoDomain));
 app.post("/api/access/track", route(access.recordAccessBeacon));
 app.post("/api/beta/login", route(access.betaLogin));
 app.get("/api/beta/session", route(access.betaSession));

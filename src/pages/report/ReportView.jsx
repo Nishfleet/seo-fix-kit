@@ -187,8 +187,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const pageSummaries = report.pageSummaries || summarizePages(report.pages || [], report.findings || [], report.url);
   const shareUrl = report.reportUrl || `${window.location.origin}${report.reportPath || window.location.pathname}`;
   const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
-  const topThree = topFixes.length
-    ? distinctFixes(topFixes.filter(ownerCanFix), 3)
+  const fixableTopFixes = topFixes.filter(ownerCanFix);
+  const topThree = fixableTopFixes.length
+    ? distinctFixes(fixableTopFixes, 3)
     : [...issues.filter(ownerCanFix)]
         .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
         .slice(0, 3)

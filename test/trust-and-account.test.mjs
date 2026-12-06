@@ -349,6 +349,45 @@ test("Google sign-in ends in the same session as the email link, only for Agency
   });
   assert.equal(settings.status, 200, settings.text);
   assert.equal(settings.json.requireSso, true);
+  assert.equal(settings.json.verified, false);
+  const record = settings.json.verification;
+  assert.equal(record.name, "_seofixkit-sso.agency.dev");
+  assert.match(record.value, /^seofixkit-sso=/);
+  const unverifiedLink = await call(env, "/api/access/request", { method: "POST", body: { email: "new@agency.dev" } });
+  assert.notEqual(unverifiedLink.json?.code, "SSO_REQUIRED", "an unverified domain never blocks email links");
+  assert.match((await signInWithGoogle("new@agency.dev")).headers.get("location"), /sso=not-agency/);
+
+  grantPlan(db, "squatter@elsewhere.dev");
+  const squatter = signIn(db, "squatter@elsewhere.dev");
+  assert.equal(
+    (await call(env, "/api/sso/verify", { method: "POST", cookie: squatter })).status,
+    409,
+    "only the domain's own account can verify it"
+  );
+
+  async function withDns(answers, run) {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input, init) =>
+      String(input).startsWith("https://cloudflare-dns.com/dns-query")
+        ? Response.json({ Answer: answers(new URL(String(input)).searchParams.get("name")) })
+        : original(input, init);
+    try {
+      return await run();
+    } finally {
+      globalThis.fetch = original;
+    }
+  }
+  const missing = await withDns(
+    () => [],
+    () => call(env, "/api/sso/verify", { method: "POST", cookie: ownerCookie })
+  );
+  assert.equal(missing.status, 409);
+  const verified = await withDns(
+    (name) => (name === record.name ? [{ data: `"${record.value}"` }] : []),
+    () => call(env, "/api/sso/verify", { method: "POST", cookie: ownerCookie })
+  );
+  assert.equal(verified.status, 200, verified.text);
+  assert.equal(verified.json.verified, true);
   const personal = signIn(db, "me@gmail.com");
   grantPlan(db, "me@gmail.com");
   assert.equal(
