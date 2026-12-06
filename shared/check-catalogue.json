@@ -1211,6 +1211,13 @@
     "issue": ""
   },
   {
+    "title": "Category pages aren't ready for Google's carousels in Europe",
+    "severity": "notice",
+    "area": "content",
+    "source": "carousel-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Character encoding missing",
     "severity": "notice",
     "area": "content",

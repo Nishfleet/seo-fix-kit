@@ -1,3 +1,4 @@
+import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
@@ -591,6 +592,7 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...carouselFindings({ pages }),
       ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
@@ -1098,6 +1100,7 @@ export function createAuditEngine({
     const schemaArticle = articleMeta(pageSchemaNodes);
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     const localSchema = localBusinessSchema(pageSchemaNodes);
+    const pageCarousel = isHtml ? carouselFacts(pageSchemaNodes) : null;
     delete staticFacts.schemaJson;
     delete staticFacts.inlineSchemaJson;
     delete rendered.schemaJson;
@@ -1117,6 +1120,7 @@ export function createAuditEngine({
       ...(orgSameAs ? { orgSameAs } : {}),
       ...(localSchema ? { localSchema } : {}),
       ...(storeFacts ? { storeFacts } : {}),
+      ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
