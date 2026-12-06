@@ -62,6 +62,7 @@ import {
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
+import { sendRankDropEmail } from "../lib/rank-drop-email.js";
 import { deployAuditFinished } from "../lib/deploy-hooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { nextScheduledRun } from "../lib/workspace-settings.js";
@@ -1335,6 +1336,13 @@ async function processAuditJob(env, jobId, context = {}) {
         critical_count: pageChanges.criticalCount
       });
     const rankDrops = rankTracking?.drops?.rows || [];
+    if (fullAccess && rankDrops.length)
+      await sendRankDropEmail(env, row.owner_email, {
+        site: rankTracking.domain || saved.url,
+        drops: rankDrops,
+        threshold: rankTracking.drops.threshold,
+        reportUrl: `${context.appOrigin || env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta/reports/${encodeURIComponent(saved.id)}`
+      });
     if (fullAccess && rankDrops.length)
       await deliverApiWebhooks(env, row.owner_email, "rank.dropped", {
         audit: completedAudit,
