@@ -85,6 +85,7 @@ import * as crawlerHits from "./routes/crawler-hits.js";
 import { agentDeskOwner, agentDeskPublic, apiGetAgentDesk, ownAgentDesk } from "./routes/agent-desk.js";
 import * as realVisitors from "./routes/real-visitors.js";
 import * as aiTrafficApi from "./routes/ai-traffic-api.js";
+import * as editorAiVisibility from "./routes/editor-ai-visibility.js";
 import * as siteNotes from "./routes/site-notes.js";
 import * as siteSegments from "./routes/site-segments.js";
 import * as siteProfile from "./routes/site-profile.js";
@@ -565,6 +566,7 @@ for (const path of [
   "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
   "/api/reports/:id/content-brief",
+  "/api/reports/:id/content-ai-visibility",
   "/api/reports/:id/migration",
   "/api/reports/:id/migration/shopify",
   "/api/reports/:id/tracker-push",
@@ -706,6 +708,7 @@ app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.post("/api/reports/:id/content-brief", route(postReportContentBrief));
+app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
@@ -807,6 +810,7 @@ app.get("/v1/bing/sitemaps", route(bingApi.apiBingSitemaps));
 app.post("/v1/bing/sitemaps", route(bingApi.apiBingSubmitSitemap));
 app.post("/v1/bing/ai-citations", route(bingApi.apiBingAiCitations));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
+app.get("/v1/content-ai-visibility", route(editorAiVisibility.apiGetEditorAiVisibility));
 app.get("/v1/content-briefs", route(apiListContentBriefs));
 app.post("/v1/content-briefs", route(apiCreateContentBrief));
 app.get("/v1/content-briefs/:id", route(apiGetContentBrief));

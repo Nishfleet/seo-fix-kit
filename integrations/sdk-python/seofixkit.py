@@ -281,6 +281,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
 
+    def get_content_ai_visibility(self, params=None):
+        """AI visibility for a search term and page. GET /v1/content-ai-visibility"""
+        params = params or {}
+        return self.request("GET", f"/v1/content-ai-visibility", body=None, query=_pick(params, ['site','keyword','url']))
+
     def list_content_briefs(self):
         """List content briefs. GET /v1/content-briefs"""
         return self.request("GET", f"/v1/content-briefs", body=None, query=None)

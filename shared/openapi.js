@@ -1918,6 +1918,60 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/content-ai-visibility": {
+      get: {
+        operationId: "getContentAiVisibility",
+        summary: "AI visibility for a search term and page",
+        description:
+          "For a page being written or edited: the tracked AI questions that match the search term, whether each engine named or cited the site, the site's own pages and rivals' pages those answers cite, whether the given page is cited, lost citations, and the Google AI Overview citation. Reads stored data only, with no engine calls.",
+        tags: ["Content"],
+        parameters: [
+          { name: "site", in: "query", required: true, description: "The site's domain.", schema: { type: "string" } },
+          {
+            name: "keyword",
+            in: "query",
+            required: true,
+            description: "The search term the page is written for.",
+            schema: { type: "string", maxLength: 120 }
+          },
+          {
+            name: "url",
+            in: "query",
+            required: false,
+            description: "The page's address, to check whether that page is cited.",
+            schema: { type: "string", format: "uri" }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Stored AI visibility for the term.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "tracked", "questions"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    tracked: { type: "boolean" },
+                    checked: { type: "boolean" },
+                    trackedAt: { type: "string" },
+                    questions: { type: "array", items: { type: "object", additionalProperties: true } },
+                    ownPages: { type: "array", items: { type: "object", additionalProperties: true } },
+                    rivalPages: { type: "array", items: { type: "object", additionalProperties: true } },
+                    page: { type: ["object", "null"], additionalProperties: true },
+                    lost: { type: "array", items: { type: "object", additionalProperties: true } },
+                    overview: { type: ["object", "null"], additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/content-briefs": {
       get: {
         operationId: "listContentBriefs",

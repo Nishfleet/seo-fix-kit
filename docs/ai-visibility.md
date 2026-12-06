@@ -145,3 +145,16 @@ Each audit scores how easily search engines and AI assistants can confirm who th
 - YouTube channel from Wikidata (P2397) or a `youtube.com/@handle` in `sameAs`, read with the YouTube Data API (`YOUTUBE_API_KEY`, 1 quota unit): 10, plus 5, 10 or 15 at 1,000, 10,000 and 100,000 subscribers.
 
 Without a YouTube key that signal is left out and the score is out of the rest. LinkedIn and Reddit count only as linked profiles, with no API calls, and there are no Google lookups. The report shows the panel to paid plans, with the three changes that would raise the score most. The teaser shows the score only.
+
+## AI answers in the live content editor
+
+Once a brief is open in the report's live content editor, an "AI answers" card (optionally with the page's address) shows, for that search term (`shared/editor-ai-visibility.js`):
+
+- The tracked AI questions that match it: the whole phrase in the question, or at least 60% of its words.
+- For each engine, whether it named or cited the site.
+- The site's own pages and rivals' pages those answers cite.
+- Whether the given page is cited, and for which questions.
+- Lost citations on the topic or for that page, with noise marked.
+- The Google AI Overview result for the term, from rank tracking or saved Google results.
+
+It reads only the latest full check and stored results, so it makes no engine or Google calls. Routes: `GET /api/reports/:id/content-ai-visibility?keyword=&url=` and, for the WordPress and Docs sidebars or agents, `GET /v1/content-ai-visibility?site=&keyword=&url=`.

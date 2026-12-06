@@ -259,6 +259,10 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/outreach`, { body });
   }
 
+  getContentAiVisibility(params = {}) {
+    return this.request("GET", `/v1/content-ai-visibility`, { query: pick(params, ["site", "keyword", "url"]) });
+  }
+
   listContentBriefs() {
     return this.request("GET", `/v1/content-briefs`);
   }
