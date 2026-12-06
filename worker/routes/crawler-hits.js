@@ -1,4 +1,5 @@
 import { analyzeBingAiPerformance, MAX_BING_EXPORT_BYTES } from "../../shared/bing-ai-performance.js";
+import { aiAccessPolicy } from "../../shared/ai-access-policy.js";
 import { crawlToVisit } from "../../shared/crawl-referral.js";
 import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../../shared/crawler-beacon.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -77,17 +78,31 @@ export async function crawlerHitsView(env, ownerEmail, host, report = {}) {
       .catch(() => ({ results: [] })),
     citedSiteUrls(env, ownerEmail, host)
   ]);
+  const summary = summarizeCrawlerHits(rows.results || [], { pages: report.pages || [], citedUrls });
+  const value = crawlToVisit(dailyHits.results || [], visits.results || []);
   return {
     ok: true,
     connected: true,
     connectedAt: beacon.created_at,
     lastSeenAt: beacon.last_seen_at || "",
     summary: {
-      ...summarizeCrawlerHits(rows.results || [], { pages: report.pages || [], citedUrls }),
-      crawlToVisit: crawlToVisit(dailyHits.results || [], visits.results || [])
+      ...summary,
+      crawlToVisit: value,
+      policy: aiAccessPolicy({
+        crawlers: summary.crawlers,
+        crawlToVisit: value,
+        access: report.crawlerAccess,
+        onCloudflare: onCloudflare(report)
+      })
     }
   };
 }
+
+const onCloudflare = (report = {}) =>
+  (report.pages || []).slice(0, 3).some((page) => {
+    const headers = page.headers || page.static?.headers || {};
+    return /cloudflare/i.test(String(headers.server || "")) || Boolean(headers["cf-ray"]);
+  });
 
 async function citedSiteUrls(env, ownerEmail, host) {
   const bare = host.replace(/^www\./, "");

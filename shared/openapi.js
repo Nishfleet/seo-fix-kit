@@ -2144,7 +2144,7 @@ export const OPENAPI = {
         operationId: "getAiCrawlers",
         summary: "AI crawler visits and crawls per visit",
         description:
-          "What the site's crawler beacon saw in the last 30 days: AI and search crawler hits, the pages AI crawlers read most, their errors, silent crawlers, pages read but never cited, and crawlToVisit, the crawls each AI engine made per visit it sent back, with a weekly trend. Returns connected false when no beacon is installed.",
+          "What the site's crawler beacon saw in the last 30 days: AI and search crawler hits, the pages AI crawlers read most, their errors, silent crawlers, pages read but never cited, and crawlToVisit, the crawls each AI engine made per visit it sent back, with a weekly trend. policy recommends allow, watch, charge or block for each AI bot, with robots.txt and Content-Signal lines. Returns connected false when no beacon is installed.",
         tags: ["Sites"],
         responses: {
           200: {
@@ -2207,6 +2207,7 @@ export const OPENAPI = {
                     organic: { type: "object", additionalProperties: true },
                     strongInGoogleNoAi: { type: "array", items: { type: "object", additionalProperties: true } },
                     crawlToVisit: { type: ["object", "null"], additionalProperties: true },
+                    policy: { type: ["object", "null"], additionalProperties: true },
                     currencyCode: { type: "string" }
                   }
                 }
