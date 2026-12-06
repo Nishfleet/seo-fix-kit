@@ -126,3 +126,14 @@ Two site-wide fix types. Both are set on the site's `/robots.txt` address and st
 - Shopify needs the `read_themes` and `write_themes` scopes, so existing Shopify connections reconnect once. A public
   Shopify app also needs Shopify's approval to write theme files.
 - Live check: robots.txt is fetched and compared. Crawl cleanup is confirmed by the next audit.
+
+## Redirects when an address changes (WordPress plugin 1.7.0)
+
+- When a published post or page changes address (new slug or new parent), the plugin saves a 301 from the old path to
+  the new address in the same save. Existing redirects that pointed at the old path are re-pointed, and a redirect from
+  the new path is dropped so nothing loops. The redirect list marks these "Made when the address changed".
+- Trashing or unpublishing a published page queues its address with the 404s, flagged "Moved to the trash" or
+  "Unpublished", so a target can be picked before anyone hits the 404. Restoring it from the trash removes the entry.
+- A switch in the WordPress tools panel turns automatic redirects off (`autoRedirects` in `/site-settings`).
+- Shopify already creates a redirect when a product, collection or page handle changes in the admin ("Create a URL
+  redirect", on by default). SEO Fix Kit never changes Shopify handles, so there's nothing extra to hook there.

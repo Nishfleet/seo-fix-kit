@@ -222,6 +222,14 @@ export class SeoFixKit {
     );
   }
 
+  getSiteSettings(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`);
+  }
+
+  updateSiteSettings(params = {}, body) {
+    return this.request("PATCH", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`, { body });
+  }
+
   getSiteSegments(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/segments`);
   }
