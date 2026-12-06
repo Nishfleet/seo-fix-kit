@@ -11,6 +11,7 @@ import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { addonForProductIds, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
+import { cancelDodoNow } from "../lib/retention.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,
@@ -2747,6 +2748,80 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
   });
 }
 
+const PLAN_REVOKE_EVENTS = new Set(["refund.succeeded", "dispute.accepted", "dispute.lost"]);
+const PLAN_RESTORE_EVENTS = new Set(["dispute.won"]);
+
+async function subscriptionIdForPayment(env, payment) {
+  if (payment.subscriptionId) return payment.subscriptionId;
+  if (!payment.paymentId || !dodoApiKey(env) || !dodoBaseUrl(env)) return "";
+  try {
+    const { response, payload } = await fetchDodoJson(
+      `${dodoBaseUrl(env)}/payments/${encodeURIComponent(payment.paymentId)}`,
+      { headers: { authorization: `Bearer ${dodoApiKey(env)}` } }
+    );
+    return response.ok ? String(payload?.subscription_id || "") : "";
+  } catch (error) {
+    console.error("Dodo payment lookup failed", error?.message);
+    return "";
+  }
+}
+
+async function processSubscriptionPaymentReversal(env, eventType, payment) {
+  const revoke = PLAN_REVOKE_EVENTS.has(eventType) && !(eventType === "refund.succeeded" && payment.isPartialRefund);
+  const restore = PLAN_RESTORE_EVENTS.has(eventType);
+  const subscriptionId = await subscriptionIdForPayment(env, payment);
+  if (!subscriptionId) return null;
+  const { results: plans = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, status, revoked_at FROM offer_entitlements WHERE subscription_id = ?`
+  )
+    .bind(subscriptionId)
+    .all();
+  if (!plans.length) return null;
+  const now = new Date().toISOString();
+  const toStatus = eventType.startsWith("dispute.") ? "disputed" : "refunded";
+  let changed = 0;
+  for (const plan of plans) {
+    let result = null;
+    if (revoke && !plan.revoked_at) {
+      result = await env.WAITLIST_DB.prepare(
+        `UPDATE offer_entitlements SET status = ?, revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL`
+      )
+        .bind(toStatus, now, now, plan.id)
+        .run();
+    } else if (restore && plan.status === "disputed" && plan.revoked_at) {
+      result = await env.WAITLIST_DB.prepare(
+        `UPDATE offer_entitlements SET status = 'active', revoked_at = NULL, updated_at = ?
+          WHERE id = ? AND NOT EXISTS (SELECT 1 FROM offer_entitlements other WHERE other.owner_email = ?
+            AND other.offer_key = ? AND other.revoked_at IS NULL)`
+      )
+        .bind(now, plan.id, plan.owner_email, plan.offer_key)
+        .run();
+    }
+    if (!result?.meta?.changes) continue;
+    changed += 1;
+    await logOfferEntitlementEvent(env, {
+      entitlementId: plan.id,
+      ownerEmail: plan.owner_email,
+      offerKey: plan.offer_key,
+      event: revoke ? "payment_reversed" : "payment_reversal_undone",
+      fromStatus: plan.status,
+      toStatus: revoke ? toStatus : "active",
+      detail: { eventType, paymentId: payment.paymentId, subscriptionId }
+    });
+  }
+  if (revoke && changed) {
+    await cancelDodoNow(env, subscriptionId, {
+      comment: `Payment ${payment.paymentId} reversed (${eventType}).`
+    }).catch((error) => console.error("Dodo cancel after refund failed", error?.message));
+  }
+  return {
+    ok: true,
+    status: "processed",
+    reason: changed ? (revoke ? "plan_revoked" : "plan_restored") : `plan_${eventType}`,
+    subscriptionId
+  };
+}
+
 async function processDodoPaymentWebhook(env, eventType, payment, webhookId = "") {
   const moneyBackEvent = isRefundOrDisputeEvent(eventType);
   if (!payment.paymentId && !payment.checkoutSessionId && !payment.metadataFixRequestId) {
@@ -2763,6 +2838,10 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
   if (addonResult) return addonResult;
 
   const fixRequest = await findFixRequestForPayment(env, payment);
+  if (!fixRequest?.id && moneyBackEvent) {
+    const planResult = await processSubscriptionPaymentReversal(env, eventType, payment);
+    if (planResult) return planResult;
+  }
   if (!fixRequest?.id) {
     return {
       ok: false,

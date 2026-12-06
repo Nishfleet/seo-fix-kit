@@ -295,7 +295,7 @@ export async function dodoWebhookSelfTest(secret) {
  */
 
 /** @param {DodoWebhookObject} [payment]
- * @returns {{ paymentId: string, refundId: string, checkoutSessionId: string, metadataFixRequestId: string, metadataReportId: string, metadataProductKey: string, metadataOwnerEmail: string, metadataRepairIssueId: string, metadataRepairQueueItemId: string, metadataRepairTitle: string, metadataWebhookDrill: boolean, businessId: string, brandId: string, customerEmail: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, amount: number, currency: string, refundReason: string, refundStatus: string, isPartialRefund: boolean, status: string }}
+ * @returns {{ paymentId: string, subscriptionId: string, refundId: string, checkoutSessionId: string, metadataFixRequestId: string, metadataReportId: string, metadataProductKey: string, metadataOwnerEmail: string, metadataRepairIssueId: string, metadataRepairQueueItemId: string, metadataRepairTitle: string, metadataWebhookDrill: boolean, businessId: string, brandId: string, customerEmail: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, amount: number, currency: string, refundReason: string, refundStatus: string, isPartialRefund: boolean, status: string }}
  */
 export function extractDodoPayment(payment = {}) {
   const metadata = objectOrEmpty(payment.metadata);
@@ -303,6 +303,7 @@ export function extractDodoPayment(payment = {}) {
   const customer = objectOrEmpty(payment.customer);
   return {
     paymentId: firstText(payment.payment_id, payment.paymentId, payment.id),
+    subscriptionId: firstText(payment.subscription_id, payment.subscriptionId),
     refundId: firstText(payment.refund_id, payment.refundId),
     checkoutSessionId: firstText(
       payment.checkout_session_id,
