@@ -535,7 +535,7 @@ export const HELP_ARTICLES = [
     slug: "report-domains",
     category: "agency",
     title: "Use your own report domain",
-    summary: "Serve client reports from a subdomain such as reports.youragency.com.",
+    summary: "Serve white-label client reports from your own subdomain, such as reports.youragency.com.",
     keywords: ["custom domain", "cname", "subdomain", "report domain", "agency", "dns"],
     steps: [
       "On a report's **Share** tab, enter a report subdomain such as reports.youragency.com and click **Add domain**.",
@@ -1012,7 +1012,7 @@ export const HELP_ARTICLES = [
     slug: "refunds",
     category: "plans",
     title: "Refunds",
-    summary: "When a Fix Pack or a plan payment can be refunded, and how to ask.",
+    summary: "When a Fix Pack or a Pro or Agency plan payment can be refunded, and how to ask for one.",
     keywords: ["refund", "money back", "chargeback", "guarantee"],
     body: [
       {

@@ -1,7 +1,7 @@
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
 import { ISSUE_AREAS, ISSUE_LIBRARY, issueEntry, issueMarkdown } from "../../shared/issue-library.js";
-import { publicProductPageHtml } from "./pages.js";
+import { fitTitle, publicProductPageHtml } from "./pages.js";
 
 const STYLE = `
       .issue-cards { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
@@ -68,7 +68,7 @@ export function issueHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/issues/${entry.slug}`,
-    title: `${entry.name}: why it matters and how to fix it`,
+    title: fitTitle(`${entry.name}: why it matters and how to fix it`, `How to fix: ${entry.name}`, entry.name),
     description: entry.why,
     eyebrow: area?.title || "Issue library",
     heading: entry.name,

@@ -88,17 +88,22 @@ export function roadmapHtml(origin, items, { signedIn = false } = {}) {
   return publicProductPageHtml({
     origin,
     path: "/roadmap",
-    title: "Roadmap",
+    title: "Product roadmap: what we are building next",
     description:
       "What SEO Fix Kit is planning, building and has shipped. Signed-in customers vote on what comes next and hear when it ships.",
     eyebrow: "Roadmap",
-    heading: "What we’re building next.",
+    heading: "The SEO Fix Kit roadmap: what we’re building next.",
     lead: signedIn
       ? "Vote for what matters to you. One vote per item, and we email you when something you voted for ships."
       : "Sign in to vote for what matters to you. We email voters when an item ships.",
     body: `
       <div class="roadmap">${columns}
       </div>
+      <section class="band">
+        <h2>How the roadmap works</h2>
+        <p>The roadmap shows what SEO Fix Kit is planning, what is being built now and what shipped recently. Customers vote on planned items, and the most-voted items move up. Each item says what it changes for you, not how it is built.</p>
+        <p>When an item ships, it moves to the changelog with the date, and everyone who voted for it gets an email. Items can move back to planned if testing finds a problem, because nothing ships until a fresh audit proves it works on real sites.</p>
+      </section>
       <section class="band">
         <h2>Something missing?</h2>
         <p>${signedIn ? "" : `<a href="${origin}/beta">Sign in</a> to vote. `}Ask for it in the chat or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Everything that has already shipped is on the <a href="${origin}/changelog">changelog</a>.</p>

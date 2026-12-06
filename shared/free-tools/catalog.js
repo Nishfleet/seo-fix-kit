@@ -152,7 +152,7 @@ const LIVE_TOOLS = [
     short: "See whether ChatGPT, Claude, Perplexity and Gemini crawlers may read a page.",
     title: "Free AI crawler access checker",
     description:
-      "Check whether GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended and other AI crawlers may read a page under your robots.txt, and whether its content is in the raw HTML.",
+      "Check whether GPTBot, ClaudeBot, PerplexityBot and other AI crawlers may read a page under your robots.txt, and whether its content is in the raw HTML.",
     lead: "AI answer engines can only cite pages their crawlers may read. This checks your robots.txt for each one and whether the content is there without JavaScript.",
     generate: aiCrawlerCheck,
     example: "https://seofixkit.com/",
@@ -175,7 +175,7 @@ const LIVE_TOOLS = [
     short: "Find a page's JSON-LD and check it for missing required fields.",
     title: "Free structured data validator",
     description:
-      "Validate a page's JSON-LD structured data: see every schema.org type it declares, invalid JSON, and fields Google needs for Product, Article, FAQ, LocalBusiness and other rich results.",
+      "Validate a page's JSON-LD: every schema.org type it declares, invalid JSON, and the fields Google needs for Product, Article, FAQ and other rich results.",
     lead: "Enter a URL to pull every JSON-LD block from the page, see the types it declares, and find fields rich results need.",
     generate: structuredDataCheck,
     example: "https://seofixkit.com/pricing",

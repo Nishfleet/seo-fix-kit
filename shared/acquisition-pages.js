@@ -291,7 +291,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-05",
     items: [
-      "Your Search Console in Claude Code, Cursor and Codex: one command, sign in in the browser, no Google Cloud setup. Striking distance, CTR leaks, unindexed pages and more, fixed against your codebase.",
+      "Your Search Console in Claude Code, Cursor and Codex: one command, a browser sign-in, no Google Cloud setup. Striking distance, CTR leaks, unindexed pages and more, fixed against your codebase.",
       "Search Console reports now find comparison searches (vs, alternatives, switch from) and unanswered questions, with a page outline or FAQ fix for each."
     ]
   },
@@ -336,3 +336,8 @@ export const CHANGELOG = [
     ]
   }
 ];
+
+export function articleFor(word, capital = false) {
+  const article = /^[aeiou]/i.test(String(word || "")) ? "an" : "a";
+  return capital ? article[0].toUpperCase() + article.slice(1) : article;
+}

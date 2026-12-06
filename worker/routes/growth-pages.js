@@ -1,9 +1,9 @@
-import { COMPARISONS } from "../../shared/acquisition-pages.js";
+import { articleFor, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../../shared/integrations-catalog.js";
 import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";
-import { publicProductPageHtml } from "./pages.js";
+import { fitTitle, publicProductPageHtml } from "./pages.js";
 
 const esc = escapeHtml;
 
@@ -221,7 +221,7 @@ export function glossaryTermHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/glossary/${entry.slug}`,
-    title: `${entry.term}: what it is and how to fix it`,
+    title: fitTitle(`${entry.term}: what it is and how to fix it`, `${entry.term}: meaning and fixes`, entry.term),
     description: metaDescription(`${entry.definition} ${entry.why}`),
     eyebrow: "SEO glossary",
     heading: entry.term,
@@ -314,7 +314,7 @@ export function templateHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/templates/${item.slug}`,
-    title: `${item.title} (free download)`,
+    title: fitTitle(`${item.title} (free download)`, item.title),
     description: metaDescription(`${item.summary} Free ${item.format} download, no sign-up.`),
     eyebrow: `Free template · ${item.format}`,
     heading: item.title,
@@ -407,17 +407,17 @@ export function alternativesHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/alternatives/${page.slug}`,
-    title: `${page.rival} alternative for SEO audits that fix themselves`,
+    title: fitTitle(`${page.rival} alternative for SEO audits that fix themselves`, `${page.rival} alternative that fixes what it finds`, `${page.rival} alternative`),
     description: metaDescription(
-      `Looking for a ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`
+      `Looking for ${articleFor(page.rival)} ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`
     ),
     eyebrow: "Alternatives",
-    heading: `A ${page.rival} alternative that fixes what it finds.`,
+    heading: `${articleFor(page.rival, true)} ${page.rival} alternative that fixes what it finds.`,
     lead: `${page.rival} is a good tool, and for some teams it stays the right one. These are the reasons people look elsewhere, and what SEO Fix Kit does instead.`,
     body: `
       ${crumbs(origin, trail)}
       <section class="growth-section">
-        <h2>Why teams look for a ${esc(page.rival)} alternative</h2>
+        <h2>Why teams look for ${articleFor(page.rival)} ${esc(page.rival)} alternative</h2>
         <ul class="check-list">${list(page.whySwitch)}</ul>
       </section>
       <section class="growth-section">
