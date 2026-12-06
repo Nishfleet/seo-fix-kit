@@ -572,6 +572,10 @@ export const fetchAiVisibilityIdeas = (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
     fallbackError: "Suggested questions didn’t load. Try again."
   });
+export const fetchAiFixVerdicts = (host, day = "") =>
+  apiFetch(`/api/sites/${enc(host)}/ai-fix-verdicts${day ? `?day=${enc(day)}` : ""}`, {
+    fallbackError: "The before-and-after check didn’t load. Try again."
+  });
 export const fetchAiSearchPerformance = (host) =>
   apiFetch(`/api/sites/${enc(host)}/ai-search-performance`, {
     fallbackError: "Your AI search history didn’t load. Try again."

@@ -41,6 +41,7 @@ import { apiGetAiSearchPerformance, apiPostAiSearchPerformance } from "./ai-sear
 import { apiGetAgentDesk } from "./agent-desk.js";
 import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
+import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
@@ -1077,6 +1078,32 @@ function registerAiVisibilityTools(server, call) {
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/trend`, getAiVisibilityTrend)
+  );
+  server.registerTool(
+    "get_ai_fix_verdict",
+    {
+      title: "Did a fix move AI visibility",
+      annotations: { title: "Did a fix move AI visibility", ...READ_ONLY },
+      description: `Before-and-after verdicts for a tracked site's recent fixes, fix pull requests, Fix Packs and notes, or for one chosen day. Compares AI answers to the same questions from the same engines before and after: named and cited rates, the change with a 95% interval, a verdict (moved_up, moved_down, no_clear_change, too_early, no_baseline) and other changes in the window such as Google updates. Reads saved answers only; no engine calls. Use it when the user asks whether a change they shipped helped in ChatGPT, Perplexity or Gemini. Example: site "example.com", day "2026-11-30". Returns up to 10 verdicts, newest first, each with a one-line sentence.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site: z.string().describe("The tracked site's domain, like example.com"),
+        day: z.string().optional().describe("One day to judge, like 2026-11-30; leave out for the last 10 changes"),
+        window: z
+          .number()
+          .int()
+          .min(7)
+          .max(90)
+          .optional()
+          .describe("Days on each side to compare, 7 to 90; 28 when left out")
+      })
+    },
+    ({ site: host, day, window }) => {
+      const query = new URLSearchParams();
+      if (day) query.set("day", day);
+      if (window) query.set("window", String(window));
+      const suffix = query.size ? `?${query}` : "";
+      return call(`/v1/sites/${encodeURIComponent(host)}/ai-fix-verdicts${suffix}`, apiGetAiFixVerdicts);
+    }
   );
   server.registerTool(
     "ai_visibility_explore",

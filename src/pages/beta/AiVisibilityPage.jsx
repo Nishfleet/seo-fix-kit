@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -17,6 +17,8 @@ import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+
+const AiFixVerdicts = lazy(() => import("./AiFixVerdicts.jsx").then((module) => ({ default: module.AiFixVerdicts })));
 
 const lines = (value) =>
   String(value || "")
@@ -151,6 +153,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [verdicts, setVerdicts] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
   const run = useMutation({ mutationFn: () => runAiVisibilitySite(site.id), onSuccess: refresh });
   const toggle = useMutation({
@@ -246,6 +249,14 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
           <TopicCompare id={site.id} />
+          <button className="text-button" onClick={() => setVerdicts((value) => !value)} type="button">
+            {verdicts ? "Hide before and after" : "Did a change move AI answers?"}
+          </button>
+          {verdicts && (
+            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
+              <AiFixVerdicts host={site.host} />
+            </Suspense>
+          )}
           <button className="text-button" onClick={() => setOpen((value) => !value)} type="button">
             {open ? "Hide questions and answers" : "Show every question and answer"}
           </button>

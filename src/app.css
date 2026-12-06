@@ -5776,6 +5776,50 @@
   gap: 6px;
 }
 
+.aiv-verdicts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.aiv-verdicts h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.aiv-verdict-pick {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.aiv-verdict-pick label {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aiv-verdict-list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.aiv-verdict-list li {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.aiv-verdict-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .aiv-host {
   color: var(--ink-muted);
   font-size: 14px;
