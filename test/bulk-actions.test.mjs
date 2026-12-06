@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import test from "node:test";
+import { app } from "../worker/index.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const OWNER = "owner@example.com";
+const now = () => new Date().toISOString();
+const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+const findings = Array.from({ length: 6 }, (_, index) => ({
+  id: `problem-${index}`,
+  severity: index < 2 ? "critical" : "warning",
+  title: `Problem ${index}`,
+  why: "w",
+  fix: "Fix it.",
+  pageUrl: `https://client.example/p${index}`,
+  evidence: "e"
+}));
+const REPORT = { url: "https://client.example/", score: 60, summary: { critical: 2, warnings: 4 }, findings };
+
+function session(db, email, workspaceOwner = null) {
+  const token = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(token).digest("hex"),
+    owner_email: email,
+    workspace_owner: workspaceOwner,
+    created_at: now(),
+    expires_at: later(1),
+    last_seen_at: now(),
+    access_mode: "self-serve"
+  });
+  return `sfk_beta_session=${token}`;
+}
+
+function world() {
+  const db = createTestD1();
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: now(),
+    updated_at: now()
+  });
+  db.insert("audit_reports", {
+    id: "bulk-report-0001",
+    url: REPORT.url,
+    origin: "https://client.example",
+    score: REPORT.score,
+    summary_json: "{}",
+    report_json: JSON.stringify(REPORT),
+    created_at: now(),
+    updated_at: now(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "client.example",
+    expires_at: later(30)
+  });
+  for (const [email, role] of [
+    ["mate@example.com", "editor"],
+    ["viewer@example.com", "viewer"]
+  ]) {
+    db.insert("team_members", {
+      id: crypto.randomUUID(),
+      owner_email: OWNER,
+      member_email: email,
+      role,
+      status: "active",
+      created_at: now(),
+      updated_at: now()
+    });
+  }
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const call = async (cookie, method, path, body) => {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: { cookie, ...(body ? { "content-type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+    const text = await response.text();
+    return { status: response.status, json: text ? JSON.parse(text) : null, text };
+  };
+  return { db, call, sent };
+}
+
+const BULK = "/api/reports/bulk-report-0001/bulk";
+
+test("bulk assign, status and due date change every picked problem in one call", async () => {
+  const { db, call, sent } = world();
+  const owner = session(db, OWNER);
+  const picked = ["problem-0", "problem-2", "problem-4"];
+
+  const assigned = await call(owner, "POST", BULK, {
+    issueIds: picked,
+    action: "assign",
+    assigneeEmail: "mate@example.com"
+  });
+  assert.equal(assigned.status, 200, assigned.text);
+  assert.equal(assigned.json.changed, 3);
+  assert.deepEqual(assigned.json.notified, ["mate@example.com"]);
+  assert.equal(sent.filter((message) => message.to === "mate@example.com").length, 1);
+  const byId = new Map(assigned.json.issues.map((issue) => [issue.issueId, issue]));
+  for (const id of picked) assert.equal(byId.get(id).assigneeEmail, "mate@example.com");
+  assert.equal(byId.get("problem-1").assigneeEmail, "");
+
+  const status = await call(owner, "POST", BULK, { issueIds: picked, action: "status", status: "in_progress" });
+  assert.equal(status.status, 200, status.text);
+  const queue = new Map(status.json.queue.map((item) => [item.issueId, item]));
+  for (const id of picked) assert.equal(queue.get(id).status, "in_progress");
+  assert.equal(queue.get("problem-1").status, "open");
+  for (const issue of status.json.issues.filter((item) => picked.includes(item.issueId))) {
+    assert.equal(issue.status, "in_progress");
+    assert.equal(issue.assigneeEmail, "mate@example.com");
+  }
+
+  const due = await call(owner, "POST", BULK, { issueIds: picked, action: "due", dueOn: "2027-01-15" });
+  assert.equal(due.status, 200, due.text);
+  for (const issue of due.json.issues) {
+    assert.equal(issue.dueOn, picked.includes(issue.issueId) ? "2027-01-15" : "");
+    if (picked.includes(issue.issueId)) assert.equal(issue.assigneeEmail, "mate@example.com");
+  }
+  const cleared = await call(owner, "POST", BULK, { issueIds: ["problem-0"], action: "due", dueOn: "" });
+  assert.equal(cleared.json.issues.find((issue) => issue.issueId === "problem-0").dueOn, "");
+
+  const log = await db
+    .prepare(`SELECT action, target FROM workspace_audit_log WHERE owner_email = ?`)
+    .bind(OWNER)
+    .all();
+  assert.ok(log.results.some((row) => row.action === "issues.bulk_updated" && row.target === "assign: 3 problems"));
+});
+
+test("bulk drafts and ignores skip what they can't change, and viewers and bad input are refused", async () => {
+  const { db, call } = world();
+  const owner = session(db, OWNER);
+  const viewer = session(db, "viewer@example.com", OWNER);
+
+  const drafts = await call(owner, "POST", BULK, { issueIds: ["problem-1", "problem-3", "ghost"], action: "draft" });
+  assert.equal(drafts.status, 200, drafts.text);
+  assert.equal(drafts.json.changed, 2);
+  assert.equal(drafts.json.skipped, 1);
+  const again = await call(owner, "POST", BULK, { issueIds: ["problem-1"], action: "draft" });
+  assert.equal(again.json.changed, 0);
+  assert.equal(again.json.skipped, 1);
+
+  const ignored = await call(owner, "POST", BULK, { issueIds: ["problem-5"], action: "ignore" });
+  assert.equal(ignored.status, 200, ignored.text);
+  assert.equal(ignored.json.changed, 1);
+  const rules = await db
+    .prepare(`SELECT COUNT(*) AS total FROM ignored_issue_rules`)
+    .first()
+    .catch(() => null);
+  if (rules) assert.equal(Number(rules.total), 1);
+
+  assert.equal((await call(viewer, "POST", BULK, { issueIds: ["problem-0"], action: "ignore" })).status, 403);
+  assert.equal((await call(owner, "POST", BULK, { issueIds: [], action: "ignore" })).status, 400);
+  assert.equal(
+    (await call(owner, "POST", BULK, { issueIds: Array.from({ length: 51 }, (_, i) => `p${i}`), action: "ignore" }))
+      .status,
+    400
+  );
+  assert.equal(
+    (await call(owner, "POST", BULK, { issueIds: ["problem-0"], action: "due", dueOn: "soon" })).status,
+    400
+  );
+  assert.equal(
+    (await call(owner, "POST", BULK, { issueIds: ["problem-0"], action: "due", dueOn: "2026-02-30" })).status,
+    400
+  );
+  const stranger = await call(owner, "POST", BULK, {
+    issueIds: ["problem-0"],
+    action: "assign",
+    assigneeEmail: "nobody@example.com"
+  });
+  assert.equal(stranger.status, 400);
+});

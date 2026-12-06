@@ -230,6 +230,8 @@ export const HELP_ARTICLES = [
       { heading: "The repair board" },
       "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
+      { heading: "Change many at once" },
+      "Tick the box beside each item, or **Select all**, and a bar appears. Assign, set a status or a due date, ignore, draft changes, have AI write titles, descriptions and alt text, or send them to your connected Jira, Linear, ClickUp or other tracker in one go.",
       { heading: "Comments and mentions" },
       "Open any item to discuss it. Type **@** to mention a teammate: they get an email, your Slack, Teams or Discord alert channel gets a message, and the comment shows in your activity log.",
       "Tick **Client can see this** to share a comment in your client portal. Clients can reply there, and you get an email when they do. Other comments stay inside your team.",
@@ -253,7 +255,7 @@ export const HELP_ARTICLES = [
         list: [
           "**/** searches the problem list.",
           "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
-          "**A** picks an assignee, **S** sets the status and **I** ignores the problem you're on.",
+          "**X** selects the problem you're on for bulk changes, **A** picks an assignee, **S** sets the status and **I** ignores it.",
           "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
         ]
       },

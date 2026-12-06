@@ -25,6 +25,7 @@ import * as proof from "./routes/proof.js";
 import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
+import * as bulk from "./routes/bulk.js";
 import * as push from "./routes/push.js";
 import * as comments from "./routes/comments.js";
 import * as tours from "./routes/tours.js";
@@ -511,6 +512,7 @@ for (const path of [
   "/api/reports/:id/share",
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
+  "/api/reports/:id/bulk",
   "/api/reports/:id/comments",
   "/api/reports/:id/comments/:commentId",
   "/api/reports/:id/ignored-issues",
@@ -564,6 +566,7 @@ app.post("/api/reports/:id/comments", route(comments.addComment));
 app.delete("/api/reports/:id/comments/:commentId", route(comments.deleteComment));
 app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
+app.post("/api/reports/:id/bulk", route(bulk.bulkUpdate));
 app.get("/api/tours", route(tours.listTours));
 app.post("/api/tours/:tour/seen", route(tours.markTourSeen));
 app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));

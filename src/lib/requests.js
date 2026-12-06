@@ -134,6 +134,23 @@ export const loadReportCollaboration = async (reportId) =>
   });
 export const saveReportCollaboration = async (reportId, body) =>
   send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const bulkUpdateIssues = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/bulk`, body, "Those changes didn’t save. Try again.");
+export const loadTrackers = async () => apiFetch("/api/trackers", { fallbackError: "Trackers didn’t load." });
+export const pushIssuesToTracker = async (reportId, provider, issueIds) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/tracker-push`,
+    { provider, issueIds },
+    "Those problems weren’t sent. Try again."
+  );
+export const generateAiFixDrafts = async (reportId, pageUrls) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/ai-fixes/generate`,
+    { pageUrls },
+    "The AI writer didn’t answer. Try again."
+  );
 export const loadComments = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/comments`, { fallbackError: "Comments didn’t load. Try again." });
 export const addComment = async (reportId, body) =>

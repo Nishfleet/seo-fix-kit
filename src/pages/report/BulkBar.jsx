@@ -1,0 +1,152 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { TRACKERS } from "../../../shared/trackers.js";
+import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function resultMessage(action, payload) {
+  const changed = Number(payload.changed || 0);
+  const skipped = Number(payload.skipped || 0);
+  const done = {
+    assign: `Assigned ${plural(changed, "problem")}.`,
+    status: `Updated ${plural(changed, "problem")}.`,
+    due: `Set the due date on ${plural(changed, "problem")}.`,
+    ignore: `Ignored ${plural(changed, "problem")}. They drop out of future reports.`,
+    draft: `Drafted ${plural(changed, "change")} for review.`
+  }[action];
+  return skipped ? `${done} ${plural(skipped, "item")} didn’t apply.` : done;
+}
+
+export default function BulkBar({ reportId, selected, issues, members, onDone, onClear }) {
+  const [busy, setBusy] = useState("");
+  const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers, staleTime: 60_000 });
+  const connected = /** @type {{ trackers?: { provider: string }[] }} */ (trackers.data)?.trackers || [];
+  const ids = [...selected];
+  const pageUrls = [
+    ...new Set(issues.filter((issue) => selected.has(issue.issueId) && issue.pageUrl).map((issue) => issue.pageUrl))
+  ].slice(0, 40);
+
+  async function run(key, work, message) {
+    setBusy(key);
+    try {
+      const payload = await work();
+      await onDone(typeof message === "function" ? message(payload) : message, "success");
+    } catch (error) {
+      await onDone(error.message || "That didn’t work. Try again.", "error");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const bulk = (action, extra = {}) =>
+    run(
+      action,
+      () => bulkUpdateIssues(reportId, { issueIds: ids, action, ...extra }),
+      (payload) => resultMessage(action, payload)
+    );
+
+  return (
+    <div aria-label={`${plural(ids.length, "problem")} selected`} className="bulk-bar" role="toolbar">
+      <strong className="bulk-bar-count">{ids.length} selected</strong>
+      <label className="bulk-bar-field">
+        <span>Assign</span>
+        <select
+          disabled={Boolean(busy)}
+          onChange={(event) =>
+            bulk("assign", { assigneeEmail: event.target.value === "none" ? "" : event.target.value })
+          }
+          value=""
+        >
+          <option disabled value="">
+            Assign to…
+          </option>
+          <option value="none">Nobody</option>
+          {members.map((member) => (
+            <option key={member.id || member.email} value={member.email}>
+              {member.name || member.email}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="bulk-bar-field">
+        <span>Status</span>
+        <select disabled={Boolean(busy)} onChange={(event) => bulk("status", { status: event.target.value })} value="">
+          <option disabled value="">
+            Set status…
+          </option>
+          <option value="open">Open</option>
+          <option value="in_progress">In progress</option>
+          <option value="ignored">Ignored</option>
+        </select>
+      </label>
+      <label className="bulk-bar-field">
+        <span>Due</span>
+        <input
+          aria-label="Due date"
+          disabled={Boolean(busy)}
+          onChange={(event) => bulk("due", { dueOn: event.target.value })}
+          type="date"
+        />
+      </label>
+      {connected.length > 0 && (
+        <label className="bulk-bar-field">
+          <span>Send to</span>
+          <select
+            disabled={Boolean(busy)}
+            onChange={(event) => {
+              const provider = event.target.value;
+              const name = TRACKERS[provider]?.label || provider;
+              run(
+                "tracker",
+                () => pushIssuesToTracker(reportId, provider, ids),
+                (payload) =>
+                  `Sent ${plural((payload.created || []).length, "problem")} to ${name}.${
+                    payload.skipped ? " Problems already sent were skipped." : ""
+                  }`
+              );
+            }}
+            value=""
+          >
+            <option disabled value="">
+              Send to…
+            </option>
+            {connected.map((tracker) => (
+              <option key={tracker.provider} value={tracker.provider}>
+                {TRACKERS[tracker.provider]?.label || tracker.provider}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="bulk-bar-actions">
+        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={() => bulk("draft")} type="button">
+          {busy === "draft" ? "Drafting…" : "Draft changes"}
+        </button>
+        {pageUrls.length > 0 && (
+          <button
+            className="app-button-secondary"
+            disabled={Boolean(busy)}
+            onClick={() =>
+              run(
+                "ai",
+                () => generateAiFixDrafts(reportId, pageUrls),
+                (payload) =>
+                  `AI wrote ${plural(Number(payload.written || 0), "draft")}. Review them in the AI fixes tab.`
+              )
+            }
+            type="button"
+          >
+            {busy === "ai" ? "Writing…" : "Write AI fixes"}
+          </button>
+        )}
+        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={() => bulk("ignore")} type="button">
+          Ignore
+        </button>
+        <button className="text-button" onClick={onClear} type="button">
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}
