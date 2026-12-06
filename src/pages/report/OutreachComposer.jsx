@@ -167,7 +167,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
           {contacts.rows.length ? (
             <>Found on their site: {contacts.rows.join(", ")}.</>
           ) : (
-            <>No public email on their site.{contacts.pages.length ? ` Try ${contacts.pages[0]}.` : ""}</>
+            <>No public email on their site.{contacts.pages.length ? <> Try {contacts.pages[0]}.</> : ""}</>
           )}
         </p>
       )}

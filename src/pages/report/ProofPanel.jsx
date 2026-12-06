@@ -232,8 +232,22 @@ export default function ProofPanel({ reportId, forecast }) {
                   row.status === "measured" ? (
                     <>
                       {VERDICTS[row.verdict][0]}.
-                      {data.hasAnalytics ? ` Leads and sales: ${row.before.keyEvents} → ${row.after.keyEvents}.` : ""}
-                      {row.calls ? ` Calls from CallRail (organic): ${row.calls.before} → ${row.calls.after}.` : ""}
+                      {data.hasAnalytics ? (
+                        <>
+                          {" "}
+                          Leads and sales: {row.before.keyEvents} → {row.after.keyEvents}.
+                        </>
+                      ) : (
+                        ""
+                      )}
+                      {row.calls ? (
+                        <>
+                          {" "}
+                          Calls from CallRail (organic): {row.calls.before} → {row.calls.after}.
+                        </>
+                      ) : (
+                        ""
+                      )}
                     </>
                   ) : (
                     ""

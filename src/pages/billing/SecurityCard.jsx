@@ -179,9 +179,11 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               {security.data?.allowedNetworks ? (
                 <>
                   On. Sign-ins and API keys only work from{" "}
-                  {security.data.allowedNetworks === 1
-                    ? "1 approved range"
-                    : `${security.data.allowedNetworks} approved ranges`}
+                  {security.data.allowedNetworks === 1 ? (
+                    "1 approved range"
+                  ) : (
+                    <>{security.data.allowedNetworks} approved ranges</>
+                  )}
                   .
                 </>
               ) : (
