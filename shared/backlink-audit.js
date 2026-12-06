@@ -42,9 +42,8 @@ export function parseBacklinkRows(input = {}, targetUrl = "", options = {}) {
       row.sourceUrl || row.source_url || row.source || row.url || row.referringPage || row.referring_page || ""
     );
     if (!sourceUrl) continue;
-    const linkTarget = normalizeHttpUrl(
-      row.targetUrl || row.target_url || row.target || row.linkTarget || row.link_target || targetUrl
-    );
+    const givenTarget = row.targetUrl || row.target_url || row.target || row.linkTarget || row.link_target;
+    const linkTarget = normalizeHttpUrl(givenTarget || targetUrl);
     if (!linkTarget) {
       return {
         ok: false,
@@ -65,6 +64,7 @@ export function parseBacklinkRows(input = {}, targetUrl = "", options = {}) {
       id: `backlink-${normalized.length + 1}`,
       sourceUrl,
       targetUrl: linkTarget,
+      ...(givenTarget ? {} : { anyPage: true }),
       anchorText: cleanText(row.anchorText || row.anchor_text || row.anchor || row.text || "", 160),
       statusHint: cleanText(row.status || row.linkStatus || row.link_status || "", 60),
       firstSeen: cleanText(row.firstSeen || row.first_seen || "", 60),
@@ -237,7 +237,7 @@ function normalizeHeader(value = "") {
 async function inspectBacklinkRow(row, context) {
   const source = await fetchSource(row.sourceUrl, context.fetcher, context.privateAddressResolver);
   const links = source.html ? extractLinks(source.html, row.sourceUrl) : [];
-  const matchingLinks = links.filter((link) => linkMatchesTarget(link.href, row.targetUrl, context.targetOrigin));
+  const matchingLinks = links.filter((link) => linkMatchesTarget(link.href, row));
   const targetStatus = await targetStatusFor(row.targetUrl, context);
   const riskySignals = riskySourceSignals(row.sourceUrl);
   const live = source.ok && matchingLinks.length > 0;
@@ -370,6 +370,7 @@ export function normalizeUrlForComparison(value = "") {
     url.protocol = "https:";
     url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
     url.hash = "";
+    url.search = "";
     if (url.pathname !== "/" && url.pathname.endsWith("/")) url.pathname = url.pathname.replace(/\/+$/, "");
     return url.href;
   } catch {
@@ -377,11 +378,17 @@ export function normalizeUrlForComparison(value = "") {
   }
 }
 
-function linkMatchesTarget(href, targetUrl, targetOrigin) {
-  const cleanHref = normalizeUrlForComparison(href);
-  const cleanTarget = normalizeUrlForComparison(targetUrl);
-  if (cleanHref === cleanTarget) return true;
-  return !targetUrl && targetOrigin && cleanHref.startsWith(normalizeUrlForComparison(targetOrigin));
+const comparableHost = (value) => {
+  try {
+    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+function linkMatchesTarget(href, row) {
+  if (normalizeUrlForComparison(href) === normalizeUrlForComparison(row.targetUrl)) return true;
+  return Boolean(row.anyPage) && comparableHost(href) !== "" && comparableHost(href) === comparableHost(row.targetUrl);
 }
 
 function riskySourceSignals(sourceUrl = "") {
