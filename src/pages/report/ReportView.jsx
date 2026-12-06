@@ -341,7 +341,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     localSeoPack?.status === "ready" && (
       <Suspense key="local-pack" fallback={null}>
-        <LocalSeoPackPanel pack={localSeoPack} />
+        <LocalSeoPackPanel pack={localSeoPack} reviewTrend={localDepth?.reviewTrend || null} />
       </Suspense>
     ),
     (localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready")) && (
@@ -441,6 +441,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
             <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
+            </DownloadLink>
+            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/issues.xlsx`}>
+              Download Excel
             </DownloadLink>
             <a
               className="app-button-secondary"

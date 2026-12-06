@@ -21,10 +21,12 @@ import { apiDraftCheck } from "./content-score.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
+import { apiRankDevices } from "./rank-devices.js";
 import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiBacklinkDepth, apiKeywordResearch } from "./research.js";
 import { apiRankImport } from "./rank-import.js";
+import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
@@ -658,8 +660,32 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-history`, apiRankImport, { method: "POST", body: { csv } })
   );
 
+  server.registerTool(
+    "set_rank_devices",
+    {
+      title: "Track Google positions on desktop, mobile or both",
+      annotations: {
+        title: "Track Google positions on desktop, mobile or both",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Choose which device the audited site's Google rank checks use from the next audit: desktop (default), mobile, or both. Both checks half as many keywords on each device, so the plan's checks per audit stay the same, and mobile positions get their own history. Mobile needs the DataForSEO results provider; mobileReady says whether it is on. Leave devices out to read the current setting. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, devices: z.enum(["desktop", "mobile", "both"]).optional() })
+    },
+    ({ audit_id, devices }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/rank-devices`,
+        apiRankDevices,
+        devices ? { method: "PUT", body: { devices } } : undefined
+      )
+  );
+
   registerSearchConsoleTools(server, call, env);
   registerBingTools(server, call);
+  registerAiVisibilityTools(server, call);
   registerPrompts(server);
   return server;
 }
@@ -670,6 +696,62 @@ const PAID_NOTE =
 const BING_NOTE =
   " Reads the user's own connected Bing Webmaster Tools through their saved API key; needs a Fix Pack, Pro or Agency Workspace. If Bing isn't connected it returns connect_url for the user.";
 const WRITE_WEB = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+const AI_VISIBILITY_NOTE =
+  " Needs an API key and the Pro or Agency Workspace plan. Sites are added and edited in the app at /beta/ai-visibility.";
+
+function registerAiVisibilityTools(server, call) {
+  const siteId = z.string().uuid().optional().describe("AI visibility site id; leave out to list every tracked site");
+  server.registerTool(
+    "get_ai_visibility",
+    {
+      title: "AI visibility",
+      annotations: { title: "AI visibility", ...READ_ONLY },
+      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: siteId })
+    },
+    ({ site_id }) =>
+      site_id
+        ? call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, getAiVisibilitySite)
+        : call("/v1/ai-visibility/sites", getAiVisibility)
+  );
+  server.registerTool(
+    "get_ai_visibility_trend",
+    {
+      title: "AI visibility trend",
+      annotations: { title: "AI visibility trend", ...READ_ONLY },
+      description: `Mention rate, citation rate and share of voice for each full check of a tracked site, oldest first, with engine model changes marked; the last 7 daily checks of its top questions; and citations lost at the latest check. No engine calls.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/trend`, getAiVisibilityTrend)
+  );
+  server.registerTool(
+    "ai_visibility_explore",
+    {
+      title: "Ask AI engines one question",
+      annotations: {
+        title: "Ask AI engines one question",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        prompt: z.string().min(3).max(400).describe("The question a buyer would ask"),
+        engines: z
+          .array(z.enum(["openai", "anthropic", "perplexity", "gemini", "xai", "brave"]))
+          .optional()
+          .describe("Engines to ask; default every engine that is on"),
+        brand: z.string().max(60).optional(),
+        host: z.string().max(300).optional().describe("The brand's site, like example.com"),
+        competitors: z.array(z.string().max(200)).max(5).optional(),
+        confirm: z.literal(true).optional().describe("true only after the user saw the estimate")
+      })
+    },
+    (input) => call("/v1/ai-visibility/explore", exploreAiVisibility, { method: "POST", body: input })
+  );
+}
 
 function registerBingTools(server, call) {
   const site = z.string().optional().describe("Bing site (https://example.com/) or a domain; optional with one site");

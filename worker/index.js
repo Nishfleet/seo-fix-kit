@@ -102,6 +102,7 @@ import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
+import { apiRankDevices, reportRankDevices } from "./routes/rank-devices.js";
 import * as research from "./routes/research.js";
 import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
@@ -477,6 +478,8 @@ app.post("/api/saved-views", route(savedViews.createSavedView));
 app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
+app.get("/email/unsubscribe/:token/team-due", route(emailPreferences.showTeamDueUnsubscribe));
+app.post("/email/unsubscribe/:token/team-due", route(emailPreferences.confirmTeamDueUnsubscribe));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
 app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));
@@ -494,6 +497,11 @@ app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilit
 app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
+app.get("/v1/ai-visibility/sites", route(aiVisibility.getAiVisibility));
+app.get("/v1/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
+app.get("/v1/ai-visibility/sites/:id/trend", route(aiVisibility.getAiVisibilityTrend));
+app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
+app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 
 app.post("/api/audit", route(runPrivateAudit));
 app.get("/api/audit/jobs/:id", route(getAuditJob));
@@ -544,6 +552,7 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/rank-devices",
   "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
   "/api/reports/:id/keyword-research",
@@ -609,6 +618,8 @@ app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
+app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
+app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.get("/api/reports/:id/keyword-trends", route(keywordTrends.getReportKeywordTrends));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
@@ -645,6 +656,7 @@ app.patch("/api/reports/:id/repair-actions/:actionId", route(repairAgent.updateR
 app.patch("/api/reports/:id/repair-proposals/:proposalId", route(reports.updateRepairProposalApproval));
 app.get("/api/reports/:id/brief.md", route(reports.getSavedReport));
 app.get("/api/reports/:id/remediation-brief.json", route(reports.getSavedReport));
+app.get("/api/reports/:id/issues.xlsx", route(reports.getSavedReport));
 app.get("/api/reports/:id", route(reports.getSavedReport));
 
 app.post("/api/large-crawls", route(createLargeRenderedCrawl));
@@ -732,6 +744,8 @@ app.post("/v1/audits/:id/post-stacks/check", route(apiPostStacks));
 app.put("/v1/audits/:id/post-stacks/:stack_id", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
+app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
+app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.get("/v1/audits/:id/keyword-trends", route(keywordTrends.apiGetKeywordTrends));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));

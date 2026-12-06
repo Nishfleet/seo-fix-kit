@@ -601,6 +601,7 @@ export function createAuditEngine({
       listing: listedBusiness(options, startUrl),
       googleUpdated: listedBusiness(options, startUrl)?.googleUpdated || [],
       previous: options.localDepth?.previous || null,
+      history: options.localDepth?.history || [],
       aiAnswers: options.localDepth?.aiAnswers || null,
       host: new URL(startUrl).hostname,
       now: clock.now()

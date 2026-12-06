@@ -7,7 +7,7 @@ import {
 import { eventNotes, googleNotes, notesBetween, NOTES_PER_SITE, siteKey, userNotes } from "../../shared/chart-notes.js";
 
 export const GOOGLE_UPDATES_KEY = "google-updates/v1.json";
-const REFRESH_MS = 7 * 86_400_000;
+const REFRESH_MS = 86_400_000;
 const CACHE_MS = 3_600_000;
 const EVENT_LIMIT = 400;
 let cached = { at: 0, updates: GOOGLE_UPDATES };

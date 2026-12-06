@@ -29,7 +29,8 @@ async function emailPreferencesFor(env, ownerEmail) {
   if (!email) return null;
   const select = () =>
     env.WAITLIST_DB.prepare(
-      `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
+      `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ?
+        LIMIT 1`
     )
       .bind(email)
       .first();
@@ -48,6 +49,7 @@ async function emailPreferencesFor(env, ownerEmail) {
 const preferenceResponse = (row) => ({
   ownerEmail: row.owner_email,
   auditEmails: row.audit_emails !== "off",
+  teamDueEmails: row.team_due_emails !== "off",
   unsubscribeToken: row.unsubscribe_token
 });
 
@@ -60,10 +62,22 @@ async function setAuditEmails(env, ownerEmail, enabled) {
   return { ...preferences, auditEmails: Boolean(enabled) };
 }
 
+async function setTeamDueEmails(env, email, enabled) {
+  const preferences = await emailPreferencesFor(env, email);
+  if (!preferences) return null;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE email_preferences SET team_due_emails = ?, updated_at = ? WHERE owner_email = ?`
+  )
+    .bind(enabled ? "on" : "off", new Date().toISOString(), preferences.ownerEmail)
+    .run();
+  return { ...preferences, teamDueEmails: Boolean(enabled) };
+}
+
 async function preferencesForToken(env, token) {
   if (!/^[a-f0-9]{48}$/.test(token)) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE unsubscribe_token = ? LIMIT 1`
+    `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE
+      unsubscribe_token = ? LIMIT 1`
   )
     .bind(token)
     .first();
@@ -388,5 +402,6 @@ export {
   overdueFixCount,
   preferencesForToken,
   sendAuditCompletedEmail,
-  setAuditEmails
+  setAuditEmails,
+  setTeamDueEmails
 };
