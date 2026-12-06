@@ -773,6 +773,7 @@ test("outreach checks the address's mail server first, and a bounce stops the fo
   assert.match(again.error, /bounced before/);
   const other = await sendOutreach(env, OWNER, "site.com", input("editor@blog.net"), { fetcher, now: now + 4 * DAY });
   assert.equal(other.ok, true, "another address at the same site can be tried");
+});
 
 test("won links are re-checked weekly and a removed one alerts once", async () => {
   const { lostWonLinks, watchWonLinks, buildLostLinkEmail } = await import("../worker/lib/won-link-watch.js");
