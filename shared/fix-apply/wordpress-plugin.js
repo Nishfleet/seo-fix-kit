@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.7.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.8.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -32,6 +32,7 @@ final class SEOFixKit_Connector {
 	const ROBOTS_TXT = 'seofixkit_robots_txt';
 	const CRAWL_CLEANUP = 'seofixkit_crawl_cleanup';
 	const AUTO_REDIRECTS = 'seofixkit_auto_redirects';
+	const INDEXNOW_KEY = 'seofixkit_indexnow_key';
 	private static $old_links = array();
 
 	public static function boot() {
@@ -48,6 +49,7 @@ final class SEOFixKit_Connector {
 		add_filter('robots_txt', array(__CLASS__, 'robots_txt'), 999, 2);
 		add_action('template_redirect', array(__CLASS__, 'crawl_cleanup'), 2);
 		add_action('init', array(__CLASS__, 'crawl_cleanup_head'));
+		add_action('parse_request', array(__CLASS__, 'indexnow_key_file'), 0);
 		add_action('pre_post_update', array(__CLASS__, 'remember_link'), 10, 1);
 		add_action('post_updated', array(__CLASS__, 'link_changed'), 10, 3);
 		add_action('wp_trash_post', array(__CLASS__, 'link_gone'), 10, 1);
@@ -197,6 +199,7 @@ final class SEOFixKit_Connector {
 			'robotsTxt' => (string) get_option(self::ROBOTS_TXT, ''),
 			'crawlCleanup' => self::cleanup_flags(),
 			'autoRedirects' => 'off' !== get_option(self::AUTO_REDIRECTS, 'on'),
+			'indexNowKey' => (string) get_option(self::INDEXNOW_KEY, ''),
 			'physicalRobots' => file_exists(ABSPATH . 'robots.txt'),
 		);
 	}
@@ -212,6 +215,14 @@ final class SEOFixKit_Connector {
 				update_option(self::ROBOTS_TXT, $text, false);
 			}
 		}
+		if (is_array($params) && array_key_exists('indexNowKey', $params)) {
+			$key = is_string($params['indexNowKey']) ? $params['indexNowKey'] : '';
+			if (preg_match('/^[A-Za-z0-9-]{8,128}$/', $key)) {
+				update_option(self::INDEXNOW_KEY, $key);
+			} else {
+				delete_option(self::INDEXNOW_KEY);
+			}
+		}
 		if (is_array($params) && array_key_exists('autoRedirects', $params)) {
 			update_option(self::AUTO_REDIRECTS, $params['autoRedirects'] ? 'on' : 'off');
 		}
@@ -224,6 +235,23 @@ final class SEOFixKit_Connector {
 			}
 		}
 		return self::site_settings_get();
+	}
+
+	// Serves the IndexNow key file at the site root, so Bing, Yandex, Seznam and Naver accept change notices for this site.
+	public static function indexnow_key_file() {
+		$key = (string) get_option(self::INDEXNOW_KEY, '');
+		if ('' === $key) {
+			return;
+		}
+		$path = (string) wp_parse_url(isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '', PHP_URL_PATH);
+		if ('/' . $key . '.txt' !== $path) {
+			return;
+		}
+		status_header(200);
+		header('Content-Type: text/plain; charset=utf-8');
+		header('X-Robots-Tag: noindex');
+		echo esc_html($key);
+		exit;
 	}
 
 	// Serves the approved robots.txt in place of the one WordPress or an SEO plugin builds.
@@ -1219,6 +1247,9 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.8.0 =
+* New: serves your site's IndexNow key file once you approve it in SEO Fix Kit, so the fixes you apply are announced to Bing, Yandex, Seznam and Naver straight away.
 
 = 1.7.0 =
 * New: when you change a published page's address (its slug or parent), the old address redirects to the new one straight away. Turn this off in SEO Fix Kit if you manage redirects elsewhere.
