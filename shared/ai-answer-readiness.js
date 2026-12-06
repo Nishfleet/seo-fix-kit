@@ -1,4 +1,5 @@
 import { addAgentReadinessRepairs, agentReadinessCheck, agentReadinessPenalty } from "./agent-readiness.js";
+import { addAgentJobRepairs, agentJobsCheck, agentJobsPenalty } from "./agent-jobs.js";
 import {
   addAgentToolQualityRepairs,
   agentToolQualityCheck,
@@ -108,6 +109,10 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
       linkHeader: report.crawlerAccess?.agents?.linkHeader || []
     }
   );
+  checks.agentJobs = agentJobsCheck(report, {
+    kind: checks.agentReadiness?.kind || "content",
+    firewall: checks.crawlerAccess?.firewall || []
+  });
   const repairOpportunities = aiReadinessRepairOpportunities(checks, trafficIndex);
   const findings = repairOpportunities.map(repairToFinding);
   const summary = aiReadinessSummary(pages, checks, repairOpportunities, trafficIndex);
@@ -735,6 +740,7 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
   addAeoRepairs(checks, add);
   addAgentReadinessRepairs(checks.agentReadiness, add);
   addAgentToolQualityRepairs(checks.agentToolQuality, add);
+  addAgentJobRepairs(checks.agentJobs, add);
 
   return prioritizeReadinessRepairs(items, trafficIndex);
 }
@@ -1062,7 +1068,8 @@ function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
     (checks.priceConsistency?.conflicts?.length ? 8 : 0) +
     (checks.offerSchema?.pages?.length ? 3 : 0) +
     agentReadinessPenalty(checks.agentReadiness) +
-    agentToolQualityPenalty(checks.agentToolQuality);
+    agentToolQualityPenalty(checks.agentToolQuality) +
+    agentJobsPenalty(checks.agentJobs);
   const trafficRanked = Boolean(trafficIndex.rowCount);
   return {
     method: "proof-derived-readiness-v1",

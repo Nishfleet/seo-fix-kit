@@ -142,6 +142,23 @@ export function AiAnswerReadinessPanel({ audit }) {
         ))}
         {checks.agentReadiness?.nlweb?.checked && <NlwebRow nlweb={checks.agentReadiness.nlweb} />}
         {checks.agentToolQuality?.total > 0 && <AgentToolRow quality={checks.agentToolQuality} />}
+        {(checks.agentJobs?.jobs || []).map((row) => (
+          <AiReadinessRow
+            key={`job-${row.job}`}
+            state={row.ready ? "live" : "lost"}
+            label="Agent job"
+            title={row.ready ? `Agents can ${row.label.toLowerCase()}` : `Agents can't ${row.label.toLowerCase()} yet`}
+            detail={`${row.passed} of ${row.total} steps pass`}
+            proof={
+              row.ready
+                ? "An assistant can find the page, fill it in and read the terms."
+                : `Stuck at: ${row.steps
+                    .filter((step) => !step.passed)
+                    .map((step) => step.label.toLowerCase())
+                    .join(", ")}.`
+            }
+          />
+        ))}
         {summary.llmsTxtStatus === "reachable" ? (
           <AiReadinessRow
             state="live"
