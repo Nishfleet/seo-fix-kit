@@ -948,6 +948,99 @@ test("a report shows each keyword's ranking trend and compares periods", async (
   }
 });
 
+test("an owner charts years of search demand for tracked keywords, Trends style", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "trends");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const today = new Date();
+  const monthsAgo = (ago) => {
+    const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - ago, 1));
+    return date.toISOString().slice(0, 7);
+  };
+  const keywords = { "widget pricing": 900, "cheap widgets": 400 };
+  const keywordVolumeMonths = Object.entries(keywords).flatMap(([keyword, base]) =>
+    Array.from({ length: 36 }, (_, index) => ({
+      provider: "google_ads",
+      market: "US",
+      keyword,
+      month: monthsAgo(index + 1),
+      volume: Math.round(base * (1 + (35 - index) / 70) * (monthsAgo(index + 1).endsWith("-12") ? 1.6 : 1))
+    }))
+  );
+  const serpSnapshots = Object.keys(keywords).flatMap((keyword, offset) =>
+    [6, 3, 1].map((ago, index) => ({
+      site_domain: "acme-widgets.example",
+      keyword,
+      market: "US",
+      checked_at: `${monthsAgo(ago)}-10T09:00:00.000Z`,
+      position: 9 - index * 3 + offset,
+      url: "https://acme-widgets.example/pricing",
+      results_json: "[]"
+    }))
+  );
+  const rankTracking = {
+    status: "ready",
+    market: "US",
+    domain: "acme-widgets.example",
+    competitors: [],
+    checkedAt: new Date().toISOString(),
+    keywords: Object.keys(keywords).map((keyword) => ({
+      keyword,
+      position: 3,
+      url: "https://acme-widgets.example/pricing",
+      competitors: {},
+      difficulty: 30,
+      top: [],
+      history: [],
+      previousPosition: null
+    })),
+    summary: { tracked: 2, top10: 2, top3: 2, averageDifficulty: 30 },
+    warnings: []
+  };
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, rankTracking, serpSnapshots, keywordVolumeMonths }
+    })
+  ).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", { name: "How demand for your keywords moves" });
+  await expect(panel.getByRole("button", { name: "widget pricing" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByText("Busiest in Dec", { exact: false }).first()).toBeVisible();
+  await expect(panel.getByText("36 months stored.", { exact: false }).first()).toBeVisible();
+  const chart = panel.getByRole("img", { name: /Search interest by month/ });
+  await chart.hover({ position: { x: 200, y: 100 } });
+  await expect(panel.getByRole("status")).toContainText("searches");
+  await panel.getByRole("button", { name: "Your position" }).click();
+  await expect(panel.getByRole("img", { name: /Your position by month/ })).toBeVisible();
+  await panel.getByRole("button", { name: "2 years" }).click();
+  await panel.getByText("Show as a table").click();
+  await expect(panel.getByRole("table")).toContainText("#");
+  await expect(panel.getByRole("row")).toHaveCount(25);
+  await panel.getByRole("button", { name: "cheap widgets" }).click();
+  await expect(panel.getByRole("button", { name: "cheap widgets" })).toHaveAttribute("aria-pressed", "false");
+  await expect(panel.getByRole("button", { name: "widget pricing" })).toHaveAttribute("aria-pressed", "true");
+  await panel.screenshot({ path: testInfo.outputPath("keyword-trends.png") });
+  await panel.getByRole("button", { name: "Search interest" }).click();
+  await panel.getByRole("button", { name: "cheap widgets" }).click();
+  await panel.getByRole("button", { name: "All" }).click();
+  await expect(panel.getByRole("button", { name: "cheap widgets" })).toHaveAttribute("aria-pressed", "true");
+  await panel.screenshot({ path: testInfo.outputPath("keyword-trends-interest.png") });
+  if (isMobile) {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow, "no horizontal scroll on a phone").toBe(false);
+  }
+});
+
 test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources", async ({
   page,
   request,
