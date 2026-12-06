@@ -1,0 +1,29 @@
+{
+  "name": "seofixkit",
+  "version": "0.1.0",
+  "description": "SEO Fix Kit on the command line: audits, AI visibility and a CI gate, with --json and a mock mode.",
+  "type": "module",
+  "bin": {
+    "seofixkit": "./bin/seofixkit.js"
+  },
+  "exports": "./cli.js",
+  "files": [
+    "bin",
+    "cli.js",
+    "mock.js",
+    "README.md"
+  ],
+  "dependencies": {
+    "@seofixkit/sdk": "^0.9.0"
+  },
+  "license": "MIT",
+  "homepage": "https://seofixkit.com/docs/api",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nishfleet/seo-fix-kit.git",
+    "directory": "integrations/cli"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
