@@ -1,6 +1,7 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
+import { applyAppearance, printInLight, subscribeAppearance } from "../lib/appearance.js";
 import { Icon } from "./Icon.jsx";
 import { KeyboardShortcuts } from "./KeyboardShortcuts.jsx";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
@@ -10,6 +11,19 @@ const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => 
 
 export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showOps = false, children }) {
   const who = userEmail || ownerEmail;
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.dataset.theme;
+    applyAppearance();
+    const stopPrint = printInLight();
+    const stopSystem = subscribeAppearance(() => {});
+    return () => {
+      stopPrint();
+      stopSystem();
+      if (previous) root.dataset.theme = previous;
+      else delete root.dataset.theme;
+    };
+  }, []);
   const active = section === "report" ? "reports" : section;
   const items = showOps
     ? [...APP_SECTIONS, { key: "admin", icon: "pulse", label: "Ops", path: "/beta/admin" }]
