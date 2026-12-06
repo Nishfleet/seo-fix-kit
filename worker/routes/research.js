@@ -1,7 +1,13 @@
 import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
-import { GAP_MAX_COMPETITORS, METRICS_MAX_KEYWORDS, keywordGap } from "../../shared/research-data.js";
+import {
+  BACKLINK_REPORTS,
+  GAP_MAX_COMPETITORS,
+  INTERSECT_MAX_RIVALS,
+  METRICS_MAX_KEYWORDS,
+  keywordGap
+} from "../../shared/research-data.js";
 import { discoveredCompetitors, latestByKeyword } from "../../shared/serp-insights.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -9,6 +15,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import {
   ResearchError,
   backlinkDepth,
+  backlinkReport,
   competitorDomains,
   keywordGapResearch,
   keywordMetrics,
@@ -136,9 +143,28 @@ async function runSerp(env, who, report, input, options) {
 }
 
 async function runBacklinks(env, who, report, input, options) {
-  const target = input?.target ? domainFrom(input.target) : registrableDomain(report?.url || "");
+  const own = registrableDomain(report?.url || "");
+  const kind = BACKLINK_REPORTS.includes(input?.report) ? input.report : "summary";
+  if (kind === "intersect") {
+    const listed = Array.isArray(input?.rivals) ? input.rivals : String(input?.rivals || "").split(",");
+    const rivals = [...new Set(listed.map(domainFrom).filter((domain) => domain && domain !== own))];
+    if (!rivals.length) return jsonNoStore({ error: "Enter at least one rival domain, like rival.com." }, 400);
+    if (rivals.length > INTERSECT_MAX_RIVALS)
+      return jsonNoStore({ error: `Compare up to ${INTERSECT_MAX_RIVALS} rivals at a time.` }, 400);
+    try {
+      return jsonNoStore({
+        ok: true,
+        links: await backlinkReport(env, who, { report: kind, rivals, own }, options)
+      });
+    } catch (error) {
+      return failure(error);
+    }
+  }
+  const target = input?.target ? domainFrom(input.target) : own;
   if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
   try {
+    if (kind !== "summary")
+      return jsonNoStore({ ok: true, links: await backlinkReport(env, who, { report: kind, target }, options) });
     return jsonNoStore({ ok: true, backlinks: await backlinkDepth(env, who, { target }, options) });
   } catch (error) {
     return failure(error);

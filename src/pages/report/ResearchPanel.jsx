@@ -44,6 +44,119 @@ function KeywordTable({ rows, ranked = false, gap = false }) {
   );
 }
 
+const LINK_REPORTS = [
+  { id: "summary", label: "Overview and trend" },
+  { id: "backlinks", label: "Best backlinks" },
+  { id: "referring_domains", label: "Referring domains" },
+  { id: "anchors", label: "Anchor text" },
+  { id: "new_lost", label: "New and lost, last 30 days" },
+  { id: "intersect", label: "Sites that link to rivals, not you" }
+];
+
+function LinkRows({ links }) {
+  if (!links.rows.length) return <p className="field-note">Nothing came back for that.</p>;
+  const { report } = links;
+  return (
+    <div className="search-performance-scroll">
+      <table className="search-performance-table">
+        <thead>
+          {report === "referring_domains" && (
+            <tr>
+              <th scope="col">Domain</th>
+              <th scope="col">Rank</th>
+              <th scope="col">Backlinks</th>
+              <th scope="col">First seen</th>
+            </tr>
+          )}
+          {report === "anchors" && (
+            <tr>
+              <th scope="col">Anchor text</th>
+              <th scope="col">Referring domains</th>
+              <th scope="col">Backlinks</th>
+            </tr>
+          )}
+          {report === "intersect" && (
+            <tr>
+              <th scope="col">Linking site</th>
+              <th scope="col">Rank</th>
+              {links.rivals.map((rival) => (
+                <th key={rival} scope="col">
+                  {rival}
+                </th>
+              ))}
+            </tr>
+          )}
+          {(report === "backlinks" || report === "new_lost") && (
+            <tr>
+              <th scope="col">Linking page</th>
+              <th scope="col">Points to</th>
+              <th scope="col">Anchor</th>
+              <th scope="col">Rank</th>
+              <th scope="col">{report === "new_lost" ? "Status" : "Follow"}</th>
+            </tr>
+          )}
+        </thead>
+        <tbody>
+          {links.rows.map((row, index) => {
+            if (report === "referring_domains")
+              return (
+                <tr key={row.domain}>
+                  <th scope="row">{row.domain}</th>
+                  <td>{dash(row.rank)}</td>
+                  <td>{count(row.backlinks)}</td>
+                  <td>{dash(row.firstSeen)}</td>
+                </tr>
+              );
+            if (report === "anchors")
+              return (
+                <tr key={`${row.anchor}-${index}`}>
+                  <th scope="row">{row.anchor || "(no text)"}</th>
+                  <td>{count(row.referringDomains)}</td>
+                  <td>{count(row.backlinks)}</td>
+                </tr>
+              );
+            if (report === "intersect")
+              return (
+                <tr key={row.domain}>
+                  <th scope="row">{row.domain}</th>
+                  <td>{dash(row.rank)}</td>
+                  {links.rivals.map((rival) => (
+                    <td key={rival}>{count(row.linksTo[rival])}</td>
+                  ))}
+                </tr>
+              );
+            return (
+              <tr key={`${row.from}-${index}`}>
+                <th scope="row">
+                  <a href={row.from} rel="noreferrer nofollow" target="_blank">
+                    {row.fromDomain || row.from}
+                  </a>
+                </th>
+                <td>{row.to}</td>
+                <td>{row.anchor || "—"}</td>
+                <td>{dash(row.rank)}</td>
+                <td>
+                  {report === "new_lost" ? (
+                    row.lost ? (
+                      <>Lost {row.lostOn}</>
+                    ) : (
+                      <>New {row.firstSeen}</>
+                    )
+                  ) : row.dofollow ? (
+                    "Follow"
+                  ) : (
+                    "Nofollow"
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function useAction(path) {
   const [state, setState] = useState({ status: "idle", error: "", data: null });
   async function run(body) {
@@ -69,11 +182,13 @@ export default function ResearchPanel({ reportId }) {
   });
   const [keywordForm, setKeywordForm] = useState({ mode: "ranked", seed: "", target: "" });
   const [linkTarget, setLinkTarget] = useState("");
+  const [linkReport, setLinkReport] = useState("summary");
   const keywords = useAction(`${base}/keyword-research`);
   const links = useAction(`${base}/backlink-depth`);
   if (!status.data?.available) return null;
   const research = keywords.data?.research;
   const backlinks = links.data?.backlinks;
+  const linkRows = links.data?.links;
   return (
     <section className="research-panel" aria-labelledby="research-heading">
       <div className="section-heading">
@@ -144,18 +259,45 @@ export default function ResearchPanel({ reportId }) {
         className="content-score-form research-links-form"
         onSubmit={(event) => {
           event.preventDefault();
-          links.run(linkTarget ? { target: linkTarget } : {});
+          if (linkReport === "intersect") links.run({ report: linkReport, rivals: linkTarget });
+          else links.run({ report: linkReport, ...(linkTarget ? { target: linkTarget } : {}) });
         }}
       >
         <label>
-          Backlinks for (leave empty for your site)
-          <input onChange={(event) => setLinkTarget(event.target.value)} placeholder="rival.com" value={linkTarget} />
+          Report
+          <select onChange={(event) => setLinkReport(event.target.value)} value={linkReport}>
+            {LINK_REPORTS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {linkReport === "intersect"
+            ? "Rivals, up to 3, separated by commas"
+            : "Backlinks for (leave empty for your site)"}
+          <input
+            onChange={(event) => setLinkTarget(event.target.value)}
+            placeholder={linkReport === "intersect" ? "rival.com, other.com" : "rival.com"}
+            value={linkTarget}
+          />
         </label>
         <button className="app-button-secondary" disabled={links.status === "loading"} type="submit">
           {links.status === "loading" ? "Looking up…" : "Check backlinks"}
         </button>
       </form>
       {links.status === "error" && <StatusMessage tone="error">{links.error}</StatusMessage>}
+      {linkRows && (
+        <div aria-live="polite">
+          <h3>{linkRows.target || linkRows.rivals.join(", ")}</h3>
+          <p className="field-note">
+            Up to 100 rows, refreshed weekly.{" "}
+            {linkRows.cached ? "From this week’s lookup, at no cost." : "One paid lookup."}
+          </p>
+          <LinkRows links={linkRows} />
+        </div>
+      )}
       {backlinks?.summary && (
         <div aria-live="polite">
           <h3>{backlinks.target}</h3>

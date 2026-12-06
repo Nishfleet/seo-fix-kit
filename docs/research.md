@@ -1,8 +1,8 @@
 # Keyword and backlink research (pay per call)
 
 The report's "Keyword and link research" panel, `POST /v1/audits/{id}/keyword-research`,
-`POST /v1/audits/{id}/backlink-depth` and the MCP tools `keyword_research` and
-`backlink_history` look up data on demand from DataForSEO, paid per call from the
+`POST /v1/audits/{id}/backlink-depth` and the MCP tools `keyword_research`,
+`backlink_report` and `backlink_history` look up data on demand from DataForSEO, paid per call from the
 plan's monthly data allowance (`shared/spend-budget.js`) and inside the daily
 ceiling. There is no subscription and no bulk purchase. We still don't try to
 match Ahrefs or Semrush on whole-web size (`docs/market.md`): these lookups narrow
@@ -17,6 +17,9 @@ the gap for the keywords and domains a customer actually asks about.
 | Google page one | `serp/google/organic/live/advanced` (or Serper) | the results call's cost | 6 days per market and term |
 | Backlink summary | `backlinks/summary/live` | $0.025 | 7 days per domain |
 | 12-month backlink history | `backlinks/history/live` | $0.025 | 30 days per domain |
+| Backlinks report (`report`: backlinks, new_lost) | `backlinks/backlinks/live`, 100 rows, one per domain | $0.023 | 7 days per domain |
+| Referring domains / anchors | `backlinks/referring_domains/live`, `backlinks/anchors/live`, 100 rows | $0.023 | 7 days per domain |
+| Link intersect (`report: intersect`, up to 3 rivals) | `backlinks/domain_intersection/live`, excluding the audited site | $0.023 | 7 days per rival set |
 
 Each keyword row has search volume, difficulty, CPC, competition and intent. A
 ranked lookup for another domain also returns `gap`: their top-20 keywords where the

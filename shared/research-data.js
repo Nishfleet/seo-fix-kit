@@ -214,3 +214,81 @@ export function multiKeywordGap(ownRows, rivals, { ownDomain = "", limit = RESEA
     .filter((group) => group.count > 0);
   return { keywords, groups, brandedRemoved: branded };
 }
+
+export const BACKLINK_LIST_ROWS = 100;
+export const BACKLINK_LIST_COST_USD = Number((0.02 + 0.00003 * BACKLINK_LIST_ROWS).toFixed(4));
+export const BACKLINK_REPORTS = Object.freeze(["backlinks", "referring_domains", "anchors", "new_lost", "intersect"]);
+export const INTERSECT_MAX_RIVALS = 3;
+
+const items = (payload) => {
+  const list = firstResult(payload)?.items;
+  return Array.isArray(list) ? list : [];
+};
+const day = (value) => (value ? String(value).slice(0, 10) : null);
+const text = (value, max = 300) =>
+  String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+export function parseBacklinkList(payload) {
+  return items(payload)
+    .map((item) => ({
+      from: text(item?.url_from, 500),
+      fromDomain: text(item?.domain_from, 200),
+      to: text(item?.url_to, 500),
+      anchor: text(item?.anchor, 200),
+      dofollow: item?.dofollow === true,
+      rank: num(item?.domain_from_rank ?? item?.rank),
+      firstSeen: day(item?.first_seen),
+      lostOn: day(item?.lost_date),
+      lost: Boolean(item?.is_lost || item?.lost_date)
+    }))
+    .filter((row) => row.from && row.to);
+}
+
+export function parseReferringDomains(payload) {
+  return items(payload)
+    .map((item) => ({
+      domain: text(item?.domain, 200),
+      rank: num(item?.rank),
+      backlinks: num(item?.backlinks),
+      dofollowBacklinks:
+        num(item?.referring_links_attributes?.nofollow) === null || num(item?.backlinks) === null
+          ? null
+          : Math.max(0, num(item.backlinks) - num(item.referring_links_attributes.nofollow)),
+      firstSeen: day(item?.first_seen),
+      spamScore: num(item?.backlinks_spam_score)
+    }))
+    .filter((row) => row.domain);
+}
+
+export function parseAnchors(payload) {
+  return items(payload)
+    .map((item) => ({
+      anchor: text(item?.anchor, 200),
+      backlinks: num(item?.backlinks),
+      referringDomains: num(item?.referring_domains),
+      firstSeen: day(item?.first_seen)
+    }))
+    .filter((row) => row.anchor || row.backlinks);
+}
+
+export function parseDomainIntersection(payload, rivals) {
+  return items(payload)
+    .map((item) => {
+      const sides = Object.values(item?.domain_intersection || {}).filter(Boolean);
+      const domain = text(sides.find((side) => side?.domain)?.domain, 200);
+      const linksTo = {};
+      sides.forEach((side, index) => {
+        const rival = text(side?.target, 200) || rivals[index] || "";
+        if (rival) linksTo[rival] = num(side?.backlinks);
+      });
+      return {
+        domain,
+        rank: Math.max(...sides.map((side) => num(side?.rank) ?? 0), 0) || null,
+        linksTo
+      };
+    })
+    .filter((row) => row.domain);
+}

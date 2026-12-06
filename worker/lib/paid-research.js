@@ -3,6 +3,8 @@ import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import {
   BACKLINKS_HISTORY_COST_USD,
+  BACKLINK_LIST_COST_USD,
+  BACKLINK_LIST_ROWS,
   BACKLINKS_SUMMARY_COST_USD,
   COMPETITORS_COST_USD,
   COMPETITOR_ROWS,
@@ -11,7 +13,11 @@ import {
   RESEARCH_ROWS,
   historyTrend,
   multiKeywordGap,
+  parseAnchors,
   parseBacklinkHistory,
+  parseBacklinkList,
+  parseDomainIntersection,
+  parseReferringDomains,
   parseBacklinkSummary,
   parseCompetitorDomains,
   parseKeywordOverview,
@@ -31,7 +37,8 @@ const CACHE = {
   summary: 7 * DAY_MS,
   history: 30 * DAY_MS,
   overview: 30 * DAY_MS,
-  competitors: 14 * DAY_MS
+  competitors: 14 * DAY_MS,
+  links: 7 * DAY_MS
 };
 
 export const researchOn = (env) => dataForSeoOn(env) && String(env?.PAID_RESEARCH ?? "").trim() !== "false";
@@ -281,6 +288,82 @@ export async function backlinkDepth(env, who, { target }, { fetcher = vendorFetc
       trend: historyTrend(history.history),
       checkedAt: summary.checkedAt,
       cached: summary.cached && history.cached
+    };
+  });
+}
+
+function linkTask(report, { target, rivals = [], own = "" }, now) {
+  const base = { limit: BACKLINK_LIST_ROWS, include_subdomains: true, rank_scale: "one_hundred" };
+  if (report === "referring_domains")
+    return { path: "/backlinks/referring_domains/live", task: { ...base, target, order_by: ["rank,desc"] } };
+  if (report === "anchors")
+    return { path: "/backlinks/anchors/live", task: { ...base, target, order_by: ["referring_domains,desc"] } };
+  if (report === "new_lost") {
+    const since = new Date(now - 30 * DAY_MS).toISOString().slice(0, 10);
+    return {
+      path: "/backlinks/backlinks/live",
+      task: {
+        ...base,
+        target,
+        mode: "one_per_domain",
+        backlinks_status_type: "all",
+        filters: [["first_seen", ">", since], "or", ["lost_date", ">", since]],
+        order_by: ["first_seen,desc"]
+      }
+    };
+  }
+  if (report === "intersect")
+    return {
+      path: "/backlinks/domain_intersection/live",
+      task: {
+        ...base,
+        targets: Object.fromEntries(rivals.map((rival, index) => [String(index + 1), rival])),
+        exclude_targets: own ? [own] : [],
+        intersection_mode: "all",
+        order_by: ["1.rank,desc"]
+      }
+    };
+  return {
+    path: "/backlinks/backlinks/live",
+    task: {
+      ...base,
+      target,
+      mode: "one_per_domain",
+      backlinks_status_type: "live",
+      order_by: ["domain_from_rank,desc"]
+    }
+  };
+}
+
+function parseLinks(report, payload, rivals) {
+  if (report === "referring_domains") return parseReferringDomains(payload);
+  if (report === "anchors") return parseAnchors(payload);
+  if (report === "intersect") return parseDomainIntersection(payload, rivals);
+  return parseBacklinkList(payload);
+}
+
+export async function backlinkReport(
+  env,
+  who,
+  { report, target = "", rivals = [], own = "" },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
+    const subject = report === "intersect" ? [...rivals].sort().join("+") + (own ? `-${own}` : "") : target;
+    const key = `link-cache/dataforseo-${report}/${await sha256(subject)}.json`;
+    const loaded = await cached(env, key, CACHE.links, now, async () => {
+      const refund = charge(BACKLINK_LIST_COST_USD);
+      const { path, task } = linkTask(report, { target, rivals, own }, now);
+      const payload = await ask(env, path, task, fetcher).catch(refund);
+      return { rows: parseLinks(report, payload, rivals) };
+    });
+    return {
+      report,
+      target: report === "intersect" ? null : target,
+      rivals: report === "intersect" ? rivals : [],
+      rows: loaded.rows,
+      checkedAt: loaded.checkedAt,
+      cached: loaded.cached
     };
   });
 }
