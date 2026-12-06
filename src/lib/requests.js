@@ -321,6 +321,9 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
+export const requestEmailChange = async (newEmail) =>
+  send("POST", "/api/account/email", { newEmail }, "The confirmation email didn’t send. Try again.");
+
 export const fetchAuditLog = async (before = "") =>
   apiFetch(`/api/account/audit-log${before ? `?before=${encodeURIComponent(before)}` : ""}`, {
     fallbackError: "Account activity didn’t load. Try again."

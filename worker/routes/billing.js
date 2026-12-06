@@ -12,6 +12,7 @@ import { addonForProductIds, configuredAddons, discountCodesOn } from "../../sha
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import { cancelDodoNow, fetchDodoSubscription } from "../lib/retention.js";
+import { currentAccountEmail } from "../lib/email-change.js";
 import { proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
 import {
   DODO_DISPUTE_EVENTS,
@@ -2642,6 +2643,7 @@ async function handleDodoWebhook(request, env, ctx) {
   const isSubscriptionEvent = isDodoSubscriptionEvent(eventType);
   const payment = isSubscriptionEvent ? {} : extractDodoPayment(event?.data || {});
   const subscription = isSubscriptionEvent ? extractDodoSubscription(event?.data || {}) : null;
+  await followEmailMoves(env, isSubscriptionEvent ? subscription : payment);
   const webhookIdentity = isSubscriptionEvent
     ? { paymentId: subscription?.subscriptionId || "", metadataFixRequestId: "" }
     : payment;
@@ -2689,6 +2691,13 @@ async function handleDodoWebhook(request, env, ctx) {
       payment.metadataFixRequestId || ""
     );
     return jsonNoStore({ error: "Webhook processing failed." }, 500);
+  }
+}
+
+async function followEmailMoves(env, record) {
+  if (!record) return;
+  for (const field of ["metadataOwnerEmail", "customerEmail"]) {
+    if (record[field]) record[field] = await currentAccountEmail(env, record[field]);
   }
 }
 

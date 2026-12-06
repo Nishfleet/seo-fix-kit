@@ -14,7 +14,7 @@ import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/App
 import { formatDate } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
-import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
+import { deleteOwnAccount, fetchBillingSummary, requestEmailChange } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 
@@ -62,6 +62,51 @@ function ManageBillingButton() {
       </p>
       {open.isError && <StatusMessage tone="error">{open.error.message}</StatusMessage>}
     </div>
+  );
+}
+
+function SignInEmailCard({ email }) {
+  const [newEmail, setNewEmail] = useState("");
+  const change = useMutation({ mutationFn: requestEmailChange });
+  const typed = newEmail.trim();
+  return (
+    <section className="app-card" aria-labelledby="sign-in-email-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="sign-in-email-title">Sign-in email</h2>
+          <p className="app-card-subtle">
+            You sign in as <strong>{email}</strong>. Change it and your reports, sites, plan, teammates and connections
+            move with you. We send a link to the new address, and nothing changes until you open it.
+          </p>
+        </div>
+      </div>
+      <form
+        className="developer-webhook-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (typed) change.mutate(typed);
+        }}
+      >
+        <label htmlFor="new-sign-in-email">New email</label>
+        <div className="audit-row">
+          <input
+            autoCapitalize="none"
+            autoComplete="email"
+            id="new-sign-in-email"
+            inputMode="email"
+            onChange={(event) => setNewEmail(event.target.value)}
+            spellCheck={false}
+            type="email"
+            value={newEmail}
+          />
+          <button className="app-button-secondary" disabled={!typed || change.isPending} type="submit">
+            {change.isPending ? "Sending…" : "Send confirmation link"}
+          </button>
+        </div>
+      </form>
+      {change.isError && <StatusMessage tone="error">{change.error.message}</StatusMessage>}
+      {change.isSuccess && <StatusMessage tone="success">{change.data?.message}</StatusMessage>}
+    </section>
   );
 }
 
@@ -506,6 +551,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         <SearchTermSharingCard />
         <ActivityCard />
       </Suspense>
+      <SignInEmailCard email={billing?.owner?.email || ownerEmail} />
       <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
     </div>
   );
