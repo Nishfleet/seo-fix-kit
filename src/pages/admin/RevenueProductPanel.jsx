@@ -209,7 +209,7 @@ function ChannelSection({ channels }) {
     <Section
       eyebrow="LTV by channel"
       title="Lifetime revenue by first touch"
-      note="First touch is the utm_source or referrer saved at sign-up. Revenue is kept Fix Packs (USD) plus subscription MRR for every month paid."
+      note="First touch is the utm_source or referrer from the earliest sign-up. Revenue is every kept USD payment over the customer's lifetime: Fix Packs plus each subscription charge, before tax. Plans with no payment on record are estimated from MRR."
     >
       <Table
         caption="Lifetime value by first-touch channel"
