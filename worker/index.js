@@ -627,6 +627,9 @@ for (const path of [
   "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
   "/api/reports/:id/keyword-research",
+  "/api/reports/:id/keyword-gap",
+  "/api/reports/:id/keyword-metrics",
+  "/api/reports/:id/serp-results",
   "/api/reports/:id/backlink-depth",
   "/api/reports/:id/rank-history",
   "/api/reports/:id/link-outreach/*",
@@ -781,6 +784,9 @@ app.get("/api/reports/:id/rank-depth", route(rankDepth.getReportRankDepth));
 app.put("/api/reports/:id/rank-depth", route(rankDepth.saveReportRankDepth));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
 app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
+app.post("/api/reports/:id/keyword-gap", route(research.postKeywordGap));
+app.post("/api/reports/:id/keyword-metrics", route(research.postKeywordMetrics));
+app.post("/api/reports/:id/serp-results", route(research.postSerpResults));
 app.post("/api/reports/:id/backlink-depth", route(research.postBacklinkDepth));
 app.post("/api/reports/:id/rank-history", route(postReportRankImport));
 app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
