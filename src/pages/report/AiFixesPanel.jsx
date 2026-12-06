@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { AI_FIX_LIMITS, descriptionPixels, titlePixels } from "../../../shared/ai-page-fixes.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { aiFixAction, loadAiFixes } from "../../lib/requests.js";
 import "./AiFixesPanel.css";
+
+const GoldenPages = lazy(() => import("./GoldenPages.jsx"));
 
 const KINDS = [
   { key: "title", label: "Titles" },
@@ -150,14 +152,18 @@ export default function AiFixesPanel({ reportId }) {
     queryClient.invalidateQueries({ queryKey: queryKeys.cmsFixes(reportId), exact: true });
   };
   const generate = useMutation({
-    mutationFn: () => aiFixAction(reportId, "generate", {}),
+    mutationFn: (/** @type {Record<string, unknown> | void} */ body) => aiFixAction(reportId, "generate", body || {}),
     onSuccess: (result) => {
       saved(result);
+      if (result.baselines)
+        queryClient.invalidateQueries({ queryKey: [...queryKeys.cmsFixes(reportId), "golden"], exact: true });
       setMessage({
         tone: "good",
         text: result.stoppedForAllowance
           ? `Wrote ${result.written} fixes, then stopped: this month's AI allowance is used up.`
-          : `Wrote ${result.written} fixes. Review them below.`
+          : result.baselines
+            ? `Wrote ${result.written} fixes from each page’s top searches and saved a 28-day click baseline for ${result.baselines} page${result.baselines === 1 ? "" : "s"}. Review them below.`
+            : `Wrote ${result.written} fixes. Review them below.`
       });
     },
     onError: (caught) => setMessage({ tone: "error", text: caught.message })
@@ -206,13 +212,25 @@ export default function AiFixesPanel({ reportId }) {
         <button
           className={drafts.length ? "app-button-secondary" : "app-button"}
           disabled={generate.isPending}
-          onClick={() => generate.mutate()}
+          onClick={() => generate.mutate(undefined)}
           type="button"
         >
           {generate.isPending ? "Writing… this takes a minute" : drafts.length ? "Write again" : "Write fixes with AI"}
         </button>
       ) : (
         <p className="cms-note">AI-written fixes are switching on soon.</p>
+      )}
+      {data.configured && (
+        <Suspense fallback={null}>
+          <GoldenPages
+            busy={generate.isPending}
+            onWrite={(pageUrls) => {
+              setKind("title");
+              generate.mutate({ kinds: ["meta"], pageUrls, source: "golden" });
+            }}
+            reportId={reportId}
+          />
+        </Suspense>
       )}
       {data.configured && (data.pages || []).length > 0 && (
         <SchemaFromUrl busy={fromUrl.isPending} onStart={(body) => fromUrl.mutate(body)} pages={data.pages} />

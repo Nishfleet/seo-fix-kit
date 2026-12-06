@@ -42,6 +42,7 @@ import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-ran
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
+import { gateGoldenPages } from "./golden-pages.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
@@ -825,7 +826,8 @@ export function createAuditEngine({
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
-        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys)
+        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys),
+        goldenPages: gateGoldenPages(options.searchOpportunities.goldenPages, pages)
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
