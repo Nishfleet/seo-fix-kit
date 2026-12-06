@@ -125,7 +125,97 @@ export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) 
   const budget = planBudget + credits;
   const ownerLeft = Math.max(0, budget - ownerSpent);
   const globalLeft = Math.max(0, dailyCeiling(env) - todaySpent);
-  return createAllowance(Math.min(ownerLeft, globalLeft), 0);
+  const limits = [{ owner: GLOBAL_OWNER, period: spendDay(now), vendor: GLOBAL_VENDOR, cap: dailyCeiling(env) }];
+  if (metered) limits.push({ owner: ownerEmail, period: spendMonth(now), vendor: RESERVED_VENDOR, cap: budget });
+  return reservingAllowance(env, limits, Math.min(ownerLeft, globalLeft), { ownerEmail, now });
+}
+
+const RESERVED_VENDOR = "reserved";
+const RESERVE_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at)
+  SELECT ?1, ?2, ?3, 1, ?4, ?5
+   WHERE (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE owner_email = ?1 AND month = ?2) + ?4 <= ?6 + 1e-9
+  ON CONFLICT (owner_email, month, vendor) DO UPDATE SET
+  calls = calls + 1, usd = usd + excluded.usd, updated_at = excluded.updated_at`;
+const RELEASE_SPEND = `UPDATE vendor_spend SET calls = MAX(0, calls - ?4), usd = MAX(0, usd - ?5), updated_at = ?6
+  WHERE owner_email = ?1 AND month = ?2 AND vendor = ?3`;
+
+function reservingAllowance(env, limits, startLeft, { ownerEmail, now }) {
+  const db = env.WAITLIST_DB;
+  const stamp = () => new Date(now).toISOString();
+  let left = Math.max(0, startLeft);
+  let used = 0;
+  let calls = 0;
+  let settled = false;
+  const pending = [];
+  const release = (taken, usd, count = 1) =>
+    Promise.all(
+      taken.map((limit) =>
+        db.prepare(RELEASE_SPEND).bind(limit.owner, limit.period, limit.vendor, count, usd, stamp()).run()
+      )
+    );
+  const reserveAll = async (cost) => {
+    const taken = [];
+    try {
+      for (const limit of limits) {
+        const result = await db
+          .prepare(RESERVE_SPEND)
+          .bind(limit.owner, limit.period, limit.vendor, cost, stamp(), limit.cap)
+          .run();
+        if (Number(result?.meta?.changes || 0) !== 1) {
+          await release(taken, cost);
+          return false;
+        }
+        taken.push(limit);
+      }
+      return true;
+    } catch {
+      await release(taken, cost).catch(() => {});
+      return false;
+    }
+  };
+  return {
+    async take(costUsd) {
+      const cost = Math.max(0, Number(costUsd) || 0);
+      if (cost > left + 1e-9) return false;
+      left -= cost;
+      if (cost > 0 && !(await reserveAll(cost))) {
+        left = 0;
+        return false;
+      }
+      used += cost;
+      calls += 1;
+      return true;
+    },
+    refund(costUsd) {
+      const cost = Math.max(0, Number(costUsd) || 0);
+      if (!calls || cost > used + 1e-9) return;
+      left += cost;
+      used -= cost;
+      calls -= 1;
+      if (cost > 0) pending.push(release(limits, cost).catch(() => {}));
+    },
+    async settle(vendor) {
+      await Promise.all(pending);
+      if (settled || !calls) return;
+      settled = true;
+      if (!ownerEmail || !vendor || vendor === RESERVED_VENDOR) return;
+      const amount = Number(used.toFixed(6));
+      const owner = limits.find((limit) => limit.vendor === RESERVED_VENDOR);
+      const byVendor = db.prepare(UPSERT_SPEND).bind(ownerEmail, spendMonth(now), vendor, calls, amount, stamp());
+      if (!owner) return void (await byVendor.run());
+      const unreserve = db.prepare(RELEASE_SPEND).bind(owner.owner, owner.period, owner.vendor, calls, amount, stamp());
+      await db.batch([unreserve, byVendor]);
+    },
+    get left() {
+      return left;
+    },
+    get used() {
+      return Number(used.toFixed(6));
+    },
+    get calls() {
+      return calls;
+    }
+  };
 }
 
 export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", now = Date.now()) {
@@ -150,7 +240,21 @@ const UPSERT_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, call
   calls = calls + excluded.calls, usd = usd + excluded.usd, updated_at = excluded.updated_at`;
 
 export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date.now()) {
-  if (!allowance?.calls || !env?.WAITLIST_DB) return;
+  if (!env?.WAITLIST_DB) return;
+  if (typeof allowance?.settle === "function") {
+    try {
+      await allowance.settle(vendor);
+      if (!allowance.calls) return;
+      const day = spendDay(now);
+      const today = await spentUsd(env, GLOBAL_OWNER, day);
+      const ceiling = dailyCeiling(env);
+      if (today >= ceiling && today - allowance.used < ceiling) await alertCeiling(env, today, ceiling, day);
+    } catch {
+      return;
+    }
+    return;
+  }
+  if (!allowance?.calls) return;
   const stamp = new Date(now).toISOString();
   const day = spendDay(now);
   const keys = [[GLOBAL_OWNER, day, GLOBAL_VENDOR]];

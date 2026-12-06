@@ -78,7 +78,7 @@ export async function queueRankChecks(
   const affordable = [];
   let budgetSpent = false;
   for (const keyword of wanted) {
-    if (!allowance.take(cost)) {
+    if (!(await allowance.take(cost))) {
       budgetSpent = true;
       break;
     }

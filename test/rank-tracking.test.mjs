@@ -36,6 +36,7 @@ import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
 import { localCitationsForAudit } from "../worker/lib/local-citations.js";
 import { localRankGridForAudit } from "../worker/lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
+import { createTestD1 } from "./support/d1.mjs";
 
 function memoryBucket() {
   const objects = new Map();
@@ -226,18 +227,27 @@ test("DataForSEO answers carry AI Overview citations for the site and its rivals
 });
 
 function spendDb(spend) {
-  return {
-    prepare: (sql) => ({
-      bind: (...args) => ({
-        all: async () => ({ results: /offer_entitlements/.test(sql) ? [{ offer_key: "proof_monitoring" }] : [] }),
-        first: async () => (/vendor_spend/.test(sql) ? { usd: spend.get(`${args[0]}|${args[1]}`) || 0 } : null),
-        run: async () => {
-          const key = `${args[0]}|${args[1]}`;
-          spend.set(key, (spend.get(key) || 0) + args[4]);
-        }
-      })
-    })
-  };
+  const db = createTestD1();
+  const stamp = new Date().toISOString();
+  db.insert("offer_entitlements", {
+    id: "ent-pro",
+    owner_email: "pro@x.co",
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    provider: "dodo",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  for (const [key, usd] of spend) {
+    const [owner, month] = key.split("|");
+    db.insert("vendor_spend", { owner_email: owner, month, vendor: "seed", calls: 1, usd, updated_at: stamp });
+  }
+  db.spent = (owner, month) =>
+    db.sqlite
+      .prepare("SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ?")
+      .get(owner, month).usd;
+  return db;
 }
 
 async function trackFiveKeywords(env) {
@@ -261,13 +271,14 @@ async function trackFiveKeywords(env) {
 
 test("a plan's monthly data allowance stops paid calls once it is spent", async () => {
   const spend = new Map([[`pro@x.co|${spendMonth()}`, 4.998]]);
-  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: spendDb(spend) };
+  const db = spendDb(spend);
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: db };
   const { calls, result } = await trackFiveKeywords(env);
   assert.equal(calls, 2, "only $0.002 of the $5 Pro allowance was left");
   assert.equal(result.cost.calls, 2);
   assert.match(result.warnings.join(" "), /allowance for your plan is used up/);
-  assert.ok(Math.abs(spend.get(`pro@x.co|${spendMonth()}`) - 5) < 1e-6);
-  assert.ok(Math.abs(spend.get(`*|${new Date().toISOString().slice(0, 10)}`) - 0.002) < 1e-6);
+  assert.ok(Math.abs(db.spent("pro@x.co", spendMonth()) - 5) < 1e-6);
+  assert.ok(Math.abs(db.spent("*", new Date().toISOString().slice(0, 10)) - 0.002) < 1e-6);
 });
 
 test("the daily ceiling across all customers stops paid calls and emails one alert", async () => {

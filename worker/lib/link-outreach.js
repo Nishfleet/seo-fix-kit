@@ -266,7 +266,7 @@ export async function draftOutreachEmail(
       "PAID_FEATURE_LOCKED"
     );
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(OUTREACH_DRAFT_COST_USD))
+  if (!(await allowance.take(OUTREACH_DRAFT_COST_USD)))
     throw new LinkOutreachError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,
