@@ -1,4 +1,5 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { apiCreateContentBrief, apiScoreContentDraft } from "./content-score.js";
 import { apiGetRankDepth, apiSaveRankDepth } from "./rank-depth.js";
 import { z } from "zod";
 import { VERSION } from "../../shared/audit-engine.js";
@@ -717,6 +718,61 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiSaveRankDepth, {
         method: "PUT",
         body: { daily }
+      })
+  );
+
+  server.registerTool(
+    "content_brief",
+    {
+      title: "Build a content brief",
+      annotations: {
+        title: "Build a content brief",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key.",
+      inputSchema: z.object({
+        keyword: z.string().min(1).max(120),
+        site: z.string().max(200).optional().describe("The site the page is for, so its own pages are left out"),
+        country: z.string().length(2).optional().describe("Two-letter market, like US or GB"),
+        competitor_urls: z.array(z.string()).max(5).optional(),
+        title: z.string().max(300).optional(),
+        draft: z.string().max(400000).optional()
+      })
+    },
+    ({ keyword, site, country, competitor_urls, title, draft }) =>
+      call("/v1/content-briefs", apiCreateContentBrief, {
+        method: "POST",
+        body: {
+          keyword,
+          ...(site ? { site } : {}),
+          ...(country ? { country } : {}),
+          ...(competitor_urls ? { competitorUrls: competitor_urls } : {}),
+          ...(draft !== undefined ? { title: title || "", html: draft } : {})
+        }
+      })
+  );
+
+  server.registerTool(
+    "get_content_score",
+    {
+      title: "Score a draft against a brief",
+      annotations: { title: "Score a draft against a brief", ...READ_ONLY },
+      description:
+        "Score a draft (HTML or Markdown) out of 100 against a saved content brief, with no data calls: missing and thin terms, length against the typical competing page, where the search term appears (title, H1, first 100 words, headings), sections to add, structured data the competing pages share and a short list of actions. Call it after each edit.",
+      inputSchema: z.object({
+        brief_id: z.string().regex(/^[a-f0-9]{20}$/),
+        title: z.string().max(300).optional(),
+        draft: z.string().max(400000)
+      })
+    },
+    ({ brief_id, title, draft }) =>
+      call(`/v1/content-briefs/${brief_id}/score`, apiScoreContentDraft, {
+        method: "POST",
+        body: { title: title || "", html: draft }
       })
   );
 

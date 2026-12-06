@@ -251,6 +251,24 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
 
+    def list_content_briefs(self):
+        """List content briefs. GET /v1/content-briefs"""
+        return self.request("GET", f"/v1/content-briefs", body=None, query=None)
+
+    def create_content_brief(self, body=None):
+        """Build a content brief. POST /v1/content-briefs"""
+        return self.request("POST", f"/v1/content-briefs", body=body, query=None)
+
+    def get_content_brief(self, params=None):
+        """Get a content brief. GET /v1/content-briefs/{brief_id}"""
+        params = params or {}
+        return self.request("GET", f"/v1/content-briefs/{_need(params, 'brief_id')}", body=None, query=None)
+
+    def score_content_draft(self, params=None, body=None):
+        """Score a draft against a brief. POST /v1/content-briefs/{brief_id}/score"""
+        params = params or {}
+        return self.request("POST", f"/v1/content-briefs/{_need(params, 'brief_id')}/score", body=body, query=None)
+
     def page_check(self, body=None):
         """Check one page. POST /v1/page-check"""
         return self.request("POST", f"/v1/page-check", body=body, query=None)

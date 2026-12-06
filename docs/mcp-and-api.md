@@ -66,6 +66,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `get_keyword_trends` | Month-by-month search interest (0-100), volume and your average position for up to 5 tracked keywords, with year-on-year change and busiest month, from stored monthly volumes |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
+| `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days) |
+| `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
 | `get_rank_positions` | Latest position to 100 per tracked keyword, depth checked, change and 14 checks of history |
 | `set_daily_rank_checks` | Turn daily top-30 rank checks with drop alerts on or off (Pro, Agency) |
 | `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
@@ -174,6 +176,13 @@ steps under `project.verification`. Sites past your plan's limit are not added; 
 `limit` field shows how many fit. A single `POST /v1/projects` past the limit answers 402
 with `code: "SITE_LIMIT"`. The same list can be pasted or uploaded as a CSV on
 the Sites page.
+
+Content briefs back the live content editor, the WordPress block editor sidebar and the
+Google Docs add-on: `POST /v1/content-briefs` (`{"keyword":"trail running shoes","site":"example.com"}`,
+optional `country`, `competitorUrls` (up to 5) and a draft as `title` + `html` or Markdown to
+score at once), `GET /v1/content-briefs`, `GET /v1/content-briefs/{brief_id}` and
+`POST /v1/content-briefs/{brief_id}/score` (`{"title":"...","html":"..."}`). See
+[content-editor.md](content-editor.md).
 
 Then manage each site with `GET /v1/sites/{host}/settings` and
 `PATCH /v1/sites/{host}/settings`. The read returns verification status, the weekly
