@@ -493,6 +493,11 @@ app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilit
 app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
+app.get("/v1/ai-visibility/sites", route(aiVisibility.getAiVisibility));
+app.get("/v1/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
+app.get("/v1/ai-visibility/sites/:id/trend", route(aiVisibility.getAiVisibilityTrend));
+app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
+app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 
 app.post("/api/audit", route(runPrivateAudit));
 app.get("/api/audit/jobs/:id", route(getAuditJob));
