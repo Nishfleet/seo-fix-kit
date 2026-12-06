@@ -1,6 +1,7 @@
 import { parseDataForSeoBacklinks, VENDOR_BACKLINKS_LIMIT } from "../../shared/backlinks.js";
 import { dataForSeoOn } from "./rank-tracking.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { vendorCallBilled } from "../../shared/spend-budget.js";
 
 const BACKLINKS_URL = "https://api.dataforseo.com/v3/backlinks/backlinks/live";
 const TIMEOUT_MS = 60_000;
@@ -53,10 +54,16 @@ export async function vendorBacklinksFor(env, job, domain, { fetcher = vendorFet
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
   if (!allowance.take(BACKLINKS_CALL_COST_USD)) return null;
   try {
-    const parsed = parseDataForSeoBacklinks(await askBacklinks(env, domain, fetcher), now);
+    const answer = await askBacklinks(env, domain, fetcher).catch((error) => {
+      if (!vendorCallBilled(error)) allowance.refund(BACKLINKS_CALL_COST_USD);
+      throw error;
+    });
+    const parsed = parseDataForSeoBacklinks(answer, now);
     if (!parsed) return null;
     const result = { ...parsed, checkedAt: new Date(now).toISOString() };
-    await env.REPORTS.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
+    await env.REPORTS.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } }).catch(
+      () => null
+    );
     return { ...result, cached: false };
   } finally {
     await recordSpend(env, ownerEmail, "dataforseo-backlinks", allowance, now);

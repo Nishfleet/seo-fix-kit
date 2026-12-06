@@ -42,13 +42,14 @@ export const aiDailyCeiling = (env) => ceilingFrom(env?.AI_SPEND_DAILY_USD, DEFA
 
 const spendDay = (now) => new Date(now).toISOString().slice(0, 10);
 
-async function spentUsd(env, owner, period) {
+async function spentUsd(env, owner, period, { failClosed = false } = {}) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ?`
   )
     .bind(owner, period)
     .first()
     .catch(() => null);
+  if (!row && failClosed) return Infinity;
   return Number(row?.usd) || 0;
 }
 
@@ -74,8 +75,8 @@ export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) 
   if (!env?.WAITLIST_DB) return createAllowance(Math.min(planBudget, dailyCeiling(env)), 0);
   const metered = plan !== "founder" && Boolean(ownerEmail);
   const [ownerSpent, todaySpent, credits] = await Promise.all([
-    metered ? spentUsd(env, ownerEmail, spendMonth(now)) : 0,
-    spentUsd(env, GLOBAL_OWNER, spendDay(now)),
+    metered ? spentUsd(env, ownerEmail, spendMonth(now), { failClosed: true }) : 0,
+    spentUsd(env, GLOBAL_OWNER, spendDay(now), { failClosed: true }),
     metered && plan ? creditsWithCarryover(env, ownerEmail, plan, spendMonth(now)) : 0
   ]);
   const budget = planBudget + credits;
