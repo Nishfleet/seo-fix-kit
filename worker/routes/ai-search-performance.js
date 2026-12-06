@@ -137,6 +137,7 @@ async function readBody(request) {
 
 const getHistory = (api) => async (request, env) => {
   const owned = await access(request, env, api);
+  if (owned.error?.status === 402 && !api) return jsonNoStore({ ok: true, locked: true, code: "PLAN_REQUIRED" });
   if (owned.error) return owned.error;
   return jsonNoStore({ ok: true, site: owned.host, ...(await aiSearchHistory(env, owned.ownerEmail, owned.host)) });
 };
