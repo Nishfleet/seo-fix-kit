@@ -253,7 +253,11 @@ export function MentionsAndRequests({ reportId }) {
             <KeywordRankRow
               key={row.id}
               tone="is-live"
-              label={`${row.author} · ${row.postedAt.slice(0, 10)} · matches ${row.matched.join(", ")}`}
+              label={
+                <>
+                  {row.author} · {row.postedAt.slice(0, 10)} · matches {row.matched.join(", ")}
+                </>
+              }
               title={
                 <a href={row.url} target="_blank" rel="noreferrer">
                   Open the request

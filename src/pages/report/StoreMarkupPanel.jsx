@@ -32,7 +32,11 @@ export default function StoreMarkupPanel({ audit }) {
         {audit.parts.map((part) => (
           <KeywordRankRow
             key={part.id}
-            label={`${part.points} of ${part.max}`}
+            label={
+              <>
+                {part.points} of {part.max}
+              </>
+            }
             title={part.label}
             detail={part.points === part.max ? "Done" : "Needs work"}
             proof={part.points === part.max ? "" : HINTS[part.id]}

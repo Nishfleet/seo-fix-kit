@@ -78,10 +78,20 @@ export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
           {reviews.leaders.map((leader) => (
             <KeywordRankRow
               key={leader.name}
-              label={`Top 3 at ${leader.points} grid points`}
+              label={<>Top 3 at {leader.points} grid points</>}
               title={leader.name}
-              detail={`${leader.ratingCount ?? "?"} reviews${pace(trend.get(leader.name))}${leader.rating ? `, ${leader.rating} stars` : ""}`}
-              proof={`You: ${reviews.yours} reviews${pace(reviewTrend?.yours?.perMonth)}${reviews.yourRating ? `, ${reviews.yourRating} stars` : ""}.`}
+              detail={
+                <>
+                  {leader.ratingCount ?? "?"} reviews{pace(trend.get(leader.name))}
+                  {leader.rating ? `, ${leader.rating} stars` : ""}
+                </>
+              }
+              proof={
+                <>
+                  You: {reviews.yours} reviews{pace(reviewTrend?.yours?.perMonth)}
+                  {reviews.yourRating ? `, ${reviews.yourRating} stars` : ""}.
+                </>
+              }
               tone={reviews.yours > (leader.ratingCount || 0) ? "is-live" : "is-lost"}
             />
           ))}

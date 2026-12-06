@@ -287,7 +287,7 @@ export default function AiCrawlerPanel({ reportId }) {
         <div aria-live="polite">
           <SilentCrawlers silent={summary.silent} />
           <div className="performance-grid">
-            <Metric label={`AI crawler visits, ${summary.windowDays} days`} value={formatCount(summary.totals.ai)} />
+            <Metric label={<>AI crawler visits, {summary.windowDays} days</>} value={formatCount(summary.totals.ai)} />
             <Metric label="Search crawler visits" value={formatCount(summary.totals.search)} />
             <Metric label="Pages AI never fetched" value={formatCount(summary.neverCrawledByAiCount)} />
             <Metric

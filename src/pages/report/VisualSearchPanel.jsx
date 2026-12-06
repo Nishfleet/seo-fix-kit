@@ -37,9 +37,13 @@ export default function VisualSearchPanel({ audit }) {
         audit.clicks || audit.impressions ? (
           <div className="keyword-rank-grid">
             <KeywordRankRow
-              label={`${formatCount(audit.clicks)} clicks`}
+              label={<>{formatCount(audit.clicks)} clicks</>}
               title="From Lens and Circle to Search"
-              detail={`${formatCount(audit.impressions)} impressions${changeText(audit.change)}`}
+              detail={
+                <>
+                  {formatCount(audit.impressions)} impressions{changeText(audit.change)}
+                </>
+              }
               proof={(audit.pages || [])
                 .filter((page) => page.clicks > 0)
                 .slice(0, 3)
@@ -50,13 +54,15 @@ export default function VisualSearchPanel({ audit }) {
             {(audit.pages || []).slice(0, 5).map((page) => (
               <KeywordRankRow
                 key={page.path}
-                label={`${formatCount(page.clicks)} clicks`}
+                label={<>{formatCount(page.clicks)} clicks</>}
                 title={page.path}
-                detail={`${formatCount(page.impressions)} impressions`}
+                detail={<>{formatCount(page.impressions)} impressions</>}
                 proof={
-                  page.previousClicks
-                    ? `${formatCount(page.previousClicks)} clicks the 28 days before`
-                    : "New in visual search"
+                  page.previousClicks ? (
+                    <>{formatCount(page.previousClicks)} clicks the 28 days before</>
+                  ) : (
+                    "New in visual search"
+                  )
                 }
                 tone={page.clicks >= page.previousClicks ? "is-live" : "is-lost"}
               />

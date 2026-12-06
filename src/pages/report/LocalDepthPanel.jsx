@@ -51,17 +51,35 @@ function VoiceSection({ voice, compare }) {
             <KeywordRankRow
               key={row.keyword}
               tone={row.topCompetitor && row.topCompetitor.share > row.share ? "is-lost" : "is-live"}
-              label={`You ${row.share}% of ${row.points} points`}
+              label={
+                <>
+                  You {row.share}% of {row.points} points
+                </>
+              }
               title={row.keyword}
               detail={
-                row.topCompetitor
-                  ? `Top competitor: ${row.topCompetitor.name}, ${row.topCompetitor.share}%`
-                  : "No competitor in the top 3"
+                row.topCompetitor ? (
+                  <>
+                    Top competitor: {row.topCompetitor.name}, {row.topCompetitor.share}%
+                  </>
+                ) : (
+                  "No competitor in the top 3"
+                )
               }
               proof={
-                before
-                  ? `Share ${delta(before.shareNow, before.shareBefore, " pts")}. Better at ${before.better} points, worse at ${before.worse}.`
-                  : `Leads where you're not top 3: ${[...new Set(row.cells.map((cell) => cell.leader).filter(Boolean))].slice(0, 3).join(", ") || "none"}.`
+                before ? (
+                  <>
+                    Share {delta(before.shareNow, before.shareBefore, " pts")}. Better at {before.better} points, worse
+                    at {before.worse}.
+                  </>
+                ) : (
+                  <>
+                    Leads where you're not top 3:{" "}
+                    {[...new Set(row.cells.map((cell) => cell.leader).filter(Boolean))].slice(0, 3).join(", ") ||
+                      "none"}
+                    .
+                  </>
+                )
               }
             />
           );
@@ -335,9 +353,13 @@ export default function LocalDepthPanel({ depth, reportId }) {
               <KeywordRankRow
                 key={row.prompt}
                 tone={row.named ? "is-live" : "is-lost"}
-                label={`${row.engine} · ${row.named ? "names you" : "doesn't name you"}`}
+                label={
+                  <>
+                    {row.engine} · {row.named ? "names you" : "doesn't name you"}
+                  </>
+                }
                 title={row.prompt}
-                detail={row.rivalsNamed.length ? `Names: ${row.rivalsNamed.join(", ")}` : row.excerpt.slice(0, 160)}
+                detail={row.rivalsNamed.length ? <>Names: {row.rivalsNamed.join(", ")}</> : row.excerpt.slice(0, 160)}
                 proof={row.citesSite ? "Cites your site." : ""}
               />
             ))}

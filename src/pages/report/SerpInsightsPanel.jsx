@@ -201,7 +201,7 @@ export default function SerpInsightsPanel({ reportId }) {
         <Metric label="Questions to answer" value={formatCount(unanswered)} />
         <Metric label="Wrong page ranking" value={formatCount(serp.wrongPages.length)} />
         <Metric
-          label={`Rank drops of ${serp.drops.threshold}+`}
+          label={<>Rank drops of {serp.drops.threshold}+</>}
           value={formatCount(serp.drops.rows.length)}
           tone={serp.drops.rows.length ? "warning" : undefined}
         />

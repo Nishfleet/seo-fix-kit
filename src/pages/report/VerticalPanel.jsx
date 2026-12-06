@@ -25,9 +25,13 @@ function SurfaceRow({ title, surface }) {
   const authors = topNames(surface.authors);
   return (
     <KeywordRankRow
-      label={`${formatCount(surface.clicks)} clicks`}
+      label={<>{formatCount(surface.clicks)} clicks</>}
       title={title}
-      detail={`${formatCount(surface.impressions)} impressions${changeText(surface.change)}`}
+      detail={
+        <>
+          {formatCount(surface.impressions)} impressions{changeText(surface.change)}
+        </>
+      }
       proof={[sections && `Sections: ${sections}`, authors && `Authors: ${authors}`].filter(Boolean).join(". ")}
       tone={surface.change !== null && surface.change < 0 ? "is-lost" : "is-live"}
     />
@@ -104,9 +108,13 @@ export default function VerticalPanel({ audit, reportId }) {
           {verticals.map((item) => (
             <KeywordRankRow
               key={item.id}
-              label={`${formatCount(item.pages)} ${item.pages === 1 ? "page" : "pages"}`}
+              label={
+                <>
+                  {formatCount(item.pages)} {item.pages === 1 ? "page" : "pages"}
+                </>
+              }
               title={item.label}
-              detail={item.open ? `${item.open} to fix` : "All clear"}
+              detail={item.open ? <>{item.open} to fix</> : "All clear"}
               proof={item.issues.join(" · ")}
               tone={item.open ? "is-lost" : "is-live"}
             />

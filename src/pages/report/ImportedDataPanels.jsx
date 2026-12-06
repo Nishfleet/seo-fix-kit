@@ -398,8 +398,16 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             key={`ctr-${row.id}`}
             label="Low click rate"
             title={row.query}
-            detail={`${row.pageLabel} · ${formatPercent(row.ctr)} click rate at position ${formatPosition(row.position)}`}
-            proof={`${formatCount(row.impressions)} impressions and ${formatCount(row.clicks)} clicks.`}
+            detail={
+              <>
+                {row.pageLabel} · {formatPercent(row.ctr)} click rate at position {formatPosition(row.position)}
+              </>
+            }
+            proof={
+              <>
+                {formatCount(row.impressions)} impressions and {formatCount(row.clicks)} clicks.
+              </>
+            }
           />
         ))}
         {(checks.pageTwoRows || []).slice(0, 3).map((row) => (
@@ -407,8 +415,17 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             key={`page-two-${row.id}`}
             label="Page 2"
             title={row.query}
-            detail={`${row.pageLabel} · position ${formatPosition(row.position)}`}
-            proof={`${formatCount(row.impressions)} impressions on a query just off page 1.${row.searchVolume ? ` About ${formatCount(row.searchVolume)} Google searches a month.` : ""}`}
+            detail={
+              <>
+                {row.pageLabel} · position {formatPosition(row.position)}
+              </>
+            }
+            proof={
+              <>
+                {formatCount(row.impressions)} impressions on a query just off page 1.
+                {row.searchVolume ? ` About ${formatCount(row.searchVolume)} Google searches a month.` : ""}
+              </>
+            }
           />
         ))}
         {(checks.decliningRows || []).slice(0, 3).map((row) => (
@@ -416,8 +433,17 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             key={`decline-${row.id}`}
             label="Declining"
             title={row.query}
-            detail={`${formatCount(row.previousClicks)} to ${formatCount(row.clicks)} clicks`}
-            proof={`${row.pageLabel} changed from position ${formatPosition(row.previousPosition)} to ${formatPosition(row.position)}.`}
+            detail={
+              <>
+                {formatCount(row.previousClicks)} to {formatCount(row.clicks)} clicks
+              </>
+            }
+            proof={
+              <>
+                {row.pageLabel} changed from position {formatPosition(row.previousPosition)} to{" "}
+                {formatPosition(row.position)}.
+              </>
+            }
           />
         ))}
         {(checks.cannibalizationGroups || []).slice(0, 3).map((group) => (
@@ -425,7 +451,7 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             key={`cannibal-${group.normalizedKeyword || group.keyword}`}
             label="Cannibalization"
             title={group.keyword}
-            detail={`${group.pages.length} landing pages`}
+            detail={<>{group.pages.length} landing pages</>}
             proof={group.pages.map((page) => page.pageLabel || page.pageUrl).join(", ")}
           />
         ))}
@@ -643,15 +669,15 @@ function SearchRanges({ ranges, pulse, site }) {
         )}
       </p>
       <div className="keyword-rank-metrics">
-        <Metric label={`Clicks, ${label.toLowerCase()}`} value={formatCount(range.current.clicks)} />
+        <Metric label={<>Clicks, {label.toLowerCase()}</>} value={formatCount(range.current.clicks)} />
         {previous && (
           <Metric
-            label={previous.partial ? `vs daily average of ${before}` : `vs ${before}`}
+            label={previous.partial ? <>vs daily average of {before}</> : <>vs {before}</>}
             value={percentChange(perDay(range.current, "clicks"), perDay(previous, "clicks"))}
             tone={perDay(range.current, "clicks") >= perDay(previous, "clicks") ? "good" : "bad"}
           />
         )}
-        <Metric label={`Impressions, ${label.toLowerCase()}`} value={formatCount(range.current.impressions)} />
+        <Metric label={<>Impressions, {label.toLowerCase()}</>} value={formatCount(range.current.impressions)} />
         {previous && (
           <Metric
             label="Impressions change"

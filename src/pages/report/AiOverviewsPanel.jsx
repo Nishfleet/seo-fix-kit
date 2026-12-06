@@ -117,13 +117,15 @@ export default function AiOverviewsPanel({ tracking }) {
         {rows.slice(0, 20).map((row) => (
           <KeywordRankRow
             key={row.keyword}
-            label={row.aiOverview.cited ? `Cited, source #${row.aiOverview.citedRank}` : "Not cited"}
+            label={row.aiOverview.cited ? <>Cited, source #{row.aiOverview.citedRank}</> : "Not cited"}
             title={row.keyword}
-            detail={`Google rank: ${row.position ? `#${row.position}` : "not in top 10"}`}
+            detail={<>Google rank: {row.position ? `#${row.position}` : "not in top 10"}</>}
             proof={
-              row.aiOverview.cited
-                ? `Cited page: ${row.aiOverview.citedUrl}`
-                : `Cited instead: ${row.aiOverview.sources.slice(0, 4).join(", ") || "no links shown"}.`
+              row.aiOverview.cited ? (
+                <>Cited page: {row.aiOverview.citedUrl}</>
+              ) : (
+                <>Cited instead: {row.aiOverview.sources.slice(0, 4).join(", ") || "no links shown"}.</>
+              )
             }
             tone={row.aiOverview.cited ? "is-live" : "is-lost"}
           />
@@ -136,13 +138,17 @@ export default function AiOverviewsPanel({ tracking }) {
             {modeRows.slice(0, 20).map((row) => (
               <KeywordRankRow
                 key={`mode-${row.keyword}`}
-                label={row.aiMode.cited ? `AI Mode cites you, source #${row.aiMode.citedRank}` : "AI Mode: not cited"}
+                label={row.aiMode.cited ? <>AI Mode cites you, source #{row.aiMode.citedRank}</> : "AI Mode: not cited"}
                 title={row.keyword}
-                detail={`AI Overview: ${row.aiOverview?.shown ? (row.aiOverview.cited ? "cited" : "not cited") : "none"}`}
+                detail={
+                  <>AI Overview: {row.aiOverview?.shown ? (row.aiOverview.cited ? "cited" : "not cited") : "none"}</>
+                }
                 proof={
-                  row.aiMode.cited
-                    ? `Cited page: ${row.aiMode.citedUrl}`
-                    : `Cited instead: ${row.aiMode.sources.slice(0, 4).join(", ") || "no links shown"}.`
+                  row.aiMode.cited ? (
+                    <>Cited page: {row.aiMode.citedUrl}</>
+                  ) : (
+                    <>Cited instead: {row.aiMode.sources.slice(0, 4).join(", ") || "no links shown"}.</>
+                  )
                 }
                 tone={row.aiMode.cited ? "is-live" : "is-lost"}
               />
