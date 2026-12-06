@@ -84,6 +84,7 @@ import * as callrail from "./routes/callrail.js";
 import * as integrations from "./routes/integrations.js";
 import * as analyticsSources from "./routes/analytics-sources.js";
 import * as bigquery from "./routes/bigquery.js";
+import * as deployHooks from "./routes/deploy-hooks.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
@@ -501,6 +502,8 @@ for (const path of [
   "/api/reports/:id/tracker-push",
   "/api/reports/:id/tracker-pushes",
   "/api/reports/:id/feed",
+  "/api/reports/:id/deploy-hook",
+  "/api/reports/:id/deploy-hook/*",
   "/api/reports/:id/link-opportunities",
   "/api/reports/:id/outreach",
   "/api/reports/:id/outreach/*",
@@ -803,6 +806,11 @@ app.get("/api/channels/etsy/audit", paramRoute(channels.getEtsyAudit));
 app.get("/api/channels/amazon/audit", paramRoute(channels.getAmazonAudit));
 app.get("/api/reports/:id/channels/pinterest", paramRoute(channels.getPinterestPages));
 app.get("/api/reports/:id/channels/youtube", paramRoute(channels.getYouTubeChannel));
+app.get("/api/reports/:id/deploy-hook", paramRoute(deployHooks.getDeployHook));
+app.post("/api/reports/:id/deploy-hook", paramRoute(deployHooks.createDeployHook));
+app.put("/api/reports/:id/deploy-hook/secret", paramRoute(deployHooks.saveDeploySecret));
+app.delete("/api/reports/:id/deploy-hook", paramRoute(deployHooks.deleteDeployHook));
+app.post("/api/hooks/deploy/:token", paramRoute(deployHooks.receiveDeployHook));
 app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
