@@ -259,7 +259,7 @@ export function vendorForRequest(url, pageUrl = "") {
   if (!found) return null;
   if (
     found.name === "Meta Pixel" &&
-    host.endsWith("facebook.com") &&
+    hostMatches(host, "facebook.com") &&
     !/\/tr\/?(\?|$)/.test(new URL(url).pathname + "?")
   )
     return null;
