@@ -1,4 +1,5 @@
 import { issuePatternKey } from "./fix-patterns.js";
+import { pageVideoSources } from "./video-sources.js";
 import { preambleOpener, staleTitleYear, vagueHeadings } from "./page-content-rules.js";
 
 const STAGES = [
@@ -115,7 +116,7 @@ export function playbookPages(report = {}) {
         wordCount: Number(rendered.wordCount || 0),
         headings: (rendered.headings || []).filter((heading) => heading?.level === "h2").map((h) => clean(h.text, 120)),
         tableCount: Number(rendered.tableCount || 0),
-        videos: (rendered.videoEmbeds || []).filter((src) =>
+        videos: pageVideoSources(page).filter((src) =>
           /(youtube(-nocookie)?\.com\/embed|player\.vimeo\.com|wistia|loom\.com\/embed)/i.test(String(src))
         )
       };

@@ -1,4 +1,5 @@
 import { comparableUrl, indexabilityOf, robotsAllows } from "./site-audit-rules.js";
+import { pageVideoSources } from "./video-sources.js";
 import { hreflangConflicts } from "./site-signal-rules.js";
 
 const LIST = 4;
@@ -172,9 +173,7 @@ export function sitemapFindings({
       )
     );
 
-  const withVideo = html.filter((page) =>
-    (page.rendered?.videoEmbeds || []).some((src) => /youtube|vimeo|wistia/.test(src))
-  );
+  const withVideo = html.filter((page) => pageVideoSources(page).length > 0);
   if (inventory?.status === "ready" && withVideo.length && !inventory.summary?.videoEntries)
     findings.push(
       finding(
@@ -182,7 +181,7 @@ export function sitemapFindings({
         "Videos are not in a video sitemap",
         "A video sitemap tells Google which pages carry a video, with its title, thumbnail and description, so those pages can show in video results and the Videos tab.",
         `Video embeds on ${listed(withVideo.map(label))}, and no <video:video> entries in the sitemap.`,
-        "Add <video:video> entries for these pages. The Fix Pack's sitemap.xml includes them for YouTube embeds.",
+        "Add <video:video> entries for these pages, including videos added by page builders such as Elementor and lazy-loaded players. The Fix Pack's sitemap.xml includes them for YouTube videos.",
         { source: "https://developers.google.com/search/docs/appearance/video#sitemaps" }
       )
     );
