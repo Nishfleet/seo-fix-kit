@@ -62,7 +62,10 @@ function inspectionGate(inspection) {
   return null;
 }
 
-export function goldenPages(rows = [], { brandMatch = () => false, inspections = [], minImpressions = 100 } = {}) {
+export function goldenPages(
+  rows = [],
+  { brandMatch = (/** @type {string} */ _query) => false, inspections = [], minImpressions = 100 } = {}
+) {
   const nonBrand = rows.filter((row) => !brandMatch(row.query));
   const curve = siteCtrCurve(nonBrand);
   const pages = new Map();
