@@ -808,9 +808,9 @@
   line-height: 1.35;
 }
 
-.landing .card p,
-.landing-proof p,
-.landing-final p {
+.landing .card p:not(.eyebrow),
+.landing-proof p:not(.eyebrow),
+.landing-final p:not(.eyebrow) {
   color: var(--ink-soft);
   font-size: 15px;
   line-height: var(--leading-body);

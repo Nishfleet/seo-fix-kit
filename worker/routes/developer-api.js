@@ -37,7 +37,8 @@ import {
 import { json, jsonNoStore } from "../lib/http.js";
 import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForRow } from "../lib/report-data.js";
 import { sha256Hex } from "../lib/security.js";
-import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthlyLimit, apiKeyUsage } from "../lib/api-key-caps.js";
+import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthResetAt, apiKeyMonthlyLimit, apiKeyUsage } from "../lib/api-key-caps.js";
+import { dataAllowanceForOwner } from "../lib/spend-budget.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
 import {
@@ -203,7 +204,17 @@ async function getDeveloperApiSummary(request, env) {
         "keyword_metrics",
         "serp_results",
         "competitor_playbook",
-        "import_rank_history"
+        "import_rank_history",
+        "get_cms_fixes",
+        "get_cms_fix_preview",
+        "apply_cms_fixes",
+        "verify_cms_fix",
+        "rollback_cms_fix",
+        "add_site",
+        "verify_site",
+        "track_ai_visibility",
+        "update_ai_visibility",
+        "get_usage"
       ]
     },
     docs: {
@@ -419,6 +430,36 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
 const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
 const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
+
+async function apiGetUsage(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const row = await env.WAITLIST_DB.prepare(`SELECT id, label, monthly_limit FROM api_tokens WHERE id = ? LIMIT 1`)
+    .bind(access.apiTokenId)
+    .first();
+  const used = (await apiKeyUsage(env, [access.apiTokenId]))[access.apiTokenId] || 0;
+  const limit = apiKeyMonthlyLimit(row?.monthly_limit) || null;
+  const allowance = await dataAllowanceForOwner(env, access.ownerEmail, access.accessMode);
+  return jsonNoStore({
+    ok: true,
+    key: {
+      id: row?.id || access.apiTokenId,
+      label: row?.label || "",
+      monthly_limit: limit,
+      used,
+      remaining: limit === null ? null : Math.max(0, limit - used),
+      resets_at: apiKeyMonthResetAt().toISOString()
+    },
+    data_allowance: {
+      plan: allowance.plan || null,
+      month: allowance.month,
+      total_usd: allowance.totalUsd,
+      spent_usd: allowance.spentUsd,
+      left_usd: allowance.leftUsd,
+      percent: allowance.percent
+    }
+  });
+}
 
 async function apiListProjects(request, env) {
   const access = await apiAccessStatus(request, env);
@@ -1215,6 +1256,7 @@ const teaserLock = (request) => ({
 const randomApiTokenSecret = () => `sfk_live_${randomHex(24)}`;
 
 export {
+  apiGetUsage,
   teaserLock,
   apiAuditIdFromPath,
   apiLinkProfile,

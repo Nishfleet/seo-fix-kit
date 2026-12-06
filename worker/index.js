@@ -36,6 +36,7 @@ import * as onboarding from "./routes/agency-onboarding.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
+import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
@@ -342,6 +343,17 @@ for (const lang of LOCALES) {
 
 const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+app.use("/v1/*", async (c, next) => {
+  await next();
+  const spent = apiRateLimits.get(c.req.raw);
+  if (!spent?.limit || c.res.status === 101) return;
+  const headers = new Headers(c.res.headers);
+  for (const [name, value] of Object.entries(rateLimitHeaders(spent))) headers.set(name, value);
+  const limited = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = limited;
+});
+
 app.use("/api/*", async (c, next) => {
   await next();
   const pattern = routePath(c, -1);
@@ -539,6 +551,8 @@ app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibility
 app.get("/v1/ai-visibility/sites", route(aiVisibility.getAiVisibility));
 app.get("/v1/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/trend", route(aiVisibility.getAiVisibilityTrend));
+app.post("/v1/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
+app.patch("/v1/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 
@@ -834,6 +848,7 @@ app.post("/v1/content-briefs", route(apiCreateContentBrief));
 app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
 app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
 app.post("/v1/draft-check", route(apiDraftCheck));
+app.get("/v1/usage", route(developerApi.apiGetUsage));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
@@ -853,6 +868,7 @@ app.get("/v1/sites/:host/settings", route(siteSettings.apiGetSiteSettings));
 app.patch("/v1/sites/:host/settings", route(siteSettings.apiUpdateSiteSettings));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
+app.post("/v1/projects/:id/verify", route(access.apiVerifySite));
 app.get("/v1/audits", route(developerApi.apiListAudits));
 app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
@@ -1049,6 +1065,11 @@ app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFix
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
 app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
+app.get("/v1/audits/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
+app.post("/v1/audits/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/score/:id", badgeRoute(badges.showScorePage));

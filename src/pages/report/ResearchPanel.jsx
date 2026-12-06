@@ -184,7 +184,7 @@ function LinkRows({ links }) {
   );
 }
 
-const SEED_MODES = ["related", "suggestions", "questions", "ideas", "library"];
+const SEED_MODES = ["related", "suggestions", "questions", "ideas", "library", "content"];
 const KEYWORD_LOOKUPS = [
   ["ranked", "Keywords a site ranks for"],
   ["top_pages", "A site’s top pages"],
@@ -193,7 +193,8 @@ const KEYWORD_LOOKUPS = [
   ["questions", "Questions people ask"],
   ["related", "Keywords related to a seed"],
   ["ideas", "Keyword ideas on a topic"],
-  ["library", "Our keyword library (free)"]
+  ["library", "Our keyword library (free)"],
+  ["content", "Pages on a topic (content explorer)"]
 ];
 const SEED_HEADINGS = {
   related: "Related to",
@@ -202,6 +203,46 @@ const SEED_HEADINGS = {
   ideas: "Ideas around",
   library: "In our library:"
 };
+
+function ContentTable({ rows }) {
+  if (!rows.length) return <p className="field-note">No pages came back for that.</p>;
+  const outreach = rows.filter((row) => !row.linksToYou).length;
+  return (
+    <>
+      <p className="field-note">
+        {formatCount(outreach)} of {formatCount(rows.length)} pages are on sites that don’t link to you yet. Strongest
+        sites first.
+      </p>
+      <div className="search-performance-scroll">
+        <table className="search-performance-table">
+          <thead>
+            <tr>
+              <th scope="col">Page</th>
+              <th scope="col">Site rank</th>
+              <th scope="col">Published</th>
+              <th scope="col">Links to you</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.url}>
+                <th scope="row">
+                  <a href={row.url} rel="noreferrer nofollow" target="_blank">
+                    {row.title || row.url.replace(/^https?:\/\//, "")}
+                  </a>
+                  <small>{row.domain}</small>
+                </th>
+                <td>{dash(row.domainRank)}</td>
+                <td>{dash(row.published)}</td>
+                <td>{row.linksToYou ? "Yes" : "Not yet"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 
 function PageTable({ rows }) {
   if (!rows.length) return <p className="field-note">No pages came back for that.</p>;
@@ -319,7 +360,7 @@ export default function ResearchPanel({ reportId }) {
         </label>
         {SEED_MODES.includes(keywordForm.mode) ? (
           <label>
-            Seed keyword
+            {keywordForm.mode === "content" ? "Topic" : "Seed keyword"}
             <input
               maxLength={80}
               onChange={(event) => setKeywordForm({ ...keywordForm, seed: event.target.value })}
@@ -350,7 +391,13 @@ export default function ResearchPanel({ reportId }) {
               <KeywordTable gap ranked rows={research.gap} />
             </>
           )}
-          {SEED_MODES.includes(research.mode) && (
+          {research.mode === "content" && (
+            <>
+              <h3>Pages about “{research.seed}”</h3>
+              <ContentTable rows={research.pages} />
+            </>
+          )}
+          {SEED_MODES.includes(research.mode) && research.mode !== "content" && (
             <>
               <h3>
                 {SEED_HEADINGS[research.mode]} “{research.seed}”

@@ -22,6 +22,13 @@
       ]
     },
     {
+      "name": "seofixkit-cms-fixes",
+      "description": "Apply SEO fixes straight to a connected CMS (WordPress, Shopify, Webflow, Ghost, Contentful, Sanity, Wix, HubSpot) through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): preview each change, apply only what the owner approves, check it went live and roll back if needed. Use when the site is not in a code repo, or when asked to fix titles, meta, alt text or schema in the CMS.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-competitor-strategy",
       "description": "Reverse-engineer how competitors win search, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): who your real search competitors are, how big they are, the keywords and page groups they win that you don't, their links, and a weekly content plan to catch up. Use for competitor analysis, \"how does X rank?\" or \"why are they beating us?\".",
       "files": [

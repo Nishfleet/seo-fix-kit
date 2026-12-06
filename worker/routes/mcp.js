@@ -15,6 +15,8 @@ import {
   apiPublishAdDraft,
   apiLinkProfile,
   apiListAudits,
+  apiCreateProject,
+  apiGetUsage,
   apiListProjects,
   apiPageCheck,
   apiAskAudit
@@ -39,10 +41,19 @@ import { apiRankImport } from "./rank-import.js";
 import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
 import { apiGetAiSearchPerformance, apiPostAiSearchPerformance } from "./ai-search-performance.js";
 import { apiGetAgentDesk } from "./agent-desk.js";
-import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
+import {
+  createAiVisibilitySite,
+  exploreAiVisibility,
+  getAiVisibility,
+  getAiVisibilitySite,
+  getAiVisibilityTrend,
+  updateAiVisibilitySite
+} from "./ai-visibility.js";
+import { apiVerifySite } from "./access.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
+import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsFix } from "./cms-fixes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
 import { apiAccessStatus } from "../lib/auth.js";
@@ -91,9 +102,9 @@ Map every URL to its file in the codebase before editing, use exact numbers and 
 
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
-Sites: list_sites, get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
-Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
+AI answers: get_ai_visibility, get_ai_visibility_trend, track_ai_visibility and update_ai_visibility (set up what is tracked), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
+Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.`;
@@ -139,6 +150,15 @@ function createServer(request, env, ctx) {
     { instructions: MCP_INSTRUCTIONS }
   );
   const call = (path, handler, options) => handler(forwardedRequest(request, path, options), env, ctx).then(toolResult);
+  const callWith = (path, handler, params, options) =>
+    handler(forwardedRequest(request, path, options), env, params, ctx).then(toolResult);
+  const cmsPath = (auditId, rest = "") => `/v1/audits/${encodeURIComponent(auditId)}/cms-fixes${rest}`;
+  const fixOp = z.object({
+    pageUrl: z.string().max(2048).describe("The page to change, from a candidate"),
+    key: z.string().max(2100).describe("The field to change, from a candidate, like title"),
+    value: z.string().max(20000).nullable().describe("The new value, from a candidate or edited by the owner"),
+    issueIds: z.array(z.string().max(160)).max(50).optional().describe("The issue ids the candidate fixes")
+  });
 
   server.registerTool(
     "page_check",
@@ -382,6 +402,139 @@ function createServer(request, env, ctx) {
   );
 
   server.registerTool(
+    "get_cms_fixes",
+    {
+      title: "Fixes ready to apply in the site's CMS",
+      annotations: { title: "Fixes ready to apply in the site's CMS", ...READ_ONLY },
+      description:
+        "For an audit: the site's connected CMSs (connections with id and provider), the fixes that can be written to them (candidates: pageUrl, key, value, issueIds) and the last 20 applied changes (applications with id, status, live check and rerun result: which issues are now fixed). Use it before get_cms_fix_preview, and after verify_cms_fix to read the rerun. Returns connections, candidates and applications. Needs an API key and a paid plan for this report. Example: 'what can you fix in my WordPress site?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => callWith(cmsPath(audit_id), getCmsFixes, { id: audit_id }, { method: "GET" })
+  );
+
+  server.registerTool(
+    "get_cms_fix_preview",
+    {
+      title: "Preview CMS fixes without changing anything",
+      annotations: {
+        title: "Preview CMS fixes without changing anything",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Reads the current value of every field the fixes would change in the connected CMS and shows before and after, without writing anything. Send connection_id from get_cms_fixes and optionally ops (default: every candidate). Returns rows (page, field, before, after) and fixes the CMS can't take. Show the rows to the owner before apply_cms_fixes. Needs an API key and a paid plan. Example: 'show me what you'd change in Shopify'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        connection_id: z.string().max(64).describe("A connection id from get_cms_fixes"),
+        ops: z.array(fixOp).max(100).optional().describe("Fixes to preview; leave out for every candidate")
+      })
+    },
+    ({ audit_id, connection_id, ops }) =>
+      callWith(
+        cmsPath(audit_id, "/preview"),
+        previewCmsFixes,
+        { id: audit_id },
+        {
+          method: "POST",
+          body: { connectionId: connection_id, ...(ops ? { ops } : {}) }
+        }
+      )
+  );
+
+  server.registerTool(
+    "apply_cms_fixes",
+    {
+      title: "Apply approved fixes in the site's CMS",
+      annotations: {
+        title: "Apply approved fixes in the site's CMS",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Writes up to 100 fixes to the connected CMS (WordPress, Shopify, Webflow, Ghost, Contentful, Sanity, Wix, HubSpot and others) and saves the old values so rollback_cms_fix can undo it. Before calling, show the owner the get_cms_fix_preview rows and get their explicit approval; pass only the ops they approved, each row's before value in expected_before (key to old value) so a field edited since is not overwritten, and confirm: true. publish also publishes draft-based CMSs. Returns the application with its id. Needs an API key and a paid plan. Example: 'apply the title fixes you showed me'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        connection_id: z.string().max(64).describe("A connection id from get_cms_fixes"),
+        ops: z.array(fixOp).min(1).max(100).describe("The fixes the owner approved"),
+        expected_before: z
+          .record(z.string(), z.string().nullable())
+          .optional()
+          .describe("Field key to the value seen in the preview; the apply stops if a field changed since"),
+        publish: z.boolean().optional().describe("Also publish the changed entries in draft-based CMSs"),
+        confirm: z.literal(true).describe("true only after the owner approved these exact fixes")
+      })
+    },
+    ({ audit_id, connection_id, ops, expected_before, publish }) =>
+      callWith(
+        cmsPath(audit_id, "/apply"),
+        applyCmsFixes,
+        { id: audit_id },
+        {
+          method: "POST",
+          body: {
+            connectionId: connection_id,
+            ops,
+            ...(expected_before ? { expectedBefore: expected_before } : {}),
+            ...(publish ? { publish } : {})
+          }
+        }
+      )
+  );
+
+  server.registerTool(
+    "verify_cms_fix",
+    {
+      title: "Check an applied CMS fix on the live site",
+      annotations: { title: "Check an applied CMS fix on the live site", ...WRITE_WEB },
+      description:
+        "Fetches the live pages to confirm each applied change is visible, and starts a rerun audit; read the rerun result (which issues are now fixed) with get_cms_fixes once it finishes. Use it a few minutes after apply_cms_fixes, when caches have cleared. Returns the application with its live check and rerun status. Needs an API key and a paid plan. Example: 'did the fixes go live?'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        application_id: z.string().max(64).describe("The application id from apply_cms_fixes or get_cms_fixes")
+      })
+    },
+    ({ audit_id, application_id }) =>
+      callWith(
+        cmsPath(audit_id, `/${encodeURIComponent(application_id)}/verify`),
+        verifyCmsFix,
+        { id: audit_id, applicationId: application_id },
+        { method: "POST", body: {} }
+      )
+  );
+
+  server.registerTool(
+    "rollback_cms_fix",
+    {
+      title: "Undo an applied CMS fix",
+      annotations: {
+        title: "Undo an applied CMS fix",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Restores the values saved before an applied change. Fields edited in the CMS since are left alone and listed, and the fixed issues go back to open. Ask the owner first unless they asked for the undo. Returns the application after rollback. Needs an API key and a paid plan. Example: 'undo the last change'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        application_id: z.string().max(64).describe("The application id from apply_cms_fixes or get_cms_fixes")
+      })
+    },
+    ({ audit_id, application_id }) =>
+      callWith(
+        cmsPath(audit_id, `/${encodeURIComponent(application_id)}/rollback`),
+        rollbackCmsFix,
+        { id: audit_id, applicationId: application_id },
+        { method: "POST", body: {} }
+      )
+  );
+
+  server.registerTool(
     "publish_ad_draft",
     {
       title: "Add an approved ad to Google Ads or Microsoft Advertising, paused",
@@ -620,13 +773,23 @@ function createServer(request, env, ctx) {
       title: "Keyword research",
       annotations: { title: "Keyword research", ...PAID_CALL },
       description:
-        "Keyword ideas and domain research from Google data. Seed modes (send seed), up to 100 keywords each with search volume, difficulty, CPC, competition and intent: related (related searches), suggestions (phrases containing the seed), questions (questions containing the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for, with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all), top_pages (its pages by estimated organic traffic), overview (estimated organic and paid traffic, keyword counts, top-3 and top-10 counts, new and lost keywords, monthly history). One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. mode library (send seed) is free: it searches the shared keyword library of earlier lookups and anonymously shared Search Console queries. Use it when the user wants new keywords, questions to answer, a competitor's best pages or a site's traffic overview. Returns research with keywords, pages or overview. Needs an API key and a paid plan. Example: mode 'questions', seed 'standing desk'.",
+        "Keyword ideas and domain research from Google data. Seed modes (send seed), up to 100 keywords each with search volume, difficulty, CPC, competition and intent: related (related searches), suggestions (phrases containing the seed), questions (questions containing the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for, with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all), top_pages (its pages by estimated organic traffic), overview (estimated organic and paid traffic, keyword counts, top-3 and top-10 counts, new and lost keywords, monthly history). One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. mode library (send seed) is free: it searches the shared keyword library of earlier lookups and anonymously shared Search Console queries. mode content (seed is a topic): up to 100 pages on other sites about it, strongest first, with linksToYou marking sites that already link to you. Use it when the user wants new keywords, questions to answer, a competitor's best pages or a site's traffic overview. Returns research with keywords, pages or overview. Needs an API key and a paid plan. Example: mode 'questions', seed 'standing desk'.",
       inputSchema: z.object({
         audit_id: auditId,
         mode: z
-          .enum(["related", "suggestions", "questions", "ideas", "ranked", "top_pages", "overview", "library"])
+          .enum([
+            "related",
+            "suggestions",
+            "questions",
+            "ideas",
+            "ranked",
+            "top_pages",
+            "overview",
+            "library",
+            "content"
+          ])
           .describe(
-            "A seed mode (related, suggestions, questions, ideas) or a domain mode (ranked, top_pages, overview)"
+            "A seed mode (related, suggestions, questions, ideas, library, content) or a domain mode (ranked, top_pages, overview)"
           ),
         seed: z.string().max(80).optional().describe("Seed keyword for a seed mode, like standing desk"),
         target: z.string().max(200).optional().describe("A domain, like rival.com"),
@@ -1156,6 +1319,61 @@ function registerAiVisibilityTools(server, call) {
         ? call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, getAiVisibilitySite)
         : call("/v1/ai-visibility/sites", getAiVisibility)
   );
+  const aiSettings = {
+    brand: z.string().max(60).optional().describe("Brand name as people write it, like Acme"),
+    competitors: z.array(z.string().max(200)).max(5).optional().describe("Competitor domains or names, like rival.com"),
+    prompts: z
+      .array(z.string().max(200))
+      .max(25)
+      .optional()
+      .describe("Questions buyers ask, like best crm for small teams; suggested from the audit when left out"),
+    engines: z
+      .array(z.string().max(40))
+      .max(12)
+      .optional()
+      .describe("Engines to ask, like chatgpt or perplexity; every included engine when left out"),
+    facts: z.string().max(1200).optional().describe("Facts answers should get right, like prices and locations")
+  };
+  server.registerTool(
+    "track_ai_visibility",
+    {
+      title: "Start tracking a site in AI answers",
+      annotations: {
+        title: "Start tracking a site in AI answers",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
+      description: `Adds a site to AI visibility tracking with its brand, competitors, buyer questions and engines; questions come from the site's latest audit when left out. The first check runs within a day, then weekly, inside the plan's site limit. No engine calls now. Returns the tracked site with its id. Example: url 'example.com', competitors ['rival.com'].${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ url: z.string().max(200).describe("The site, like example.com"), ...aiSettings })
+    },
+    (input) => call("/v1/ai-visibility/sites", createAiVisibilitySite, { method: "POST", body: input })
+  );
+  server.registerTool(
+    "update_ai_visibility",
+    {
+      title: "Change what AI visibility tracks for a site",
+      annotations: {
+        title: "Change what AI visibility tracks for a site",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description: `Changes a tracked site's brand, competitors, questions, engines or facts, or pauses and resumes it. Fields left out keep their value; at least one question must stay. Returns the updated site. Example: site_id from get_ai_visibility, prompts ['best crm for startups'].${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
+        ...aiSettings,
+        status: z.enum(["active", "paused"]).optional().describe("paused stops checks until set back to active")
+      })
+    },
+    ({ site_id, ...input }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, updateAiVisibilitySite, {
+        method: "PATCH",
+        body: input
+      })
+  );
   server.registerTool(
     "get_ai_visibility_trend",
     {
@@ -1562,6 +1780,55 @@ function registerSearchConsoleTools(server, call, env = {}) {
       inputSchema: z.object({})
     },
     () => call("/v1/projects", apiListProjects)
+  );
+
+  server.registerTool(
+    "add_site",
+    {
+      title: "Add a site to the account",
+      annotations: {
+        title: "Add a site to the account",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Adds a site to the account (within the plan's site limit) and returns its id and how to verify it: a DNS TXT record, a meta tag or a file. Give the owner those instructions, or add the meta tag or file yourself when you work in the site's code, then call verify_site. Adding a site that is already there returns it unchanged. Returns the site. Example: host 'example.com'.",
+      inputSchema: z.object({ host: z.string().max(500).describe("The site's domain or URL, like example.com") })
+    },
+    ({ host }) => call("/v1/projects", apiCreateProject, { method: "POST", body: { host } })
+  );
+
+  server.registerTool(
+    "verify_site",
+    {
+      title: "Check a site's verification now",
+      annotations: {
+        title: "Check a site's verification now",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Looks for the site's DNS record, meta tag and file right now. Returns verified true and the site once one is found, or verified false with what is still missing. Audits, weekly checks and Search Console tools need a verified site. Use it after add_site and after the record or tag is live. Example: site_id from add_site or list_sites.",
+      inputSchema: z.object({ site_id: z.string().uuid().describe("The site id from add_site or list_sites") })
+    },
+    ({ site_id }) =>
+      call(`/v1/projects/${encodeURIComponent(site_id)}/verify`, apiVerifySite, { method: "POST", body: {} })
+  );
+
+  server.registerTool(
+    "get_usage",
+    {
+      title: "API usage and data allowance",
+      annotations: { title: "API usage and data allowance", ...READ_ONLY },
+      description:
+        "How many API units this key used this month, its monthly cap and what is left, and how much of the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) is spent, in US dollars. Use it before a long batch of paid lookups, or when a tool says a limit was reached. Returns key and data_allowance. Example: call with no inputs.",
+      inputSchema: z.object({})
+    },
+    () => call("/v1/usage", apiGetUsage)
   );
 
   server.registerTool(

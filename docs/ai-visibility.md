@@ -46,9 +46,21 @@ Each answer scores how strongly it recommends the brand and each competitor (`sh
 
 The score is stored with each sample (`analysis_json.strength`). Each check's summary adds `recommendation`: per brand, top-pick and recommended rates and the average strength when named. The site card shows them as a table. When a competitor is the top pick in at least 15 points more answers than the brand, "What to do next" says so and what to change. It is read from the answer text, so it makes no extra calls.
 
+## AI shopping agents that browse like Chrome
+
+Agents such as ChatGPT agent, Perplexity Comet and Claude for Chrome load pages in a real Chrome browser, so they look like people. The log upload (`shared/agent-browsers.js`, called from `analyzeLogs`) picks them out in two ways:
+- a Chrome user agent with a Web Bot Auth `Signature-Agent` header, named by its host (chatgpt.com, perplexity.ai, anthropic.com, google.com, amazon.com and others; other hosts are shown as they are);
+- an agent token in the user agent, such as Comet or ChatGPT Atlas.
+
+Plain Chrome visits count as people. For each agent the panel shows requests, product, cart and checkout requests, how many were refused (401, 403 or 429) and its top paths (`analysis.agentBrowsers`). A finding explains what to allow, and it is a warning when any request was refused. It reads the uploaded log only.
+
 ## Place in the source list
 
 Each answer stores where the site and each competitor first appear in its list of cited sites (`sourceRank`, 1 = first, with `sources` = how many distinct sites it cited; in `analysis_json`). Each check's summary adds `sourcePosition`: per site, how often it is the first source, how often it is in the top 3, and its average place when cited. The site card shows this as a table. No extra calls.
+
+## Products and prices in AI shopping answers
+
+When a full check starts, it reads the products with an offer from the owner's latest audit of the site (Product structured data, up to 100, `shared/ai-product-mentions.js`) into the run's plan. Each answer is searched for each product's name, with or without the brand words, and for the first price stated just after it on the same line or list item ($, €, £, ¥, ₹ or a currency code). The matches are stored with the sample (`analysis_json.products`). Each full check's summary adds `products`: how many tracked products were named, in how many answers, and per product the engines that named it, the price the answers gave most often, the page's price, and how many answers gave a price more than 2% (and 50 cents) off. A wrong price adds a "What to do next" item. A price in another currency is not compared. The site card shows a "Your products in AI answers" table. Sites without Product markup get no table. No extra engine calls.
 
 ## Local mode
 

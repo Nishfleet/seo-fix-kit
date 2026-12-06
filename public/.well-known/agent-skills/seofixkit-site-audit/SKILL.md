@@ -31,6 +31,8 @@ A real-browser audit with evidence and a fix for each problem, applied in the re
 
 | Tool | Use |
 | --- | --- |
+| `add_site` | Add the site if `list_sites` doesn't have it; returns the DNS record, meta tag or file that verifies it |
+| `verify_site` | Check the verification now, after the record or tag is live |
 | `page_check` | One public URL, about 20 seconds. Good for a page you just changed |
 | `start_audit` | A multi-page crawl of a verified site. Returns `audit_id` |
 | `get_audit` | Poll until `status` is `complete` |
