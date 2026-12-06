@@ -544,6 +544,10 @@ export const loadAiFixes = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/ai-fixes`, { fallbackError: "AI-written fixes didn’t load. Try again." });
 export const aiFixAction = async (reportId, action, body = {}) =>
   send("POST", `/api/reports/${enc(reportId)}/ai-fixes/${action}`, body, "The AI writer didn’t answer. Try again.");
+export const loadGoldenPages = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/golden-pages`, {
+    fallbackError: "Pages losing clicks didn’t load. Try again."
+  });
 export const loadProof = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/proof`, { fallbackError: "Your results didn’t load. Try again." });
 export const saveGoal = async (reportId, goal) =>

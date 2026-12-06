@@ -839,6 +839,7 @@ app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
 app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
 app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
 app.post("/api/reports/:id/ai-fixes/schema-from-url", paramRoute(aiFixes.startSchemaFromUrl));
+app.get("/api/reports/:id/golden-pages", paramRoute(aiFixes.getGoldenPages));
 app.get("/api/reports/:id/meta-templates", paramRoute(metaTemplates.getMetaTemplates));
 app.post("/api/reports/:id/meta-templates", paramRoute(metaTemplates.saveMetaTemplates));
 app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
