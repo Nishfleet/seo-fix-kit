@@ -494,6 +494,7 @@ export function checkHtml(origin) {
       </section>
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
+        <p>Questions people frequently ask about the free page check, each with a short answer.</p>
         ${faqList(CHECK_FAQ)}
       </section>
       ${siteCtaBand(origin, {
