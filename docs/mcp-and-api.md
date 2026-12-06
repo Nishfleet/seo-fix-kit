@@ -48,6 +48,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | Tool | Does |
 | --- | --- |
 | `page_check` | Checks one public page in a real browser |
+| `check_draft` | Checks an unpublished draft (HTML): length, headings, title width, search-term placement, and a score against up to 5 competing pages (paid) |
+| `ask_audit` | Answers a plain-language question about one audit from its findings (paid, $0.05 from the allowance) |
 | `start_audit` | Queues a multi-page audit of a verified site |
 | `list_audits` | Lists your recent audits |
 | `get_audit` | Returns one audit's status |
@@ -63,6 +65,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
+| `import_rank_history` | Bring past positions in from another rank tracker's CSV export |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
 | `gsc_comparison_queries` | vs, alternatives and switch-from searches, with update-or-create advice |
@@ -154,7 +157,9 @@ the Sites page.
 
 `GET /v1/audits/{audit_id}/serp-insights` and `PUT /v1/audits/{audit_id}/serp-insights`
 (`{"keyword":"crm pricing","tags":["pricing"]}` or `{"dropBy":5}`) back the results
-tools. See [serp-insights.md](serp-insights.md).
+tools. See [serp-insights.md](serp-insights.md). `POST /v1/audits/{audit_id}/rank-history`
+(`{"csv":"…"}`) imports past positions from another rank tracker's export; see
+[rank-tracking.md](rank-tracking.md#bring-your-history).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. Every endpoint is in the

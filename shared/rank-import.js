@@ -1,0 +1,146 @@
+import { parseDelimited } from "./competitor-playbook.js";
+import { cleanText } from "./text.js";
+
+export const RANK_IMPORT_MAX_BYTES = 8_000_000;
+export const RANK_IMPORT_MAX_ROWS = 60_000;
+export const RANK_IMPORT_MAX_KEYWORDS = 2000;
+export const RANK_IMPORT_MAX_YEARS = 5;
+
+const KEYWORD_HEADERS = /^(keywords?|search terms?|search queries|query|queries|phrase|kw)$/;
+const DATE_HEADERS = /^(date|day|checked|check date|tracked on|date checked|ranking date|timestamp)$/;
+const RANK_HEADERS = /^(position|positions|rank|ranking|google rank|google position|pos|current position|rank google)$/;
+const URL_HEADERS = /^(url|urls|landing|landing page|ranking url|ranking page|page|found url|result url)$/;
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+
+const pad = (value) => String(value).padStart(2, "0");
+const normal = (header) =>
+  String(header || "")
+    .toLowerCase()
+    .replace(/[_\s]+/g, " ")
+    .trim();
+
+function isoDay(year, month, day) {
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return "";
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCMonth() === m - 1 ? `${y}-${pad(m)}-${pad(d)}` : "";
+}
+
+export function parseRankDate(value) {
+  const text = String(value || "").trim();
+  let match = text.match(/(20\d{2})-(\d{1,2})-(\d{1,2})/);
+  if (match) return isoDay(match[1], match[2], match[3]);
+  match = text.match(/(?:^|\D)(20\d{2})(\d{2})(\d{2})(?!\d)/);
+  if (match) return isoDay(match[1], match[2], match[3]);
+  match = text.match(/(?:^|\D)(\d{1,2})\.(\d{1,2})\.(20\d{2})(?!\d)/);
+  if (match) return isoDay(match[3], match[2], match[1]);
+  match = text.match(/(?:^|\D)(\d{1,2})\/(\d{1,2})\/(20\d{2})(?!\d)/);
+  if (match) {
+    const [first, second] = [Number(match[1]), Number(match[2])];
+    return first > 12 ? isoDay(match[3], second, first) : isoDay(match[3], first, second);
+  }
+  match = text.toLowerCase().match(/([a-z]{3})[a-z]*\.? (\d{1,2}),? (20\d{2})/);
+  if (match && MONTHS.includes(match[1])) return isoDay(match[3], MONTHS.indexOf(match[1]) + 1, match[2]);
+  match = text.toLowerCase().match(/(\d{1,2}) ([a-z]{3})[a-z]*\.? (20\d{2})/);
+  if (match && MONTHS.includes(match[2])) return isoDay(match[3], MONTHS.indexOf(match[2]) + 1, match[1]);
+  return "";
+}
+
+export function parseRankValue(value) {
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (!text) return null;
+  if (/^(-|–|—|n\/a|na|none|not ranking|not found|not in top.*|>\s*\d+|\d+\s*\+|out|lost|0)$/.test(text)) return 0;
+  const match = text.match(/^#?(\d{1,3})(?:\.0+)?(?:\s|\(|$)/);
+  if (!match) return null;
+  const rank = Number(match[1]);
+  return rank >= 1 && rank <= 100 ? rank : rank > 100 ? 0 : null;
+}
+
+function headerRow(rows) {
+  const at = rows.slice(0, 15).findIndex((row) => row.some((cell) => KEYWORD_HEADERS.test(normal(cell))));
+  return at;
+}
+
+function wideColumns(header) {
+  const dates = new Map();
+  header.forEach((cell, index) => {
+    const name = normal(cell);
+    if (KEYWORD_HEADERS.test(name)) return;
+    const date = parseRankDate(cell);
+    if (!date) return;
+    const entry = dates.get(date) || { rank: -1, url: -1 };
+    if (/landing|url|page/.test(name)) entry.url = index;
+    else if (/type|diff|change|volume|cpc|visib|traffic|estimat|compet|serp|feature/.test(name)) return;
+    else if (entry.rank < 0) entry.rank = index;
+    dates.set(date, entry);
+  });
+  return [...dates.entries()].filter(([, entry]) => entry.rank >= 0);
+}
+
+/** @param {string} text @param {{ now?: number }} [options] */
+export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
+  const rows = parseDelimited(String(text || "").slice(0, RANK_IMPORT_MAX_BYTES), RANK_IMPORT_MAX_ROWS + 20);
+  const at = headerRow(rows);
+  if (at < 0) return { ok: false, error: "No Keyword column was found in the first 15 rows." };
+  const header = rows[at].map(normal);
+  const body = rows.slice(at + 1);
+  const keywordAt = header.findIndex((name) => KEYWORD_HEADERS.test(name));
+  const dateAt = header.findIndex((name) => DATE_HEADERS.test(name));
+  const rankAt = header.findIndex((name) => RANK_HEADERS.test(name));
+  const urlAt = header.findIndex((name) => URL_HEADERS.test(name));
+  const latest = new Date(now).toISOString().slice(0, 10);
+  const earliest = new Date(now - RANK_IMPORT_MAX_YEARS * 366 * 86_400_000).toISOString().slice(0, 10);
+  const seen = new Map();
+  const keywords = new Set();
+  let skipped = 0;
+  const add = (rawKeyword, date, rawRank, rawUrl) => {
+    const keyword = cleanText(rawKeyword, 200).toLowerCase();
+    const position = parseRankValue(rawRank);
+    if (!keyword || !date || position === null || date > latest || date < earliest) {
+      skipped += 1;
+      return;
+    }
+    if (!keywords.has(keyword)) {
+      if (keywords.size >= RANK_IMPORT_MAX_KEYWORDS) {
+        skipped += 1;
+        return;
+      }
+      keywords.add(keyword);
+    }
+    const key = `${keyword}\n${date}`;
+    const old = seen.get(key);
+    if (old && old.position > 0 && (position === 0 || old.position <= position)) return;
+    seen.set(key, { keyword, date, position, url: /^https?:\/\//i.test(rawUrl || "") ? cleanText(rawUrl, 500) : "" });
+  };
+  let format = "long";
+  if (dateAt >= 0 && rankAt >= 0) {
+    for (const row of body) add(row[keywordAt], parseRankDate(row[dateAt]), row[rankAt], row[urlAt]);
+  } else {
+    const columns = wideColumns(rows[at]);
+    if (!columns.length)
+      return {
+        ok: false,
+        error: "Found a Keyword column but no dates: add a Date and Position column, or one column per date."
+      };
+    format = "wide";
+    for (const row of body)
+      for (const [date, entry] of columns)
+        add(row[keywordAt], date, row[entry.rank], entry.url >= 0 ? row[entry.url] : "");
+  }
+  const parsed = [...seen.values()].sort((a, b) => a.keyword.localeCompare(b.keyword) || a.date.localeCompare(b.date));
+  if (!parsed.length) return { ok: false, error: "No rows had a keyword, a date and a position we could read." };
+  const dates = parsed.map((row) => row.date).sort();
+  return {
+    ok: true,
+    format,
+    rows: parsed,
+    keywords: keywords.size,
+    from: dates[0],
+    to: dates.at(-1),
+    skipped
+  };
+}

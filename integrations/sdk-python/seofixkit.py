@@ -173,6 +173,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks/{_need(params, 'stack_id')}/index", body=None, query=None)
 
+    def import_rank_history(self, params=None, body=None):
+        """Import rank history from another tool. POST /v1/audits/{audit_id}/rank-history"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/rank-history", body=body, query=None)
+
     def get_serp_insights(self, params=None):
         """Get Google results insights. GET /v1/audits/{audit_id}/serp-insights"""
         params = params or {}
@@ -191,6 +196,15 @@ class SeoFixKit:
     def page_check(self, body=None):
         """Check one page. POST /v1/page-check"""
         return self.request("POST", f"/v1/page-check", body=body, query=None)
+
+    def ask_audit(self, params=None, body=None):
+        """Ask a question about an audit. POST /v1/audits/{audit_id}/ask"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/ask", body=body, query=None)
+
+    def draft_check(self, body=None):
+        """Check a draft before it is published. POST /v1/draft-check"""
+        return self.request("POST", f"/v1/draft-check", body=body, query=None)
 
     def list_projects(self):
         """List sites. GET /v1/projects"""
