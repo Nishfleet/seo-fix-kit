@@ -1,3 +1,4 @@
+import { performanceFindings } from "./gbp-performance.js";
 import { normalizeName, sameBusiness } from "./local-rank-grid.js";
 import { isLocalBusinessType } from "./local-business-types.js";
 
@@ -607,7 +608,15 @@ export function buildLocalDepth({
   const compare = gridReady ? compareGridRuns(gridSnapshot(grid), previous?.grid) : null;
   const sameAddress = gridReady ? grid.sameAddress || [] : [];
   const reviewTrend = reviewVelocity(reviewCounts({ grid, listing }), history, now);
-  const ready = askMaps || voice || changes.length || googleUpdated.length || aiAnswers?.prompts?.length || reviewTrend;
+  const performance = listing?.performance || null;
+  const ready =
+    askMaps ||
+    voice ||
+    changes.length ||
+    googleUpdated.length ||
+    aiAnswers?.prompts?.length ||
+    reviewTrend ||
+    performance;
   if (!ready) return null;
   const depth = {
     status: "ready",
@@ -619,9 +628,14 @@ export function buildLocalDepth({
     changes,
     googleUpdated,
     reviewTrend,
+    performance,
     previousAt: previous?.checkedAt || ""
   };
-  depth.findings = [...depthFindings(depth, host), ...velocityFindings(reviewTrend)];
+  depth.findings = [
+    ...depthFindings(depth, host),
+    ...velocityFindings(reviewTrend),
+    ...performanceFindings(performance, listing?.title || "Your listing")
+  ];
   return depth;
 }
 

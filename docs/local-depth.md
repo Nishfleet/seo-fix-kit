@@ -39,3 +39,12 @@ Findings: listings that link to the homepage, listings that link to a broken pag
 ## Store locators
 
 A page that loads a store-locator widget (StoreRocket, Stockist, Storemapper, Yext, Bullseye and others, or Google Maps with locator wording) is flagged when its raw HTML links to fewer than two store pages and the sitemap lists fewer than two. The fix is a page per store plus a plain `/locations/` index.
+
+## Business Profile performance
+
+For the listing that matches the audited site, the audit reads the Business Profile Performance API (`businessprofileperformance.googleapis.com`). It uses the `business.manage` scope the Google connection already asks for, and each audit makes two calls:
+
+- daily views (Maps and Search, mobile and desktop), calls, website clicks, direction requests, messages and bookings for the last 56 days, ending 3 days ago because Google's data lags. The report compares the last 28 days with the 28 before.
+- monthly search terms that showed the profile over the last three full months. Small counts come back from Google as "fewer than N".
+
+A warning fires when calls, clicks, directions, messages and bookings together fall 30% or more from at least 20. The Business Profile Performance API must be enabled in the Google Cloud project that owns the OAuth client.

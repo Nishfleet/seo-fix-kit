@@ -26,6 +26,16 @@ Weekly check of how answer engines answer your buyers' questions: whether they n
 
 Opt-in per site (Edit, "Check your top questions every day"). The first 1 to 3 tracked questions (Pro) or 1 to 5 (Agency) are asked of every engine once a day between weekly checks, inside a daily answer cap (`DAILY_ANSWER_CAP`: Pro 12, Agency 20). A daily check is skipped within 18 hours after a full check and 6 hours before one, so the weekly check covers its own day. Daily runs (`ai_visibility_runs.kind = 'daily'`) skip list fetches and recommendations; they feed the "Top questions, checked daily" strip (one dot per day for the last 7) and the lost-citation alert. Losses are measured against the newest answer for each question and engine, so a citation lost on a daily check is alerted once, not again on the next weekly check. Each lost citation names the page of the site that was cited before and the pages cited instead. For up to 3 losses per run (`WIN_BACK_LIMIT`), the judge model drafts a win-back: a heading and a 40 to 80 word answer built only from the site's facts, up to 3 follow-up questions, up to 3 concrete edits, and a ready `FAQPage` JSON-LD block (`faqSchema`), copyable from the card and sent with the webhook. About $0.002 a draft. Extra cost with the four original engines: about $9 per Pro site and $15 per Agency site a month at the cap.
 
+## Recommendation strength
+
+Each answer scores how strongly it recommends the brand and each competitor (`shared/ai-recommendation.js`):
+- 3, top pick: named first and called the best or recommended, or first in a numbered list.
+- 2, recommended: praised or listed as an option.
+- 1, mentioned: named only, or named with drawbacks.
+- 0: not named.
+
+The score is stored with each sample (`analysis_json.strength`). Each check's summary adds `recommendation`: per brand, top-pick and recommended rates and the average strength when named. The site card shows them as a table. When a competitor is the top pick in at least 15 points more answers than the brand, "What to do next" says so and what to change. It is read from the answer text, so it makes no extra calls.
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
@@ -188,5 +198,6 @@ Search Console's generative AI report (Performance, Generative AI; rolled out wo
 - **Formats.** Google: the CSV, the Excel file or the zip of CSVs (`shared/zip-read.js` reads zips and .xlsx). Bing: the CSV.
 - **How columns are read.** Tables are recognised by meaning: a date, page, country, device, query or appearance column, plus impressions and, if present, clicks. When the chart has one impressions column per surface (for example AI Overviews and AI Mode), each is kept and they are summed. "~" and "-" read as 0, as Google's help page says. Google's export column names aren't documented, so check against a real export.
 - **Storage.** Daily numbers go to `gsc_ai_history` (impressions, clicks, citations per site, source and day; migration 0198) and are kept after Google's 16-month cutoff. The latest import's top pages, countries, devices and queries go to `gsc_ai_imports`. Importing the same days again replaces them.
+- **AI share of Search Console.** For Google imports, the card and API (`share`) compare the AI days with the site's stored Search Console totals for the same days (`search_history`): AI share of impressions and clicks, AI click rate against the overall click rate, and the same by month (`aiSearchShare`). It needs the site's Google connection to have stored daily totals.
 - **Bing uploads.** Uploads from the report's AI crawler panel are now stored the same way (source `bing`).
 - **API and MCP.** `GET` and `POST /v1/sites/{host}/ai-search-performance` (raw body, or JSON with `csv` or `base64`; `?source=google|bing`). MCP tools: `gsc_ai_performance` (read) and `import_ai_performance`. Paid plans.
