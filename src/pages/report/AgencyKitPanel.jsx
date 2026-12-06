@@ -18,6 +18,7 @@ export default function AgencyKitPanel({ report }) {
           areas ({report.auditTemplate.focusAreas.join(", ")}).
         </p>
       )}
+      <PeerCard reportId={report.id} />
       <SummaryCard reportId={report.id} />
       <ProposalCard report={report} />
     </>
@@ -227,6 +228,52 @@ function ProposalCard({ report }) {
           <CopyButton className="text-button" label="Copy link" value={proposal.url} />
         </StatusMessage>
       )}
+    </section>
+  );
+}
+
+function PeerCard({ reportId }) {
+  const query = useQuery({
+    queryKey: ["report", reportId, "peer-benchmark"],
+    queryFn: () => apiFetch(`/api/reports/${enc(reportId)}/peer-benchmark`)
+  });
+  const data = query.data;
+  if (!data?.unlocked) return null;
+  const peer = data.benchmark;
+  const impl = data.implementation;
+  const hasImpl = impl?.rate !== null && impl?.rate !== undefined;
+  return (
+    <section className="app-card" aria-labelledby="peer-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="peer-title">How this site compares</h2>
+          <p className="app-card-subtle">Also shown in the client report and PDF.</p>
+        </div>
+      </div>
+      <div className="agency-peer">
+        {peer ? (
+          <>
+            <p>
+              <strong>Better than {peer.scorePercentile}%</strong> of {peer.sites} similar {peer.label}
+            </p>
+            <p className="app-card-subtle">
+              Score {data.score} against a median of {peer.medianScore}.
+              {peer.issuesPercentile === null ? "" : ` Fewer issues than ${peer.issuesPercentile}% of them.`}
+            </p>
+            <p className="agency-source">
+              Source: anonymised SEO Fix Kit audits, last {peer.windowDays} days, as of {peer.day}
+            </p>
+          </>
+        ) : (
+          <p className="app-card-subtle">Not enough similar sites yet. A comparison shows once 20 have been audited.</p>
+        )}
+        {hasImpl && (
+          <p>
+            <strong>{impl.rate}%</strong> of recommended fixes shipped ({impl.shipped} of {impl.recommended}, across{" "}
+            {impl.audits} audits)
+          </p>
+        )}
+      </div>
     </section>
   );
 }

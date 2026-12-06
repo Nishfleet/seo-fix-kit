@@ -5,7 +5,9 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
       url: `${SITE}/about`,
       title: "About",
       fields: { description: "Old about text" },
-      images: { [`${SITE}/img/team.jpg`]: null }
+      images: { [`${SITE}/img/team.jpg`]: null },
+      content:
+        '<!-- wp:paragraph --><p>We make steel widgets for <a href="/">every</a> workshop.</p><!-- /wp:paragraph -->'
     }
   };
   const appPasswords = [];
@@ -24,7 +26,7 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     const f = post.fields;
     return `<!doctype html><html><head><title>${f.title || post.title} – Acme</title>${
       f.description ? `<meta name="description" content="${f.description.replace(/"/g, "&quot;")}">` : ""
-    }${f.jsonLd ? `<script type="application/ld+json">${f.jsonLd}</script>` : ""}</head><body>${Object.entries(
+    }${f.jsonLd ? `<script type="application/ld+json">${f.jsonLd}</script>` : ""}</head><body>${post.content || ""}${Object.entries(
       post.images || {}
     )
       .map(([src, alt]) => `<img src="${src}"${alt === null ? "" : ` alt="${alt}"`}>`)
@@ -98,6 +100,18 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         redirects: Object.entries(site.redirects).map(([from, rule]) => ({ from, ...rule }))
       });
     }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/site-settings") {
+      if (method === "POST") {
+        const body = JSON.parse(init.body);
+        if ("robotsTxt" in body) site.robotsTxt = body.robotsTxt || "";
+        if ("crawlCleanup" in body) site.crawlCleanup = body.crawlCleanup || [];
+      }
+      return Response.json({
+        robotsTxt: site.robotsTxt || "",
+        crawlCleanup: site.crawlCleanup || [],
+        physicalRobots: Boolean(site.physicalRobots)
+      });
+    }
     if (parsed.pathname === "/wp-json/seofixkit/v1/site-schema") {
       if (method === "POST") site.schema = JSON.parse(init.body).jsonLd;
       return Response.json({ jsonLd: site.schema });
@@ -123,6 +137,14 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         else post.fields[key] = value;
       }
       return Response.json({ id: body.id, fields: post.fields });
+    }
+    if (parsed.pathname === "/wp-json/wp/v2/types/page")
+      return Response.json({ rest_base: "pages", rest_namespace: "wp/v2" });
+    const core = parsed.pathname.match(/^\/wp-json\/wp\/v2\/pages\/(\d+)$/);
+    if (core && authed) {
+      const post = posts[core[1]];
+      if (method === "POST") post.content = JSON.parse(init.body).content;
+      return Response.json({ content: { raw: post.content || "" } });
     }
     const page = postFor(`${parsed.origin}${parsed.pathname}`);
     if (page && method === "GET")

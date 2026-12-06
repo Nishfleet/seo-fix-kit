@@ -16,6 +16,8 @@ const DEFAULT_ACCENT_COLOR = "#0f9f6e";
 
 export { brandHeader, fullHtml, metric, withAbsoluteLogo };
 
+export { dayLabel, implementationLine, peerBenchmarkSection, rangeLabel, sourceNote };
+
 export function defaultBranding() {
   return normalizeBrandingInput({
     agencyName: "SEO Fix Kit",
@@ -72,7 +74,9 @@ export function buildWhiteLabelReportHtml({
   locked = false,
   error = "",
   includeDraftBriefs = false,
-  clientSummary = null
+  clientSummary = null,
+  implementation = null,
+  peerBenchmark = null
 } = {}) {
   const cleanBrand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   const host = bareHost(report.url || report.origin || "");
@@ -120,6 +124,8 @@ export function buildWhiteLabelReportHtml({
   const topFindings = findings.slice(0, 12);
   const repairPlan = (report.repairPlan || []).slice(0, 10);
   const scannedAt = formatDate(report.scannedAt || report.createdAt || "");
+  const crawlDay = dayLabel(report.scannedAt || report.createdAt || "");
+  const crawled = (html, source = "Site crawl") => withSource(html, source, crawlDay);
   const performance = report.performance || null;
   const resourceWaterfall = report.resourceWaterfall || report.pages?.[0]?.resourceWaterfall || null;
   const crawlIntelligence = report.crawlIntelligence || report.crawl_intelligence || null;
@@ -158,6 +164,7 @@ export function buildWhiteLabelReportHtml({
           ${metric("Notices", noticeCount)}
           ${metric("False alarms filtered", Number(report.summary?.guardedFalsePositives || 0))}
         </section>
+        ${sourceNote("Site crawl", crawlDay)}
 
         <section class="section">
           <div class="section-title">
@@ -174,33 +181,39 @@ export function buildWhiteLabelReportHtml({
 
         ${clientSummarySection(clientSummary)}
 
-        ${performance ? performanceSection(performance) : ""}
+        ${progressSection(implementation, peerBenchmark, report)}
 
-        ${resourceWaterfallSection(resourceWaterfall)}
+        ${searchPerformanceSection(report.searchPerformance)}
 
-        ${crawlInventorySection(report.crawlInventory)}
+        ${performance ? performanceWithSource(performance, crawlDay) : ""}
 
-        ${renderedCrawlScaleSection(renderedCrawlScale)}
+        ${cruxSection(report.cruxHistory)}
 
-        ${crawlIntelligenceSection(crawlIntelligence)}
+        ${crawled(resourceWaterfallSection(resourceWaterfall))}
 
-        ${reportDeltaSection(report.reportDelta)}
+        ${crawled(crawlInventorySection(report.crawlInventory), "Sitemap and site crawl")}
 
-        ${competitorBenchmarkSection(report.competitorBenchmark)}
+        ${crawled(renderedCrawlScaleSection(renderedCrawlScale))}
 
-        ${backlinkAuditSection(report.backlinkAudit)}
+        ${crawled(crawlIntelligenceSection(crawlIntelligence))}
 
-        ${localSeoAuditSection(report.localSeoAudit)}
+        ${withSource(reportDeltaSection(report.reportDelta), "Saved audits", deltaDates(report))}
 
-        ${keywordRankAuditSection(keywordRankAudit)}
+        ${crawled(competitorBenchmarkSection(report.competitorBenchmark), "Crawl of competitor homepages")}
 
-        ${bingOrganicSection(report.bingOrganic || report.bing_organic)}
+        ${crawled(backlinkAuditSection(report.backlinkAudit), report.backlinkAudit?.source === "bing-webmaster" ? "Bing Webmaster Tools" : "Backlinks import")}
 
-        ${platformSeoAuditSection(platformSeoAudit)}
+        ${crawled(localSeoAuditSection(report.localSeoAudit), "Site crawl and the business details you entered")}
 
-        ${aiAnswerReadinessSection(aiAnswerReadiness)}
+        ${crawled(keywordRankAuditSection(keywordRankAudit), "Keyword import")}
 
-        ${growthOpportunitiesSection(growthOpportunities)}
+        ${withSource(bingOrganicSection(report.bingOrganic || report.bing_organic), "Bing Webmaster Tools")}
+
+        ${crawled(platformSeoAuditSection(platformSeoAudit))}
+
+        ${crawled(aiAnswerReadinessSection(aiAnswerReadiness))}
+
+        ${crawled(growthOpportunitiesSection(growthOpportunities), "Audit data")}
 
         <section class="section">
           <div class="section-title">
@@ -414,6 +427,9 @@ function fullHtml({ title, branding, body }) {
       th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
       td { overflow-wrap: anywhere; }
       .muted, .hint { color: var(--muted); }
+      .source-note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+      .impl-line { font-size: 16px; margin: 0; }
+      .impl-line strong { font-size: 22px; letter-spacing: -0.01em; }
       footer {
         border-top: 1px solid var(--line);
         color: var(--muted);
@@ -1047,4 +1063,131 @@ function cleanPublicAssetUrl(value) {
   } catch {
     return "";
   }
+}
+
+const DAY_FORMAT = { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" };
+
+function validDate(value) {
+  if (!value) return null;
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? `${value}T00:00:00Z` : value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function dayLabel(value) {
+  const date = validDate(value);
+  return date ? date.toLocaleDateString("en-GB", DAY_FORMAT) : "";
+}
+
+function rangeLabel(start, end) {
+  const from = validDate(start);
+  const to = validDate(end);
+  if (!from || !to) return dayLabel(start || end);
+  if (from.toISOString().slice(0, 10) === to.toISOString().slice(0, 10)) return dayLabel(to);
+  const sameYear = from.getUTCFullYear() === to.getUTCFullYear();
+  const sameMonth = sameYear && from.getUTCMonth() === to.getUTCMonth();
+  if (sameMonth) return `${from.getUTCDate()}\u2013${dayLabel(to)}`;
+  const head = from.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return sameYear ? `${head} \u2013 ${dayLabel(to)}` : `${dayLabel(from)} \u2013 ${dayLabel(to)}`;
+}
+
+function sourceNote(source, when = "") {
+  if (!source) return "";
+  return `<p class="source-note">Source: ${escapeHtml(source)}${when ? ` \u00b7 ${escapeHtml(when)}` : ""}</p>`;
+}
+
+function withSource(html, source, when = "") {
+  if (!html || !html.trim()) return html || "";
+  const at = html.lastIndexOf("</section>");
+  return at === -1 ? html : `${html.slice(0, at)}${sourceNote(source, when)}\n${html.slice(at)}`;
+}
+
+function deltaDates(report = {}) {
+  const before = report.reportDelta?.previous?.scannedAt;
+  const now = report.scannedAt || report.createdAt;
+  return before ? `${dayLabel(before)} vs ${dayLabel(now)}` : dayLabel(now);
+}
+
+function performanceWithSource(performance, crawlDay) {
+  const fromPageSpeed = performance.status === "success";
+  return withSource(
+    performanceSection(performance),
+    fromPageSpeed ? "Google PageSpeed Insights (mobile lab test)" : "Site crawl (lab timing)",
+    fromPageSpeed ? dayLabel(performance.analysisTimestamp) || crawlDay : crawlDay
+  );
+}
+
+function implementationLine(implementation) {
+  if (!implementation || implementation.rate === null || implementation.rate === undefined) return "";
+  return `<p class="impl-line"><strong>${escapeHtml(String(implementation.rate))}%</strong> of recommended fixes shipped</p>
+      ${sourceNote("Saved audits", `${implementation.audits} audits, ${rangeLabel(implementation.from, implementation.to)}`)}`;
+}
+
+function peerBenchmarkSection(peer, score) {
+  if (!peer || peer.scorePercentile === null || peer.scorePercentile === undefined) return "";
+  const label = escapeHtml(peer.label || "sites");
+  return `
+      <h3>Better than ${escapeHtml(String(peer.scorePercentile))}% of similar ${label}</h3>
+      <p>Score ${escapeHtml(String(Number(score) || 0))} against a median of ${escapeHtml(String(peer.medianScore ?? "n/a"))} across ${escapeHtml(String(peer.sites))} ${label}.${peer.issuesPercentile === null || peer.issuesPercentile === undefined ? "" : ` Fewer issues than ${escapeHtml(String(peer.issuesPercentile))}% of them.`}</p>
+      ${sourceNote("Anonymised SEO Fix Kit audits", `last ${peer.windowDays || 90} days, as of ${dayLabel(peer.day) || "today"}`)}`;
+}
+
+function progressSection(implementation, peer, report = {}) {
+  const impl = implementationLine(implementation);
+  const bench = peerBenchmarkSection(peer, report.score);
+  if (!impl && !bench) return "";
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">Progress</p>
+        <h2>How the site is moving</h2>
+      </div>
+      ${impl}
+      ${bench}
+    </section>
+  `;
+}
+
+function searchPerformanceSection(search) {
+  if (search?.status !== "ready") return "";
+  const totals = search.totals || {};
+  const analytics = Boolean(search.sources?.analytics);
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">Search traffic</p>
+        <h2>${escapeHtml(Number(totals.clicks || 0).toLocaleString("en"))} clicks from Google</h2>
+      </div>
+      <div class="meta-grid">
+        ${metric("Clicks", Number(totals.clicks || 0).toLocaleString("en"))}
+        ${metric("Impressions", Number(totals.impressions || 0).toLocaleString("en"))}
+        ${metric("Clicks before", Number(totals.previousClicks || 0).toLocaleString("en"))}
+        ${analytics ? metric("Sessions", Number(totals.sessions || 0).toLocaleString("en")) : ""}
+        ${analytics ? metric("Key events", Number(totals.keyEvents || 0).toLocaleString("en")) : ""}
+      </div>
+      ${sourceNote(analytics ? "Google Search Console and Google Analytics 4" : "Google Search Console", rangeLabel(search.range?.startDate, search.range?.endDate))}
+    </section>
+  `;
+}
+
+function cruxSection(history) {
+  if (history?.status !== "ready") return "";
+  const site = (history.sites || []).find((row) => row.own);
+  if (!site) return "";
+  const trend = site.trend || {};
+  const seconds = (value) => (value === null || value === undefined ? "n/a" : `${(Number(value) / 1000).toFixed(2)} s`);
+  const cls = trend.cls?.latest;
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">Real visitors</p>
+        <h2>Speed for real Chrome users on phones</h2>
+      </div>
+      <div class="meta-grid">
+        ${metric("LCP", seconds(trend.lcp?.latest))}
+        ${metric("INP", trend.inp?.latest === null || trend.inp?.latest === undefined ? "n/a" : `${Math.round(trend.inp.latest)} ms`)}
+        ${metric("CLS", cls === null || cls === undefined ? "n/a" : Number(cls).toFixed(2))}
+      </div>
+      ${sourceNote("Chrome UX Report", `weekly, data through ${dayLabel(history.updatedThrough) || dayLabel(history.checkedAt)}`)}
+    </section>
+  `;
 }

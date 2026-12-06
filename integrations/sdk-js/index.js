@@ -185,6 +185,14 @@ export class SeoFixKit {
     return this.request("POST", `/v1/page-check`, { body });
   }
 
+  askAudit(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/ask`, { body });
+  }
+
+  draftCheck(body) {
+    return this.request("POST", `/v1/draft-check`, { body });
+  }
+
   listProjects() {
     return this.request("GET", `/v1/projects`);
   }

@@ -30,6 +30,7 @@ import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { reportIdFromSuffixPath } from "./reports.js";
 import { dnsRecordCheck } from "./access.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
+import { reportInsights } from "../lib/agency-insights.js";
 
 const SHARE_PLAN_LAPSED = "This report is not available right now. Ask the sender to check their SEO Fix Kit plan.";
 
@@ -253,6 +254,7 @@ async function getPrivateReportPdf(request, env) {
     branding,
     share,
     origin: url.origin,
+    ...(await reportInsights(env, access.ownerEmail, report)),
     includeDraftBriefs: true,
     cacheKey: `report-pdfs/owner/${row.id || reportId}.pdf`,
     missQuota: () => reportPdfRenderQuotaStatus(env, `owner:${access.ownerEmail}`)
@@ -292,6 +294,7 @@ async function getClientReportPdf(request, env) {
     branding,
     share: shareToCamel(share),
     origin: url.origin,
+    ...(await reportInsights(env, share.owner_email, report)),
     cacheKey: `report-pdfs/shares/${share.id}.pdf`,
     missQuota: async () => reportPdfRenderQuotaStatus(env, `ip:${await requestIpHash(request)}`)
   });
@@ -340,7 +343,14 @@ async function getClientReport(request, env) {
     .first();
   const clientSummary = parseJson(summaryRow?.result_json, null);
   return new Response(
-    buildWhiteLabelReportHtml({ report, branding, share: shareToCamel(share), origin: url.origin, clientSummary }),
+    buildWhiteLabelReportHtml({
+      report,
+      branding,
+      share: shareToCamel(share),
+      origin: url.origin,
+      clientSummary,
+      ...(await reportInsights(env, share.owner_email, report))
+    }),
     {
       headers: secureHeaders({
         "cache-control": "no-store",
@@ -742,9 +752,19 @@ function whiteLabelPdfResponse(body, { report, branding, share }) {
 
 async function renderWorkerWhiteLabelPdf(
   env,
-  { report, branding, share, origin, includeDraftBriefs = false, cacheKey = "", missQuota = null }
+  {
+    report,
+    branding,
+    share,
+    origin,
+    includeDraftBriefs = false,
+    cacheKey = "",
+    missQuota = null,
+    implementation = null,
+    peerBenchmark = null
+  }
 ) {
-  const args = { report, branding, share, origin, includeDraftBriefs };
+  const args = { report, branding, share, origin, includeDraftBriefs, implementation, peerBenchmark };
   const html = buildWhiteLabelReportHtml(args);
   const version = cacheKey ? await whiteLabelPdfVersionForHtml(html) : "";
   if (cacheKey && env.REPORTS) {

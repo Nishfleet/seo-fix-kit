@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
 
+const GitLabMergeRequest = lazy(() => import("./GitLabMergeRequest.jsx"));
 const GitHubPullRequest = lazy(() =>
   import("./GitHubPullRequest.jsx").then((module) => ({ default: module.GitHubPullRequest }))
 );
@@ -63,6 +64,7 @@ export function FixKitDownload({ reportId }) {
       </a>
       <Suspense fallback={null}>
         <GitHubPullRequest reportId={reportId} />
+        <GitLabMergeRequest reportId={reportId} />
       </Suspense>
     </section>
   );

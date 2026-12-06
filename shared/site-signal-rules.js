@@ -2,7 +2,9 @@ const LIST = 4;
 const THIN_HOST_WORDS = 150;
 const MAX_DOCS_HOSTS = 2;
 const MAX_AMP_PROBES = 3;
-const MAX_PDF_PROBES = 5;
+const MIN_PDF_PROBES = 5;
+const MAX_PDF_PROBES = 40;
+const PAGES_PER_PDF_PROBE = 10;
 const PDF_FULL_READ = 1_000_000;
 const PDF_SLOW_BYTES = 10 * 1024 * 1024;
 const PDF_INDEX_LIMIT = 64 * 1024 * 1024;
@@ -479,11 +481,39 @@ export function pdfFacts(body = "", bytesRead = 0) {
     text.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([^<]*)<\/rdf:li>/)?.[1] ||
     (/\/Title\s*<[0-9a-f\s]+>/i.test(text) ? "(encoded)" : "");
   const tagged = /\/MarkInfo\s*<<[^>]*\/Marked\s+true/.test(text) || /\/StructTreeRoot\b/.test(text);
+  const lang =
+    text.match(/\/Lang\s*\(([^)]*)\)/)?.[1] ||
+    text.match(/<dc:language>[\s\S]*?<rdf:li[^>]*>([^<]*)<\/rdf:li>/)?.[1] ||
+    (/\/Lang\s*<[0-9a-f\s]+>/i.test(text) ? "(encoded)" : "");
   const complete = bytesRead > 0 && bytesRead <= PDF_FULL_READ && !/\/Type\s*\/ObjStm\b/.test(text);
-  return { title: title.trim(), tagged, certain: complete };
+  return { title: title.trim(), tagged, lang: lang.trim(), certain: complete };
 }
 
-export function pdfProbeTargets(pages = []) {
+const squash = (value = "") =>
+  String(value)
+    .toLowerCase()
+    .replace(/\.(?:pdf|docx?|pptx?|xlsx?|indd|odt|pages|key)$/, "")
+    .replace(/[^a-z0-9]+/g, "");
+
+export function pdfTitleIsFileName(title = "", url = "") {
+  const value = String(title || "").trim();
+  if (!value || value === "(encoded)") return false;
+  if (/\.(?:pdf|docx?|pptx?|xlsx?|indd|odt|pages|key)$/i.test(value)) return true;
+  if (/^(?:microsoft (?:word|powerpoint|excel) - |untitled\b|document\d*$)/i.test(value)) return true;
+  let file;
+  try {
+    file = decodeURIComponent(new URL(url).pathname.split("/").pop() || "");
+  } catch {
+    return false;
+  }
+  return Boolean(file) && squash(value) === squash(file) && /[-_]|^[a-z0-9]+$/i.test(value) && !/\s/.test(value);
+}
+
+export function pdfProbeLimit(pageCount = 0) {
+  return Math.min(MAX_PDF_PROBES, Math.max(MIN_PDF_PROBES, Math.ceil((Number(pageCount) || 0) / PAGES_PER_PDF_PROBE)));
+}
+
+export function pdfProbeTargets(pages = [], limit = pdfProbeLimit(pages.length)) {
   const urls = new Set();
   for (const page of pages)
     for (const link of page.static?.internalLinks || []) {
@@ -492,7 +522,7 @@ export function pdfProbeTargets(pages = []) {
       } catch {
         continue;
       }
-      if (urls.size >= MAX_PDF_PROBES) return [...urls];
+      if (urls.size >= limit) return [...urls];
     }
   return [...urls];
 }
@@ -584,22 +614,28 @@ export function experienceFindings({ pages = [], probes = {} } = {}) {
   const huge = pdfs.filter((pdf) => pdf.bytes > PDF_SLOW_BYTES);
   const untitled = pdfs.filter((pdf) => pdf.certain && !pdf.title);
   const untagged = pdfs.filter((pdf) => pdf.certain && !pdf.tagged);
-  if (huge.length || untitled.length || untagged.length)
+  const noLang = pdfs.filter((pdf) => pdf.certain && pdf.lang === "");
+  const fileTitle = pdfs.filter((pdf) => pdfTitleIsFileName(pdf.title, pdf.url));
+  if (huge.length || untitled.length || untagged.length || noLang.length || fileTitle.length)
     findings.push(
       finding(
         huge.some((pdf) => pdf.bytes > PDF_INDEX_LIMIT) ? "warning" : "notice",
         "Linked PDFs need attention",
-        "Google indexes PDFs and shows them in results. It uses the PDF's Title property as the result title, skips files over 64 MB, and screen readers can only follow tagged PDFs.",
+        `Google indexes PDFs and shows them in results. It uses the PDF's Title property as the result title, so a file name like "final_v3.docx" becomes your headline. It skips files over 64 MB, screen readers can only follow tagged PDFs, and without a document language they read the text with the wrong voice. We checked ${pdfs.length} linked PDF${pdfs.length === 1 ? "" : "s"}.`,
         [
           huge.length
             ? `too large: ${listed(huge.map((pdf) => `${pathOf(pdf.url)} (${Math.round(pdf.bytes / 1048576)} MB)`))}`
             : "",
           untitled.length ? `no title: ${listed(untitled.map((pdf) => pathOf(pdf.url)))}` : "",
-          untagged.length ? `not tagged for accessibility: ${listed(untagged.map((pdf) => pathOf(pdf.url)))}` : ""
+          untagged.length ? `not tagged for accessibility: ${listed(untagged.map((pdf) => pathOf(pdf.url)))}` : "",
+          fileTitle.length
+            ? `title is just the file name: ${listed(fileTitle.map((pdf) => `${pathOf(pdf.url)} (“${pdf.title.slice(0, 60)}”)`))}`
+            : "",
+          noLang.length ? `no document language: ${listed(noLang.map((pdf) => pathOf(pdf.url)))}` : ""
         ]
           .filter(Boolean)
           .join("; ") + ".",
-        "Set a descriptive Title in each PDF's document properties, export it as a tagged PDF (Word and InDesign have an accessibility option), and compress or split files over 10 MB. Where the content matters for search, publish it as an HTML page too.",
+        "Set a descriptive Title and the document language in each PDF's document properties (in Acrobat: File > Properties, and tick \u201cShow document title\u201d), export it as a tagged PDF (Word and InDesign have an accessibility option), and compress or split files over 10 MB. Where the content matters for search, publish it as an HTML page too.",
         { source: "https://developers.google.com/search/docs/crawling-indexing/indexing-file-types" }
       )
     );
