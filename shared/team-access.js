@@ -5,7 +5,8 @@ const ALWAYS = [
   /^\/api\/team\/workspaces?$/,
   /^\/api\/push(\/|$)/,
   /^\/api\/saved-views(\/|$)/,
-  /^\/api\/tours(\/|$)/
+  /^\/api\/tours(\/|$)/,
+  /^\/api\/account\/email-preferences$/
 ];
 
 const OWNER_ONLY = [

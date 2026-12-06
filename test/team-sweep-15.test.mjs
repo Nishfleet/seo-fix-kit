@@ -279,3 +279,70 @@ test("due dates count today in the workspace time zone, in the app and in emails
   assert.ok(digest, "the teammate gets a digest");
   assert.match(String(digest.subject), /due today/);
 });
+
+test("mentions only reach teammates who can see the report's site", async () => {
+  const { env, sent, owner } = await setup();
+  const listed = await call(env, `/api/reports/${REPORT}/comments`, { cookie: owner });
+  const people = listed.json.people.map((person) => person.email).sort();
+  assert.ok(people.includes("alpha@acme.dev") && people.includes("all@acme.dev"));
+  assert.ok(!people.includes("bravo@acme.dev"), "a bravo-only teammate isn't offered on an alpha report");
+  const before = sent.length;
+  const posted = await call(env, `/api/reports/${REPORT}/comments`, {
+    method: "POST",
+    cookie: owner,
+    body: { issueId: "f-title", body: "@bravo@acme.dev and @alpha@acme.dev take a look" }
+  });
+  assert.equal(posted.status, 200, posted.text);
+  assert.deepEqual(posted.json.mentioned, ["alpha@acme.dev"]);
+  const recipients = sent.slice(before).map((message) => message.to);
+  assert.ok(!recipients.includes("bravo@acme.dev"));
+});
+
+test("a teammate can stop the daily due fixes email from the link or the app", async () => {
+  const { env, db, sent, owner } = await setup();
+  await call(env, `/api/reports/${REPORT}/collaboration`, {
+    method: "PATCH",
+    cookie: owner,
+    body: { items: [{ issueId: "f-title", assigneeEmail: "alpha@acme.dev", dueOn: "2026-12-06" }] }
+  });
+  const digests = () => sent.filter((message) => message.to === "alpha@acme.dev" && /due/.test(message.subject));
+  await sendLifecycleEmails(env, { now: new Date("2026-12-06T08:00:00Z"), appOrigin: ORIGIN });
+  const mail = digests().at(-1);
+  assert.ok(mail, "the digest went out");
+  const link = String(mail.text).match(/Stop these emails: (\S+)/)[1];
+  assert.match(link, /\/email\/unsubscribe\/[a-f0-9]{48}\/team-due$/);
+  assert.match(String(mail.html), /Stop these emails/);
+  const path = new URL(link).pathname;
+  const page = await worker.fetch(new Request(`${ORIGIN}${path}`), env, {
+    waitUntil() {},
+    passThroughOnException() {}
+  });
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Stop the daily due fixes email\?/);
+  const confirmed = await worker.fetch(new Request(`${ORIGIN}${path}`, { method: "POST" }), env, {
+    waitUntil() {},
+    passThroughOnException() {}
+  });
+  assert.equal(confirmed.status, 200);
+  const row = await db
+    .prepare(`SELECT audit_emails, team_due_emails FROM email_preferences WHERE owner_email = ?`)
+    .bind("alpha@acme.dev")
+    .first();
+  assert.equal(row.team_due_emails, "off");
+  assert.equal(row.audit_emails, "on", "other emails are untouched");
+  const count = digests().length;
+  await sendLifecycleEmails(env, { now: new Date("2026-12-07T08:00:00Z"), appOrigin: ORIGIN });
+  assert.equal(digests().length, count, "no digest after opting out");
+
+  const mate = await session(env, sent, "alpha@acme.dev");
+  const settings = await call(env, "/api/account/email-preferences", { cookie: mate });
+  assert.equal(settings.json.teammate, true, settings.text);
+  assert.equal(settings.json.teamDueEmails, false);
+  const back = await call(env, "/api/account/email-preferences", {
+    method: "POST",
+    cookie: mate,
+    body: { teamDueEmails: true }
+  });
+  assert.equal(back.status, 200, back.text);
+  assert.equal(back.json.teamDueEmails, true);
+});

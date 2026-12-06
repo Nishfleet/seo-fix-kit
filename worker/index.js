@@ -475,6 +475,8 @@ app.post("/api/saved-views", route(savedViews.createSavedView));
 app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
+app.get("/email/unsubscribe/:token/team-due", route(emailPreferences.showTeamDueUnsubscribe));
+app.post("/email/unsubscribe/:token/team-due", route(emailPreferences.confirmTeamDueUnsubscribe));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
 app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));

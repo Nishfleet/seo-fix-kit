@@ -8,6 +8,8 @@ import { parseJson } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { deliverPushToUser } from "../lib/web-push.js";
+import { memberHostsByEmail } from "../lib/team-sites.js";
+import { canSeeHost } from "../../shared/team-access.js";
 
 const CommentBody = body({
   issueId: z.string().min(1).max(200),
@@ -20,16 +22,21 @@ const MAX_COMMENTS_PER_REPORT = 1000;
 const reportIdOf = (request) => decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
 const actorOf = (access) => String(access.memberEmail || access.userEmail || access.ownerEmail).toLowerCase();
 
-export async function workspacePeople(env, ownerEmail) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT member_email, member_name AS name FROM team_members WHERE owner_email = ? AND status = 'active' AND (revoked_at IS NULL OR
-      revoked_at = '') LIMIT 50`
-  )
-    .bind(ownerEmail)
-    .all();
+export async function workspacePeople(env, ownerEmail, host = "") {
+  const [rows, hosts] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT member_email, member_name AS name FROM team_members WHERE owner_email = ? AND status = 'active' AND
+        (revoked_at IS NULL OR revoked_at = '') LIMIT 50`
+    )
+      .bind(ownerEmail)
+      .all(),
+    memberHostsByEmail(env, ownerEmail)
+  ]);
   return [
     { email: String(ownerEmail).toLowerCase(), name: "" },
-    ...(rows.results || []).map((row) => ({ email: String(row.member_email).toLowerCase(), name: row.name || "" }))
+    ...(rows.results || [])
+      .filter((row) => canSeeHost(hosts.get(row.member_email) || [], host))
+      .map((row) => ({ email: String(row.member_email).toLowerCase(), name: row.name || "" }))
   ];
 }
 
@@ -68,11 +75,12 @@ export async function listComments(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const reportId = reportIdOf(request);
-  if (!(await ownerReportRow(env, reportId, access))) return json({ error: "Report not found." }, 404);
+  const row = await ownerReportRow(env, reportId, access);
+  if (!row) return json({ error: "Report not found." }, 404);
   const actor = actorOf(access);
   const [rows, people] = await Promise.all([
     reportComments(env, access.ownerEmail, reportId),
-    workspacePeople(env, access.ownerEmail)
+    workspacePeople(env, access.ownerEmail, row.target_host || row.url)
   ]);
   return jsonNoStore({
     ok: true,
@@ -105,7 +113,7 @@ export async function addComment(request, env) {
   if (Number(count?.total || 0) >= MAX_COMMENTS_PER_REPORT)
     return json({ error: "This report has reached its comment limit." }, 409);
   const actor = actorOf(access);
-  const people = await workspacePeople(env, access.ownerEmail);
+  const people = await workspacePeople(env, access.ownerEmail, row.target_host || row.url);
   const mentions = mentionedEmails(
     text,
     people.map((person) => person.email)
