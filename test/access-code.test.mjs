@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import fc from "fast-check";
 import { requestAccessLink, verifyAccessCode } from "../worker/routes/access.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -73,4 +74,25 @@ test("bad input is refused before any lookup", async () => {
     const response = await verifyAccessCode(post("/api/access/verify-code", body), context.env);
     assert.equal(response.status, 400);
   }
+});
+
+test("any unexpired code from a recent email signs in, and then every other code stops working", async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.integer({ min: 1, max: 3 }), fc.nat(), async (emails, pick) => {
+      const context = world();
+      const codes = [];
+      for (let index = 0; index < emails; index += 1) codes.push(await requestCode(context));
+      const chosen = codes[pick % codes.length];
+      const response = await verifyAccessCode(
+        post("/api/access/verify-code", { email: EMAIL, code: chosen }),
+        context.env
+      );
+      assert.equal(response.status, 200, await response.clone().text());
+      for (const code of codes) {
+        const again = await verifyAccessCode(post("/api/access/verify-code", { email: EMAIL, code }), context.env);
+        assert.equal(again.status, 401);
+      }
+    }),
+    { numRuns: 15 }
+  );
 });
