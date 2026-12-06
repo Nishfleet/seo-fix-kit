@@ -84,6 +84,7 @@ test("every limit the help center quotes matches the code that enforces it", asy
   const { PAID_API_CHECK_LIMITS } = await import("../worker/routes/public-check.js");
   const { GSC_LIMITS } = await import("../worker/routes/search-console-api.js");
   const { REFERRAL_PERCENT } = await import("../worker/lib/referrals.js");
+  const { READ_ONLY_GRACE_DAYS, PAUSE_MONTHS, DUNNING_FOLLOW_UP_DAYS } = await import("../worker/lib/retention.js");
   const constant = async (file, name) => {
     const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
     const match = source.match(new RegExp(`const ${name} = ([^;\\n]+)`));
@@ -94,6 +95,13 @@ test("every limit the help center quotes matches the code that enforces it", asy
   const text = (slug) => JSON.stringify(helpArticle(slug));
   const words = ["zero", "once", "two"];
   const claims = [
+    ["billing", `stay readable for ${READ_ONLY_GRACE_DAYS} days`],
+    ["send-to-trackers", `up to ${await number("shared/trackers.js", "TRACKER_PUSH_LIMIT")} per click`],
+    ["callrail", `import the last ${await number("shared/callrail.js", "CALLRAIL_FIRST_SYNC_DAYS")} days`],
+    ["site-migration", `the Wayback Machine, up to ${await number("shared/migration-kit.js", "MIGRATION_URL_LIMIT")}`],
+    ["bigquery-export", `up to ${await number("worker/lib/bigquery.js", "ROWS_PER_RUN")} rank or AI answer rows`],
+    ["billing", `pick ${PAUSE_MONTHS.slice(0, -1).join(", ")} or ${PAUSE_MONTHS.at(-1)} months`],
+    ["billing", `remind you on day ${DUNNING_FOLLOW_UP_DAYS.join(" and day ")}`],
     ["referrals", `${REFERRAL_PERCENT}% off their first Fix Pack`],
     [
       "api-keys",
