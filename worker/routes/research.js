@@ -1,4 +1,5 @@
 import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
+import { saveBrokenProspects } from "../lib/broken-backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
@@ -196,6 +197,14 @@ async function runBacklinks(env, who, report, input, options) {
   const target = input?.target ? domainFrom(input.target) : own;
   if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
   try {
+    if (kind === "broken") {
+      const links = await backlinkReport(env, who, { report: kind, target }, options);
+      if (own && target !== own)
+        await saveBrokenProspects(env, who.ownerEmail, own, target, links).catch((error) =>
+          console.error("Saving broken link prospects failed", error?.message || error)
+        );
+      return jsonNoStore({ ok: true, links });
+    }
     if (kind !== "summary")
       return jsonNoStore({ ok: true, links: await backlinkReport(env, who, { report: kind, target }, options) });
     return jsonNoStore({ ok: true, backlinks: await backlinkDepth(env, who, { target }, options) });
