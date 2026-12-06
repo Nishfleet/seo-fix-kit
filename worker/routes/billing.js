@@ -1,5 +1,12 @@
 import { checkoutDiscountCodes, referralCodeFor, referralsOn, REFERRAL_PERCENT } from "../lib/referrals.js";
-import { addonPurchaseByPayment, addonRevokeEvent, processAddonPayment, revokeAddonPurchase } from "../lib/addons.js";
+import {
+  addonPurchaseByPayment,
+  addonRestoreEvent,
+  addonRevokeEvent,
+  processAddonPayment,
+  restoreAddonPurchase,
+  revokeAddonPurchase
+} from "../lib/addons.js";
 import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { addonForProductIds, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
@@ -2715,12 +2722,15 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
   if (isRefundOrDisputeEvent(eventType)) {
     const purchase = await addonPurchaseByPayment(env, payment.paymentId);
     if (!purchase) return null;
-    const revoked = addonRevokeEvent(eventType) ? await revokeAddonPurchase(env, payment.paymentId) : false;
+    const revoked = addonRevokeEvent(eventType)
+      ? await revokeAddonPurchase(env, payment.paymentId, new Date(), eventType)
+      : false;
+    const restored = addonRestoreEvent(eventType) ? await restoreAddonPurchase(env, payment.paymentId) : false;
     return {
       ok: true,
       status: "processed",
       addonKey: purchase.addon_key,
-      reason: revoked ? "addon_revoked" : `addon_${eventType}`
+      reason: revoked ? "addon_revoked" : restored ? "addon_restored" : `addon_${eventType}`
     };
   }
   const addon = addonForProductIds(env, payment.productIds);
@@ -3002,7 +3012,7 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
     )
       .bind(
         payment.refundId || "",
-        payment.amount || null,
+        refundedSoFar(fixRequest, payment) || null,
         payment.currency || "",
         payment.refundReason || "",
         now,
@@ -3120,14 +3130,22 @@ function expectedAmountIssue(fixRequest = {}, payment = {}) {
   return "";
 }
 
+function refundedSoFar(fixRequest = {}, payment = {}) {
+  const repeat = payment.refundId && fixRequest.refund_id === payment.refundId;
+  return (repeat ? 0 : Number(fixRequest.refund_amount || 0)) + Number(payment.amount || 0);
+}
+
 function isPartialRefund(fixRequest = {}, payment = {}) {
-  if (payment.isPartialRefund) return true;
   const paid = Number(fixRequest.payment_amount || 0);
-  const refunded = Number(payment.amount || 0);
-  if (!paid || !refunded || refunded >= paid) return false;
   const paidCurrency = normalizeCurrencyCode(fixRequest.payment_currency || "");
   const refundCurrency = normalizeCurrencyCode(payment.currency || "");
-  return !paidCurrency || !refundCurrency || paidCurrency === refundCurrency;
+  const sameCurrency = !paidCurrency || !refundCurrency || paidCurrency === refundCurrency;
+  const total = refundedSoFar(fixRequest, payment);
+  if (paid && sameCurrency && total >= paid) return false;
+  if (payment.isPartialRefund) return true;
+  const refunded = Number(payment.amount || 0);
+  if (!paid || !refunded || refunded >= paid) return false;
+  return sameCurrency;
 }
 
 async function recordFixRequestPayment(env, { fixRequestId, payment, role, webhookId, now }) {
@@ -4250,6 +4268,7 @@ async function reportForNotification(env, reportId) {
 }
 
 export {
+  isPartialRefund,
   AGENCY_OFFER,
   openBillingPortal,
   CHECKOUT_URL_TTL_HOURS,
