@@ -221,7 +221,12 @@ export function glossaryTermHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/glossary/${entry.slug}`,
-    title: fitTitle(`${entry.term}: what it is and how to fix it`, `${entry.term}: meaning and fixes`, entry.term),
+    title: fitTitle(
+      `${entry.term}: what it is and how to fix it`,
+      `${entry.term}: meaning and fixes`,
+      `${entry.term} explained`,
+      entry.term
+    ),
     description: metaDescription(`${entry.definition} ${entry.why}`),
     eyebrow: "SEO glossary",
     heading: entry.term,

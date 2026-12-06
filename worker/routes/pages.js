@@ -1903,13 +1903,11 @@ const TITLE_WIDTH = 65;
 const DESCRIPTION_MAX = 165;
 
 export function brandedTitle(title) {
-  const branded = `${title} - SEO Fix Kit`;
-  return branded.length <= TITLE_WIDTH ? branded : String(title);
+  return `${title} - SEO Fix Kit`;
 }
 
 export function fitTitle(...candidates) {
-  const branded = candidates.find((candidate) => `${candidate} - SEO Fix Kit`.length <= TITLE_WIDTH);
-  return branded || candidates.find((candidate) => candidate.length <= TITLE_WIDTH) || candidates.at(-1);
+  return candidates.find((candidate) => brandedTitle(candidate).length <= TITLE_WIDTH) || candidates.at(-1);
 }
 
 export function fitDescription(description) {

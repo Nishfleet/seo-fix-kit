@@ -292,6 +292,7 @@ export const HELP_ARTICLES = [
     slug: "search-console-numbers",
     category: "connect",
     title: "Why do these numbers differ from Search Console or GA4?",
+    seoTitle: "Why numbers differ from Search Console or GA4",
     summary:
       "Time zones, fresh versus final data, hidden queries, property type, GA4 thresholds and Lens traffic explain most gaps.",
     keywords: [
@@ -674,6 +675,7 @@ export const HELP_ARTICLES = [
     slug: "privacy-analytics",
     category: "connect",
     title: "Use Plausible, Matomo, Fathom, PostHog or Umami instead of GA4",
+    seoTitle: "Use Plausible, Matomo or Umami instead of GA4",
     summary: "Bring search traffic from a privacy-first analytics tool into your reports, one site at a time.",
     keywords: [
       "plausible",
@@ -713,6 +715,7 @@ export const HELP_ARTICLES = [
     slug: "deploy-hooks",
     category: "connect",
     title: "Audit your site after every Vercel or Netlify deploy",
+    seoTitle: "Audit after every Vercel or Netlify deploy",
     summary:
       "Rerun the audit each time you ship to production and get the score change in your alert channels. Pro and Agency Workspace.",
     keywords: ["vercel", "netlify", "deploy", "deployment", "ci", "release", "after deploy"],
@@ -738,6 +741,7 @@ export const HELP_ARTICLES = [
     slug: "send-to-trackers",
     category: "connect",
     title: "Send problems to HubSpot, ClickUp, Trello, monday.com or Notion",
+    seoTitle: "Send problems to HubSpot, Trello or Notion",
     summary: "Turn a report's problems into tasks, cards, items or pages in the tool your team already uses.",
     keywords: [
       "hubspot",
@@ -809,6 +813,7 @@ export const HELP_ARTICLES = [
     slug: "key-page-watch",
     category: "connect",
     title: "Key-page watch: catch broken pages between weekly checks",
+    seoTitle: "Key-page watch: catch broken pages early",
     summary:
       "Pro checks your most important pages every day and Agency every hour, and emails you when one breaks in a way that hurts search.",
     keywords: [
@@ -836,6 +841,7 @@ export const HELP_ARTICLES = [
     slug: "ip-allowlist",
     category: "plans",
     title: "Only allow sign-ins and API keys from approved networks",
+    seoTitle: "Limit sign-ins and API keys to your networks",
     summary: "Limit your workspace to your office or VPN addresses. It covers you, every teammate and every API key.",
     keywords: ["ip allowlist", "ip whitelist", "allowed networks", "vpn", "office ip", "security", "cidr"],
     steps: [
@@ -923,6 +929,7 @@ export const HELP_ARTICLES = [
     slug: "index-now",
     category: "fixes",
     title: "Tell Bing and other engines about every fix with IndexNow",
+    seoTitle: "Tell Bing about every fix with IndexNow",
     summary: "Fixes you apply through a connected CMS are announced to Bing, Yandex, Seznam and Naver straight away.",
     keywords: ["indexnow", "index now", "bing", "yandex", "fast indexing", "recrawl", "key file"],
     body: [
@@ -1108,6 +1115,7 @@ export const HELP_ARTICLES = [
     slug: "mcp",
     category: "api",
     title: "Use SEO Fix Kit in Claude, Cursor, Codex or Windsurf (MCP)",
+    seoTitle: "Use SEO Fix Kit in Claude, Cursor or Codex (MCP)",
     summary:
       "Add the MCP server, sign in in your browser, and let your AI assistant run audits and fix what it finds in your codebase.",
     keywords: [

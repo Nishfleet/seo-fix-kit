@@ -132,7 +132,7 @@ test("the agencies page shows the price the checkout charges", () => {
 
 test("public page titles and descriptions fit search results", () => {
   assert.equal(brandedTitle("Pricing"), "Pricing - SEO Fix Kit");
-  assert.equal(brandedTitle("x".repeat(60)), "x".repeat(60));
+  assert.equal(brandedTitle("x".repeat(60)), `${"x".repeat(60)} - SEO Fix Kit`);
   assert.equal(fitTitle("x".repeat(70), "Short one", "y"), "Short one");
   const long = "First sentence names the subject clearly for a reader and a crawler. ".repeat(4);
   const fitted = fitDescription(long);

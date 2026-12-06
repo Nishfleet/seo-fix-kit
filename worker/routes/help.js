@@ -208,7 +208,7 @@ export function helpArticleHtml(origin, slug, installs = {}) {
   return publicProductPageHtml({
     origin,
     path: `/docs/${article.slug}`,
-    title: article.title,
+    title: article.seoTitle || article.title,
     description: article.summary,
     eyebrow: category ? category.title : "Help center",
     heading: article.title,

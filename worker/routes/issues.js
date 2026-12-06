@@ -24,7 +24,7 @@ export const issuesIndexHtml = (origin) =>
   publicProductPageHtml({
     origin,
     path: "/issues",
-    title: "SEO issue library: what each check means and how to fix it",
+    title: "SEO issue library: every check and how to fix it",
     description: `What each of SEO Fix Kit's checks looks for, why it matters and how to fix it: ${ISSUE_LIBRARY.length} explanations from titles and canonicals to AI crawlers and Core Web Vitals.`,
     eyebrow: "Issue library",
     heading: "Every problem we check, explained",
@@ -68,7 +68,7 @@ export function issueHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/issues/${entry.slug}`,
-    title: fitTitle(`${entry.name}: why it matters and how to fix it`, `How to fix: ${entry.name}`, entry.name),
+    title: fitTitle(`${entry.name}: why it matters and how to fix it`, `${entry.name}: how to fix it`, entry.name),
     description: entry.why,
     eyebrow: area?.title || "Issue library",
     heading: entry.name,
