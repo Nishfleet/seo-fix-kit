@@ -27,6 +27,7 @@ import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
+import { sitePrompts } from "../../shared/ai-visibility-local.js";
 import { readSerpSnapshots, readTags } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
@@ -234,11 +235,16 @@ export async function createAiVisibilitySite(request, env) {
     places: input.places,
     facts: input.facts,
     repeats: input.repeats,
-    engines: input.engines
+    engines: input.engines,
+    local: input.local
   });
+  if (settings.local === null && input.local)
+    return json({ error: "Local mode needs a category and at least one area.", field: "local" }, 400);
   const prompts = settings.prompts?.length
     ? settings.prompts
-    : buildBuyerPrompts({ brand: settings.brand, competitors: settings.competitors, report });
+    : settings.local
+      ? []
+      : buildBuyerPrompts({ brand: settings.brand, competitors: settings.competitors, report });
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   const recent = await env.WAITLIST_DB.prepare(
@@ -249,9 +255,9 @@ export async function createAiVisibilitySite(request, env) {
   const firstRunAt = Number(recent?.n || 0) >= plan.siteLimit ? new Date(Date.parse(now) + DAY_MS).toISOString() : now;
   const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_sites (id, owner_email, access_mode, target_host, brand_json,
-      competitors_json, prompts_json, personas_json, places_json, facts, auto_facts, repeats, engines_json, status,
-      cadence_days, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?,
-      ?, ?)`
+      competitors_json, prompts_json, personas_json, places_json, facts, auto_facts, repeats, engines_json, local_json,
+      status, cadence_days, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+      'active', ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -267,6 +273,7 @@ export async function createAiVisibilitySite(request, env) {
       siteFacts(report, settings.brand),
       settings.repeats,
       JSON.stringify(settings.engines),
+      settings.local ? JSON.stringify(settings.local) : null,
       AI_VISIBILITY_CADENCE_DAYS,
       firstRunAt,
       now,
@@ -297,23 +304,28 @@ export async function updateAiVisibilitySite(request, env) {
     facts: input.facts ?? current.facts,
     repeats: input.repeats ?? current.repeats,
     dailyTop: input.dailyTop ?? current.dailyTop,
-    engines: input.engines ?? current.engines
+    engines: input.engines ?? current.engines,
+    local: input.local === undefined ? (current.local ?? undefined) : input.local
   });
-  if (!settings.prompts?.length) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
+  if (settings.local === null && input.local)
+    return json({ error: "Local mode needs a category and at least one area.", field: "local" }, 400);
+  const local = settings.local || null;
+  const tracked = sitePrompts({ prompts: settings.prompts || [], local }).prompts.length;
+  if (!tracked) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
   const status = input.status === "paused" || input.status === "active" ? input.status : current.status;
   const settingsChanged = ["brand", "facts", "prompts", "competitors"].some((key) => input[key] !== undefined);
   const report = settingsChanged ? await latestReport(env, access, current.host) : null;
   const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
-  const dailyTop = dailyTopFor(settings.dailyTop, tier, settings.prompts.length);
+  const dailyTop = dailyTopFor(settings.dailyTop, tier, tracked);
   await env.WAITLIST_DB.prepare(
     `UPDATE ai_visibility_sites SET brand_json = ?, competitors_json = ?, prompts_json = ?, personas_json = ?,
-      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, daily_top = ?, engines_json = ?, status = ?, updated_at =
-      ? WHERE id = ? AND owner_email = ?`
+      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, daily_top = ?, engines_json = ?, local_json = ?, status =
+      ?, updated_at = ? WHERE id = ? AND owner_email = ?`
   )
     .bind(
       JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
       JSON.stringify(settings.competitors),
-      JSON.stringify(settings.prompts),
+      JSON.stringify(settings.prompts || []),
       JSON.stringify(settings.personas),
       JSON.stringify(settings.places),
       settings.facts,
@@ -321,6 +333,7 @@ export async function updateAiVisibilitySite(request, env) {
       settings.repeats,
       dailyTop,
       JSON.stringify(settings.engines),
+      local ? JSON.stringify(local) : null,
       status,
       new Date().toISOString(),
       row.id,

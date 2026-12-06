@@ -17,6 +17,7 @@
  *   days_left?: number,
  *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
  *   lost?: { prompt?: string }[],
+ *   areas?: { area?: string, before?: number, now?: number }[],
  *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
  *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
  *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
@@ -351,6 +352,24 @@ function aiCitationLost(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function aiAreaDropped(data, origin) {
+  const areas = Array.isArray(data.areas) ? data.areas : [];
+  const header = `AI answers name ${data.site?.host || "your site"} less in ${areas.length} area${areas.length === 1 ? "" : "s"}`;
+  return {
+    text: header,
+    header,
+    body: areas
+      .slice(0, 5)
+      .map((row) => `• ${esc(row.area)}: ${row.before}% → ${row.now}% of answers`)
+      .join("\n"),
+    action: { url: `${origin}/beta/ai-visibility`, label: "Open AI visibility" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function trafficDropped(data, origin) {
   /** @type {SlackTrafficDrop} */
   const drop = data.traffic_drop || {};
@@ -475,6 +494,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   const base = String(origin).replace(/\/+$/, "");
   if (eventType === "lead.created") return leadCreated(data, base);
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
+  if (eventType === "ai_visibility.area_dropped") return aiAreaDropped(data, base);
   if (eventType === "rank.dropped") return rankDropped(data, base);
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);

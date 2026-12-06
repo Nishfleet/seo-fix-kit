@@ -845,3 +845,121 @@ test("agents explore AI answers over the API: estimate first, answers on confirm
     globalThis.fetch = realFetch;
   }
 });
+
+test("a fix's before-and-after verdict compares the same questions with a 95% interval and names other changes", async () => {
+  const { differenceInterval, fixVerdict, wilson } = await import("../shared/ai-fix-verdict.js");
+  const interval = wilson(0, 10);
+  assert.equal(interval.low, 0);
+  assert.ok(interval.high > 0.25 && interval.high < 0.35);
+  const diff = differenceInterval(5, 10, 5, 10);
+  assert.ok(diff.low < 0 && diff.high > 0 && diff.change === 0);
+  const rows = (day, cited, total, prompt = "q") =>
+    Array.from({ length: total }, (_, index) => ({
+      provider: "openai",
+      prompt: `${prompt}${index % 4}`,
+      createdAt: `${day}T10:00:00.000Z`,
+      mentioned: index < cited,
+      cited: index < cited
+    }));
+  const samples = [...rows("2026-11-01", 2, 24), ...rows("2026-11-12", 18, 24), ...rows("2026-11-12", 24, 24, "new")];
+  const up = fixVerdict({
+    samples,
+    day: "2026-11-05",
+    eventId: "pr-1",
+    today: "2026-12-06",
+    notes: [
+      { id: "pr-1", kind: "pr", day: "2026-11-05", text: "Fix pull request #4 opened" },
+      { id: "google-x", kind: "google", day: "2026-11-08", text: "November core update" },
+      { id: "audit-1", kind: "audit", day: "2026-11-06", text: "Audit ran" }
+    ]
+  });
+  assert.equal(up.status, "moved_up");
+  assert.deepEqual(up.answers, { before: 24, after: 24, pairs: 4 }, "questions added later are left out");
+  assert.ok(up.cited.interval[0] > 0);
+  assert.deepEqual(
+    up.confounders.map((note) => note.kind),
+    ["google"]
+  );
+  assert.equal(fixVerdict({ samples, day: "2026-10-20", today: "2026-12-06" }).status, "no_baseline");
+  const early = fixVerdict({ samples: rows("2026-11-20", 2, 24), day: "2026-12-04", today: "2026-12-06" });
+  assert.equal(early.status, "too_early");
+  assert.ok(early.checkBackInDays > 0);
+
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const db = createTestD1();
+  const owner = "verdict@acme.dev";
+  const at = new Date().toISOString();
+  const secret = "sfk_test_verdict_key_0123456789";
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const env = { WAITLIST_DB: db };
+  const get = (path) =>
+    app.fetch(new Request(`https://seofixkit.com${path}`, { headers: { authorization: `Bearer ${secret}` } }), env, {
+      waitUntil() {},
+      passThroughOnException() {}
+    });
+  assert.equal((await get("/v1/sites/acme.com/ai-fix-verdicts")).status, 402, "paid plans only");
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  assert.equal((await get("/v1/sites/acme.com/ai-fix-verdicts")).status, 404, "site not tracked");
+  db.insert("ai_visibility_sites", {
+    id: "s1",
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: "{}",
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  db.insert("site_notes", {
+    id: "n1",
+    owner_email: owner,
+    site_host: "acme.com",
+    day: day(-20),
+    text: "Rewrote the FAQ",
+    created_at: at
+  });
+  let index = 0;
+  for (const [offset, cited] of [
+    [-30, 1],
+    [-10, 12]
+  ]) {
+    for (let i = 0; i < 16; i += 1) {
+      db.insert("ai_visibility_samples", {
+        run_id: `r${offset}`,
+        item_index: index++,
+        site_id: "s1",
+        provider: "perplexity",
+        prompt: `Best saw ${i % 4}?`,
+        mentioned: i < cited ? 1 : 0,
+        cited: i < cited ? 1 : 0,
+        created_at: `${day(offset)}T09:00:00.000Z`
+      });
+    }
+  }
+  const response = await get("/v1/sites/acme.com/ai-fix-verdicts");
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  const faq = body.verdicts.find((row) => row.event.id === "n1");
+  assert.equal(faq.status, "moved_up");
+  assert.match(faq.sentence, /^AI answers moved toward acme\.com/);
+  assert.equal((await get("/v1/sites/acme.com/ai-fix-verdicts?day=nope")).status, 400);
+});
