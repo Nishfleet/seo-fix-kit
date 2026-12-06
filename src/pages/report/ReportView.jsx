@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { checkoutReturnNotice } from "../../lib/labels.js";
+import StatusMessage from "../../StatusMessage.jsx";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
@@ -480,6 +482,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         />
       )}
 
+      {checkoutParam === "cancelled" && (
+        <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
+      )}
       {(checkoutReturned || report.fixRequest) && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutReturned} />
       )}

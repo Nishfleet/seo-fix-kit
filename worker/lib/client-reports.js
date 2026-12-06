@@ -1,5 +1,7 @@
 import { emailButton } from "../../shared/email-layout.js";
+import { clientTranslator } from "../../shared/client-locale.js";
 import { escapeHtml } from "../../shared/html.js";
+import { clientLocaleFor } from "./workspace-settings.js";
 import { randomToken } from "./security.js";
 import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
@@ -39,8 +41,6 @@ export function scheduleClientResponse(row = {}) {
   return { clientEmails: clientRecipients(row).map((item) => item.email), clientName: row.client_name || "" };
 }
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 export function buildClientReportEmail({
   report,
   branding,
@@ -48,8 +48,11 @@ export function buildClientReportEmail({
   shareUrl,
   pdfUrl,
   unsubscribeUrl,
-  missingData = []
+  missingData = [],
+  language = "en",
+  intervalDays = 7
 }) {
+  const t = clientTranslator(language);
   const host = safeHostname(report.url || "") || "your site";
   const agency = branding.agencyName || "Your SEO team";
   const score = Math.round(Number(report.score || 0));
@@ -57,32 +60,33 @@ export function buildClientReportEmail({
   const scoreDelta = Number(delta?.scoreDelta || 0);
   const fixed = Number(delta?.fixedIssuesCount || 0);
   const open = (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
-  const change = delta && scoreDelta ? ` (${scoreDelta > 0 ? "up" : "down"} ${Math.abs(scoreDelta)})` : "";
-  const subject = `${host} SEO report: score ${score}${change}`;
+  const change = delta && scoreDelta ? t("scoreChange", { delta: scoreDelta }) : "";
+  const subject = t("reportSubject", { host, score, change });
   const lines = [
-    `Hi${clientName ? ` ${clientName}` : ""},`,
-    `Here is this week's SEO report for ${host}. The site scores ${score} out of 100${change}.`,
-    delta && fixed ? `${plural(fixed, "problem")} fixed since the last report.` : "",
-    `${plural(open, "item")} still open, in priority order in the report.`,
-    missingData.length
-      ? `This report doesn't include ${missingData.join(" or ")}, because that connection needs to be renewed. ${agency} has been told and the next report will have it again.`
-      : ""
+    t("greeting", { name: clientName }),
+    Number(intervalDays) === 7
+      ? t("reportLine", { host, score, change })
+      : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
+    delta && fixed ? t("fixedLine", { count: fixed }) : "",
+    t("openLine", { count: open }),
+    missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
   ].filter(Boolean);
+  const sentBy = t("sentBy", { agency });
   const html = [
     ...lines.map((line) => `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`),
-    emailButton(shareUrl, "Open the report"),
-    `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">Download the PDF</a></p>`,
-    `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">Sent by ${escapeHtml(agency)}. Reply to this email to reach them. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">Stop these reports</a>.</p>`
+    emailButton(shareUrl, t("openTheReport")),
+    `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadThePdf"))}</a></p>`,
+    `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">${escapeHtml(sentBy)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">${escapeHtml(t("stopReports"))}</a>.</p>`
   ].join("");
   const text = [
     ...lines,
     "",
-    `Open the report: ${shareUrl}`,
+    `${t("openTheReport")}: ${shareUrl}`,
     `PDF: ${pdfUrl}`,
     "",
-    `Sent by ${agency}. Reply to reach them. Stop these reports: ${unsubscribeUrl}`
+    `${sentBy} ${t("stopReports")}: ${unsubscribeUrl}`
   ].join("\n");
-  return { subject, html, text, preheader: lines[1], tag: "client-report" };
+  return { subject, html, text, preheader: lines[1], tag: "client-report", language: t.language };
 }
 
 async function createScheduledShare(env, { reportId, ownerEmail, clientName, now }) {
@@ -108,7 +112,7 @@ export async function brokenFeedsFor(env, ownerEmail) {
       )
         .bind(ownerEmail)
         .first();
-      if (row?.broken) feeds.push(connection.feeds);
+      if (row?.broken) feeds.push(connection.products);
     } catch {
       continue;
     }
@@ -134,6 +138,11 @@ export async function sendClientReports(
   const missingData = await brokenFeedsFor(env, schedule.owner_email);
   const sender = await clientEmailSender(env, schedule.owner_email, branding.agencyName);
   const brand = clientEmailBrand(branding, sender);
+  const locale = await clientLocaleFor(
+    env,
+    schedule.owner_email,
+    schedule.target_host || safeHostname(report.url || "")
+  );
   let sent = 0;
   for (const recipient of recipients) {
     const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
@@ -144,7 +153,9 @@ export async function sendClientReports(
       shareUrl: `${base}/r/${share.id}`,
       pdfUrl: `${base}/r/${share.id}.pdf`,
       unsubscribeUrl,
-      missingData
+      missingData,
+      language: locale.language,
+      intervalDays: Number(schedule.interval_days || 7)
     });
     try {
       await sendWorkerEmail(env, {

@@ -116,8 +116,7 @@ import {
   listAuditSchedules,
   processAuditJob,
   renderedFixture,
-  runPrivateAudit,
-  runPrivateDemoAudit
+  runPrivateAudit
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
@@ -153,6 +152,7 @@ import {
   apiClaimLargeRenderedCrawlBatch,
   apiCreateLargeRenderedCrawl,
   apiGetLargeRenderedCrawl,
+  apiLargeCrawlIssueCsv,
   apiListLargeRenderedCrawls,
   apiMarkLargeRenderedCrawlReadyToMerge,
   apiProcessLargeRenderedCrawlBatch,
@@ -443,6 +443,8 @@ app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/account/audit-log", route(account.getAuditLog));
+app.get("/api/account/regional", route(account.getRegionalSettings));
+app.post("/api/account/regional", route(account.saveRegionalSettings));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
@@ -496,7 +498,6 @@ app.get("/api/audit/schedules", route(listAuditSchedules));
 app.post("/api/audit/schedules", route(createAuditSchedule));
 app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
 app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
-app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
 app.post("/api/tools/live", route(runLiveTool));
 
@@ -733,6 +734,7 @@ app.patch("/v1/audits/:id/repair-actions/:actionId", route(developerApi.apiUpdat
 app.get("/v1/large-crawls", route(apiListLargeRenderedCrawls));
 app.post("/v1/large-crawls", route(apiCreateLargeRenderedCrawl));
 app.get("/v1/large-crawls/:id", route(apiGetLargeRenderedCrawl));
+app.get("/v1/large-crawls/:id/issues/:file", route(apiLargeCrawlIssueCsv));
 app.post("/v1/large-crawls/:id/retry", route(apiRetryLargeRenderedCrawl));
 app.post("/v1/large-crawls/:id/batches/claim", route(apiClaimLargeRenderedCrawlBatch));
 app.post("/v1/large-crawls/:id/batches/process", route(apiProcessLargeRenderedCrawlBatch));
@@ -893,7 +895,6 @@ app.post("/api/agency/clients/:host/portal-users", badgeRoute(agency.addPortalUs
 app.delete("/api/agency/portal-users/:id", badgeRoute(agency.removePortalUser));
 app.get("/api/agency/prospects", badgeRoute(agency.listProspects));
 app.post("/api/agency/prospects", badgeRoute(agency.startProspects));
-app.get("/api/agency/prospects.csv", badgeRoute(agency.downloadProspectsCsv));
 app.get("/api/agency/proposals", badgeRoute(agency.listProposals));
 app.delete("/api/agency/proposals/:id", badgeRoute(agency.revokeProposal));
 app.get("/api/agency/widget", badgeRoute(agency.getWidgetSettings));
@@ -1053,6 +1054,7 @@ app.get("/wordpress-seo-audit", (c) =>
 );
 app.get("/webflow-seo-audit", (c) => textResponse(webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
+app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
 app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));

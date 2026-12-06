@@ -276,6 +276,10 @@ export const HELP_ARTICLES = [
     ],
     body: [
       "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalization, pages that lost all impressions and unindexed pages.",
+      {
+        whenOff: "sitemapSubmit",
+        text: "Submitting sitemaps to Google from SEO Fix Kit isn't switched on yet. Submit them in Search Console for now; Bing sitemap submits already work."
+      },
       "From the same card you can add Business Profile, Google Ads and Merchant Center.",
       "Connecting Google needs a Fix Pack, Pro or Agency Workspace. It also verifies the site for you.",
       "Disconnect from Sites at any time. Disconnecting also revokes our access at Google."
@@ -787,6 +791,10 @@ export const HELP_ARTICLES = [
     summary: "Share your referral link: friends get 20% off their first Fix Pack, and you get 20% off your next one.",
     keywords: ["referral", "refer", "affiliate", "commission", "partner", "discount", "invite friend"],
     body: [
+      {
+        whenOff: "referrals",
+        text: "Referrals aren't open yet. When they open, your link appears on the **Billing** page and this page will say so."
+      },
       "Your link is on the **Billing** page under **Give 20%, get 20%**. It looks like seofixkit.com/?ref=YOURCODE.",
       "Anyone who signs up through it and hasn't paid before gets 20% off their first Fix Pack, applied at checkout.",
       "When their Fix Pack is paid (and not refunded), you get a one-time 20% discount on your next Fix Pack or first month of Pro."
@@ -841,7 +849,7 @@ export const HELP_ARTICLES = [
     body: [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
-      "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge`, and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
+      "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
       "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `crawlers.silent`, `connection.broken`, `site.expiring` and `lead.created` (a new audit-widget lead).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
@@ -910,6 +918,7 @@ const markdownBlock = (block, origin, installs = {}) => {
   if (block.steps) return block.steps.map((step, index) => `${index + 1}. ${links(step)}`).join("\n");
   if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
   if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
+  if (block.whenOff) return installs.features?.[block.whenOff] === false ? `> ${links(block.text)}` : "";
   if (block.note) return `> ${links(block.note)}`;
   if (block.install) return installs[block.install] ? `[${block.label}](${installs[block.install]})` : "";
   return "";

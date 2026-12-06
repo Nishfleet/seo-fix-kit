@@ -274,6 +274,18 @@ export class SeoFixKit {
     return this.request("POST", `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}/retry`);
   }
 
+  completeLargeCrawl(params = {}) {
+    return this.request("POST", `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}/merge`);
+  }
+
+  getLargeCrawlIssueCsv(params = {}) {
+    return this.request(
+      "GET",
+      `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}/issues/${encodeURIComponent(need(params, "issue_file"))}`,
+      { text: true }
+    );
+  }
+
   listSearchConsoleProperties() {
     return this.request("GET", `/v1/search-console/properties`);
   }

@@ -188,7 +188,7 @@ test("the extension shows this page's open problems, owner and AI fixes, then ap
   assert.equal(page.clicks.status, "off");
   assert.equal(page.fixes.length, 1);
   assert.equal(page.fixes[0].label, "Title");
-  assert.equal(page.report.url, `${ORIGIN}/report/${REPORT}`);
+  assert.equal(page.report.url, `${ORIGIN}/beta/reports/${REPORT}`);
 
   const other = await (
     await call(w.env, `/api/extension/page?url=${encodeURIComponent("https://not-mine.example/")}`, { bearer: token })

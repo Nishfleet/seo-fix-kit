@@ -1,6 +1,8 @@
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { HELP_ARTICLES, HELP_CATEGORIES, helpArticle, helpArticleMarkdown } from "../../shared/help-articles.js";
 import { llmsText, publicProductPageHtml } from "./pages.js";
+import { sitemapScopeReady } from "../lib/google.js";
+import { referralsOn } from "../lib/referrals.js";
 
 const inline = (text, origin) =>
   escapeHtml(text)
@@ -19,6 +21,8 @@ function blockHtml(block, origin, installs = {}) {
     return `<ol class="help-steps">${block.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>`;
   if (block.list) return `<ul>${block.list.map((item) => `<li>${inline(item, origin)}</li>`).join("")}</ul>`;
   if (block.code) return `<pre class="help-code"><code>${escapeHtml(block.code)}</code></pre>`;
+  if (block.whenOff)
+    return installs.features?.[block.whenOff] === false ? `<p class="help-note">${inline(block.text, origin)}</p>` : "";
   if (block.note) return `<p class="help-note">${inline(block.note, origin)}</p>`;
   if (block.install)
     return installs[block.install]
@@ -152,7 +156,10 @@ const videoBlock = (video) =>
 
 export function helpInstallLinks(env = {}) {
   const chrome = String(env.CHROME_EXTENSION_URL || "");
-  return { chrome: /^https:\/\/chromewebstore\.google\.com\//.test(chrome) ? chrome : "" };
+  return {
+    chrome: /^https:\/\/chromewebstore\.google\.com\//.test(chrome) ? chrome : "",
+    features: { referrals: referralsOn(env), sitemapSubmit: sitemapScopeReady(env) }
+  };
 }
 
 export function helpArticleHtml(origin, slug, installs = {}) {

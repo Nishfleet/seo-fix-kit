@@ -1,4 +1,5 @@
 import { emailLayout } from "../../shared/email-layout.js";
+import { languageDirection } from "../../shared/report-language.js";
 import { normalizeEmail } from "./text.js";
 
 const EMAIL_PROVIDER = "cloudflare_email";
@@ -61,7 +62,8 @@ async function sendWorkerEmail(
     unsubscribeUrl = "",
     replyTo: visitorReplyTo = "",
     brand = null,
-    sender = null
+    sender = null,
+    language = "en"
   }
 ) {
   const from = sender?.from || emailSender(env);
@@ -78,7 +80,13 @@ async function sendWorkerEmail(
     from,
     to,
     subject,
-    html: emailLayout({ preheader, body: html || "", brand: layoutBrand }),
+    html: emailLayout({
+      preheader,
+      body: html || "",
+      brand: layoutBrand,
+      language,
+      dir: languageDirection(String(language || "en").split("-")[0])
+    }),
     text: `${text || ""}${layoutBrand ? `\n\n--\n${layoutBrand.footer || layoutBrand.name}` : EMAIL_FOOTER_TEXT}`,
     ...(replyTo ? { replyTo } : {}),
     ...(Object.keys(headers).length ? { headers } : {})

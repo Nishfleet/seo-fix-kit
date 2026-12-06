@@ -17,7 +17,7 @@ import { senderSettingsFromRow, senderSettingsRow } from "../lib/agency-sender.j
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { hasAgencyExtras } from "../lib/paid-features.js";
+import { hasAgencyWorkspace } from "../lib/paid-features.js";
 import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
 import { checkQuotaSet, requestIpHash, sha256Hex } from "../lib/security.js";
 import { cleanText, dayWindow, hourWindow, normalizeDnsTxt, parseJson, randomHex } from "../lib/text.js";
@@ -145,7 +145,7 @@ export async function intakePage(request, env, params, origin, ctx) {
     .bind(id)
     .first();
   const hostCheck = await clientReportHostAccess(env, request, link ? { owner_email: link.owner_email } : null);
-  if (!link || !hostCheck.ok || !(await hasAgencyExtras(env, link.owner_email))) return gone();
+  if (!link || !hostCheck.ok || !(await hasAgencyWorkspace(env, link.owner_email))) return gone();
   const branding = await reportBrandingForOwner(env, link.owner_email);
   const client = link.host
     ? await env.WAITLIST_DB.prepare(`SELECT name FROM agency_clients WHERE owner_email = ? AND host = ?`)
@@ -199,7 +199,7 @@ export async function getPeerBenchmark(request, env, params) {
   if (!access.ok) return betaAccessResponse(access);
   const row = await ownerReportRow(env, String(params.id || ""), access);
   if (!row) return json({ error: "Report not found." }, 404);
-  if (!(await hasAgencyExtras(env, access.ownerEmail, access))) return jsonNoStore({ ok: true, unlocked: false });
+  if (!(await hasAgencyWorkspace(env, access.ownerEmail, access))) return jsonNoStore({ ok: true, unlocked: false });
   const report = parseJson(await reportJsonForRow(env, row), null);
   if (!report) return json({ error: "Report not found." }, 404);
   const host = String(row.target_host || "");
