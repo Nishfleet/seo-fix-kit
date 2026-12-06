@@ -6,6 +6,7 @@ export function mergeRepairQueueWithCollaboration(queueItems = [], collaboration
       ...item,
       assigneeEmail: collaboration.assigneeEmail || "",
       note: collaboration.note || "",
+      dueOn: collaboration.dueOn || "",
       collaborationStatus: collaboration.status || "",
       collaborationUpdatedAt: collaboration.updatedAt || "",
       collaborationUpdatedByEmail: collaboration.updatedByEmail || "",
@@ -41,6 +42,15 @@ export function manualRepairQueueStatus(status) {
 export function actionTypeForMode(mode) {
   const types = { cms_draft: "cms_draft", fix_pack: "fix_pack_handoff", github_pr: "github_pr_draft" };
   return types[mode] || "draft_fix";
+}
+
+export function dueLabel(dueOn, today = new Date().toISOString().slice(0, 10)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dueOn || ""))) return null;
+  const date = new Date(`${dueOn}T12:00:00Z`);
+  const text = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(date);
+  if (dueOn < today) return { text: `Overdue · ${text}`, tone: "overdue" };
+  if (dueOn === today) return { text: "Due today", tone: "today" };
+  return { text: `Due ${text}`, tone: "upcoming" };
 }
 
 export function boardIssues(issues = [], { status = "active", assignee = "", me = "" } = {}) {

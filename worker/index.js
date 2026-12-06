@@ -24,6 +24,7 @@ import * as proof from "./routes/proof.js";
 import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
+import * as bulk from "./routes/bulk.js";
 import * as savedViews from "./routes/saved-views.js";
 import * as onboarding from "./routes/agency-onboarding.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
@@ -491,6 +492,7 @@ for (const path of [
   "/api/reports/:id/share",
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
+  "/api/reports/:id/bulk",
   "/api/reports/:id/ignored-issues",
   "/api/reports/:id/content-policy",
   "/api/reports/:id/log-analysis",
@@ -539,6 +541,7 @@ app.post("/api/reports/:id/share", route(shares.createReportShare));
 app.get("/api/reports/:id/client.pdf", route(shares.getPrivateReportPdf));
 app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
+app.post("/api/reports/:id/bulk", route(bulk.bulkUpdate));
 app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 app.delete("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 app.get("/api/reports/:id/content-policy", route(reports.contentPolicy));

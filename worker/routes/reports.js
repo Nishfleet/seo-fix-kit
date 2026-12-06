@@ -412,6 +412,7 @@ const issueCollaborationResponse = (finding = {}, row = {}) => ({
   status: row?.status || "open",
   assigneeEmail: row?.assignee_email || "",
   note: row?.note || "",
+  dueOn: row?.due_on || "",
   updatedAt: row?.updated_at || "",
   updatedByEmail: row?.updated_by_email || ""
 });

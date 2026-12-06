@@ -220,6 +220,8 @@ export const HELP_ARTICLES = [
       { heading: "The repair board" },
       "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
+      { heading: "Change many at once" },
+      "Tick the box beside each item, or **Select all**, and a bar appears. Assign, set a status or a due date, ignore, draft changes, have AI write titles, descriptions and alt text, or send them to your connected Jira, Linear, ClickUp or other tracker in one go.",
       { heading: "Saved views" },
       "Filters on the problem list and the repair board live in the page address, so a bookmark or a pasted link opens the same list. Click **Save view** to name it, and tick **Share with the team** so every teammate sees it too. On the repair board, **Assigned to: Me** shows only your fixes.",
       "Pro and Agency Workspace re-audit verified sites every week. See [Weekly checks and alerts](/docs/monitoring-and-alerts)."
@@ -239,7 +241,7 @@ export const HELP_ARTICLES = [
         list: [
           "**/** searches the problem list.",
           "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
-          "**A** picks an assignee, **S** sets the status and **I** ignores the problem you're on.",
+          "**X** selects the problem you're on for bulk changes, **A** picks an assignee, **S** sets the status and **I** ignores it.",
           "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
         ]
       },

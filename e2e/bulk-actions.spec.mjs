@@ -1,0 +1,53 @@
+import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+
+async function signIn(page, request, testInfo) {
+  const email = uniqueEmail(testInfo, "bulk");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  return email;
+}
+
+test("select repair board items, then assign, date and set status for all of them at once", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  const mate = `mate-${Date.now()}@example.com`;
+  expect((await page.request.post("/api/team/members", { data: { email: mate, name: "Mia Mate" } })).ok()).toBe(true);
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Repair board" }).click();
+  const rows = page.locator(".issue-board-row");
+  await expect(rows.first()).toBeVisible();
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+
+  await rows.nth(0).getByRole("checkbox").check();
+  await rows.nth(1).getByRole("checkbox").check();
+  const bar = page.getByRole("toolbar", { name: "2 problems selected" });
+  await expect(bar).toBeVisible();
+
+  await bar.getByLabel("Assign").selectOption({ label: "Mia Mate" });
+  await expect(page.getByText("Assigned 2 problems.")).toBeVisible();
+  await expect(bar).toBeHidden();
+  await expect(rows.nth(0)).toContainText("Mia Mate");
+  await expect(rows.nth(1)).toContainText("Mia Mate");
+
+  await page.getByLabel("Select all").check();
+  const all = page.getByRole("toolbar", { name: `${count} problems selected` });
+  await all.getByLabel("Due date").fill("2030-01-15");
+  await expect(page.getByText(`Set the due date on ${count} problems.`)).toBeVisible();
+  await expect(rows.first().locator(".issue-due")).toContainText("Due");
+
+  await rows.nth(0).getByRole("checkbox").check();
+  const one = page.getByRole("toolbar", { name: "1 problem selected" });
+  await testInfo.attach("bulk-bar", { body: await page.screenshot(), contentType: "image/png" });
+  await one.getByLabel("Status").selectOption("in_progress");
+  await expect(page.getByText("Updated 1 problem.")).toBeVisible();
+  await expect(rows.nth(0).locator(".status-pill").last()).toHaveText(/in progress/i);
+});
