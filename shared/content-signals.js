@@ -16,10 +16,10 @@ const textOf = (html) =>
   String(html || "")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&#39;|&rsquo;|&apos;/g, "'")
     .replace(/&quot;|&ldquo;|&rdquo;/g, '"')
-    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/&(?!amp;)[a-z#0-9]+;/gi, " ")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 
