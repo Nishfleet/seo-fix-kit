@@ -7,6 +7,7 @@ import { sendTeamEmail, teamMentionMessage } from "../lib/team-emails.js";
 import { parseJson } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
+import { deliverPushToUser } from "../lib/web-push.js";
 
 const CommentBody = body({
   issueId: z.string().min(1).max(200),
@@ -129,6 +130,12 @@ export async function addComment(request, env) {
   const link = `${origin}/beta/reports/${encodeURIComponent(reportId)}#repair`;
   for (const email of mentions) {
     await sendTeamEmail(env, email, teamMentionMessage({ authorEmail: actor, issueTitle: title, body: text, link }));
+    await deliverPushToUser(env, email, "comment.mentioned", {
+      title: `${actor} mentioned you`,
+      body: `${title}: ${text}`,
+      url: link,
+      tag: `mention-${reportId}`.slice(0, 64)
+    });
   }
   if (mentions.length) {
     await deliverApiWebhooks(env, access.ownerEmail, "comment.mentioned", {
