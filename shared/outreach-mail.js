@@ -128,12 +128,42 @@ export function mimeMessage({ from = "", to, subject, body, inReplyTo = "", mess
 
 const addressOf = (value) => (String(value || "").match(/<([^>]+)>/)?.[1] || String(value || "")).trim().toLowerCase();
 
+const BOUNCE_SENDER = /mailer-daemon|postmaster|mail-delivery|^bounces?[+@]/;
+const DISPOSABLE_DOMAINS = new Set([
+  "mailinator.com",
+  "guerrillamail.com",
+  "10minutemail.com",
+  "tempmail.com",
+  "temp-mail.org",
+  "yopmail.com",
+  "trashmail.com",
+  "sharklasers.com",
+  "getnada.com",
+  "dispostable.com",
+  "maildrop.cc",
+  "throwawaymail.com"
+]);
+
+export const disposableAddress = (address) => DISPOSABLE_DOMAINS.has(String(address).split("@")[1] || "");
+
+export function threadOutcome(messages, ownAddress) {
+  const own = addressOf(ownAddress);
+  let bounced = false;
+  for (const message of messages || []) {
+    const from = addressOf(message?.from);
+    if (!from || from === own) continue;
+    if (BOUNCE_SENDER.test(from)) bounced = true;
+    else return "replied";
+  }
+  return bounced ? "bounced" : "";
+}
+
 export function replyFromThread(messages, ownAddress) {
   const own = addressOf(ownAddress);
   return (
     (messages || []).find((message) => {
       const from = addressOf(message?.from);
-      return from && from !== own && !/mailer-daemon|postmaster/.test(from);
+      return from && from !== own && !BOUNCE_SENDER.test(from);
     }) || null
   );
 }
