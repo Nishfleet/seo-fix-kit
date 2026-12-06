@@ -407,7 +407,11 @@ export function alternativesHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/alternatives/${page.slug}`,
-    title: fitTitle(`${page.rival} alternative for SEO audits that fix themselves`, `${page.rival} alternative that fixes what it finds`, `${page.rival} alternative`),
+    title: fitTitle(
+      `${page.rival} alternative for SEO audits that fix themselves`,
+      `${page.rival} alternative that fixes what it finds`,
+      `${page.rival} alternative`
+    ),
     description: metaDescription(
       `Looking for ${articleFor(page.rival)} ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`
     ),

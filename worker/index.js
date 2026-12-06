@@ -1224,7 +1224,9 @@ async function listedPrices(env) {
 app.get("/agencies", async (c) =>
   textResponse(agenciesHtml(originOf(c), c.env, await listedPrices(c.env)), "text/html; charset=utf-8")
 );
-app.get("/press", async (c) => textResponse(pressHtml(originOf(c), await listedPrices(c.env)), "text/html; charset=utf-8"));
+app.get("/press", async (c) =>
+  textResponse(pressHtml(originOf(c), await listedPrices(c.env)), "text/html; charset=utf-8")
+);
 app.get("/ai-prompts", htmlPage(aiPromptsHtml));
 app.get("/status", async (c) => {
   const [current, history, upstream] = await Promise.all([
