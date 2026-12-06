@@ -1120,6 +1120,13 @@
     "issue": ""
   },
   {
+    "title": "Bing can't read this page's … value",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Calls, clicks and directions from your Google profile fell …%",
     "severity": "warning",
     "area": "content",

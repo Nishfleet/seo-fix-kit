@@ -40,6 +40,75 @@ const ROBOTS_META_DOC = "https://developers.google.com/search/docs/crawling-inde
 const BING_AI_DOC =
   "https://blogs.bing.com/webmaster/september-2023/Announcing-new-options-for-webmasters-to-control-usage-of-their-content-in-Bing-Chat";
 
+const BING_AI_PREFERENCES_DOC =
+  "https://blogs.bing.com/search/2026/10/your-content-your-choice-clearer-preferences-for-training-and-grounding/";
+const BING_GROUNDING_TOOL_DATE = Date.UTC(2026, 11, 15);
+const BING_LEGACY_AI_END = Date.UTC(2027, 2, 1);
+const GROUNDING_SNIPPET = '<meta name="bingbot" content="ai-grounding:disallow">';
+
+export function bingAiPreferences(text = "") {
+  const lower = String(text || "").toLowerCase();
+  const read = (name) => {
+    const match = lower.match(new RegExp(`\\b${name}\\s*:\\s*([a-z-]+)`));
+    return match ? match[1] : "";
+  };
+  return { grounding: read("ai-grounding"), training: read("ai-training") };
+}
+
+function bingAiNotes(bing, legacy, now) {
+  const { grounding, training } = bingAiPreferences(bing);
+  const notes = [];
+  for (const [name, value] of [
+    ["ai-grounding", grounding],
+    ["ai-training", training]
+  ])
+    if (value && !["allow", "disallow", "disallowextended"].includes(value))
+      notes.push({
+        severity: "warning",
+        title: `Bing can't read this page's ${name} value`,
+        why: "Bing only understands allow, disallow and disallowextended. Any other value is ignored, so the page falls back to allowing it.",
+        evidence: `Robots meta or X-Robots-Tag says ${name}:${value}.`,
+        fix: `Use ${name}:allow, ${name}:disallow or ${name}:disallowextended.`,
+        source: BING_AI_PREFERENCES_DOC
+      });
+  if (grounding === "disallow" || grounding === "disallowextended")
+    notes.push({
+      severity: "notice",
+      title:
+        grounding === "disallow"
+          ? "This page asks Bing to keep it out of AI answers"
+          : "This page limits which Microsoft AI services can use it in answers",
+      why: "The ai-grounding preference tells Bing whether Copilot and other AI answers built on Bing may quote this page. Pages kept out of grounding are not cited there, which cuts AI visibility.",
+      evidence: `Robots meta or X-Robots-Tag says ai-grounding:${grounding}.`,
+      fix: "Keep it only if you mean to stay out of AI answers. Otherwise remove it or set ai-grounding:allow.",
+      source: BING_AI_PREFERENCES_DOC
+    });
+  if (legacy.length && !grounding) {
+    const ended = now >= BING_LEGACY_AI_END;
+    notes.push({
+      severity: ended ? "warning" : "notice",
+      title: ended
+        ? `Bing no longer reads ${legacy.join(" and ")} as an AI preference`
+        : `${legacy.join(" and ")} stops keeping this page out of Bing AI on 1 March 2027`,
+      why: ended
+        ? "Since 1 March 2027, Bing ignores NOARCHIVE and NOCACHE for AI. Without an ai-grounding preference, Copilot and Bing AI answers may quote this page."
+        : "Bing is replacing NOARCHIVE and NOCACHE with separate AI training and AI grounding preferences, set per page. From 1 March 2027 these tags stop counting for AI, and a page with no grounding preference is treated as allowing it.",
+      evidence: `Robots meta includes ${legacy.join(" and ")}, with no ai-grounding preference.`,
+      fix: [
+        `To stay out of AI answers, add ${GROUNDING_SNIPPET} (or the header X-Robots-Tag: bingbot: ai-grounding:disallow) to each page, since there is no robots.txt setting for grounding.`,
+        ended
+          ? ""
+          : `${now >= BING_GROUNDING_TOOL_DATE ? "In" : "From 15 December 2026, in"} Bing Webmaster Tools, record the temporary grounding preference for the site before 1 March 2027.`,
+        `If you want Copilot to cite this page, remove ${legacy.join(" and ")} instead.`
+      ]
+        .filter(Boolean)
+        .join(" "),
+      source: BING_AI_PREFERENCES_DOC
+    });
+  }
+  return notes;
+}
+
 export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", header = "", now = Date.now() } = {}) {
   const general = `${robots || ""} ${header || ""}`.toLowerCase();
   const google = `${general} ${googlebot || ""}`.toLowerCase();
@@ -85,7 +154,7 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       source: ROBOTS_META_DOC
     });
   const copilot = [/\bnoarchive\b/.test(bing) && "noarchive", /\bnocache\b/.test(bing) && "nocache"].filter(Boolean);
-  if (copilot.length)
+  if (copilot.length && now < BING_LEGACY_AI_END)
     notes.push({
       severity: "notice",
       title: "Robots meta limits how Microsoft Copilot can use this page",
@@ -94,6 +163,7 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       fix: "Remove noarchive and nocache unless you mean to keep this page out of Copilot answers.",
       source: BING_AI_DOC
     });
+  notes.push(...bingAiNotes(bing, copilot, now));
   return notes;
 }
 
