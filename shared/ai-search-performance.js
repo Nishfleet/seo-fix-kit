@@ -1,0 +1,135 @@
+import { parseCsv } from "./bing-ai-performance.js";
+import { isZip, readZipEntries, xlsxSheets } from "./zip-read.js";
+
+export const MAX_AI_EXPORT_BYTES = 5_000_000;
+export const AI_SEARCH_SOURCES = ["google", "bing"];
+
+const DIMENSIONS = [
+  ["date", [/^date$/, /^day$/, /^dates?\b/]],
+  ["page", [/page/, /^url$/, /^urls?\b/]],
+  ["country", [/countr/]],
+  ["device", [/device/]],
+  ["query", [/quer/]],
+  ["appearance", [/appearance/, /surface/, /feature/]]
+];
+
+const metric = (value) => {
+  const text = String(value ?? "").trim();
+  if (!text || text === "~" || text === "-" || text === "—") return 0;
+  return Number(text.replace(/[,\s%]/g, "")) || 0;
+};
+
+export const isoDay = (value) => {
+  const text = String(value ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+  if (/^\d{5}(\.\d+)?$/.test(text)) {
+    const serial = Number(text);
+    if (serial > 30000 && serial < 80000)
+      return new Date(Date.UTC(1899, 11, 30) + serial * 86_400_000).toISOString().slice(0, 10);
+  }
+  const parsed = Date.parse(`${text} UTC`);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
+};
+
+function readTable(rows) {
+  const headerAt = rows.findIndex((cells) => cells.some((cell) => /impression|click/i.test(String(cell))));
+  if (headerAt < 0) return null;
+  const header = rows[headerAt].map((name) => String(name).trim().toLowerCase());
+  const impressionColumns = header
+    .map((name, index) => (/impression/.test(name) ? index : -1))
+    .filter((index) => index >= 0);
+  const plainImpressions = header.findIndex((name) => /^(impressions?|total impressions)$/.test(name));
+  const clicksAt = header.findIndex((name) => /click/.test(name));
+  const dimension = DIMENSIONS.map(([key, patterns]) => [
+    key,
+    header.findIndex(
+      (name) => !/impression|click|ctr|position/.test(name) && patterns.some((pattern) => pattern.test(name))
+    )
+  ]).find(([, index]) => index >= 0);
+  if (!dimension || (!impressionColumns.length && clicksAt < 0)) return null;
+  const surfaces = plainImpressions >= 0 ? [] : impressionColumns.map((index) => [index, rows[headerAt][index].trim()]);
+  const out = [];
+  for (const cells of rows.slice(headerAt + 1)) {
+    const raw = String(cells[dimension[1]] ?? "").trim();
+    const key = dimension[0] === "date" ? isoDay(raw) : raw;
+    if (!key) continue;
+    const impressions =
+      plainImpressions >= 0
+        ? metric(cells[plainImpressions])
+        : impressionColumns.reduce((sum, index) => sum + metric(cells[index]), 0);
+    const row = { key, impressions, clicks: clicksAt >= 0 ? metric(cells[clicksAt]) : 0 };
+    if (surfaces.length > 1)
+      row.surfaces = Object.fromEntries(surfaces.map(([index, name]) => [name, metric(cells[index])]));
+    out.push(row);
+  }
+  return { dimension: dimension[0], hasClicks: clicksAt >= 0, rows: out };
+}
+
+async function tablesFrom(input) {
+  const bytes = typeof input === "string" ? null : input;
+  if (bytes && isZip(bytes)) {
+    const entries = await readZipEntries(bytes);
+    if (entries.has("xl/workbook.xml")) return (await xlsxSheets(bytes)).map((sheet) => sheet.rows);
+    const decoder = new TextDecoder();
+    return [...entries.entries()]
+      .filter(([name]) => /\.(csv|tsv|txt)$/i.test(name))
+      .map(([, data]) => parseCsv(decoder.decode(data)));
+  }
+  return [parseCsv(typeof input === "string" ? input : new TextDecoder().decode(input))];
+}
+
+const top = (rows, limit = 25) =>
+  [...rows].sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks).slice(0, limit);
+
+export async function analyzeGscAiPerformance(input) {
+  let tables;
+  try {
+    tables = await tablesFrom(input);
+  } catch {
+    return { status: "unreadable" };
+  }
+  const found = {};
+  for (const rows of tables) {
+    const table = readTable(rows);
+    if (table && !found[table.dimension]) found[table.dimension] = table;
+  }
+  if (!Object.keys(found).length) return { status: "unrecognized" };
+  const daily = (found.date?.rows || []).sort((a, b) => a.key.localeCompare(b.key));
+  const totalFrom = (table) => table.rows.reduce((sum, row) => sum + row.impressions, 0);
+  const anchor = found.date || found.country || found.device || found.page || Object.values(found)[0];
+  const impressions = totalFrom(anchor);
+  const clicks = anchor.rows.reduce((sum, row) => sum + row.clicks, 0);
+  if (!impressions && !clicks) return { status: "empty" };
+  return {
+    status: "ready",
+    source: "google",
+    impressions,
+    clicks,
+    hasClicks: Object.values(found).some((table) => table.hasClicks),
+    range: daily.length ? { start: daily[0].key, end: daily.at(-1).key } : null,
+    daily: daily.map((row) => ({
+      day: row.key,
+      impressions: row.impressions,
+      clicks: row.clicks,
+      ...(row.surfaces ? { surfaces: row.surfaces } : {})
+    })),
+    pages: top(found.page?.rows || []),
+    countries: top(found.country?.rows || [], 15),
+    devices: top(found.device?.rows || [], 5),
+    queries: top(found.query?.rows || []),
+    appearances: top(found.appearance?.rows || [], 10)
+  };
+}
+
+export function monthlyTotals(days = []) {
+  const months = new Map();
+  for (const row of days) {
+    const month = String(row.day).slice(0, 7);
+    const entry = months.get(month) || { month, impressions: 0, clicks: 0, citations: 0 };
+    entry.impressions += Number(row.impressions) || 0;
+    entry.clicks += Number(row.clicks) || 0;
+    entry.citations += Number(row.citations) || 0;
+    months.set(month, entry);
+  }
+  return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+}

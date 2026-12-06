@@ -391,3 +391,119 @@ test("the GA4 AI referral report compares key events per session and lists Googl
   assert.equal(report.organic.keyEventsPerSession, 0.033);
   assert.deepEqual(report.strongInGoogleNoAi, [{ path: "/guide", organicSessions: 100, keyEvents: 0 }]);
 });
+
+test("Search Console's generative AI export is read from CSV, a zip of CSVs or Excel, and kept past Google's limit", async () => {
+  const { analyzeGscAiPerformance } = await import("../shared/ai-search-performance.js");
+  const { zipFiles } = await import("../shared/zip.js");
+  const { xlsxWorkbook } = await import("../shared/xlsx.js");
+  const chart = "Date,Impressions\n2026-11-02,~\n2026-11-01,120\n";
+  const csv = await analyzeGscAiPerformance(chart);
+  assert.deepEqual(
+    [csv.status, csv.impressions, csv.range, csv.daily.map((row) => row.impressions)],
+    ["ready", 120, { start: "2026-11-01", end: "2026-11-02" }, [120, 0]]
+  );
+  const zip = zipFiles([
+    { path: "Chart.csv", content: chart },
+    { path: "Pages.csv", content: "Top pages,Impressions\nhttps://acme.com/a,90\nhttps://acme.com/b,30\n" },
+    { path: "Countries.csv", content: "Country,Impressions\nUnited States,100\nIndia,20\n" },
+    { path: "Filters.csv", content: "Filter,Value\nSearch type,Generative AI\n" }
+  ]);
+  const zipped = await analyzeGscAiPerformance(zip);
+  assert.deepEqual(
+    [zipped.pages[0].key, zipped.countries.map((row) => row.key), zipped.impressions],
+    ["https://acme.com/a", ["United States", "India"], 120]
+  );
+  const xlsx = xlsxWorkbook([
+    {
+      name: "Chart",
+      rows: [
+        ["Date", "AI Overviews impressions", "AI Mode impressions"],
+        ["2026-11-01", 50, 25]
+      ]
+    },
+    {
+      name: "Devices",
+      rows: [
+        ["Device", "Impressions"],
+        ["Mobile", 75]
+      ]
+    }
+  ]);
+  const excel = await analyzeGscAiPerformance(xlsx);
+  assert.deepEqual(excel.daily[0], {
+    day: "2026-11-01",
+    impressions: 75,
+    clicks: 0,
+    surfaces: { "AI Overviews impressions": 50, "AI Mode impressions": 25 }
+  });
+  assert.equal(excel.devices[0].key, "Mobile");
+  assert.equal((await analyzeGscAiPerformance("Name,Value\na,b\n")).status, "unrecognized");
+});
+
+test("AI search exports are saved per day, replaced on re-import, and readable over the API and MCP", async () => {
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const db = createTestD1();
+  const owner = "owner@acme.com";
+  const at = new Date().toISOString();
+  const secret = "sfk_test_ai_search_key_012345";
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const env = { WAITLIST_DB: db };
+  const send = (path, init = {}) =>
+    app.fetch(
+      new Request(`https://seofixkit.com${path}`, {
+        ...init,
+        headers: { authorization: `Bearer ${secret}`, ...(init.headers || {}) }
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+  const path = "/v1/sites/www.acme.com/ai-search-performance";
+  assert.equal((await send(path)).status, 402, "paid plans only");
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const post = (body, source = "google") =>
+    send(`${path}?source=${source}`, { method: "POST", headers: { "content-type": "text/csv" }, body });
+  assert.equal((await post("Date,Impressions\n2025-01-01,10\n2026-11-01,40\n")).status, 200);
+  assert.equal((await post("Date,Impressions\n2026-11-01,45\n")).status, 200);
+  assert.equal((await post("Date,Citations\n2026-11-01,7\n", "bing")).status, 200);
+  assert.equal((await post("nothing here")).status, 422);
+  const history = await (await send(path)).json();
+  assert.equal(history.site, "acme.com");
+  assert.deepEqual(
+    history.google.daily.map((row) => [row.day, row.impressions]),
+    [
+      ["2025-01-01", 10],
+      ["2026-11-01", 45]
+    ]
+  );
+  assert.deepEqual(
+    history.google.monthly.map((row) => row.month),
+    ["2025-01", "2026-11"]
+  );
+  assert.equal(history.bing.daily[0].citations, 7);
+  const viaJson = await send(`${path}?source=google`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ csv: "Date,Impressions\n2026-11-02,5\n" })
+  });
+  assert.equal((await viaJson.json()).saved.days, 1);
+});
