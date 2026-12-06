@@ -119,7 +119,7 @@ async function runOne(env, row, { unlocked, apply, budget = { maxOps: AUTO_OPS, 
   const latest = await latestReport(env, row.owner_email, row.site_host);
   if (!latest) return { status: "skipped", reason: "No audit of this site yet." };
   const access = { ownerEmail: row.owner_email, accessMode: "" };
-  if (!(await unlocked(env, access, latest.id)) && !(await unlocked(env, access, row.report_id)))
+  if (!(await unlocked(env, access, latest.id)))
     return { status: "skipped", reason: "The Fix Pack or plan that covers this site has ended." };
   const connection = await loadConnection(env, row.owner_email, row.connection_id);
   if (!connection || comparableHost(connection.siteHost) !== row.site_host)
