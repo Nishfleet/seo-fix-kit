@@ -1,3 +1,4 @@
+import { getPath } from "hono/utils/url";
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
@@ -220,8 +221,7 @@ async function betaAccessStatus(request, env) {
     ...(blockedWorkspace ? { blockedWorkspace } : {})
   };
   if (!member) return own;
-  const url = new URL(request.url);
-  const decision = teamAccessDecision({ path: url.pathname, method: request.method, role: member.role });
+  const decision = teamAccessDecision({ path: getPath(request), method: request.method, role: member.role });
   if (!decision.ok) return { ok: false, status: 403, code: "TEAM_ROLE", error: decision.error };
   const hosts = await memberHostsFor(env, String(row.workspace_owner), row.owner_email);
   const allowedHosts = hosts.length ? hosts : null;
@@ -317,7 +317,7 @@ async function apiAccessStatus(request, env) {
     };
   const ip = await ipAccessStatus(request, env, row.owner_email);
   if (!ip.ok) return ip;
-  const pathname = new URL(request.url).pathname;
+  const pathname = getPath(request);
   if (extensionOnlyKey(row.scopes_json) && !pathname.startsWith(EXTENSION_API_PREFIX))
     return {
       ok: false,

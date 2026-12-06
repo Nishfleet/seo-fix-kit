@@ -12,6 +12,7 @@ function makeEnv(overrides = {}) {
   const db = createTestD1();
   const env = {
     WAITLIST_DB: db,
+    SEOFIXKIT_APP_HOSTS: "seofixkit.test",
     SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
     BETA_ACCESS_PASSWORD: FOUNDER_PASSWORD,
     ADMIN_EXPORT_TOKEN: ADMIN_TOKEN,

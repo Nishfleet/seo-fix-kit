@@ -23,7 +23,8 @@ import {
   hourWindow,
   isoSecondsFromNow,
   normalizeDnsTxt,
-  normalizeEmail
+  normalizeEmail,
+  workerAppHost
 } from "../lib/text.js";
 import { recordAccessEvent, isFunnelStep } from "../lib/access-events.js";
 import { ssoRequiredForEmail } from "./sso.js";
@@ -186,7 +187,7 @@ async function requestAccessLink(request, env) {
     )
     .run();
 
-  const origin = new URL(request.url).origin;
+  const origin = signInOrigin(request, env);
   const returnTo = safeBetaReturnPath(body.returnTo);
   const accessUrl = `${origin}${returnTo}?access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
   try {
@@ -372,6 +373,12 @@ function externalReferrer(firstReferrer, request) {
   return "";
 }
 
+function signInOrigin(request, env) {
+  const url = new URL(request.url);
+  if (workerAppHost(url.host, env) || ["localhost", "127.0.0.1"].includes(url.hostname)) return url.origin;
+  return String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
+}
+
 async function betaLogin(request, env) {
   const parsed = await parseJsonBody(request, BetaLoginBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -385,6 +392,12 @@ async function betaLogin(request, env) {
 
   const invite = await inviteAccessStatus(request, env, ownerEmail, rawInviteCode, inviteCodeHash);
   if (!invite.ok) return betaAccessResponse(invite);
+  if (invite.accessMode !== "founder-override" && (await ssoRequiredForEmail(env, ownerEmail))) {
+    return jsonNoStore(
+      { error: "Your team signs in with Google or Microsoft. Use one of the buttons above.", code: "SSO_REQUIRED" },
+      403
+    );
+  }
 
   const session = await createBetaSession(request, env, {
     ownerEmail,
