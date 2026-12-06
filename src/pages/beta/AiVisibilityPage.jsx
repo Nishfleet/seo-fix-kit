@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -267,12 +267,14 @@ function Moves({ moves }) {
   return (
     <p className="app-card-subtle">
       Since the last check:{" "}
-      {rows
-        .map(
-          ([metric, move]) =>
-            `${MOVE_LABELS[metric]} ${move.change > 0 ? "+" : ""}${move.change} pts ${move.withinNoise ? `(within noise, ±${move.margin})` : `(beyond the ±${move.margin} margin)`}`
-        )
-        .join(" · ")}
+      {rows.map(([metric, move], index) => (
+        <Fragment key={metric}>
+          {index ? " · " : ""}
+          {MOVE_LABELS[metric]} {move.change > 0 ? "+" : ""}
+          {move.change} pts{" "}
+          {move.withinNoise ? <>(within noise, ±{move.margin})</> : <>(beyond the ±{move.margin} margin)</>}
+        </Fragment>
+      ))}
     </p>
   );
 }

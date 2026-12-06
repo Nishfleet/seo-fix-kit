@@ -83,13 +83,13 @@ export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
               detail={
                 <>
                   {leader.ratingCount ?? "?"} reviews{pace(trend.get(leader.name))}
-                  {leader.rating ? `, ${leader.rating} stars` : ""}
+                  {leader.rating ? <>, {leader.rating} stars</> : ""}
                 </>
               }
               proof={
                 <>
                   You: {reviews.yours} reviews{pace(reviewTrend?.yours?.perMonth)}
-                  {reviews.yourRating ? `, ${reviews.yourRating} stars` : ""}.
+                  {reviews.yourRating ? <>, {reviews.yourRating} stars</> : ""}.
                 </>
               }
               tone={reviews.yours > (leader.ratingCount || 0) ? "is-live" : "is-lost"}

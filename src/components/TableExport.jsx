@@ -23,7 +23,7 @@ function save(filename, blob) {
 }
 
 export function TableExport({ filename, rows, label = "table", title = "", className = "" }) {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(/** @type {import("react").ReactNode} */ (""));
   useEffect(() => {
     if (!status) return undefined;
     const timer = window.setTimeout(() => setStatus(""), 4000);
@@ -55,9 +55,13 @@ export function TableExport({ filename, rows, label = "table", title = "", class
         className="table-export-button"
         onClick={async () =>
           setStatus(
-            (await copyText(tableTsv(rows)))
-              ? `Copied ${count} ${count === 1 ? "row" : "rows"}. Paste into a Google Sheet.`
-              : "Couldn’t copy. Download the CSV instead."
+            (await copyText(tableTsv(rows))) ? (
+              <>
+                Copied {count} {count === 1 ? "row" : "rows"}. Paste into a Google Sheet.
+              </>
+            ) : (
+              "Couldn’t copy. Download the CSV instead."
+            )
           )
         }
         title="Copy the table, then paste it into Google Sheets"

@@ -159,11 +159,16 @@ export default function AiFixesPanel({ reportId }) {
         queryClient.invalidateQueries({ queryKey: [...queryKeys.cmsFixes(reportId), "golden"], exact: true });
       setMessage({
         tone: "good",
-        text: result.stoppedForAllowance
-          ? `Wrote ${result.written} fixes, then stopped: this month's AI allowance is used up.`
-          : result.baselines
-            ? `Wrote ${result.written} fixes from each page’s top searches and saved a 28-day click baseline for ${result.baselines} page${result.baselines === 1 ? "" : "s"}. Review them below.`
-            : `Wrote ${result.written} fixes. Review them below.`
+        text: result.stoppedForAllowance ? (
+          <>Wrote {result.written} fixes, then stopped: this month's AI allowance is used up.</>
+        ) : result.baselines ? (
+          <>
+            Wrote {result.written} fixes from each page’s top searches and saved a 28-day click baseline for{" "}
+            {result.baselines} {result.baselines === 1 ? "page" : "pages"}. Review them below.
+          </>
+        ) : (
+          <>Wrote {result.written} fixes. Review them below.</>
+        )
       });
     },
     onError: (caught) => setMessage({ tone: "error", text: caught.message })

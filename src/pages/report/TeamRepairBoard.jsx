@@ -109,7 +109,7 @@ function SitesPicker({ id, sites, value, onChange }) {
         {pickedAll ? (
           "Includes sites you add later."
         ) : value.hosts.length ? (
-          <>Sees {value.hosts.length === 1 ? "1 site" : `${value.hosts.length} sites`} only.</>
+          <>Sees {value.hosts.length === 1 ? "1 site" : <>{value.hosts.length} sites</>} only.</>
         ) : (
           "Pick at least one site."
         )}
