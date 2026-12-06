@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
+
+const SsoButtons = lazy(() => import("./SsoButtons.jsx").then((module) => ({ default: module.SsoButtons })));
 
 const RESEND_WAIT_SECONDS = 30;
 
@@ -159,6 +161,16 @@ export function SignIn({
                   (useCode ? "" : "No password needed. The link in the email signs you in.")}
               </p>
             </form>
+            <Suspense fallback={null}>
+              <SsoButtons
+                email={email}
+                returnTo={
+                  typeof window !== "undefined" && window.location.pathname.startsWith("/beta")
+                    ? window.location.pathname
+                    : ""
+                }
+              />
+            </Suspense>
             <div className="signin-alt">
               {canUsePasskey && (
                 <>

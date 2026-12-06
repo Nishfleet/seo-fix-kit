@@ -1,3 +1,4 @@
+import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
@@ -48,6 +49,7 @@ import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.j
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { cruxHistoryFindings } from "./crux-history.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
+import { labelPlatformLimits } from "./platform-limits.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import {
   buildResourceWaterfall,
@@ -113,6 +115,7 @@ import {
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
@@ -594,6 +597,9 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
+      ...scrollPaginationFindings({ pages }),
+      ...shopifyThinPageFindings({ pages }),
       ...consentFindings(consentProbe),
       ...securityFindings({
         home: pages[0],
@@ -617,6 +623,7 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
+      ...complianceFindings({ pages }),
       ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
@@ -794,6 +801,8 @@ export function createAuditEngine({
       withScoreGains(report.repairPlan, findings, score),
       report.searchPerformance
     );
+    Object.assign(report, labelPlatformLimits(report));
+    findings = report.findings;
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief(report);
@@ -5183,8 +5192,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-06T02:02:22Z",
-  "/docs/api": "2026-12-05T21:34:47Z",
+  "/docs": "2026-12-06T02:20:10Z",
+  "/docs/api": "2026-12-06T02:20:10Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5194,6 +5203,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
+  "/docs/keyboard-shortcuts": "2026-12-06T02:20:10Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
@@ -5216,8 +5226,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T02:07:29Z",
-  "/issues": "2026-12-06T02:07:29Z",
+  "/checks": "2026-12-06T02:20:10Z",
+  "/issues": "2026-12-06T02:20:10Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

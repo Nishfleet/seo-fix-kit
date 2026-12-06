@@ -97,7 +97,7 @@ async function showUnsubscribe(request, env) {
   return htmlResponse(
     unsubscribePageHtml(origin, {
       title: "Stop audit emails?",
-      message: `${who} will stop getting “report ready” and weekly check emails. Weekly checks keep running, and the results stay in the app.`,
+      message: `${who} will stop getting “report ready”, weekly check and weekly task emails. Weekly checks keep running, and the results stay in the app.`,
       action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop audit emails</button></form>`
     })
   );

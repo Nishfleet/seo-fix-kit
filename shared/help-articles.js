@@ -225,6 +225,27 @@ export const HELP_ARTICLES = [
     related: ["monitoring-and-alerts", "github-pull-requests", "cms-fixes"]
   },
   {
+    slug: "keyboard-shortcuts",
+    category: "start",
+    title: "Keyboard shortcuts",
+    summary: "Jump to any site or report with Cmd+K, and work through problems without the mouse.",
+    keywords: ["keyboard", "shortcuts", "hotkeys", "cmd k", "ctrl k", "command menu", "jump"],
+    body: [
+      "Press **Cmd+K** (Ctrl+K on Windows) anywhere in the app to jump to a site, a report, a section or a report tab. Type part of a name, then press Enter.",
+      "Press **?** to see every shortcut.",
+      {
+        list: [
+          "**/** searches the problem list.",
+          "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
+          "**A** picks an assignee, **S** sets the status and **I** ignores the problem you're on.",
+          "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
+        ]
+      },
+      "Shortcuts never fire while you're typing in a field. Press **Esc** to leave the field first."
+    ],
+    related: ["repair-queue"]
+  },
+  {
     slug: "google-search-console",
     category: "connect",
     title: "Connect Search Console and Google Analytics",

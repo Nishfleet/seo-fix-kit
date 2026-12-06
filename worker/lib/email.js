@@ -51,10 +51,22 @@ function shouldSkipOwnedInternalEmail(env, { to, tag }) {
 
 async function sendWorkerEmail(
   env,
-  { to, subject, text, html, preheader = "", tag, unsubscribeUrl = "", replyTo: visitorReplyTo = "", brand = null }
+  {
+    to,
+    subject,
+    text,
+    html,
+    preheader = "",
+    tag,
+    unsubscribeUrl = "",
+    replyTo: visitorReplyTo = "",
+    brand = null,
+    sender = null
+  }
 ) {
-  const from = emailSender(env);
-  const replyTo = normalizeEmail(visitorReplyTo || env.SEOFIXKIT_REPLY_TO || "");
+  const from = sender?.from || emailSender(env);
+  const layoutBrand = brand || (sender?.brandName ? { name: sender.brandName } : null);
+  const replyTo = normalizeEmail(sender?.replyTo || visitorReplyTo || env.SEOFIXKIT_REPLY_TO || "");
   const headers = {};
   if (tag) headers["X-SEOFIXKIT-Tag"] = tag;
   // upstream: RFC 8058 one-click unsubscribe; Gmail and Yahoo require it for bulk senders.
@@ -66,8 +78,8 @@ async function sendWorkerEmail(
     from,
     to,
     subject,
-    html: emailLayout({ preheader, body: html || "", brand }),
-    text: `${text || ""}${brand ? `\n\n--\n${brand.footer || brand.name}` : EMAIL_FOOTER_TEXT}`,
+    html: emailLayout({ preheader, body: html || "", brand: layoutBrand }),
+    text: `${text || ""}${layoutBrand ? `\n\n--\n${layoutBrand.footer || layoutBrand.name}` : EMAIL_FOOTER_TEXT}`,
     ...(replyTo ? { replyTo } : {}),
     ...(Object.keys(headers).length ? { headers } : {})
   });
