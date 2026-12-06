@@ -20,6 +20,7 @@ import {
   backlinkReport,
   competitorDomains,
   keywordGapResearch,
+  keywordLibrary,
   keywordMetrics,
   keywordResearch,
   researchOn,
@@ -54,6 +55,11 @@ async function runKeywords(env, who, report, input, options) {
   const mode = KEYWORD_MODES.includes(input?.mode) ? input.mode : "ranked";
   const market = marketOf(env, own, input);
   try {
+    if (mode === "library") {
+      const seed = cleanSeed(input?.seed);
+      if (seed.length < 2) return jsonNoStore({ error: "Enter at least 2 letters to search the library." }, 400);
+      return jsonNoStore({ ok: true, research: await keywordLibrary(env, who, { seed, market }, options) });
+    }
     if (SEED_MODES.includes(mode)) {
       const seed = cleanSeed(input?.seed);
       if (!seed) return jsonNoStore({ error: "Enter a seed keyword." }, 400);

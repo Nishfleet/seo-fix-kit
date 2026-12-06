@@ -57,6 +57,8 @@ async function cleanupExpiredRows(env) {
     ["score_history", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["widget_leads", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["server_errors", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
+    ["search_term_pool", "updated_at < ?", [isoSecondsFromNow(-90 * day)]],
+    ["keyword_facts", "updated_at < ?", [isoSecondsFromNow(-365 * day)]],
     ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]],
     ["callrail_daily_calls", "day < ?", [isoSecondsFromNow(-CALLRAIL_KEEP_DAYS * day).slice(0, 10)]]
   ];

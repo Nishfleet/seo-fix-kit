@@ -485,11 +485,12 @@ export const HELP_ARTICLES = [
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
-      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. Keyword rows show monthly volume, difficulty, cost per click and intent.",
+      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. Keyword rows show monthly volume, difficulty, cost per click and intent.",
       "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you."
     ],
     body: [
       "Each new keyword, domain or backlinks report uses one paid lookup from your plan's monthly data allowance. Answers are kept for a week to a month, so asking again is free.",
+      "To grow the free library, turn on **Share search terms anonymously** under **Account**. Your sites' Search Console queries are added without your site or email, and a query only shows once 3 different sites report it. Turning it off removes what you shared.",
       "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Agents can run the same lookups with the `keyword_research`, `backlink_report` and `backlink_history` MCP tools."
     ],
     related: ["rank-tracking", "backlinks"]

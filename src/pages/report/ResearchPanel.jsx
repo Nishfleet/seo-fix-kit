@@ -10,7 +10,7 @@ const count = (value) => (value === null || value === undefined ? "—" : format
 const signed = (value) =>
   value === null || value === undefined ? "—" : `${value > 0 ? "+" : ""}${formatCount(value)}`;
 
-function KeywordTable({ rows, ranked = false, gap = false }) {
+function KeywordTable({ rows, ranked = false, gap = false, pooled = false }) {
   if (!rows.length) return <p className="field-note">No keywords came back for that.</p>;
   return (
     <div className="search-performance-scroll">
@@ -24,6 +24,7 @@ function KeywordTable({ rows, ranked = false, gap = false }) {
             <th scope="col">Intent</th>
             {ranked && <th scope="col">Position</th>}
             {gap && <th scope="col">Yours</th>}
+            {pooled && <th scope="col">Search Console impressions</th>}
           </tr>
         </thead>
         <tbody>
@@ -36,6 +37,7 @@ function KeywordTable({ rows, ranked = false, gap = false }) {
               <td>{dash(row.intent)}</td>
               {ranked && <td>{row.position ? <>#{row.position}</> : "—"}</td>}
               {gap && <td>{row.yourPosition ? <>#{row.yourPosition}</> : "Not ranking"}</td>}
+              {pooled && <td>{count(row.searchConsole?.impressions)}</td>}
             </tr>
           ))}
         </tbody>
@@ -157,7 +159,7 @@ function LinkRows({ links }) {
   );
 }
 
-const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
+const SEED_MODES = ["related", "suggestions", "questions", "ideas", "library"];
 const KEYWORD_LOOKUPS = [
   ["ranked", "Keywords a site ranks for"],
   ["top_pages", "A site’s top pages"],
@@ -165,13 +167,15 @@ const KEYWORD_LOOKUPS = [
   ["suggestions", "Phrases that contain a seed"],
   ["questions", "Questions people ask"],
   ["related", "Keywords related to a seed"],
-  ["ideas", "Keyword ideas on a topic"]
+  ["ideas", "Keyword ideas on a topic"],
+  ["library", "Our keyword library (free)"]
 ];
 const SEED_HEADINGS = {
   related: "Related to",
   suggestions: "Phrases with",
   questions: "Questions about",
-  ideas: "Ideas around"
+  ideas: "Ideas around",
+  library: "In our library:"
 };
 
 function PageTable({ rows }) {
@@ -326,7 +330,7 @@ export default function ResearchPanel({ reportId }) {
               <h3>
                 {SEED_HEADINGS[research.mode]} “{research.seed}”
               </h3>
-              <KeywordTable rows={research.keywords} />
+              <KeywordTable pooled={research.mode === "library"} rows={research.keywords} />
             </>
           )}
           {research.mode === "ranked" && (

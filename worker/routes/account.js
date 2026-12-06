@@ -3,6 +3,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { cleanLocale, cleanTimeZone } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
 import { saveWorkspaceSettings, workspaceSettings } from "../lib/workspace-settings.js";
+import { setShareSearchTerms, shareSearchTermsOn } from "../lib/keyword-library.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
 import { hostInClause } from "../lib/team-sites.js";
@@ -448,12 +449,29 @@ async function saveRegionalSettings(request, env) {
   return jsonNoStore({ ok: true, ...saved });
 }
 
+async function getSearchTermSharing(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  return jsonNoStore({ ok: true, on: await shareSearchTermsOn(env, access.ownerEmail) });
+}
+
+async function saveSearchTermSharing(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  if (access.teamRole) return json({ error: "Only the workspace owner can change this." }, 403);
+  const input = await request.json().catch(() => null);
+  if (typeof input?.on !== "boolean") return json({ error: "Send on as true or false." }, 400);
+  return jsonNoStore({ ok: true, on: await setShareSearchTerms(env, access.ownerEmail, input.on) });
+}
+
 export {
   deleteOwnAccount,
   exportOwnAccount,
   getAccountSummary,
   getAuditLog,
   getRegionalSettings,
+  getSearchTermSharing,
   listReports,
-  saveRegionalSettings
+  saveRegionalSettings,
+  saveSearchTermSharing
 };

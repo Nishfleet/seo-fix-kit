@@ -73,6 +73,8 @@ import { googleListingsForAudit, searchDataForAudit } from "../lib/google.js";
 import { googleAdsAccountForAudit } from "../lib/google-ads.js";
 import { microsoftAdsAccountForAudit } from "../lib/microsoft-ads.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
+import { poolSearchTerms } from "../lib/keyword-library.js";
+import { marketFor } from "../../shared/keyword-volume.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
@@ -962,6 +964,13 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     storePriceHistoryForAudit(env, row).catch(() => [])
   ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
+  const host = safeHostname(row.target_url).replace(/^www\./, "");
+  await poolSearchTerms(env, {
+    ownerEmail: row.owner_email,
+    host,
+    market: host ? marketFor(host, env.KEYWORD_VOLUME_COUNTRY) : "",
+    rows: searchData.keywordRows
+  }).catch((error) => console.error("Search term pooling failed", error));
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
   const adsKeywordRows = importedKeywordRows.length ? importedKeywordRows : searchData.keywordRows;

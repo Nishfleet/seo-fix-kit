@@ -480,6 +480,8 @@ app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/account/audit-log", route(account.getAuditLog));
 app.get("/api/account/regional", route(account.getRegionalSettings));
 app.post("/api/account/regional", route(account.saveRegionalSettings));
+app.get("/api/account/search-term-sharing", route(account.getSearchTermSharing));
+app.post("/api/account/search-term-sharing", route(account.saveSearchTermSharing));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
