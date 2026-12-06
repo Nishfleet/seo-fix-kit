@@ -42,7 +42,7 @@ test("select repair board items, then assign, date and set status for all of the
   const all = page.getByRole("toolbar", { name: `${count} problems selected` });
   await all.getByLabel("Due date").fill("2030-01-15");
   await expect(page.getByText(`Set the due date on ${count} problems.`)).toBeVisible();
-  await expect(rows.first().locator(".issue-due")).toContainText("Due");
+  await expect(rows.first().locator(".due-chip")).toContainText("Due");
 
   await rows.nth(0).getByRole("checkbox").check();
   const one = page.getByRole("toolbar", { name: "1 problem selected" });

@@ -169,6 +169,11 @@ export const updateRepairAction = async (reportId, actionId, body) =>
   );
 export const createTeamMember = async (member) =>
   send("POST", "/api/team/members", member, "The teammate wasn’t added. Check the email and try again.");
+export const updateTeamMember = async (memberId, member) =>
+  send("PATCH", `/api/team/members/${enc(memberId)}`, member, "The teammate wasn’t updated. Try again.");
+export const loadTeam = async () => apiFetch("/api/team", { fallbackError: "Teammates didn’t load. Try again." });
+export const loadMyFixes = async () =>
+  apiFetch("/api/team/my-fixes", { fallbackError: "Your fixes didn’t load. Try again." });
 export const revokeTeamMember = async (memberId) =>
   send("DELETE", `/api/team/members/${enc(memberId)}`, undefined, "The teammate wasn’t removed. Try again.");
 
@@ -643,3 +648,7 @@ export const fetchLargeCrawl = async (id) =>
 
 export const startLargeCrawl = async ({ url, targetPages }) =>
   send("POST", "/api/large-crawls", { url, targetPages }, "The large crawl didn’t start.");
+export const loadMetaTemplates = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/meta-templates`, { fallbackError: "Your templates didn’t load. Try again." });
+export const saveMetaTemplates = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/meta-templates`, body, "Your templates weren’t saved. Try again.");

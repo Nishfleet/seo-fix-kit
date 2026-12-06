@@ -1,3 +1,5 @@
+import { sortByDueOn } from "../../shared/team-access.js";
+
 export function mergeRepairQueueWithCollaboration(queueItems = [], collaborationIssues = []) {
   const collaborationByIssue = new Map(collaborationIssues.map((issue) => [issue.issueId, issue]));
   return queueItems.map((item) => {
@@ -5,8 +7,8 @@ export function mergeRepairQueueWithCollaboration(queueItems = [], collaboration
     return {
       ...item,
       assigneeEmail: collaboration.assigneeEmail || "",
-      note: collaboration.note || "",
       dueOn: collaboration.dueOn || "",
+      note: collaboration.note || "",
       collaborationStatus: collaboration.status || "",
       collaborationUpdatedAt: collaboration.updatedAt || "",
       collaborationUpdatedByEmail: collaboration.updatedByEmail || "",
@@ -44,15 +46,6 @@ export function actionTypeForMode(mode) {
   return types[mode] || "draft_fix";
 }
 
-export function dueLabel(dueOn, today = new Date().toISOString().slice(0, 10)) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dueOn || ""))) return null;
-  const date = new Date(`${dueOn}T12:00:00Z`);
-  const text = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(date);
-  if (dueOn < today) return { text: `Overdue · ${text}`, tone: "overdue" };
-  if (dueOn === today) return { text: "Due today", tone: "today" };
-  return { text: `Due ${text}`, tone: "upcoming" };
-}
-
 export function boardIssues(issues = [], { status = "active", assignee = "", me = "" } = {}) {
   const byStatus =
     status === "all"
@@ -65,4 +58,21 @@ export function boardIssues(issues = [], { status = "active", assignee = "", me 
   if (assignee === "unassigned") return byStatus.filter((issue) => !who(issue));
   const target = assignee === "me" ? String(me || "").toLowerCase() : assignee;
   return target ? byStatus.filter((issue) => who(issue) === target) : [];
+}
+
+export function myFixes(issues = [], email = "") {
+  if (!email) return [];
+  return sortByDueOn(
+    issues.filter((issue) => issue.assigneeEmail === email && !["fixed", "ignored"].includes(issue.status))
+  );
+}
+
+export const localDay = (date = new Date()) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+
+export function dueText(dueOn, today = localDay()) {
+  if (!dueOn) return "";
+  if (dueOn === today) return "Due today";
+  const label = new Date(`${dueOn}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return dueOn < today ? `Overdue · ${label}` : `Due ${label}`;
 }

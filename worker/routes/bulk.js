@@ -89,14 +89,16 @@ export async function bulkUpdate(request, env, ctx = null) {
   let skipped = 0;
   let notified = [];
 
-  if (input.action === "assign" || input.action === "status") {
+  if (input.action === "assign" || input.action === "status" || input.action === "due") {
     if (input.action === "status" && !MANUAL_STATUSES.includes(input.status || ""))
       return jsonNoStore({ error: "Pick open, in progress or ignored." }, 400);
     const saved = await savedCollaboration(env, access.ownerEmail, reportId);
-    const patch =
-      input.action === "assign"
-        ? { assigneeEmail: String(input.assigneeEmail || "").toLowerCase() }
-        : { status: cleanIssueStatus(input.status) };
+    const patches = {
+      assign: () => ({ assigneeEmail: String(input.assigneeEmail || "").toLowerCase() }),
+      status: () => ({ status: cleanIssueStatus(input.status) }),
+      due: () => ({ dueOn: input.dueOn || "" })
+    };
+    const patch = patches[input.action]();
     if (findingIds.length) {
       const result = await saveIssueCollaborations(
         env,
@@ -114,19 +116,6 @@ export async function bulkUpdate(request, env, ctx = null) {
       changed = findingIds.length;
     }
     skipped = wanted.length - Math.max(changed, findingIds.length);
-  } else if (input.action === "due") {
-    const now = new Date().toISOString();
-    const actor = access.userEmail || access.ownerEmail;
-    const statements = findingIds.map((issueId) =>
-      env.WAITLIST_DB.prepare(
-        `INSERT INTO issue_collaboration (id, report_id, owner_email, issue_id, status, due_on, created_at, updated_at,
-          updated_by_email) VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?) ON CONFLICT(report_id, issue_id) DO UPDATE SET due_on =
-          excluded.due_on, updated_at = excluded.updated_at, updated_by_email = excluded.updated_by_email`
-      ).bind(crypto.randomUUID(), reportId, access.ownerEmail, issueId, input.dueOn || null, now, now, actor)
-    );
-    if (statements.length) await env.WAITLIST_DB.batch(statements);
-    changed = findingIds.length;
-    skipped = wanted.length - changed;
   } else if (input.action === "ignore") {
     if (!row.target_host) return json({ error: "Report not found." }, 404);
     const ownerEmail = row.owner_email || access.ownerEmail;

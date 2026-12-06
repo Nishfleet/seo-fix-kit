@@ -1,5 +1,6 @@
 import axeSource from "axe-core/axe.min.js?raw";
 import { clientRecipients, mergeRecipients, parseClientEmails, sendClientReports } from "../lib/client-reports.js";
+import { siteProfileFor } from "./site-profile.js";
 import { hasAgencyExtras } from "../lib/paid-features.js";
 import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
 import { friendlyCheckError } from "./public-check.js";
@@ -69,6 +70,7 @@ import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -331,7 +333,7 @@ async function listAuditSchedules(request, env) {
 
   return jsonNoStore({
     ok: true,
-    schedules: rows.results.map(auditScheduleResponse),
+    schedules: filterVisible(access, rows.results, (row) => row.target_host).map(auditScheduleResponse),
     monitoring: await monitoringAccessForOwner(env, access.ownerEmail, rows.results.length)
   });
 }
@@ -904,7 +906,10 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     webRiskForAudit(env, row),
     googleListingsForAudit(env, row).catch(() => null)
   ]);
-  const previous = await previousPagesForAudit(env, row).catch(() => ({ verticalPages: [], cacheStates: [] }));
+  const [previous, siteProfile] = await Promise.all([
+    previousPagesForAudit(env, row).catch(() => ({ verticalPages: [], cacheStates: [] })),
+    siteProfileFor(env, row.owner_email, row.target_url)
+  ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });
@@ -946,7 +951,8 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     webRisk,
     googleListings,
     previousVerticalPages: previous.verticalPages,
-    previousCacheStates: previous.cacheStates
+    previousCacheStates: previous.cacheStates,
+    siteProfile
   };
 }
 function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows }) {
@@ -977,7 +983,8 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     discoverNews: searchData.discoverNews || null,
     visualSearch: searchData.visualSearch || null,
     previousVerticalPages: inputs.previousVerticalPages || [],
-    previousCacheStates: inputs.previousCacheStates || []
+    previousCacheStates: inputs.previousCacheStates || [],
+    siteProfile: inputs.siteProfile || null
   };
 }
 

@@ -37,6 +37,7 @@ import { offerEntitlementsForOwner } from "../lib/offers.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { body, flag, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { workerAuditEngine } from "./audits.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 const LargeCrawlCreateBody = body(
   {
@@ -221,7 +222,7 @@ async function createLargeRenderedCrawlForAccess(request, env, access, body = {}
 async function listLargeRenderedCrawls(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const rows = await listLargeRenderedCrawlRows(env, access);
+  const rows = filterVisible(access, await listLargeRenderedCrawlRows(env, access), (row) => row.target_host);
   const crawls = [];
   for (const row of rows) crawls.push(await largeRenderedCrawlResponseForRow(env, row));
   return jsonNoStore({ ok: true, largeCrawls: crawls, allowance: await largeCrawlAllowance(env, access) });

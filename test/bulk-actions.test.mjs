@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
-import { dueLabel } from "../src/lib/repair-board.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -174,17 +173,14 @@ test("bulk drafts and ignores skip what they can't change, and viewers and bad i
     (await call(owner, "POST", BULK, { issueIds: ["problem-0"], action: "due", dueOn: "soon" })).status,
     400
   );
+  assert.equal(
+    (await call(owner, "POST", BULK, { issueIds: ["problem-0"], action: "due", dueOn: "2026-02-30" })).status,
+    400
+  );
   const stranger = await call(owner, "POST", BULK, {
     issueIds: ["problem-0"],
     action: "assign",
     assigneeEmail: "nobody@example.com"
   });
   assert.equal(stranger.status, 400);
-});
-
-test("due labels mark overdue, today and upcoming, and ignore junk", () => {
-  assert.equal(dueLabel("2026-12-01", "2026-12-06").tone, "overdue");
-  assert.equal(dueLabel("2026-12-06", "2026-12-06").text, "Due today");
-  assert.equal(dueLabel("2026-12-20", "2026-12-06").tone, "upcoming");
-  for (const junk of ["", null, "tomorrow", "2026-1-2"]) assert.equal(dueLabel(junk), null);
 });
