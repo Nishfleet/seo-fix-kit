@@ -132,7 +132,7 @@ const JOB_LINK = {
   contact:
     /\b(?:contact|get in touch|talk to (?:us|sales)|enquir|inquir|support)\b|\/(?:contact|contact-us|support)(?:\/|$)|^mailto:|^tel:/i,
   signup:
-    /\b(?:sign ?up|register|start (?:your )?(?:free )?trial|get started|create (?:an? )?account|try (?:it )?free)\b|\/(?:signup|sign-up|register|join|start|trial)(?:\/|$)/i
+    /\b(?:sign ?up|register|start (?:your )?(?:free )?trial|get started|create (?:an? |your )?(?:free )?account|try (?:it )?free)\b|\/(?:signup|sign-up|register|join|start|trial)(?:\/|$)/i
 };
 
 export const JOBS = {
@@ -150,7 +150,33 @@ const pathLabel = (url = "") => {
     return url;
   }
 };
-const schemaText = (page) => (page.rendered?.schemaJson || page.static?.schemaJson || []).join(" ");
+const SCHEMA_SIGNALS = {
+  price: [/"price"\s*:/, '"price":'],
+  availability: [/availability/i, "availability"],
+  offers: [/"offers"\s*:/, '"offers":'],
+  contact: [/ContactPoint|"telephone"\s*:|"email"\s*:/i, "ContactPoint"],
+  booking: [
+    /ReserveAction|ScheduleAction|openingHours|OpeningHoursSpecification|"@type"\s*:\s*"(?:Service|Reservation)"/i,
+    "ReserveAction"
+  ],
+  returns: [
+    /MerchantReturnPolicy|hasMerchantReturnPolicy|shippingDetails|OfferShippingDetails/i,
+    "MerchantReturnPolicy"
+  ]
+};
+
+export function agentSchemaSignals(schemaJson = []) {
+  const joined = (Array.isArray(schemaJson) ? schemaJson : []).join(" ");
+  return Object.entries(SCHEMA_SIGNALS)
+    .filter(([, [pattern]]) => pattern.test(joined))
+    .map(([key]) => key);
+}
+
+const schemaText = (page) => {
+  const raw = page.rendered?.schemaJson || page.static?.schemaJson;
+  if (raw?.length) return raw.join(" ");
+  return (page.agentSchema?.signals || []).map((key) => SCHEMA_SIGNALS[key]?.[1] || "").join(" ");
+};
 const schemaTypes = (page) =>
   (page.rendered?.schemaTypes || page.static?.schemaTypes || []).map((type) => String(type).toLowerCase());
 const links = (page) => [...(page.rendered?.links || []), ...(page.static?.links || [])];
@@ -228,7 +254,7 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
         .filter((widget) => widget.job === job)
         .map((widget) => ({ ...widget, url: pageUrl(page) }))
     );
-    const factPages = job === "contact" ? pages : where;
+    const factPages = job === "contact" || job === "signup" ? pages : where;
     const policy = job === "buy" && kind === "saas" ? POLICY.signup : POLICY[job];
     const steps = [
       {

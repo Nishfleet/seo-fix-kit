@@ -40,8 +40,15 @@ function schemaObjects(page) {
 const ORG_TYPES =
   /^(?:Organization|Corporation|LocalBusiness|Store|Restaurant|ProfessionalService|MedicalBusiness|LegalService|HomeAndConstructionBusiness|AutomotiveBusiness|FinancialService|EducationalOrganization|OnlineStore|Hotel|LodgingBusiness|Dentist|Physician)$/;
 
+export function orgSchemaFacts(schemaJson = []) {
+  return siteFacts([{ static: { schemaJson } }]);
+}
+
 function siteFacts(pages) {
   const facts = {};
+  for (const page of pages)
+    for (const [key, value] of Object.entries(page.agentSchema?.org || {}))
+      if (!facts[key] && typeof value === "string" && value.trim()) facts[key] = clean(value, 200);
   for (const item of pages.flatMap(schemaObjects)) {
     const types = [item?.["@type"]].flat().filter((type) => typeof type === "string");
     if (!types.some((type) => ORG_TYPES.test(type))) continue;

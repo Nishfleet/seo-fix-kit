@@ -11,7 +11,14 @@ export function esc(value) {
 }
 
 function fieldControl(field, value, id) {
-  const common = `id="${id}" name="${esc(field.name)}"${field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : ""}${field.help ? ` aria-describedby="${id}-help"` : ""}`;
+  const about = [
+    field.help ? field.label : `The ${String(field.label).toLowerCase()} to use`,
+    field.help,
+    field.placeholder ? `like ${field.placeholder}` : ""
+  ]
+    .filter(Boolean)
+    .join(". ");
+  const common = `id="${id}" name="${esc(field.name)}" toolparamdescription="${esc(about)}"${field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : ""}${field.help ? ` aria-describedby="${id}-help"` : ""}`;
   if (field.type === "textarea") {
     return `<textarea class="field tool-textarea" ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
   }
@@ -28,6 +35,13 @@ function fieldControl(field, value, id) {
     field.type === "url" ? "url" : field.type === "date" || field.type === "datetime-local" ? field.type : "text";
   const extra = field.type === "url" ? ' inputmode="url" autocomplete="off" spellcheck="false"' : ' autocomplete="off"';
   return `<input class="field" type="${type}" ${common} value="${esc(value)}"${extra} />`;
+}
+
+export function webmcpFormAttributes(tool) {
+  const name = tool.slug.replace(/[^a-z0-9]+/gi, "_");
+  const sample = tool.fields.find((field) => field.placeholder)?.placeholder;
+  const description = `${tool.description} Use it when someone asks for ${tool.title.toLowerCase()} and doesn't need an account. Returns the result on the page; nothing is saved or sent anywhere${tool.live ? " except the public URL it checks" : ""}. Example: ${sample ? `fill in ${sample}` : "start from the built-in example"}.`;
+  return `toolname="${esc(name)}" tooldescription="${esc(description)}"`;
 }
 
 export function renderFields(tool, values) {
