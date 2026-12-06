@@ -42,7 +42,8 @@ function LostCitation({ row, host }) {
   return (
     <li className="aiv-lost-row">
       <div>
-        <Badge tone="bad">Lost</Badge> {engineName(row.source)} stopped citing{" "}
+        {row.withinNoise ? <Badge tone="neutral">Within noise</Badge> : <Badge tone="bad">Lost</Badge>}{" "}
+        {engineName(row.source)} stopped citing{" "}
         {row.lostPage ? (
           <a href={row.lostPage.url} rel="noopener noreferrer" target="_blank">
             {row.lostPage.title || host}
@@ -52,6 +53,9 @@ function LostCitation({ row, host }) {
         )}{" "}
         for “{row.prompt}”
       </div>
+      {row.withinNoise && (
+        <p>It was cited in only some asks before, so this can be chance. No alert was sent for it.</p>
+      )}
       {instead.length > 0 && (
         <p>
           Cites instead:{" "}

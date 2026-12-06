@@ -33,6 +33,27 @@ Bing Webmaster Tools added a Topics Portfolio tab to AI Performance on 13 Oct 20
 
 `GET /api/ai-visibility/sites/:id/topics` (`shared/ai-visibility-topics.js`, no paid calls) joins rank tracking with AI answers per topic. Topics are the owner's keyword groups, or keywords that share Google results when there are no groups. Each tracked question goes to the topic whose keywords it uses (a whole keyword counts 2, each shared word 1; at least 2 to match). Per topic: keywords in Google's top 10 and average rank, AI Overviews that cite the site (`serp_snapshots.ai_sources_json`, last 90 days), and the share of the latest full check's answers that name and cite the site. Each topic is read as "ranks, but AI skips you", "AI names you, Google doesn't rank you", strong or weak in both, or "no AI question yet". The site card loads it on demand ("Compare with Google rank by topic").
 
+## Noise bands
+
+AI answers change from ask to ask, so small moves are often chance. A lost citation is marked `withinNoise` when the question and engine were cited in only some asks before and a miss in this check's asks would happen at least a quarter of the time anyway (`lossWithinNoise` in `shared/ai-visibility-depth.js`: (1 − earlier cite rate)^asks now ≥ 0.25). Those losses still show on the site card with a "Within noise" badge, but they get no email, webhook or chat alert, don't count in the "Win back" recommendation and are drafted last. The site card also shows how much the named rate, cited rate and share of voice moved since the last full check, with a 95% margin of error from the answer counts (`trendMove`), and says "within noise" when the move is smaller than the margin (`site.moves` on the API).
+
+## AI Mode site card for your brand
+
+Google AI Mode can show a site card (the site's link with sitelinks) for brand searches, apart from the written answer. `parseDataForSeoAiMode` keeps it as `siteCard {shown, domain, url, sitelinks}` and only sets `shown` from the answer itself, so a card alone never counts as an AI answer. When rank tracking checks AI Mode (paid plans, US, UK and India English), it also searches the brand name once per site and reports whose card shows: yours, a competitor's, another site's or none (`brandCard`, feature code `aimode_site`). One extra DataForSEO call ($0.004) inside the plan's monthly allowance, cached like the other AI Mode answers. DataForSEO doesn't document the card's item type yet, so any item whose type names a site, navigation or brand counts; check it against a real brand answer.
+
+## Crawls per visit, by AI engine
+
+The AI crawler panel joins the crawler beacon (`crawler_hits`) with visits from AI answers counted by the real-visitor script (`rum_ai_visits`) and shows, per engine, how many crawls it made for each visit it sent back over 4 weeks, with a weekly trend (`crawlToVisit` in `shared/crawl-referral.js`). Crawlers map to engines: GPTBot, OAI-SearchBot and ChatGPT-User to ChatGPT; PerplexityBot and Perplexity-User to Perplexity; ClaudeBot, Claude-SearchBot and Claude-User to Claude; Google-Agent to Gemini; MistralAI-User to Mistral; Meta-ExternalAgent to Meta AI. Bingbot is left out because it mostly serves Bing search. A falling number means the engine sends more visitors for the same crawling. No extra calls.
+
+## AI crawlers and AI referrals on the API and MCP
+
+- `GET /v1/sites/{host}/ai-crawlers` (MCP `get_ai_crawlers`): the beacon summary above, including crawls per visit. Returns `connected: false` with setup steps when there is no beacon.
+- `GET /v1/sites/{host}/ai-referrals?period=7d|28d|90d` (MCP `get_ai_referrals`): reads the site's connected GA4 property (read-only). Returns AI assistant sessions and key events by source and landing page, key events per session for AI visitors against organic search, up to 20 pages with Google organic visits but no AI visits (`strongInGoogleNoAi`), and crawls per visit when a beacon is installed. Up to 100 reports a day per account. Both need an API key and a paid plan.
+
+## API and MCP
+
+API key, Pro or Agency Workspace: `GET /v1/ai-visibility/sites`, `GET /v1/ai-visibility/sites/{id}`, `GET /v1/ai-visibility/sites/{id}/trend` and `POST /v1/ai-visibility/sites/{id}/run` (the same 24-hour limit as Check now) serve the same data as the app. `POST /v1/ai-visibility/explore` asks one question of the chosen engines: without `confirm` it returns only the estimate (answers, provider cost, answers left today); with `confirm: true` it asks and returns each answer, its sources and, given `brand` or `host`, whether it names and cites the brand. Explore answers are capped per day (`EXPLORE_DAILY_ANSWERS`: Pro 20, Agency 60; table `ai_visibility_explores`). MCP tools: `get_ai_visibility`, `get_ai_visibility_trend` and `ai_visibility_explore`.
+
 ## Switching it on
 
 Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed until a key is set, and only sites of owners with an active paid plan are ever sampled (Pro: 3 sites, Agency: 25; 25 questions per site; weekly; one manual re-check a day). Google AI Overviews come from rank tracking (DataForSEO, see docs/rank-tracking.md); lost AI Overview citations are read from its stored results. Each engine turns on independently:

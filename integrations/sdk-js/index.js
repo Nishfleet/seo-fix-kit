@@ -54,6 +54,26 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listAiVisibilitySites() {
+    return this.request("GET", `/v1/ai-visibility/sites`);
+  }
+
+  getAiVisibilitySite(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`);
+  }
+
+  getAiVisibilityTrend(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/trend`);
+  }
+
+  runAiVisibilityCheck(params = {}) {
+    return this.request("POST", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/run`);
+  }
+
+  exploreAiVisibility(body) {
+    return this.request("POST", `/v1/ai-visibility/explore`, { body });
+  }
+
   listLookerAuditRows(params = {}) {
     return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
@@ -227,6 +247,16 @@ export class SeoFixKit {
 
   createProjectsBulk(body) {
     return this.request("POST", `/v1/projects/bulk`, { body });
+  }
+
+  getAiCrawlers(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-crawlers`);
+  }
+
+  getAiReferrals(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-referrals`, {
+      query: pick(params, ["period"])
+    });
   }
 
   listSiteNotes(params = {}) {

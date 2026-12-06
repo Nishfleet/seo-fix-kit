@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { aiOverviewSummary, parseDataForSeoSerp, parseSerperOverview } from "../shared/ai-overviews.js";
+import {
+  aiOverviewSummary,
+  brandSiteCard,
+  parseDataForSeoAiMode,
+  parseDataForSeoSerp,
+  parseSerperOverview
+} from "../shared/ai-overviews.js";
 import { directoriesFor, tradesFor } from "../shared/citation-directories.js";
 import {
   buildLocalSeoPack,
@@ -157,6 +163,16 @@ test("DataForSEO answers carry AI Overview citations for the site and its rivals
     assert.equal(task.location_code, 2840);
     if (String(url).endsWith("/serp/google/ai_mode/live/advanced")) {
       assert.equal(task.language_code, "en");
+      if (task.keyword === "Site") {
+        return Response.json({
+          tasks: [
+            {
+              status_code: 20000,
+              result: [{ items: [{ type: "navigational_site", url: "https://www.rival.com/", links: [] }] }]
+            }
+          ]
+        });
+      }
       const refs = task.keyword === "crm login" ? ["https://site.com/login"] : ["https://rival.com/x"];
       return Response.json(dataForSeoPayload([], refs));
     }
@@ -196,7 +212,11 @@ test("DataForSEO answers carry AI Overview citations for the site and its rivals
     { checked: 3, shown: 2, cited: 1, missed: 1, rivals: undefined, topSources: undefined }
   );
   assert.deepEqual(result.aiOverviews.rivals, [{ domain: "rival.com", count: 2 }]);
-  assert.equal(result.cost.calls, 6);
+  assert.equal(result.cost.calls, 7);
+  assert.deepEqual(
+    [result.brandCard.query, result.brandCard.owner, result.brandCard.domain],
+    ["Site", "rival", "rival.com"]
+  );
   assert.deepEqual(
     [byKeyword["crm login"].aiMode.cited, byKeyword["best crm"].aiMode.rivalsCited],
     [true, ["rival.com"]]
@@ -283,6 +303,33 @@ test("an allowance never spends more than its budget, whatever the order of cost
       }
     )
   );
+});
+
+test("AI Mode keeps the site card apart from the answer and names whose card it is", () => {
+  const card = {
+    type: "navigational_site",
+    url: "https://www.site.com/",
+    links: [{ title: "Pricing", url: "https://site.com/pricing" }, { title: "" }]
+  };
+  const answer = { type: "ai_overview", markdown: "Site sells CRM.", references: [{ url: "https://rival.com/r" }] };
+  const payload = (items) => ({ tasks: [{ result: [{ items }] }] });
+  const cardOnly = parseDataForSeoAiMode(payload([card]));
+  assert.equal(cardOnly.shown, false);
+  assert.deepEqual(cardOnly.siteCard, {
+    shown: true,
+    domain: "site.com",
+    url: "https://www.site.com/",
+    sitelinks: [{ title: "Pricing", url: "https://site.com/pricing" }]
+  });
+  const both = parseDataForSeoAiMode(payload([card, answer]));
+  assert.equal(both.shown, true);
+  assert.deepEqual(
+    both.references.map((ref) => ref.domain),
+    ["rival.com"]
+  );
+  assert.equal(brandSiteCard("site", both, "site.com", ["rival.com"]).owner, "you");
+  assert.equal(brandSiteCard("site", parseDataForSeoAiMode(payload([answer])), "site.com", []).owner, "none");
+  assert.equal(parseDataForSeoAiMode(null).siteCard.shown, false);
 });
 
 test("AI Overview parsers tolerate missing or odd fields", () => {

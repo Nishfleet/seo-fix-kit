@@ -18,7 +18,7 @@ insight below from saved pages, so nothing here costs a data call.
 | Competitors found in results | Other domains with the most click-weighted visibility on 2+ of your keywords; big platforms (Wikipedia, Reddit, YouTube...) left out |
 | Keyword groups | Your own tags (up to 5 a keyword) with keywords, top 3, top 10, average position, searches and share |
 | Topic clusters | Keywords whose top 10 share 3+ URLs: Google treats them as one topic, so one page can rank for all |
-| Rank drop alerts | After each check, keywords that fell by the site's threshold (default 3) or left the top 10 send `rank.dropped` to webhooks, Zapier and Slack/Teams/Discord |
+| Rank drop alerts | After each check, keywords that fell by the site's threshold (default 3) or left the top 10 email the owner (unless they stopped audit emails) and send `rank.dropped` to webhooks, Zapier and Slack/Teams/Discord |
 | Turbulence | Each day, for every keyword any customer re-checked, how far the top 10 URLs moved since its previous check (0 calm, 10 fully reshuffled), averaged per market; only shown for days with 5+ keywords |
 
 Routes: `GET/PUT /api/reports/:id/serp-insights` (signed-in app), `GET/PUT /v1/audits/:id/serp-insights`

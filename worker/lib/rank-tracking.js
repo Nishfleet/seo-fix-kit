@@ -12,6 +12,7 @@ import {
 } from "../../shared/rank-tracking.js";
 import {
   aiOverviewSummary,
+  brandSiteCard,
   overviewCitation,
   parseDataForSeoAiMode,
   parseDataForSeoSerp,
@@ -20,6 +21,7 @@ import {
 import { parseDataForSeoFeatures, parseSerperFeatures, serpFeatureRow } from "../../shared/serp-features.js";
 import { rankDrops, searchConsolePositions } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
+import { brandFromHost } from "../../shared/ai-visibility.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
@@ -308,6 +310,16 @@ export async function rankTrackingForAudit(
         return null;
       }
     });
+    const brandQuery = brandFromHost(domain);
+    const brandCard =
+      aiModeKeywords.size && !budgetSpent && !outOfTime && brandQuery
+        ? await googleAiMode(env, brandQuery, market, fetcher, now, allowance)
+            .then((answer) => brandSiteCard(brandQuery, answer, domain, competitors))
+            .catch((error) => {
+              if (error instanceof BudgetSpentError) budgetSpent = true;
+              return null;
+            })
+        : null;
     const drops = await rankDropsFor(env, ownerEmail, domain, market, snapshots, now);
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
@@ -363,6 +375,7 @@ export async function rankTrackingForAudit(
       aiModes: ranked.some((row) => row.aiMode)
         ? aiOverviewSummary(ranked.map((row) => ({ ...row, aiOverview: row.aiMode })))
         : null,
+      brandCard,
       warnings
     };
   } catch (error) {
