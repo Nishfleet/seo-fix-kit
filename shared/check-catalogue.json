@@ -3101,6 +3101,13 @@
     "issue": "parameter-urls"
   },
   {
+    "title": "WordPress crawl waste: attachment pages, feeds or reply links",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": ""
+  },
+  {
     "title": "WordPress SEO plugin configuration was not proven",
     "severity": "notice",
     "area": "stores",

@@ -5144,6 +5144,27 @@
   overflow-wrap: anywhere;
 }
 
+.cms-diff {
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+}
+
+.cms-diff-add {
+  color: var(--success);
+}
+
+.cms-diff-remove {
+  color: var(--critical, #ff8a7a);
+}
+
 .cms-after {
   display: grid;
   gap: 4px;

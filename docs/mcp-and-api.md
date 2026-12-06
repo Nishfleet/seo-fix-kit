@@ -48,6 +48,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | Tool | Does |
 | --- | --- |
 | `page_check` | Checks one public page in a real browser |
+| `check_draft` | Checks an unpublished draft (HTML): length, headings, title width, search-term placement, and a score against up to 5 competing pages (paid) |
+| `ask_audit` | Answers a plain-language question about one audit from its findings (paid, $0.05 from the allowance) |
 | `start_audit` | Queues a multi-page audit of a verified site |
 | `list_audits` | Lists your recent audits |
 | `get_audit` | Returns one audit's status |
