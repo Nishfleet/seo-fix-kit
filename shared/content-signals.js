@@ -26,6 +26,7 @@ const textOf = (html) =>
 const attrOf = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, "i"))?.[1] || "";
 
 const LINK_LIST_SHARE = 0.6;
+const INTERACTIVE = /<(input|textarea|select|button|output)\b/i;
 
 function insideLink(markup, index) {
   const before = markup.slice(0, index).toLowerCase();
@@ -56,7 +57,7 @@ export function staticContentSignals(contentMarkup = "", pageMarkup = contentMar
     const bodyMarkup = part.slice(heading[0].length);
     const text = textOf(bodyMarkup).slice(0, PASSAGE_CHARS);
     const words = text ? text.split(/\s+/).length : 0;
-    if (!words || linkShare(bodyMarkup, words) >= LINK_LIST_SHARE) continue;
+    if (!words || INTERACTIVE.test(bodyMarkup) || linkShare(bodyMarkup, words) >= LINK_LIST_SHARE) continue;
     passages.push({ heading: textOf(heading[2]).slice(0, 160), level: heading[1].toLowerCase(), text, words });
     if (passages.length >= PASSAGE_LIMIT) break;
   }
