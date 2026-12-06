@@ -196,12 +196,12 @@ export function preferredSourceUrl(hostname = "") {
   const host = String(hostname || "")
     .toLowerCase()
     .replace(/^www\./, "");
-  return `https://www.google.com/preferences/source?q=${encodeURIComponent(host)}`;
+  return `https://www.google.com/preferences/favorites?q=${encodeURIComponent(host)}`;
 }
 
 export function preferredSourceSnippet(hostname = "") {
   const url = preferredSourceUrl(hostname);
-  return `<a href="${url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid #dadce0;border-radius:999px;font:500 14px/1.2 system-ui,sans-serif;color:#1f1f1f;text-decoration:none;background:#fff"><img src="https://www.google.com/favicon.ico" width="16" height="16" alt="">Add us as a preferred source on Google</a>`;
+  return `<a href="${url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid #dadce0;border-radius:999px;font:500 14px/1.2 system-ui,sans-serif;color:#1f1f1f;text-decoration:none;background:#fff"><img src="https://www.google.com/favicon.ico" width="16" height="16" alt="">Add us to your favorites on Google</a>`;
 }
 
 function selectorFound(html, selector) {
@@ -470,7 +470,7 @@ function htmlSignals(html = "") {
   const sponsored = (html.match(/<a\b[^>]*rel=["'][^"']*\bsponsored\b/gi) || []).length;
   return {
     feeds: (head.match(/<link\b[^>]*type=["']application\/(rss|atom)\+xml["']/gi) || []).length,
-    preferredSource: /google\.com\/preferences\/source\?q=/i.test(html),
+    preferredSource: /google\.com\/preferences\/(?:source|favorites)\?q=|google-favorites-btn/i.test(html),
     facade: VIDEO_FACADE.test(html),
     videoTag: /<video\b/i.test(html),
     embeds: (
@@ -933,9 +933,9 @@ function preferredSourceChecks({ rows, kinds, hostname }) {
   return [
     finding(
       "notice",
-      "No Preferred Sources button for Google",
-      "Readers can pick your site as a preferred source in Google Top Stories, which shows your stories to them more often. A button on each article makes that one click.",
-      "No crawled article links to Google's preferred source page for your domain.",
+      "No Add to favorites button for Google",
+      "Readers who add your site to their Google favorites see more of your stories in Top Stories, AI features in Search and Discover. A button on each article makes that one click.",
+      "No crawled article links to Google's favorites page for your domain.",
       `Add a button that links to ${preferredSourceUrl(hostname)} near the byline or at the end of each article. Your fix files include the snippet.`,
       { source: SOURCES.preferred, snippet: preferredSourceSnippet(hostname), workType: "content", effort: "15-30 min" }
     )
@@ -1779,7 +1779,7 @@ const VERTICAL_LABELS = {
   images: "Image rights"
 };
 const VERTICAL_TITLES = {
-  news: /News sitemap|News article|new articles|Google News|RSS|Paywall|paywall|Gated|Preferred Sources|Updated date|Article dates|Discover/,
+  news: /News sitemap|News article|new articles|Google News|RSS|Paywall|paywall|Gated|Preferred Sources|favorites|Updated date|Article dates|Discover/,
   jobs: /[Jj]ob|directApply|Remote jobs/,
   events: /[Ee]vent/,
   recipes: /[Rr]ecipe/,
@@ -1878,5 +1878,5 @@ export function verticalFixFiles(report = {}) {
 }
 
 export const VERTICAL_FILE_DESCRIPTIONS = {
-  "preferred-source-button.html": 'A ready "Add us as a preferred source on Google" button for your article template.'
+  "preferred-source-button.html": 'A ready "Add us to your favorites on Google" button for your article template.'
 };
