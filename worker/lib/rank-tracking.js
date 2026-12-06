@@ -23,7 +23,8 @@ import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
@@ -135,9 +136,14 @@ export async function googleAiMode(env, keyword, market, fetcher, now = Date.now
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
   if (allowance && !allowance.take(AI_MODE_COST_USD)) throw new BudgetSpentError("budget");
-  const answer = await askAiMode(env, keyword, market, hl, fetcher);
+  const answer = await askAiMode(env, keyword, market, hl, fetcher).catch((error) => {
+    if (!vendorCallBilled(error)) allowance?.refund(AI_MODE_COST_USD);
+    throw error;
+  });
   const result = { ...answer, checkedAt: new Date(now).toISOString() };
-  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
+  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } }).catch(
+    () => null
+  );
   return { ...result, cached: false };
 }
 
@@ -162,12 +168,18 @@ export async function googleSerp(
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
   if (allowance && !allowance.take(serpCost(provider))) throw new BudgetSpentError("budget");
-  const answer =
+  const answer = await (
     provider === "dataforseo"
-      ? await askDataForSeo(env, keyword, market, hl, fetcher, mobile ? "mobile" : "desktop")
-      : await askSerper(env, keyword, gl, hl, fetcher);
+      ? askDataForSeo(env, keyword, market, hl, fetcher, mobile ? "mobile" : "desktop")
+      : askSerper(env, keyword, gl, hl, fetcher)
+  ).catch((error) => {
+    if (!vendorCallBilled(error)) allowance?.refund(serpCost(provider));
+    throw error;
+  });
   const result = { ...answer, provider, device: mobile ? "mobile" : "desktop", checkedAt: new Date(now).toISOString() };
-  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
+  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } }).catch(
+    () => null
+  );
   return { ...result, cached: false };
 }
 
@@ -192,7 +204,7 @@ export async function rankTrackingForAudit(
   if (!domain || !rows.length) return null;
   try {
     const ownerEmail = String(job.owner_email || "");
-    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""));
+    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
     const chosenDevices = await rankDevicesFor(env, ownerEmail, domain);
     const mobileReady = serpProvider(env) === "dataforseo";
     const devices = devicePlan(chosenDevices, plan ? RANK_TRACKING_CAPS[plan] : 0, mobileReady);
@@ -201,6 +213,8 @@ export async function rankTrackingForAudit(
     const mobileKeywords = new Set(keywords.slice(0, devices.mobile));
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
     let budgetSpent = false;
+    let outOfTime = false;
+    const startedAt = Date.now();
     const competitors = [...new Set((competitorUrls || []).map(registrableDomain).filter(Boolean))]
       .filter((value) => value !== domain)
       .slice(0, 5);
@@ -216,6 +230,10 @@ export async function rankTrackingForAudit(
       warnings.push("Mobile positions need the DataForSEO results provider, so these are desktop positions.");
     }
     const results = await runBounded(keywords, CONCURRENCY, async (keyword) => {
+      if (Date.now() - startedAt > PAID_DATA_DEADLINE_MS) {
+        outOfTime = true;
+        return null;
+      }
       try {
         const serp = await googleSerp(env, keyword, market, fetcher, now, allowance, devices.primary);
         const own = positionOf(serp.organic, domain);
@@ -297,6 +315,11 @@ export async function rankTrackingForAudit(
     if (budgetSpent) {
       warnings.push(
         "This month's Google data allowance for your plan is used up, so some keywords were not checked. It resets on the 1st."
+      );
+    }
+    if (outOfTime) {
+      warnings.push(
+        "Google results answered slowly, so some keywords were not checked this time. They are checked on the next audit."
       );
     }
     const found = results.filter(Boolean);

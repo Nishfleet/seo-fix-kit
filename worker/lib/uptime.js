@@ -10,7 +10,7 @@ import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safet
 import { D1_MAX_CONCURRENCY, runBounded } from "./bounded.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
-import { hasPaidFixPack } from "./paid-features.js";
+import { SUBSCRIPTION_OWNERS_SQL, hasSubscriptionPlan } from "./paid-features.js";
 
 const CHECK_EVERY_MINUTES = 14;
 const CHECK_BATCH = 25;
@@ -21,25 +21,12 @@ const FAILS_BEFORE_DOWN = 2;
 const USER_AGENT = "SEOFixKitUptime/1.0 (+https://seofixkit.com)";
 
 const PAID_OWNER_SQL = (owner) => `(
-  EXISTS (SELECT 1 FROM paid_owners p WHERE p.owner_email = ${owner})
-  OR EXISTS (SELECT 1 FROM offer_entitlements e
-             WHERE e.owner_email = ${owner} AND e.status = 'active' AND e.revoked_at IS NULL)
+  EXISTS (SELECT 1 FROM (${SUBSCRIPTION_OWNERS_SQL}) s WHERE s.owner_email = ${owner})
 )`;
 
 async function uptimeAlertsIncluded(env, ownerEmail, access) {
   if (!ownerEmail) return false;
-  try {
-    if (await hasPaidFixPack(env, ownerEmail, access)) return true;
-    const row = await env.WAITLIST_DB.prepare(
-      `SELECT EXISTS (SELECT 1 FROM offer_entitlements WHERE owner_email = ? AND status = 'active' AND revoked_at IS
-        NULL) AS included`
-    )
-      .bind(ownerEmail)
-      .first();
-    return Boolean(row?.included);
-  } catch {
-    return false;
-  }
+  return hasSubscriptionPlan(env, ownerEmail, access).catch(() => false);
 }
 
 async function probe(url) {

@@ -26,6 +26,7 @@ const PUBLIC = [
   "/changelog",
   "/shopify-seo-audit",
   "/tools",
+  "/checks",
   "/does-not-exist"
 ];
 const SEARCH_PERFORMANCE = {
@@ -264,6 +265,7 @@ for (const vp of VIEWPORTS) {
   await shot(page, `${vp.name}-app-overview-empty`);
   await post("/__e2e/plan", { ownerEmail: email, offerKey: "proof_monitoring" });
   await post("/__e2e/paid-fix-pack", { ownerEmail: email });
+  await post("/__e2e/site", { ownerEmail: email });
   await post("/__e2e/reports", { ownerEmail: email, score: 61, daysAgo: 7 });
   const { id } = await post("/__e2e/reports", {
     ownerEmail: email,

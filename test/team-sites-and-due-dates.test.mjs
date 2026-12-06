@@ -245,7 +245,7 @@ test("due dates are validated, saved, and only go to teammates who can see the s
   });
   assert.equal(saved.status, 200, saved.text);
   assert.equal(saved.json.issues.find((issue) => issue.issueId === "f-title").dueOn, "2026-12-20");
-  assert.match(String(sent.at(-1).text), /Missing title \(\/\), due Dec 20/);
+  assert.match(String(sent.at(-1).text), /Missing title \(\/\) · Due: 2026-12-20/);
   assert.equal(sent.length, before + 1);
 
   const untouched = await call(env, `/api/reports/${REPORT_A}/collaboration`, {
@@ -329,9 +329,9 @@ test("the due-tomorrow and overdue email goes out once a day per teammate", asyn
   assert.ok(first.includes(`team-due:2026-12-05 ${MATE}`), first.join(", "));
   const mail = dueMails().at(-1);
   assert.equal(dueMails().length, before + 1);
-  assert.equal(mail.subject, "1 fix is overdue, 1 due soon");
-  assert.match(String(mail.text), /Overdue:\n- Missing title on alpha\.dev, due Dec 3/);
-  assert.match(String(mail.text), /Due tomorrow:\n- Missing description on alpha\.dev/);
+  assert.equal(mail.subject, "You have overdue fixes");
+  assert.match(String(mail.text), /Overdue \(1\):\n- Missing title · alpha\.dev · Due: 2026-12-03/);
+  assert.match(String(mail.text), /Due tomorrow \(1\):\n- Missing description · alpha\.dev/);
   assert.doesNotMatch(String(mail.text), /Images without alt text|Two H1 headings/);
 
   await sendLifecycleEmails(env, { now: new Date("2026-12-05T20:00:00Z"), appOrigin: ORIGIN });
@@ -362,9 +362,8 @@ test("the weekly check email shows how many assigned fixes are overdue", async (
       ]
     }
   });
-  const now = new Date("2026-12-05T08:00:00Z");
-  assert.equal(await overdueFixCount(env, OWNER, "alpha.dev", now), 2);
-  assert.equal(await overdueFixCount(env, OWNER, "bravo.dev", now), 0);
+  assert.equal(await overdueFixCount(env, OWNER, "alpha.dev", "2026-12-05"), 2);
+  assert.equal(await overdueFixCount(env, OWNER, "bravo.dev", "2026-12-05"), 0);
 
   const report = { id: REPORT_A, url: "https://alpha.dev/", score: 70, findings: FINDINGS };
   const job = { owner_email: OWNER, schedule_id: SCHEDULE_A, target_url: "https://alpha.dev/" };
@@ -381,4 +380,71 @@ test("the weekly check email shows how many assigned fixes are overdue", async (
   assert.match(weekly.html, /2 assigned fixes are overdue on alpha\.dev\./);
   const quiet = buildAuditEmail({ report, job, appOrigin: ORIGIN, unsubscribeUrl: "", locked: false });
   assert.doesNotMatch(quiet.text, /overdue/);
+});
+
+test("a member limited to one site only sees and changes that agency client", async () => {
+  const { env, db, owner, mate } = await setup();
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO offer_entitlements (id, owner_email, offer_key, status, created_at, updated_at) VALUES
+        ('ent-agency', ?, 'agency_workspace', 'active', ?, ?)`
+    )
+    .bind(OWNER, now, now)
+    .run();
+  for (const [id, host] of [
+    ["portal-alpha", "alpha.dev"],
+    ["portal-bravo", "bravo.dev"]
+  ]) {
+    await db
+      .prepare(`INSERT INTO client_portal_users (id, owner_email, host, email, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .bind(id, OWNER, host, `boss@${host}`, now)
+      .run();
+  }
+  for (const [id, report, host] of [
+    ["prop-alpha", REPORT_A, "alpha.dev"],
+    ["prop-bravo", REPORT_B, "bravo.dev"]
+  ]) {
+    await db
+      .prepare(
+        `INSERT INTO agency_proposals (id, owner_email, report_id, host, title, items_json, created_at, updated_at)
+          VALUES (?, ?, ?, ?, 'Fix plan', '[]', ?, ?)`
+      )
+      .bind(id, OWNER, report, host, now, now)
+      .run();
+  }
+
+  const clients = await call(env, "/api/agency/clients", { cookie: mate });
+  assert.equal(clients.status, 200, clients.text);
+  assert.deepEqual(
+    clients.json.clients.map((client) => client.host),
+    ["alpha.dev"]
+  );
+  assert.doesNotMatch(clients.text, /boss@bravo\.dev/);
+  const proposals = await call(env, "/api/agency/proposals", { cookie: mate });
+  assert.deepEqual(
+    proposals.json.proposals.map((item) => item.host),
+    ["alpha.dev"]
+  );
+
+  for (const [path, method, body] of [
+    ["/api/agency/clients/bravo.dev", "PATCH", { name: "Taken" }],
+    ["/api/agency/clients/bravo.dev/log", "GET"],
+    ["/api/agency/clients/bravo.dev/log", "POST", { note: "hi" }],
+    ["/api/agency/clients/bravo.dev/portal-users", "POST", { email: "spy@evil.dev" }],
+    ["/api/agency/clients/bravo.dev/access", "PUT", { item: "gsc", status: "done" }],
+    ["/api/agency/portal-users/portal-bravo", "DELETE"],
+    ["/api/agency/proposals/prop-bravo", "DELETE"],
+    ["/api/analytics-sources/bravo.dev", "DELETE"]
+  ]) {
+    const response = await call(env, path, { method, cookie: mate, body });
+    assert.equal(response.status, 403, `${method} ${path}: ${response.text}`);
+  }
+  const log = await call(env, "/api/agency/clients/alpha.dev/log", { cookie: mate });
+  assert.equal(log.status, 200, log.text);
+
+  const ownerClients = await call(env, "/api/agency/clients", { cookie: owner });
+  assert.deepEqual(ownerClients.json.clients.map((client) => client.host).sort(), ["alpha.dev", "bravo.dev"]);
+  const ownerProposals = await call(env, "/api/agency/proposals", { cookie: owner });
+  assert.equal(ownerProposals.json.proposals.length, 2);
 });

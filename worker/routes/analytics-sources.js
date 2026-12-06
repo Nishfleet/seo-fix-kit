@@ -12,6 +12,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
 import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
 import { secretBoxConfigured } from "../lib/secret-box.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 const SOON = "Plausible, Matomo and Fathom connections are switching on soon.";
 const PROVIDERS = Object.fromEntries(
@@ -28,7 +29,9 @@ export async function listSources(request, env) {
     eligible: await hasAnyPaidPlan(env, access.ownerEmail || "", access),
     lockedMessage: DATA_CONNECTION_MESSAGE,
     providers: PROVIDERS,
-    sources: available ? await listAnalyticsSources(env, access.ownerEmail) : []
+    sources: available
+      ? filterVisible(access, await listAnalyticsSources(env, access.ownerEmail), (row) => row.host)
+      : []
   });
 }
 

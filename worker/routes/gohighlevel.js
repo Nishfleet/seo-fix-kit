@@ -11,6 +11,7 @@ import {
   latestSummaryFor,
   markGhlError,
   pushGhlSummary,
+  claimGhlWebhook,
   removeGhlInstall,
   saveGhlInstall,
   verifyGhlSignature
@@ -257,6 +258,8 @@ export async function highLevelWebhook(request, env) {
   } catch {
     return jsonNoStore({ error: "Send a JSON body." }, 400);
   }
+  const ignored = await claimGhlWebhook(env, event);
+  if (ignored) return jsonNoStore({ ok: true, type: String(event?.type || ""), removed: 0, ignored });
   const removed = await removeGhlInstall(env, event);
   return jsonNoStore({ ok: true, type: String(event?.type || ""), removed });
 }

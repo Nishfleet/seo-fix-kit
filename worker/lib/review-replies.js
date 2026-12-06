@@ -58,14 +58,14 @@ export function reviewReplyPrompt(business, reviews) {
 
 export async function draftReviewReplies(
   env,
-  { ownerEmail, accessMode, business, reviews },
+  { ownerEmail, accessMode, business, reviews, reportId = "" },
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
   if (!env?.AI_VISIBILITY_ANTHROPIC_API_KEY)
     throw new ReviewDraftError("AI review replies aren't switched on yet.", 503, "REVIEW_REPLIES_OFF");
   const list = cleanReviewInput(reviews);
   if (!list.length) throw new ReviewDraftError("Add at least one review to answer.", 400, "NO_REVIEWS");
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId });
   if (!plan)
     throw new ReviewDraftError(
       "AI review replies come with the Fix Pack and the Pro and Agency Workspace plans.",

@@ -181,47 +181,52 @@ function page({ title, branding, origin, body, t = clientTranslator("en") }) {
   });
 }
 
-export function proposalHtml({ proposal, branding = {}, origin = "" }) {
+export function proposalHtml({ proposal, branding = {}, origin = "", locale = null }) {
   const items = Array.isArray(proposal.items) ? proposal.items : [];
   const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
+  const e = (key, vars) => escapeHtml(t(key, vars));
   const client = proposal.clientName || proposal.host;
   const booking = /^https:\/\//i.test(proposal.bookingUrl || "") ? proposal.bookingUrl : "";
+  const billing = proposal.billing === "month" ? "billing_month" : "billing_once";
+  const severity = (value) => (["critical", "warning", "notice"].includes(value) ? t(`sev_${value}`) : value);
   return page({
-    title: `${proposal.title} for ${client}`,
+    title: t("proposalTitle", { title: proposal.title, client }),
     branding: brand,
     origin,
+    t,
     body: `
     <section class="cover">
       <div>
-        <p class="eyebrow">Proposal</p>
+        <p class="eyebrow">${e("proposalEyebrow")}</p>
         <h1>${escapeHtml(proposal.title)}</h1>
-        <p class="client-line">Prepared for ${escapeHtml(client)} by ${escapeHtml(brand.agencyName)}</p>
+        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}</p>
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
       </div>
-      <aside class="score-card"><span>Score after the work</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small></aside>
+      <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small></aside>
     </section>
-    <section class="meta-grid" aria-label="Proposal summary">
-      ${metric("Score today", `${proposal.score ?? 0}/100`)}
-      ${metric("Fixes in scope", items.length)}
-      ${metric("Critical", items.filter((item) => item.severity === "critical").length)}
-      ${metric("Site", proposal.host)}
+    <section class="meta-grid" aria-label="${e("proposalSummary")}">
+      ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
+      ${metric(t("fixesInScope"), items.length)}
+      ${metric(t("critical"), items.filter((item) => item.severity === "critical").length)}
+      ${metric(t("site"), proposal.host)}
     </section>
     <section class="section">
-      <div class="section-title"><p class="eyebrow">Scope</p><h2>What we will fix</h2></div>
+      <div class="section-title"><p class="eyebrow">${e("scopeEyebrow")}</p><h2>${e("weWillFix")}</h2></div>
       <ol class="scope">${items
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · ${escapeHtml(item.severity)}${item.scoreGain ? ` · +${escapeHtml(String(item.scoreGain))} points` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
+            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · ${escapeHtml(severity(item.severity))}${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
         )
         .join("")}</ol>
     </section>
     <section class="section">
-      <div class="section-title"><p class="eyebrow">Investment</p><h2>Price</h2></div>
-      <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency))}</strong><span>${escapeHtml(PROPOSAL_BILLING[proposal.billing] || PROPOSAL_BILLING.once)}</span></p>
-      <p>Every fix is checked by a fresh audit when the work is done, so you can see each one pass.</p>
-      ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">Book a call</a></p>` : `<p class="muted">Reply to the email this proposal came with to go ahead.</p>`}
+      <div class="section-title"><p class="eyebrow">${e("investment")}</p><h2>${e("price")}</h2></div>
+      <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency))}</strong><span>${e(billing)}</span></p>
+      <p>${e("proposalProof")}</p>
+      ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">${e("bookCall")}</a></p>` : `<p class="muted">${e("replyToGoAhead")}</p>`}
     </section>
-    <footer>${escapeHtml(brand.footerText || `${brand.agencyName} · SEO proposal`)}</footer>`
+    <footer>${escapeHtml(brand.footerText || t("proposalFooter", { agency: brand.agencyName }))}</footer>`
   });
 }
 
@@ -536,11 +541,12 @@ const listOf = (value) =>
 
 export function cleanIntakeAnswers(input = {}) {
   const site = parseProspectList(oneLine(input.site, 300), 1).urls[0];
-  if (!site) return { ok: false, error: "Enter your website address." };
+  if (!site) return { ok: false, error: "Enter your website address.", errorKey: "intakeNeedSite" };
   const businessName = oneLine(input.businessName, 120);
-  if (!businessName) return { ok: false, error: "Enter your business name." };
+  if (!businessName) return { ok: false, error: "Enter your business name.", errorKey: "intakeNeedName" };
   const contactEmail = oneLine(input.contactEmail, 200).toLowerCase();
-  if (!EMAIL_LIKE.test(contactEmail)) return { ok: false, error: "Enter an email we can reach you at." };
+  if (!EMAIL_LIKE.test(contactEmail))
+    return { ok: false, error: "Enter an email we can reach you at.", errorKey: "intakeNeedEmail" };
   const competitors = parseProspectList(listOf(input.competitors).join("\n"), INTAKE_LIMITS.competitors + 1)
     .urls.filter((item) => item.host !== site.host)
     .slice(0, INTAKE_LIMITS.competitors)
@@ -597,39 +603,46 @@ export function intakeHtml({
   clientName = "",
   values = {},
   sent = false,
-  error = ""
+  error = "",
+  errorKey = "",
+  locale = null
 }) {
   const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
+  const e = (key, vars) => escapeHtml(t(key, vars));
+  const agency = brand.agencyName;
   const value = (name) => escapeHtml(Array.isArray(values[name]) ? values[name].join("\n") : values[name] || "");
-  const hintOf = (hint) => (hint ? ` <small>${escapeHtml(hint)}</small>` : "");
-  const field = (name, label, { type = "text", required = false, hint = "", autocomplete = "" } = {}) =>
-    `<label>${escapeHtml(label)}${hintOf(hint)}<input name="${name}" type="${type}" value="${value(name)}"${required ? " required" : ""}${autocomplete ? ` autocomplete="${autocomplete}"` : ""} /></label>`;
+  const hintOf = (hint) => (hint ? ` <small>${e(hint)}</small>` : "");
+  const field = (name, label, { type = "text", required = false, hint = "", autocomplete = "", dir = "" } = {}) =>
+    `<label>${e(label)}${hintOf(hint)}<input name="${name}" type="${type}" value="${value(name)}"${required ? " required" : ""}${autocomplete ? ` autocomplete="${autocomplete}"` : ""}${dir ? ` dir="${dir}"` : ""} /></label>`;
   const area = (name, label, hint = "") =>
-    `<label>${escapeHtml(label)}${hintOf(hint)}<textarea name="${name}">${value(name)}</textarea></label>`;
+    `<label>${e(label)}${hintOf(hint)}<textarea name="${name}">${value(name)}</textarea></label>`;
+  const message = errorKey ? t(errorKey) : error;
   return page({
-    title: `${brand.agencyName}: tell us about your business`,
+    title: t("intakeTitle", { agency }),
     branding: brand,
     origin,
+    t,
     body: `
-    <section class="cover"><div><p class="eyebrow">Getting started</p><h1>Tell us about your business</h1><p class="client-line">${escapeHtml(brand.agencyName)} uses your answers to plan your first SEO audit${clientName ? ` for ${escapeHtml(clientName)}` : ""}.</p></div></section>
+    <section class="cover"><div><p class="eyebrow">${e("gettingStarted")}</p><h1>${e("intakeHeading")}</h1><p class="client-line">${clientName ? e("intakeIntroFor", { agency, client: clientName }) : e("intakeIntro", { agency })}</p></div></section>
     <section class="section">
       ${
         sent
-          ? `<p class="notice">Thanks. Your answers are with ${escapeHtml(brand.agencyName)}. They will be in touch.</p>`
+          ? `<p class="notice">${e("intakeThanks", { agency })}</p>`
           : `<form class="intake-form" method="post" action="${escapeHtml(action)}">
-        ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
-        <div class="pair">${field("businessName", "Business name", { required: true, autocomplete: "organization" })}${field("site", "Website", { required: true, autocomplete: "url", hint: "example.com" })}</div>
-        ${area("goals", "What do you want from SEO?", "More calls, more sales, a new market")}
-        ${area("competitors", "Top competitors", "Up to 5 websites, one per line")}
-        ${area("keywords", "Searches you want to show up for", "Up to 20, one per line")}
-        <div class="pair">${field("location", "Where are your customers?", { hint: "City or region, if local" })}${field("cms", "Website platform", { hint: "WordPress, Shopify" })}</div>
-        <div class="pair">${field("contactName", "Your name", { autocomplete: "name" })}${field("contactEmail", "Your email", { type: "email", required: true, autocomplete: "email" })}</div>
-        <label class="trap" aria-hidden="true">Leave empty<input name="website2" tabindex="-1" autocomplete="off" /></label>
-        <p><button type="submit">Send answers</button></p>
+        ${message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : ""}
+        <div class="pair">${field("businessName", "businessName", { required: true, autocomplete: "organization" })}${field("site", "website", { required: true, autocomplete: "url", hint: "example.com", dir: "ltr" })}</div>
+        ${area("goals", "goals", "goalsHint")}
+        ${area("competitors", "competitors", "competitorsHint")}
+        ${area("keywords", "searches", "searchesHint")}
+        <div class="pair">${field("location", "customersWhere", { hint: "customersHint" })}${field("cms", "platform", { hint: "platformHint" })}</div>
+        <div class="pair">${field("contactName", "yourName", { autocomplete: "name" })}${field("contactEmail", "yourEmail", { type: "email", required: true, autocomplete: "email", dir: "ltr" })}</div>
+        <label class="trap" aria-hidden="true">${e("leaveEmpty")}<input name="website2" tabindex="-1" autocomplete="off" /></label>
+        <p><button type="submit">${e("sendAnswers")}</button></p>
       </form>`
       }
     </section>
-    <footer>${escapeHtml(brand.footerText || brand.agencyName)}</footer>`
+    <footer>${escapeHtml(brand.footerText || agency)}</footer>`
   });
 }
 

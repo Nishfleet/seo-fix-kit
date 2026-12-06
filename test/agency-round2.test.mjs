@@ -311,6 +311,15 @@ test("client cards show the implementation rate, access checklist and intake ans
   const backfilled = db.rows(`SELECT issue_keys_json FROM score_history WHERE report_id = 'client-report-0001'`)[0];
   assert.ok(JSON.parse(backfilled.issue_keys_json).length === 3);
 
+  await call("PATCH", "/api/agency/clients/client.example", { language: "es" });
+  const spanishLink = await (await call("POST", "/api/agency/intake-links", { host: "client.example" })).json();
+  const spanishPath = new URL(spanishLink.url).pathname;
+  const spanish = await (await publicCall("GET", spanishPath, undefined, "198.51.100.9")).text();
+  assert.match(spanish, /lang="es"/);
+  assert.ok(spanish.includes("Háblanos de tu negocio"));
+  const spanishError = await publicCall("POST", spanishPath, { ...answers, contactEmail: "nope" }, "198.51.100.9");
+  assert.ok((await spanishError.text()).includes("Introduce un correo en el que podamos contactarte."));
+
   await call("DELETE", `/api/agency/intake/${submission.id}`);
   const after = await (await call("GET", "/api/agency/clients")).json();
   assert.equal(after.clients[0].intake.length, client.intake.length - 1);

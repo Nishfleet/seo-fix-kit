@@ -74,11 +74,24 @@ export async function grantAddonPurchase(env, { ownerEmail, addon, payment, webh
  * @param {string} paymentId
  * @param {Date} [now]
  */
-export async function revokeAddonPurchase(env, paymentId, now = new Date()) {
+export async function revokeAddonPurchase(env, paymentId, now = new Date(), eventType = "") {
   const result = await env.WAITLIST_DB.prepare(
-    `UPDATE addon_purchases SET refunded_at = ? WHERE payment_id = ? AND refunded_at IS NULL`
+    `UPDATE addon_purchases SET refunded_at = ?, revoked_by = ? WHERE payment_id = ? AND refunded_at IS NULL`
   )
-    .bind(now.toISOString(), paymentId)
+    .bind(now.toISOString(), eventType, paymentId)
+    .run();
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+/** @param {Env} env
+ * @param {string} paymentId
+ */
+export async function restoreAddonPurchase(env, paymentId) {
+  const result = await env.WAITLIST_DB.prepare(
+    `UPDATE addon_purchases SET refunded_at = NULL, revoked_by = NULL WHERE payment_id = ? AND revoked_by =
+      'dispute.opened'`
+  )
+    .bind(paymentId)
     .run();
   return Number(result?.meta?.changes || 0) === 1;
 }
@@ -113,6 +126,11 @@ const REVOKE_EVENTS = new Set(["refund.succeeded", "dispute.opened", "dispute.ac
 
 /** @param {string} eventType */
 export const addonRevokeEvent = (eventType) => REVOKE_EVENTS.has(eventType);
+
+const RESTORE_EVENTS = new Set(["dispute.won", "dispute.cancelled", "dispute.expired"]);
+
+/** @param {string} eventType */
+export const addonRestoreEvent = (eventType) => RESTORE_EVENTS.has(eventType);
 
 /** @param {Env} env
  * @param {{ eventType: string, payment: ReturnType<typeof import("../../shared/dodo.js").extractDodoPayment>, addon: import("../../shared/pricing-flags.js").AddonDefinition & { productId: string }, webhookId?: string, successEvent: boolean, paidStatus: boolean, now?: Date }} input

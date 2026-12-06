@@ -180,6 +180,11 @@ function ClientCard({ client, workspace }) {
         </div>
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {addUser.data?.invited === false && (
+        <StatusMessage tone="info">
+          Login added, but the invite email didn’t send. Copy the portal link and send it to them yourself.
+        </StatusMessage>
+      )}
       <ImplementationRate implementation={client.implementation} />
       {client.intake.map((submission) => (
         <IntakeAnswers key={submission.id} submission={submission} />
@@ -474,7 +479,7 @@ function ProposalsTab() {
             </span>
             <span className="agency-actions">
               <CopyButton className="text-button" label="Copy link" value={row.url} />
-              <a className="text-button" href={row.url} rel="noreferrer" target="_blank">
+              <a className="text-button" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                 Open
               </a>
               <button className="text-button" onClick={() => revoke.mutate(row.id)} type="button">

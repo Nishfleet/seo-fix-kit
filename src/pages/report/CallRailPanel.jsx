@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { PanelLoadError } from "../../components/AppStates.jsx";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -126,6 +127,7 @@ export default function CallRailPanel() {
     await refresh();
   }
   const data = status.data;
+  if (status.isError) return <PanelLoadError query={status} title="Calls from CallRail" />;
   if (!data) return null;
   const connection = data.connection;
   return (
