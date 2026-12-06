@@ -48,7 +48,8 @@ const AUDIT_ACTIONS = Object.freeze({
   "passkey.added": "Passkey added",
   "passkey.removed": "Passkey removed",
   "session.revoked": "Device signed out",
-  "session.revoked_all": "Signed out everywhere"
+  "session.revoked_all": "Signed out everywhere",
+  "ip_allowlist.changed": "Allowed networks changed"
 });
 
 const AUDITED_ROUTES = new Map(
@@ -94,7 +95,14 @@ const AUDITED_ROUTES = new Map(
     "POST /api/passkeys/register": ["passkey.added", (json) => json?.passkey?.name],
     "DELETE /api/passkeys/:id": ["passkey.removed"],
     "POST /api/account/sessions/revoke": ["session.revoked"],
-    "POST /api/account/sessions/revoke-all": ["session.revoked_all"]
+    "POST /api/account/sessions/revoke-all": ["session.revoked_all"],
+    "PUT /api/account/ip-allowlist": [
+      "ip_allowlist.changed",
+      (json) =>
+        json?.cidrs?.length
+          ? `${json.cidrs.length} allowed ${json.cidrs.length === 1 ? "range" : "ranges"}`
+          : "Any network"
+    ]
   })
 );
 
