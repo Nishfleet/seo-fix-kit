@@ -220,6 +220,19 @@ JavaScript and Python SDKs in `integrations/sdk-js` and `integrations/sdk-python
 from it with `npm run sdk`; a test fails if they fall behind the spec. Publishing them to npm
 (`@seofixkit/sdk`) and PyPI (`seofixkit`) needs the owner's accounts.
 
+## Command line (`npx seofixkit`)
+
+A thin CLI over the JavaScript SDK (`integrations/cli`; see its README). Commands:
+
+- `audit <url>` waits for the audit and exits 1 on problems at `--fail-on` or worse.
+- `ai-visibility [site]` shows the latest check.
+- `ai-gate --site <host>` is a CI gate on AI visibility: named and cited floors, citations lost beyond noise, and drops larger than the margin of error. It writes a table to the GitHub job summary.
+- `commands` and `call <operationId>` reach every API operation.
+
+Every command takes `--json`. `--mock` (or `SEOFIXKIT_MOCK=1`) answers from built-in sample data with no key, no network and no cost. Exit codes: 0 passed, 1 a gate failed, 2 a usage or API error.
+
+Publishing is an owner step. Add an `NPM_TOKEN` secret to a GitHub environment named `npm`, then run the "Publish npm packages" workflow, first for `sdk` and then for `cli`.
+
 ## How agents find us
 
 Our own site passes the agent checks we sell:

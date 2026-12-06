@@ -237,3 +237,70 @@ test("compare against a saved baseline, and warnings fail when asked", () => {
   assert.equal(stripTrailingSlashes("https://seofixkit.com///"), "https://seofixkit.com");
   assert.equal(stripTrailingSlashes("/".repeat(100000)), "");
 });
+
+test("the seofixkit CLI gates on AI visibility, audits in mock mode and calls any operation", async () => {
+  const { gateResult, parseArgs, run } = await import("../integrations/cli/cli.js");
+  const { SeoFixKit } = await import("../integrations/sdk-js/index.js");
+  assert.deepEqual(parseArgs(["call", "getAudit", "--audit_id=a", "--json", "--max-pages", "5"]), {
+    flags: { audit_id: "a", json: true, "max-pages": "5" },
+    positional: ["call", "getAudit"]
+  });
+  const site = {
+    host: "acme.com",
+    latest: {
+      finishedAt: "2026-12-01",
+      summary: {
+        mentionRate: 40,
+        citationRate: 8,
+        lostCitations: [
+          { source: "openai", prompt: "Best saw?", withinNoise: false },
+          { source: "gemini", prompt: "Saw?", withinNoise: true }
+        ]
+      }
+    },
+    moves: {
+      mentionRate: { change: -20, margin: 9, withinNoise: false },
+      citationRate: { change: -2, margin: 6, withinNoise: true }
+    }
+  };
+  const gate = gateResult(site, { minNamed: 30, minCited: 10 });
+  assert.equal(gate.passed, false);
+  assert.equal(
+    gate.failures.length,
+    3,
+    "cited floor, one real loss and a drop beyond the margin; the noisy loss is left out"
+  );
+  assert.equal(gateResult(site, { maxLost: 1, failOnDrop: false }).passed, true);
+
+  const out = [];
+  const summaries = [];
+  const io = {
+    SeoFixKit,
+    env: { GITHUB_STEP_SUMMARY: "/summary.md" },
+    out: (text) => out.push(text),
+    err: (text) => out.push(`ERR ${text}`),
+    readFile: async () => '{"url":"https://acme.com"}',
+    appendFile: async (file, text) => summaries.push([file, text]),
+    pollMs: 0
+  };
+  assert.equal(await run(["ai-gate", "--site", "example.com", "--mock", "--min-named", "50"], io), 1);
+  assert.match(summaries[0][1], /AI visibility gate failed/);
+  assert.equal(await run(["ai-gate", "--site", "example.com", "--mock", "--json"], io), 0);
+  assert.equal(JSON.parse(out.at(-1)).passed, true);
+  assert.equal(await run(["audit", "https://example.com", "--mock", "--fail-on", "critical"], io), 0);
+  assert.equal(await run(["audit", "https://example.com", "--mock", "--fail-on", "warning"], io), 1);
+  assert.equal(await run(["audit", "x"], { ...io, env: {} }), 2, "no key and no mock");
+
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push([String(url), init.method, init.body]);
+    return Response.json({ ok: true });
+  };
+  assert.equal(await run(["call", "createAudit", "--body", "@body.json", "--api-key", "k"], { ...io, fetch }), 0);
+  assert.equal(await run(["call", "getAuditIssues", "--audit_id", "a1", "--api-key", "k"], { ...io, fetch }), 0);
+  assert.deepEqual(calls, [
+    ["https://seofixkit.com/v1/audits", "POST", '{"url":"https://acme.com"}'],
+    ["https://seofixkit.com/v1/audits/a1/issues", "GET", undefined]
+  ]);
+  assert.equal(await run(["call", "notAnOperation", "--api-key", "k"], { ...io, fetch }), 2);
+});
