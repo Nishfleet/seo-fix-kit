@@ -996,7 +996,7 @@ export const INTEGRATIONS = [
       "Connect audits to thousands of apps: start an audit from a form, or post a fixed problem that came back to any tool.",
     does: [
       "Triggers for every webhook event: audits, broken pages, ranking and traffic drops, fixes, reviews, lost links, client activity and more.",
-      "Action: start an audit. Search: find the latest audit."
+      "Actions: start an audit, check a page, add a site, send review requests, create or email a client report, record outreach, submit URLs to Bing and more."
     ],
     steps: [
       "The app is built and waiting for Zapier's review. Until it is listed, the same events are available as webhooks."
@@ -1012,7 +1012,7 @@ export const INTEGRATIONS = [
       "Run n8n workflows when an audit finishes or a page breaks, and start audits or read issues from any workflow or AI agent.",
     does: [
       "Trigger: any SEO Fix Kit event, with each delivery's signature checked.",
-      "Actions: start an audit, get an audit or its issues, find the latest audit of a site."
+      "Actions: audits and issues, page checks, sites, prospects, review requests, client reports, outreach, chart notes, Bing submissions and questions about an audit."
     ],
     steps: [
       "The community node is built and waiting to be published. Until then, point an n8n Webhook node at the same events."

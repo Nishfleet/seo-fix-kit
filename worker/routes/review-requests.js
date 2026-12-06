@@ -1,9 +1,7 @@
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { reviewLink } from "../../shared/review-requests.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { hasSubscriptionPlan } from "../lib/paid-features.js";
-import { ownerReportRow } from "../lib/report-data.js";
 import {
   ReviewRequestError,
   cancelQueuedRequests,
@@ -13,25 +11,19 @@ import {
   reviewRequestState,
   saveSmsConnection
 } from "../lib/review-request-send.js";
-import { parseJson, safeHostname } from "../lib/text.js";
+import { ownedLocalReport } from "./local-report.js";
 
 const LOCKED = "Sending review requests comes with the Pro and Agency Workspace plans.";
 
 async function loadSite(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return { response: betaAccessResponse(access) };
-  const reportId = decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: jsonNoStore({ error: "Report not found." }, 404) };
-  const report = reportWithAuditRow(parsed, row, reportId);
-  const ownerEmail = row.owner_email || access.ownerEmail;
+  const loaded = await ownedLocalReport(request, env);
+  if (loaded.response) return loaded;
   return {
-    access,
-    ownerEmail,
-    kit: report.reviewRequest || null,
-    site: safeHostname(report.url || "").replace(/^www\./, ""),
-    allowed: await hasSubscriptionPlan(env, ownerEmail, access)
+    access: loaded.access,
+    ownerEmail: loaded.ownerEmail,
+    kit: loaded.report.reviewRequest || null,
+    site: loaded.host.replace(/^www\./, ""),
+    allowed: await hasSubscriptionPlan(env, loaded.ownerEmail, loaded.access)
   };
 }
 

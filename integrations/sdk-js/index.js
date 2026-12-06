@@ -319,6 +319,14 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-watch`, { body });
   }
 
+  getReviewRequests(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`);
+  }
+
+  sendReviewRequests(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`, { body });
+  }
+
   undoAutoReply(params = {}) {
     return this.request(
       "DELETE",

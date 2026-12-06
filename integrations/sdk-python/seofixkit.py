@@ -350,6 +350,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/review-watch", body=body, query=None)
 
+    def get_review_requests(self, params=None):
+        """Read review requests. GET /v1/audits/{audit_id}/review-requests"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=None, query=None)
+
+    def send_review_requests(self, params=None, body=None):
+        """Send review requests. POST /v1/audits/{audit_id}/review-requests"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=body, query=None)
+
     def undo_auto_reply(self, params=None):
         """Undo an auto reply. DELETE /v1/audits/{audit_id}/review-watch/replies/{review_id}"""
         params = params or {}
