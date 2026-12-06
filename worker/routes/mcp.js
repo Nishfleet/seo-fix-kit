@@ -1104,12 +1104,14 @@ function createServer(request, env, ctx) {
       title: "Backlinks, referring domains, anchors, new and lost, link intersect",
       annotations: { title: "Backlinks, referring domains, anchors, new and lost, link intersect", ...PAID_CALL },
       description:
-        "Up to 100 rows for a domain (default the audited site). report backlinks: the best live backlinks, one per linking domain, with anchor, follow and rank. referring_domains: linking domains by rank with backlink counts. anchors: anchor texts by referring domains. new_lost: links gained or lost in the last 30 days. intersect: sites that link to up to 3 rivals but not the audited site, with how many links each rival gets. One paid call from the plan's monthly data allowance per new lookup; cached 7 days. Returns the report name, the domain or rivals and up to 100 rows. Needs an API key and a paid plan. Use it when the user asks who links to a site, which links were lost, or where to get links rivals have. Example: report 'intersect', rivals ['rival.com'].",
+        "Up to 100 rows for a domain (default the audited site). report backlinks: the best live backlinks, one per linking domain, with anchor, follow and rank. referring_domains: linking domains by rank with backlink counts. anchors: anchor texts by referring domains. new_lost: links gained or lost in the last 30 days. intersect: sites that link to up to 3 rivals but not the audited site, with how many links each rival gets. broken: a rival's pages that now 404 but still get links, re-checked live, with the old page title from the Wayback Machine; the linking sites then join link_opportunities as broken-link prospects. One paid call from the plan's monthly data allowance per new lookup; cached 7 days. Returns the report name, the domain or rivals and up to 100 rows. Needs an API key and a paid plan. Use it when the user asks who links to a site, which links were lost, where to get links rivals have, or for broken link building. Example: report 'intersect', rivals ['rival.com'].",
       inputSchema: z.object({
         audit_id: auditId,
         report: z
-          .enum(["backlinks", "referring_domains", "anchors", "new_lost", "intersect"])
-          .describe("Which list to return, like intersect for links rivals have and you lack"),
+          .enum(["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "broken"])
+          .describe(
+            "Which list to return, like intersect for links rivals have and you lack, or broken for a rival's dead pages"
+          ),
         target: z
           .string()
           .max(200)

@@ -289,7 +289,8 @@ export const BACKLINK_REPORTS = Object.freeze([
   "anchors",
   "new_lost",
   "intersect",
-  "bulk"
+  "bulk",
+  "broken"
 ]);
 export const INTERSECT_MAX_RIVALS = 3;
 export const BULK_MAX_TARGETS = 200;
@@ -348,6 +349,20 @@ export function parseBacklinkList(payload) {
       lost: Boolean(item?.is_lost || item?.lost_date)
     }))
     .filter((row) => row.from && row.to);
+}
+
+export function parseBrokenBacklinks(payload) {
+  return items(payload)
+    .map((item) => ({
+      from: text(item?.url_from, 500),
+      fromDomain: text(item?.domain_from, 200),
+      to: text(item?.url_to, 500),
+      anchor: text(item?.anchor, 200),
+      dofollow: item?.dofollow === true,
+      rank: num(item?.domain_from_rank ?? item?.rank),
+      deadStatus: num(item?.url_to_status_code)
+    }))
+    .filter((row) => row.from && /^https?:\/\//i.test(row.to));
 }
 
 export function parseReferringDomains(payload) {

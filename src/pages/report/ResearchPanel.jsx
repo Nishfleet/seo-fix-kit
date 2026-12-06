@@ -161,11 +161,13 @@ const LINK_REPORTS = [
   { id: "anchors", label: "Anchor text" },
   { id: "new_lost", label: "New and lost, last 30 days" },
   { id: "intersect", label: "Sites that link to rivals, not you" },
+  { id: "broken", label: "A rival's dead pages that still get links" },
   { id: "bulk", label: "Compare up to 200 domains" }
 ];
 
 const LINK_TARGET_LABELS = {
   intersect: "Rivals, up to 3, separated by commas",
+  broken: "Rival domain",
   bulk: "Domains, one per line or separated by commas"
 };
 
@@ -174,6 +176,12 @@ function LinkRows({ links }) {
   const { report } = links;
   return (
     <div className="search-performance-scroll">
+      {report === "broken" && (
+        <p className="field-note">
+          These pages are gone, and each site still links to them. They now show in Who to ask for a link next, with a
+          draft that offers your page instead.
+        </p>
+      )}
       <table className="search-performance-table">
         <thead>
           {report === "referring_domains" && (
@@ -209,6 +217,13 @@ function LinkRows({ links }) {
                   {rival}
                 </th>
               ))}
+            </tr>
+          )}
+          {report === "broken" && (
+            <tr>
+              <th scope="col">Linking page</th>
+              <th scope="col">Dead page</th>
+              <th scope="col">Rank</th>
             </tr>
           )}
           {(report === "backlinks" || report === "new_lost") && (
@@ -258,6 +273,23 @@ function LinkRows({ links }) {
                   {links.rivals.map((rival) => (
                     <td key={rival}>{count(row.linksTo[rival])}</td>
                   ))}
+                </tr>
+              );
+            if (report === "broken")
+              return (
+                <tr key={`${row.from}-${index}`}>
+                  <th scope="row">
+                    <a href={row.from} rel="noreferrer nofollow" target="_blank">
+                      {row.fromDomain || row.from}
+                    </a>
+                  </th>
+                  <td>
+                    {row.deadTitle ? <>{row.deadTitle} · </> : null}
+                    <a href={`https://web.archive.org/web/2024/${row.to}`} rel="noreferrer nofollow" target="_blank">
+                      {row.to}
+                    </a>
+                  </td>
+                  <td>{dash(row.rank)}</td>
                 </tr>
               );
             return (

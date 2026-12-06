@@ -65,6 +65,13 @@ robots.txt obeyed, private addresses refused.
   `link.lost` with `source: "profile"`, a push alert and an email. Up to 10 a week per site; the first audit only
   records what's already lost. Owners can turn the email off with "Lost links" under Email updates
   (`email_preferences.lost_link_emails`, migration `lost_link_alerts`).
+- **Broken link building** (`report: "broken"` on the backlink report, Research panel "A rival's dead pages that
+  still get links", `/v1/audits/:id/backlink-depth` and MCP `backlink_report`): one DataForSEO backlinks call per rival
+  filtered to `is_broken`, one row per linking domain, cached 7 days. Up to 25 dead pages are re-checked with the polite
+  fetcher (a page that loads again is dropped) and up to 10 get their old title from the Wayback Machine. The linking
+  sites for the last 5 rivals checked are saved per owner and site (`worker/lib/broken-backlinks.js`) and join the link
+  opportunities with the reason "Links to a dead page on rival.com", plus the own page whose title matches best as the
+  pitch URL for the draft.
 - **Outreach drafts** (`POST draft`): a short email per prospect from Claude, $0.03 from the plan allowance.
 - **Why a link was lost**: the live link checker (`server/crawl-links.js`) and the imported-backlink audit now
   say whether the linking page was deleted, redirects elsewhere, was noindexed, dropped the link, or made it
