@@ -243,6 +243,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("PATCH", f"/v1/sites/{_need(params, 'host')}/settings", body=body, query=None)
 
+    def get_site_profile(self, params=None):
+        """Get a site's business profile. GET /v1/sites/{host}/profile"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/profile", body=None, query=None)
+
+    def update_site_profile(self, params=None, body=None):
+        """Set a site's business size. PUT /v1/sites/{host}/profile"""
+        params = params or {}
+        return self.request("PUT", f"/v1/sites/{_need(params, 'host')}/profile", body=body, query=None)
+
     def get_site_segments(self, params=None):
         """Get a site's page segments. GET /v1/sites/{host}/segments"""
         params = params or {}

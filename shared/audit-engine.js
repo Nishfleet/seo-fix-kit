@@ -619,7 +619,7 @@ export function createAuditEngine({
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
-      ...coverageFindings({ pages }),
+      ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
       ...storeMarkupFindings({ pages, googleListings: options.googleListings, imageProbes, now: clock.now() }),
       ...verticalFindings({
         pages,
@@ -2331,6 +2331,120 @@ async function extractRenderedFacts(browser, url, options = {}) {
           )
             focusOutlineRemoved = true;
       }
+      const shortTag = (node) =>
+        `<${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}${
+          typeof node.className === "string" && node.className.trim()
+            ? `.${node.className.trim().split(/\s+/).slice(0, 2).join(".")}`
+            : ""
+        }>`;
+      const viewWidth = window.innerWidth;
+      const viewHeight = window.innerHeight;
+      const fixedBars = [];
+      let barsChecked = 0;
+      for (const node of document.body ? document.body.querySelectorAll("*") : []) {
+        if (barsChecked >= 3000 || fixedBars.length >= 6) break;
+        barsChecked += 1;
+        const position = getComputedStyle(node).position;
+        if (position !== "fixed" && position !== "sticky") continue;
+        if (fixedBars.some((bar) => bar.contains(node)) || !visible(node)) continue;
+        const box = node.getBoundingClientRect();
+        if (box.width < viewWidth * 0.5 || box.height < 30 || box.height > viewHeight * 0.4) continue;
+        if (/cookie|consent|gdpr/i.test(`${node.id} ${node.className} ${(node.textContent || "").slice(0, 400)}`))
+          continue;
+        fixedBars.push(node);
+      }
+      const focusObscured = [];
+      if (fixedBars.length) {
+        const [startX, startY] = [window.scrollX, window.scrollY];
+        const focusables = [
+          ...document.querySelectorAll(
+            "a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex='-1'])"
+          )
+        ].filter((node) => !fixedBars.some((bar) => bar.contains(node)) && visible(node));
+        const hiddenBehind = (node) => {
+          const box = node.getBoundingClientRect();
+          const points = [
+            [box.left + 1, box.top + 1],
+            [box.right - 1, box.top + 1],
+            [box.left + 1, box.bottom - 1],
+            [box.right - 1, box.bottom - 1],
+            [box.left + box.width / 2, box.top + box.height / 2]
+          ].filter(([x, y]) => x >= 0 && y >= 0 && x < viewWidth && y < viewHeight);
+          let cover = null;
+          for (const [x, y] of points) {
+            const hit = document.elementFromPoint(x, y);
+            const bar = hit && fixedBars.find((item) => item.contains(hit));
+            if (!bar) return null;
+            cover = bar;
+          }
+          return cover;
+        };
+        const step = Math.max(1, Math.floor(focusables.length / 12));
+        for (let index = 0; index < focusables.length && focusObscured.length < 5; index += step) {
+          const node = focusables[index];
+          for (const block of ["start", "end"]) {
+            node.scrollIntoView({ block, inline: "nearest", behavior: "instant" });
+            const bar = hiddenBehind(node);
+            if (bar) {
+              focusObscured.push(`${describe(node).slice(0, 80)} hides behind ${shortTag(bar)}`);
+              break;
+            }
+          }
+        }
+        window.scrollTo(startX, startY);
+      }
+      const pasteBlocked = [];
+      for (const field of document.querySelectorAll(
+        "input[type=password], input[autocomplete~='one-time-code'], input[autocomplete~='username'], input[type=email], input[name*=user i]"
+      )) {
+        if (pasteBlocked.length >= 5) break;
+        const signIn =
+          field.type === "password" ||
+          /one-time-code/.test(field.getAttribute("autocomplete") || "") ||
+          Boolean(field.form?.querySelector("input[type=password]"));
+        if (!signIn || !visible(field)) continue;
+        let blocked = /return\s+false|preventDefault/.test(field.getAttribute("onpaste") || "");
+        if (!blocked) {
+          try {
+            const paste = new window.ClipboardEvent("paste", {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: new window.DataTransfer()
+            });
+            field.dispatchEvent(paste);
+            blocked = paste.defaultPrevented;
+          } catch {
+            blocked = false;
+          }
+        }
+        if (blocked) pasteBlocked.push(describe(field));
+      }
+      const dragLists = new Set();
+      for (const node of document.querySelectorAll(
+        "[draggable=true], .ui-sortable > *, .ui-draggable, [data-rbd-draggable-id], [aria-roledescription*=sortable i], [data-swapy-item], [data-sortable-id]"
+      )) {
+        if (dragLists.size >= 20) break;
+        if (["A", "IMG"].includes(node.tagName) || !visible(node) || !node.parentElement) continue;
+        dragLists.add(node.parentElement);
+      }
+      const dragOnly = [...dragLists]
+        .filter((list) => {
+          const parent = list.parentElement;
+          const area =
+            parent &&
+            parent !== document.body &&
+            parent.querySelectorAll("*").length <= list.querySelectorAll("*").length + 20
+              ? parent
+              : list;
+          return ![...area.querySelectorAll("button, select, input:not([type=hidden]), [role=button]")].some(
+            (control) =>
+              visible(control) &&
+              !control.matches(
+                "[draggable=true], [data-rbd-drag-handle-draggable-id], [aria-roledescription*=draggable i], .handle, .drag-handle"
+              )
+          );
+        })
+        .map(shortTag);
       const accessibility = {
         unlabeledControls: sample(unlabeledControls),
         unnamedButtons: sample(unnamedButtons),
@@ -2342,6 +2456,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
         zoomBlocked,
         contrastChecked,
         smallTargets: sample(smallTargets),
+        focusObscured: sample(focusObscured),
+        pasteBlocked: sample(pasteBlocked),
+        dragOnly: sample(dragOnly),
         noMainLandmark: !document.querySelector("main, [role=main]"),
         focusOutlineRemoved,
         statementLink: [...document.querySelectorAll("a[href]")].some((node) =>
