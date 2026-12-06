@@ -10,6 +10,7 @@ import {
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
+import { emailObfuscationFindings, isEmailProtectionUrl } from "./cloudflare-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
@@ -687,6 +688,7 @@ export function createAuditEngine({
       ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
+      ...emailObfuscationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
       ...jsSecretFindings(siteProbes.publicJs || {}),
       ...consentFindings(consentProbe),
@@ -1124,6 +1126,7 @@ export function createAuditEngine({
           }
           if (
             isLikelyHtmlUrl(href) &&
+            !isEmailProtectionUrl(href) &&
             !visited.has(hrefKey) &&
             !queued.has(hrefKey) &&
             queue.length - head + pages.length < maxPages
@@ -3642,7 +3645,11 @@ function buildFindings({
     const finalUrlObject = new URL(finalUrl);
     const { linkChecks, imageChecks } = page;
     const brokenInternalLinks = linkChecks.filter(
-      (check) => check.kind === "internal" && isBrokenResource(check) && !refusedByBotWall(check)
+      (check) =>
+        check.kind === "internal" &&
+        isBrokenResource(check) &&
+        !refusedByBotWall(check) &&
+        !isEmailProtectionUrl(check.url)
     );
     const brokenExternalLinks = linkChecks.filter(
       (check) => check.kind === "external" && isBrokenResource(check) && !(externalUnreachable && !check.status)
