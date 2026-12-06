@@ -34,6 +34,7 @@ import { pollUpstreamStatus } from "./upstream-status.js";
 import { runOutreachMail } from "./outreach-mail.js";
 import { runMetaTemplates } from "./meta-templates.js";
 import { recordedApply, sweepInterruptedFixApplications } from "../routes/cms-fixes.js";
+import { runAutopilot } from "../routes/autopilot.js";
 import { retryDueWebhookDeliveries } from "./webhooks.js";
 import { reportFixesUnlocked } from "../routes/fix-kit.js";
 import { sweepStuckProspects } from "../routes/agency.js";
@@ -66,6 +67,7 @@ function scheduledLanes(env, extra = {}) {
       ["recheckPendingSiteClaims", recheckPendingSiteClaims],
       ["runDueAuditSchedules", runDueAuditSchedules],
       ["rerunFixPackAudits", rerunFixPackAudits],
+      ["runAutopilot", (scheduledEnv) => runAutopilot(scheduledEnv)],
       ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)],
       ["pollUpstreamStatus", (scheduledEnv) => pollUpstreamStatus(scheduledEnv)],
       ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
