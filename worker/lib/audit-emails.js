@@ -87,7 +87,7 @@ function reportHost(report, job) {
 function topFixes(report) {
   const groups = new Map();
   for (const finding of report.findings || []) {
-    if (!finding?.severity || finding.severity === "good") continue;
+    if (!finding?.severity || finding.severity === "good" || finding.platformLimit) continue;
     const title = String(finding.title || "").trim();
     if (!title) continue;
     const key = issuePatternKey(title);

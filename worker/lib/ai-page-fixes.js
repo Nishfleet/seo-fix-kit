@@ -135,7 +135,7 @@ export async function loadAiDrafts(env, ownerEmail, reportId) {
   return (rows.results || []).map(publicDraft);
 }
 
-async function callModel(env, fetcher, model, schema, content) {
+export async function callModel(env, fetcher, model, schema, content) {
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
   const response = await fetcher("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -179,7 +179,7 @@ async function siteImageFetch(src) {
   return { type: "base64", media_type: type, data: btoa(binary) };
 }
 
-function vendorFetch(input, init) {
+export function vendorFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
   return fetch(input, init);
 }
