@@ -67,7 +67,7 @@ export default function ReviewWatch({ reportId }) {
       </label>
       <p className="quiet-note">
         {mode === "off"
-          ? "We won't check this profile for new reviews."
+          ? "No review alerts. We still update your ratings from Facebook, Tripadvisor and Trustpilot once a day."
           : `We check once an ${state.watch.every === "hour" ? "hour" : "day"} and email you, and any push or chat alerts you set up, when a 1 or 2 star review comes in.`}
         {mode === "auto_positive" &&
           " We also reply to new 4 and 5 star reviews for you, up to 20 a day. Every reply is listed here and you can remove it."}
