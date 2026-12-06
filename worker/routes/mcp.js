@@ -18,6 +18,7 @@ import {
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
+import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
@@ -507,6 +508,28 @@ function createServer(request, env, ctx) {
           ...(drop_by !== undefined ? { dropBy: drop_by } : {})
         }
       })
+  );
+
+  server.registerTool(
+    "get_keyword_trends",
+    {
+      title: "Long-run keyword trends",
+      annotations: { title: "Long-run keyword trends", ...READ_ONLY },
+      description:
+        "Month-by-month search demand for up to 5 of the audited site's tracked keywords, from monthly volumes this account has stored over time (kept past what the volume providers still serve), with no new data calls. Interest is scaled 0-100 against the busiest month of the chosen keywords, Google Trends style, next to raw volume and the site's average Google position that month. Each keyword also gets its year-over-year change (last 3 months against the same months a year earlier) and its peak month. Pass keywords to choose them (default: the tracked keywords with the most history) and years (2 or 5; default all). Needs an API key and a paid plan; without one it returns counts only.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keywords: z.array(z.string().min(1).max(120)).max(5).optional(),
+        years: z.union([z.literal(2), z.literal(5)]).optional()
+      })
+    },
+    ({ audit_id, keywords, years }) => {
+      const query = new URLSearchParams();
+      if (keywords?.length) query.set("keywords", keywords.join(","));
+      if (years) query.set("years", String(years));
+      const suffix = query.size ? `?${query}` : "";
+      return call(`/v1/audits/${encodeURIComponent(audit_id)}/keyword-trends${suffix}`, apiGetKeywordTrends);
+    }
   );
 
   registerSearchConsoleTools(server, call);
