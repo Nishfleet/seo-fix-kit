@@ -99,10 +99,10 @@ async function getAccountSummary(request, env) {
   const sites = siteClaims.results.map(siteClaimResponse);
   const schedules = auditSchedules.results.map(auditScheduleResponse);
   const verifiedSites = sites.filter((site) => site.status === "verified").length;
-  const unlockedContexts = [];
-  for (const context of reportContexts) {
-    if (await hasFullReportAccess(env, access, context.response.id)) unlockedContexts.push(context);
-  }
+  const unlocked = await Promise.all(
+    reportContexts.map((context) => hasFullReportAccess(env, access, context.response.id))
+  );
+  const unlockedContexts = reportContexts.filter((_context, index) => unlocked[index]);
   const repairAgent = accountRepairAgentSummary(
     unlockedContexts,
     repairQueueRows.results,
