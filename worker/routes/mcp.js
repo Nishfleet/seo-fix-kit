@@ -828,7 +828,7 @@ function registerAiTrafficTools(server, call) {
       title: "AI crawler visits to a site",
       annotations: { title: "AI crawler visits to a site", ...READ_ONLY },
       description:
-        "What the site's crawler beacon saw in the last 30 days: hits from AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot and others) next to Googlebot and Bingbot, the pages AI crawlers read most, their errors, crawlers that went silent, pages crawled but never cited, and crawlToVisit: for each AI engine, how many crawls it took per visit it sent back (from the site's real-visitor script), with a weekly trend. Returns connected false with setup steps when no beacon is installed. Needs an API key and a paid plan.",
+        "What the site's crawler beacon saw in the last 30 days: hits from AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot and others) next to Googlebot and Bingbot, the pages AI crawlers read most, their errors, crawlers that went silent, pages crawled but never cited, and crawlToVisit: for each AI engine, how many crawls it took per visit it sent back (from the site's real-visitor script), with a weekly trend, and policy: per AI bot whether to allow, watch, charge (Cloudflare pay per crawl) or block training, with why, the robots.txt lines and a Content-Signal line to paste. Returns connected false with setup steps when no beacon is installed. Needs an API key and a paid plan.",
       inputSchema: z.object({ site })
     },
     ({ site: host }) => call(`/v1/sites/${encodeURIComponent(host)}/ai-crawlers`, apiGetAiCrawlers)
