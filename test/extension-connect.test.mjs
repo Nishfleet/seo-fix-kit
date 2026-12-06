@@ -268,7 +268,7 @@ test("the help article shows Add to Chrome only once the store listing is set", 
   assert.match(hidden, /Connect your account/);
   const listing = "https://chromewebstore.google.com/detail/seo-fix-kit/abc";
   const shown = await (await page({ CHROME_EXTENSION_URL: listing })).text();
-  assert.match(shown, new RegExp(`href="${listing}"[^>]*>Add to Chrome<`));
+  assert.ok(shown.includes(`href="${listing}" rel="noopener">Add to Chrome</a>`));
   const markdown = await (
     await app.fetch(
       new Request("https://seofixkit.com/docs/chrome-extension.md"),
