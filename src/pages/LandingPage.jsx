@@ -68,7 +68,7 @@ const FEATURES = [
   {
     icon: "pulse",
     title: "Weekly reruns and downtime alerts",
-    text: "With Pro or Agency Workspace, verified sites are audited again every week and checked every 15 minutes, with an email if a site goes down."
+    text: "With Pro or Agency Workspace, each verified site you audit gets a weekly rerun and an uptime check every 15 minutes, up to your plan's site limit, with an email if a site goes down."
   },
   {
     icon: "plug",

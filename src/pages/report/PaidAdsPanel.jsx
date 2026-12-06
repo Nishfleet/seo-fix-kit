@@ -5,6 +5,7 @@ import { writeAdCopy } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -31,6 +32,14 @@ function AdsAccountSection({ account, reportId, platform = "google" }) {
         {account.totals.cpa ? `, ${money(account.totals.cpa)} each` : ""}. {money(account.wasted.cost)} went to searches
         that never converted.
       </p>
+      <TableExport
+        filename={`${platform}-ads-problems`}
+        label="ads account problems"
+        rows={[
+          ["Severity", "Problem", "Evidence", "Fix"],
+          ...account.problems.map((item) => [item.severity, item.title, item.evidence, item.fix])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {account.problems.map((item) => (
           <KeywordRankRow
@@ -318,6 +327,14 @@ export default function PaidAdsPanel({ ads, reportId }) {
       {plan.alreadyWinning.length > 0 && (
         <>
           <h3>You already rank top 3 for these</h3>
+          <TableExport
+            filename="already-ranking-top-3"
+            label="searches you already rank top 3 for"
+            rows={[
+              ["Search", "Position", "Organic clicks (28 days)"],
+              ...plan.alreadyWinning.map((row) => [row.query, row.position, row.clicks])
+            ]}
+          />
           <p>If you pay for these searches, pause the ad for two weeks and see whether total clicks hold.</p>
           <div className="keyword-rank-grid">
             {plan.alreadyWinning.slice(0, 12).map((row) => (
@@ -337,6 +354,21 @@ export default function PaidAdsPanel({ ads, reportId }) {
       {plan.bidGaps.length > 0 && (
         <>
           <h3>Worth bidding on while SEO catches up</h3>
+          <TableExport
+            filename="bid-gaps"
+            label="keywords worth bidding on"
+            rows={[
+              ["Keyword", "Intent", "Monthly searches", "Position", "Impressions", "Top of page bid"],
+              ...plan.bidGaps.map((gap) => [
+                gap.keyword,
+                gap.intent,
+                gap.monthly,
+                gap.position,
+                gap.impressions,
+                gap.topOfPageBid
+              ])
+            ]}
+          />
           <div className="keyword-rank-grid">
             {plan.bidGaps.slice(0, 12).map((gap) => (
               <KeywordRankRow

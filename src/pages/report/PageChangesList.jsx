@@ -1,3 +1,5 @@
+import { TableExport } from "../../components/TableExport.jsx";
+
 export default function PageChangesList({ changes }) {
   if (!changes || changes.status !== "ready") return null;
   const critical = changes.critical || [];
@@ -21,6 +23,20 @@ export default function PageChangesList({ changes }) {
   );
   return (
     <div className="page-changes" aria-label="Page changes since last audit">
+      <TableExport
+        filename="page-changes"
+        label="page changes"
+        rows={[
+          ["Group", "Page", "Change", "Before", "After"],
+          ...[
+            ["Critical", critical],
+            ["Other", other],
+            ["Indexable again", recovered]
+          ].flatMap(([group, list]) =>
+            list.map((change) => [group, change.pageUrl, change.title, change.before, change.after])
+          )
+        ]}
+      />
       {critical.length > 0 && (
         <article className="report-delta-column new">
           <strong>
