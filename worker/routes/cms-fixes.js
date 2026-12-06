@@ -8,7 +8,7 @@ import {
   suggestedSiteOps
 } from "../../shared/fix-apply/site-tools.js";
 import { LINK_ISSUE_ID, opsFromLinkSuggestions } from "../../shared/fix-apply/content-links.js";
-import { comparableHost, mergeOps, opsFromRepairItems } from "../../shared/fix-apply/ops.js";
+import { comparableHost, mergeOps, opsFromRepairItems, robotsContentSignal } from "../../shared/fix-apply/ops.js";
 import {
   SHOPIFY_SCOPES,
   normalizeShopDomain,
@@ -167,8 +167,9 @@ const candidateOps = async (env, context) =>
     ])
   );
 
+export const SUGGESTED_CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
+
 async function robotsOps(report) {
-  if (!robotsTxtNeedsReview(report)) return [];
   try {
     const url = new URL("/robots.txt", report.origin || report.url || report.pages?.[0]?.url).href;
     const response = await customerSiteRequest(
@@ -177,8 +178,17 @@ async function robotsOps(report) {
       { followRedirects: true }
     );
     const body = response.ok ? (await response.text()).slice(0, 512_000) : "";
-    const op = suggestedRobotsTxt(report, { status: response.status, body });
-    return op ? [op] : [];
+    const ops = [];
+    const op = robotsTxtNeedsReview(report) ? suggestedRobotsTxt(report, { status: response.status, body }) : null;
+    if (op) ops.push(op);
+    if (response.status < 500 && !robotsContentSignal(body))
+      ops.push({
+        pageUrl: url,
+        key: "contentSignal",
+        value: SUGGESTED_CONTENT_SIGNAL,
+        issueIds: ["suggest-content-signal"]
+      });
+    return ops;
   } catch {
     return [];
   }
