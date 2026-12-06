@@ -233,6 +233,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit }) {
               Share of voice by week: {site.trend.map((point) => `${point.share}%`).join(" → ")}
             </p>
           )}
+          <Moves moves={site.moves} />
           <ModelShifts trend={site.trend} />
           <DailyTop daily={site.daily} host={site.host} />
           <ShareOfVoice rows={summary.shareOfVoice} />
@@ -251,6 +252,24 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit }) {
         </p>
       )}
     </section>
+  );
+}
+
+const MOVE_LABELS = { mentionRate: "Named", citationRate: "Cited", share: "Share of voice" };
+
+function Moves({ moves }) {
+  const rows = Object.entries(moves || {}).filter(([, move]) => move && move.change !== 0);
+  if (!rows.length) return null;
+  return (
+    <p className="app-card-subtle">
+      Since the last check:{" "}
+      {rows
+        .map(
+          ([metric, move]) =>
+            `${MOVE_LABELS[metric]} ${move.change > 0 ? "+" : ""}${move.change} pts ${move.withinNoise ? `(within noise, ±${move.margin})` : `(beyond the ±${move.margin} margin)`}`
+        )
+        .join(" · ")}
+    </p>
   );
 }
 

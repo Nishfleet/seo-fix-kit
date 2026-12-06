@@ -514,12 +514,23 @@ export function modelShifts(points) {
 export function lostCitations(previous, current, host = "") {
   const key = (sample) => `${sample.provider}\u0000${sample.prompt}`;
   const cited = new Map();
-  for (const sample of previous) if (!sample.error && sample.cited) cited.set(key(sample), sample);
+  const tallies = new Map();
+  for (const sample of previous) {
+    if (sample.error) continue;
+    const tally = tallies.get(key(sample)) || { asks: 0, cited: 0 };
+    tally.asks += 1;
+    if (sample.cited) {
+      tally.cited += 1;
+      cited.set(key(sample), sample);
+    }
+    tallies.set(key(sample), tally);
+  }
   const answeredNow = new Map();
   for (const sample of current) {
     if (sample.error) continue;
-    const row = answeredNow.get(key(sample)) || { cited: false, sample };
+    const row = answeredNow.get(key(sample)) || { cited: false, sample, asks: 0 };
     row.cited ||= Boolean(sample.cited);
+    row.asks += 1;
     answeredNow.set(key(sample), row);
   }
   const out = [];
@@ -535,9 +546,37 @@ export function lostCitations(previous, current, host = "") {
     const replacedPages = citationPages(now.sample.citations, host, false).slice(0, 3);
     if (lostPage) row.lostPage = lostPage;
     if (replacedPages.length) row.replacedPages = replacedPages;
+    const tally = tallies.get(pair);
+    if (lossWithinNoise(tally.cited, tally.asks, now.asks)) row.withinNoise = true;
     out.push(row);
   }
-  return out;
+  return out.sort((a, b) => Number(Boolean(a.withinNoise)) - Number(Boolean(b.withinNoise)));
+}
+
+export const NOISE_CHANCE = 0.25;
+
+export function lossWithinNoise(citedBefore, asksBefore, asksNow) {
+  if (!(asksBefore > 0) || !(asksNow > 0)) return false;
+  const rate = Math.min(1, Math.max(0, citedBefore / asksBefore));
+  return (1 - rate) ** asksNow >= NOISE_CHANCE;
+}
+
+export function marginOfError(rate, answers) {
+  if (!(answers > 0)) return 100;
+  const share = Math.min(1, Math.max(0, Number(rate) / 100));
+  return Math.round(196 * Math.sqrt(Math.max(share * (1 - share), 0.25 / answers) / answers) * 10) / 10;
+}
+
+export function trendMove(trend = [], metric = "share") {
+  const points = trend.filter((point) => point.answers > 0);
+  if (points.length < 2) return null;
+  const [previous, latest] = points.slice(-2);
+  const change = Math.round((Number(latest[metric]) - Number(previous[metric])) * 10) / 10;
+  const margin =
+    Math.round(
+      Math.hypot(marginOfError(latest[metric], latest.answers), marginOfError(previous[metric], previous.answers)) * 10
+    ) / 10;
+  return { metric, change, margin, withinNoise: Math.abs(change) < margin };
 }
 
 function citationPages(citations, host, own) {

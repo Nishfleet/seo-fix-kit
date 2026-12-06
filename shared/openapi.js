@@ -1927,6 +1927,89 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/ai-crawlers": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAiCrawlers",
+        summary: "AI crawler visits and crawls per visit",
+        description:
+          "What the site's crawler beacon saw in the last 30 days: AI and search crawler hits, the pages AI crawlers read most, their errors, silent crawlers, pages read but never cited, and crawlToVisit, the crawls each AI engine made per visit it sent back, with a weekly trend. Returns connected false when no beacon is installed.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The crawler summary, or connected false with setup steps.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "connected"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    connected: { type: "boolean" },
+                    message: { type: "string" },
+                    connectedAt: { type: "string" },
+                    lastSeenAt: { type: "string" },
+                    summary: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
+    "/v1/sites/{host}/ai-referrals": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAiReferrals",
+        summary: "AI referral visits from GA4",
+        description:
+          "Reads the connected GA4 property for the site: sessions and key events sent by AI assistants by source and landing page, key events per session for AI visitors against organic search, pages with Google organic visits but no AI visits, and crawls per AI visit when a crawler beacon is installed. Up to 100 reports a day.",
+        tags: ["Sites"],
+        parameters: [
+          {
+            name: "period",
+            in: "query",
+            required: false,
+            description: "How far back to look. Defaults to 28d.",
+            schema: { type: "string", enum: ["7d", "28d", "90d"] }
+          }
+        ],
+        responses: {
+          200: {
+            description: "The AI referral report.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "period", "ai", "organic", "strongInGoogleNoAi"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    period: { type: "string" },
+                    property: { type: "object", properties: { id: { type: "string" }, name: { type: "string" } } },
+                    ai: { type: "object", additionalProperties: true },
+                    organic: { type: "object", additionalProperties: true },
+                    strongInGoogleNoAi: { type: "array", items: { type: "object", additionalProperties: true } },
+                    crawlToVisit: { type: ["object", "null"], additionalProperties: true },
+                    currencyCode: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/v1/sites/{host}/notes": {
       parameters: [{ $ref: "#/components/parameters/Host" }],
       get: {

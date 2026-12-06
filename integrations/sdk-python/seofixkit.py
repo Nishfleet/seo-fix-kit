@@ -266,6 +266,16 @@ class SeoFixKit:
         """Add many sites. POST /v1/projects/bulk"""
         return self.request("POST", f"/v1/projects/bulk", body=body, query=None)
 
+    def get_ai_crawlers(self, params=None):
+        """AI crawler visits and crawls per visit. GET /v1/sites/{host}/ai-crawlers"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-crawlers", body=None, query=None)
+
+    def get_ai_referrals(self, params=None):
+        """AI referral visits from GA4. GET /v1/sites/{host}/ai-referrals"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-referrals", body=None, query=_pick(params, ['period']))
+
     def list_site_notes(self, params=None):
         """List a site's chart notes. GET /v1/sites/{host}/notes"""
         params = params or {}
