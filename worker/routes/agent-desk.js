@@ -93,7 +93,14 @@ export async function agentDeskOwner(request, env) {
   const origin = new URL(request.url).origin;
   const desk = await deskRow(env, host);
   if (desk && desk.owner_email !== ownerEmail) return json({ error: "Another account runs this site's desk." }, 409);
-  if (request.method === "GET") return jsonNoStore(await ownerView(env, origin, host, desk));
+  if (request.method === "GET") {
+    const included = await hasSubscriptionPlan(env, ownerEmail, access);
+    return jsonNoStore({
+      ...(await ownerView(env, origin, host, desk)),
+      included,
+      ...(included ? {} : { planMessage: PLAN_MESSAGE })
+    });
+  }
   if (request.method === "DELETE") {
     if (desk)
       await env.WAITLIST_DB.prepare(`UPDATE agent_desks SET enabled = 0, updated_at = ? WHERE target_host = ?`)

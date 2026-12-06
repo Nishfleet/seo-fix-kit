@@ -103,8 +103,11 @@ export async function autopilotSettings(request, env, params) {
       )
       .run();
   }
+  const included = await hasSubscriptionPlan(env, ownerEmail, context.access);
   return jsonNoStore({
     ok: true,
+    included,
+    ...(included ? {} : { planMessage: PLAN_MESSAGE }),
     siteHost: context.siteHost,
     kinds: Object.entries(AUTOPILOT_KINDS).map(([id, kind]) => ({ id, label: kind.label })),
     settings: publicSettings(await settingsFor(env, ownerEmail, context.siteHost)),

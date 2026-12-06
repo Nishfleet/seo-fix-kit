@@ -182,26 +182,28 @@ function PinterestSection({ reportId, connected, available }) {
             Pins link somewhere else.
           </p>
           {data.pages.length > 0 && (
-            <table className="search-performance-table">
-              <thead>
-                <tr>
-                  <th scope="col">Page</th>
-                  <th scope="col">Pins</th>
-                  <th scope="col">Saves</th>
-                  <th scope="col">Outbound clicks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.pages.map((page) => (
-                  <tr key={page.url}>
-                    <td>{page.url}</td>
-                    <td>{number(page.pins)}</td>
-                    <td>{number(page.saves)}</td>
-                    <td>{number(page.outboundClicks)}</td>
+            <div className="search-performance-scroll">
+              <table className="search-performance-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Page</th>
+                    <th scope="col">Pins</th>
+                    <th scope="col">Saves</th>
+                    <th scope="col">Outbound clicks</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.pages.map((page) => (
+                    <tr key={page.url}>
+                      <td>{page.url}</td>
+                      <td>{number(page.pins)}</td>
+                      <td>{number(page.saves)}</td>
+                      <td>{number(page.outboundClicks)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

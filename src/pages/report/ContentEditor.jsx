@@ -27,7 +27,7 @@ function FactCoverage({ coverage, overview }) {
     <>
       <h4>Fact coverage</h4>
       <p className="field-note">
-        {`${coverage.covered} of ${coverage.total} key facts ${
+        {`You cover ${coverage.covered} of ${coverage.total} key facts ${
           overview ? "from the AI Overview and the top pages" : "the top pages share"
         }.`}
       </p>

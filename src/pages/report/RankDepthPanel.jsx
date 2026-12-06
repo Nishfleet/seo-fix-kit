@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
+import { PanelLoadError } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -26,6 +27,7 @@ export default function RankDepthPanel({ reportId }) {
   const [state, setState] = useState({ status: "idle", error: "" });
   const saving = useRef(false);
   const data = loaded.data;
+  if (loaded.isError) return <PanelLoadError query={loaded} title="Google rankings to 100" />;
   if (!data || !data.available || !data.rows.length) return null;
 
   async function toggle(event) {
@@ -52,7 +54,9 @@ export default function RankDepthPanel({ reportId }) {
         <p className="beta-eyebrow">Google rankings to 100</p>
         <h2 id="rank-depth-heading">Where every keyword sits, not just the top 10</h2>
         <p>
-          {`After each audit we check up to ${formatCount(data.plan.deep)} keywords outside the top 10 down to position ${data.plan.deepDepth}.`}
+          {data.plan.deep > 0
+            ? `After each audit we check up to ${formatCount(data.plan.deep)} keywords outside the top 10 down to position ${data.plan.deepDepth}.`
+            : "Positions past the top 10 come with Pro and Agency Workspace."}
           {data.plan.daily > 0
             ? ` Daily checks follow your ${formatCount(data.plan.daily)} busiest keywords to position ${data.plan.dailyDepth} every day.`
             : " Daily checks come with Pro and Agency Workspace."}

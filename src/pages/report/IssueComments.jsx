@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, useRef, useState } from "react";
 import { commentParts, MAX_COMMENT_LENGTH } from "../../../shared/comments.js";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { addComment, deleteComment, loadComments } from "../../lib/requests.js";
@@ -129,9 +130,14 @@ export default function IssueComments({ reportId, issueId }) {
                 <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
                 {comment.visibility === "client" && <span className="status-pill notice">Client can see</span>}
                 {(comment.mine || thread.data?.canManage) && (
-                  <button className="issue-comment-delete" onClick={() => onDelete(comment.id)} type="button">
-                    Delete
-                  </button>
+                  <span className="issue-comment-delete">
+                    <ConfirmButton
+                      confirmLabel="Delete comment"
+                      disabled={false}
+                      label="Delete"
+                      onConfirm={() => onDelete(comment.id)}
+                    />
+                  </span>
                 )}
               </div>
               <p>

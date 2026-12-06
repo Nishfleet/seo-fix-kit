@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
+import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -70,7 +71,12 @@ export default function AgentDeskPanel({ reportId }) {
           your facts straight from you, and every question they ask shows up here, including the ones no page answers.
         </p>
       </div>
-      {data?.enabled ? (
+      {desk.isPending && <SkeletonRows label="Loading the agent desk" />}
+      {data && !data.enabled && data.included === false ? (
+        <p className="quiet-note">
+          {data.planMessage} <a href="/beta/billing">See plans</a>
+        </p>
+      ) : data?.enabled ? (
         <div aria-live="polite">
           <div className="performance-grid">
             <Metric label="Questions, 30 days" value={formatCount(summary?.total || 0)} />
@@ -118,7 +124,8 @@ export default function AgentDeskPanel({ reportId }) {
           </button>
         )
       )}
-      {(error || desk.error) && <StatusMessage tone="error">{error || desk.error.message}</StatusMessage>}
+      {desk.error && <LoadError message={desk.error.message} onRetry={() => desk.refetch()} />}
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </section>
   );
 }
