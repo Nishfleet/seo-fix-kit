@@ -616,6 +616,74 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/rankings": {
+      get: {
+        operationId: "listLookerRankingRows",
+        summary: "Keyword rankings for Looker Studio",
+        description:
+          "Returns one flat row per tracked keyword check, oldest first and at most 5,000, for Looker Studio, Sheets or any BI tool: the position (null when the site isn't in the results checked), the ranking URL, the country market, device and engine. Filter by site and by a from and to day.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Ranking rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          keyword: { type: "string" },
+                          market: { type: "string" },
+                          device: { type: "string", enum: ["desktop", "mobile"] },
+                          engine: { type: "string", enum: ["google", "bing", "yahoo"] },
+                          position: { type: ["integer", "null"] },
+                          ranked: { type: "boolean" },
+                          depth: { type: "integer" },
+                          url: { type: "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/audits": {
       get: {
         operationId: "listAudits",

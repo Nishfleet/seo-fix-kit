@@ -199,6 +199,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/looker/ai-visibility`, { query: pick(params, ["site", "from", "to"]) });
   }
 
+  listLookerRankingRows(params = {}) {
+    return this.request("GET", `/v1/looker/rankings`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listAudits() {
     return this.request("GET", `/v1/audits`);
   }

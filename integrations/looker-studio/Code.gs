@@ -39,7 +39,7 @@ function getConfig() {
     .newInfo()
     .setId("intro")
     .setText(
-      "Pick what to chart. Audit history and issues work on every plan; full issue titles and Search Console need a paid SEO Fix Kit plan."
+      "Pick what to chart. Audit history and issues work on every plan; full issue titles, Search Console and keyword rankings need a paid SEO Fix Kit plan."
     );
   config
     .newSelectSingle()
@@ -49,6 +49,7 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("Issues from the latest audit in the date range").setValue("issues"))
     .addOption(config.newOptionBuilder().setLabel("Search Console clicks and impressions by day").setValue("search"))
     .addOption(config.newOptionBuilder().setLabel("AI visibility by check and engine").setValue("ai"))
+    .addOption(config.newOptionBuilder().setLabel("Keyword rankings by day").setValue("rankings"))
     .setAllowOverride(true);
   var sites = config
     .newSelectSingle()
@@ -79,6 +80,7 @@ function getData(request) {
   if (dataset === "issues") records = issueRecords_(site, range);
   else if (dataset === "search") records = searchRecords_(site, range);
   else if (dataset === "ai") records = aiRecords_(site, range);
+  else if (dataset === "rankings") records = rankRecords_(site, range);
   else records = auditRows_(site, range).map(auditRecord_);
   return {
     schema: fieldsFor_(dataset).forIds(names).build(),
@@ -116,6 +118,23 @@ function fieldsFor_(dataset) {
     metric_(fields, "shareOfVoice", "Share of voice", types.PERCENT, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("mentionRate");
+    return fields;
+  }
+  if (dataset === "rankings") {
+    fields.getFieldById("date").setName("Check date");
+    dimension_(fields, "keyword", "Keyword", types.TEXT);
+    dimension_(fields, "market", "Market", types.TEXT);
+    dimension_(fields, "device", "Device", types.TEXT);
+    dimension_(fields, "engine", "Engine", types.TEXT);
+    dimension_(fields, "rankingUrl", "Ranking page", types.URL);
+    metric_(fields, "position", "Position", types.NUMBER, agg.AVG);
+    metric_(fields, "bestPosition", "Best position", types.NUMBER, agg.MIN);
+    metric_(fields, "rankedKeywords", "Ranked keywords", types.NUMBER, agg.SUM);
+    metric_(fields, "topThree", "In top 3", types.NUMBER, agg.SUM);
+    metric_(fields, "topTen", "In top 10", types.NUMBER, agg.SUM);
+    metric_(fields, "checks", "Checks", types.NUMBER, agg.SUM);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("position");
     return fields;
   }
   dimension_(fields, "reportId", "Report ID", types.TEXT);
@@ -192,6 +211,29 @@ function aiRecords_(site, range) {
   });
 }
 
+function rankRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  return (apiJson_("/v1/looker/rankings" + query).rows || []).map(function (row) {
+    var position = row.position === null || row.position === undefined ? null : row.position;
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      keyword: row.keyword,
+      market: row.market,
+      device: row.device,
+      engine: row.engine,
+      rankingUrl: row.url,
+      position: position,
+      bestPosition: position,
+      rankedKeywords: row.ranked ? 1 : 0,
+      topThree: position !== null && position <= 3 ? 1 : 0,
+      topTen: position !== null && position <= 10 ? 1 : 0,
+      checks: 1
+    };
+  });
+}
+
 function issueRecords_(site, range) {
   var latest = {};
   auditRows_(site, range).forEach(function (row) {
@@ -253,7 +295,7 @@ function projectHosts_() {
 
 function dataset_(request) {
   var value = request && request.configParams && request.configParams.dataset;
-  return value === "issues" || value === "search" || value === "ai" ? value : "audits";
+  return ["issues", "search", "ai", "rankings"].indexOf(value) >= 0 ? value : "audits";
 }
 
 function siteParam_(request) {
