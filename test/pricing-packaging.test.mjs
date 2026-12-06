@@ -394,3 +394,21 @@ test("pricing and agency copy appear only when their flags are set", () => {
   assert.doesNotMatch(agenciesHtml(ORIGIN, BASE_ENV), /bank transfer/);
   assert.match(agenciesHtml(ORIGIN, env), /bank transfer\? Email <a href="mailto:sales@seofixkit.com">/);
 });
+
+test("a top-up revoked when a dispute opens comes back when the dispute is won, but not after a refund", async () => {
+  const { db, env } = world();
+  activePlan(db);
+  const now = Date.now();
+  await send(env, webhook(paidEvent("pay_d", "pdt_credit10"), "wh_d1"));
+  const opened = await send(env, webhook({ type: "dispute.opened", data: { payment_id: "pay_d" } }, "wh_d2"));
+  assert.equal(opened.body.reason, "addon_revoked");
+  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 5);
+  const won = await send(env, webhook({ type: "dispute.won", data: { payment_id: "pay_d" } }, "wh_d3"));
+  assert.equal(won.body.reason, "addon_restored");
+  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 15);
+
+  await send(env, webhook({ type: "refund.succeeded", data: { payment_id: "pay_d", refund_id: "r_d" } }, "wh_d4"));
+  const late = await send(env, webhook({ type: "dispute.won", data: { payment_id: "pay_d" } }, "wh_d5"));
+  assert.notEqual(late.body.reason, "addon_restored");
+  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 5);
+});
