@@ -10,6 +10,7 @@ import {
   trackedKeywordOrder
 } from "../worker/lib/rank-keywords.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
+import { planKeywordChange } from "../worker/routes/rank-keywords.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 test("property: saved keywords come first, nothing repeats and the cap holds", () => {
@@ -90,4 +91,21 @@ test("pasted keywords are saved and checked on later scheduled audits, ahead of 
     ["dental crm"],
     "a site without Search Console still tracks its saved keywords"
   );
+});
+
+test("a pasted batch keeps its order, and a refused change removes nothing", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const now = Date.parse("2026-12-06T10:00:00Z");
+  await addRankKeywords(env, "owner@site.com", "site.com", ["zebra crm", "apple crm", "mango crm"], "manual", now);
+  assert.deepEqual(
+    (await savedRankKeywords(env, "owner@site.com", "site.com")).map((row) => row.keyword),
+    ["zebra crm", "apple crm", "mango crm"]
+  );
+  const saved = await savedRankKeywords(env, "owner@site.com", "site.com");
+  const refused = planKeywordChange(saved, ["a", "b"], ["apple crm"], 3);
+  assert.match(refused.error, /track 1 more/);
+  assert.equal(refused.fresh, undefined, "a refused change carries nothing to write");
+  assert.deepEqual(planKeywordChange(saved, ["b"], ["apple crm"], 3), { fresh: ["b"] });
+  assert.deepEqual(planKeywordChange(saved, [], ["apple crm"], 0), { fresh: [] }, "removing never hits the cap");
 });

@@ -19,7 +19,7 @@ export async function savedRankKeywords(env, ownerEmail, domain) {
   if (!env?.WAITLIST_DB || !ownerEmail || !domain) return [];
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT keyword, source, added_at FROM rank_keywords WHERE owner_email = ? AND site_domain = ?
-      ORDER BY added_at, keyword LIMIT ${SAVED_KEYWORDS_MAX}`
+      ORDER BY added_at, rowid LIMIT ${SAVED_KEYWORDS_MAX}`
   )
     .bind(ownerEmail, domain)
     .all()

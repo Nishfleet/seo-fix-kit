@@ -12,6 +12,19 @@ import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./develop
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
+export function planKeywordChange(saved, add, remove, cap) {
+  const removeSet = new Set(remove);
+  const current = saved.filter((row) => !removeSet.has(row.keyword));
+  const known = new Set(current.map((row) => row.keyword));
+  const fresh = add.filter((keyword) => !known.has(keyword));
+  if (fresh.length && current.length + fresh.length > cap) {
+    return {
+      error: `Your plan tracks up to ${cap} keywords for this site. Remove some first, or track ${Math.max(0, cap - current.length)} more.`
+    };
+  }
+  return { fresh };
+}
+
 async function listFor(env, ownerEmail, site, cap) {
   const keywords = await savedRankKeywords(env, ownerEmail, site);
   return { site, keywords, cap, searchConsoleFill: Math.max(0, cap - keywords.length) };
@@ -29,18 +42,10 @@ async function respond(request, env, ownerEmail, accessMode, report) {
     if (!add.length && !remove.length)
       return jsonNoStore({ error: "Send add and/or remove as lists of keywords." }, 400);
     if (add.length && !cap) return jsonNoStore({ error: "Tracking keywords needs a paid plan." }, 402);
+    const change = planKeywordChange(await savedRankKeywords(env, ownerEmail, site), add, remove, cap);
+    if (change.error) return jsonNoStore({ error: change.error }, 422);
     await removeRankKeywords(env, ownerEmail, site, remove);
-    const current = await savedRankKeywords(env, ownerEmail, site);
-    const known = new Set(current.map((row) => row.keyword));
-    const fresh = add.filter((keyword) => !known.has(keyword));
-    if (current.length + fresh.length > cap)
-      return jsonNoStore(
-        {
-          error: `Your plan tracks up to ${cap} keywords for this site. Remove some first, or track ${Math.max(0, cap - current.length)} more.`
-        },
-        422
-      );
-    await addRankKeywords(env, ownerEmail, site, fresh, "manual");
+    await addRankKeywords(env, ownerEmail, site, change.fresh, "manual");
   }
   return jsonNoStore({ ok: true, rankKeywords: await listFor(env, ownerEmail, site, cap) });
 }
