@@ -11,18 +11,21 @@ export const BROKEN_CONNECTIONS = [
     table: "google_connections",
     service: "Google",
     feeds: "Search Console and GA4 data",
+    products: "Google Search Console, Google Analytics",
     reconnect: "Reconnect Google"
   },
   {
     table: "bing_webmaster_connections",
     service: "Bing Webmaster Tools",
     feeds: "Bing search and backlink data",
+    products: "Bing Webmaster Tools",
     reconnect: "Paste a new Bing API key"
   },
   {
     table: "microsoft_ads_connections",
     service: "Microsoft Advertising",
     feeds: "Microsoft Ads checks and changes",
+    products: "Microsoft Advertising",
     reconnect: "Reconnect Microsoft Advertising"
   }
 ];

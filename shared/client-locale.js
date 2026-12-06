@@ -104,7 +104,11 @@ const EN = {
   openTheReport: "Open the report",
   downloadThePdf: "Download the PDF",
   sentBy: "Sent by {agency}. Reply to this email to reach them.",
-  stopReports: "Stop these reports"
+  stopReports: "Stop these reports",
+  reportLineDays:
+    "Here is the latest SEO report for {host}, covering the last {days} days. The site scores {score} out of 100{change}.",
+  missingData:
+    "This report doesn't include data from {missing}, because that connection needs to be renewed. {agency} has been told and the next report will have it again."
 };
 
 const NEUTRAL = {
@@ -209,7 +213,11 @@ const STRINGS = {
     openTheReport: "Abrir el informe",
     downloadThePdf: "Descargar el PDF",
     sentBy: "Enviado por {agency}. Responde a este correo para contactar con ellos.",
-    stopReports: "Dejar de recibir estos informes"
+    stopReports: "Dejar de recibir estos informes",
+    reportLineDays:
+      "Este es el último informe SEO de {host}, de los últimos {days} días. El sitio obtiene {score} de 100{change}.",
+    missingData:
+      "Este informe no incluye datos de {missing}, porque hay que renovar esa conexión. {agency} ya lo sabe y el próximo informe volverá a incluirlos."
   },
   de: {
     reportEyebrow: "SEO-Auditbericht für Kunden",
@@ -307,7 +315,11 @@ const STRINGS = {
     openTheReport: "Bericht öffnen",
     downloadThePdf: "PDF herunterladen",
     sentBy: "Gesendet von {agency}. Antworten Sie auf diese E-Mail, um sie zu erreichen.",
-    stopReports: "Diese Berichte abbestellen"
+    stopReports: "Diese Berichte abbestellen",
+    reportLineDays:
+      "Hier ist der aktuelle SEO-Bericht für {host} über die letzten {days} Tage. Die Website erreicht {score} von 100{change}.",
+    missingData:
+      "Dieser Bericht enthält keine Daten aus {missing}, weil diese Verbindung erneuert werden muss. {agency} wurde informiert, und der nächste Bericht enthält sie wieder."
   },
   fr: {
     reportEyebrow: "Rapport d’audit SEO client",
@@ -405,7 +417,11 @@ const STRINGS = {
     openTheReport: "Ouvrir le rapport",
     downloadThePdf: "Télécharger le PDF",
     sentBy: "Envoyé par {agency}. Répondez à cet e-mail pour les joindre.",
-    stopReports: "Ne plus recevoir ces rapports"
+    stopReports: "Ne plus recevoir ces rapports",
+    reportLineDays:
+      "Voici le dernier rapport SEO de {host}, sur les {days} derniers jours. Le site obtient {score} sur 100{change}.",
+    missingData:
+      "Ce rapport n’inclut pas les données de {missing}, car cette connexion doit être renouvelée. {agency} a été prévenu et le prochain rapport les inclura de nouveau."
   },
   pt: {
     reportEyebrow: "Relatório de auditoria SEO para clientes",
@@ -503,7 +519,11 @@ const STRINGS = {
     openTheReport: "Abrir o relatório",
     downloadThePdf: "Baixar o PDF",
     sentBy: "Enviado por {agency}. Responda a este e-mail para falar com eles.",
-    stopReports: "Parar de receber estes relatórios"
+    stopReports: "Parar de receber estes relatórios",
+    reportLineDays:
+      "Aqui está o relatório SEO mais recente de {host}, dos últimos {days} dias. O site tem {score} de 100{change}.",
+    missingData:
+      "Este relatório não inclui dados de {missing}, porque essa conexão precisa ser renovada. {agency} já foi avisado e o próximo relatório voltará a incluí-los."
   },
   it: {
     reportEyebrow: "Report di audit SEO per il cliente",
@@ -601,7 +621,11 @@ const STRINGS = {
     openTheReport: "Apri il report",
     downloadThePdf: "Scarica il PDF",
     sentBy: "Inviato da {agency}. Rispondi a questa email per contattarli.",
-    stopReports: "Non ricevere più questi report"
+    stopReports: "Non ricevere più questi report",
+    reportLineDays:
+      "Ecco l’ultimo report SEO di {host}, relativo agli ultimi {days} giorni. Il sito ottiene {score} su 100{change}.",
+    missingData:
+      "Questo report non include i dati di {missing}, perché quella connessione va rinnovata. {agency} è stato avvisato e il prossimo report li includerà di nuovo."
   },
   nl: {
     reportEyebrow: "SEO-auditrapport voor klanten",
@@ -699,7 +723,11 @@ const STRINGS = {
     openTheReport: "Rapport openen",
     downloadThePdf: "PDF downloaden",
     sentBy: "Verstuurd door {agency}. Beantwoord deze e-mail om hen te bereiken.",
-    stopReports: "Stop deze rapporten"
+    stopReports: "Stop deze rapporten",
+    reportLineDays:
+      "Hier is het nieuwste SEO-rapport voor {host}, over de afgelopen {days} dagen. De site scoort {score} van de 100{change}.",
+    missingData:
+      "Dit rapport bevat geen gegevens uit {missing}, omdat die koppeling vernieuwd moet worden. {agency} is op de hoogte en het volgende rapport bevat ze weer."
   },
   ja: {
     reportEyebrow: "クライアント向けSEO監査レポート",
@@ -796,7 +824,10 @@ const STRINGS = {
     openTheReport: "レポートを開く",
     downloadThePdf: "PDFをダウンロード",
     sentBy: "{agency}から送信。このメールに返信すると担当者に届きます。",
-    stopReports: "このレポートの配信を停止"
+    stopReports: "このレポートの配信を停止",
+    reportLineDays: "{host}の最新SEOレポートです（過去{days}日間）。サイトのスコアは100点中{score}点です{change}。",
+    missingData:
+      "接続の更新が必要なため、このレポートには{missing}のデータが含まれていません。{agency}に通知済みで、次回のレポートには再び含まれます。"
   },
   hi: {
     reportEyebrow: "क्लाइंट SEO ऑडिट रिपोर्ट",
@@ -894,7 +925,11 @@ const STRINGS = {
     openTheReport: "रिपोर्ट खोलें",
     downloadThePdf: "PDF डाउनलोड करें",
     sentBy: "{agency} द्वारा भेजा गया। उनसे संपर्क करने के लिए इस ईमेल का जवाब दें।",
-    stopReports: "ये रिपोर्ट बंद करें"
+    stopReports: "ये रिपोर्ट बंद करें",
+    reportLineDays:
+      "यह {host} की पिछले {days} दिनों की ताज़ा SEO रिपोर्ट है। साइट का स्कोर 100 में से {score} है{change}।",
+    missingData:
+      "इस रिपोर्ट में {missing} का डेटा नहीं है, क्योंकि उस कनेक्शन को फिर से जोड़ना होगा। {agency} को बता दिया गया है और अगली रिपोर्ट में यह फिर से होगा।"
   },
   pl: {
     reportEyebrow: "Raport z audytu SEO dla klienta",
@@ -992,7 +1027,11 @@ const STRINGS = {
     openTheReport: "Otwórz raport",
     downloadThePdf: "Pobierz PDF",
     sentBy: "Wysłane przez {agency}. Odpowiedz na tę wiadomość, aby się z nimi skontaktować.",
-    stopReports: "Wyłącz te raporty"
+    stopReports: "Wyłącz te raporty",
+    reportLineDays:
+      "Oto najnowszy raport SEO dla {host} z ostatnich {days} dni. Witryna ma wynik {score} na 100{change}.",
+    missingData:
+      "Ten raport nie zawiera danych z {missing}, ponieważ to połączenie trzeba odnowić. {agency} już o tym wie, a następny raport znów je uwzględni."
   },
   sv: {
     reportEyebrow: "SEO-granskningsrapport för kunder",
@@ -1090,7 +1129,11 @@ const STRINGS = {
     openTheReport: "Öppna rapporten",
     downloadThePdf: "Ladda ned PDF:en",
     sentBy: "Skickat av {agency}. Svara på det här mejlet för att nå dem.",
-    stopReports: "Sluta skicka de här rapporterna"
+    stopReports: "Sluta skicka de här rapporterna",
+    reportLineDays:
+      "Här är den senaste SEO-rapporten för {host}, för de senaste {days} dagarna. Webbplatsen får {score} av 100{change}.",
+    missingData:
+      "Den här rapporten saknar data från {missing}, eftersom den kopplingen behöver förnyas. {agency} har fått veta det och nästa rapport har den igen."
   },
   tr: {
     reportEyebrow: "Müşteri SEO denetim raporu",
@@ -1188,7 +1231,11 @@ const STRINGS = {
     openTheReport: "Raporu aç",
     downloadThePdf: "PDF’i indir",
     sentBy: "{agency} tarafından gönderildi. Onlara ulaşmak için bu e-postayı yanıtlayın.",
-    stopReports: "Bu raporları durdur"
+    stopReports: "Bu raporları durdur",
+    reportLineDays:
+      "{host} için son {days} günü kapsayan en güncel SEO raporu hazır. Sitenin puanı 100 üzerinden {score}{change}.",
+    missingData:
+      "Bu bağlantının yenilenmesi gerektiği için rapor {missing} verilerini içermiyor. {agency} bilgilendirildi; bir sonraki rapor bu verileri yeniden içerecek."
   },
   id: {
     reportEyebrow: "Laporan audit SEO klien",
@@ -1286,7 +1333,11 @@ const STRINGS = {
     openTheReport: "Buka laporan",
     downloadThePdf: "Unduh PDF",
     sentBy: "Dikirim oleh {agency}. Balas email ini untuk menghubungi mereka.",
-    stopReports: "Hentikan laporan ini"
+    stopReports: "Hentikan laporan ini",
+    reportLineDays:
+      "Berikut laporan SEO terbaru untuk {host}, mencakup {days} hari terakhir. Skor situs ini {score} dari 100{change}.",
+    missingData:
+      "Laporan ini tidak memuat data dari {missing} karena koneksinya perlu diperbarui. {agency} sudah diberi tahu dan laporan berikutnya akan memuatnya lagi."
   },
   ko: {
     reportEyebrow: "고객용 SEO 감사 보고서",
@@ -1382,7 +1433,10 @@ const STRINGS = {
     openTheReport: "보고서 열기",
     downloadThePdf: "PDF 다운로드",
     sentBy: "{agency}에서 보냈습니다. 이 이메일에 답장하면 담당자에게 전달됩니다.",
-    stopReports: "이 보고서 수신 중지"
+    stopReports: "이 보고서 수신 중지",
+    reportLineDays: "{host}의 최근 {days}일 SEO 보고서입니다. 사이트 점수는 100점 만점에 {score}점입니다{change}.",
+    missingData:
+      "연결을 갱신해야 해서 이 보고서에는 {missing} 데이터가 빠져 있습니다. {agency}에 알렸으며 다음 보고서에는 다시 포함됩니다."
   },
   zh: {
     reportEyebrow: "客户 SEO 审计报告",
@@ -1478,7 +1532,10 @@ const STRINGS = {
     openTheReport: "打开报告",
     downloadThePdf: "下载 PDF",
     sentBy: "由 {agency} 发送。回复此邮件即可联系他们。",
-    stopReports: "停止接收这些报告"
+    stopReports: "停止接收这些报告",
+    reportLineDays: "这是 {host} 最近 {days} 天的 SEO 报告。网站得分为 {score}/100{change}。",
+    missingData:
+      "由于该连接需要重新授权，本报告未包含来自 {missing} 的数据。{agency} 已收到通知，下一份报告会重新包含这些数据。"
   },
   ar: {
     reportEyebrow: "تقرير تدقيق SEO للعميل",
@@ -1575,7 +1632,10 @@ const STRINGS = {
     openTheReport: "فتح التقرير",
     downloadThePdf: "تنزيل ملف PDF",
     sentBy: "أرسلته {agency}. ردّ على هذه الرسالة للتواصل معهم.",
-    stopReports: "إيقاف هذه التقارير"
+    stopReports: "إيقاف هذه التقارير",
+    reportLineDays: "إليك أحدث تقرير SEO لموقع {host} عن آخر {days} يومًا. درجة الموقع {score} من 100{change}.",
+    missingData:
+      "لا يتضمن هذا التقرير بيانات {missing} لأن هذا الاتصال يحتاج إلى تجديد. تم إبلاغ {agency}، وسيتضمنها التقرير القادم مجددًا."
   }
 };
 
