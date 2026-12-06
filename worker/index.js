@@ -21,6 +21,7 @@ import * as proof from "./routes/proof.js";
 import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
+import * as savedViews from "./routes/saved-views.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
@@ -428,6 +429,9 @@ app.post("/api/report-domains", route(shares.createReportDomain));
 app.post("/api/report-domains/:id/verify", route(shares.verifyReportDomain));
 app.delete("/api/report-domains/:id", route(shares.revokeReportDomain));
 
+app.get("/api/saved-views", route(savedViews.listSavedViews));
+app.post("/api/saved-views", route(savedViews.createSavedView));
+app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));

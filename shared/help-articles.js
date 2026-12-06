@@ -220,6 +220,8 @@ export const HELP_ARTICLES = [
       { heading: "The repair board" },
       "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
+      { heading: "Saved views" },
+      "Filters on the problem list and the repair board live in the page address, so a bookmark or a pasted link opens the same list. Click **Save view** to name it, and tick **Share with the team** so every teammate sees it too. On the repair board, **Assigned to: Me** shows only your fixes.",
       "Pro and Agency Workspace re-audit verified sites every week. See [Weekly checks and alerts](/docs/monitoring-and-alerts)."
     ],
     related: ["monitoring-and-alerts", "github-pull-requests", "cms-fixes"]
