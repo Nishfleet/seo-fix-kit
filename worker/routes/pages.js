@@ -501,7 +501,7 @@ function methodologyHtml(origin) {
       <section class="band">
         <h2>Compared with AEO Engine</h2>
         <p>AEO Engine calls itself a ${ext("https://aeoengine.ai", "human-managed, AI-powered Growth Engine")}. Its ${ext("https://aeoengine.ai/geo-audit", "free GEO audit")} reviews crawlability, schema, content structure, entity clarity, and citation readiness for ChatGPT, Perplexity, Gemini, Claude, and Google AI Overviews. The same page says AEO Engine ${ext("https://aeoengine.ai/geo-audit", "turns GEO audit findings into shipped fixes")}, from schema and crawl access to new content and recurring AI visibility checks. It also offers an ${ext("https://aeoengine.ai/embed/geo-audit?utm_source=embed&utm_medium=widget&utm_campaign=aeo_tools", "embeddable GEO audit widget")}.</p>
-        <p>AEO Engine is a service that ships fixes for you. SEO Fix Kit is approval-first: you approve every repair-queue item, your team ships it, and a rerun confirms it. We do not publish CMS changes, open pull requests, merge code, or call provider admin APIs.</p>
+        <p>AEO Engine is a service that ships fixes for you. SEO Fix Kit is approval-first: nothing changes on your site until you approve it. You can ship a fix yourself, or let us apply it to your CMS or open a pull request. We never merge code for you, and a rerun confirms every fix.</p>
       </section>
       <section class="band">
         <h2>Compared with Otterly.ai and Peec.ai</h2>
@@ -749,7 +749,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
         : []),
       {
         q: "Can I cancel or get a refund?",
-        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel or pause any time under Billing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
+        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel any time under Billing. When you cancel, you can choose to pause instead. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
       },
       {
         q: "Do you guarantee rankings or traffic?",
@@ -1395,7 +1395,7 @@ ${pageSocialHead({ origin, title, description, path: "/proof" })}
 ${ldBlock(
   serviceLd(
     origin,
-    "SEO audits in a real browser with a repair queue, implementation notes and reruns that confirm each fix. It never publishes changes to your site and makes no ranking promise."
+    "SEO audits in a real browser with a repair queue, implementation notes and reruns that confirm each fix. It changes your site only after you approve each fix, and makes no ranking promise."
   )
 )}
     <style>
