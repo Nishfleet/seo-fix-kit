@@ -1,5 +1,5 @@
 import { extractionCsvRows } from "../../../shared/custom-extraction.js";
-import { csv } from "../../../shared/text.js";
+import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
 
 function pathOf(url) {
@@ -9,18 +9,6 @@ function pathOf(url) {
   } catch {
     return url;
   }
-}
-
-function downloadCsv(extraction) {
-  const blob = new Blob([csv(extractionCsvRows(extraction))], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "extraction.csv";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
 }
 
 export default function ExtractionPanel({ extraction }) {
@@ -36,11 +24,7 @@ export default function ExtractionPanel({ extraction }) {
         </h2>
         <p>Read from each page after it loaded in a browser. The CSV has every page and every match count.</p>
       </div>
-      {pages.length > 0 && (
-        <button className="app-button" onClick={() => downloadCsv(extraction)} type="button">
-          Download extraction.csv
-        </button>
-      )}
+      <TableExport filename="extraction" label="extraction results" rows={extractionCsvRows(extraction)} />
       {rules.map((rule, index) => {
         const matched = pages.filter((row) => row.results[index]?.values.length);
         return (

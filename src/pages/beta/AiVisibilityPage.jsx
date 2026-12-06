@@ -16,6 +16,7 @@ import {
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { DepthSections, ModelShifts, PromptIdeas } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const lines = (value) =>
   String(value || "")
@@ -244,19 +245,29 @@ const Stat = ({ label, value }) => (
 );
 
 const ShareOfVoice = ({ rows }) => (
-  <ul className="aiv-sov" aria-label="Share of voice">
-    {rows.map((row) => (
-      <li key={row.name} data-brand={row.isBrand || undefined}>
-        <span>{row.name}</span>
-        <span className="aiv-bar" aria-hidden="true">
-          <span style={{ width: `${row.share}%` }} />
-        </span>
-        <span>
-          {row.share}% · named {row.mentions}, cited {row.citations}
-        </span>
-      </li>
-    ))}
-  </ul>
+  <>
+    <TableExport
+      filename="ai-share-of-voice"
+      label="AI share of voice"
+      rows={[
+        ["Brand", "Your brand", "Share (%)", "Named", "Cited"],
+        ...rows.map((row) => [row.name, row.isBrand ? "Yes" : "", row.share, row.mentions, row.citations])
+      ]}
+    />
+    <ul className="aiv-sov" aria-label="Share of voice">
+      {rows.map((row) => (
+        <li key={row.name} data-brand={row.isBrand || undefined}>
+          <span>{row.name}</span>
+          <span className="aiv-bar" aria-hidden="true">
+            <span style={{ width: `${row.share}%` }} />
+          </span>
+          <span>
+            {row.share}% · named {row.mentions}, cited {row.citations}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </>
 );
 
 function Recommendations({ items }) {
@@ -315,6 +326,27 @@ function SiteDetail({ id }) {
   const engines = summary.engines || Object.keys(summary.byProvider);
   return (
     <div className="aiv-detail">
+      <TableExport
+        filename="ai-answers-by-question"
+        label="answers by question"
+        rows={[
+          [
+            "Question",
+            ...engines.map((key) => PROVIDER_LABELS[key] || key),
+            ...engines.map((key) => `${PROVIDER_LABELS[key] || key} competitors`)
+          ],
+          ...summary.prompts.map((row) => [
+            row.prompt,
+            ...engines.map((key) => {
+              const cell = row.providers[key];
+              if (!cell) return "";
+              if (cell.error) return "No answer";
+              return cell.mentioned ? (cell.cited ? "Named and cited" : `Named #${cell.position}`) : "Not named";
+            }),
+            ...engines.map((key) => (row.providers[key]?.competitors || []).join("; "))
+          ])
+        ]}
+      />
       <div className="aiv-table-wrap">
         <table className="log-bots aiv-grid">
           <caption>Each question, per engine</caption>
@@ -343,6 +375,14 @@ function SiteDetail({ id }) {
       {summary.topSources.length > 0 && (
         <>
           <h3>Sources the answers cite</h3>
+          <TableExport
+            filename="ai-cited-sources"
+            label="cited sources"
+            rows={[
+              ["Source", "Citations", "Your site"],
+              ...summary.topSources.map((source) => [source.host, source.count, source.own ? "Yes" : ""])
+            ]}
+          />
           <ul className="aiv-sources">
             {summary.topSources.map((source) => (
               <li key={source.host}>

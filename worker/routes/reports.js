@@ -15,6 +15,7 @@ import {
 import { sendTeamEmail, teamAssignedMessage, teamInviteMessage } from "../lib/team-emails.js";
 import { deliverPushToUser } from "../lib/web-push.js";
 import { sha256Hex } from "../lib/security.js";
+import { ipAccessStatus } from "../lib/ip-allowlist.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/offers.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
@@ -159,11 +160,20 @@ async function listWorkspaces(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const userEmail = access.userEmail || access.ownerEmail;
   const shared = await workspacesFor(env, userEmail);
+  const [ownBlocked, ...blocked] = await Promise.all(
+    [userEmail, ...shared.map((item) => item.owner)].map(
+      async (owner) => !(await ipAccessStatus(request, env, owner)).ok
+    )
+  );
   return jsonNoStore({
     ok: true,
     current: access.memberEmail ? access.ownerEmail : "",
     role: access.teamRole || "owner",
-    workspaces: [{ owner: "", role: "owner", own: true }, ...shared.map((item) => ({ ...item, own: false }))]
+    ...(access.blockedWorkspace ? { blockedWorkspace: access.blockedWorkspace } : {}),
+    workspaces: [
+      { owner: "", role: "owner", own: true, ...(ownBlocked ? { blocked: true } : {}) },
+      ...shared.map((item, index) => ({ ...item, own: false, ...(blocked[index] ? { blocked: true } : {}) }))
+    ]
   });
 }
 
@@ -175,6 +185,11 @@ async function switchWorkspace(request, env) {
   const token = betaSessionTokenFromRequest(request);
   if (!token) return jsonNoStore({ error: "Sign in again to switch workspace." }, 401);
   const userEmail = access.userEmail || access.ownerEmail;
+  const target = String(parsed.data.owner || userEmail)
+    .trim()
+    .toLowerCase();
+  const ip = await ipAccessStatus(request, env, target);
+  if (!ip.ok) return jsonNoStore({ error: ip.error, code: ip.code }, ip.status);
   const result = await setSessionWorkspace(env, await sha256Hex(token), userEmail, parsed.data.owner);
   if (!result.ok) return jsonNoStore({ error: result.error }, result.status);
   return jsonNoStore({ ok: true, current: result.workspace });

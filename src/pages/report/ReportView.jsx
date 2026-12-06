@@ -13,10 +13,11 @@ import {
   ISSUE_SORTS,
   affectedUrls,
   issueCategory,
-  issuesCsv,
+  issueRows,
   visibleIssueList
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { findingAnchor, formatCount } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
@@ -154,14 +155,6 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, report.repairPlan]
   );
   const issueFiltersOn = Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all";
-  const downloadIssuesCsv = () => {
-    const blob = new Blob([issuesCsv(visibleIssues, report.repairPlan || [])], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${(report.domain || report.url || "report").replace(/^https?:\/\//, "").replace(/[^a-z0-9.-]+/gi, "-")}-problems.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  };
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
@@ -632,9 +625,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                       </select>
                     </label>
                     {!report.teaser && (
-                      <button className="app-button-secondary" onClick={downloadIssuesCsv} type="button">
-                        Download CSV{issueFiltersOn ? ` (${visibleIssues.length})` : ""}
-                      </button>
+                      <TableExport
+                        className="table-export-inline"
+                        filename={`${report.domain || report.url || "report"}-problems`}
+                        label="problems"
+                        rows={issueRows(visibleIssues, report.repairPlan || [])}
+                      />
                     )}
                     {!report.teaser && report.id && (
                       <SavedViews filters={problemFilters} onApply={setProblemFilters} scope="problems" />

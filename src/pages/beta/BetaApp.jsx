@@ -104,7 +104,12 @@ export function BetaApp() {
   const sessionQuery = useQuery({
     queryKey: queryKeys.session,
     queryFn: async () => {
-      const next = await fetchSession();
+      const next = await fetchSession().catch((error) => {
+        if (error?.payload?.code !== "IP_BLOCKED") throw error;
+        setLoginStatus("error");
+        setLoginMessage(error.message);
+        return null;
+      });
       const previous = /** @type {{ ownerEmail: string } | null | undefined} */ (
         queryClient.getQueryData(queryKeys.session)
       );

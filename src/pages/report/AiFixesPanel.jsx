@@ -92,6 +92,50 @@ function Draft({ draft, onReview, busy }) {
   );
 }
 
+function SchemaFromUrl({ pages, busy, onStart }) {
+  const [pageUrl, setPageUrl] = useState(pages[0] || "");
+  const [sourceUrl, setSourceUrl] = useState("");
+  return (
+    <details className="ai-schema-from-url">
+      <summary>Start structured data from another page</summary>
+      <p className="cms-note">
+        Point at a page whose rich result you like. We copy its JSON-LD or microdata, swap in this page’s own facts,
+        check it against Google’s rich result rules, and add it as a structured data fix for you to review. $0.08 from
+        your monthly AI allowance.
+      </p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onStart({ pageUrl, sourceUrl });
+        }}
+      >
+        <label>
+          Your page
+          <select onChange={(event) => setPageUrl(event.target.value)} value={pageUrl}>
+            {pages.map((url) => (
+              <option key={url} value={url}>
+                {pathOf(url)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Page to start from
+          <input
+            onChange={(event) => setSourceUrl(event.target.value)}
+            placeholder="https://example.com/product/best-seller"
+            type="url"
+            value={sourceUrl}
+          />
+        </label>
+        <button className="app-button-secondary" disabled={busy || !pageUrl || !sourceUrl} type="submit">
+          {busy ? "Adapting…" : "Adapt it for my page"}
+        </button>
+      </form>
+    </details>
+  );
+}
+
 export default function AiFixesPanel({ reportId }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("title");
@@ -124,6 +168,23 @@ export default function AiFixesPanel({ reportId }) {
     onSuccess: saved,
     onError: (caught) => setMessage({ tone: "error", text: caught.message })
   });
+  const fromUrl = useMutation({
+    mutationFn: (/** @type {{ pageUrl: string, sourceUrl: string }} */ body) =>
+      aiFixAction(reportId, "schema-from-url", body),
+    onSuccess: (result) => {
+      saved(result);
+      setKind("schema");
+      const notes = [
+        result.problems?.length ? `Still missing for rich results: ${result.problems.join("; ")}.` : "",
+        result.leftOut?.length ? `Left out because your page doesn’t say it: ${result.leftOut.join(", ")}.` : ""
+      ].filter(Boolean);
+      setMessage({
+        tone: "good",
+        text: `Added ${(result.types || []).join(", ") || "structured data"} for review below. ${notes.join(" ")}`.trim()
+      });
+    },
+    onError: (caught) => setMessage({ tone: "error", text: caught.message })
+  });
   if (!data?.unlocked) return null;
   const drafts = data.drafts || [];
   const shown = drafts.filter((draft) => draft.kind === kind);
@@ -152,6 +213,9 @@ export default function AiFixesPanel({ reportId }) {
         </button>
       ) : (
         <p className="cms-note">AI-written fixes are switching on soon.</p>
+      )}
+      {data.configured && (data.pages || []).length > 0 && (
+        <SchemaFromUrl busy={fromUrl.isPending} onStart={(body) => fromUrl.mutate(body)} pages={data.pages} />
       )}
       {message && (
         <p className={`cms-note ${message.tone === "error" ? "cms-error" : ""}`} role="status">

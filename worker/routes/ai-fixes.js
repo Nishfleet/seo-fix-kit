@@ -6,6 +6,7 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { reportContext, unlockedReportContext } from "./cms-fixes.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
 import { askReport } from "../lib/report-assistant.js";
+import { schemaFromUrl } from "../lib/schema-from-url.js";
 
 const GenerateBody = body({
   kinds: z
@@ -15,6 +16,7 @@ const GenerateBody = body({
     .optional(),
   pageUrls: z.array(z.string().max(2048)).max(40).optional()
 });
+const SchemaFromUrlBody = body({ pageUrl: z.string().max(2048), sourceUrl: z.string().max(2048) });
 const ReviewBody = body({
   ids: z.array(z.string().max(64)).min(1).max(200),
   status: z.enum(["approved", "rejected", "draft"]),
@@ -32,7 +34,14 @@ export async function getAiFixes(request, env, params) {
     unlocked,
     pagesNeedingMeta: pagesNeedingMeta(report).length,
     imagesNeedingAlt: imagesNeedingAlt(report).length,
-    drafts: unlocked ? await loadAiDrafts(env, context.access.ownerEmail, params.id) : []
+    drafts: unlocked ? await loadAiDrafts(env, context.access.ownerEmail, params.id) : [],
+    pages: unlocked
+      ? (report.pages || [])
+          .filter((page) => page.ok !== false)
+          .map((page) => page.finalUrl || page.url)
+          .filter(Boolean)
+          .slice(0, 200)
+      : []
   });
 }
 
@@ -133,4 +142,50 @@ export async function askReportAssistant(request, env, params) {
     if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The assistant didn't answer. Try again." }, 502);
   }
+}
+
+export async function startSchemaFromUrl(request, env, params) {
+  const context = await unlockedReportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const parsed = await parseJsonBody(request, SchemaFromUrlBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const report = reportWithAuditRow(context.report, context.row, params.id);
+  const page = (report.pages || []).find((item) => (item.finalUrl || item.url) === parsed.data.pageUrl);
+  if (!page) return jsonNoStore({ error: "Pick a page from this report." }, 400);
+  let sourceUrl;
+  try {
+    sourceUrl = new URL(parsed.data.sourceUrl.trim());
+    if (!/^https?:$/.test(sourceUrl.protocol)) throw new Error("bad protocol");
+  } catch {
+    return jsonNoStore({ error: "Enter the full address of a public page, starting with https://." }, 400);
+  }
+  let result;
+  try {
+    result = await schemaFromUrl(env, {
+      ownerEmail: context.access.ownerEmail,
+      accessMode: context.access.accessMode,
+      report,
+      pageUrl: parsed.data.pageUrl,
+      sourceUrl: sourceUrl.href
+    });
+  } catch (error) {
+    if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore({ error: "The AI writer didn't answer. Try again." }, 502);
+  }
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO ai_fix_drafts (id, owner_email, report_id, page_url, kind, target, before_value, value, status,
+      created_at, updated_at) VALUES (?, ?, ?, ?, 'schema', '', NULL, ?, 'draft', ?, ?)
+      ON CONFLICT (owner_email, report_id, page_url, kind, target) DO UPDATE SET value = excluded.value,
+      status = 'draft', updated_at = excluded.updated_at`
+  )
+    .bind(crypto.randomUUID(), context.access.ownerEmail, params.id, parsed.data.pageUrl, result.value, now, now)
+    .run();
+  return jsonNoStore({
+    ok: true,
+    types: result.types,
+    problems: result.problems,
+    leftOut: result.leftOut,
+    drafts: await loadAiDrafts(env, context.access.ownerEmail, params.id)
+  });
 }

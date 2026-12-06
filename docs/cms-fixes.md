@@ -137,3 +137,17 @@ Two site-wide fix types. Both are set on the site's `/robots.txt` address and st
 - A switch in the WordPress tools panel turns automatic redirects off (`autoRedirects` in `/site-settings`).
 - Shopify already creates a redirect when a product, collection or page handle changes in the admin ("Create a URL
   redirect", on by default). SEO Fix Kit never changes Shopify handles, so there's nothing extra to hook there.
+
+## Structured data: start from another page
+
+In the AI fixes panel, "Start structured data from another page" takes one of the report's pages and the address of any
+public page whose markup the owner likes (`POST /api/reports/:id/ai-fixes/schema-from-url`).
+
+- `shared/schema-from-url.js` reads that page's JSON-LD and microdata and picks the block with the most page-level
+  rich result types (breadcrumbs, `WebSite` and `Organization` don't count).
+- The model rewrites it with this page's facts only (`metaFacts`), and lists what it had to drop. Output that still names
+  the source site's host is refused. What's left is checked against `RICH_RESULT_RULES`, and missing required fields
+  are shown next to the draft.
+- The result is saved as a normal `schema` draft, so it goes through the same approve, preview, apply, verify and undo
+  flow as the other JSON-LD fixes. Paid plans only, $0.08 from the monthly allowance, charged only once the source page
+  has markup.

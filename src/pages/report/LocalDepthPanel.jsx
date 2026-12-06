@@ -4,6 +4,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 
@@ -23,6 +24,26 @@ function VoiceSection({ voice, compare }) {
         don&apos;t.
         {compare && ` Compared with the run on ${compare.since.slice(0, 10)}.`}
       </p>
+      <TableExport
+        filename="share-of-local-voice"
+        label="share of local voice"
+        rows={[
+          ["Keyword", "Your share (%)", "Grid points", "Top competitor", "Competitor share (%)", "Share change (pts)"],
+          ...voice.keywords.map((row) => {
+            const before = previous.get(row.keyword);
+            return [
+              row.keyword,
+              row.share,
+              row.points,
+              row.topCompetitor?.name,
+              row.topCompetitor?.share,
+              before && before.shareNow !== null && before.shareBefore !== null
+                ? Math.round((before.shareNow - before.shareBefore) * 10) / 10
+                : ""
+            ];
+          })
+        ]}
+      />
       <div className="keyword-rank-grid">
         {voice.keywords.map((row) => {
           const before = previous.get(row.keyword);
@@ -57,6 +78,18 @@ function AskMapsSection({ askMaps }) {
       <p className="quiet-note">
         Google Maps answers questions about your business with Gemini, using what your profile says.
       </p>
+      <TableExport
+        filename="ask-maps-readiness"
+        label="Ask Maps readiness"
+        rows={[
+          ["Check", "Status", "Detail"],
+          ...askMaps.checks.map((check) => [
+            check.label,
+            check.ok ? "Done" : check.ok === false ? "To do" : "Couldn't check",
+            check.detail
+          ])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {askMaps.checks.map((check) => (
           <KeywordRankRow
@@ -279,6 +312,21 @@ export default function LocalDepthPanel({ depth, reportId }) {
       {depth.aiAnswers && (
         <>
           <h3>Local AI answers</h3>
+          <TableExport
+            filename="local-ai-answers"
+            label="local AI answers"
+            rows={[
+              ["Prompt", "Engine", "Names you", "Cites your site", "Competitors named", "Excerpt"],
+              ...depth.aiAnswers.prompts.map((row) => [
+                row.prompt,
+                row.engine,
+                row.named ? "Yes" : "No",
+                row.citesSite ? "Yes" : "No",
+                row.rivalsNamed.join("; "),
+                row.excerpt
+              ])
+            ]}
+          />
           <div className="keyword-rank-grid">
             {depth.aiAnswers.prompts.map((row) => (
               <KeywordRankRow

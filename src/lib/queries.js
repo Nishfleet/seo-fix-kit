@@ -14,6 +14,7 @@ export const queryKeys = {
   session: ["session"],
   account: ["account-summary"],
   accountSecurity: ["account-security"],
+  ipAllowlist: ["ip-allowlist"],
   auditLog: ["audit-log"],
   reports: ["reports"],
   developer: ["developer"],
