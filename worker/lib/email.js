@@ -94,4 +94,34 @@ async function sendWorkerEmail(
   return { messageId: result?.messageId || "" };
 }
 
-export { EMAIL_FOOTER_TEXT, EMAIL_PROVIDER, SUPPORT_EMAIL, emailSender, shouldSkipOwnedInternalEmail, sendWorkerEmail };
+const RETRY_DELAYS_MS = [400, 1600];
+
+async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS, wait = defaultWait } = {}) {
+  let lastError;
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    if (attempt) await wait(delays[attempt - 1]);
+    try {
+      return await sendWorkerEmail(env, message);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  console.error(
+    "Email failed after retries",
+    message.tag || "",
+    lastError instanceof Error ? lastError.message : lastError
+  );
+  throw lastError;
+}
+
+const defaultWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export {
+  EMAIL_FOOTER_TEXT,
+  EMAIL_PROVIDER,
+  SUPPORT_EMAIL,
+  emailSender,
+  shouldSkipOwnedInternalEmail,
+  sendWorkerEmail,
+  sendWorkerEmailWithRetry
+};
