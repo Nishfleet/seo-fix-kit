@@ -3,6 +3,9 @@ import { useState } from "react";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
+import RankImport from "./RankImport.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
 function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -61,7 +64,7 @@ function PeriodStat({ label, now, before, betterWhen = "up" }) {
   );
 }
 
-export default function RankTrackingPanel({ tracking }) {
+export default function RankTrackingPanel({ tracking, reportId = "" }) {
   const { summary } = tracking;
   const [days, setDays] = useState(30);
   const rows = [...tracking.keywords].sort(
@@ -83,6 +86,7 @@ export default function RankTrackingPanel({ tracking }) {
           {new Date(tracking.checkedAt).toLocaleDateString()}; weekly with monitoring.
         </p>
       </div>
+      <DataAllowanceMeter />
       {comparison?.current && (
         <div className="rank-period">
           <div className="severity-filter" role="group" aria-label="Ranking period">
@@ -113,6 +117,23 @@ export default function RankTrackingPanel({ tracking }) {
           )}
         </div>
       )}
+      <TableExport
+        filename={`${tracking.domain}-rankings`}
+        label="rankings"
+        rows={[
+          ["Keyword", "Position", "Previous position", "Difficulty", "Top result", "Competitors"],
+          ...rows.map((row) => [
+            row.keyword,
+            row.position,
+            row.previousPosition,
+            row.difficulty,
+            row.top?.[0]?.domain,
+            Object.entries(row.competitors || {})
+              .map(([domain, position]) => `${domain} ${position ? `#${position}` : "not in top 10"}`)
+              .join("; ")
+          ])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {rows.slice(0, 20).map((row) => {
           const rivals = Object.entries(row.competitors || {})
@@ -139,6 +160,7 @@ export default function RankTrackingPanel({ tracking }) {
           );
         })}
       </div>
+      {reportId && <RankImport reportId={reportId} />}
     </section>
   );
 }

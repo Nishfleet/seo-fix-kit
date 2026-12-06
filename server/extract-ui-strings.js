@@ -10,8 +10,10 @@ const EXTRA_FILES = [
   "shared/site-nav.js",
   "shared/offers.js",
   "shared/support-answers.js",
-  "worker/lib/plan-pricing.js"
+  "worker/lib/plan-pricing.js",
+  "worker/lib/lifecycle-emails.js"
 ];
+const SQL = /^(SELECT|INSERT|UPDATE|DELETE|WHERE|AND|OR|FROM|ORDER|GROUP|LIMIT|EXISTS|NOT)\b|\bIS (NOT )?NULL\b|= \?/;
 const SKIP = /(^|\/)(admin|entry-server\.jsx|env\.d\.ts)/;
 const ATTRIBUTES = new Set(["placeholder", "aria-label", "title", "alt", "label", "aria-description"]);
 export const UI_STRINGS_FILE = join(ROOT, "shared/ui-strings.json");
@@ -55,7 +57,7 @@ export function extractStrings(source, path = "file.jsx") {
   const found = new Set();
   const add = (value) => {
     const text = uiStringOf(value);
-    if (text) found.add(text);
+    if (text && !SQL.test(text)) found.add(text);
   };
   walk(ast.program, (node, parents) => {
     if (node.type === "JSXText") add(node.value);

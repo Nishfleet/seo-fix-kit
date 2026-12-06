@@ -213,16 +213,55 @@ export const HELP_ARTICLES = [
     category: "fixes",
     title: "Rerun an audit and track each fix",
     summary: "Use Check again after you ship, and the repair board marks each fix fixed only when a rerun proves it.",
-    keywords: ["rerun", "re-audit", "check again", "repair board", "fixed", "regressed", "assign"],
+    keywords: [
+      "rerun",
+      "re-audit",
+      "check again",
+      "repair board",
+      "fixed",
+      "regressed",
+      "assign",
+      "comments",
+      "mention"
+    ],
     body: [
       "Click **Check again** in the report header once your fixes are live.",
       "A Fix Pack includes a rerun. If you don't run one, we re-audit the site for you 3 or more days after payment (within 30 days) and tell you how the score moved.",
       { heading: "The repair board" },
       "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
+      { heading: "Change many at once" },
+      "Tick the box beside each item, or **Select all**, and a bar appears. Assign, set a status or a due date, ignore, draft changes, have AI write titles, descriptions and alt text, or send them to your connected Jira, Linear, ClickUp or other tracker in one go.",
+      { heading: "Comments and mentions" },
+      "Open any item to discuss it. Type **@** to mention a teammate: they get an email, your Slack, Teams or Discord alert channel gets a message, and the comment shows in your activity log.",
+      "Tick **Client can see this** to share a comment in your client portal. Clients can reply there, and you get an email when they do. Other comments stay inside your team.",
+      "Viewers can read comments but not post. You can delete your own comments, and the owner or an admin can delete any.",
+      { heading: "Saved views" },
+      "Filters on the problem list and the repair board live in the page address, so a bookmark or a pasted link opens the same list. Click **Save view** to name it, and tick **Share with the team** so every teammate sees it too. On the repair board, **Assigned to: Me** shows only your fixes.",
       "Pro and Agency Workspace re-audit verified sites every week. See [Weekly checks and alerts](/docs/monitoring-and-alerts)."
     ],
     related: ["monitoring-and-alerts", "github-pull-requests", "cms-fixes"]
+  },
+  {
+    slug: "keyboard-shortcuts",
+    category: "start",
+    title: "Keyboard shortcuts",
+    summary: "Jump to any site or report with Cmd+K, and work through problems without the mouse.",
+    keywords: ["keyboard", "shortcuts", "hotkeys", "cmd k", "ctrl k", "command menu", "jump"],
+    body: [
+      "Press **Cmd+K** (Ctrl+K on Windows) anywhere in the app to jump to a site, a report, a section or a report tab. Type part of a name, then press Enter.",
+      "Press **?** to see every shortcut.",
+      {
+        list: [
+          "**/** searches the problem list.",
+          "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
+          "**X** selects the problem you're on for bulk changes, **A** picks an assignee, **S** sets the status and **I** ignores it.",
+          "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
+        ]
+      },
+      "Shortcuts never fire while you're typing in a field. Press **Esc** to leave the field first."
+    ],
+    related: ["repair-queue"]
   },
   {
     slug: "google-search-console",
@@ -232,11 +271,15 @@ export const HELP_ARTICLES = [
     keywords: ["google", "gsc", "search console", "ga4", "analytics", "oauth", "business profile", "merchant center"],
     steps: [
       "On **Sites**, find **Google data** and click **Connect Google**.",
-      "Approve read-only access to Search Console and Google Analytics.",
+      "Approve read-only access to Search Console and Google Analytics. Sitemap submission is optional and asks for edit access to Search Console only when you turn it on.",
       "Link each site to its Search Console property and GA4 property."
     ],
     body: [
       "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalization, pages that lost all impressions and unindexed pages.",
+      {
+        whenOff: "sitemapSubmit",
+        text: "Submitting sitemaps to Google from SEO Fix Kit isn't switched on yet. Submit them in Search Console for now; Bing sitemap submits already work."
+      },
       "From the same card you can add Business Profile, Google Ads and Merchant Center.",
       "Connecting Google needs a Fix Pack, Pro or Agency Workspace. It also verifies the site for you.",
       "Disconnect from Sites at any time. Disconnecting also revokes our access at Google."
@@ -344,7 +387,7 @@ export const HELP_ARTICLES = [
       { heading: "Weekly checks" },
       `On **Sites**, click **Turn on weekly checks** for a verified site, or turn them on for every verified site at once. Pro covers ${PAID_MONITOR_LIMIT} sites and Agency Workspace ${PAID_AGENCY_LIMITS.clientSites}.`,
       { heading: "Uptime" },
-      "Sites on a paid plan are checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
+      "Every site with weekly checks on is checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
       { heading: "Email" },
       "On **Alerts & API**, the email toggle sends a note when an audit finishes and after each weekly check: what got fixed, what's new and what to do next.",
       { heading: "Chat alerts" },
@@ -359,8 +402,12 @@ export const HELP_ARTICLES = [
     summary: "Check the page in your current tab in one click, then open a full audit.",
     keywords: ["chrome", "extension", "browser", "toolbar"],
     body: [
+      { install: "chrome", label: "Add to Chrome" },
       "The extension checks the tab you're on: title, meta description, canonical, noindex, headings, viewport, language, structured data, image alt text, Open Graph, hreflang and more. One click opens a full audit of that page.",
-      "It asks only for access to the active tab when you click it, and sends nothing anywhere."
+      "It asks only for access to the active tab when you click it. Until you connect your account, it sends nothing anywhere.",
+      { heading: "Connect your account" },
+      "Connecting is optional. Click **Connect account** in the extension and approve it on seofixkit.com. For the page in your tab you then see the open problems from your last audit, who they're assigned to, its Google clicks over the last 28 days, and AI fixes waiting for you, with **Approve** and **Re-check** buttons.",
+      "Connected, the extension sends the tab's URL to seofixkit.com to look these up. Its key only works for the extension, and **Disconnect** removes it."
     ],
     related: ["first-audit"]
   },
@@ -476,6 +523,27 @@ export const HELP_ARTICLES = [
     related: ["repair-queue", "agency-white-label"]
   },
   {
+    slug: "install-app",
+    category: "connect",
+    title: "Install the app and get push alerts",
+    summary: "Add SEO Fix Kit to your phone or desktop and get an alert when something needs you.",
+    keywords: ["app", "install", "mobile", "iphone", "android", "push", "notifications", "pwa", "home screen"],
+    body: [
+      {
+        list: [
+          "**iPhone and iPad**: open seofixkit.com in Safari, tap **Share**, then **Add to Home Screen**. Open SEO Fix Kit from the Home Screen.",
+          "**Android**: open it in Chrome and tap **Install app** in the menu.",
+          "**Mac and Windows**: in Chrome or Edge, click the install icon in the address bar."
+        ]
+      },
+      { heading: "Push alerts" },
+      "Open **Alerts & API** and turn on **Push notifications** on each device you want alerts on. Pick what you hear about: a critical change on a page, a drop in search clicks or rankings, a fixed problem that comes back, a broken connection, crawlers that stop visiting, an expiring domain, a failed audit, or a problem assigned to you.",
+      "Each teammate turns push on for themselves. Workspace alerts go to everyone who opted in; assignments go only to the person assigned.",
+      "Use **Send a test** to check it works. To stop, turn the switch off or block notifications in your browser."
+    ],
+    related: ["monitoring-and-alerts", "teammates"]
+  },
+  {
     slug: "plans",
     category: "plans",
     title: "Plans and what they unlock",
@@ -495,17 +563,206 @@ export const HELP_ARTICLES = [
     related: ["billing", "refunds", "referrals"]
   },
   {
+    slug: "bigquery-export",
+    category: "connect",
+    title: "Send your data to BigQuery",
+    summary:
+      "Export audits, problems, rankings and AI answers to your own BigQuery dataset every day. Pro and Agency Workspace.",
+    keywords: ["bigquery", "data warehouse", "export", "google cloud", "looker studio", "sql", "service account"],
+    steps: [
+      "In Google Cloud, create a service account with the **BigQuery Data Editor** and **BigQuery Job User** roles.",
+      "Open the service account, then **Keys**, **Add key**, **Create new key** and choose **JSON**.",
+      "Open a report, go to the **Pages** tab and find **Send audits, rankings and AI answers to BigQuery**.",
+      "Paste the JSON key. You can also set the project (it defaults to the key's own project), the dataset (`seo_fix_kit`) and the location (`US`), and choose **This site only** or **All my sites**.",
+      "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
+    ],
+    body: [
+      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out.",
+      "New rows go out once a day, with up to 1000 rank or AI answer rows and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
+      "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
+      { heading: "Disconnect" },
+      "Click **Disconnect** in the same panel. We delete the key. Data already in BigQuery stays there."
+    ],
+    related: ["plans", "api-keys"]
+  },
+  {
+    slug: "callrail",
+    category: "connect",
+    title: "Count phone calls from CallRail as leads",
+    summary:
+      "Import calls from CallRail to see how many come from organic search, and whether they went up after your fixes.",
+    keywords: ["callrail", "phone calls", "call tracking", "leads", "conversions", "organic calls"],
+    steps: [
+      "In CallRail, open **Settings**, then **API keys**, and create a v3 key.",
+      "Open a report, go to the **Pages** tab and find **Count phone calls as leads**.",
+      "Paste the key and click **Check key**. If the key can see more than one account, pick the account and, if you like, one company.",
+      "Click **Connect**. We import the last 90 days straight away."
+    ],
+    body: [
+      "Calls sync once a day after that, and **Sync now** pulls new calls whenever you need them. A large account can take a few syncs to catch up.",
+      "The report's **Insights** tab then shows all calls, calls from organic search, first-time callers and qualified leads (calls CallRail marks as a good lead). It shows organic calls for the 28 days before and after your fixes, and organic calls per landing page.",
+      "We only read calls, and only the time, landing page, source, medium, first-call flag and lead status. We store daily counts, never phone numbers or names.",
+      "This comes with a Fix Pack, Pro or Agency Workspace.",
+      { heading: "Disconnect" },
+      "Click **Disconnect** in the same panel. We delete the key and every call count we imported."
+    ],
+    related: ["google-search-console", "plans"]
+  },
+  {
+    slug: "privacy-analytics",
+    category: "connect",
+    title: "Use Plausible, Matomo or Fathom instead of GA4",
+    summary: "Bring search traffic from a privacy-first analytics tool into your reports, one site at a time.",
+    keywords: ["plausible", "matomo", "fathom", "analytics", "traffic", "privacy", "without ga4", "ga4 alternative"],
+    steps: [
+      "Open **Sites & monitoring** and find **Traffic without GA4**. Your site needs to be verified first.",
+      "Next to the site, click **Use Plausible, Matomo or Fathom** and pick your tool.",
+      "Fill in its details and click **Connect**. We test them by reading last week's search visits."
+    ],
+    body: [
+      {
+        list: [
+          "**Plausible**: the site domain as Plausible shows it, and a Stats API key (Account settings, API keys, New API key, Stats API). Self-hosted? Add your https address.",
+          "**Matomo**: your Matomo address, the site ID and an auth token (Administration, Personal, Security, Create new token). A view-only user is enough.",
+          "**Fathom**: the site ID (it's in the embed code) and an API key with read access to the site (Settings, API)."
+        ]
+      },
+      "We only read visits from search engines: daily visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia, Brave and others. Every audit and weekly check reads the latest numbers when it runs. Your details are encrypted when they're saved.",
+      "This comes with a Fix Pack, Pro or Agency Workspace.",
+      { heading: "Switch back" },
+      "Click **Switch back to GA4** next to the site. Each site uses one traffic source at a time, so connecting a new one replaces the old one."
+    ],
+    related: ["google-search-console", "search-console-numbers"]
+  },
+  {
+    slug: "deploy-hooks",
+    category: "connect",
+    title: "Audit your site after every Vercel or Netlify deploy",
+    summary:
+      "Rerun the audit each time you ship to production and get the score change in your alert channels. Pro and Agency Workspace.",
+    keywords: ["vercel", "netlify", "deploy", "deployment", "ci", "release", "after deploy"],
+    steps: [
+      "Turn on monitoring for the site.",
+      "Open its report, go to the **Pages** tab and find **Audit this site each time you ship**.",
+      "Choose **Vercel** or **Netlify** and click **Create my deploy hook URL**. Copy it now: we only show it once."
+    ],
+    body: [
+      { heading: "Vercel" },
+      "In your team's **Settings**, open **Webhooks** and click **Create webhook**. Pick the **Deployment succeeded** event and your project, then paste the URL. Copy the secret Vercel shows into **Vercel webhook secret** and click **Save secret**.",
+      { heading: "Netlify" },
+      "Open the site, then **Site configuration**, **Notifications** and **Deploy notifications**. Add an **HTTP POST request** for **Deploy succeeded** and paste the URL. To have Netlify sign each request, set a JWS secret token there and save the same token here.",
+      { heading: "What happens on each deploy" },
+      "When a production deploy succeeds, we rerun the site's audit and post the score change, new critical problems and what got fixed to your alert channels. The panel shows the last deploy and links to its report. Preview deploys, deploys for other domains and deploys that arrive within 10 minutes of the last audit are skipped.",
+      "Once you save a secret, deploys that aren't signed with it are turned away.",
+      { heading: "Remove it" },
+      "Click **Remove deploy hook**, then delete it in Vercel or Netlify too. **Get a new URL** replaces the old URL, and the old one stops working."
+    ],
+    related: ["monitoring-and-alerts", "webhooks", "plans"]
+  },
+  {
+    slug: "send-to-trackers",
+    category: "connect",
+    title: "Send problems to HubSpot, ClickUp, Trello, monday.com or Notion",
+    summary: "Turn a report's problems into tasks, cards, items or pages in the tool your team already uses.",
+    keywords: [
+      "hubspot",
+      "clickup",
+      "trello",
+      "monday",
+      "monday.com",
+      "notion",
+      "tasks",
+      "tickets",
+      "project management",
+      "issue tracker"
+    ],
+    steps: [
+      "Open a report, go to the **Pages** tab and find **Put these problems where your team already works**.",
+      "Pick your tool under **Issue tracker**, paste its details and click **Connect**.",
+      "Click **Send problems**."
+    ],
+    body: [
+      {
+        list: [
+          "**HubSpot**: a private app token (starts with pat-), your account ID and, if you like, an owner ID. Each problem becomes a CRM task due in 7 days.",
+          "**ClickUp**: an API token (starts with pk_) and the list ID (the number after /li/ in the list's address). Each problem becomes a task tagged seo.",
+          "**Trello**: an API key from a Power-Up, an API token and the list ID. Each problem becomes a card at the top of the list.",
+          "**monday.com**: an access token (your avatar, Developers, My access tokens), the board ID and, if you like, a group ID. Each problem becomes an item, with the details posted as an update.",
+          "**Notion**: an internal integration secret and the database link. Add the integration to the database under **Connections** first. Each problem becomes a page."
+        ]
+      },
+      "We send critical problems and warnings, up to 25 per click; click again for the next batch. Each one gets what we saw, how to fix it, when it counts as done and a link back to the report. Problems already sent are skipped, and the panel lists everything that's already in a tracker.",
+      "GitHub Issues, GitLab, Linear, Jira and Asana connect from the same panel. Your tokens are encrypted when they're saved.",
+      { heading: "Disconnect" },
+      "Click **Disconnect** next to the tool. Tasks already created stay where they are."
+    ],
+    related: ["repair-queue", "webhooks"]
+  },
+  {
+    slug: "site-migration",
+    category: "fixes",
+    title: "Move to a new site without losing traffic",
+    summary:
+      "Build a redirect map from your old site to the new one, export it for your server or platform, and compare every page before you switch.",
+    keywords: [
+      "migration",
+      "redirects",
+      "redirect map",
+      "301",
+      "relaunch",
+      "redesign",
+      "new domain",
+      "staging",
+      "htaccess",
+      "nginx"
+    ],
+    steps: [
+      "Audit the new or staging site as well as the old one.",
+      "Open the old site's report, go to the **Insights** tab and find **Move to a new site without losing traffic**.",
+      "Pick the new site's report. If you like, paste more old addresses, one per line.",
+      "Click **Build the redirect map**."
+    ],
+    body: [
+      "We collect old addresses from the crawl, Search Console, pages with backlinks, your sitemaps and the Wayback Machine, up to 5000. Each one is matched to a page on the new site as Sure, Likely, Check or No match, with its clicks and backlinks next to it so you fix the valuable ones first. Images and files map one to one. Pages with no match get no rule: rebuild them, or let them return 410.",
+      "Export the map as a spreadsheet (CSV), nginx, Apache .htaccess, a Shopify import, Cloudflare bulk redirects, Netlify _redirects, vercel.json or next.config.js. If the old site's Shopify store is connected for fixes, you can add the Sure and Likely redirects to it in one click.",
+      { heading: "Before and after, page by page" },
+      "Under the map, we compare each old page with its match: whether it still loads and can be indexed, and whether the title, description, heading, text, internal links, structured data or score changed. Pages missing from the new site are listed too, and we warn you if the staging site blocks search engines."
+    ],
+    related: ["repair-queue", "first-audit"]
+  },
+  {
     slug: "billing",
     category: "plans",
-    title: "Manage billing, invoices and cancelling",
-    summary: "Change or cancel your plan, update your card and download invoices from Billing.",
-    keywords: ["billing", "invoice", "receipt", "cancel", "card", "payment", "annual", "yearly", "failed payment"],
+    title: "Manage billing, cancel or pause your plan",
+    summary:
+      "Cancel or pause in the app, switch plans, update your card, download invoices and what happens when a payment fails.",
+    keywords: [
+      "billing",
+      "invoice",
+      "receipt",
+      "cancel",
+      "pause",
+      "downgrade",
+      "card",
+      "payment",
+      "annual",
+      "yearly",
+      "failed payment",
+      "renewal"
+    ],
     body: [
-      "Open **Billing** in the app and click **Manage billing**. The billing portal lets you cancel or change your plan, update your card and download invoices. Payment history is on the Billing page too.",
-      "Tick **Pay yearly** when you upgrade to be billed once a year.",
-      "Plans renew automatically until you cancel. Cancel any time from the billing portal or by emailing support.",
+      "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
+      "Tick **Pay yearly** when you upgrade to be billed once a year. Plans renew automatically, and we email you before a yearly renewal.",
+      { heading: "Cancel your plan" },
+      "Click **Cancel plan** next to your renewal date on the Billing page. You can tell us why, and depending on the reason you may see one offer before you confirm: a pause, a cheaper plan, yearly billing or a discount. Take it or click **Cancel** anyway: there is only ever one offer.",
+      "Your plan stays on until the end of the period you paid for and doesn't renew. Changed your mind? Click **Keep my plan** any time before it ends. Afterwards, reports you made on the plan stay readable for 14 days and stay in your account after that.",
+      { heading: "Pause instead" },
+      "When a pause is offered, pick 1, 2 or 3 months. You aren't charged while paused, reports you made stay readable, and the plan resumes on its own. Click **Resume now** on the Billing page to come back early.",
+      { heading: "Move from Agency Workspace to Pro" },
+      "If price is the reason you cancel Agency Workspace, you can switch to Pro instead. Every report stays unlocked and weekly checks and AI answer tracking carry on, while client branding, report domains and the audit widget turn off. The switch happens at your next renewal, so nothing changes until then.",
       { heading: "If a payment fails" },
-      "We email you and pause the plan. Your reports stay safe. Update your card under **Billing** and the plan picks up again."
+      "We email you straight away and retry the card. Your reports and settings stay safe. If it still fails we remind you on day 3 and day 7, and the reminders stop as soon as the card works. Update your card under **Billing** and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it.",
+      "Installed through the Shopify App Store? Billing, cancelling and pausing go through Shopify."
     ],
     related: ["refunds", "plans", "delete-account"]
   },
@@ -534,6 +791,10 @@ export const HELP_ARTICLES = [
     summary: "Share your referral link: friends get 20% off their first Fix Pack, and you get 20% off your next one.",
     keywords: ["referral", "refer", "affiliate", "commission", "partner", "discount", "invite friend"],
     body: [
+      {
+        whenOff: "referrals",
+        text: "Referrals aren't open yet. When they open, your link appears on the **Billing** page and this page will say so."
+      },
       "Your link is on the **Billing** page under **Give 20%, get 20%**. It looks like seofixkit.com/?ref=YOURCODE.",
       "Anyone who signs up through it and hasn't paid before gets 20% off their first Fix Pack, applied at checkout.",
       "When their Fix Pack is paid (and not refunded), you get a one-time 20% discount on your next Fix Pack or first month of Pro."
@@ -568,8 +829,13 @@ export const HELP_ARTICLES = [
         code: 'curl -X POST https://seofixkit.com/v1/audits \\\n  -H "Authorization: Bearer $SEOFIXKIT_KEY" \\\n  -H "content-type: application/json" \\\n  -d \'{"url":"https://example.com/"}\''
       },
       "Poll `GET /v1/audits/{audit_id}` until `status` is `complete`, or subscribe to the `audit.completed` [webhook](/docs/webhooks). Then read `/issues` or `/report`.",
+      { heading: "Manage sites" },
+      'Add sites with `POST /v1/projects` or `POST /v1/projects/bulk`. Then `GET /v1/sites/{host}/settings` shows verification, the weekly check, uptime and page segments, and `PATCH` the same path changes them, for example `{"weekly_check":{"enabled":true,"interval_days":7}}`. Every endpoint is listed at `/docs/api`.',
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
+      "To keep a client or script within budget, choose Set cap next to a key under Alerts & API. Each API call and each MCP tool call uses one unit. Once a key reaches its monthly cap it gets a 429 with code `API_KEY_MONTHLY_LIMIT` until the 1st of next month (UTC). Your other keys keep working.",
+      { heading: "Brand and country filters" },
+      'Search Console queries can split branded from non-branded searches with the filter `{"dimension":"brandedClassification","expression":"NON_BRANDED"}`. Google accepts only `equals` here and won’t combine it with a query filter. To match several countries or devices in one call, use `filterLists`, for example `[{"dimension":"device","expressions":["MOBILE","TABLET"]}]`.',
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
     ],
     related: ["webhooks", "mcp"]
@@ -583,7 +849,8 @@ export const HELP_ARTICLES = [
     body: [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
-      "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge`, and `repair_action.drafted`, `.approved`, `.applied`, `.fixed` and `.regressed`.",
+      "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `crawlers.silent`, `connection.broken`, `site.expiring` and `lead.created` (a new audit-widget lead).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {
@@ -644,21 +911,24 @@ export const HELP_PATHS = HELP_ARTICLES.map((article) => `/docs/${article.slug}`
 
 for (const article of HELP_ARTICLES) article.updated ||= UPDATED;
 
-const markdownBlock = (block, origin) => {
+const markdownBlock = (block, origin, installs = {}) => {
   const links = (text) => text.replace(/\]\((\/[^)\s]*)\)/g, `](${origin}$1)`);
   if (typeof block === "string") return links(block);
   if (block.heading) return `## ${block.heading}`;
   if (block.steps) return block.steps.map((step, index) => `${index + 1}. ${links(step)}`).join("\n");
   if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
   if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
+  if (block.whenOff) return installs.features?.[block.whenOff] === false ? `> ${links(block.text)}` : "";
   if (block.note) return `> ${links(block.note)}`;
+  if (block.install) return installs[block.install] ? `[${block.label}](${installs[block.install]})` : "";
   return "";
 };
 
-export function helpArticleMarkdown(article, origin) {
+export function helpArticleMarkdown(article, origin, installs = {}) {
   const parts = [`# ${article.title}`, article.summary];
   if (article.steps) parts.push(markdownBlock({ steps: article.steps }, origin));
-  for (const block of article.body) parts.push(markdownBlock(block, origin));
+  for (const block of article.body) parts.push(markdownBlock(block, origin, installs));
+  if (!parts.at(-1)) parts.pop();
   const related = (article.related || []).map(helpArticle).filter(Boolean);
   if (related.length)
     parts.push(`## Related\n${related.map((item) => `- [${item.title}](${origin}/docs/${item.slug})`).join("\n")}`);

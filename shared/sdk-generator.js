@@ -17,7 +17,7 @@ export function sdkOperations(spec) {
         pathParams: parameters.filter((parameter) => parameter.in === "path").map((parameter) => parameter.name),
         queryParams: parameters.filter((parameter) => parameter.in === "query").map((parameter) => parameter.name),
         hasBody: Boolean(operation.requestBody),
-        markdown: path.endsWith(".md")
+        markdown: path.endsWith(".md") || Boolean(operation.responses?.[200]?.content?.["text/csv"])
       });
     }
   }

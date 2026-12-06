@@ -5,7 +5,9 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
       url: `${SITE}/about`,
       title: "About",
       fields: { description: "Old about text" },
-      images: { [`${SITE}/img/team.jpg`]: null }
+      images: { [`${SITE}/img/team.jpg`]: null },
+      content:
+        '<!-- wp:paragraph --><p>We make steel widgets for <a href="/">every</a> workshop.</p><!-- /wp:paragraph -->'
     }
   };
   const appPasswords = [];
@@ -24,7 +26,7 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     const f = post.fields;
     return `<!doctype html><html><head><title>${f.title || post.title} – Acme</title>${
       f.description ? `<meta name="description" content="${f.description.replace(/"/g, "&quot;")}">` : ""
-    }${f.jsonLd ? `<script type="application/ld+json">${f.jsonLd}</script>` : ""}</head><body>${Object.entries(
+    }${f.jsonLd ? `<script type="application/ld+json">${f.jsonLd}</script>` : ""}</head><body>${post.content || ""}${Object.entries(
       post.images || {}
     )
       .map(([src, alt]) => `<img src="${src}"${alt === null ? "" : ` alt="${alt}"`}>`)
@@ -38,6 +40,7 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     if (parsed.pathname === "/" && method === "HEAD") {
       return new Response(null, { headers: { link: `<${SITE}/wp-json/>; rel="https://api.w.org/"` } });
     }
+    if (site.indexNowKey && parsed.pathname === `/${site.indexNowKey}.txt`) return new Response(site.indexNowKey);
     if (parsed.pathname === "/wp-json/") {
       return Response.json({
         name: "Acme Widgets",
@@ -98,6 +101,32 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         redirects: Object.entries(site.redirects).map(([from, rule]) => ({ from, ...rule }))
       });
     }
+    if (parsed.pathname === "/wp-json/seofixkit/v1/site-settings") {
+      if (method === "POST") {
+        const body = JSON.parse(init.body);
+        if ("robotsTxt" in body) site.robotsTxt = body.robotsTxt || "";
+        if ("crawlCleanup" in body) site.crawlCleanup = body.crawlCleanup || [];
+        if ("autoRedirects" in body) site.autoRedirects = Boolean(body.autoRedirects);
+        if ("indexNowKey" in body) site.indexNowKey = body.indexNowKey || "";
+        if ("contentSignal" in body) site.contentSignal = body.contentSignal || "";
+        if ("dashboardUrl" in body)
+          site.dashboard = body.dashboardUrl
+            ? { url: body.dashboardUrl, token: body.dashboardToken, connection: body.dashboardConnection }
+            : null;
+        if ("ga4Id" in body) site.ga4Id = body.ga4Id || "";
+      }
+      return Response.json({
+        robotsTxt: site.robotsTxt || "",
+        crawlCleanup: site.crawlCleanup || [],
+        physicalRobots: Boolean(site.physicalRobots),
+        autoRedirects: site.autoRedirects !== false,
+        indexNowKey: site.indexNowKey || "",
+        contentSignal: site.contentSignal || "",
+        dashboard: Boolean(site.dashboard),
+        ga4Id: site.ga4Id || "",
+        ga4Elsewhere: false
+      });
+    }
     if (parsed.pathname === "/wp-json/seofixkit/v1/site-schema") {
       if (method === "POST") site.schema = JSON.parse(init.body).jsonLd;
       return Response.json({ jsonLd: site.schema });
@@ -123,6 +152,14 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         else post.fields[key] = value;
       }
       return Response.json({ id: body.id, fields: post.fields });
+    }
+    if (parsed.pathname === "/wp-json/wp/v2/types/page")
+      return Response.json({ rest_base: "pages", rest_namespace: "wp/v2" });
+    const core = parsed.pathname.match(/^\/wp-json\/wp\/v2\/pages\/(\d+)$/);
+    if (core && authed) {
+      const post = posts[core[1]];
+      if (method === "POST") post.content = JSON.parse(init.body).content;
+      return Response.json({ content: { raw: post.content || "" } });
     }
     const page = postFor(`${parsed.origin}${parsed.pathname}`);
     if (page && method === "GET")

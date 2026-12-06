@@ -362,3 +362,55 @@ test("store markup round 2: expired item plan, locale currency, leftover app cod
     "Leftover code from removed apps or plugins"
   ]);
 });
+
+test("store markup: adult products without hasAdultConsideration", async () => {
+  const { storeMarkupFacts, storeMarkupFindings, looksAdultProduct } = await import("../shared/store-markup.js");
+  const facts = (name, extra = {}, offerExtra = {}) =>
+    storeMarkupFacts([
+      JSON.stringify({
+        "@type": "Product",
+        name,
+        url: `https://shop.example/p/${name.toLowerCase().replace(/\W+/g, "-")}`,
+        ...extra,
+        offers: {
+          "@type": "Offer",
+          price: "10",
+          priceCurrency: "USD",
+          availability: "https://schema.org/InStock",
+          shippingDetails: {},
+          hasMerchantReturnPolicy: {},
+          ...offerExtra
+        }
+      })
+    ]);
+  const page = (path, storeFacts) => ({
+    url: `https://shop.example${path}`,
+    finalUrl: `https://shop.example${path}`,
+    isHtml: true,
+    rendered: { bodyText: "$10" },
+    storeFacts
+  });
+  assert.equal(looksAdultProduct({ name: "Rabbit vibrator" }), true);
+  assert.equal(looksAdultProduct({ name: "Plain mug", category: "Home > Kitchen" }), false);
+  assert.equal(looksAdultProduct({ name: "Gift box", category: "Adult > Novelties" }), true);
+  const pages = [
+    page("/p/rabbit-vibrator", facts("Rabbit vibrator")),
+    page(
+      "/p/labelled",
+      facts("Bondage kit", {}, { hasAdultConsideration: "https://schema.org/SexualContentConsideration" })
+    ),
+    page("/p/mug", facts("Mug")),
+    page("/p/gift", facts("Gift"))
+  ];
+  const googleListings = {
+    merchant: { checked: true, products: [{ productAttributes: { link: "https://shop.example/p/gift", adult: true } }] }
+  };
+  const adult = storeMarkupFindings({ pages, googleListings }).find(
+    (item) => item.title === "Adult products aren't labelled in markup"
+  );
+  assert.ok(adult);
+  assert.match(adult.evidence, /rabbit-vibrator/);
+  assert.match(adult.evidence, /\/p\/gift/);
+  assert.match(adult.evidence, /1 marked adult/);
+  assert.doesNotMatch(adult.evidence, /labelled|mug/);
+});

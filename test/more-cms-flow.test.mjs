@@ -205,6 +205,28 @@ test("WordPress: 404 log with suggested redirects, saving redirects, and site-wi
   assert.deepEqual(wp.site.notFound, {});
   await call(`/api/reports/${REPORT}/wordpress-site/schema`, { connectionId, jsonLd: site.siteSchemaDraft });
   assert.equal(wp.site.schema, site.siteSchemaDraft);
+  assert.equal(site.autoRedirects, true, "address-change redirects are on by default");
+  const off = await (
+    await call(`/api/reports/${REPORT}/wordpress-site/settings`, { connectionId, autoRedirects: false })
+  ).json();
+  assert.equal(off.autoRedirects, false);
+  assert.equal(wp.site.autoRedirects, false);
+
+  const widget = await (
+    await call(`/api/reports/${REPORT}/wordpress-site/settings`, { connectionId, dashboard: true })
+  ).json();
+  assert.equal(widget.dashboard, true);
+  assert.equal(wp.site.dashboard.url, "https://seofixkit.com/api/wordpress/dashboard");
+  assert.equal(wp.site.dashboard.connection, connectionId);
+  assert.match(wp.site.dashboard.token, /^[0-9a-f]{64}$/);
+  const tagged = await (
+    await call(`/api/reports/${REPORT}/wordpress-site/settings`, { connectionId, ga4Id: "g-abc123xyz" })
+  ).json();
+  assert.equal(tagged.ga4Id, "G-ABC123XYZ");
+  const bad = await call(`/api/reports/${REPORT}/wordpress-site/settings`, { connectionId, ga4Id: "UA-1234-1" });
+  assert.equal(bad.status, 400, "old Universal Analytics IDs are refused");
+  await call(`/api/reports/${REPORT}/wordpress-site/settings`, { connectionId, dashboard: false });
+  assert.equal(wp.site.dashboard, null);
 });
 
 test("Contentful, Sanity, HubSpot and Wix adapters read and write the SEO fields, and undo", async () => {
