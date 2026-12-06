@@ -17,6 +17,7 @@ import { languageCode } from "../../shared/rank-tracking.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 
 const MAPS_URL = "https://google.serper.dev/maps";
 const PLACES_URL = "https://google.serper.dev/places";
@@ -45,17 +46,23 @@ async function serperPlaces(env, url, body, fetcher, now, allowance) {
     if (hit && now - Date.parse(hit.checkedAt) < CACHE_MS) return hit.places;
   }
   if (!allowance.take(MAPS_COST_USD)) throw new BudgetSpent("budget");
-  const response = await fetcher(url, {
-    method: "POST",
-    headers: { "x-api-key": String(env.SERPER_API_KEY), "content-type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  if (!response.ok) throw new Error(`Google Maps results API answered ${response.status}`);
-  const places = parsePlaces(await response.json());
+  let places;
+  try {
+    const response = await fetcher(url, {
+      method: "POST",
+      headers: { "x-api-key": String(env.SERPER_API_KEY), "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    if (!response.ok) throw new Error(`Google Maps results API answered ${response.status}`);
+    places = parsePlaces(await response.json());
+  } catch (error) {
+    if (!vendorCallBilled(error)) allowance.refund(MAPS_COST_USD);
+    throw error;
+  }
   await env.REPORTS?.put(key, JSON.stringify({ places, checkedAt: new Date(now).toISOString() }), {
     httpMetadata: { contentType: "application/json" }
-  });
+  }).catch(() => null);
   return places;
 }
 
@@ -141,7 +148,13 @@ export async function localRankGridForAudit(
     };
     const points = gridPoints(pin.lat, pin.lng, size, spacingKm);
     const jobs = keywords.flatMap((keyword) => points.map((point) => ({ keyword, point })));
+    const startedAt = Date.now();
+    let outOfTime = false;
     const answers = await runBounded(jobs, CONCURRENCY, async ({ keyword, point }) => {
+      if (Date.now() - startedAt > PAID_DATA_DEADLINE_MS) {
+        outOfTime = true;
+        return { keyword, places: [], cell: { ...point, rank: null, top3: [] } };
+      }
       try {
         const places = await serperPlaces(
           env,
@@ -161,6 +174,11 @@ export async function localRankGridForAudit(
         return { keyword, places: [], cell: { ...point, rank: null, top3: [] } };
       }
     });
+    if (outOfTime) {
+      warnings.push(
+        "Google Maps answered slowly, so part of the grid was not checked this time. It is checked on the next audit."
+      );
+    }
     const rows = keywords.map((keyword) => {
       const cells = answers.filter((cell) => cell.keyword === keyword).map((answer) => answer.cell);
       return { keyword, cells, summary: keywordGridSummary(cells), rivals: topRivals(cells, business) };

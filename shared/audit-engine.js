@@ -5496,11 +5496,11 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T03:12:33Z",
+  "/": "2026-12-06T03:42:04Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-06T02:50:45Z",
-  "/pricing": "2026-12-06T02:50:45Z",
+  "/pricing": "2026-12-06T03:42:04Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
