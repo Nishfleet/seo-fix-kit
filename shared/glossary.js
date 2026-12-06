@@ -574,4 +574,56 @@ export const GLOSSARY = [
   )
 ];
 
+const LEADS = {
+  "robots-txt": "Robots.txt is a plain-text file at the root of a host that tells crawlers which paths they may fetch.",
+  "xml-sitemap":
+    "An XML sitemap is a file listing the URLs you want search engines to find, optionally with the date each one last changed (lastmod).",
+  "faceted-navigation":
+    "Faceted navigation is the set of filters on category pages (size, colour, price) that each create a new URL.",
+  hydration:
+    "Hydration is the step where client-side JavaScript takes over server-rendered HTML and makes it interactive.",
+  "keyword-cannibalization":
+    "Keyword cannibalization is when two or more pages on one site compete for the same search query.",
+  "search-intent":
+    "Search intent is what a searcher actually wants from a query: to learn, compare, buy or reach a specific site.",
+  "e-e-a-t":
+    "E-E-A-T stands for Experience, Expertise, Authoritativeness and Trust: the qualities Google's search quality rater guidelines use to judge content.",
+  "core-web-vitals":
+    "Core Web Vitals are Google's three user-experience metrics measured from real visits: LCP for loading, INP for responsiveness and CLS for visual stability.",
+  cls: "CLS (Cumulative Layout Shift) is a score for how much visible content moves around unexpectedly while a page loads.",
+  "render-blocking":
+    "Render-blocking resources are the CSS and synchronous JavaScript in the head that the browser must load before it can draw the page.",
+  "structured-data":
+    "Structured data is machine-readable facts about a page, usually as schema.org JSON-LD, such as a product's price or an article's author.",
+  breadcrumbs:
+    "Breadcrumbs are a trail of links showing where a page sits in the site (Home › Shoes › Running), often marked up with BreadcrumbList.",
+  "open-graph":
+    "Open Graph tags (og:title, og:description, og:image) control how a link looks when shared on social networks and in chat apps.",
+  entity:
+    "An entity is a distinct, well-defined thing (a person, business, product or place) that search and AI engines recognise across sources.",
+  "anchor-text":
+    "Anchor text is the clickable words of a link, which tell search engines what the linked page is about.",
+  backlinks: "Backlinks are links from other websites to yours.",
+  "referring-domains":
+    "Referring domains are the distinct websites linking to you, counting each site once however many links it has.",
+  "x-default":
+    "x-default is the hreflang value for the page to show when no listed language or region matches the searcher.",
+  "ai-overviews":
+    "AI Overviews are AI-generated summaries Google shows above or among search results, with links to the pages they draw from.",
+  "ai-crawlers":
+    "AI crawlers are bots run by AI companies, such as GPTBot and OAI-SearchBot (OpenAI), ClaudeBot (Anthropic), PerplexityBot and Google-Extended, that fetch pages for training or for live answers.",
+  "share-of-voice":
+    "Share of voice is how often your brand is mentioned or cited compared with competitors, across a set of searches or AI prompts.",
+  impressions:
+    "Impressions are, in Search Console, the number of times a URL from your site appeared in search results someone saw.",
+  nap: "NAP consistency means keeping a local business's Name, Address and Phone number identical everywhere it appears online.",
+  "local-business-schema":
+    "LocalBusiness schema is structured data that describes a physical business: name, address, phone, opening hours and location.",
+  https: "HTTPS means serving a site over an encrypted TLS connection.",
+  indexnow:
+    "IndexNow is an open protocol that lets a site tell participating search engines (Bing, Yandex, Seznam and others) instantly when URLs change."
+};
+
+for (const entry of GLOSSARY) entry.lead = LEADS[entry.slug] || entry.definition;
+
 export const GLOSSARY_BY_SLUG = new Map(GLOSSARY.map((entry) => [entry.slug, entry]));
