@@ -41,6 +41,7 @@ import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./Rep
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 const LogAnalysisPanel = lazy(() =>
@@ -420,9 +421,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {rerunStatus === "loading" ? "Checking…" : "Check again"}
             </button>
             <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
-            <a className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
+            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
-            </a>
+            </DownloadLink>
             <a
               className="app-button-secondary"
               href={`/api/reports/${report.id}/brief.md`}

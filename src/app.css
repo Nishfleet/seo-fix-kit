@@ -7198,3 +7198,13 @@
   gap: var(--space-8);
   margin: var(--space-8) 0 var(--space-16);
 }
+
+.download-error {
+  color: var(--error);
+  display: block;
+  flex-basis: 100%;
+  order: 99;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 6px;
+}

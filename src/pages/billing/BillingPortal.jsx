@@ -16,6 +16,7 @@ import { statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
@@ -79,10 +80,8 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
             must keep for accounting and tax stay, with your email, site and notes removed. This can’t be undone.
           </p>
           <p className="app-card-subtle">
-            <a download href="/api/account/export">
-              Download my data
-            </a>{" "}
-            first if you want a copy: one JSON file with every record stored under your email.
+            <DownloadLink href="/api/account/export">Download my data</DownloadLink> first if you want a copy: one JSON
+            file with every record stored under your email.
           </p>
         </div>
       </div>
@@ -379,9 +378,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                           </Link>
                         )}
                         {request.briefPath && (
-                          <a className="app-button-secondary" href={request.briefPath}>
+                          <DownloadLink className="app-button-secondary" href={request.briefPath}>
                             Download brief
-                          </a>
+                          </DownloadLink>
                         )}
                         {request.deliveryUrl && (
                           <a className="app-button" href={request.deliveryUrl} target="_blank" rel="noreferrer">

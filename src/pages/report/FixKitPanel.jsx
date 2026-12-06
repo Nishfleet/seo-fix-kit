@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const GitLabMergeRequest = lazy(() => import("./GitLabMergeRequest.jsx"));
 const GitHubPullRequest = lazy(() =>
@@ -59,9 +60,9 @@ export function FixKitDownload({ reportId }) {
           ))}
         </ul>
       </div>
-      <a className="app-button" download href={fixKitDownloadUrl(reportId)}>
+      <DownloadLink className="app-button" href={fixKitDownloadUrl(reportId)}>
         Download fix files (.zip)
-      </a>
+      </DownloadLink>
       <Suspense fallback={null}>
         <GitHubPullRequest reportId={reportId} />
         <GitLabMergeRequest reportId={reportId} />
