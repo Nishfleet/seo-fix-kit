@@ -6313,6 +6313,23 @@
   gap: 0.25rem;
 }
 
+.content-score-form .inline-fields {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.content-score-form .inline-fields > span {
+  min-width: 2.5rem;
+}
+
+.content-score-form .inline-fields label {
+  align-items: center;
+  display: flex;
+  gap: 0.375rem;
+}
+
 .content-score-card {
   border-top: 1px solid var(--line, #ddd);
   margin-top: 1.25rem;

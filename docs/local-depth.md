@@ -62,3 +62,11 @@ On Pro and Agency Workspace, a connected Business Profile listing is watched for
 Each 1 or 2 star review that comes in sends an audit email (unless the owner stopped audit emails), a push alert and the `review.low_star` webhook, which chat URLs get by default. The owner can switch the watch off, or opt in to automatic replies to new 4 and 5 star reviews. Replies are written by the same review reply writer and count against the plan's monthly AI allowance. At most 20 are posted per site per day. Every automatic reply is logged in D1 table `review_auto_replies` and listed under the setting, where Remove reply deletes it from Google. Low-star reviews are never answered automatically.
 
 Settings live in D1 table `review_watch` (migration 0206), which also keeps the last 300 review ids seen. The monitoring cron lane runs `runReviewWatch` every 15 minutes and checks up to 10 due sites per run.
+
+## Editing the Business Profile
+
+On paid plans, the Local depth panel edits the connected listing directly through the Business Information API (`locations.patch` with an `updateMask`): the description, the website, the opening hours, the primary category, the free-form services, and new photos (v4 `media`, from an https address). The current primary category moves to the additional categories. Structured services stay as they are.
+
+Each change shows a before and after preview first. One change can go to every location on the account whose website is this site, up to 50 at a time. Every change is logged in D1 table `gbp_edits` (migration 0207) with the previous value, and Undo sends that value back (for a photo, it deletes the photo).
+
+The log shows each edit's state: sent, under Google's review (the field is in `getGoogleUpdated`'s `pendingMask`), live (the listing now shows the new value), or changed on Google (Google shows something else, which usually means it rejected or overrode the edit). When Google has changed a field itself (`metadata.hasGoogleUpdated`), the panel shows both versions with "Keep mine", which sends your value again, and "Take Google's", which saves Google's value as yours. Both are logged and can be undone.

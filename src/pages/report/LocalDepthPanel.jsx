@@ -3,6 +3,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import GbpEditor from "./GbpEditor.jsx";
 import GooglePosts from "./GooglePosts.jsx";
 import ReviewWatch from "./ReviewWatch.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
@@ -454,6 +455,7 @@ export default function LocalDepthPanel({ depth, reportId }) {
         </p>
       )}
       {reportId && <ReviewReplies reportId={reportId} />}
+      {reportId && depth.askMaps && <GbpEditor reportId={reportId} />}
       {reportId && depth.askMaps && <GooglePosts reportId={reportId} />}
     </section>
   );
