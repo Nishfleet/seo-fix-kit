@@ -144,7 +144,7 @@ function createServer(request, env, ctx) {
       title: "Check one page",
       annotations: { title: "Check one page", ...READ_ONLY_WEB },
       description:
-        "Check one public page in a real browser and return its SEO score and problems. Without a paid plan the problems are summarized by area and severity; on a paid plan you get every problem with its evidence and fix.",
+        "Check one public page in a real browser and return its SEO score and problems. Without a paid plan the problems are summarized by area and severity; on a paid plan you get every problem with its evidence and fix. Use it when the user asks about a single page and doesn't need a full site audit.",
       inputSchema: z.object({ url: z.string().describe("Public page URL, like https://example.com/about") })
     },
     ({ url }) => call("/v1/page-check", apiPageCheck, { method: "POST", body: { url } })
@@ -255,7 +255,8 @@ function createServer(request, env, ctx) {
     {
       title: "List audits",
       annotations: { title: "List audits", ...READ_ONLY },
-      description: "List your recent audits with their status. Needs an API key.",
+      description:
+        "List your recent audits with their status. Needs an API key. Use it when you need an audit_id for the other tools. Example: 'show my last audits for example.com'.",
       inputSchema: z.object({})
     },
     () => call("/v1/audits", apiListAudits)
@@ -279,7 +280,7 @@ function createServer(request, env, ctx) {
       title: "Get audit issues",
       annotations: { title: "Get audit issues", ...READ_ONLY },
       description:
-        "Get a finished audit's problems with evidence and fixes. Needs an API key. Without a paid plan it returns counts by area and severity, plus a link to unlock the details.",
+        "Get a finished audit's problems with evidence and fixes. Needs an API key. Without a paid plan it returns counts by area and severity, plus a link to unlock the details. Use it after get_audit says the audit is finished, to see what to fix first. Example: 'what should I fix on example.com?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/issues`, apiGetAuditIssues)
@@ -291,7 +292,7 @@ function createServer(request, env, ctx) {
       title: "Get audit report",
       annotations: { title: "Get audit report", ...READ_ONLY },
       description:
-        "Get a finished audit's full report: score, per-page scores, problems and repair plan. Needs an API key. Without a paid plan it returns the score and a locked summary, plus a link to unlock the details.",
+        "Get a finished audit's full report: score, per-page scores, problems and repair plan. Needs an API key. Without a paid plan it returns the score and a locked summary, plus a link to unlock the details. Use it when you need every check and page, not just the issue list. Example: 'give me the full report for my last audit'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/report`, apiGetAuditReport)
@@ -303,7 +304,7 @@ function createServer(request, env, ctx) {
       title: "Get paid ads audit",
       annotations: { title: "Get paid ads audit", ...READ_ONLY },
       description:
-        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. When the customer connected Microsoft Advertising, paidAds.microsoftAccount has the same audit for that account. Needs an API key; without a paid plan it returns counts only.",
+        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. When the customer connected Microsoft Advertising, paidAds.microsoftAccount has the same audit for that account. Needs an API key; without a paid plan it returns counts only. Example: 'which search terms waste money in my Google Ads?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/paid-ads`, apiGetPaidAds)
@@ -354,7 +355,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads) or paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) to the customer's connected account. Change types: add_negative_keyword (to the campaigns that wasted money on it), pause_keyword (keywords with spend and clicks but no conversions, only proposed when the account tracks conversions) and raise_budget (budget-limited campaigns that convert at or below the account's cost per conversion, funded by the wasted spend the negatives stop; the id fixes the exact new amount). Each change has a label to show the owner. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan.",
+        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads) or paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) to the customer's connected account. Change types: add_negative_keyword (to the campaigns that wasted money on it), pause_keyword (keywords with spend and clicks but no conversions, only proposed when the account tracks conversions) and raise_budget (budget-limited campaigns that convert at or below the account's cost per conversion, funded by the wasted spend the negatives stop; the id fixes the exact new amount). Each change has a label to show the owner. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan. Example: 'add the suggested negative keywords to my account'.",
       inputSchema: z.object({
         audit_id: auditId,
         change_ids: z
@@ -392,12 +393,15 @@ function createServer(request, env, ctx) {
       inputSchema: z.object({
         audit_id: auditId,
         ad_group_id: z.string().describe("id from paidAds.account.adGroups or paidAds.microsoftAccount.adGroups"),
-        headlines: z.array(z.string()).min(3).max(15),
-        descriptions: z.array(z.string()).min(2).max(4),
-        path1: z.string().optional(),
-        path2: z.string().optional(),
+        headlines: z.array(z.string()).min(3).max(15).describe("3 to 15 ad headlines, each at most 30 characters"),
+        descriptions: z.array(z.string()).min(2).max(4).describe("2 to 4 ad descriptions, each at most 90 characters"),
+        path1: z.string().optional().describe("First display URL path, like seo-audit"),
+        path2: z.string().optional().describe("Second display URL path, like pricing"),
         final_url: z.string().optional().describe("Defaults to the ad group's current landing page"),
-        platform: z.enum(["google", "microsoft"]).optional(),
+        platform: z
+          .enum(["google", "microsoft"])
+          .optional()
+          .describe("Ad account to publish to: google (default) or microsoft"),
         confirm: z.literal(true).describe("true only after the owner approved this exact ad")
       })
     },
@@ -414,7 +418,7 @@ function createServer(request, env, ctx) {
       title: "Domain authority and links",
       annotations: { title: "Domain authority and links", ...READ_ONLY_WEB },
       description:
-        "Authority score (0-100), referring-domain count and strongest referring domains for any domain, plus the link gap against up to 5 competitors (domains that link to them but not to you). From Common Crawl's monthly web graph. For sites audited on a paid plan and their competitors it also lists page-level backlinks with anchor text (links.backlinks). Needs an API key; without a paid plan it returns the score and counts only.",
+        "Authority score (0-100), referring-domain count and strongest referring domains for any domain, plus the link gap against up to 5 competitors (domains that link to them but not to you). From Common Crawl's monthly web graph. For sites audited on a paid plan and their competitors it also lists page-level backlinks with anchor text (links.backlinks). Needs an API key; without a paid plan it returns the score and counts only. Use it when the user asks who links to a site or how their links compare with rivals. Example: 'who links to example.com?'.",
       inputSchema: z.object({
         domain: z.string().describe("Domain or URL, like example.com"),
         competitors: z.array(z.string()).max(5).optional().describe("Competitor domains, like rival.com")
@@ -435,7 +439,7 @@ function createServer(request, env, ctx) {
       title: "Link opportunities",
       annotations: { title: "Link opportunities", ...READ_ONLY },
       description:
-        "One ranked list of sites to ask for a link, for the site of a finished audit. Joins sites that link to your competitors but not to you (Common Crawl), sites ranking in Google for your tracked keywords (saved results pages), sites ChatGPT, Claude, Perplexity, Gemini and Google AI Overviews cite for your buyers' questions, and your uploaded server logs (sites already sending visits are left out; pages AI crawlers read most are listed). Sites you already contacted are moved to outreach. Also returns each tracked keyword's Google position over time (serpHistory). Needs an API key and a paid plan; without one it returns counts only.",
+        "One ranked list of sites to ask for a link, for the site of a finished audit. Joins sites that link to your competitors but not to you (Common Crawl), sites ranking in Google for your tracked keywords (saved results pages), sites ChatGPT, Claude, Perplexity, Gemini and Google AI Overviews cite for your buyers' questions, and your uploaded server logs (sites already sending visits are left out; pages AI crawlers read most are listed). Sites you already contacted are moved to outreach. Also returns each tracked keyword's Google position over time (serpHistory). Needs an API key and a paid plan; without one it returns counts only. Use it when the user wants sites to ask for a link. Example: 'where can I get links like my competitors?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/link-opportunities`, apiGetLinkOpportunities)
@@ -477,7 +481,7 @@ function createServer(request, env, ctx) {
       title: "Post stacks",
       annotations: { title: "Post stacks", ...READ_ONLY },
       description:
-        "Post stacks for the site of a finished audit: per keyword, one original post per owned channel (LinkedIn, Facebook Page, Google Doc, GitHub Gist, YouTube community, your own subreddit, Instagram, Medium, X) pointing at your page, each with its draft, a prefilled composer link, where it was posted, whether it is live with the link, and whether it shows in saved Google results. Also lists tracked keywords not yet in the top 3 that have no stack (candidates). Needs an API key and a paid plan; without one it returns counts only.",
+        "Post stacks for the site of a finished audit: per keyword, one original post per owned channel (LinkedIn, Facebook Page, Google Doc, GitHub Gist, YouTube community, your own subreddit, Instagram, Medium, X) pointing at your page, each with its draft, a prefilled composer link, where it was posted, whether it is live with the link, and whether it shows in saved Google results. Also lists tracked keywords not yet in the top 3 that have no stack (candidates). Needs an API key and a paid plan; without one it returns counts only. Use it before record_post or check_posts, to find a stack_id. Example: 'which posts have I planned?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/post-stacks`, apiPostStacks)
@@ -568,7 +572,7 @@ function createServer(request, env, ctx) {
       title: "Google results insights",
       annotations: { title: "Google results insights", ...READ_ONLY },
       description:
-        "What the saved Google results pages for an audit's tracked keywords show, with no new data calls: result features per keyword (AI Overview and where it sits, featured snippet owner, People also ask, videos, local pack, shopping) and whether the site shows above the fold; People also ask questions the ranking page does not answer; keywords where the wrong page ranks or Google switches pages; where the rank check and the connected Search Console average disagree by 3+ places or on the page; click-weighted share of voice against named competitors and its weekly trend; competitors found in the results; keyword groups with totals; topic clusters (keywords sharing 3+ result URLs); rank drops past the alert threshold; and a daily turbulence index for the market across all tracked results. Needs an API key and a paid plan; without one it returns counts only.",
+        "What the saved Google results pages for an audit's tracked keywords show, with no new data calls: result features per keyword (AI Overview and where it sits, featured snippet owner, People also ask, videos, local pack, shopping) and whether the site shows above the fold; People also ask questions the ranking page does not answer; keywords where the wrong page ranks or Google switches pages; where the rank check and the connected Search Console average disagree by 3+ places or on the page; click-weighted share of voice against named competitors and its weekly trend; competitors found in the results; keyword groups with totals; topic clusters (keywords sharing 3+ result URLs); rank drops past the alert threshold; and a daily turbulence index for the market across all tracked results. Needs an API key and a paid plan; without one it returns counts only. Use it when the user asks why rankings moved or which search features to win. Example: 'which People Also Ask questions am I missing?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-insights`, apiGetSerpInsights)
@@ -658,11 +662,15 @@ function createServer(request, env, ctx) {
       title: "Keyword gap against competitors",
       annotations: { title: "Keyword gap against competitors", ...PAID_CALL },
       description:
-        "Keywords that up to 5 competitor domains rank for in their top 20 where the audited site ranks lower or not at all, merged into one list sorted by how many competitors rank, with every domain's branded terms removed. groups splits the list by search intent (commercial, transactional, informational, navigational) with volume totals. Each keyword has volume, CPC, difficulty, the audited site's position and each competitor's position and URL; competitors gives each domain's estimated organic traffic and keyword count. One paid call from the plan's monthly data allowance per new domain, the audited site included; cached 14 days. Needs an API key and a paid plan.",
+        "Keywords that up to 5 competitor domains rank for in their top 20 where the audited site ranks lower or not at all, merged into one list sorted by how many competitors rank, with every domain's branded terms removed. groups splits the list by search intent (commercial, transactional, informational, navigational) with volume totals. Each keyword has volume, CPC, difficulty, the audited site's position and each competitor's position and URL; competitors gives each domain's estimated organic traffic and keyword count. One paid call from the plan's monthly data allowance per new domain, the audited site included; cached 14 days. Needs an API key and a paid plan. Use it when the user wants keywords competitors rank for and they don't. Example: 'what keywords does rival.com get that I don't?'.",
       inputSchema: z.object({
         audit_id: auditId,
         competitors: z.array(z.string().max(200)).min(1).max(5).describe("Domains, like rival.com"),
-        country: z.string().length(2).optional()
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Two-letter country code for the search market, like us or gb")
       })
     },
     ({ audit_id, ...body }) =>
@@ -675,11 +683,18 @@ function createServer(request, env, ctx) {
       title: "Find search competitors",
       annotations: { title: "Find search competitors", ...PAID_CALL },
       description:
-        "The domains that keep showing up in Google's results for the audited site's keywords, with their share of those results. It reads the results already stored for the site's tracked keywords first, at no cost; when that finds fewer than 3, one paid call returns the domains that share the most ranking keywords with the site, with shared keywords, average position, keyword count and estimated traffic (cached 14 days). Pass source stored to never spend. Feed the domains to keyword_gap. Needs an API key and a paid plan.",
+        "The domains that keep showing up in Google's results for the audited site's keywords, with their share of those results. It reads the results already stored for the site's tracked keywords first, at no cost; when that finds fewer than 3, one paid call returns the domains that share the most ranking keywords with the site, with shared keywords, average position, keyword count and estimated traffic (cached 14 days). Pass source stored to never spend. Feed the domains to keyword_gap. Needs an API key and a paid plan. Use it when the user doesn't know who they compete with in search. Example: 'who are my real search competitors?'.",
       inputSchema: z.object({
         audit_id: auditId,
-        source: z.enum(["auto", "stored"]).optional(),
-        country: z.string().length(2).optional()
+        source: z
+          .enum(["auto", "stored"])
+          .optional()
+          .describe("auto looks competitors up again; stored reuses the ones already found"),
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Two-letter country code for the search market, like us or gb")
       })
     },
     ({ audit_id, ...body }) =>
@@ -695,8 +710,16 @@ function createServer(request, env, ctx) {
         'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, with clickValue (monthly volume times CPC, what that traffic would cost in ads). Use it to size pages like "X vs Y" or "X for Y" before writing them. One paid call from the plan\'s monthly data allowance per new list; cached 30 days. Needs an API key and a paid plan.',
       inputSchema: z.object({
         audit_id: auditId,
-        keywords: z.array(z.string().min(1).max(80)).min(1).max(100),
-        country: z.string().length(2).optional()
+        keywords: z
+          .array(z.string().min(1).max(80))
+          .min(1)
+          .max(100)
+          .describe("Up to 100 keywords, like seo audit tool"),
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Two-letter country code for the search market, like us or gb")
       })
     },
     ({ audit_id, ...body }) =>
@@ -709,11 +732,15 @@ function createServer(request, env, ctx) {
       title: "Check Google page one",
       annotations: { title: "Check Google page one", ...PAID_CALL },
       description:
-        "Google's top 10 for one search term, with the audited site's position (null when it is not on page one), the domains an AI Overview cites, and result features such as People Also Ask. One paid results call from the plan's monthly data allowance; the same term is reused from cache for 6 days. Needs an API key and a paid plan.",
+        "Google's top 10 for one search term, with the audited site's position (null when it is not on page one), the domains an AI Overview cites, and result features such as People Also Ask. One paid results call from the plan's monthly data allowance; the same term is reused from cache for 6 days. Needs an API key and a paid plan. Use it when the user asks who ranks for a keyword right now. Returns the top results with position, URL and title.",
       inputSchema: z.object({
         audit_id: auditId,
-        keyword: z.string().min(1).max(80),
-        country: z.string().length(2).optional()
+        keyword: z.string().min(1).max(80).describe("The search to check, like seo audit tool"),
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Two-letter country code for the search market, like us or gb")
       })
     },
     ({ audit_id, ...body }) =>
@@ -732,8 +759,16 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Without csv: the competitor playbook last built for the audited site, or null. With csv (a competitor's Top Pages export from Ahrefs, Semrush or any tool, or a plain list of their URLs): the competitor's page groups the site doesn't cover yet, ranked by their traffic, as a weekly content calendar. Building replaces the stored playbook. No data calls. Needs an API key and a paid plan.",
-      inputSchema: z.object({ audit_id: auditId, csv: z.string().min(1).max(8_000_000).optional() })
+        "Without csv: the competitor playbook last built for the audited site, or null. With csv (a competitor's Top Pages export from Ahrefs, Semrush or any tool, or a plain list of their URLs): the competitor's page groups the site doesn't cover yet, ranked by their traffic, as a weekly content calendar. Building replaces the stored playbook. No data calls. Needs an API key and a paid plan. Use it when the user has a competitor's Top Pages export and wants a plan. Example: 'turn this Top Pages CSV into a content plan'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        csv: z
+          .string()
+          .min(1)
+          .max(8_000_000)
+          .optional()
+          .describe("A competitor Top Pages CSV export; leave out to reuse the last one")
+      })
     },
     ({ audit_id, csv }) =>
       csv
@@ -824,7 +859,7 @@ function createServer(request, env, ctx) {
       title: "Rank positions to 100, with daily history",
       annotations: { title: "Rank positions to 100, with daily history", ...READ_ONLY },
       description:
-        "For an audit's tracked keywords: the latest Google position (to 100 for keywords outside the top 10, checked after each audit; to 30 every day for keywords on daily checks), how deep that check looked, the ranking URL, change since the previous check and up to 14 days of positions. Also returns the plan's limits (keywords per audit, top-100 checks per audit, daily keywords) and whether daily checks are on. No new data calls. Needs an API key and a paid plan.",
+        "For an audit's tracked keywords: the latest Google position (to 100 for keywords outside the top 10, checked after each audit; to 30 every day for keywords on daily checks), how deep that check looked, the ranking URL, change since the previous check and up to 14 days of positions. Also returns the plan's limits (keywords per audit, top-100 checks per audit, daily keywords) and whether daily checks are on. No new data calls. Needs an API key and a paid plan. Use it when the user asks where they rank or how rankings changed. Example: 'where do I rank for seo audit tool?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiGetRankDepth)
@@ -900,11 +935,14 @@ function createServer(request, env, ctx) {
       title: "Score a draft against a brief",
       annotations: { title: "Score a draft against a brief", ...READ_ONLY },
       description:
-        "Score a draft (HTML or Markdown) out of 100 against a saved content brief, with no data calls: missing and thin terms, length against the typical competing page, where the search term appears (title, H1, first 100 words, headings), sections to add, structured data the competing pages share and a short list of actions. Call it after each edit.",
+        "Score a draft (HTML or Markdown) out of 100 against a saved content brief, with no data calls: missing and thin terms, length against the typical competing page, where the search term appears (title, H1, first 100 words, headings), sections to add, structured data the competing pages share and a short list of actions. Call it after each edit. Example: 'score this draft against my brief'.",
       inputSchema: z.object({
-        brief_id: z.string().regex(/^[a-f0-9]{20}$/),
-        title: z.string().max(300).optional(),
-        draft: z.string().max(400000)
+        brief_id: z
+          .string()
+          .regex(/^[a-f0-9]{20}$/)
+          .describe("Brief id returned by content_brief"),
+        title: z.string().max(300).optional().describe("Draft title, if it isn't in the HTML"),
+        draft: z.string().max(400000).describe("The draft as HTML or plain text")
       })
     },
     ({ brief_id, title, draft }) =>
@@ -936,7 +974,7 @@ function registerAiTrafficTools(server, call) {
       title: "AI crawler visits to a site",
       annotations: { title: "AI crawler visits to a site", ...READ_ONLY },
       description:
-        "What the site's crawler beacon saw in the last 30 days: hits from AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot and others) next to Googlebot and Bingbot, the pages AI crawlers read most, their errors, crawlers that went silent, pages crawled but never cited, and crawlToVisit: for each AI engine, how many crawls it took per visit it sent back (from the site's real-visitor script), with a weekly trend, and policy: per AI bot whether to allow, watch, charge (Cloudflare pay per crawl) or block training, with why, the robots.txt lines and a Content-Signal line to paste. Returns connected false with setup steps when no beacon is installed. Needs an API key and a paid plan.",
+        "What the site's crawler beacon saw in the last 30 days: hits from AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot and others) next to Googlebot and Bingbot, the pages AI crawlers read most, their errors, crawlers that went silent, pages crawled but never cited, and crawlToVisit: for each AI engine, how many crawls it took per visit it sent back (from the site's real-visitor script), with a weekly trend, and policy: per AI bot whether to allow, watch, charge (Cloudflare pay per crawl) or block training, with why, the robots.txt lines and a Content-Signal line to paste. Returns connected false with setup steps when no beacon is installed. Needs an API key and a paid plan. Use it when the user asks which AI bots read their site and what to allow or block. Example: 'is GPTBot crawling my site?'.",
       inputSchema: z.object({ site })
     },
     ({ site: host }) => call(`/v1/sites/${encodeURIComponent(host)}/ai-crawlers`, apiGetAiCrawlers)
@@ -958,7 +996,7 @@ function registerAiTrafficTools(server, call) {
       title: "AI referral visits from GA4",
       annotations: { title: "AI referral visits from GA4", ...READ_ONLY_WEB },
       description:
-        "A GA4 report of visits sent by AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude, DeepSeek, Meta AI, You.com) to the site: sessions and key events by assistant and landing page, key events per session for AI visitors against organic search, pages that get Google organic visits but no AI visits, and crawls per AI visit when a crawler beacon is installed. Reads the user's own connected Google Analytics (read-only); needs a paid plan. If Analytics isn't connected it returns connect_url for the user.",
+        "A GA4 report of visits sent by AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude, DeepSeek, Meta AI, You.com) to the site: sessions and key events by assistant and landing page, key events per session for AI visitors against organic search, pages that get Google organic visits but no AI visits, and crawls per AI visit when a crawler beacon is installed. Reads the user's own connected Google Analytics (read-only); needs a paid plan. If Analytics isn't connected it returns connect_url for the user. Example: 'how many visits did ChatGPT send me this month?'.",
       inputSchema: z.object({
         site,
         period: z.enum(["7d", "28d", "90d"]).optional().describe("How far back to look; 28d when left out")
@@ -979,7 +1017,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "AI visibility",
       annotations: { title: "AI visibility", ...READ_ONLY },
-      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls. Use it when the user asks whether ChatGPT, Perplexity or Gemini mention them. Example: no site_id to see every site first.${AI_VISIBILITY_NOTE}`,
+      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls. Use it when the user asks whether ChatGPT, Perplexity or Gemini mention them. Example: no site_id to see every site first. Returns, per AI engine, how often the brand appears and which competitors are named instead.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: siteId })
     },
     ({ site_id }) =>
@@ -1008,16 +1046,20 @@ function registerAiVisibilityTools(server, call) {
         idempotentHint: false,
         openWorldHint: true
       },
-      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan.${AI_VISIBILITY_NOTE}`,
+      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan. Example: 'how often does ChatGPT mention acme next to rival?'.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({
         prompt: z.string().min(3).max(400).describe("The question a buyer would ask"),
         engines: z
           .array(z.enum(["openai", "anthropic", "perplexity", "gemini", "xai", "brave"]))
           .optional()
           .describe("Engines to ask; default every engine that is on"),
-        brand: z.string().max(60).optional(),
+        brand: z.string().max(60).optional().describe("Brand name to look for in answers, like Acme"),
         host: z.string().max(300).optional().describe("The brand's site, like example.com"),
-        competitors: z.array(z.string().max(200)).max(5).optional(),
+        competitors: z
+          .array(z.string().max(200))
+          .max(5)
+          .optional()
+          .describe("Up to 5 competitor brands or domains, like rival.com"),
         confirm: z.literal(true).optional().describe("true only after the user saw the estimate")
       })
     },
@@ -1057,7 +1099,7 @@ function registerBingTools(server, call) {
   readTool(
     "bing_list_sites",
     "List Bing Webmaster sites",
-    "List the verified sites in the user's Bing Webmaster Tools, with the names the other Bing tools take.",
+    "List the verified sites in the user's Bing Webmaster Tools, with the names the other Bing tools take. Use it first, to find the site for the other bing_ tools. Example: 'which sites are in my Bing Webmaster Tools?'.",
     "/v1/bing/sites",
     apiBingSites,
     {}
@@ -1065,7 +1107,7 @@ function registerBingTools(server, call) {
   readTool(
     "bing_queries",
     "Bing search queries",
-    "Bing search queries for a site with clicks, impressions, ctr and average position, best first.",
+    "Bing search queries for a site with clicks, impressions, ctr and average position, best first. Use it when the user asks what people search on Bing to find them. Example: 'top Bing queries last month'.",
     "/v1/bing/queries",
     apiBingQueries,
     { site, period, limit }
@@ -1073,7 +1115,7 @@ function registerBingTools(server, call) {
   readTool(
     "bing_pages",
     "Bing top pages",
-    "Pages of a site in Bing search with clicks, impressions, ctr and average position, best first.",
+    "Pages of a site in Bing search with clicks, impressions, ctr and average position, best first. Use it when the user asks which pages get Bing traffic. Example: 'my best pages on Bing'.",
     "/v1/bing/pages",
     apiBingPages,
     { site, period, limit }
@@ -1081,7 +1123,7 @@ function registerBingTools(server, call) {
   readTool(
     "bing_traffic",
     "Bing clicks and impressions by day",
-    "Daily Bing clicks and impressions for a site, with totals for the period.",
+    "Daily Bing clicks and impressions for a site, with totals for the period. Use it when the user asks how Bing traffic changed over time. Example: 'Bing clicks by day'.",
     "/v1/bing/traffic",
     apiBingTraffic,
     { site, period }
@@ -1089,7 +1131,7 @@ function registerBingTools(server, call) {
   readTool(
     "bing_crawl_issues",
     "Bing crawl problems",
-    "Pages Bing could not crawl or index (redirects, 4xx, 5xx, blocked by robots.txt, DNS, timeouts, malware), counted by type with the worst URLs first, plus pages in Bing's index and last week's crawl numbers.",
+    "Pages Bing could not crawl or index (redirects, 4xx, 5xx, blocked by robots.txt, DNS, timeouts, malware), counted by type with the worst URLs first, plus pages in Bing's index and last week's crawl numbers. Use it when the user asks what Bing can't crawl. Example: 'any Bing crawl errors?'.",
     "/v1/bing/crawl-issues",
     apiBingCrawlIssues,
     { site, limit }
@@ -1097,7 +1139,7 @@ function registerBingTools(server, call) {
   readTool(
     "bing_list_sitemaps",
     "List Bing sitemaps",
-    "Sitemaps and feeds Bing knows for a site, with status, URL count, submit and last crawl dates.",
+    "Sitemaps and feeds Bing knows for a site, with status, URL count, submit and last crawl dates. Use it when the user asks whether Bing read their sitemap. Example: 'is my sitemap in Bing?'.",
     "/v1/bing/sitemaps",
     apiBingSitemaps,
     { site }
@@ -1105,7 +1147,7 @@ function registerBingTools(server, call) {
   postTool(
     "bing_inspect_url",
     "Inspect a URL in Bing",
-    "Bing's record of one URL: HTTP status, last crawl, discovery date, size, links and child URLs.",
+    "Bing's record of one URL: HTTP status, last crawl, discovery date, size, links and child URLs. Use it when the user asks whether Bing indexed a page.",
     "/v1/bing/url-info",
     apiBingUrlInfo,
     {
@@ -1117,7 +1159,7 @@ function registerBingTools(server, call) {
   postTool(
     "bing_submit_urls",
     "Submit URLs to Bing",
-    `Ask Bing to crawl up to ${BING_API_LIMITS.submitBatch} URLs of the site now. Checks the site's daily quota first and returns what is left.`,
+    `Ask Bing to crawl up to ${BING_API_LIMITS.submitBatch} URLs of the site now. Checks the site's daily quota first and returns what is left. Use it after pages change, so Bing recrawls them. Example: 'tell Bing about my new pricing page'.`,
     "/v1/bing/submit-urls",
     apiBingSubmitUrls,
     {
@@ -1128,7 +1170,7 @@ function registerBingTools(server, call) {
   postTool(
     "bing_submit_sitemap",
     "Submit a sitemap to Bing",
-    "Submit a sitemap or feed URL of the site to Bing.",
+    "Submit a sitemap or feed URL of the site to Bing. Use it after a new or moved sitemap goes live.",
     "/v1/bing/sitemaps",
     apiBingSubmitSitemap,
     {
@@ -1139,7 +1181,7 @@ function registerBingTools(server, call) {
   postTool(
     "bing_ai_citations",
     "Read a Bing AI Performance export",
-    "Bing's API has no AI citations data, so pass the CSV the user exports from Bing Webmaster Tools, AI Performance (grounding queries or pages). Returns how often Copilot and Bing AI cited the site, by query and page.",
+    "Bing's API has no AI citations data, so pass the CSV the user exports from Bing Webmaster Tools, AI Performance (grounding queries or pages). Returns how often Copilot and Bing AI cited the site, by query and page. Use it when the user asks whether Copilot or Bing AI answers cite them. Example: 'is Copilot citing my site?'.",
     "/v1/bing/ai-citations",
     apiBingAiCitations,
     {
@@ -1186,7 +1228,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
     {
       title: "List Search Console properties",
       annotations: { title: "List Search Console properties", ...READ_ONLY_WEB },
-      description: `List the Search Console properties in the user's connected Google account, with the property names the other Search Console tools take.${PAID_NOTE}`,
+      description: `List the Search Console properties in the user's connected Google account, with the property names the other Search Console tools take. Use it first, to find the property for the other gsc_ tools. Example: 'which Search Console sites can you see?'.${PAID_NOTE}`,
       inputSchema: z.object({})
     },
     () => call("/v1/search-console/properties", apiGscProperties)
@@ -1197,7 +1239,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
     {
       title: "Find Search Console opportunities",
       annotations: { title: "Find Search Console opportunities", ...READ_ONLY_WEB },
-      description: `One call for the whole Search Console playbook on a property: striking-distance pages (position 5-20), CTR leaks below position floors, breakout and AI fan-out queries, comparison and alternatives searches, unanswered question searches, cannibalization (90 days), pages that lost all impressions, unindexed pages from URL Inspection, and sitemap errors.${PAID_NOTE}`,
+      description: `One call for the whole Search Console playbook on a property: striking-distance pages (position 5-20), CTR leaks below position floors, breakout and AI fan-out queries, comparison and alternatives searches, unanswered question searches, cannibalization (90 days), pages that lost all impressions, unindexed pages from URL Inspection, and sitemap errors. Use it when the user asks for quick wins from Search Console.${PAID_NOTE}`,
       inputSchema: z.object({ site: siteParam })
     },
     ({ site }) =>
@@ -1210,7 +1252,13 @@ function registerSearchConsoleTools(server, call, env = {}) {
       title: "Find comparison and alternatives searches",
       annotations: { title: "Find comparison and alternatives searches", ...READ_ONLY_WEB },
       description: `Buyer-intent searches your site already shows for (vs, versus, compare, alternatives, competitors, instead of, better than, switch from), sorted by impressions, kept when at position 4-20 or many impressions with few clicks. Each says whether to update the ranking page or create a dedicated comparison page (action, suggestedPath).${PAID_NOTE}`,
-      inputSchema: z.object({ site: siteParam, period: z.enum(Object.keys(GSC_PERIODS)).optional() })
+      inputSchema: z.object({
+        site: siteParam,
+        period: z
+          .enum(Object.keys(GSC_PERIODS))
+          .optional()
+          .describe("Date range, 7d, 28d, 90d, 12m or 16m; defaults to 28d")
+      })
     },
     ({ site, period }) =>
       call(
@@ -1224,8 +1272,14 @@ function registerSearchConsoleTools(server, call, env = {}) {
     {
       title: "Find unanswered question searches",
       annotations: { title: "Find unanswered question searches", ...READ_ONLY_WEB },
-      description: `Question searches (who, what, when, where, why, how, which, can, does, is...) your pages appear for with high impressions and few clicks, with the ranking page and a ready heading to add as an H2 or FAQ with a direct answer.${PAID_NOTE}`,
-      inputSchema: z.object({ site: siteParam, period: z.enum(Object.keys(GSC_PERIODS)).optional() })
+      description: `Question searches (who, what, when, where, why, how, which, can, does, is...) your pages appear for with high impressions and few clicks, with the ranking page and a ready heading to add as an H2 or FAQ with a direct answer. Use it when the user wants questions to answer in content or FAQs.${PAID_NOTE}`,
+      inputSchema: z.object({
+        site: siteParam,
+        period: z
+          .enum(Object.keys(GSC_PERIODS))
+          .optional()
+          .describe("Date range, 7d, 28d, 90d, 12m or 16m; defaults to 28d")
+      })
     },
     ({ site, period }) =>
       call(
@@ -1239,7 +1293,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
     {
       title: "Query Search Console",
       annotations: { title: "Query Search Console", ...READ_ONLY_WEB },
-      description: `Search Analytics rows (clicks, impressions, ctr, position) for any dimensions and date range, up to ${GSC_MAX_ROWS} rows per call; when next_offset comes back, call again with offset to get the rest.${PAID_NOTE}`,
+      description: `Search Analytics rows (clicks, impressions, ctr, position) for any dimensions and date range, up to ${GSC_MAX_ROWS} rows per call; when next_offset comes back, call again with offset to get the rest. Use it when the user asks a custom Search Console question that the other gsc_ tools don't cover.${PAID_NOTE}`,
       inputSchema: z.object({
         site: siteParam,
         period: z
@@ -1247,7 +1301,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
           .optional()
           .describe("Last 7d, 28d (default), 90d, 12m or 16m, ending at Google's latest data"),
         startDate: z.string().optional().describe("YYYY-MM-DD; use with endDate instead of period"),
-        endDate: z.string().optional().describe("YYYY-MM-DD"),
+        endDate: z.string().optional().describe("Last day, YYYY-MM-DD; use with startDate"),
         dimensions: z
           .array(z.enum(GSC_DIMENSIONS))
           .max(4)
@@ -1285,7 +1339,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
           .optional()
           .describe("webMultimodal is Google Lens, Circle to Search and image uploads; it has no query text"),
         limit: z.number().int().min(1).max(GSC_MAX_ROWS).optional().describe("Rows, default 500"),
-        offset: z.number().int().min(0).optional()
+        offset: z.number().int().min(0).optional().describe("Row to start from; pass next_offset from the last call")
       })
     },
     (input) => call("/v1/search-console/query", apiGscQuery, { method: "POST", body: input })
@@ -1296,7 +1350,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
     {
       title: "Inspect URLs in Search Console",
       annotations: { title: "Inspect URLs in Search Console", ...READ_ONLY_WEB },
-      description: `Google's URL Inspection for up to ${GSC_MAX_INSPECT} URLs: indexed or not and why, coverage state, robots.txt, user vs Google canonical, last crawl, sitemaps and rich result issues.${PAID_NOTE}`,
+      description: `Google's URL Inspection for up to ${GSC_MAX_INSPECT} URLs: indexed or not and why, coverage state, robots.txt, user vs Google canonical, last crawl, sitemaps and rich result issues. Use it when the user asks whether a page is indexed or why not.${PAID_NOTE}`,
       inputSchema: z.object({
         site: siteParam,
         urls: z
@@ -1314,7 +1368,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
     {
       title: "List Search Console sitemaps",
       annotations: { title: "List Search Console sitemaps", ...READ_ONLY_WEB },
-      description: `Submitted sitemaps with submitted and indexed counts, warnings, errors and last download.${PAID_NOTE}`,
+      description: `Submitted sitemaps with submitted and indexed counts, warnings, errors and last download. Use it when the user asks whether their sitemap was read or has errors.${PAID_NOTE}`,
       inputSchema: z.object({ site: siteParam })
     },
     ({ site }) => call(`/v1/search-console/sitemaps?${new URLSearchParams(site ? { site } : {})}`, apiGscSitemaps)
@@ -1326,8 +1380,8 @@ function registerSearchConsoleTools(server, call, env = {}) {
       title: "Submit a sitemap to Google",
       annotations: { title: "Submit a sitemap to Google", ...WRITE_WEB },
       description: sitemapScopeReady(env)
-        ? "Submit a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the user's Google connection; without it the error says how to add it. Needs a Fix Pack, Pro or Agency Workspace."
-        : "Not switched on for this service yet: every call answers GOOGLE_SITEMAP_SCOPE. Ask the user to submit the sitemap in Search Console, or use bing_submit_sitemap for Bing.",
+        ? "Submit a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the user's Google connection; without it the error says how to add it. Use it after a new or moved sitemap goes live. Returns whether Google accepted the submission. Needs a Fix Pack, Pro or Agency Workspace."
+        : "Not switched on for this service yet: every call returns the GOOGLE_SITEMAP_SCOPE error, so use it only to confirm that. Ask the user to submit the sitemap in Search Console, or use bing_submit_sitemap for Bing.",
       inputSchema: z.object({
         site: siteParam,
         sitemap: z.string().describe("Sitemap URL on the property, like https://example.com/sitemap.xml")
@@ -1377,7 +1431,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
         openWorldHint: false
       },
       description:
-        "Turn a site's weekly check (and its uptime checks) on or off, change how often it runs and how many pages it crawls, or replace its page segments. Send only what changes. An empty segments list goes back to automatic segments. Returns the same settings as get_site_settings.",
+        "Turn a site's weekly check (and its uptime checks) on or off, change how often it runs and how many pages it crawls, or replace its page segments. Send only what changes. An empty segments list goes back to automatic segments. Returns the same settings as get_site_settings. Use it when the user asks to change how a site is checked, like its weekly check.",
       inputSchema: z.object({
         site: noteSite,
         weekly_check: z
@@ -1392,7 +1446,8 @@ function registerSearchConsoleTools(server, call, env = {}) {
               .describe("Days between checks"),
             max_pages: z.number().int().min(1).optional().describe("Pages to crawl each run, capped by the plan")
           })
-          .optional(),
+          .optional()
+          .describe("Weekly check settings; send only the fields that change"),
         segments: z
           .array(z.object({ name: z.string().max(40), pattern: z.string().max(200) }))
           .max(20)
@@ -1439,7 +1494,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
         openWorldHint: false
       },
       description:
-        'Add a dated note to a site\'s trend charts, like "Launched the new homepage" or "Moved to a new CMS". Shows as a marker on the Search Console and score charts.',
+        'Add a dated note to a site\'s trend charts, like "Launched the new homepage" or "Moved to a new CMS". Shows as a marker on the Search Console and score charts. Use it when the user wants a dated note on the site\'s history, like a launch or a redesign.',
       inputSchema: z.object({
         site: noteSite,
         day: z.string().describe("The date it happened, YYYY-MM-DD"),

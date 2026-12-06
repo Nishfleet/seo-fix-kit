@@ -322,9 +322,17 @@ const isSaas = (pages) =>
     return /\/(docs|api|developers?|login|signin|sign-in|app)\b/i.test(href) && /\/pricing\b/i.test(href);
   });
 
+const hasProducts = (pages) =>
+  pages.some((page) =>
+    (page.static?.schemaTypes || page.rendered?.schemaTypes || []).some((type) =>
+      /^(product|productgroup)$/i.test(type)
+    )
+  );
+
 export function siteKind(pages = []) {
-  if (isStore(pages)) return "store";
+  if (hasProducts(pages)) return "store";
   if (isSaas(pages)) return "saas";
+  if (isStore(pages)) return "store";
   return "content";
 }
 

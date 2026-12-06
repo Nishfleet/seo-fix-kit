@@ -12,9 +12,12 @@ import {
   nlwebResponse
 } from "../../shared/agent-desk.js";
 import { siteKey } from "../../shared/chart-notes.js";
+import { HELP_ARTICLES, helpArticleMarkdown } from "../../shared/help-articles.js";
+import { llmsText } from "./pages.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasSubscriptionPlan } from "../lib/paid-features.js";
+import { publicPlans } from "../lib/plan-pricing.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 
@@ -139,18 +142,103 @@ export async function apiGetAgentDesk(request, env) {
   });
 }
 
-async function liveDesk(request, env) {
-  const match = new URL(request.url).pathname.match(/^\/agent-desk\/([^/]+)(\/.*)?$/);
-  const host = decodeURIComponent(match?.[1] || "").toLowerCase();
-  const desk = host ? await deskRow(env, host) : null;
-  if (!desk?.enabled) return { response: withCors(json({ error: "No agent desk for this site." }, 404)) };
+export const OWN_DESK_HOST = "seofixkit.com";
+const OWN_DESK_PATHS = {
+  "/ask": "/ask",
+  "/a2a": "/a2a",
+  "/.well-known/agent-card.json": "/agent-card.json",
+  "/.well-known/agent.json": "/agent-card.json"
+};
+const ownIndexes = new Map();
+
+const markdownText = (markdown = "") =>
+  String(markdown)
+    .replace(/^#+\s*/gm, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*`>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+export function ownDeskIndex(origin) {
+  if (ownIndexes.has(origin)) return ownIndexes.get(origin);
+  const organization = {
+    "@type": "Organization",
+    name: "SEO Fix Kit",
+    url: origin,
+    email: "support@seofixkit.com"
+  };
+  const index = deskIndex({
+    url: `${origin}/`,
+    pages: [
+      {
+        url: `${origin}/`,
+        status: 200,
+        static: {
+          title: "SEO Fix Kit",
+          description: "Google and AI search audits with evidence and a fix for every problem.",
+          bodyText: markdownText(llmsText(origin)),
+          schemaJson: [JSON.stringify(organization)],
+          schemaTypes: ["Organization"]
+        }
+      },
+      ...HELP_ARTICLES.map((article) => ({
+        url: `${origin}/docs/${article.slug}`,
+        status: 200,
+        static: {
+          title: article.title,
+          description: article.summary || "",
+          bodyText: markdownText(helpArticleMarkdown(article, origin))
+        }
+      }))
+    ]
+  });
+  ownIndexes.set(origin, index);
+  return index;
+}
+
+function pricingRow(env, origin) {
+  const { plans } = publicPlans(env);
+  const lines = plans.map((plan) =>
+    [plan.name, plan.price, plan.cadence, plan.earlyBird?.label, plan.summary || plan.short]
+      .filter((part) => typeof part === "string" && part)
+      .join(": ")
+  );
+  return {
+    url: `${origin}/pricing`,
+    title: "Pricing: free audit, Fix Pack, Pro and Agency Workspace",
+    description: "What each plan costs and includes.",
+    text: `Pricing and plans. What it costs. ${lines.join(". ")}.`,
+    types: []
+  };
+}
+
+export async function ownAgentDesk(request, env) {
+  const url = new URL(request.url);
+  const index = ownDeskIndex(url.origin);
+  return deskResponse(request, env, {
+    host: OWN_DESK_HOST,
+    path: OWN_DESK_PATHS[url.pathname] || url.pathname,
+    index: { ...index, pages: [pricingRow(env, url.origin), ...index.pages] },
+    base: url.origin
+  });
+}
+
+async function busy(env, host) {
   const since = new Date(Date.now() - 3_600_000).toISOString();
   const recent = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS total FROM agent_desk_questions WHERE target_host = ? AND created_at >= ?`
   )
     .bind(host, since)
     .first();
-  if ((recent?.total || 0) >= DESK_QUESTIONS_PER_HOUR)
+  return (recent?.total || 0) >= DESK_QUESTIONS_PER_HOUR;
+}
+
+async function liveDesk(request, env) {
+  const match = new URL(request.url).pathname.match(/^\/agent-desk\/([^/]+)(\/.*)?$/);
+  const host = decodeURIComponent(match?.[1] || "").toLowerCase();
+  const desk = host ? await deskRow(env, host) : null;
+  if (!desk?.enabled) return { response: withCors(json({ error: "No agent desk for this site." }, 404)) };
+  if (await busy(env, host))
     return { response: withCors(json({ error: "This desk is busy. Try again within the hour." }, 429)) };
   return {
     host,
@@ -236,6 +324,14 @@ export async function agentDeskPublic(request, env) {
   if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }));
   const desk = await liveDesk(request, env);
   if (desk.response) return desk.response;
+  return deskResponse(request, env, desk);
+}
+
+async function deskResponse(request, env, desk) {
+  if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }));
+  const asking = desk.path === "/ask" || desk.path === "/a2a" || desk.path === "/mcp";
+  if (asking && desk.host === OWN_DESK_HOST && (await busy(env, desk.host)))
+    return withCors(json({ error: "This desk is busy. Try again within the hour." }, 429));
   const url = new URL(request.url);
   if (desk.path === "/agent-card.json" && request.method === "GET")
     return withCors(json(deskAgentCard(desk.index, desk.base)));

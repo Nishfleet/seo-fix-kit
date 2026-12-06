@@ -217,6 +217,16 @@ JavaScript and Python SDKs in `integrations/sdk-js` and `integrations/sdk-python
 from it with `npm run sdk`; a test fails if they fall behind the spec. Publishing them to npm
 (`@seofixkit/sdk`) and PyPI (`seofixkit`) needs the owner's accounts.
 
+## How agents find us
+
+Our own site passes the agent checks we sell:
+
+- `/.well-known/api-catalog` (RFC 9727) points at `/openapi.json`, `/docs/api` and the MCP server card.
+- `/.well-known/agents.json` lists the MCP server, the agent desk (A2A), `/ask` and the REST API.
+- `/.well-known/agent-card.json` (also `/.well-known/agent.json`) and `/a2a` are our own agent desk, and `/ask?query=` answers NLWeb-style. They answer from the help center, `llms.txt` and the live plan prices, never from guesses. Questions are logged under `seofixkit.com` like a customer's desk, with the same hourly cap.
+- Every HTML response carries `Link: </llms.txt>; rel="describedby"`, and the homepage also has the `<link>` tag.
+- Every MCP tool has to score at least 5 of 6 on our own tool grade, with an average of at least 5.8. `test/agent-tool-quality.test.mjs` enforces this, so new tools need "Use it when…", "Returns…" and an example.
+
 ## Directory listings
 
 `server.json` at the repo root is the listing for the official MCP Registry, and
