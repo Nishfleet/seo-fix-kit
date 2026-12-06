@@ -138,7 +138,10 @@ test("an agent onboards a client end to end: portal login, intake link, then rev
   );
 
   const proposal = await (
-    await call("/v1/audits/acme-report-0001/proposals", { method: "POST", body: { items: ["Missing title"], price: 500 } })
+    await call("/v1/audits/acme-report-0001/proposals", {
+      method: "POST",
+      body: { items: ["Missing title"], price: 500 }
+    })
   ).json();
   const withdrawn = await mcp(call, "revoke_proposal", { proposal_id: proposal.proposal.id });
   assert.equal(withdrawn.json.status, "revoked");
