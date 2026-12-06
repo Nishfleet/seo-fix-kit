@@ -20,7 +20,13 @@ test("billing explains each checkout return and waits for the plan to turn on", 
 });
 
 test("webhooks added in the app subscribe to every documented alert", () => {
-  for (const event of ["crawlers.silent", "connection.broken", "large_crawl.created", "large_crawl.ready_to_merge"]) {
+  for (const event of [
+    "crawlers.silent",
+    "connection.broken",
+    "large_crawl.created",
+    "large_crawl.ready_to_merge",
+    "comment.mentioned"
+  ]) {
     assert.ok(DEVELOPER_WEBHOOK_EVENTS.includes(event), event);
   }
 });
