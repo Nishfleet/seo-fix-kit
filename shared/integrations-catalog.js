@@ -995,7 +995,7 @@ export const INTEGRATIONS = [
     summary:
       "Connect audits to thousands of apps: start an audit from a form, or post a fixed problem that came back to any tool.",
     does: [
-      "Triggers: audit finished, audit failed, page broke since the last audit, fixed problem came back.",
+      "Triggers for every webhook event: audits, broken pages, ranking and traffic drops, fixes, reviews, lost links, client activity and more.",
       "Action: start an audit. Search: find the latest audit."
     ],
     steps: [

@@ -24,6 +24,7 @@
     "cf:dry-run": "cf deploy --dry-run",
     "submit:indexnow": "node server/submit-index-now.js",
     "push:keys": "node server/generate-vapid-keys.js",
+    "integration-events": "node server/generate-integration-events.js && prettier --write integrations/zapier/events.js integrations/n8n/nodes/events.js",
     "sdk": "node server/generate-sdk.js && prettier --write integrations/sdk-js",
     "sitemap:refresh": "node --import ./test/cloudflare-workers-hooks.mjs server/refresh-sitemap-lastmods.js",
     "tour:capture": "node e2e/capture-tour.mjs",
