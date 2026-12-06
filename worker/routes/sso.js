@@ -16,6 +16,7 @@ import {
   ssoProviders,
   verifyIdToken
 } from "../lib/sso.js";
+import { forgetSsoRequirement, ssoRequiredForEmail } from "../lib/sso-required.js";
 import { hourWindow, isoSecondsFromNow, normalizeDnsTxt } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 
@@ -64,12 +65,6 @@ async function ssoDomainRow(env, domain) {
   )
     .bind(domain)
     .first();
-}
-
-async function ssoRequiredForEmail(env, email) {
-  if (!ssoProviders(env).length) return false;
-  const row = await ssoDomainRow(env, emailDomain(email));
-  return Boolean(row && Number(row.require_sso) === 1);
 }
 
 async function agencySignInAllowed(env, email) {
@@ -193,7 +188,8 @@ async function finishSso(request, env, params) {
   const session = await createBetaSession(request, env, {
     ownerEmail: email,
     inviteId: null,
-    accessMode: "self-serve"
+    accessMode: "self-serve",
+    signInMethod: "sso"
   });
   await recordAccessEvent(env, {
     step: "session_created",
@@ -284,6 +280,7 @@ async function saveSsoSettings(request, env) {
       .bind(current.domain, access.ownerEmail)
       .run();
   }
+  forgetSsoRequirement(current.domain);
   return jsonNoStore(await settingsFor(env, access));
 }
 
@@ -308,6 +305,7 @@ async function verifySsoDomain(request, env) {
   )
     .bind(now, now, current.domain, access.ownerEmail)
     .run();
+  forgetSsoRequirement(current.domain);
   return jsonNoStore(await settingsFor(env, access));
 }
 

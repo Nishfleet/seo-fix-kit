@@ -1654,7 +1654,7 @@ function renderedFixture(origin) {
   </head>
   <body>
     <div id="app">Loading app shell...</div>
-    <script>
+    <script nonce="__SFK_NONCE__">
       document.getElementById("app").innerHTML = \`
         <main>
           <h1>Rendered SaaS page with real content</h1>

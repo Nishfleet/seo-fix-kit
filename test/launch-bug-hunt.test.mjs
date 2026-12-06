@@ -1,3 +1,4 @@
+import { secureHeaders, withScriptNonce } from "../worker/lib/http.js";
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -720,9 +721,24 @@ test("ASVS V3.4.3: every HTML page runs inline scripts only with its own nonce, 
     const nonce = /'nonce-([^']+)'/.exec(scriptSrc)[1];
     assert.notEqual(nonce, /'nonce-([^']+)'/.exec(second.headers.get("content-security-policy"))[1], path);
     const html = await first.text();
-    for (const tag of html.match(/<script\b[^>]*>/gi) || [])
-      assert.ok(tag.includes(`nonce="${nonce}"`), `${path}: ${tag}`);
+    assert.doesNotMatch(html, /__SFK_NONCE__/, path);
+    for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
+      const runsInline = !/\bsrc=/.test(tag) && !/application\/ld\+json/.test(tag);
+      assert.equal(tag.includes(`nonce="${nonce}"`), runsInline, `${path}: ${tag}`);
+    }
   }
+});
+
+test("ASVS V3.4.3: a script tag that reaches a page from outside our templates never gets the page nonce", async () => {
+  const injected = new Response(
+    `<p>hi</p><script nonce="__SFK_NONCE__">ours()</script><script>evil()</script><script src="https://evil.example/x.js"></script>`,
+    { headers: secureHeaders({ "content-type": "text/html; charset=utf-8" }) }
+  );
+  const html = await (await withScriptNonce(injected)).text();
+  const tags = [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag);
+  assert.match(tags[0], /nonce="[A-Za-z0-9+/=]{20,}"/);
+  assert.equal(tags[1], "<script>");
+  assert.doesNotMatch(tags[2], /nonce/);
 });
 
 test("ASVS V3.3.1: over HTTPS the session cookie is __Host- prefixed, and the old name still signs in", async () => {

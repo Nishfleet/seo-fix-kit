@@ -6,6 +6,7 @@ const ALWAYS = [
   /^\/api\/push(\/|$)/,
   /^\/api\/saved-views(\/|$)/,
   /^\/api\/tours(\/|$)/,
+  /^\/oauth\/authorize$/,
   /^\/api\/account\/email-preferences$/
 ];
 

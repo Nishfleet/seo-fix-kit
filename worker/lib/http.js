@@ -98,6 +98,8 @@ function nonceContentSecurityPolicy(policy, nonce) {
   return directives.join("; ");
 }
 
+const SCRIPT_NONCE_PLACEHOLDER = 'nonce="__SFK_NONCE__"';
+
 /** @param {Response} response
  * @returns {Promise<Response>}
  */
@@ -110,9 +112,7 @@ async function withScriptNonce(response) {
   const headers = new Headers(response.headers);
   headers.set("content-security-policy", nonceContentSecurityPolicy(policy, nonce));
   headers.delete("content-length");
-  const html = response.body
-    ? (await response.text()).replace(/<script\b(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`)
-    : null;
+  const html = response.body ? (await response.text()).replaceAll(SCRIPT_NONCE_PLACEHOLDER, `nonce="${nonce}"`) : null;
   return new Response(html, { status: response.status, statusText: response.statusText, headers });
 }
 

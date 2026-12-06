@@ -303,7 +303,7 @@ export async function showSupportCsat(request, env) {
   const answer = tapped === "yes" || tapped === "no" ? tapped : "";
   const autoSubmit =
     answer && !row.csat_answer
-      ? `<script>document.querySelector('#csat-form button[value="${answer}"]').click();</script>`
+      ? `<script nonce="__SFK_NONCE__">document.querySelector('#csat-form button[value="${answer}"]').click();</script>`
       : "";
   return csatPage(url.origin, {
     heading: "Did our reply solve it?",

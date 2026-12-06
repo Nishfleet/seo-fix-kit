@@ -45,7 +45,14 @@ export function withPortalDiscussion(html, section) {
     : `${html.slice(0, at)}${section}${html.slice(at)}`;
 }
 
-export function portalDiscussionHtml({ comments = [], issues = [], action = "", agencyName = "Your agency", escape }) {
+export function portalDiscussionHtml({
+  comments = [],
+  issues = [],
+  action = "",
+  agencyName = "Your agency",
+  csrf = "",
+  escape
+}) {
   const titles = new Map(issues.map((issue) => [issue.id, issue.title]));
   const byIssue = new Map();
   for (const comment of comments) {
@@ -93,6 +100,7 @@ export function portalDiscussionHtml({ comments = [], issues = [], action = "", 
           ${
             options
               ? `<form class="portal-comment-form" method="post" action="${escape(action)}">
+            <input type="hidden" name="csrf" value="${escape(csrf)}">
             <label>Problem<select name="issueId" required>${options}</select></label>
             <label>Comment<textarea name="body" maxlength="${MAX_COMMENT_LENGTH}" required></textarea></label>
             <button type="submit">Send to ${escape(agencyName)}</button>

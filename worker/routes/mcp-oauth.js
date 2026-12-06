@@ -6,9 +6,10 @@ import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { hourWindow, randomHex } from "../lib/text.js";
 import { insertApiToken } from "./developer-api.js";
+import { MCP_OAUTH_MARKER, OAUTH_GRANTED_SCOPES } from "../../shared/api-scopes.js";
 
 export const OAUTH_SCOPE = "seofixkit";
-export const MCP_OAUTH_SCOPE = "mcp:oauth";
+export const MCP_OAUTH_SCOPE = MCP_OAUTH_MARKER;
 export const EXTENSION_SCOPE = "extension";
 const CODE_TTL_SECONDS = 300;
 const PENDING_COOKIE = "sfk_mcp_oauth";
@@ -296,6 +297,14 @@ async function validateAuthorize(env, params, origin) {
   return { client, redirectUri };
 }
 
+const ownAccount = (access) => ({
+  ...access,
+  ownerEmail: access.userEmail || access.ownerEmail,
+  memberEmail: undefined,
+  teamRole: undefined,
+  allowedHosts: undefined
+});
+
 function authorizeParams(source) {
   return Object.fromEntries(AUTHORIZE_KEYS.map((key) => [key, String(source.get?.(key) ?? source[key] ?? "")]));
 }
@@ -329,8 +338,9 @@ export async function authorizePage(request, env) {
   const checked = await validateAuthorize(env, params, url.origin);
   if (checked.page) return checked.page;
   if (checked.redirect) return checked.redirect;
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return signInHandoff(request, params, url);
+  const signedIn = await betaAccessStatus(request, env);
+  if (!signedIn.ok) return signInHandoff(request, params, url);
+  const access = ownAccount(signedIn);
   const paid = await hasAnyPaidPlan(env, access.ownerEmail, access);
   const target = new URL(checked.redirectUri);
   const returnsTo =
@@ -348,15 +358,16 @@ export async function authorizePage(request, env) {
   const extension = isExtension(params);
   const abilities = extension
     ? "<li>show the open problems, assignee and 28-day clicks for the page you're viewing</li><li>approve AI fixes and re-check that page</li>"
-    : "<li>check pages and run audits of your verified sites</li><li>read your reports, problems and fixes</li><li>read your connected Search Console data (read-only)</li>";
+    : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls</li><li>read your connected Search Console and Bing data</li>";
   const response = htmlPage(
     extension ? "Connect the Chrome extension" : "Connect your AI assistant",
     `<h1>Connect ${escapeHtml(checked.client.name)} to SEO Fix Kit?</h1>
-<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. ${escapeHtml(checked.client.name)} will be able to:</p>
+<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. This app named itself "${escapeHtml(checked.client.name)}" and returns to <strong>${escapeHtml(returnsTo)}</strong>. Only allow it if you started this. It will be able to:</p>
 <ul>${abilities}</ul>
+${extension ? "" : `<p class="small">It can't change or delete your sites, settings, fixes or ads. For that, create a full-access key under Developer API.</p>`}
 ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a>.</p>`}
 <form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
-<p class="small">You'll return to ${escapeHtml(returnsTo)}. Disconnect any time under Developer API in your account.</p>`,
+<p class="small">Disconnect any time under Developer API in your account.</p>`,
     { formTarget }
   );
   response.headers.append(
@@ -380,12 +391,13 @@ export async function approveAuthorize(request, env) {
   const checked = await validateAuthorize(env, params, url.origin);
   if (checked.page) return checked.page;
   if (checked.redirect) return checked.redirect;
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return signInHandoff(request, params, url);
+  const signedIn = await betaAccessStatus(request, env);
+  if (!signedIn.ok) return signInHandoff(request, params, url);
+  const access = ownAccount(signedIn);
   const code = randomHex(32);
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at, scope)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at, scope,
+      via_sso) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       await sha256Hex(code),
@@ -394,7 +406,8 @@ export async function approveAuthorize(request, env) {
       checked.redirectUri,
       params.code_challenge,
       new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(),
-      isExtension(params) ? EXTENSION_SCOPE : null
+      isExtension(params) ? EXTENSION_SCOPE : null,
+      access.signInMethod === "sso" ? 1 : 0
     )
     .run();
   return redirectWithParams(checked.redirectUri, { code, state: params.state, iss: url.origin });
@@ -410,6 +423,8 @@ export async function exchangeToken(request, env) {
   if (!/^[a-f0-9]{64}$/.test(code) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
     return oauthError("invalid_grant", "The code or code_verifier is missing or malformed.");
   }
+  if (!/^mcp_[a-f0-9]{32}$/.test(String(form.client_id || "")))
+    return oauthError("invalid_client", "Send the client_id this app registered with.", 401);
   const codeHash = await sha256Hex(code);
   const now = new Date().toISOString();
   const spent = await env.WAITLIST_DB.prepare(
@@ -424,7 +439,7 @@ export async function exchangeToken(request, env) {
     .first();
   if (
     !row ||
-    (form.client_id && form.client_id !== row.client_id) ||
+    form.client_id !== row.client_id ||
     (form.redirect_uri && form.redirect_uri !== row.redirect_uri) ||
     (await pkceS256(verifier)) !== row.code_challenge
   ) {
@@ -432,6 +447,7 @@ export async function exchangeToken(request, env) {
   }
   const client = await loadClient(env, row.client_id);
   const extension = row.scope === EXTENSION_SCOPE;
+  const viaSso = Number(row.via_sso) === 1;
   const tokenScope = extension ? EXTENSION_SCOPE : MCP_OAUTH_SCOPE;
   const label = `${client?.name || "MCP client"} (sign-in)`.slice(0, 80);
   await env.WAITLIST_DB.prepare(
@@ -441,8 +457,11 @@ export async function exchangeToken(request, env) {
     .bind(now, now, row.owner_email, label)
     .run();
   const { tokenSecret } = extension
-    ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true })
-    : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE]);
+    ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true, viaSso })
+    : await insertApiToken(env, row.owner_email, label, [...OAUTH_GRANTED_SCOPES, MCP_OAUTH_SCOPE], {
+        only: true,
+        viaSso
+      });
   await env.WAITLIST_DB.prepare(
     `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE id IN (SELECT id FROM api_tokens
       WHERE owner_email = ? AND status = 'active' AND scopes_json LIKE '%"${tokenScope}"%' ORDER BY created_at

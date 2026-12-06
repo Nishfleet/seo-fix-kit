@@ -989,6 +989,7 @@ export function DeveloperApiPanel({
   onRetry,
   onWebhookCreate,
   onWebhookRevoke,
+  onWebhookRotate,
   onWebhookUrlChange,
   webhookSecret,
   webhookUrl
@@ -1139,6 +1140,14 @@ export function DeveloperApiPanel({
                   {webhook.lastDeliveryStatus ? ` · last delivery: ${webhook.lastDeliveryStatus}` : ""}
                 </span>
                 <span role="cell" className="app-table-action">
+                  {webhook.kind === "webhook" && onWebhookRotate && (
+                    <ConfirmButton
+                      confirmLabel="Replace secret"
+                      disabled={busy}
+                      label="New secret"
+                      onConfirm={() => onWebhookRotate(webhook.id)}
+                    />
+                  )}
                   <ConfirmButton
                     confirmLabel="Remove endpoint"
                     disabled={busy}

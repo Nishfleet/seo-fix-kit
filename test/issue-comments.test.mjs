@@ -255,10 +255,17 @@ test("clients see only client-visible comments in the portal and can reply", asy
   assert.ok(page.includes("We are shrinking the hero &lt;img&gt;"));
   assert.ok(!page.includes("Internal only"));
 
+  const csrf = page.match(/name="csrf" value="([a-f0-9]+)"/)[1];
+  const forged = await portal("POST", `${base}/reports/comment-report-0001/comments`, {
+    cookie,
+    form: { issueId: "slow-lcp", body: "Posted from another site" }
+  });
+  assert.equal(forged.status, 403, "a comment without the page's token is refused");
+
   const before = sent.length;
   const reply = await portal("POST", `${base}/reports/comment-report-0001/comments`, {
     cookie,
-    form: { issueId: "slow-lcp", body: "Thanks, when will it ship?" }
+    form: { csrf, issueId: "slow-lcp", body: "Thanks, when will it ship?" }
   });
   assert.equal(reply.status, 303);
   assert.match(reply.headers.get("location"), /#discussion$/);
