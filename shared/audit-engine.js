@@ -100,6 +100,13 @@ import {
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import {
+  MAX_DOCUMENT_BYTES,
+  dataFileTargets,
+  documentText,
+  findPersonalData,
+  personalDataFindings
+} from "./personal-data.js";
 import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
 import { pinterestClaimFindings, pinterestFacts } from "./pinterest.js";
 import { checkYouTubeVideos, youtubeEmbedSummary, youtubeEmbedsByVideo } from "./youtube-embeds.js";
@@ -630,6 +637,7 @@ export function createAuditEngine({
       ...shopifyThinPageFindings({ pages }),
       ...jsSecretFindings(siteProbes.publicJs || {}),
       ...consentFindings(consentProbe),
+      ...personalDataFindings({ pages, documents: siteProbes.documents || [] }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -1131,6 +1139,16 @@ export function createAuditEngine({
             finalUrl
           )
         : null;
+    const personalData = isHtml
+      ? findPersonalData(
+          `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`,
+          {
+            links: [...String(staticFetch.body || "").matchAll(/href=["']((?:mailto|tel):[^"']+)["']/gi)].map(
+              (m) => m[1]
+            )
+          }
+        )
+      : null;
     const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
     const schemaArticle = articleMeta(pageSchemaNodes);
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
@@ -1187,7 +1205,10 @@ export function createAuditEngine({
       schemaProblems,
       schemaArticle,
       qualitySchema,
-      ...(policyHits ? { policyHits } : {})
+      ...(policyHits ? { policyHits } : {}),
+      ...(personalData && (personalData.emails || personalData.phones || personalData.ids.length)
+        ? { personalData }
+        : {})
     };
   }
 
@@ -1257,7 +1278,8 @@ export function createAuditEngine({
       feedResult,
       cloakResults,
       youtubeCheck,
-      publicJs
+      publicJs,
+      documents
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1311,7 +1333,8 @@ export function createAuditEngine({
       youtubeEmbedIds.size && youtubeApiKey && !allowLocalAudits
         ? checkYouTubeVideos(fetchImpl, [...youtubeEmbedIds.keys()], { apiKey: youtubeApiKey }).catch(() => null)
         : null,
-      homeOk ? scanPublicJavaScript(home, origin, conditionalUrl) : null
+      homeOk ? scanPublicJavaScript(home, origin, conditionalUrl) : null,
+      scanPublicDocuments([...pdfTargets, ...dataFileTargets(pages)])
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1484,6 +1507,7 @@ export function createAuditEngine({
       aiReach,
       securityProbes,
       publicJs,
+      documents,
       emailDns,
       youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
@@ -1861,6 +1885,58 @@ export function createAuditEngine({
     } catch (error) {
       return { ...failed, error: error.message };
     }
+  }
+
+  async function fetchBytes(url, maxBytes) {
+    if (!urlGuard(url).ok) return null;
+    const { response } = await fetchPublicUrl(
+      fetchImpl,
+      url,
+      {
+        headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)` },
+        signal: AbortSignal.timeout(15_000)
+      },
+      { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
+    );
+    if (!response.ok || /text\/html/i.test(response.headers.get("content-type") || "")) {
+      await response.body?.cancel().catch(() => {});
+      return null;
+    }
+    const reader = response.body?.getReader();
+    const chunks = [];
+    let size = 0;
+    while (reader && size < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    await reader?.cancel().catch(() => {});
+    const bytes = new Uint8Array(Math.min(size, maxBytes));
+    let offset = 0;
+    for (const chunk of chunks) {
+      const part = chunk.subarray(0, bytes.length - offset);
+      bytes.set(part, offset);
+      offset += part.length;
+      if (offset >= bytes.length) break;
+    }
+    return bytes;
+  }
+
+  async function scanPublicDocuments(urls = []) {
+    const results = await Promise.all(
+      urls.map(async (url) => {
+        try {
+          const bytes = await fetchBytes(url, MAX_DOCUMENT_BYTES);
+          if (!bytes?.length) return null;
+          const facts = findPersonalData(await documentText(url, bytes));
+          return { url, dataFile: !/\.pdf$/i.test(new URL(url).pathname), facts };
+        } catch {
+          return null;
+        }
+      })
+    );
+    return results.filter(Boolean);
   }
 
   async function probeImageMetadata(targets = []) {
