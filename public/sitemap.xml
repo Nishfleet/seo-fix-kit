@@ -31,7 +31,7 @@
   <url><loc>https://seofixkit.com/docs/share-report</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/docs/fix-files</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/docs/github-pull-requests</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/docs/cms-fixes</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
+  <url><loc>https://seofixkit.com/docs/cms-fixes</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
   <url><loc>https://seofixkit.com/docs/repair-queue</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/docs/keyboard-shortcuts</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/docs/google-search-console</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
@@ -72,8 +72,8 @@
   <url><loc>https://seofixkit.com/docs/webhooks</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/docs/mcp</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/changelog</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/checks</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/issues</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
+  <url><loc>https://seofixkit.com/checks</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/issues</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
   <url><loc>https://seofixkit.com/issues/missing-title</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
   <url><loc>https://seofixkit.com/issues/long-title</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
   <url><loc>https://seofixkit.com/issues/duplicate-titles</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
@@ -147,34 +147,65 @@
   <url><loc>https://seofixkit.com/tools/ai-crawler-checker</loc><lastmod>2026-12-06T10:56:36Z</lastmod></url>
   <url><loc>https://seofixkit.com/tools/structured-data-validator</loc><lastmod>2026-12-06T10:56:36Z</lastmod></url>
   <url><loc>https://seofixkit.com/tools/core-web-vitals</loc><lastmod>2026-12-06T10:56:36Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/google-search-console</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/google-analytics-4</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/bing-webmaster-tools</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/google-sheets-looker-studio</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/github</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/wordpress</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/shopify</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/webflow</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/slack</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/microsoft-teams</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/discord</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/google-chat</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/jira</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/linear</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/asana</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/clickup</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/trello</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/monday</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/notion</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/hubspot</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/gitlab</loc><lastmod>2026-12-06T11:08:52Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-search-console</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-analytics-4</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/bing-webmaster-tools</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-sheets-looker-studio</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/github</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/wordpress</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/shopify</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/webflow</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/slack</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/microsoft-teams</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/discord</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-chat</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/jira</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/linear</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/asana</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/clickup</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/trello</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/monday</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/notion</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/hubspot</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/gitlab</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
   <url><loc>https://seofixkit.com/integrations/google-ads</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/integrations/microsoft-advertising</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/mcp</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/api-webhooks</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/zapier</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
-  <url><loc>https://seofixkit.com/integrations/n8n</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/mcp</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/api-webhooks</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/ghost</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/contentful</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/sanity</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/bigcommerce</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/magento</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/strapi</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/storyblok</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/duda</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/payload</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/datocms</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/wix</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/hubspot-cms</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/indexnow</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-business-profile</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/google-merchant-center</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/plausible</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/matomo</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/fathom</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/posthog</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/umami</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/callrail</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/bigquery</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/server-logs</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/vercel</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/netlify</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/gmail-outlook</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/audit-widget</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/highlevel</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/chrome-extension</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/github-action</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/gitlab-ci</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/zapier</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
+  <url><loc>https://seofixkit.com/integrations/n8n</loc><lastmod>2026-12-06T12:56:54Z</lastmod></url>
   <url><loc>https://seofixkit.com/glossary</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/glossary/canonical-tag</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
   <url><loc>https://seofixkit.com/glossary/noindex</loc><lastmod>2026-12-06T09:28:08Z</lastmod></url>
