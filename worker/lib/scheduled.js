@@ -28,6 +28,7 @@ import { translateMissingUiStrings } from "../routes/ui-translation.js";
 import { refreshGoogleUpdates } from "./site-notes.js";
 import { recordHeartbeats } from "./reliability.js";
 import { pollUpstreamStatus } from "./upstream-status.js";
+import { recheckDuePostStacks } from "./post-stack.js";
 import { runOutreachMail } from "./outreach-mail.js";
 
 function scheduledTasks(env) {
@@ -69,6 +70,7 @@ function scheduledTasks(env) {
   tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
   tasks.push(["runBigQueryExports", runBigQueryExports]);
   tasks.push(["translateMissingUiStrings", translateMissingUiStrings]);
+  tasks.push(["recheckDuePostStacks", (scheduledEnv) => recheckDuePostStacks(scheduledEnv)]);
   tasks.push(["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)]);
   return tasks;
 }

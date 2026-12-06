@@ -6158,3 +6158,10 @@
 .post-stack-panel form.link-engine-actions {
   align-items: flex-end;
 }
+.post-stack-accounts {
+  margin: 4px 0 8px;
+}
+.post-stack-accounts > summary {
+  cursor: pointer;
+  font-weight: 500;
+}

@@ -16,7 +16,8 @@
  *   days_left?: number,
  *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
  *   lost?: { prompt?: string }[],
- *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string }
+ *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
+ *   posts?: Array<{ label?: string, keyword?: string, post_url?: string, status_label?: string }>
  * }} SlackEventData
  */
 
@@ -349,6 +350,27 @@ function crawlersSilent(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function postLost(data, origin) {
+  const posts = Array.isArray(data.posts) ? data.posts : [];
+  const header = `${plural(posts.length, "post")} for ${data.site?.host || "your site"} stopped linking to you`;
+  return {
+    text: header,
+    header,
+    body: posts
+      .slice(0, 5)
+      .map(
+        (row) =>
+          `• ${esc(row.label || "")} for "${esc(row.keyword || "")}": ${esc(row.status_label || "")}. ${row.post_url || ""}`
+      )
+      .join("\n"),
+    action: { url: `${origin}/beta/reports`, label: "Open your reports" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function connectionBroken(data, origin) {
   const service = data.connection?.service || "A connected account";
   const header = `${service} disconnected from SEO Fix Kit`;
@@ -373,6 +395,7 @@ function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
+  if (eventType === "post_stack.post_lost") return postLost(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

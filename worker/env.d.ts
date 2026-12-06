@@ -57,6 +57,9 @@ interface EnvSecrets {
   AI_VISIBILITY_GEMINI_API_KEY?: string;
   AI_VISIBILITY_OPENAI_MODEL?: string;
   AI_VISIBILITY_ANTHROPIC_MODEL?: string;
+  LINKEDIN_CLIENT_ID?: string;
+  LINKEDIN_CLIENT_SECRET?: string;
+  LINKEDIN_API_VERSION?: string;
   AI_VISIBILITY_PERPLEXITY_MODEL?: string;
   AI_VISIBILITY_GEMINI_MODEL?: string;
   // Keyword search volumes (worker/lib/keyword-volumes.js, docs/keyword-volumes.md).
