@@ -608,6 +608,52 @@ test("Business Profile posts: validation, scheduling, cancelling and the publish
     media: [{ mediaFormat: "PHOTO", sourceUrl: "https://x.example/a.jpg" }]
   });
 
+  assert.match(cleanPostInput({ summary: "Hi", type: "OFFER" }, now).error, /title/);
+  assert.match(
+    cleanPostInput(
+      { summary: "Hi", type: "EVENT", title: "Gig", startAt: "2026-12-09T20:00", endAt: "2026-12-09T19:00" },
+      now
+    ).error,
+    /after the start/
+  );
+  assert.match(
+    cleanPostInput(
+      { summary: "Hi", type: "EVENT", title: "Gig", startAt: "2026-11-01T20:00", endAt: "2026-11-02T19:00" },
+      now
+    ).error,
+    /after the post goes live/
+  );
+  const offer = cleanPostInput(
+    {
+      summary: "Two for one",
+      type: "offer",
+      title: "Winter deal",
+      startAt: "2026-12-08T09:00",
+      endAt: "2026-12-24T18:00",
+      couponCode: "WINTER",
+      redeemUrl: "https://x.example/deal",
+      terms: "One per table.",
+      action: "BOOK",
+      actionUrl: "https://x.example/"
+    },
+    now
+  ).post;
+  assert.deepEqual(localPostBody(offer), {
+    languageCode: "en",
+    topicType: "OFFER",
+    event: {
+      title: "Winter deal",
+      schedule: {
+        startDate: { year: 2026, month: 12, day: 8 },
+        startTime: { hours: 9, minutes: 0 },
+        endDate: { year: 2026, month: 12, day: 24 },
+        endTime: { hours: 18, minutes: 0 }
+      }
+    },
+    offer: { couponCode: "WINTER", redeemOnlineUrl: "https://x.example/deal", termsConditions: "One per table." },
+    summary: "Two for one"
+  });
+
   const env = { WAITLIST_DB: createTestD1() };
   const owner = "owner@example.com";
   const later = await createGbpPost(
@@ -624,6 +670,23 @@ test("Business Profile posts: validation, scheduling, cancelling and the publish
   );
   assert.equal(later.status, "scheduled");
   const nowPost = await createGbpPost(env, owner, "bean.example", { summary: "Hello" }, now);
+  const event = await createGbpPost(
+    env,
+    owner,
+    "jazz.example",
+    {
+      summary: "Live jazz",
+      type: "EVENT",
+      title: "Jazz night",
+      startAt: "2026-12-12T19:00",
+      endAt: "2026-12-12T23:00",
+      publishAt: "2026-12-09T09:00:00Z"
+    },
+    now
+  );
+  assert.equal(event.topic.title, "Jazz night");
+  assert.equal((await listGbpPosts(env, owner, "jazz.example"))[0].topic.type, "EVENT");
+  assert.equal(await cancelGbpPost(env, owner, "jazz.example", event.id, now), true);
   assert.equal(nowPost.status, "failed");
   assert.match(nowPost.error, /Connect Google Business Profile/);
   const third = await createGbpPost(
