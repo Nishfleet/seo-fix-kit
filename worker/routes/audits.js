@@ -81,6 +81,7 @@ import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-vol
 import { poolSearchTerms } from "../lib/keyword-library.js";
 import { marketFor } from "../../shared/keyword-volume.js";
 import { linkProfile } from "../lib/link-graph.js";
+import { alertProfileLostLinks } from "../lib/profile-lost-links.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { competitorCitationsForAudit, localCitationsForAudit } from "../lib/local-citations.js";
@@ -1629,6 +1630,13 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
           drops: rankDrops.slice(0, 50),
           google_update: await rankDropUpdate(env)
         });
+      }
+    ],
+    [
+      "lostLinkAlert",
+      async () => {
+        if (!fullAccess || !row.schedule_id || saved.linkProfile?.status !== "ready") return;
+        await alertProfileLostLinks(env, row.owner_email, row.target_host || saved.url, saved.linkProfile);
       }
     ],
     [

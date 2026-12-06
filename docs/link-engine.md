@@ -60,6 +60,11 @@ robots.txt obeyed, private addresses refused.
   counted as lost.
   Each run takes the 30 stalest links not checked in the last week, so a site with more catches up on the
   next run instead of refetching the same pages.
+- **Lost-link alerts for the whole profile** (`worker/lib/profile-lost-links.js`, after each scheduled audit): new
+  entries in the profile's lost and now-nofollow links with authority at or above the profile's median send
+  `link.lost` with `source: "profile"`, a push alert and an email. Up to 10 a week per site; the first audit only
+  records what's already lost. Owners can turn the email off with "Lost links" under Email updates
+  (`email_preferences.lost_link_emails`, migration `lost_link_alerts`).
 - **Outreach drafts** (`POST draft`): a short email per prospect from Claude, $0.03 from the plan allowance.
 - **Why a link was lost**: the live link checker (`server/crawl-links.js`) and the imported-backlink audit now
   say whether the linking page was deleted, redirects elsewhere, was noindexed, dropped the link, or made it

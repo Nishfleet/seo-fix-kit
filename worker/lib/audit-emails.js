@@ -29,7 +29,7 @@ async function emailPreferencesFor(env, ownerEmail) {
   if (!email) return null;
   const select = () =>
     env.WAITLIST_DB.prepare(
-      `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ?
+      `SELECT owner_email, audit_emails, team_due_emails, lost_link_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ?
         LIMIT 1`
     )
       .bind(email)
@@ -50,6 +50,7 @@ const preferenceResponse = (row) => ({
   ownerEmail: row.owner_email,
   auditEmails: row.audit_emails !== "off",
   teamDueEmails: row.team_due_emails !== "off",
+  lostLinkEmails: row.lost_link_emails !== "off",
   unsubscribeToken: row.unsubscribe_token
 });
 
@@ -73,10 +74,21 @@ async function setTeamDueEmails(env, email, enabled) {
   return { ...preferences, teamDueEmails: Boolean(enabled) };
 }
 
+async function setLostLinkEmails(env, ownerEmail, enabled) {
+  const preferences = await emailPreferencesFor(env, ownerEmail);
+  if (!preferences) return null;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE email_preferences SET lost_link_emails = ?, updated_at = ? WHERE owner_email = ?`
+  )
+    .bind(enabled ? "on" : "off", new Date().toISOString(), preferences.ownerEmail)
+    .run();
+  return { ...preferences, lostLinkEmails: Boolean(enabled) };
+}
+
 async function preferencesForToken(env, token) {
   if (!/^[a-f0-9]{48}$/.test(token)) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE
+    `SELECT owner_email, audit_emails, team_due_emails, lost_link_emails, unsubscribe_token FROM email_preferences WHERE
       unsubscribe_token = ? LIMIT 1`
   )
     .bind(token)
@@ -403,5 +415,6 @@ export {
   preferencesForToken,
   sendAuditCompletedEmail,
   setAuditEmails,
+  setLostLinkEmails,
   setTeamDueEmails
 };
