@@ -29,7 +29,8 @@ function cleanWebhookEvents(events) {
     "traffic.dropped",
     "site.expiring",
     "crawlers.silent",
-    "connection.broken"
+    "connection.broken",
+    "comment.mentioned"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
@@ -70,7 +71,7 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   const webhooks = rows.results.filter(
     (row) =>
       parseJson(row.events_json, []).includes(eventType) ||
-      (["traffic.dropped", "crawlers.silent", "connection.broken"].includes(eventType) &&
+      (["traffic.dropped", "crawlers.silent", "connection.broken", "comment.mentioned"].includes(eventType) &&
         Boolean(chatWebhookKind(row.url)))
   );
   for (const webhook of webhooks) {
