@@ -71,6 +71,108 @@ const SECRET_RULES = [
     rotate: "Delete the token in Sanity Manage (API > Tokens) and fetch drafts only from the server",
     pattern: /\bsk[A-Za-z0-9]{150,}\b/g,
     context: /sanity/i
+  },
+  {
+    kind: "aws-access-key",
+    label: "AWS access key",
+    impact: "anyone can use your AWS account with that key's permissions, including running servers on your bill",
+    rotate: "Deactivate and delete the access key in AWS IAM (Users > Security credentials) and make a new one",
+    pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g
+  },
+  {
+    kind: "aws-secret-key",
+    label: "AWS secret access key",
+    impact: "anyone can use your AWS account with that key's permissions",
+    rotate: "Deactivate and delete the access key in AWS IAM (Users > Security credentials) and make a new one",
+    pattern: /(?:aws_?secret_?access_?key|secretAccessKey)["']?\s*[:=]\s*["']([A-Za-z0-9/+]{40})["']/gi,
+    group: 1
+  },
+  {
+    kind: "azure-storage-key",
+    label: "Azure storage account key",
+    impact: "anyone can read, change or delete every file in that storage account",
+    rotate: "Rotate the access keys on the storage account in the Azure portal (Security + networking > Access keys)",
+    pattern: /AccountKey=([A-Za-z0-9+/]{86}==)/g,
+    group: 1
+  },
+  {
+    kind: "github-token",
+    label: "GitHub token",
+    impact: "anyone can read your private code and may be able to push to your repositories",
+    rotate: "Revoke the token in GitHub (Settings > Developer settings > Personal access tokens) and make a new one",
+    pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})\b/g
+  },
+  {
+    kind: "gitlab-token",
+    label: "GitLab access token",
+    impact: "anyone can read your private code and may be able to push to your repositories",
+    rotate: "Revoke the token in GitLab (Preferences > Access tokens) and make a new one",
+    pattern: /\bglpat-[A-Za-z0-9_-]{20,}/g
+  },
+  {
+    kind: "slack-token",
+    label: "Slack token or webhook",
+    impact: "anyone can post messages as your app and may be able to read your Slack workspace",
+    rotate: "Regenerate the token or webhook in your Slack app settings (OAuth & Permissions, or Incoming Webhooks)",
+    pattern:
+      /\bxox[abposr]-[0-9A-Za-z-]{20,}|https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]{6,}\/B[A-Z0-9]{6,}\/[A-Za-z0-9]{20,}/g
+  },
+  {
+    kind: "discord-webhook",
+    label: "Discord webhook",
+    impact: "anyone can post messages into your Discord channel",
+    rotate: "Delete the webhook in Discord (Server settings > Integrations > Webhooks) and make a new one",
+    pattern: /https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d{15,20}\/[A-Za-z0-9_-]{60,}/g
+  },
+  {
+    kind: "telegram-bot",
+    label: "Telegram bot token",
+    impact: "anyone can control your Telegram bot and read the messages sent to it",
+    rotate: "Revoke the token with @BotFather (/revoke) and update your server",
+    pattern: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/g
+  },
+  {
+    kind: "sendgrid",
+    label: "SendGrid API key",
+    impact: "anyone can send email from your domain, which gets it flagged as spam",
+    rotate: "Delete the key in SendGrid (Settings > API Keys) and make a new one",
+    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g
+  },
+  {
+    kind: "mailgun",
+    label: "Mailgun API key",
+    impact: "anyone can send email from your domain, which gets it flagged as spam",
+    rotate: "Reset the key in Mailgun (API Security) and update your server",
+    pattern: /\bkey-[0-9a-f]{32}\b/g,
+    context: /mailgun/i
+  },
+  {
+    kind: "mailchimp",
+    label: "Mailchimp API key",
+    impact: "anyone can read and email your whole subscriber list",
+    rotate: "Disable the key in Mailchimp (Profile > Extras > API keys) and make a new one",
+    pattern: /\b[0-9a-f]{32}-us\d{1,2}\b/g
+  },
+  {
+    kind: "brevo",
+    label: "Brevo API key",
+    impact: "anyone can send email from your account and read your contacts",
+    rotate: "Delete the key in Brevo (SMTP & API > API keys) and make a new one",
+    pattern: /\bxkeysib-[0-9a-f]{64}-[A-Za-z0-9]{16}\b/g
+  },
+  {
+    kind: "resend",
+    label: "Resend API key",
+    impact: "anyone can send email from your domain",
+    rotate: "Delete the key in Resend (API Keys) and make a new one",
+    pattern: /\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}\b/g
+  },
+  {
+    kind: "private-key",
+    label: "Private key (PEM)",
+    impact: "anyone can impersonate your server or service account, or decrypt what the key protects",
+    rotate: "Replace the key pair, revoke any certificate or service account key that used it, and redeploy",
+    pattern: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/g
   }
 ];
 
@@ -103,6 +205,7 @@ export function scanForSecrets(text = "", source = "") {
   for (const rule of SECRET_RULES) {
     for (const value of matchesFor(rule, body).slice(0, 3)) {
       if (/^(x+|0+|your|example|test)/i.test(value.replace(/^[a-z]+[-_](live_|ant-api\d\d-|proj-)?/i, ""))) continue;
+      if (/EXAMPLE|x{12,}|0{12,}/i.test(value)) continue;
       hits.push({ kind: rule.kind, label: rule.label, prefix: redactSecret(value), source });
     }
   }
