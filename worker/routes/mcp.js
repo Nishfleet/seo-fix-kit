@@ -13,13 +13,18 @@ import {
   apiPublishAdDraft,
   apiLinkProfile,
   apiListAudits,
-  apiPageCheck
+  apiListProjects,
+  apiPageCheck,
+  apiAskAudit
 } from "./developer-api.js";
+import { apiDraftCheck } from "./content-score.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
+import { apiRankImport } from "./rank-import.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
+import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
 import { apiAccessStatus } from "../lib/auth.js";
@@ -101,6 +106,51 @@ function createServer(request, env, ctx) {
       inputSchema: z.object({ url: z.string().describe("Public page URL, like https://example.com/about") })
     },
     ({ url }) => call("/v1/page-check", apiPageCheck, { method: "POST", body: { url } })
+  );
+
+  server.registerTool(
+    "check_draft",
+    {
+      title: "Check a draft before publishing",
+      annotations: {
+        title: "Check a draft before publishing",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Check an unpublished draft (HTML) for word count, headings, title width in pixels and where the target search term appears. Pass up to 5 competing page URLs to also score it against them and get the missing terms and sections. Paid plans only.",
+      inputSchema: z.object({
+        html: z.string().describe("The draft body as HTML, with h2/h3 headings"),
+        title: z.string().optional().describe("The planned title tag"),
+        keyword: z.string().optional().describe("The search term the page should rank for"),
+        competitor_urls: z.array(z.string()).max(5).optional().describe("Pages that rank for the term today")
+      })
+    },
+    (input) => call("/v1/draft-check", apiDraftCheck, { method: "POST", body: input })
+  );
+
+  server.registerTool(
+    "ask_audit",
+    {
+      title: "Ask a question about an audit",
+      annotations: {
+        title: "Ask a question about an audit",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
+      description:
+        "Answer a plain-language question about one audit (what to fix first, why a page scores low) from its findings only. Paid plans only; each question uses a little of the monthly AI allowance.",
+      inputSchema: z.object({
+        audit_id: z.string().describe("Audit id from list_audits or start_audit"),
+        question: z.string().describe("The question, in plain words")
+      })
+    },
+    ({ audit_id, question }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/ask`, apiAskAudit, { method: "POST", body: { question } })
   );
 
   server.registerTool(
@@ -509,6 +559,25 @@ function createServer(request, env, ctx) {
       })
   );
 
+  server.registerTool(
+    "import_rank_history",
+    {
+      title: "Import rank history from another tool",
+      annotations: {
+        title: "Import rank history from another tool",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Bring past Google positions into the audited site's rank history from another rank tracker's CSV export (Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher or any file with a Keyword column plus either Date and Position columns or one column per date). Rows are marked imported, never replace our own checks, and importing the same file twice adds nothing. Returns how many rows, keywords and dates were read and saved. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, csv: z.string().min(1).max(8_000_000) })
+    },
+    ({ audit_id, csv }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-history`, apiRankImport, { method: "POST", body: { csv } })
+  );
+
   registerSearchConsoleTools(server, call);
   registerPrompts(server);
   return server;
@@ -675,6 +744,74 @@ function registerSearchConsoleTools(server, call) {
 
   const noteSite = z.string().describe("The site's domain, like example.com");
   const notesPath = (site) => `/v1/sites/${encodeURIComponent(site)}/notes`;
+
+  const settingsPath = (site) => `/v1/sites/${encodeURIComponent(site)}/settings`;
+
+  server.registerTool(
+    "list_sites",
+    {
+      title: "List your sites",
+      annotations: { title: "List your sites", ...READ_ONLY },
+      description:
+        "Every site on the account with its verification status (pending or verified), how it was verified and, for pending sites, the DNS record, meta tag or file that verifies it.",
+      inputSchema: z.object({})
+    },
+    () => call("/v1/projects", apiListProjects)
+  );
+
+  server.registerTool(
+    "get_site_settings",
+    {
+      title: "Get a site's settings",
+      annotations: { title: "Get a site's settings", ...READ_ONLY },
+      description:
+        "One site's settings and live state: verification, the weekly check (on or off, every 7, 14 or 30 days, pages per crawl, next and last run), uptime status and when it went down, domain and certificate expiry, custom page segments, and how many weekly checks the plan has left.",
+      inputSchema: z.object({ site: noteSite })
+    },
+    ({ site }) => call(settingsPath(site), apiGetSiteSettings)
+  );
+
+  server.registerTool(
+    "update_site_settings",
+    {
+      title: "Change a site's settings",
+      annotations: {
+        title: "Change a site's settings",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Turn a site's weekly check (and its uptime checks) on or off, change how often it runs and how many pages it crawls, or replace its page segments. Send only what changes. An empty segments list goes back to automatic segments. Returns the same settings as get_site_settings.",
+      inputSchema: z.object({
+        site: noteSite,
+        weekly_check: z
+          .object({
+            enabled: z
+              .boolean()
+              .optional()
+              .describe("true turns weekly checks and uptime checks on, false pauses them"),
+            interval_days: z
+              .union([z.literal(7), z.literal(14), z.literal(30)])
+              .optional()
+              .describe("Days between checks"),
+            max_pages: z.number().int().min(1).optional().describe("Pages to crawl each run, capped by the plan")
+          })
+          .optional(),
+        segments: z
+          .array(z.object({ name: z.string().max(40), pattern: z.string().max(200) }))
+          .max(20)
+          .optional()
+          .describe('Named URL patterns such as { name: "Blog", pattern: "/blog/" }; * matches anything')
+      })
+    },
+    ({ site, weekly_check, segments }) =>
+      call(settingsPath(site), apiUpdateSiteSettings, {
+        method: "PATCH",
+        body: { ...(weekly_check ? { weekly_check } : {}), ...(segments ? { segments } : {}) }
+      })
+  );
 
   server.registerTool(
     "list_site_notes",

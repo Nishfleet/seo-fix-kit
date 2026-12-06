@@ -924,6 +924,13 @@
     "issue": "security-headers"
   },
   {
+    "title": "Japanese text injected into pages in another language",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Missing H1",
     "severity": "critical",
     "area": "content",
@@ -943,6 +950,13 @@
     "area": "content",
     "source": "audit-engine.js",
     "issue": "missing-title"
+  },
+  {
+    "title": "Pages carry injected pharma, casino or loan spam",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": ""
   },
   {
     "title": "Placeholder text is live",
@@ -966,11 +980,67 @@
     "issue": ""
   },
   {
+    "title": "Ad pixels run on health treatment, condition or product pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Age-gated pages show search engines only the gate",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Duplicate IDs break labels for assistive tech",
     "severity": "warning",
     "area": "content",
     "source": "hygiene-rules.js",
     "issue": "accessibility"
+  },
+  {
+    "title": "Embedded YouTube video can’t play here",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is gone",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is private",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube videos no longer play",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "GA4 misses search visits because its tag is missing on some pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
+    "title": "GA4 sees far fewer search visits than Google sends, most likely from refused consent",
+    "severity": "warning",
+    "area": "content",
+    "source": "consent-gap.js",
+    "issue": ""
   },
   {
     "title": "Heading hierarchy needs cleanup",
@@ -1036,6 +1106,27 @@
     "issue": "noindex"
   },
   {
+    "title": "Pages say \"not found\" or \"no results\" but return 200",
+    "severity": "warning",
+    "area": "content",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Prices may leave out mandatory fees",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Right-to-left pages don\\",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Several pages share the same H1",
     "severity": "warning",
     "area": "content",
@@ -1043,10 +1134,31 @@
     "issue": "multiple-h1"
   },
   {
+    "title": "The BIMI logo record has no effect without an enforcing DMARC policy",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The platform's default address still serves a copy of the site",
+    "severity": "warning",
+    "area": "content",
+    "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The same URL changes language by browser setting",
     "severity": "warning",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The site points to an App Store app that doesn't exist",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -1064,6 +1176,13 @@
     "issue": ""
   },
   {
+    "title": "Your CDN may be serving old copies of updated pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Your store locator hides your stores from search engines",
     "severity": "warning",
     "area": "content",
@@ -1071,10 +1190,31 @@
     "issue": ""
   },
   {
+    "title": "Adult pages don't carry the adult rating tag",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "AI-written articles have no visible AI label",
+    "severity": "notice",
+    "area": "content",
+    "source": "ai-act-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Apple touch icon missing",
     "severity": "notice",
     "area": "content",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Category pages aren't ready for Google's carousels in Europe",
+    "severity": "notice",
+    "area": "content",
+    "source": "carousel-rules.js",
     "issue": ""
   },
   {
@@ -1092,10 +1232,10 @@
     "issue": ""
   },
   {
-    "title": "Each page view has a high carbon footprint",
+    "title": "GA4 sees far fewer search visits than Google sends",
     "severity": "notice",
     "area": "content",
-    "source": "site-signal-rules.js",
+    "source": "consent-gap.js",
     "issue": ""
   },
   {
@@ -1155,10 +1295,24 @@
     "issue": "page-weight"
   },
   {
+    "title": "Pages rate … for carbon, about … g CO2e per view",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Plain requests can't read this page",
     "severity": "notice",
     "area": "content",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Podcast episodes have no transcripts or chapters in the feed",
+    "severity": "notice",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -1176,10 +1330,66 @@
     "issue": "page-weight"
   },
   {
+    "title": "Some YouTube embeds couldn’t be checked",
+    "severity": "notice",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "The AI chat widget may not say it's AI",
+    "severity": "notice",
+    "area": "content",
+    "source": "ai-act-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The cookie banner covers a large part of the screen",
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The footer copyright year is out of date",
+    "severity": "notice",
+    "area": "content",
+    "source": "region-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The newsletter archive lives on another domain",
+    "severity": "notice",
+    "area": "content",
+    "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The reviews shown look more positive than the overall rating",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Too few daily users for GA4 to model visitors who refuse consent",
+    "severity": "notice",
+    "area": "content",
+    "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
+    "title": "Website not claimed on Pinterest",
+    "severity": "notice",
+    "area": "content",
+    "source": "pinterest.js",
+    "issue": ""
+  },
+  {
+    "title": "Your brand logo could show next to your emails",
+    "severity": "notice",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -1218,11 +1428,25 @@
     "issue": ""
   },
   {
+    "title": "An age gate redirects every page to one address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Canonical conflicts with noindex",
     "severity": "critical",
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "missing-canonical"
+  },
+  {
+    "title": "Canonical points at a preview, staging or http address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Noindex found",
@@ -1260,10 +1484,31 @@
     "issue": "sitemap"
   },
   {
+    "title": "The sitemap lists spam pages",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Visitors from Google are redirected to another site",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "AI answer crawlers are being refused",
     "severity": "warning",
     "area": "indexing",
     "source": "log-file-analysis.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
+    "title": "AI crawlers get the title and meta tags outside the head",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "platform-rules.js",
     "issue": "ai-crawlers-blocked"
   },
   {
@@ -1285,6 +1530,13 @@
     "severity": "warning",
     "area": "indexing",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Cart, checkout, account or thank-you pages can be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
     "issue": ""
   },
   {
@@ -1344,6 +1596,13 @@
     "issue": ""
   },
   {
+    "title": "Links go to old pages that redirect to the homepage",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "Long redirect chain before rendering",
     "severity": "warning",
     "area": "indexing",
@@ -1400,6 +1659,13 @@
     "issue": "near-duplicate-content"
   },
   {
+    "title": "Pages use #/ URLs that Google can't index",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Paginated pages point their canonical at page 1",
     "severity": "warning",
     "area": "indexing",
@@ -1419,6 +1685,13 @@
     "area": "indexing",
     "source": "rendered-crawl-scale.js",
     "issue": ""
+  },
+  {
+    "title": "Robots.txt blocks a search engine your visitors use",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
   },
   {
     "title": "Robots.txt could not be loaded",
@@ -1447,6 +1720,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "robots-txt"
+  },
+  {
+    "title": "Shopify's auto-made tag and vendor pages are indexable",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
   },
   {
     "title": "Sitemap hreflang annotations are incomplete",
@@ -1498,6 +1778,13 @@
     "issue": "missing-canonical"
   },
   {
+    "title": "Canonical points at a different domain",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Canonical URL redirects",
     "severity": "notice",
     "area": "indexing",
@@ -1517,6 +1804,13 @@
     "area": "indexing",
     "source": "log-file-analysis.js",
     "issue": ""
+  },
+  {
+    "title": "Googlebot spends crawls on Next.js _rsc and dpl variants",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "search-console-signals"
   },
   {
     "title": "Googlebot spends crawls on parameter URLs",
@@ -1988,6 +2282,13 @@
     "issue": "broken-links"
   },
   {
+    "title": "Hidden links to spam sites, a sign the site was hacked",
+    "severity": "critical",
+    "area": "links",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "No rendered internal links",
     "severity": "critical",
     "area": "links",
@@ -2030,6 +2331,13 @@
     "issue": "broken-links"
   },
   {
+    "title": "Links use Firebase Dynamic Links, which no longer work",
+    "severity": "warning",
+    "area": "links",
+    "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Malformed link URLs",
     "severity": "warning",
     "area": "links",
@@ -2042,6 +2350,13 @@
     "area": "links",
     "source": "nav-rules.js",
     "issue": "javascript-content"
+  },
+  {
+    "title": "Pages carry outbound links hidden from visitors",
+    "severity": "warning",
+    "area": "links",
+    "source": "seo-spam-rules.js",
+    "issue": ""
   },
   {
     "title": "Summarize-with-AI links carry biasing prompts",
@@ -2555,6 +2870,13 @@
     "issue": ""
   },
   {
+    "title": "The BIMI record's logo isn't an HTTPS SVG",
+    "severity": "warning",
+    "area": "security",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Basic security headers missing",
     "severity": "notice",
     "area": "security",
@@ -2625,6 +2947,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Infinite scroll or “load more” hides items from search",
+    "severity": "warning",
+    "area": "speed",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "JavaScript errors on page load",
     "severity": "warning",
     "area": "speed",
@@ -2636,6 +2965,13 @@
     "severity": "warning",
     "area": "speed",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages for China load Google services that are blocked there",
+    "severity": "warning",
+    "area": "speed",
+    "source": "region-rules.js",
     "issue": ""
   },
   {
@@ -2716,6 +3052,13 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "Pages don't preload on hover",
+    "severity": "notice",
+    "area": "speed",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Site is served over HTTP/1.1",
     "severity": "notice",
     "area": "speed",
@@ -2749,6 +3092,13 @@
     "area": "stores",
     "source": "store-markup.js",
     "issue": "product-markup"
+  },
+  {
+    "title": "Adult products aren't labelled in markup",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
   },
   {
     "title": "Ecommerce product pages are missing Product schema",
@@ -2896,6 +3246,13 @@
     "area": "stores",
     "source": "platform-seo-audit.js",
     "issue": "parameter-urls"
+  },
+  {
+    "title": "WordPress crawl waste: attachment pages, feeds or reply links",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": ""
   },
   {
     "title": "WordPress SEO plugin configuration was not proven",

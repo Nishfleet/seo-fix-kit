@@ -1,3 +1,6 @@
+import { carouselFacts, carouselFindings } from "./carousel-rules.js";
+import { regionFindings } from "./region-rules.js";
+import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
   distinctFixes,
@@ -19,6 +22,7 @@ import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import {
+  CRAWL_USER_AGENTS,
   EMPTY_CRAWL_SETTINGS,
   crawlScope,
   crawlSettingsSummary,
@@ -42,11 +46,13 @@ import { googleListingFindings, localSeoFromListing, pickListing } from "./googl
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
 import { reviewRequestKit } from "./review-requests.js";
+import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { cruxHistoryFindings } from "./crux-history.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
+import { labelPlatformLimits } from "./platform-limits.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import {
   buildResourceWaterfall,
@@ -54,6 +60,7 @@ import {
   resourceWaterfallFindings
 } from "./resource-waterfall.js";
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
+import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
 import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
@@ -63,6 +70,7 @@ import {
   contentUsageOf,
   describeBlocked,
   firewallBlocked,
+  regionalCrawlersFor,
   robotsAccess,
   sectionBlocks
 } from "./robots-access.js";
@@ -74,12 +82,26 @@ import {
   pageRuleFindings,
   robotsMetaNotes,
   robotsRules,
+  hreflangProbeTargets,
   siteRuleFindings,
   structuredDataProblems
 } from "./site-audit-rules.js";
+import { headMetadata, platformFindings, platformProbeTargets } from "./platform-rules.js";
+import {
+  appLookupUrl,
+  appProbeTargets,
+  feedProbeTarget,
+  mediaAppFindings,
+  podcastFeedFacts,
+  videoProbeTargets,
+  youtubeOembedUrl
+} from "./media-app-rules.js";
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
+import { pinterestClaimFindings, pinterestFacts } from "./pinterest.js";
+import { checkYouTubeVideos, youtubeEmbedSummary, youtubeEmbedsByVideo } from "./youtube-embeds.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -97,6 +119,8 @@ import {
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { complianceFindings } from "./compliance-rules.js";
+import { aiActFindings } from "./ai-act-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
   MARKDOWN_ACCEPT,
@@ -109,6 +133,7 @@ import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } f
 import {
   ampProbeTargets,
   docsProbeHosts,
+  carbonSummary,
   experienceFindings,
   pdfFacts,
   pdfProbeTargets,
@@ -174,6 +199,7 @@ export function createAuditEngine({
   fetchImpl = globalThis.fetch,
   pagespeedApiKey = "",
   pagespeedDisabled = false,
+  youtubeApiKey = "",
   appOrigin = "",
   allowLocalAudits = false,
   privateAddressResolver = null,
@@ -202,6 +228,7 @@ export function createAuditEngine({
     fetchImpl,
     pagespeedApiKey,
     pagespeedDisabled,
+    youtubeApiKey,
     appOrigin,
     allowLocalAudits,
     privateAddressResolver,
@@ -416,7 +443,14 @@ export function createAuditEngine({
     const inventoryUrls = crawlInventory.urls || [];
     const sitemapUrls = inventoryUrls.map((item) => item.url);
     const siteProbesPending = skipSiteProbes
-      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
+      ? Promise.resolve({
+          sitemapProbes: [],
+          hostVariants: [],
+          aiReach: null,
+          securityProbes: {},
+          emailDns: null,
+          youtubeEmbeds: null
+        })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
@@ -510,7 +544,11 @@ export function createAuditEngine({
 
     const siteProbes = await siteProbesPending;
     const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
-    if (report.crawlerAccess && siteProbes.aiReach) Object.assign(report.crawlerAccess, siteProbes.aiReach);
+    if (report.crawlerAccess && siteProbes.aiReach) {
+      Object.assign(report.crawlerAccess, siteProbes.aiReach);
+      delete report.crawlerAccess.aiHeads;
+    }
+    if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -542,16 +580,30 @@ export function createAuditEngine({
       report.qualityAudit = { ...qualityAudit };
       delete report.qualityAudit.findings;
     }
+    const carbon = carbonSummary(pages, { sessions28: options.searchPerformance?.totals?.sessions || 0 });
+    if (carbon) {
+      const { heaviest, ...stored } = carbon;
+      report.carbon = {
+        ...stored,
+        heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
+      };
+    }
     const siteFindings = [
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...carouselFindings({ pages }),
+      ...regionFindings({ pages, now: clock.now() }),
+      ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
+      ...scrollPaginationFindings({ pages }),
+      ...shopifyThinPageFindings({ pages }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
+      ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
@@ -568,9 +620,20 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
+      ...complianceFindings({ pages }),
+      ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
-      ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...experienceFindings({
+        pages,
+        probes: { ...(siteProbes.signalProbes || {}), sessions28: options.searchPerformance?.totals?.sessions || 0 }
+      }),
+      ...mediaAppFindings({ probes: siteProbes.signalProbes || {}, emailDns: siteProbes.emailDns }),
+      ...platformFindings({
+        pages,
+        probes: { ...(siteProbes.signalProbes || {}), aiHeads: siteProbes.aiReach?.aiHeads || [] }
+      }),
+      ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -701,6 +764,12 @@ export function createAuditEngine({
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
     if (options.bingOrganic?.status === "ready") report.bingOrganic = options.bingOrganic;
+    const consentGap = buildConsentGap({
+      host: new URL(startUrl).hostname,
+      data: options.consentGapData || null,
+      crawl: consentCrawlSignals(pages)
+    });
+    if (consentGap) report.consentGap = consentGap;
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
@@ -735,6 +804,8 @@ export function createAuditEngine({
       withScoreGains(report.repairPlan, findings, score),
       report.searchPerformance
     );
+    Object.assign(report, labelPlatformLimits(report));
+    findings = report.findings;
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief(report);
@@ -1029,6 +1100,7 @@ export function createAuditEngine({
     const schemaArticle = articleMeta(pageSchemaNodes);
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     const localSchema = localBusinessSchema(pageSchemaNodes);
+    const pageCarousel = isHtml ? carouselFacts(pageSchemaNodes) : null;
     delete staticFacts.schemaJson;
     delete staticFacts.inlineSchemaJson;
     delete rendered.schemaJson;
@@ -1048,6 +1120,7 @@ export function createAuditEngine({
       ...(orgSameAs ? { orgSameAs } : {}),
       ...(localSchema ? { localSchema } : {}),
       ...(storeFacts ? { storeFacts } : {}),
+      ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
@@ -1108,8 +1181,17 @@ export function createAuditEngine({
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
     const pdfTargets = pdfProbeTargets(pages);
+    const cloakTargets = cloakProbeTargets(pages);
     const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
+    const hreflangTargets = hreflangProbeTargets(pages);
+    const videoTargets = checkGreenHost ? videoProbeTargets(pages) : [];
+    const appTargets = checkGreenHost ? appProbeTargets(pages) : [];
+    const feedTarget = feedProbeTarget(pages);
+    const platformTargets = home
+      ? platformProbeTargets(JSON.stringify(home.static || {}).slice(0, 500_000), hostname)
+      : [];
     const docsHosts = docsProbeHosts(pages);
+    const youtubeEmbedIds = youtubeEmbedsByVideo(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
       appSignals.some((signal) => signal.android) ? "/.well-known/assetlinks.json" : "",
@@ -1132,7 +1214,14 @@ export function createAuditEngine({
       appLinkResults,
       localeResult,
       pdfResults,
-      greenResult
+      greenResult,
+      hreflangResults,
+      platformResults,
+      videoResults,
+      appResults,
+      feedResult,
+      cloakResults,
+      youtubeCheck
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1165,6 +1254,26 @@ export function createAuditEngine({
         ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
             anyType: true
           })
+        : null,
+      Promise.all(hreflangTargets.map((url) => fetchText(url))),
+      Promise.all(platformTargets.map((host) => fetchText(`https://${host}/`))),
+      Promise.all(videoTargets.map((video) => fetchText(youtubeOembedUrl(video.id), { anyType: true }))),
+      Promise.all(appTargets.map((id) => fetchText(appLookupUrl(id), { anyType: true }))),
+      feedTarget ? fetchText(feedTarget, { anyType: true }) : null,
+      Promise.all(
+        cloakTargets.map((url) =>
+          Promise.all([
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS.chrome.value }),
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS["googlebot-smartphone"].value }),
+            fetchText(url, {
+              userAgent: CRAWL_USER_AGENTS.chrome.value,
+              headers: { referer: "https://www.google.com/" }
+            })
+          ])
+        )
+      ),
+      youtubeEmbedIds.size && youtubeApiKey && !allowLocalAudits
+        ? checkYouTubeVideos(fetchImpl, [...youtubeEmbedIds.keys()], { apiKey: youtubeApiKey }).catch(() => null)
         : null
     ]);
     const securityProbes = Object.fromEntries(
@@ -1220,7 +1329,51 @@ export function createAuditEngine({
         bytes: { desktop: desktop.body.length, mobile: mobile.body.length }
       }));
     const ownSite = hostname.replace(/^www\./, "");
+    const hreflangProbes = hreflangResults.map((result, position) => {
+      const url = hreflangTargets[position];
+      const facts = factsFor(result, url);
+      return {
+        url,
+        finalUrl: result.url,
+        status: result.status,
+        headers: result.headers,
+        static: facts,
+        rendered: facts
+      };
+    });
     const signalProbes = {
+      videos: videoTargets.map((video, position) => ({ ...video, status: videoResults[position].status })),
+      apps: appTargets.map((id, position) => {
+        const result = appResults[position];
+        try {
+          return { id, found: result.status === 200 ? JSON.parse(result.body).resultCount > 0 : null };
+        } catch {
+          return { id, found: null };
+        }
+      }),
+      podcast:
+        feedResult?.status === 200
+          ? (() => {
+              const facts = podcastFeedFacts(feedResult.body);
+              return facts ? { url: feedTarget, ...facts } : null;
+            })()
+          : null,
+      platformHosts: platformTargets.map((host, position) => {
+        const result = platformResults[position];
+        const facts = factsFor(result, `https://${host}/`);
+        return {
+          host,
+          status: result.status,
+          finalUrl: result.url,
+          canonical: facts.canonical || "",
+          title: facts.title || "",
+          robotsNoindex: /noindex/i.test(facts.robots || "") || /noindex/i.test(result.headers?.["x-robots-tag"] || "")
+        };
+      }),
+      cloak: cloakTargets.map((url, position) => {
+        const [browser, googlebot, fromGoogle] = cloakResults[position];
+        return { url, browser: cloakView(browser), googlebot: cloakView(googlebot), fromGoogle: cloakView(fromGoogle) };
+      }),
       amp: ampTargets.map((target, position) => ({
         ...target,
         status: ampResults[position].status,
@@ -1294,12 +1447,14 @@ export function createAuditEngine({
       aiReach,
       securityProbes,
       emailDns,
+      youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
       wikidata,
       slashProbe,
       parity,
       conditionalProbe,
-      signalProbes
+      signalProbes,
+      hreflangProbes
     };
   }
 
@@ -1353,7 +1508,14 @@ export function createAuditEngine({
           : null
       )
       .filter(Boolean);
-    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents };
+    const aiHeads = probes
+      .map((probe, position) => ({
+        agent: AI_PROBE_AGENTS[position].agent,
+        status: probe.status,
+        ...(probe.status === 200 && /html/i.test(probe.contentType || "") ? headMetadata(probe.body) : {})
+      }))
+      .filter((probe) => probe.head);
+    return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents, aiHeads };
   }
 
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
@@ -2250,7 +2412,21 @@ async function extractRenderedFacts(browser, url, options = {}) {
         navigationTiming,
         resourceTimings,
         resourceTimingsTotal: allResourceTimings.length,
-        wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
+        wordCount: (() => {
+          if (!bodyText) return 0;
+          if (
+            /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(
+              bodyText
+            ) &&
+            typeof Intl.Segmenter === "function"
+          ) {
+            let count = 0;
+            for (const segment of new Intl.Segmenter(undefined, { granularity: "word" }).segment(bodyText))
+              if (segment.isWordLike) count += 1;
+            return count;
+          }
+          return bodyText.split(/\s+/).filter(Boolean).length;
+        })(),
         bodyText: bodyText.slice(0, 6000),
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
@@ -2806,7 +2982,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     schemaErrors: schemaResults
       .filter((item) => item.error || item.missingContext)
       .map((item) => item.error || `JSON-LD block ${item.index} is missing @context.`),
-    wordCount: bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0,
+    wordCount: countWords(bodyText),
     bodyText: bodyText.slice(0, 6000),
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
@@ -2828,7 +3004,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
-      .slice(0, 20)
+      .slice(0, 20),
+    pinterest: pinterestFacts(html, head)
   };
 }
 
@@ -2957,6 +3134,17 @@ function buildFindings({
         "Each of these links goes through a redirect before reaching the page. Linking to the final canonical URL saves a hop for visitors and crawlers.",
         formatResourceEvidence(redirectedInternalLinks),
         "Change each link to the URL it ends up at."
+      );
+
+    const homeRedirects = redirectedInternalLinks.filter((check) => redirectsToHomepage(check.url, check.finalUrl));
+    if (homeRedirects.length)
+      issue(
+        "warning",
+        "Links go to old pages that redirect to the homepage",
+        "Google treats a removed page that redirects to the homepage as a soft 404: the old page's links and rankings are dropped instead of passed on, and visitors land somewhere they didn't ask for.",
+        formatResourceEvidence(homeRedirects),
+        "Redirect each old URL to the closest matching page, or let it return 404 or 410 if nothing replaces it. Then update these links to point at the right page.",
+        { source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors" }
       );
 
     const temporaryRedirects = redirectedInternalLinks.filter((check) =>
@@ -3227,7 +3415,8 @@ function buildFindings({
     }))
       issue(note.severity, note.title, note.why, note.evidence, note.fix, { source: note.source });
 
-    if (!rendered.title || rendered.title.length < 12) {
+    const titleWidth = displayWidth(rendered.title || "");
+    if (!rendered.title || titleWidth < 12) {
       issue(
         "critical",
         "Missing or weak title",
@@ -3236,14 +3425,22 @@ function buildFindings({
         "Write a title that names what this page offers, used on no other page.",
         { source: DOCS.title, snippet: `<title>${escapeHtml(suggestTitle(page.url, rendered))}</title>` }
       );
-    } else if (rendered.title.length > 65) {
+    } else if (titleWidth > 65) {
+      const wide = hasWideCharacters(rendered.title);
       issue(
         "warning",
         "Long title",
         "Search results cut off long titles, so the end of this one won't show.",
-        `${rendered.title.length} characters: "${rendered.title}"`,
-        "Cut the title to about 60 characters and put the main topic first.",
-        { source: DOCS.title, snippet: `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>` }
+        wide
+          ? `${[...rendered.title].length} characters, as wide as ${titleWidth} Latin letters: "${rendered.title}"`
+          : `${rendered.title.length} characters: "${rendered.title}"`,
+        wide
+          ? "Cut the title to about 30 Chinese, Japanese or Korean characters and put the main topic first."
+          : "Cut the title to about 60 characters and put the main topic first.",
+        {
+          source: DOCS.title,
+          snippet: wide ? undefined : `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>`
+        }
       );
     }
 
@@ -3574,6 +3771,20 @@ function buildFindings({
       evidence: `For ${access.path}, robots.txt blocks ${productBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
       fix: "Remove the Disallow lines from those User-agent groups unless you mean to opt out of that Google product.",
       source: "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
+    });
+  const audienceCrawlers = new Set(
+    regionalCrawlersFor(pages[0]?.rendered?.lang || pages[0]?.static?.lang || "").map((bot) => bot.agent)
+  );
+  const regionalBlocks = (access?.blockedRegionalSearch || []).filter((bot) => audienceCrawlers.has(bot.agent));
+  if (regionalBlocks.length)
+    add({
+      type: "issue",
+      severity: "warning",
+      title: "Robots.txt blocks a search engine your visitors use",
+      why: "Apple's Applebot feeds Spotlight, Siri and Safari suggestions on every iPhone and Mac, and Yandex, Baidu, Naver and Seznam lead search in their markets. Each obeys its own robots.txt group, so a block there hides you from that engine even though Googlebot and Bingbot are allowed.",
+      evidence: `For ${access.path}, robots.txt blocks ${regionalBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
+      fix: "Remove the Disallow lines from those User-agent groups. To keep Apple from training AI on your pages while staying in Spotlight and Siri, block Applebot-Extended instead of Applebot.",
+      source: "https://support.apple.com/en-us/119829"
     });
   if (access?.blockedSearch.length)
     add({
@@ -4407,6 +4618,21 @@ export function isTransientCanonicalProbeFailure(check) {
   return Boolean(!check.status && !check.guarded && check.error);
 }
 
+export function redirectsToHomepage(from, to) {
+  try {
+    const source = new URL(from);
+    const target = new URL(to);
+    if (target.pathname !== "/" || target.search || source.origin !== target.origin) return false;
+    const path = source.pathname.replace(/\/+$/, "").toLowerCase();
+    if (!path || /^\/[a-z]{2}(?:-[a-z]{2})?$/.test(path)) return false;
+    return !/^\/(?:home|index\.(?:html?|php)|log-?out|sign-?out|log-?in|sign-?in|account|my-account|cart|checkout|wp-admin|admin)(?:\/|$)/.test(
+      path
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -4986,7 +5212,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-05T16:21:58Z",
+  "/pricing": "2026-12-06T02:02:22Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -4995,8 +5221,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
   "/privacy": "2026-12-05T21:02:22Z",
   "/proof": "2026-12-05T16:12:12Z",
-  "/support": "2026-12-05T16:21:58Z",
-  "/terms": "2026-12-05T16:21:58Z",
+  "/support": "2026-12-06T02:02:22Z",
+  "/terms": "2026-12-06T02:02:22Z",
   "/dpa": "2026-12-04T19:47:40Z",
   "/about": "2026-12-04T19:47:40Z",
   "/agencies": "2026-12-05T11:23:17Z",
@@ -5004,22 +5230,24 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-05T21:33:54Z",
-  "/docs/api": "2026-12-05T21:34:47Z",
+  "/docs": "2026-12-06T02:16:25Z",
+  "/docs/api": "2026-12-06T02:21:51Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-05T16:36:45Z",
+  "/docs/read-report": "2026-12-06T02:02:22Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
   "/docs/fix-files": "2026-12-05T16:17:01Z",
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
+  "/docs/keyboard-shortcuts": "2026-12-06T02:16:25Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
+  "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
-  "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
-  "/docs/chrome-extension": "2026-12-05T16:17:01Z",
+  "/docs/monitoring-and-alerts": "2026-12-06T02:16:25Z",
+  "/docs/chrome-extension": "2026-12-06T02:16:04Z",
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
@@ -5032,12 +5260,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/refunds": "2026-12-05T16:17:01Z",
   "/docs/referrals": "2026-12-05T16:17:01Z",
   "/docs/delete-account": "2026-12-05T16:17:01Z",
-  "/docs/api-keys": "2026-12-05T16:17:01Z",
+  "/docs/api-keys": "2026-12-06T02:21:51Z",
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:34:47Z",
-  "/issues": "2026-12-05T21:34:47Z",
+  "/checks": "2026-12-06T02:21:51Z",
+  "/issues": "2026-12-06T02:21:51Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

@@ -8,10 +8,15 @@ import {
   emailText
 } from "../../shared/email-layout.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
+import { distinctFixes } from "../../shared/fix-patterns.js";
+import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { ownerCanFix } from "../../shared/platform-limits.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
+import { ignoreRulesFor } from "./ignored-issues.js";
+import { hydrateReportRow } from "./report-data.js";
 import { formatMinorCurrency } from "./plan-pricing.js";
 import { dueReferralRewards, REFERRAL_PERCENT } from "./referrals.js";
 import {
@@ -29,6 +34,8 @@ import {
   renewalNoticeKey,
   winBackDiscountPercent
 } from "./retention.js";
+import { dataAllowanceForOwner } from "./spend-budget.js";
+import { spendMonth } from "../../shared/spend-budget.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -449,6 +456,140 @@ function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribe
     unsubscribeUrl
   });
   return { subject, ...body, preheader: "Something you voted for is live.", tag: "roadmap-shipped" };
+}
+
+const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
+const severityOrder = (item) => SEVERITY_ORDER[item?.severity] ?? 3;
+const openItem = (item) => Boolean(item?.title) && item.severity !== "good" && ownerCanFix(item);
+
+function weeklyTasks(report = {}, limit = 3) {
+  const plan = (Array.isArray(report.repairPlan) ? report.repairPlan : []).filter(openItem);
+  const source = plan.length
+    ? [...plan].sort(
+        (a, b) =>
+          Number(b.scoreGain || 0) - Number(a.scoreGain || 0) ||
+          severityOrder(a) - severityOrder(b) ||
+          Number(a.priority || 0) - Number(b.priority || 0)
+      )
+    : (Array.isArray(report.findings) ? report.findings : [])
+        .filter((finding) => openItem(finding) && finding.severity)
+        .sort((a, b) => severityOrder(a) - severityOrder(b));
+  return distinctFixes(source, limit).map((item) => ({
+    title: String(item.title),
+    fix: String(item.fix || "").trim(),
+    scoreGain: Math.max(0, Math.round(Number(item.scoreGain || 0)))
+  }));
+}
+
+function isoWeekKey(now) {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], unsubscribeUrl }) {
+  const site = host || "your site";
+  const count = tasks.length;
+  const subject = count === 3 ? `This week's three tasks for ${site}` : `This week's tasks for ${site}`;
+  const body = render({
+    eyebrow: "This week",
+    headline:
+      count === 1 ? `One fix for ${site} this week.` : `${count === 3 ? "Three" : "Two"} fixes for ${site} this week.`,
+    paragraphs: [
+      "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later."
+    ],
+    bullets: tasks.map((task, index) => [
+      `${index + 1}. ${task.title}.`,
+      [task.fix, task.scoreGain > 0 ? `About +${task.scoreGain} points.` : ""].filter(Boolean).join(" ")
+    ]),
+    cta: {
+      href: reportId ? `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}` : `${appOrigin}/beta`,
+      label: "Open my report"
+    },
+    why: "You get this every Monday while your plan is active. It counts as an audit email.",
+    unsubscribeUrl
+  });
+  return { subject, ...body, preheader: "Only the top fixes from your latest report.", tag: "weekly-tasks" };
+}
+
+async function dueWeeklyTasks(env, now, kind) {
+  if (now.getUTCDay() !== 1) return [];
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT o.owner_email, r.id AS report_id, r.target_host, r.report_json FROM (
+       SELECT DISTINCT owner_email FROM offer_entitlements
+       WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
+     ) o
+     JOIN audit_reports r ON r.id = (
+       SELECT x.id FROM audit_reports x WHERE x.owner_email = o.owner_email
+         AND (x.expires_at IS NULL OR x.expires_at > ?) ORDER BY x.created_at DESC LIMIT 1
+     )
+     WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = o.owner_email AND l.kind = ?)
+       AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = o.owner_email AND p.audit_emails = 'off')
+     LIMIT 25`
+  )
+    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, now.toISOString(), kind)
+    .all();
+  const due = [];
+  for (const row of results) {
+    const hydrated = await hydrateReportRow(env, row);
+    let report;
+    try {
+      report = JSON.parse(hydrated?.report_json || "null");
+    } catch {
+      report = null;
+    }
+    if (!report) continue;
+    const kept = applyIgnoredIssues(report, await ignoreRulesFor(env, row.owner_email, row.target_host));
+    const tasks = weeklyTasks(kept);
+    if (tasks.length) due.push({ ownerEmail: row.owner_email, reportId: row.report_id, host: row.target_host, tasks });
+  }
+  return due;
+}
+
+const usd = (value) => `$${Number(value || 0).toFixed(2)}`;
+
+function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd }) {
+  const full = threshold >= 100;
+  const subject = full
+    ? "You've used all of this month's paid data"
+    : `You've used ${threshold}% of this month's paid data`;
+  const body = render({
+    eyebrow: full ? "Paid data used up" : "Heads up",
+    headline: subject,
+    paragraphs: [
+      `Paid data this month: ${usd(spentUsd)} of ${usd(totalUsd)}. It covers rank checks, AI Overviews and the Maps grid.`,
+      full
+        ? "Those checks pause until the 1st of next month. Everything else in your reports keeps working."
+        : "When it runs out, those checks pause until the 1st of next month. Everything else keeps working."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "See usage" },
+    why: "You get this at most twice a month, at 80% and at 100%."
+  });
+  return {
+    subject,
+    ...body,
+    preheader: `${usd(spentUsd)} of ${usd(totalUsd)} used this month.`,
+    tag: "data-allowance"
+  };
+}
+
+async function dueDataAllowanceAlerts(env, now) {
+  const month = spendMonth(now.getTime());
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email FROM vendor_spend WHERE month = ? AND owner_email != '*' GROUP BY owner_email
+      HAVING SUM(usd) > 0 LIMIT 200`
+  )
+    .bind(month)
+    .all();
+  const due = [];
+  for (const row of results) {
+    const allowance = await dataAllowanceForOwner(env, row.owner_email, "", now.getTime());
+    const threshold = allowance.level === "full" ? 100 : allowance.level === "warn" ? 80 : 0;
+    if (threshold) due.push({ owner_email: row.owner_email, threshold, month, allowance });
+  }
+  return due;
 }
 
 async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
@@ -889,6 +1030,15 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         kind: `inactive-nudge:${now.toISOString().slice(0, 7)}`,
         build: (unsubscribeUrl) => buildInactiveNudge({ appOrigin, offerKey: row.offer_key, unsubscribeUrl })
       })),
+    async () => {
+      const kind = `weekly-tasks:${isoWeekKey(now)}`;
+      return (await dueWeeklyTasks(env, now, kind)).map((row) => ({
+        ownerEmail: row.ownerEmail,
+        kind,
+        build: (unsubscribeUrl) =>
+          buildWeeklyTasks({ appOrigin, host: row.host, reportId: row.reportId, tasks: row.tasks, unsubscribeUrl })
+      }));
+    },
     async () =>
       (await dueReferralRewards(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
@@ -909,6 +1059,19 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         kind: `roadmap-shipped:${row.id}`,
         build: (unsubscribeUrl) =>
           buildRoadmapShipped({ appOrigin, title: row.title, changelogDate: row.changelog_date, unsubscribeUrl })
+      })),
+    async () =>
+      (await dueDataAllowanceAlerts(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `data-allowance-${row.threshold}:${row.month}`,
+        marketing: false,
+        build: () =>
+          buildDataAllowanceAlert({
+            appOrigin,
+            threshold: row.threshold,
+            spentUsd: row.allowance.spentUsd,
+            totalUsd: row.allowance.totalUsd
+          })
       })),
     async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
@@ -938,6 +1101,7 @@ export {
   buildRecovered,
   buildRenewalNotice,
   claimAndSend,
+  buildDataAllowanceAlert,
   buildInactiveNudge,
   buildReferralReward,
   buildProUpsell,
@@ -947,6 +1111,9 @@ export {
   buildPaymentFailed,
   buildRoadmapShipped,
   buildSupportCsat,
+  buildWeeklyTasks,
   buildWelcome,
-  sendLifecycleEmails
+  isoWeekKey,
+  sendLifecycleEmails,
+  weeklyTasks
 };

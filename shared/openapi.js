@@ -1020,6 +1020,63 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-history": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "importRankHistory",
+        summary: "Import rank history from another tool",
+        description:
+          "Adds past Google positions to the audited site's rank history from another rank tracker's CSV export: Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher, or any file with a Keyword column plus either Date and Position columns or one column per date. Up to 2,000 keywords and five years back. Rows are marked imported and never replace our own checks; sending the same file again adds nothing.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["csv"],
+                properties: { csv: { type: "string", maxLength: 8000000, description: "The CSV file's text." } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "What was read and saved.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "import"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    import: {
+                      type: "object",
+                      additionalProperties: true,
+                      properties: {
+                        format: { type: "string", enum: ["long", "wide"] },
+                        keywords: { type: "integer" },
+                        rows: { type: "integer" },
+                        saved: { type: "integer" },
+                        alreadyThere: { type: "integer" },
+                        skipped: { type: "integer" },
+                        from: { type: "string", format: "date" },
+                        to: { type: "string", format: "date" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          422: { $ref: "#/components/responses/BadRequest" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/serp-insights": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -1258,6 +1315,118 @@ export const OPENAPI = {
           },
           429: { $ref: "#/components/responses/RateLimited" },
           503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/ask": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "askAudit",
+        summary: "Ask a question about an audit",
+        description:
+          "Answers a plain-language question from this audit's findings and pages only, and names the findings it used. Paid plans only; each question costs $0.05 from the plan's monthly AI allowance.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["question"],
+                properties: {
+                  question: { type: "string", maxLength: 500 },
+                  history: {
+                    type: "array",
+                    maxItems: 6,
+                    items: {
+                      type: "object",
+                      properties: { role: { type: "string", enum: ["user", "assistant"] }, text: { type: "string" } }
+                    }
+                  }
+                }
+              },
+              example: { question: "What should I fix first on the pricing page?" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The answer and the findings it draws on.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "answer", "findings"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    answer: { type: "string" },
+                    findings: { type: "array", items: { type: "string" } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/draft-check": {
+      post: {
+        operationId: "draftCheck",
+        summary: "Check a draft before it is published",
+        description:
+          "Checks draft HTML for length, headings, questions, title width and keyword placement. With competitor URLs it also scores the draft against those pages. Paid plans only.",
+        tags: ["Page check"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["html"],
+                properties: {
+                  html: { type: "string", description: "The draft body as HTML." },
+                  title: { type: "string", maxLength: 300 },
+                  keyword: { type: "string", maxLength: 120 },
+                  competitor_urls: { type: "array", maxItems: 5, items: { type: "string" } }
+                }
+              },
+              example: {
+                html: "<h2>Steel widgets</h2><p>Rust-proof widgets.</p>",
+                title: "Steel widgets",
+                keyword: "steel widgets"
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Draft checks, and a score when competitor URLs were sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "checks"],
+                  additionalProperties: true,
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    keyword: { type: "string" },
+                    checks: { type: "object", additionalProperties: true },
+                    score: { type: ["object", "null"], additionalProperties: true },
+                    unreadable: { type: "array", items: { type: "object", additionalProperties: true } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
         }
       }
     },
@@ -1504,6 +1673,71 @@ export const OPENAPI = {
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/sites/{host}/settings": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getSiteSettings",
+        summary: "Get a site's settings",
+        description:
+          "Verification status, the weekly check (on or off, cadence, pages per crawl, next and last run), uptime, domain and certificate expiry, page segments and how many weekly checks the plan has left.",
+        tags: ["Sites"],
+        responses: {
+          200: { $ref: "#/components/responses/SiteSettingsResponse" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      patch: {
+        operationId: "updateSiteSettings",
+        summary: "Change a site's settings",
+        description:
+          "Send only what changes. weekly_check.enabled turns the weekly check and its uptime checks on or off; interval_days and max_pages change the cadence and crawl size within the plan. segments replaces the page segments, and an empty list goes back to automatic segments. Returns the full settings.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  weekly_check: {
+                    type: "object",
+                    additionalProperties: false,
+                    properties: {
+                      enabled: { type: "boolean", description: "Turn the weekly check and uptime checks on or off." },
+                      interval_days: { type: "integer", enum: [7, 14, 30], description: "Days between checks." },
+                      max_pages: { type: "integer", minimum: 1, description: "Pages per crawl, capped by the plan." }
+                    }
+                  },
+                  segments: {
+                    type: "array",
+                    maxItems: 20,
+                    description: "Replaces the page segments. An empty list goes back to automatic segments.",
+                    items: { $ref: "#/components/schemas/PageSegment" }
+                  }
+                }
+              },
+              example: { weekly_check: { enabled: true, interval_days: 7, max_pages: 100 } }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/SiteSettingsResponse" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          403: {
+            description: "The site needs verifying first.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          },
+          404: { $ref: "#/components/responses/NotFound" },
+          429: {
+            description: "The plan's weekly checks are all in use, or the cadence is faster than the plan allows.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          }
         }
       }
     },
@@ -2326,6 +2560,72 @@ export const OPENAPI = {
       }
     },
     responses: {
+      SiteSettingsResponse: {
+        description: "The site's settings.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok", "site", "verification", "weekly_check", "uptime", "segments", "monitoring"],
+              properties: {
+                ok: { type: "boolean", const: true },
+                site: { type: "string" },
+                verification: { $ref: "#/components/schemas/Project" },
+                weekly_check: {
+                  type: "object",
+                  properties: {
+                    enabled: { type: "boolean" },
+                    interval_days: { type: "integer", enum: [7, 14, 30] },
+                    cadence: { type: "string" },
+                    max_pages: { type: "integer" },
+                    url: { type: "string" },
+                    next_run_at: { type: "string" },
+                    last_run_at: { type: "string" },
+                    last_report_id: { type: "string" },
+                    last_error: { type: "string" },
+                    paused_at: { type: "string" }
+                  }
+                },
+                uptime: {
+                  type: "object",
+                  description: "Checked about every 15 minutes while the weekly check is on.",
+                  properties: {
+                    monitored: { type: "boolean" },
+                    status: { type: "string", description: "up, down or empty before the first check" },
+                    checked_at: { type: "string" },
+                    down_since: { type: "string" },
+                    last_error: { type: "string" }
+                  }
+                },
+                expiry: {
+                  type: "object",
+                  properties: {
+                    domain_expires_at: { type: "string" },
+                    certificate_expires_at: { type: "string" },
+                    checked_at: { type: "string" }
+                  }
+                },
+                segments: {
+                  type: "object",
+                  properties: {
+                    custom: { type: "boolean" },
+                    segments: { type: "array", items: { $ref: "#/components/schemas/PageSegment" } }
+                  }
+                },
+                monitoring: {
+                  type: "object",
+                  properties: {
+                    limit: { type: "integer" },
+                    active: { type: "integer" },
+                    remaining: { type: "integer" },
+                    fastest_interval_days: { type: "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       SegmentsResponse: {
         description: "The site's segments.",
         content: {

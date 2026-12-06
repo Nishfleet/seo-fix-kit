@@ -165,6 +165,10 @@ export class SeoFixKit {
     );
   }
 
+  importRankHistory(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-history`, { body });
+  }
+
   getSerpInsights(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`);
   }
@@ -179,6 +183,14 @@ export class SeoFixKit {
 
   pageCheck(body) {
     return this.request("POST", `/v1/page-check`, { body });
+  }
+
+  askAudit(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/ask`, { body });
+  }
+
+  draftCheck(body) {
+    return this.request("POST", `/v1/draft-check`, { body });
   }
 
   listProjects() {
@@ -208,6 +220,14 @@ export class SeoFixKit {
       "DELETE",
       `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes/${encodeURIComponent(need(params, "note_id"))}`
     );
+  }
+
+  getSiteSettings(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`);
+  }
+
+  updateSiteSettings(params = {}, body) {
+    return this.request("PATCH", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`, { body });
   }
 
   getSiteSegments(params = {}) {

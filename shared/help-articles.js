@@ -220,9 +220,32 @@ export const HELP_ARTICLES = [
       { heading: "The repair board" },
       "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
+      { heading: "Saved views" },
+      "Filters on the problem list and the repair board live in the page address, so a bookmark or a pasted link opens the same list. Click **Save view** to name it, and tick **Share with the team** so every teammate sees it too. On the repair board, **Assigned to: Me** shows only your fixes.",
       "Pro and Agency Workspace re-audit verified sites every week. See [Weekly checks and alerts](/docs/monitoring-and-alerts)."
     ],
     related: ["monitoring-and-alerts", "github-pull-requests", "cms-fixes"]
+  },
+  {
+    slug: "keyboard-shortcuts",
+    category: "start",
+    title: "Keyboard shortcuts",
+    summary: "Jump to any site or report with Cmd+K, and work through problems without the mouse.",
+    keywords: ["keyboard", "shortcuts", "hotkeys", "cmd k", "ctrl k", "command menu", "jump"],
+    body: [
+      "Press **Cmd+K** (Ctrl+K on Windows) anywhere in the app to jump to a site, a report, a section or a report tab. Type part of a name, then press Enter.",
+      "Press **?** to see every shortcut.",
+      {
+        list: [
+          "**/** searches the problem list.",
+          "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
+          "**A** picks an assignee, **S** sets the status and **I** ignores the problem you're on.",
+          "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
+        ]
+      },
+      "Shortcuts never fire while you're typing in a field. Press **Esc** to leave the field first."
+    ],
+    related: ["repair-queue"]
   },
   {
     slug: "google-search-console",
@@ -242,6 +265,54 @@ export const HELP_ARTICLES = [
       "Disconnect from Sites at any time. Disconnecting also revokes our access at Google."
     ],
     related: ["bing-webmaster-tools", "ads-accounts", "verify-site"]
+  },
+  {
+    slug: "search-console-numbers",
+    category: "connect",
+    title: "Why do these numbers differ from Search Console or GA4?",
+    summary:
+      "Time zones, fresh versus final data, hidden queries, property type, GA4 thresholds and Lens traffic explain most gaps.",
+    keywords: [
+      "discrepancy",
+      "different numbers",
+      "mismatch",
+      "doesn't match",
+      "search console",
+      "ga4",
+      "analytics",
+      "clicks",
+      "sessions",
+      "anonymized queries",
+      "time zone",
+      "lens",
+      "multimodal"
+    ],
+    body: [
+      "Your report reads the same Google data you see in Search Console and GA4, but a few settings decide which slice you get. Check these in order. Most gaps come from the first two.",
+      { heading: "Date range and time zone" },
+      'Search Console counts each day in Pacific Time, whatever your own time zone is. GA4 counts days in the time zone set on the property. The same "last 28 days" can therefore start and end a few hours apart in each tool. Your report shows the exact start and end dates under **Search Console and GA4**. Set the same dates in Google before you compare.',
+      { heading: "Fresh versus final data" },
+      "Search Console keeps updating the last two or three days. Audit totals use only final data, so they leave out days Google is still counting. The live charts include fresh data, so their latest days can still rise.",
+      { heading: "Query rows add up to less than the total" },
+      "Google hides rare queries to protect searchers' privacy. Those clicks count in the site total but appear on no query row, so a table of queries always sums to less than the total. Totals by page are closer, because they include clicks from hidden queries. Very large sites can also hit Google's limit on how many rows one request returns.",
+      { heading: "Domain or URL-prefix property" },
+      "A domain property, such as `sc-domain:example.com`, covers every subdomain and both http and https. A URL-prefix property, such as `https://www.example.com/`, covers only that exact start. If the report and Search Console use different properties, the totals differ. The report names its property under **Search Console and GA4**. To change it, open **Sites**, find **Google data** and link the other property.",
+      { heading: "GA4: organic only, thresholds and consent" },
+      {
+        list: [
+          "The report counts only sessions in the **Organic Search** channel, by landing page. GA4's home screen shows all traffic.",
+          "GA4 can hide or round small numbers (data thresholds) when Google signals is on, and large explorations can be sampled. The report reads standard report data, which usually is not.",
+          "Visitors who decline cookies are not counted unless consent mode models them, so sessions are usually lower than Search Console clicks.",
+          "Search Console counts clicks; GA4 counts sessions that load your tag. Blocked scripts, redirects that drop the tag and quick back-outs all lower sessions."
+        ]
+      },
+      { heading: "Google Lens and other image searches" },
+      "Search Console reports searches that start from an image, such as Google Lens and Circle to Search, as the separate **Multimodal** search type. Your report reads the **Web** search type, so those visits are not in its clicks or impressions. Select Web in Search Console when you compare.",
+      {
+        note: "Still more than a few percent apart after matching dates, property and search type? Email support@seofixkit.com with the report link and a screenshot of the Google view."
+      }
+    ],
+    related: ["google-search-console", "read-report", "share-report"]
   },
   {
     slug: "bing-webmaster-tools",
@@ -296,7 +367,7 @@ export const HELP_ARTICLES = [
       { heading: "Weekly checks" },
       `On **Sites**, click **Turn on weekly checks** for a verified site, or turn them on for every verified site at once. Pro covers ${PAID_MONITOR_LIMIT} sites and Agency Workspace ${PAID_AGENCY_LIMITS.clientSites}.`,
       { heading: "Uptime" },
-      "Sites on a paid plan are checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
+      "Every site with weekly checks on is checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
       { heading: "Email" },
       "On **Alerts & API**, the email toggle sends a note when an audit finishes and after each weekly check: what got fixed, what's new and what to do next.",
       { heading: "Chat alerts" },
@@ -311,8 +382,12 @@ export const HELP_ARTICLES = [
     summary: "Check the page in your current tab in one click, then open a full audit.",
     keywords: ["chrome", "extension", "browser", "toolbar"],
     body: [
+      { install: "chrome", label: "Add to Chrome" },
       "The extension checks the tab you're on: title, meta description, canonical, noindex, headings, viewport, language, structured data, image alt text, Open Graph, hreflang and more. One click opens a full audit of that page.",
-      "It asks only for access to the active tab when you click it, and sends nothing anywhere."
+      "It asks only for access to the active tab when you click it. Until you connect your account, it sends nothing anywhere.",
+      { heading: "Connect your account" },
+      "Connecting is optional. Click **Connect account** in the extension and approve it on seofixkit.com. For the page in your tab you then see the open problems from your last audit, who they're assigned to, its Google clicks over the last 28 days, and AI fixes waiting for you, with **Approve** and **Re-check** buttons.",
+      "Connected, the extension sends the tab's URL to seofixkit.com to look these up. Its key only works for the extension, and **Disconnect** removes it."
     ],
     related: ["first-audit"]
   },
@@ -520,6 +595,8 @@ export const HELP_ARTICLES = [
         code: 'curl -X POST https://seofixkit.com/v1/audits \\\n  -H "Authorization: Bearer $SEOFIXKIT_KEY" \\\n  -H "content-type: application/json" \\\n  -d \'{"url":"https://example.com/"}\''
       },
       "Poll `GET /v1/audits/{audit_id}` until `status` is `complete`, or subscribe to the `audit.completed` [webhook](/docs/webhooks). Then read `/issues` or `/report`.",
+      { heading: "Manage sites" },
+      'Add sites with `POST /v1/projects` or `POST /v1/projects/bulk`. Then `GET /v1/sites/{host}/settings` shows verification, the weekly check, uptime and page segments, and `PATCH` the same path changes them, for example `{"weekly_check":{"enabled":true,"interval_days":7}}`. Every endpoint is listed at `/docs/api`.',
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
@@ -596,7 +673,7 @@ export const HELP_PATHS = HELP_ARTICLES.map((article) => `/docs/${article.slug}`
 
 for (const article of HELP_ARTICLES) article.updated ||= UPDATED;
 
-const markdownBlock = (block, origin) => {
+const markdownBlock = (block, origin, installs = {}) => {
   const links = (text) => text.replace(/\]\((\/[^)\s]*)\)/g, `](${origin}$1)`);
   if (typeof block === "string") return links(block);
   if (block.heading) return `## ${block.heading}`;
@@ -604,13 +681,15 @@ const markdownBlock = (block, origin) => {
   if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
   if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
   if (block.note) return `> ${links(block.note)}`;
+  if (block.install) return installs[block.install] ? `[${block.label}](${installs[block.install]})` : "";
   return "";
 };
 
-export function helpArticleMarkdown(article, origin) {
+export function helpArticleMarkdown(article, origin, installs = {}) {
   const parts = [`# ${article.title}`, article.summary];
   if (article.steps) parts.push(markdownBlock({ steps: article.steps }, origin));
-  for (const block of article.body) parts.push(markdownBlock(block, origin));
+  for (const block of article.body) parts.push(markdownBlock(block, origin, installs));
+  if (!parts.at(-1)) parts.pop();
   const related = (article.related || []).map(helpArticle).filter(Boolean);
   if (related.length)
     parts.push(`## Related\n${related.map((item) => `- [${item.title}](${origin}/docs/${item.slug})`).join("\n")}`);

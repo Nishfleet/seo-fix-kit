@@ -4,6 +4,7 @@ import { randomToken } from "./security.js";
 import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
+import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
@@ -101,18 +102,14 @@ export async function sendClientReports(
     now
   });
   const base = shareOrigin || appOrigin;
-  const brand = {
-    name: branding.agencyName,
-    logoUrl: /^https:\/\//.test(branding.logoUrl || "") ? branding.logoUrl : "",
-    color: branding.brandColor,
-    footer: branding.footerText
-  };
+  const sender = await clientEmailSender(env, schedule.owner_email, branding.agencyName);
+  const brand = clientEmailBrand(branding, sender);
   let sent = 0;
   for (const recipient of recipients) {
     const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
     const message = buildClientReportEmail({
       report,
-      branding,
+      branding: { ...branding, agencyName: brand.name },
       clientName: schedule.client_name || "",
       shareUrl: `${base}/r/${share.id}`,
       pdfUrl: `${base}/r/${share.id}.pdf`,
@@ -124,7 +121,8 @@ export async function sendClientReports(
         ...message,
         unsubscribeUrl,
         replyTo: schedule.owner_email,
-        brand
+        brand,
+        sender
       });
       sent += 1;
     } catch (error) {

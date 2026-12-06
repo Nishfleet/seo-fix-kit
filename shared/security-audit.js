@@ -64,12 +64,18 @@ export async function lookupEmailDns(fetchImpl, hostname) {
     );
   };
   try {
-    const [apex, dmarc] = await Promise.all([txt(domain), txt(`_dmarc.${domain}`)]);
+    const [apex, dmarc, bimi] = await Promise.all([
+      txt(domain),
+      txt(`_dmarc.${domain}`),
+      txt(`default._bimi.${domain}`).catch(() => [])
+    ]);
     return {
       ok: true,
       domain,
       spf: apex.filter((record) => /^v=spf1\b/i.test(record)),
-      dmarc: dmarc.find((record) => /^v=DMARC1\b/i.test(record)) || ""
+      dmarc: dmarc.find((record) => /^v=DMARC1\b/i.test(record)) || "",
+      bimi: bimi.find((record) => /^v=BIMI1\b/i.test(record)) || "",
+      pinterest: apex.some((record) => /^pinterest-site-verification=/i.test(record))
     };
   } catch (error) {
     return { ok: false, domain, error: String(error?.message || error) };

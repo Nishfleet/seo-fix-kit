@@ -184,9 +184,14 @@ test("overlays, PDFs and page carbon", async () => {
 
   const tagged =
     "%PDF-1.7\n1 0 obj << /Type /Catalog /MarkInfo << /Marked true >> /StructTreeRoot 2 0 R >> endobj\n3 0 obj << /Title (Price list 2026) >> endobj";
-  assert.deepEqual(pdfFacts(tagged, tagged.length), { title: "Price list 2026", tagged: true, certain: true });
+  assert.deepEqual(pdfFacts(tagged, tagged.length), {
+    title: "Price list 2026",
+    tagged: true,
+    lang: "",
+    certain: true
+  });
   const bare = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj";
-  assert.deepEqual(pdfFacts(bare, bare.length), { title: "", tagged: false, certain: true });
+  assert.deepEqual(pdfFacts(bare, bare.length), { title: "", tagged: false, lang: "", certain: true });
   assert.equal(pdfFacts(`${bare} 5 0 obj << /Type /ObjStm /N 3 >>`, 200).certain, false);
   assert.deepEqual(
     pdfProbeTargets([
@@ -216,14 +221,20 @@ test("overlays, PDFs and page carbon", async () => {
     url: "https://a.example/",
     resourceWaterfall: { summary: { totalTransferBytes: 5e6, scriptBytes: 2e6, imageBytes: 2.5e6, fontBytes: 5e5 } }
   };
+  const other = { url: "https://a.example/b", resourceWaterfall: { summary: { totalTransferBytes: 1e6 } } };
   const carbon = experienceFindings({
-    pages: [heavy],
-    probes: { greenHost: { green: true, hostedBy: "Example Host" } }
+    pages: [heavy, other],
+    probes: { greenHost: { green: true, hostedBy: "Example Host" }, sessions28: 2800 }
   });
-  assert.equal(carbon[0].title, "Each page view has a high carbon footprint");
-  assert.match(carbon[0].evidence, /about 0\.74 g CO2e per view.*Example Host/);
+  assert.equal(carbon[0].title, "Pages rate F for carbon, about 0.445 g CO2e per view");
+  assert.match(
+    carbon[0].evidence,
+    /Average of 2 pages: 0\.445 g per view, grade F; about 16\.2 kg CO2e a year.*heaviest \/ at 4\.8 MB.*Example Host/
+  );
   const light = { url: "https://a.example/", resourceWaterfall: { summary: { totalTransferBytes: 1e6 } } };
   assert.deepEqual(experienceFindings({ pages: [light] }), []);
+  const { carbonGrade } = await import("../shared/site-signal-rules.js");
+  assert.deepEqual([0.03, 0.05, 0.1, 0.2, 0.25, 0.3, 0.5].map(carbonGrade), ["A+", "A", "B", "C", "D", "E", "F"]);
 });
 
 test("popup words inside longer words don't make a popup look allowed", async () => {

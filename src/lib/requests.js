@@ -373,6 +373,12 @@ export const patchAdminFixRequest = async (token, id, body) =>
 
 export const fetchEmailPreferences = async () =>
   apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
+export const fetchSavedViews = async () =>
+  apiFetch("/api/saved-views", { fallbackError: "Saved views didn’t load. Try again." });
+export const createSavedView = async (view) =>
+  send("POST", "/api/saved-views", view, "That view didn’t save. Try again.");
+export const deleteSavedView = async (id) =>
+  send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
 export const saveEmailPreferences = async (auditEmails) =>
   send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
 export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>
@@ -499,6 +505,8 @@ export const startSplitTest = async (reportId, body) =>
   send("POST", `/api/reports/${enc(reportId)}/split-tests`, body, "The split test didn’t start. Try again.");
 export const endSplitTest = async (reportId, testId) =>
   send("POST", `/api/reports/${enc(reportId)}/split-tests/${enc(testId)}/end`, {}, "The test didn’t stop. Try again.");
+export const askReportAssistant = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/assistant`, body, "The assistant didn’t answer. Try again.");
 export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>

@@ -1,8 +1,21 @@
 import { comparableHost } from "./ops.js";
 
-export const WEBFLOW_SCOPES = ["sites:read", "sites:write", "pages:read", "pages:write"];
+export const WEBFLOW_SCOPES = [
+  "sites:read",
+  "sites:write",
+  "pages:read",
+  "pages:write",
+  "custom_code:read",
+  "custom_code:write"
+];
 const API = "https://api.webflow.com/v2";
-const KEYS = ["title", "description", "og:title", "og:description"];
+const KEYS = ["title", "description", "og:title", "og:description", "jsonLd"];
+export const WEBFLOW_JSONLD_ATTR = "data-sfk-jsonld";
+const JSONLD_SCRIPT = {
+  displayName: "SEOFixKitJsonLd",
+  version: "1.0.0",
+  sourceCode: `(function(s){var j=s&&s.getAttribute("${"data-sfk-jsonld"}");if(!j)return;var t=document.createElement("script");t.type="application/ld+json";t.text=j;document.head.appendChild(t);})(document.currentScript);`
+};
 
 export async function webflowJson(request, connection, method, path, body = undefined) {
   const response = await request(`${API}${path}`, {
@@ -67,6 +80,33 @@ export function createWebflowAdapter({ request }) {
   const readPage = async (connection, target) =>
     webflowJson(request, connection, "GET", `/pages/${encodeURIComponent(target.id)}`);
 
+  const scopeHint = (error) => {
+    if (error?.status === 401 || error?.status === 403)
+      error.message = "Reconnect Webflow and allow custom code so structured data can be added to pages.";
+    throw error;
+  };
+
+  async function jsonLdScriptId(connection) {
+    const site = `/sites/${encodeURIComponent(connection.meta.siteId)}/registered_scripts`;
+    const listed = await webflowJson(request, connection, "GET", site).catch(scopeHint);
+    const found = (listed?.registeredScripts || []).find(
+      (item) => item.displayName === JSONLD_SCRIPT.displayName && item.version === JSONLD_SCRIPT.version
+    );
+    if (found?.id) return found.id;
+    const made = await webflowJson(request, connection, "POST", `${site}/inline`, JSONLD_SCRIPT).catch(scopeHint);
+    return made.id;
+  }
+
+  async function pageScripts(connection, target) {
+    const data = await webflowJson(
+      request,
+      connection,
+      "GET",
+      `/pages/${encodeURIComponent(target.id)}/custom_code`
+    ).catch(scopeHint);
+    return data?.scripts || [];
+  }
+
   return {
     provider: "webflow",
     label: "Webflow",
@@ -93,16 +133,47 @@ export function createWebflowAdapter({ request }) {
       };
     },
     async read(connection, target, keys) {
+      let jsonLd = null;
+      if (keys.includes("jsonLd")) {
+        const id = await jsonLdScriptId(connection);
+        const ours = (await pageScripts(connection, target)).find((item) => item.id === id);
+        jsonLd = nullable(ours?.attributes?.[WEBFLOW_JSONLD_ATTR]);
+        if (keys.length === 1) return { jsonLd };
+      }
       const page = await readPage(connection, target);
       const values = {
         title: nullable(page?.seo?.title),
         description: nullable(page?.seo?.description),
         "og:title": page?.openGraph?.titleCopied ? null : nullable(page?.openGraph?.title),
-        "og:description": page?.openGraph?.descriptionCopied ? null : nullable(page?.openGraph?.description)
+        "og:description": page?.openGraph?.descriptionCopied ? null : nullable(page?.openGraph?.description),
+        jsonLd
       };
       return Object.fromEntries(keys.map((key) => [key, values[key] ?? null]));
     },
     async write(connection, target, values) {
+      if ("jsonLd" in values) {
+        const id = await jsonLdScriptId(connection);
+        const scripts = (await pageScripts(connection, target))
+          .filter((item) => item.id !== id)
+          .map(({ id: scriptId, location, version, attributes }) => ({
+            id: scriptId,
+            location,
+            version,
+            ...(attributes ? { attributes } : {})
+          }));
+        if (values.jsonLd !== null)
+          scripts.push({
+            id,
+            location: "header",
+            version: JSONLD_SCRIPT.version,
+            attributes: { [WEBFLOW_JSONLD_ATTR]: values.jsonLd }
+          });
+        await webflowJson(request, connection, "PUT", `/pages/${encodeURIComponent(target.id)}/custom_code`, {
+          scripts
+        }).catch(scopeHint);
+        values = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "jsonLd"));
+        if (!Object.keys(values).length) return;
+      }
       const page = await readPage(connection, target);
       const seo = { title: page?.seo?.title || "", description: page?.seo?.description || "" };
       const openGraph = {

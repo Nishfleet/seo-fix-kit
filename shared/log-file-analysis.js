@@ -59,6 +59,25 @@ export const CRAWLERS = [
     ai: true,
     purpose: "user"
   },
+  {
+    name: "Google product crawlers",
+    pattern: /Googlebot-(?:Image|Video|News)|Storebot-Google|Google-InspectionTool|GoogleOther|Google-CloudVertexBot/i,
+    ranges: "googlebot",
+    purpose: "search"
+  },
+  {
+    name: "Google ads checkers",
+    pattern: /AdsBot-Google|Mediapartners-Google|Google-Adwords/i,
+    ranges: "google-special",
+    purpose: "ads"
+  },
+  {
+    name: "Google fetchers",
+    pattern:
+      /FeedFetcher-Google|Google-Read-Aloud|GoogleDocs|Google-Apps-Script|AppEngine-Google|pageburst|Google-Site-Verification|Google-Safety|APIs-Google|GoogleProducer|Google Favicon|Google-PageRenderer/i,
+    ranges: "google-user-fetchers",
+    purpose: "user"
+  },
   { name: "OAI-AdsBot", pattern: /OAI-?AdsBot/i, purpose: "ads" },
   { name: "MistralAI-User", pattern: /MistralAI-User/i, answers: true, ai: true, purpose: "user" },
   { name: "Meta-ExternalAgent", pattern: /meta-externalagent/i, ai: true, purpose: "training" },
@@ -80,6 +99,7 @@ export const CRAWLER_RANGE_SOURCES = {
   perplexitybot: "https://www.perplexity.ai/perplexitybot.json",
   "perplexity-user": "https://www.perplexity.ai/perplexity-user.json",
   anthropic: "https://claude.com/crawling/bots.json",
+  "google-special": "https://developers.google.com/static/search/apis/ipranges/special-crawlers.json",
   "google-user-fetchers": [
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers.json",
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers-google.json"
@@ -472,6 +492,9 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
   const paramHits = [...googlePaths.entries()]
     .filter(([path]) => path.includes("?"))
     .reduce((sum, [, value]) => sum + value.hits, 0);
+  const nextParamHits = [...googlePaths.entries()]
+    .filter(([path]) => /[?&](?:_rsc|dpl)=/.test(path))
+    .reduce((sum, [, value]) => sum + value.hits, 0);
   const windowDays = from && to ? Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS)) : 0;
 
   const summary = {
@@ -508,7 +531,16 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
         return { crawler, path, hits };
       })
     ),
-    findings: logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots }),
+    findings: logFindings({
+      google,
+      errorPaths,
+      redirectPaths,
+      paramHits,
+      nextParamHits,
+      notCrawled,
+      windowDays,
+      bots
+    }),
     links: {
       referrers: [...referrers.values()]
         .sort((a, b) => b.hits - a.hits || (a.domain < b.domain ? -1 : 1))
@@ -556,7 +588,7 @@ function list(items, limit = 5) {
 
 const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
-function logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled, windowDays, bots }) {
+function logFindings({ google, errorPaths, redirectPaths, paramHits, nextParamHits, notCrawled, windowDays, bots }) {
   const findings = [];
   const hits = google?.hits || 0;
   if (errorPaths.length) {
@@ -587,7 +619,20 @@ function logFindings({ google, errorPaths, redirectPaths, paramHits, notCrawled,
       acceptance: "Under 10% of Googlebot requests get a redirect in a fresh log."
     });
   }
-  if (hits >= 20 && share(paramHits, hits) >= 20) {
+  const nextShare = share(nextParamHits, hits);
+  if (hits >= 20 && nextParamHits >= 10 && nextShare >= 5) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Googlebot spends crawls on Next.js _rsc and dpl variants",
+      why: "Next.js adds ?_rsc= to React Server Component requests and ?dpl= to deployment-pinned assets. Googlebot follows them, and each variant costs a crawl that adds no page worth indexing.",
+      evidence: `${nextShare}% of Googlebot requests (${nextParamHits} of ${hits}) were for ?_rsc= or ?dpl= URLs.`,
+      fix: "Add Disallow: /*?_rsc= and Disallow: /*?dpl= to robots.txt (or the matching &-forms), and make sure canonical tags point at the clean URL.",
+      acceptance: "Under 5% of Googlebot requests are for _rsc or dpl variants in a fresh log.",
+      source: "https://github.com/vercel/next.js/discussions/61850"
+    });
+  }
+  if (hits >= 20 && share(paramHits - nextParamHits, hits) >= 20) {
     findings.push({
       type: "issue",
       severity: "notice",
