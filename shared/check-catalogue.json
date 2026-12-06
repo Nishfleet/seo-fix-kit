@@ -1323,6 +1323,13 @@
     "issue": ""
   },
   {
+    "title": "The footer copyright year is out of date",
+    "severity": "notice",
+    "area": "content",
+    "source": "region-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The newsletter archive lives on another domain",
     "severity": "notice",
     "area": "content",
@@ -2916,6 +2923,13 @@
     "severity": "warning",
     "area": "speed",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages for China load Google services that are blocked there",
+    "severity": "warning",
+    "area": "speed",
+    "source": "region-rules.js",
     "issue": ""
   },
   {

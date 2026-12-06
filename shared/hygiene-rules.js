@@ -1,3 +1,4 @@
+import { regionFacts } from "./region-rules.js";
 import { scrollFacts } from "./cache-scroll-rules.js";
 import { spamFacts } from "./seo-spam-rules.js";
 import { technicalFacts } from "./technical-rules.js";
@@ -185,7 +186,8 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
     compliance: complianceFacts(html, bodyText),
     scroll: scrollFacts(html),
     aiAct: aiActFacts(html, bodyText),
-    spam: spamFacts(html, base)
+    spam: spamFacts(html, base),
+    region: regionFacts(html, bodyText)
   };
 }
 
