@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
+import { useUrlFilters } from "../../lib/use-url-filters.js";
+import { SavedViews } from "./SavedViews.jsx";
 import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
 import { ownerCanFix } from "../../../shared/platform-limits.js";
 import {
@@ -117,16 +119,21 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   }, [report]);
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
-  const [severityFilter, setSeverityFilter] = useState("all");
+  const [problemFilters, setProblemFilters] = useUrlFilters("problems");
+  const severityFilter = problemFilters.severity;
+  const setSeverityFilter = (severity) => setProblemFilters({ severity });
   const [briefError, setBriefError] = useState("");
   const severityFilters = SEVERITY_FILTERS.map((filter) => ({
     ...filter,
     count: filter.key === "all" ? issues.length : issues.filter((issue) => issue.severity === filter.key).length
   }));
   const showSeverityFilter = severityFilters.filter((filter) => filter.key !== "all" && filter.count).length > 1;
-  const [issueQuery, setIssueQuery] = useState("");
-  const [issueCategoryFilter, setIssueCategoryFilter] = useState("all");
-  const [issueSort, setIssueSort] = useState("priority");
+  const issueQuery = problemFilters.q;
+  const issueCategoryFilter = problemFilters.category;
+  const issueSort = problemFilters.sort;
+  const setIssueQuery = (q) => setProblemFilters({ q });
+  const setIssueCategoryFilter = (category) => setProblemFilters({ category });
+  const setIssueSort = (sort) => setProblemFilters({ sort });
   const issueCategories = useMemo(() => {
     const counts = new Map();
     for (const issue of issues) counts.set(issueCategory(issue), (counts.get(issueCategory(issue)) || 0) + 1);
@@ -629,6 +636,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                         Download CSV{issueFiltersOn ? ` (${visibleIssues.length})` : ""}
                       </button>
                     )}
+                    {!report.teaser && report.id && (
+                      <SavedViews filters={problemFilters} onApply={setProblemFilters} scope="problems" />
+                    )}
                   </div>
                 )}
                 {issueFiltersOn && (
@@ -636,11 +646,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                     Showing {visibleIssues.length} of {issues.length}.{" "}
                     <button
                       className="text-button"
-                      onClick={() => {
-                        setIssueQuery("");
-                        setIssueCategoryFilter("all");
-                        setSeverityFilter("all");
-                      }}
+                      onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
                       type="button"
                     >
                       Clear filters
