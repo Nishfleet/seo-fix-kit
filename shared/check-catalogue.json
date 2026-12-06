@@ -2863,6 +2863,13 @@
     "issue": ""
   },
   {
+    "title": "Author profiles may not be real people",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Most content images are stock photos",
     "severity": "notice",
     "area": "quality",

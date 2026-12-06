@@ -184,6 +184,9 @@ test("a saved secret turns away unsigned or badly signed deploys", async () => {
   const signature = createHmac("sha1", "vercel-secret").update(body).digest("hex");
   assert.equal((await deliver(env, body, { headers: { "x-vercel-signature": signature }, started })).status, 202);
   assert.equal(started.length, 1);
+  const otherShape = await deliver(env, netlifyEvent(), { now: Date.UTC(2026, 11, 5, 13), started });
+  assert.equal(otherShape.status, 401, "a hook signed for one host can't be fed the other host's payload");
+  assert.equal(started.length, 1);
 });
 
 test("no audit starts without a paid plan or active monitoring", async () => {

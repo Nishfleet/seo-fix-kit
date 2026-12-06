@@ -86,8 +86,8 @@ function vendorFetch(input, init) {
   return fetch(input, init);
 }
 
-async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, market, ownDomain }, options) {
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, market, ownDomain, scope }, options) {
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, scope);
   if (!plan || !serpProvider(env)) return { urls: [], note: "no-serp" };
   const allowance = await monthlyAllowance(env, ownerEmail, plan, options.now);
   try {
@@ -134,7 +134,8 @@ export async function scoreContent(request, env, options = {}) {
         accessMode: loaded.access.accessMode,
         keyword,
         market: marketFor(loaded.host, env.KEYWORD_VOLUME_COUNTRY),
-        ownDomain: registrableDomain(`https://${loaded.host}/`)
+        ownDomain: registrableDomain(`https://${loaded.host}/`),
+        scope: { reportId: loaded.row.id }
       },
       { now: Date.now(), ...options }
     );
@@ -215,7 +216,11 @@ function siteHost(value) {
   return status.ok ? new URL(status.url).hostname.toLowerCase() : "";
 }
 
-export async function createContentBrief(env, { ownerEmail, accessMode, input, host = "" }, options = {}) {
+export async function createContentBrief(
+  env,
+  { ownerEmail, accessMode, input, host = "", reportId = "" },
+  options = {}
+) {
   const keyword = cleanKeyword(input?.keyword);
   if (!keyword) return { status: 400, error: "Enter the search term the page should rank for." };
   if (!ownerEmail) return { status: 401, error: "Sign in first." };
@@ -236,7 +241,7 @@ export async function createContentBrief(env, { ownerEmail, accessMode, input, h
   if (!pasted) {
     const found = await competitorsFromSerp(
       env,
-      { ownerEmail, accessMode, keyword, market, ownDomain },
+      { ownerEmail, accessMode, keyword, market, ownDomain, scope: reportId ? { reportId } : host ? { host } : null },
       { now, ...options }
     );
     if (!found.urls.length) return { status: 422, error: competitorError(found.note) };
@@ -306,7 +311,8 @@ export async function postReportContentBrief(request, env, options = {}) {
       ownerEmail: row.owner_email || access.ownerEmail,
       accessMode: access.accessMode,
       input,
-      host: row.target_host.toLowerCase()
+      host: row.target_host.toLowerCase(),
+      reportId: row.id
     },
     options
   );

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeBingAiPerformance } from "../shared/bing-ai-performance.js";
-import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../shared/crawler-beacon.js";
+import { beaconSnippets, cleanBeaconHits, crawledNeverCited, summarizeCrawlerHits } from "../shared/crawler-beacon.js";
 
 const NOW = Date.parse("2026-12-05T12:00:00Z");
 
@@ -43,6 +43,26 @@ test("the crawler summary splits AI from search, lists AI errors and pages AI ne
   assert.deepEqual(summary.aiErrors, [{ crawler: "ClaudeBot", status: 404, path: "/old", hits: 3 }]);
   assert.deepEqual(summary.neverCrawledByAi, ["/pricing"]);
   assert.equal(summarizeCrawlerHits([], { now: NOW }).status, "waiting");
+  assert.equal(summary.crawledNeverCited, null, "no AI visibility tracking, no cited list");
+  const never = crawledNeverCited(
+    [
+      { crawler: "GPTBot", path: "/guide/", status: 200, hits: 9 },
+      { crawler: "ChatGPT-User", path: "/pricing", status: 200, hits: 2 },
+      { crawler: "ClaudeBot", path: "/", status: 200, hits: 4 },
+      { crawler: "ClaudeBot", path: "/gone", status: 404, hits: 8 },
+      { crawler: "Googlebot", path: "/blog", status: 200, hits: 30 }
+    ],
+    ["https://example.com/", "https://example.com/?ref=x", "not a url"]
+  );
+  assert.deepEqual(never, {
+    readPages: 3,
+    citedPages: 1,
+    count: 2,
+    pages: [
+      { path: "/pricing", hits: 2, answers: true, crawlers: ["ChatGPT-User"] },
+      { path: "/guide", hits: 9, answers: false, crawlers: ["GPTBot"] }
+    ]
+  });
 });
 
 test("every beacon snippet carries the ingest URL and token", () => {

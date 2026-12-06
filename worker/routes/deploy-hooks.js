@@ -156,8 +156,11 @@ export async function receiveDeployHook(request, env, params, options = {}) {
   if (raw.length > MAX_BODY_BYTES) return json({ error: "Payload too large." }, 413);
   const payload = parseJson(raw, null);
   if (!payload || typeof payload !== "object") return json({ error: "Send the deploy event as JSON." }, 400);
-  const provider = deployProvider(request.headers, payload);
+  const signed = ["vercel", "netlify"].filter((name) => hook[`${name}_secret_sealed`]);
+  const detected = deployProvider(request.headers, payload);
+  const provider = signed.length === 1 ? signed[0] : detected;
   if (!provider) return json({ ok: true, ignored: "Not a Vercel or Netlify deploy." });
+  if (detected && detected !== provider) return json({ error: "Signature does not match." }, 401);
   const sealed = hook[`${provider}_secret_sealed`];
   if (sealed) {
     let secret;

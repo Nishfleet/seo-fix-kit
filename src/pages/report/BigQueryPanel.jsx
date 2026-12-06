@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { PanelLoadError } from "../../components/AppStates.jsx";
 
 const QUERY_KEY = ["bigquery-export"];
 
@@ -110,6 +111,7 @@ export default function BigQueryPanel({ host }) {
     await call("/api/bigquery", { method: "DELETE" }).catch(() => null);
     await refresh();
   }
+  if (status.isError) return <PanelLoadError query={status} title="BigQuery export" />;
   if (!status.data) return null;
   const { available, included, connection } = status.data;
   return (

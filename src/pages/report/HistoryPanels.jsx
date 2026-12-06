@@ -3,6 +3,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { signedNumber, safeHostnameLabel } from "../../lib/format.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const PageChangesList = lazy(() => import("./PageChangesList.jsx"));
 
@@ -116,9 +117,12 @@ export function RemediationBriefPanel({ brief, developerBrief, reportId }) {
           <CopyButton className="app-button-secondary" label="Copy developer brief" value={developerBrief} />
         )}
         {reportId && (
-          <a className="action-link" href={`/api/reports/${encodeURIComponent(reportId)}/remediation-brief.json`}>
+          <DownloadLink
+            className="action-link"
+            href={`/api/reports/${encodeURIComponent(reportId)}/remediation-brief.json`}
+          >
             Download brief (JSON)
-          </a>
+          </DownloadLink>
         )}
       </div>
     </section>

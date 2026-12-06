@@ -222,7 +222,7 @@ export async function getExtensionPage(request, env) {
     });
   }
   const { report } = resolved;
-  const reportUrl = `${origin}/report/${encodeURIComponent(report.id)}`;
+  const reportUrl = `${origin}/beta/reports/${encodeURIComponent(report.id)}`;
   const base = {
     ok: true,
     account,

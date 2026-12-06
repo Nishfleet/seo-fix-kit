@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { checkoutReturnNotice } from "../../lib/labels.js";
+import StatusMessage from "../../StatusMessage.jsx";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
@@ -41,6 +43,7 @@ import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./Rep
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 const LogAnalysisPanel = lazy(() =>
@@ -69,6 +72,7 @@ const VisualSearchPanel = lazy(() => import("./VisualSearchPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const ConsentGapPanel = lazy(() => import("./ConsentGapPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const ResearchPanel = lazy(() => import("./ResearchPanel.jsx"));
 const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
@@ -295,6 +299,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LinkProfilePanel profile={linkProfile} />
       </Suspense>
     ),
+    report.id && !report.teaser && (
+      <Suspense key="research" fallback={null}>
+        <ResearchPanel reportId={report.id} />
+      </Suspense>
+    ),
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
       <Suspense key="link-engine" fallback={null}>
         <LinkOpportunitiesPanel reportId={report.id} />
@@ -305,7 +314,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <PostStackPanel reportId={report.id} />
       </Suspense>
     ),
-    backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
+    backlinkAudit?.status === "ready" && (
+      <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} history={report.importHistory?.backlinks} />
+    ),
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     cruxHistory?.status === "ready" && (
       <Suspense key="crux-history" fallback={null}>
@@ -337,7 +348,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LocationsPanel audit={multiLocation} />
       </Suspense>
     ),
-    keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
+    keywordRankAudit?.status === "ready" && (
+      <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} history={report.importHistory?.keywords} />
+    ),
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>
         <KeywordVolumePanel volumes={keywordVolumes} />
@@ -420,9 +433,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {rerunStatus === "loading" ? "Checking…" : "Check again"}
             </button>
             <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
-            <a className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
+            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
-            </a>
+            </DownloadLink>
             <a
               className="app-button-secondary"
               href={`/api/reports/${report.id}/brief.md`}
@@ -479,6 +492,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         />
       )}
 
+      {checkoutParam === "cancelled" && (
+        <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
+      )}
       {(checkoutReturned || report.fixRequest) && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutReturned} />
       )}

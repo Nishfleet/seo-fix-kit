@@ -11,7 +11,8 @@ const EXTRA_FILES = [
   "shared/offers.js",
   "shared/support-answers.js",
   "worker/lib/plan-pricing.js",
-  "worker/lib/lifecycle-emails.js"
+  "worker/lib/lifecycle-emails.js",
+  "worker/lib/team-emails.js"
 ];
 const SQL = /^(SELECT|INSERT|UPDATE|DELETE|WHERE|AND|OR|FROM|ORDER|GROUP|LIMIT|EXISTS|NOT)\b|\bIS (NOT )?NULL\b|= \?/;
 const SKIP = /(^|\/)(admin|entry-server\.jsx|env\.d\.ts)/;

@@ -557,7 +557,8 @@ export function cleanSiteSettings(input) {
     personas: cleanList(input.personas, DEPTH_LIMITS.personas, DEPTH_LIMITS.personaLength),
     places: cleanList(input.places, DEPTH_LIMITS.places, DEPTH_LIMITS.placeLength),
     facts: cleanText(input.facts, DEPTH_LIMITS.facts),
-    repeats: Math.max(1, Math.min(DEPTH_LIMITS.repeats, Math.floor(Number(input.repeats)) || 1))
+    repeats: Math.max(1, Math.min(DEPTH_LIMITS.repeats, Math.floor(Number(input.repeats)) || 1)),
+    dailyTop: Math.max(0, Math.min(DEPTH_LIMITS.dailyTop, Math.floor(Number(input.dailyTop)) || 0))
   };
 }
 

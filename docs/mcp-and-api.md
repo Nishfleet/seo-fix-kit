@@ -67,6 +67,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
 | `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days) |
 | `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
+| `keyword_research` | Related keywords for a seed, or what any domain ranks for with the gap to yours (pay per call, cached) |
+| `backlink_history` | Backlink summary and 12 months of new and lost referring domains for any domain (pay per call, cached) |
 | `import_rank_history` | Bring past positions in from another rank tracker's CSV export |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |

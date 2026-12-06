@@ -148,6 +148,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
+    def keyword_research(self, params=None, body=None):
+        """Keyword research. POST /v1/audits/{audit_id}/keyword-research"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-research", body=body, query=None)
+
+    def backlink_history(self, params=None, body=None):
+        """Backlink summary and history. POST /v1/audits/{audit_id}/backlink-depth"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/backlink-depth", body=body, query=None)
+
     def list_post_stacks(self, params=None):
         """List post stacks. GET /v1/audits/{audit_id}/post-stacks"""
         params = params or {}

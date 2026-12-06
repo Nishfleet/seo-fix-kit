@@ -72,7 +72,7 @@ export function silentCrawlers(rows = [], { now = Date.now() } = {}) {
 const AI = new Set(CRAWLERS.filter((crawler) => crawler.ai).map((crawler) => crawler.name));
 const ANSWERS = new Set(CRAWLERS.filter((crawler) => crawler.answers).map((crawler) => crawler.name));
 
-export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now() } = {}) {
+export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now(), citedUrls = null } = {}) {
   const since = new Date(now - BEACON_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
   const recent = rows.filter((row) => row.day >= since);
   const byCrawler = new Map();
@@ -141,7 +141,8 @@ export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now() }
     ),
     silent: silentCrawlers(rows, { now }),
     neverCrawledByAi: neverByAi.slice(0, 20),
-    neverCrawledByAiCount: neverByAi.length
+    neverCrawledByAiCount: neverByAi.length,
+    crawledNeverCited: crawledNeverCited(recent, citedUrls)
   };
 }
 
@@ -154,5 +155,41 @@ export function beaconSnippets({ ingestUrl, token }) {
     nextjs: `// Next.js on Vercel: save as middleware.js (or middleware.ts) in the project root.\nimport { NextResponse } from "next/server";\n${constants}\n\nexport function middleware(request, event) {\n  const ua = request.headers.get("user-agent") || "";\n  if (BOTS.test(ua)) {\n    const url = request.nextUrl;\n    event.waitUntil(\n      ${send("0")}\n    );\n  }\n  return NextResponse.next();\n}\n`,
     netlify: `// Netlify: save as netlify/edge-functions/ai-crawlers.js\n${constants}\n\nexport default async (request, context) => {\n  const response = await context.next();\n  const ua = request.headers.get("user-agent") || "";\n  if (BOTS.test(ua)) {\n    const url = new URL(request.url);\n    context.waitUntil(\n      ${send("response.status")}\n    );\n  }\n  return response;\n};\n\nexport const config = { path: "/*" };\n`,
     wordpress: `<?php\n// WordPress: paste into a code snippets plugin, or your theme's functions.php.\nadd_action('shutdown', function () {\n  $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';\n  if (!preg_match('/${BOT_PATTERN}/i', $ua)) return;\n  wp_remote_post(${JSON.stringify(ingestUrl)}, [\n    'blocking' => false,\n    'timeout' => 1,\n    'headers' => ['Authorization' => 'Bearer ' . ${JSON.stringify(token)}, 'Content-Type' => 'application/json'],\n    'body' => wp_json_encode(['hits' => [[\n      'ua' => $ua,\n      'path' => parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH),\n      'status' => http_response_code(),\n    ]]]),\n  ]);\n});\n`
+  };
+}
+
+const trimPath = (path) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
+
+export function crawledNeverCited(rows = [], citedUrls = null, limit = 20) {
+  if (!Array.isArray(citedUrls)) return null;
+  const cited = new Map();
+  for (const url of citedUrls) {
+    let path;
+    try {
+      path = trimPath(new URL(url).pathname || "/");
+    } catch {
+      continue;
+    }
+    cited.set(path, (cited.get(path) || 0) + 1);
+  }
+  const read = new Map();
+  for (const row of rows) {
+    if (!AI.has(row.crawler) || Number(row.status) >= 400) continue;
+    const path = trimPath(String(row.path || "/"));
+    const entry = read.get(path) || { path, hits: 0, crawlers: new Set(), answers: false };
+    entry.hits += Number(row.hits) || 0;
+    entry.crawlers.add(row.crawler);
+    entry.answers ||= ANSWERS.has(row.crawler);
+    read.set(path, entry);
+  }
+  const never = [...read.values()]
+    .filter((entry) => !cited.has(entry.path))
+    .sort((a, b) => Number(b.answers) - Number(a.answers) || b.hits - a.hits)
+    .map(({ crawlers, ...entry }) => ({ ...entry, crawlers: [...crawlers].sort() }));
+  return {
+    readPages: read.size,
+    citedPages: [...read.keys()].filter((path) => cited.has(path)).length,
+    count: never.length,
+    pages: never.slice(0, limit)
   };
 }

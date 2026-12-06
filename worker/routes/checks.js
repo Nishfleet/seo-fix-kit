@@ -5,6 +5,7 @@ import { publicProductPageHtml } from "./pages.js";
 const STYLE = `
       .check-totals { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
       .check-totals li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column-reverse; gap: 4px; padding: 16px 18px; }
+      .check-totals + p { margin: 16px 0 0; }
       .check-totals strong { font-size: 28px; letter-spacing: -0.02em; }
       .check-totals span, .check-area summary span { color: var(--ink-soft); font-size: 14px; }
       .check-area { border-top: 1px solid var(--line); padding: 14px 0; }
