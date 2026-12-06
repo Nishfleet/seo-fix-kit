@@ -573,6 +573,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                     <label>
                       <span className="visually-hidden">Search problems</span>
                       <input
+                        aria-keyshortcuts="/"
+                        data-shortcut-search=""
                         onChange={(event) => setIssueQuery(event.target.value)}
                         placeholder="Search problems, pages or fixes"
                         type="search"

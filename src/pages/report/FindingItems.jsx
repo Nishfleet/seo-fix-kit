@@ -98,6 +98,7 @@ export function FindingItem({
     return (
       <details
         className={`finding-item finding-row ${finding.severity}`}
+        data-shortcut-row=""
         id={findingAnchor(finding)}
         open={defaultOpen}
       >
