@@ -87,8 +87,13 @@ export const postAuditSchedule = async (url) =>
   );
 export const pauseAuditSchedule = async (scheduleId) =>
   send("DELETE", `/api/audit/schedules/${enc(scheduleId)}`, undefined, "Weekly checks didn’t pause. Try again.");
-export const postDeveloperToken = async () =>
-  send("POST", "/api/developer/tokens", { label: "Default API key" }, "The API key wasn’t created. Try again.");
+export const postDeveloperToken = async (expiresInDays = null) =>
+  send(
+    "POST",
+    "/api/developer/tokens",
+    { label: "Default API key", expires_in_days: expiresInDays },
+    "The API key wasn’t created. Try again."
+  );
 export const patchDeveloperTokenCap = async (tokenId, monthlyLimit) =>
   send(
     "PATCH",

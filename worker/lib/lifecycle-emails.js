@@ -335,6 +335,23 @@ function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "mon
   };
 }
 
+function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t = same }) {
+  const on = dateLabel(expiresAt);
+  const subject = `Your API key “${label}” expires on ${on}`;
+  const body = render({
+    t,
+    eyebrow: "API key",
+    headline: subject,
+    paragraphs: [
+      `Calls made with “${label}” stop working on ${on}. Scripts, agents and integrations that use it will get a 401 with code API_KEY_EXPIRED.`,
+      "Create a new key under Alerts & API, swap it into your code or agent, then revoke the old one."
+    ],
+    cta: { href: `${appOrigin}/beta/developers`, label: "Create a new key" },
+    why: "You get this once, a week before an API key you chose to expire stops working."
+  });
+  return { subject: t(subject), ...body, preheader: t("Swap in a new key before then."), tag: "api-key-expiring" };
+}
+
 function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(endsAt);
@@ -956,6 +973,20 @@ async function dueTrialEndings(env, now) {
   return due;
 }
 
+async function dueApiKeyExpiries(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, label, expires_at FROM api_tokens
+      WHERE status = 'active' AND revoked_at IS NULL AND expires_at > ? AND expires_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = api_tokens.owner_email
+          AND l.kind = 'api-key-expiring:' || api_tokens.id)
+      ORDER BY expires_at LIMIT 50`
+  )
+    .bind(now.toISOString(), new Date(now.getTime() + 7 * 24 * HOUR).toISOString())
+    .all()
+    .catch(() => ({ results: [] }));
+  return results;
+}
+
 async function dueRenewalNotices(env, now) {
   if (!dodoRetentionReady(env)) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
@@ -1274,6 +1305,14 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
           buildTrialEnding({ appOrigin, endsAt: row.trial_ends_at, amount: row.amount, interval: row.interval, t })
       })),
     async () =>
+      (await dueApiKeyExpiries(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `api-key-expiring:${row.id}`,
+        marketing: false,
+        build: (_unsubscribeUrl, t) =>
+          buildApiKeyExpiring({ appOrigin, label: row.label || "API key", expiresAt: row.expires_at, t })
+      })),
+    async () =>
       (await dueRenewalNotices(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: row.kind,
@@ -1399,6 +1438,7 @@ export {
   buildPaused,
   buildPauseEnding,
   buildRecovered,
+  buildApiKeyExpiring,
   buildRenewalNotice,
   buildTrialEnding,
   claimAndSend,

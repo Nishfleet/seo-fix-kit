@@ -286,6 +286,10 @@ The account owner can cap each API key's monthly API units under Alerts & API, o
 Each `/v1` call counts as one unit, and so does each MCP tool call made with that key. A key over its
 cap gets `429` with code `API_KEY_MONTHLY_LIMIT` and `reset_at`, which is the first of the next month (UTC).
 
+A key can expire after 30, 90 or 365 days (`expires_in_days` when you create it; leave it out for a key that never
+expires). An expired key gets `401` with code `API_KEY_EXPIRED`, `GET /v1/usage` returns `key.expires_at`, and the
+owner gets an email a week before the date.
+
 ## Search Console filters
 
 `gsc_query` and `POST /v1/search-console/query` accept `brandedClassification` both as a

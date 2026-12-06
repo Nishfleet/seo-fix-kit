@@ -304,7 +304,7 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at FROM api_tokens WHERE token_hash = ? AND status = 'active'
+    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at, expires_at FROM api_tokens WHERE token_hash = ? AND status = 'active'
       AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
@@ -314,6 +314,13 @@ async function apiAccessStatus(request, env) {
       ok: false,
       status: 401,
       error: "API key is invalid or revoked. Create a new key in your SEO Fix Kit account."
+    };
+  if (row.expires_at && row.expires_at <= now)
+    return {
+      ok: false,
+      status: 401,
+      code: "API_KEY_EXPIRED",
+      error: `This API key expired on ${row.expires_at.slice(0, 10)}. Create a new key in your SEO Fix Kit account.`
     };
   const ip = await ipAccessStatus(request, env, row.owner_email);
   if (!ip.ok) return ip;
