@@ -94,8 +94,8 @@ export function roadmapHtml(origin, items, { signedIn = false } = {}) {
     eyebrow: "Roadmap",
     heading: "The SEO Fix Kit roadmap: what we’re building next.",
     lead: signedIn
-      ? "Vote for what matters to you. One vote per item, and we email you when something you voted for ships."
-      : "Sign in to vote for what matters to you. We email voters when an item ships.",
+      ? "The SEO Fix Kit roadmap lists what is planned, in progress and shipped. Vote for what matters to you: one vote per item, and we email you when it ships."
+      : "The SEO Fix Kit roadmap lists what is planned, in progress and shipped. Sign in to vote for what matters to you, and we email voters when an item ships.",
     body: `
       <div class="roadmap">${columns}
       </div>
