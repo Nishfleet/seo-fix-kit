@@ -52,7 +52,7 @@ export async function vendorBacklinksFor(env, job, domain, { fetcher = vendorFet
   const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
   if (!plan) return null;
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(BACKLINKS_CALL_COST_USD)) return null;
+  if (!(await allowance.take(BACKLINKS_CALL_COST_USD))) return null;
   try {
     const answer = await askBacklinks(env, domain, fetcher).catch((error) => {
       if (!vendorCallBilled(error)) allowance.refund(BACKLINKS_CALL_COST_USD);

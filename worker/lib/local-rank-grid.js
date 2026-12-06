@@ -45,7 +45,7 @@ async function serperPlaces(env, url, body, fetcher, now, allowance) {
     const hit = await cached.json().catch(() => null);
     if (hit && now - Date.parse(hit.checkedAt) < CACHE_MS) return hit.places;
   }
-  if (!allowance.take(MAPS_COST_USD)) throw new BudgetSpent("budget");
+  if (!(await allowance.take(MAPS_COST_USD))) throw new BudgetSpent("budget");
   let places;
   try {
     const response = await fetcher(url, {

@@ -84,8 +84,8 @@ async function withAllowance(env, who, vendor, now, run) {
   if (!plan)
     throw new ResearchError("Keyword and backlink research comes with a Fix Pack, Pro or Agency Workspace.", 402);
   const allowance = await monthlyAllowance(env, who.ownerEmail, plan, now);
-  const charge = (cost) => {
-    if (!allowance.take(cost))
+  const charge = async (cost) => {
+    if (!(await allowance.take(cost)))
       throw new ResearchError("This month's data allowance for your plan is used up. It resets on the 1st.", 429);
     return (error) => {
       if (!vendorCallBilled(error)) allowance.refund(cost);
@@ -115,7 +115,7 @@ export async function keywordResearch(
     if (mode === "related") {
       const key = `research-cache/labs-related/${tag}/${await sha256(seed.toLowerCase())}.json`;
       return cached(env, key, CACHE.related, now, async () => {
-        const refund = charge(LABS_COST_USD);
+        const refund = await charge(LABS_COST_USD);
         const payload = await ask(
           env,
           "/dataforseo_labs/google/related_keywords/live",
@@ -132,7 +132,7 @@ export async function keywordResearch(
 function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
   const key = `research-cache/labs-ranked/${tag}/${target}.json`;
   return cached(env, key, CACHE.ranked, now, async () => {
-    const refund = charge(LABS_COST_USD);
+    const refund = await charge(LABS_COST_USD);
     const payload = await ask(
       env,
       "/dataforseo_labs/google/ranked_keywords/live",
@@ -183,7 +183,7 @@ export async function keywordMetrics(env, who, { keywords, market }, { fetcher =
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-overview/${tag}/${await sha256(list.join("\n"))}.json`;
     return cached(env, key, CACHE.overview, now, async () => {
-      const refund = charge(OVERVIEW_COST_USD(list.length));
+      const refund = await charge(OVERVIEW_COST_USD(list.length));
       const payload = await ask(
         env,
         "/dataforseo_labs/google/keyword_overview/live",
@@ -205,7 +205,7 @@ export async function competitorDomains(
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-competitors/${tag}/${target}.json`;
     return cached(env, key, CACHE.competitors, now, async () => {
-      const refund = charge(COMPETITORS_COST_USD);
+      const refund = await charge(COMPETITORS_COST_USD);
       const payload = await ask(
         env,
         "/dataforseo_labs/google/competitors_domain/live",
@@ -253,7 +253,7 @@ export async function backlinkDepth(env, who, { target }, { fetcher = vendorFetc
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
     const [summary, history] = await Promise.all([
       cached(env, `link-cache/dataforseo-summary/${target}.json`, CACHE.summary, now, async () => {
-        const refund = charge(BACKLINKS_SUMMARY_COST_USD);
+        const refund = await charge(BACKLINKS_SUMMARY_COST_USD);
         const payload = await ask(
           env,
           "/backlinks/summary/live",
@@ -263,7 +263,7 @@ export async function backlinkDepth(env, who, { target }, { fetcher = vendorFetc
         return { summary: parseBacklinkSummary(payload) };
       }),
       cached(env, `link-cache/dataforseo-history/${target}.json`, CACHE.history, now, async () => {
-        const refund = charge(BACKLINKS_HISTORY_COST_USD);
+        const refund = await charge(BACKLINKS_HISTORY_COST_USD);
         const from = new Date(now - 366 * DAY_MS).toISOString().slice(0, 10);
         const payload = await ask(
           env,

@@ -139,7 +139,7 @@ export async function googleAiMode(env, keyword, market, fetcher, now = Date.now
     const body = await cached.json().catch(() => null);
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
-  if (allowance && !allowance.take(AI_MODE_COST_USD)) throw new BudgetSpentError("budget");
+  if (allowance && !(await allowance.take(AI_MODE_COST_USD))) throw new BudgetSpentError("budget");
   const answer = await askAiMode(env, keyword, market, hl, fetcher).catch((error) => {
     if (!vendorCallBilled(error)) allowance?.refund(AI_MODE_COST_USD);
     throw error;
@@ -171,7 +171,7 @@ export async function googleSerp(
     const body = await cached.json().catch(() => null);
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
-  if (allowance && !allowance.take(serpCost(provider))) throw new BudgetSpentError("budget");
+  if (allowance && !(await allowance.take(serpCost(provider)))) throw new BudgetSpentError("budget");
   const answer = await (
     provider === "dataforseo"
       ? askDataForSeo(env, keyword, market, hl, fetcher, mobile ? "mobile" : "desktop")

@@ -19,7 +19,7 @@ export async function askReport(
       "PAID_FEATURE_LOCKED"
     );
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(ASSISTANT_CALL_USD))
+  if (!(await allowance.take(ASSISTANT_CALL_USD)))
     throw new AiFixError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,
