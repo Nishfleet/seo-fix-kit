@@ -72,6 +72,41 @@ test("the 6-digit code from the sign-in email signs in on this device", async ({
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
 });
 
+test("the code from a homepage sign-up email works on another device without sending a new one", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "homecode");
+  await page.goto("/");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Start free" }).click();
+  let code = "";
+  await expect
+    .poll(async () => {
+      const messages = await (await request.get(`/__e2e/emails?to=${encodeURIComponent(email)}`)).json();
+      code = messages.at(-1)?.text?.match(/code on the sign-in page: (\d{6})/)?.[1] || "";
+      return code;
+    })
+    .not.toBe("");
+  await page.getByRole("link", { name: "Enter the code instead" }).click();
+  await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+  await page.getByLabel("Code", { exact: true }).fill(code);
+  await page.getByRole("button", { name: "Sign in with code" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const messages = await (await request.get(`/__e2e/emails?to=${encodeURIComponent(email)}`)).json();
+  expect(messages.length, "no second email was needed").toBe(1);
+});
+
+test("someone with a code types their email and opens the code box straight away", async ({ page }, testInfo) => {
+  await page.goto("/beta");
+  await page.getByRole("button", { name: "I have a code" }).click();
+  await expect(page.getByText("Enter your email first, then the code.")).toBeVisible();
+  await page.getByLabel("Email").fill(uniqueEmail(testInfo, "hascode"));
+  await page.getByRole("button", { name: "I have a code" }).click();
+  await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
+});
+
 test("a used sign-in link cannot sign anyone in again", async ({ page, request, browser }, testInfo) => {
   const email = uniqueEmail(testInfo, "once");
   await page.goto("/beta");
