@@ -1,3 +1,4 @@
+import { getPath } from "hono/utils/url";
 import { bareSiteHost, canSeeHost } from "../../shared/team-access.js";
 
 const MAX_HOSTS = 200;
@@ -139,7 +140,7 @@ function candidatesFrom(source, get) {
 async function siteScopeBlock(request, env, allowedHosts) {
   if (!allowedHosts?.length) return null;
   const url = new URL(request.url);
-  const path = url.pathname;
+  const path = getPath(request);
   const hosts = [];
   for (const [pattern, sql] of PATH_LOOKUPS) {
     const match = path.match(pattern);
