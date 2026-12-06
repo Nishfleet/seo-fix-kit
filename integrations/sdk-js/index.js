@@ -146,6 +146,16 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-depth`, { body });
   }
 
+  keywordResearch(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-research`, {
+      body
+    });
+  }
+
+  backlinkHistory(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/backlink-depth`, { body });
+  }
+
   listPostStacks(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks`);
   }

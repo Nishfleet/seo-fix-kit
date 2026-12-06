@@ -847,9 +847,14 @@ export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
       ga4PropertyName: String(saved.ga4_property_name || "")
     };
   }
+  let listFailed = false;
+  const failedList = () => {
+    listFailed = true;
+    return [];
+  };
   const [sites, properties] = await Promise.all([
-    scopes.searchConsole ? listSearchConsoleSites(accessToken).catch(() => []) : [],
-    scopes.analytics ? listAnalyticsProperties(accessToken).catch(() => []) : []
+    scopes.searchConsole ? listSearchConsoleSites(accessToken).catch(failedList) : [],
+    scopes.analytics ? listAnalyticsProperties(accessToken).catch(failedList) : []
   ]);
   const property = pickAnalyticsProperty(properties, host);
   const link = {
@@ -859,6 +864,7 @@ export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
     ga4PropertyName: property?.displayName || "",
     auto: true
   };
+  if (listFailed) return { ...link, listFailed: true };
   if (link.gscSiteUrl || link.ga4PropertyId) await saveSiteLink(env, ownerEmail, link);
   return link;
 }
@@ -977,11 +983,17 @@ export async function searchDataForAudit(env, job) {
       return {
         ...none,
         warnings: [
-          `No Search Console property or GA4 property in ${connection.google_email || "your Google account"} matches ${hostKey(host)}. Pick one on the Sites page.`
+          link.listFailed
+            ? "Google didn't answer when we asked for your Search Console and GA4 properties, so this audit has no Google data. The next audit tries again."
+            : `No Search Console property or GA4 property in ${connection.google_email || "your Google account"} matches ${hostKey(host)}. Pick one on the Sites page.`
         ]
       };
     }
     const warnings = chosen?.warning ? [chosen.warning] : [];
+    if (link.listFailed)
+      warnings.push(
+        "Google didn't list all your properties just now, so some Google data may be missing. The next audit tries again."
+      );
     const settle = (promise, label) =>
       promise.catch((error) => {
         warnings.push(`${label} data could not be read: ${cleanText(error?.message || "Google error.", 200)}`);

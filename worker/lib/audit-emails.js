@@ -1,3 +1,4 @@
+import { zonedDay } from "../../shared/team-access.js";
 import {
   EMAIL_COLORS,
   emailButton,
@@ -139,7 +140,7 @@ function uniqueTitles(issues = []) {
   return titles;
 }
 
-async function overdueFixCount(env, ownerEmail, host, now = new Date()) {
+async function overdueFixCount(env, ownerEmail, host, today = zonedDay()) {
   const bare = String(host || "").replace(/^www\./, "");
   if (!ownerEmail || !bare) return 0;
   try {
@@ -148,7 +149,7 @@ async function overdueFixCount(env, ownerEmail, host, now = new Date()) {
         c.owner_email = ? AND r.target_host IN (?, ?) AND c.assignee_email IS NOT NULL AND c.assignee_email <> '' AND
         c.due_on IS NOT NULL AND c.due_on <> '' AND c.due_on < ? AND c.status NOT IN ('fixed', 'ignored')`
     )
-      .bind(ownerEmail, bare, `www.${bare}`, now.toISOString().slice(0, 10))
+      .bind(ownerEmail, bare, `www.${bare}`, today)
       .first();
     return Number(row?.count || 0);
   } catch {
@@ -359,8 +360,10 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
     if (!preferences.auditEmails) return { sent: false, reason: "unsubscribed" };
     const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
     const locked = !(await hasFullReportAccess(env, { ownerEmail: preferences.ownerEmail }, report.id || ""));
-    const overdueCount = job.schedule_id ? await overdueFixCount(env, job.owner_email, reportHost(report, job)) : 0;
     const regional = await workspaceSettings(env, preferences.ownerEmail);
+    const overdueCount = job.schedule_id
+      ? await overdueFixCount(env, job.owner_email, reportHost(report, job), zonedDay(new Date(), regional.timeZone))
+      : 0;
     const message = buildAuditEmail({
       report,
       job,

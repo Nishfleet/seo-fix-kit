@@ -387,6 +387,7 @@ export const HELP_ARTICLES = [
     body: [
       { heading: "Weekly checks" },
       `On **Sites**, click **Turn on weekly checks** for a verified site, or turn them on for every verified site at once. Pro covers ${PAID_MONITOR_LIMIT} sites and Agency Workspace ${PAID_AGENCY_LIMITS.clientSites}.`,
+      "Weekly checks, uptime, domain and SSL expiry, traffic-drop, crawler and connection alerts, and outreach sending keep running, so they come with Pro and Agency Workspace. A Fix Pack is one-time and doesn't include them.",
       { heading: "Uptime" },
       "Every site with weekly checks on is checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
       { heading: "Email" },
@@ -437,6 +438,7 @@ export const HELP_ARTICLES = [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
       `Keywords outside the top 10 are checked again down to position ${DEEP_DEPTH} after each audit (up to ${rankPlan("proof_monitoring").deep} on Pro, ${rankPlan("agency_workspace").deep} on Agency Workspace). Turn on **daily checks** in the "Google rankings to 100" panel to follow your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords to position ${DAILY_DEPTH} every day, with drop alerts.`,
+      "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
       `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
     ],
     related: ["google-search-console", "ai-visibility"]
@@ -555,7 +557,7 @@ export const HELP_ARTICLES = [
       {
         list: [
           "**Free audit**: the score and how many problems were found, by area and severity.",
-          "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun.",
+          "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun. Paid search data covers that site for 30 days.",
           `**Pro** (monthly or yearly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites, AI visibility on 3 sites, rankings, keywords and links.`,
           `**Agency Workspace** (monthly or yearly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
         ]

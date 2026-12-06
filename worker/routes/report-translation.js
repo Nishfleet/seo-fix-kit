@@ -60,7 +60,12 @@ export async function translateBatch(env, language, strings, fetcher, audience =
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload) throw new Error(`The translator answered ${response.status}.`);
+  if (!response.ok || !payload) {
+    const error = new Error(`The translator answered ${response.status}.`);
+    error.status = response.status;
+    error.retryAfter = Number(response.headers.get("retry-after")) || 0;
+    throw error;
+  }
   if (payload.stop_reason !== "end_turn") throw new Error("The translator stopped early.");
   const text = (payload.content || []).find((block) => block.type === "text")?.text || "";
   const translations = parseJson(text, null)?.translations;
@@ -68,6 +73,23 @@ export async function translateBatch(env, language, strings, fetcher, audience =
     throw new Error("The translator returned a different number of strings.");
   }
   return strings.map((source, index) => [source, cleanText(translations[index], 4000) || source]);
+}
+
+const RETRY_DELAYS_MS = [2_000, 8_000];
+const MAX_RETRY_AFTER_MS = 20_000;
+const retryable = (error) =>
+  [429, 500, 502, 503, 529].includes(Number(error?.status)) || error?.name === "TimeoutError";
+const defaultWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function translateBatchWithRetry(env, language, strings, fetcher, { audience, wait = defaultWait } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await translateBatch(env, language, strings, fetcher, audience);
+    } catch (error) {
+      if (attempt >= RETRY_DELAYS_MS.length || !retryable(error)) throw error;
+      await wait(Math.min(MAX_RETRY_AFTER_MS, Math.max(RETRY_DELAYS_MS[attempt], (error.retryAfter || 0) * 1000)));
+    }
+  }
 }
 
 async function load(request, env) {
@@ -116,7 +138,11 @@ function vendorFetch(input, init) {
   return fetch(input, init);
 }
 
-export async function runReportTranslation(request, env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function runReportTranslation(
+  request,
+  env,
+  { fetcher = vendorFetch, now = Date.now(), wait = defaultWait } = {}
+) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
   const { access, reportId, language, report, paid } = loaded;
@@ -136,24 +162,35 @@ export async function runReportTranslation(request, env, { fetcher = vendorFetch
   if (Number(claimed?.meta?.changes || 0) === 0) {
     return jsonNoStore(view(await storedRow(env, reportId, language), { paid, enabled: true, language }), 409);
   }
+  const earlier = await storedRow(env, reportId, language);
+  const done = parseJson(earlier?.result_json, null) || {};
   const strings = translationStrings(report);
+  const missing = strings.filter((source) => !Object.hasOwn(done, source));
   const batches = [];
-  for (let index = 0; index < strings.length; index += BATCH_SIZE)
-    batches.push(strings.slice(index, index + BATCH_SIZE));
+  for (let index = 0; index < missing.length; index += BATCH_SIZE)
+    batches.push(missing.slice(index, index + BATCH_SIZE));
   let failure = "";
   const pairs = await runBounded(batches, CONCURRENCY, (batch) =>
-    translateBatch(env, REPORT_LANGUAGES[language], batch, fetcher).catch((error) => {
+    translateBatchWithRetry(env, REPORT_LANGUAGES[language], batch, fetcher, { wait }).catch((error) => {
       failure = cleanText(error?.message || "The translator did not answer.", 160);
       return [];
     })
   );
-  const dictionary = Object.fromEntries(pairs.flat());
+  const wanted = new Set(strings);
+  const dictionary = Object.fromEntries([
+    ...Object.entries(done).filter(([source]) => wanted.has(source)),
+    ...pairs.flat()
+  ]);
   const status = failure ? "failed" : "ready";
   await env.WAITLIST_DB.prepare(
     `UPDATE report_translations SET status = ?, result_json = ?, updated_at = ? WHERE report_id = ? AND language = ?`
   )
     .bind(status, JSON.stringify(dictionary), new Date(now).toISOString(), reportId, language)
     .run();
-  if (failure) return jsonNoStore({ error: `${failure} Try again.` }, 502);
+  if (failure)
+    return jsonNoStore(
+      { error: `${failure} The parts already translated are kept, so trying again only translates the rest.` },
+      502
+    );
   return jsonNoStore(view({ status, result_json: JSON.stringify(dictionary) }, { paid, enabled: true, language }));
 }

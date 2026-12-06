@@ -37,3 +37,14 @@ export function EmptyState({ icon = "sparkle", children }) {
     </div>
   );
 }
+
+/** @param {{ title: string, query: { error?: unknown, refetch: () => unknown }, className?: string }} props */
+export function PanelLoadError({ title, query, className = "log-analysis-panel" }) {
+  const error = /** @type {{ message?: string } | null | undefined} */ (query.error);
+  return (
+    <section className={className} aria-label={title}>
+      <h2>{title}</h2>
+      <LoadError message={error?.message} onRetry={() => query.refetch()} />
+    </section>
+  );
+}

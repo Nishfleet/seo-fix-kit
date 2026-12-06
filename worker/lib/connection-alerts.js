@@ -1,7 +1,7 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
+import { hasSubscriptionPlan } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
 const PER_TICK = 25;
@@ -11,28 +11,109 @@ export const BROKEN_CONNECTIONS = [
     table: "google_connections",
     service: "Google",
     feeds: "Search Console and GA4 data",
+    products: "Google Search Console, Google Analytics",
     reconnect: "Reconnect Google"
   },
   {
     table: "bing_webmaster_connections",
     service: "Bing Webmaster Tools",
     feeds: "Bing search and backlink data",
+    products: "Bing Webmaster Tools",
     reconnect: "Paste a new Bing API key"
   },
   {
     table: "microsoft_ads_connections",
     service: "Microsoft Advertising",
     feeds: "Microsoft Ads checks and changes",
+    products: "Microsoft Advertising",
     reconnect: "Reconnect Microsoft Advertising"
+  },
+  {
+    table: "mail_connections",
+    service: "Your outreach mailbox",
+    feeds: "mailbox",
+    lead: "We can no longer send link outreach from your mailbox.",
+    products: "Gmail or Outlook outreach",
+    reconnect: "Reconnect your mailbox",
+    impact:
+      "Until you reconnect, scheduled follow-ups wait instead of sending, and replies from prospects aren’t picked up.",
+    path: "/beta/reports"
   }
 ];
 
+export const BROKEN_SERVICES = {
+  highlevel: {
+    service: "HighLevel",
+    feeds: "HighLevel lead sync",
+    lead: "Your HighLevel lead sync stopped working.",
+    impact: "Until you reconnect, audit leads and scores stop reaching HighLevel.",
+    reconnect: "Reconnect HighLevel",
+    path: "/beta/developers"
+  },
+  gitlab: {
+    service: "GitLab",
+    feeds: "GitLab merge requests",
+    lead: "We can no longer open GitLab merge requests for you.",
+    impact: "Until you reconnect, fixes can't be sent to GitLab as merge requests.",
+    reconnect: "Connect GitLab again",
+    path: "/beta/reports"
+  },
+  cms: {
+    service: "CMS",
+    feeds: "one-click CMS fixes",
+    lead: "Your CMS turned away our saved sign-in.",
+    impact: "Until you reconnect it, one-click fixes and weekly template updates can't be applied to this site.",
+    reconnect: "Reconnect your CMS",
+    path: "/beta/reports"
+  },
+  "meta-templates": {
+    service: "Title and description templates",
+    feeds: "weekly title and description updates",
+    lead: "The last weekly run of your title and description templates failed.",
+    impact: "Nothing more is applied until you check the templates and their CMS connection.",
+    reconnect: "Check the templates",
+    path: "/beta/reports",
+    stopped: true
+  }
+};
+
+export async function markConnectionBroken(env, ownerEmail, service, ref, { label = "", reason = "" } = {}) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !BROKEN_SERVICES[service]) return;
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO broken_connections (owner_email, service, ref, label, reason, broken_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (owner_email, service, ref) DO UPDATE SET label = excluded.label, reason = excluded.reason`
+  )
+    .bind(
+      ownerEmail,
+      service,
+      String(ref || ""),
+      String(label).slice(0, 120),
+      String(reason).slice(0, 300),
+      new Date().toISOString()
+    )
+    .run()
+    .catch((error) => console.error("Could not record a broken connection", error));
+}
+
+export async function clearConnectionBroken(env, ownerEmail, service, ref) {
+  if (!env?.WAITLIST_DB || !ownerEmail) return;
+  await env.WAITLIST_DB.prepare(`DELETE FROM broken_connections WHERE owner_email = ? AND service = ? AND ref = ?`)
+    .bind(ownerEmail, service, String(ref || ""))
+    .run()
+    .catch((error) => console.error("Could not clear a broken connection", error));
+}
+
 export function connectionBrokenMessage(connection, reason, { appOrigin, unsubscribeUrl = "" }) {
-  const subject = `${connection.service} disconnected from SEO Fix Kit`;
-  const lead = `We can no longer read your ${connection.feeds}. ${reason || "The sign-in was revoked or expired."}`;
+  const subject = connection.stopped
+    ? `${connection.service} stopped${connection.label ? ` for ${connection.label}` : ""}`
+    : `${connection.service}${connection.label ? ` (${connection.label})` : ""} disconnected from SEO Fix Kit`;
+  const lead = connection.stopped
+    ? `${connection.lead} ${reason}`.trim()
+    : `${connection.lead || `We can no longer read your ${connection.feeds}.`} ${reason || "The sign-in was revoked or expired."}`;
   const impact =
+    connection.impact ||
     "Until you reconnect, audits, alerts and charts go without this data, and scheduled client reports tell your clients this data is missing.";
-  const href = `${appOrigin}/beta/sites`;
+  const href = `${appOrigin}${connection.path || "/beta/sites"}`;
   const why = "You get this once each time a connected account stops working.";
   const html = [
     emailEyebrow("Connection broken", "bad"),
@@ -57,6 +138,23 @@ export function connectionBrokenMessage(connection, reason, { appOrigin, unsubsc
   return { subject, html, text, preheader: lead, tag: "connection-broken" };
 }
 
+async function alertOwner(env, row, connection, reason, appOrigin) {
+  if (!(await hasSubscriptionPlan(env, row.owner_email).catch(() => false))) return "skipped";
+  await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin).catch((error) =>
+    console.error("Connection alert email failed", error)
+  );
+  await deliverApiWebhooks(env, row.owner_email, "connection.broken", {
+    connection: {
+      service: connection.service,
+      ...(connection.label ? { label: connection.label } : {}),
+      reason,
+      since: row.updated_at || row.broken_at,
+      reconnect_url: `${appOrigin}${connection.path || "/beta/sites"}`
+    }
+  }).catch((error) => console.error("Connection alert webhooks failed", error));
+  return "alerted";
+}
+
 async function sendBrokenEmail(env, ownerEmail, connection, reason, appOrigin) {
   if (!env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, ownerEmail);
@@ -78,27 +176,29 @@ export async function runConnectionAlerts(env, now = Date.now()) {
       .bind(PER_TICK)
       .all();
     for (const row of rows.results || []) {
-      let outcome = "skipped";
-      if (await hasAnyPaidPlan(env, row.owner_email).catch(() => false)) {
-        const reason = String(row.last_error || "");
-        await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin).catch((error) =>
-          console.error("Connection alert email failed", error)
-        );
-        await deliverApiWebhooks(env, row.owner_email, "connection.broken", {
-          connection: {
-            service: connection.service,
-            reason,
-            since: row.updated_at,
-            reconnect_url: `${appOrigin}/beta/sites`
-          }
-        }).catch((error) => console.error("Connection alert webhooks failed", error));
-        outcome = "alerted";
-      }
+      const outcome = await alertOwner(env, row, connection, String(row.last_error || ""), appOrigin);
       await env.WAITLIST_DB.prepare(`UPDATE ${connection.table} SET broken_alerted_at = ? WHERE owner_email = ?`)
         .bind(stamp, row.owner_email)
         .run();
       outcomes.push({ service: connection.service, outcome });
     }
+  }
+  const broken = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, service, ref, label, reason, broken_at FROM broken_connections WHERE alerted_at IS NULL
+      ORDER BY broken_at LIMIT ?`
+  )
+    .bind(PER_TICK)
+    .all()
+    .catch(() => ({ results: [] }));
+  for (const row of broken.results || []) {
+    const connection = { ...BROKEN_SERVICES[row.service], label: row.label };
+    const outcome = connection.service ? await alertOwner(env, row, connection, row.reason, appOrigin) : "skipped";
+    await env.WAITLIST_DB.prepare(
+      `UPDATE broken_connections SET alerted_at = ? WHERE owner_email = ? AND service = ? AND ref = ?`
+    )
+      .bind(stamp, row.owner_email, row.service, row.ref)
+      .run();
+    outcomes.push({ service: connection.service || row.service, outcome });
   }
   return outcomes;
 }

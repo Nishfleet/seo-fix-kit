@@ -23,6 +23,7 @@ import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiGetRankDepth, apiSaveRankDepth } from "./rank-depth.js";
+import { apiBacklinkDepth, apiKeywordResearch } from "./research.js";
 import { apiRankImport } from "./rank-import.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
@@ -576,6 +577,43 @@ function createServer(request, env, ctx) {
           ...(keyword !== undefined ? { keyword, tags: tags || [] } : {}),
           ...(drop_by !== undefined ? { dropBy: drop_by } : {})
         }
+      })
+  );
+
+  const PAID_CALL = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+  server.registerTool(
+    "keyword_research",
+    {
+      title: "Keyword research",
+      annotations: { title: "Keyword research", ...PAID_CALL },
+      description:
+        "Keyword ideas with Google search volume, difficulty, CPC, competition and intent. mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site), with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all. One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        mode: z.enum(["related", "ranked"]),
+        seed: z.string().max(80).optional(),
+        target: z.string().max(200).optional().describe("A domain, like rival.com"),
+        country: z.string().length(2).optional()
+      })
+    },
+    ({ audit_id, ...body }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/keyword-research`, apiKeywordResearch, { method: "POST", body })
+  );
+
+  server.registerTool(
+    "backlink_history",
+    {
+      title: "Backlink summary and 12-month history",
+      annotations: { title: "Backlink summary and 12-month history", ...PAID_CALL },
+      description:
+        "For a domain (default the audited site): live backlinks, referring domains, referring IPs, broken backlinks, spam score and domain rank, plus 12 months of backlinks, referring domains and new and lost referring domains per month, with the change over the year. Two paid calls from the plan's monthly data allowance per new domain; cached 7 days (summary) and 30 days (history). Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, target: z.string().max(200).optional() })
+    },
+    ({ audit_id, target }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/backlink-depth`, apiBacklinkDepth, {
+        method: "POST",
+        body: target ? { target } : {}
       })
   );
 

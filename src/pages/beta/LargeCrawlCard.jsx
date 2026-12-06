@@ -6,6 +6,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchLargeCrawl, fetchLargeCrawls, startLargeCrawl } from "../../lib/requests.js";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const RUNNING = new Set(["queued", "running", "retrying"]);
 const number = (value) => Number(value || 0).toLocaleString("en-US");
@@ -83,8 +84,8 @@ export function LargeCrawlCard({ sites = [] }) {
                 </option>
               ))}
             </select>
-            <button disabled={start.isPending || left === 0} type="submit">
-              {start.isPending ? "Starting…" : "Start large crawl"}
+            <button disabled={start.isPending || left === 0 || RUNNING.has(latest?.status)} type="submit">
+              {start.isPending ? "Starting…" : RUNNING.has(latest?.status) ? "Crawl running" : "Start large crawl"}
             </button>
           </div>
         </form>
@@ -117,7 +118,11 @@ export function LargeCrawlCard({ sites = [] }) {
             <>
               <section className="app-stats" aria-label="Large crawl summary">
                 <Metric label="Pages checked" value={number(summary.pagesChecked)} />
-                <Metric label="Critical" tone={summary.critical ? "bad" : undefined} value={number(summary.critical)} />
+                <Metric
+                  label="Critical"
+                  tone={summary.critical ? "critical" : undefined}
+                  value={number(summary.critical)}
+                />
                 <Metric label="Warnings" value={number(summary.warning)} />
                 <Metric label="Notices" value={number(summary.notice)} />
               </section>
@@ -132,13 +137,12 @@ export function LargeCrawlCard({ sites = [] }) {
                       <p>{issue.fix}</p>
                     </div>
                     <div className="site-row-actions">
-                      <a
+                      <DownloadLink
                         className="app-button-secondary"
-                        download
                         href={`/api/large-crawls/${encodeURIComponent(crawl.id)}/issues/${issue.id}.csv`}
                       >
                         Download pages
-                      </a>
+                      </DownloadLink>
                     </div>
                   </li>
                 ))}

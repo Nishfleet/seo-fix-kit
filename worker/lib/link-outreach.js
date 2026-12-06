@@ -257,7 +257,7 @@ export async function draftOutreachEmail(
 ) {
   if (!env?.AI_VISIBILITY_ANTHROPIC_API_KEY)
     throw new LinkOutreachError("AI outreach drafts aren't switched on yet.", 503, "OUTREACH_DRAFTS_OFF");
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });
   if (!plan)
     throw new LinkOutreachError(
       "AI outreach drafts come with the Fix Pack and the Pro and Agency Workspace plans.",

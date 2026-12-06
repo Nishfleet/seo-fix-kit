@@ -12,7 +12,9 @@ import { OFFER_KEYS } from "../../shared/offers.js";
 import { configuredAddons, pricingPackaging } from "../../shared/pricing-flags.js";
 import { countryName, PRICE_TIERS, regionalProduct } from "../../shared/regional-pricing.js";
 import { KEYWORD_VOLUME_CAPS } from "../../shared/keyword-volume.js";
-import { GRID_KEYWORD_CAPS } from "../../shared/local-rank-grid.js";
+import { LARGE_CRAWL_PLANS } from "../../shared/crawl-depth.js";
+import { GRID_KEYWORD_CAPS, GRID_SIZES } from "../../shared/local-rank-grid.js";
+import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { rankPlan } from "../../shared/rank-plan.js";
 import { configuredEngines } from "./ai-answer-engines.js";
@@ -97,12 +99,32 @@ export function fixPackScheduledPrice(launchDate, now, offer = EARLY_BIRD) {
 }
 
 const perAudit = (caps) => ({
-  fix_pack: `${caps.fix_pack} keywords`,
+  fix_pack: `${caps.fix_pack} keywords, on that site for 30 days`,
   proof_monitoring: `${caps.proof_monitoring} keywords`,
   agency_workspace: `${caps.agency_workspace} keywords`
 });
 
+const fewestGridPoints = GRID_SIZES[0] ** 2;
+const mostGridPoints = GRID_SIZES[GRID_SIZES.length - 1] ** 2;
+
+const largeCrawlValue = ({ crawlsPerMonth, pagesPerCrawl }) =>
+  `${crawlsPerMonth} a month, up to ${pagesPerCrawl.toLocaleString("en-US")} pages each`;
+
+const monthlyDollars = (plan) => `$${MONTHLY_DATA_BUDGET_USD[plan]} a month`;
+
+const paidDataOn = (env) =>
+  keywordVolumeProviders(env).length > 0 || rankTrackingOn(env) || dataForSeoOn(env) || localRankGridOn(env);
+
 const KEYED_FEATURES = [
+  {
+    key: "largeCrawls",
+    on: (env) => String(env.SEOFIXKIT_LARGE_CRAWL_ENABLED || "").toLowerCase() !== "false",
+    label: "Large rendered crawls, run in batches",
+    values: {
+      proof_monitoring: largeCrawlValue(LARGE_CRAWL_PLANS.pro),
+      agency_workspace: largeCrawlValue(LARGE_CRAWL_PLANS.agency)
+    }
+  },
   {
     key: "aiVisibility",
     on: (env) => configuredEngines(env).length > 0,
@@ -140,9 +162,9 @@ const KEYED_FEATURES = [
   {
     key: "localRankGrid",
     on: localRankGridOn,
-    label: "Google Maps rank grid: your local pack position from 25 points around your business",
+    label: `Google Maps rank grid: your local pack position from ${fewestGridPoints} to ${mostGridPoints} points around your business`,
     values: {
-      fix_pack: `${GRID_KEYWORD_CAPS.fix_pack} keyword`,
+      fix_pack: `${GRID_KEYWORD_CAPS.fix_pack} keyword, on that site for 30 days`,
       proof_monitoring: `${GRID_KEYWORD_CAPS.proof_monitoring} keywords`,
       agency_workspace: `${GRID_KEYWORD_CAPS.agency_workspace} keywords`
     }
@@ -153,6 +175,17 @@ const KEYED_FEATURES = [
     label:
       "Local SEO pack: which key directories list you, a citation checklist with your details filled in, and the review count to beat",
     values: { fix_pack: "This report", proof_monitoring: "Every report", agency_workspace: "Every report" }
+  },
+  {
+    key: "paidDataAllowance",
+    on: paidDataOn,
+    label:
+      "Monthly spend cap for paid search data (volumes, rankings, AI Overviews, Maps grid), which the keyword counts above draw on",
+    values: {
+      fix_pack: `${monthlyDollars("fix_pack").replace(" a month", "")}, on that site for 30 days`,
+      proof_monitoring: monthlyDollars("proof_monitoring"),
+      agency_workspace: monthlyDollars("agency_workspace")
+    }
   },
   {
     key: "githubPullRequests",

@@ -44,7 +44,7 @@ export async function writeAiFixes(
   { fetcher = vendorFetch, imageFetcher = siteImageFetch, now = Date.now() } = {}
 ) {
   if (!aiFixesConfigured(env)) throw new AiFixError("AI-written fixes aren't switched on yet.", 503, "AI_FIXES_OFF");
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });
   if (!plan)
     throw new AiFixError(
       "AI-written fixes come with the Fix Pack and the Pro and Agency Workspace plans.",

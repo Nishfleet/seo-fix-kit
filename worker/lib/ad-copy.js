@@ -22,7 +22,7 @@ export async function writeAdCopy(
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
   if (!adCopyConfigured(env)) throw new AdCopyError("AI ad writing isn't switched on yet.", 503, "AD_COPY_OFF");
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });
   if (!plan)
     throw new AdCopyError(
       "AI ad writing comes with the Fix Pack and the Pro and Agency Workspace plans.",

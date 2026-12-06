@@ -102,6 +102,7 @@ import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import * as rankDepth from "./routes/rank-depth.js";
+import * as research from "./routes/research.js";
 import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
@@ -117,8 +118,7 @@ import {
   listAuditSchedules,
   processAuditJob,
   renderedFixture,
-  runPrivateAudit,
-  runPrivateDemoAudit
+  runPrivateAudit
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
@@ -490,6 +490,7 @@ app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
 app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
+app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
@@ -500,7 +501,6 @@ app.get("/api/audit/schedules", route(listAuditSchedules));
 app.post("/api/audit/schedules", route(createAuditSchedule));
 app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
 app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
-app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
 app.post("/api/tools/live", route(runLiveTool));
 
@@ -545,6 +545,9 @@ for (const path of [
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/rank-depth",
+  "/api/reports/:id/research",
+  "/api/reports/:id/keyword-research",
+  "/api/reports/:id/backlink-depth",
   "/api/reports/:id/rank-history",
   "/api/reports/:id/link-outreach/*",
   "/api/reports/:id/post-stacks",
@@ -609,6 +612,9 @@ app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsigh
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/rank-depth", route(rankDepth.getReportRankDepth));
 app.put("/api/reports/:id/rank-depth", route(rankDepth.saveReportRankDepth));
+app.get("/api/reports/:id/research", route(research.getResearchStatus));
+app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
+app.post("/api/reports/:id/backlink-depth", route(research.postBacklinkDepth));
 app.post("/api/reports/:id/rank-history", route(postReportRankImport));
 app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.post("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
@@ -730,6 +736,8 @@ app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.get("/v1/audits/:id/rank-depth", route(rankDepth.apiGetRankDepth));
 app.put("/v1/audits/:id/rank-depth", route(rankDepth.apiSaveRankDepth));
+app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));
+app.post("/v1/audits/:id/backlink-depth", route(research.apiBacklinkDepth));
 app.post("/v1/audits/:id/rank-history", route(apiRankImport));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
 app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
@@ -1062,6 +1070,7 @@ app.get("/wordpress-seo-audit", (c) =>
 );
 app.get("/webflow-seo-audit", (c) => textResponse(webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
+app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
 app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));

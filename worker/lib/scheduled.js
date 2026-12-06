@@ -1,6 +1,7 @@
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { resumeDuePauses } from "./retention.js";
+import { expireShopifyTestPlans } from "./shopify-billing.js";
 import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
 import { cleanupExpiredRows } from "./db.js";
@@ -59,6 +60,7 @@ function scheduledTasks(env) {
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],
     ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
+    ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
     ["sendLifecycleEmails", sendLifecycleEmails],
     ["sendFeedbackAsks", sendFeedbackAsks],
     ["sendDailyOpsDigest", sendDailyOpsDigest],

@@ -188,6 +188,8 @@ async function getDeveloperApiSummary(request, env) {
         "serp_settings",
         "get_rank_positions",
         "set_daily_rank_checks",
+        "keyword_research",
+        "backlink_history",
         "import_rank_history"
       ]
     },

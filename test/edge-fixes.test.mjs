@@ -167,6 +167,26 @@ test("agent readiness levels a site from its probes and asks for Markdown, disco
     files: { ucp: { ok: true, status: 200, contentType: "text/html", body: "<html>spa</html>" } }
   });
   assert.equal(agents.files.find((file) => file.key === "ucp").present, false);
+  assert.deepEqual(agents.nlweb, { checked: false, answers: false, schemaOrg: false, results: 0, types: [] });
+  const nlweb = (body, contentType = "application/json") =>
+    summariseAgentProbes({ files: { nlweb: { ok: true, status: 200, contentType, body } } });
+  const reference = nlweb(
+    JSON.stringify({
+      query_id: "q1",
+      results: [
+        { url: "https://shop.example.com/saw", name: "Saw", schema_object: [{ "@type": "Product", name: "Saw" }] },
+        { url: "https://shop.example.com/faq", name: "FAQ", schema_object: { "@type": ["FAQPage"] } }
+      ]
+    })
+  );
+  assert.equal(reference.files.find((file) => file.key === "nlweb").present, true);
+  assert.deepEqual(reference.nlweb.types, ["Product", "FAQPage"]);
+  const spec = nlweb(JSON.stringify({ _meta: { version: "0.55" }, content: [{ "@type": "Article", name: "Guide" }] }));
+  assert.equal(spec.nlweb.schemaOrg, true);
+  assert.equal(spec.nlweb.version, "0.55");
+  const plain = nlweb(JSON.stringify({ results: [{ url: "https://shop.example.com/", name: "Home" }] }));
+  assert.deepEqual([plain.nlweb.answers, plain.nlweb.schemaOrg], [true, false]);
+  assert.equal(nlweb("<html>spa</html>", "text/html").nlweb.answers, false, "an app shell is not an endpoint");
   const check = agentReadinessCheck(
     { pages: [page], crawlerAccess: { agents } },
     { crawlerAccess: {}, discoveryFiles: { sitemapReady: false } }

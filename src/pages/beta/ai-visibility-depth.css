@@ -44,3 +44,98 @@
   gap: 12px;
   justify-content: space-between;
 }
+
+.aiv-daily {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 12px;
+}
+
+.aiv-daily h3 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.aiv-daily ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.aiv-daily li {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.aiv-days {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+
+.aiv-day {
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  height: 10px;
+  width: 10px;
+}
+
+.aiv-day[data-state="named"] {
+  background: color-mix(in srgb, var(--success) 45%, transparent);
+  border-color: transparent;
+}
+
+.aiv-day[data-state="cited"] {
+  background: var(--success);
+  border-color: transparent;
+}
+
+.aiv-day[data-state="missed"] {
+  background: color-mix(in srgb, var(--error) 35%, transparent);
+  border-color: transparent;
+}
+
+.aiv-daily .aiv-lost {
+  margin-top: 12px;
+}
+
+.aiv-daily .aiv-lost-row,
+.aiv-lost-row {
+  align-items: stretch;
+  display: grid;
+  gap: 4px;
+}
+
+.aiv-winback {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 4px;
+  padding: 8px 12px;
+}
+
+.aiv-winback summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aiv-winback h4 {
+  font-size: 14px;
+  margin: 10px 0 4px;
+}
+
+.aiv-winback ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.aiv-winback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
