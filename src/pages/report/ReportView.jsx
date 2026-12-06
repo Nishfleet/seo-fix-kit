@@ -341,7 +341,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     localSeoPack?.status === "ready" && (
       <Suspense key="local-pack" fallback={null}>
-        <LocalSeoPackPanel pack={localSeoPack} />
+        <LocalSeoPackPanel pack={localSeoPack} reviewTrend={localDepth?.reviewTrend || null} />
       </Suspense>
     ),
     (localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready")) && (

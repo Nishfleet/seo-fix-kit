@@ -2562,6 +2562,13 @@
     "issue": ""
   },
   {
+    "title": "${faster.length === 1 ? \"A rival is\" :",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
     "title": "AI answers don't name you for local searches",
     "severity": "warning",
     "area": "local",

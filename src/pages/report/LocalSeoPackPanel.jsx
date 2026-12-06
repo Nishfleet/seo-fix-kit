@@ -7,8 +7,11 @@ const STATUS = {
   unchecked: () => ["Check by hand", ""]
 };
 
-export default function LocalSeoPackPanel({ pack }) {
+const pace = (perMonth) => (perMonth === null || perMonth === undefined ? "" : `, +${perMonth} a month`);
+
+export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
   const { citations, reviews, profile } = pack;
+  const trend = new Map((reviewTrend?.rivals || []).map((rival) => [rival.name, rival.perMonth]));
   const rows = [...citations.missing, ...citations.listed, ...citations.unchecked];
   return (
     <section className="keyword-rank-panel" aria-labelledby="local-pack-title">
@@ -22,6 +25,17 @@ export default function LocalSeoPackPanel({ pack }) {
             `You have ${reviews.yours} Google reviews; the businesses that take the map pack most often have up to ${reviews.leaderMost}. `}
           {reviews?.behind && `Target: ${reviews.target} reviews.`}
         </p>
+        {reviewTrend && (
+          <p className="quiet-note">
+            New reviews over the last {reviewTrend.days} days: you about {reviewTrend.yours.perMonth ?? "?"} a month
+            {reviewTrend.rivals.length > 0 &&
+              `; ${reviewTrend.rivals
+                .slice(0, 3)
+                .map((rival) => `${rival.name} about ${rival.perMonth}`)
+                .join(", ")}`}
+            .
+          </p>
+        )}
         {(profile.listedName || profile.category) && (
           <p className="quiet-note">
             Your Maps listing: {profile.listedName || pack.businessName}
@@ -36,8 +50,14 @@ export default function LocalSeoPackPanel({ pack }) {
           filename="map-pack-leaders"
           label="map pack leaders"
           rows={[
-            ["Business", "Top 3 at grid points", "Reviews", "Rating"],
-            ...reviews.leaders.map((leader) => [leader.name, leader.points, leader.ratingCount, leader.rating])
+            ["Business", "Top 3 at grid points", "Reviews", "New reviews a month", "Rating"],
+            ...reviews.leaders.map((leader) => [
+              leader.name,
+              leader.points,
+              leader.ratingCount,
+              trend.get(leader.name) ?? "",
+              leader.rating
+            ])
           ]}
         />
       )}
@@ -48,8 +68,8 @@ export default function LocalSeoPackPanel({ pack }) {
               key={leader.name}
               label={`Top 3 at ${leader.points} grid points`}
               title={leader.name}
-              detail={`${leader.ratingCount ?? "?"} reviews${leader.rating ? `, ${leader.rating} stars` : ""}`}
-              proof={`You: ${reviews.yours} reviews${reviews.yourRating ? `, ${reviews.yourRating} stars` : ""}.`}
+              detail={`${leader.ratingCount ?? "?"} reviews${pace(trend.get(leader.name))}${leader.rating ? `, ${leader.rating} stars` : ""}`}
+              proof={`You: ${reviews.yours} reviews${pace(reviewTrend?.yours?.perMonth)}${reviews.yourRating ? `, ${reviews.yourRating} stars` : ""}.`}
               tone={reviews.yours > (leader.ratingCount || 0) ? "is-live" : "is-lost"}
             />
           ))}
