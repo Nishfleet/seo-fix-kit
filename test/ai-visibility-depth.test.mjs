@@ -19,6 +19,7 @@ import {
   scoreSentiment
 } from "../shared/ai-visibility-depth.js";
 import { aiVisibilityRecommendations, summarizeRun } from "../shared/ai-visibility.js";
+import { matchTopic, topicComparison } from "../shared/ai-visibility-topics.js";
 import { askEngine } from "../worker/lib/ai-answer-engines.js";
 import { runAiVisibility } from "../worker/lib/ai-visibility.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -475,6 +476,47 @@ test("suggested questions include People also ask from saved results pages and s
   assert.deepEqual(body.ideas, [
     { text: "Is a cordless saw worth it?", source: "people_also_ask", detail: "best saw" }
   ]);
+
+  db.insert("serp_keyword_tags", {
+    owner_email: owner,
+    site_domain: "acme.com",
+    keyword: "best saw",
+    tag: "Saws",
+    created_at: at
+  });
+  db.insert("ai_visibility_runs", {
+    id: "r1",
+    site_id: site,
+    owner_email: owner,
+    status: "done",
+    plan_json: "{}",
+    total: 1,
+    cursor: 1,
+    summary_json: JSON.stringify({
+      prompts: [
+        {
+          prompt: "What is the best saw for decks?",
+          providers: { openai: { answers: 1, mentioned: true, cited: false } }
+        }
+      ]
+    }),
+    started_at: at,
+    finished_at: at
+  });
+  const topics = await app.fetch(
+    new Request(`https://seofixkit.com/api/ai-visibility/sites/${site}/topics`, {
+      headers: { cookie: `sfk_beta_session=${token}` }
+    }),
+    { WAITLIST_DB: db },
+    { waitUntil() {}, passThroughOnException() {} }
+  );
+  assert.equal(topics.status, 200);
+  const view = await topics.json();
+  assert.equal(view.ranked, true);
+  assert.deepEqual(
+    view.topics.map((row) => [row.name, row.ai?.mentionRate, row.verdict]),
+    [["Saws", 100, "ai_not_rank"]]
+  );
 });
 
 test("daily checks ask only the top questions inside the plan cap, skip days near a full check and alert once", async () => {
@@ -616,4 +658,56 @@ test("daily checks ask only the top questions inside the plan cap, skip days nea
   const view = dailyView([{ finishedAt: ago(0), summary: { ...summary, prompts: summary.prompts } }]);
   assert.equal(view.questions.length, 3);
   assert.deepEqual(view.questions[0].days, [{ named: 0, cited: false, engines: 1 }]);
+});
+
+test("topics join Google rank, AI Overview citations and AI answers by keyword group", () => {
+  const latest = [
+    { keyword: "deck saw", position: 2, aiSources: ["acme.com", "wiki.org"] },
+    { keyword: "cordless deck saw", position: 5, aiSources: ["rival.com"] },
+    { keyword: "saw blade sharpening", position: 0, aiSources: null },
+    { keyword: "untagged", position: 1, aiSources: [] }
+  ];
+  const tagRows = [
+    { keyword: "deck saw", tag: "Deck saws" },
+    { keyword: "cordless deck saw", tag: "Deck saws" },
+    { keyword: "saw blade sharpening", tag: "Blades" },
+    { keyword: "gone", tag: "Blades" }
+  ];
+  const cell = (mentioned, cited = false) => ({ answers: 1, named: mentioned ? 1 : 0, mentioned, cited });
+  const prompts = [
+    { prompt: "Which deck saw should I buy?", providers: { openai: cell(false), gemini: cell(true, true) } },
+    { prompt: "Best cordless deck saws for pros?", providers: { openai: cell(false), gemini: { error: true } } },
+    { prompt: "How do I file taxes?", providers: { openai: cell(false) } }
+  ];
+  const topics = [{ name: "Blades", keywords: ["saw blade sharpening"] }];
+  assert.equal(matchTopic("When should I do saw blade sharpening?", topics), 0);
+  assert.equal(matchTopic("Which saw?", topics), -1, "one shared word is not enough");
+  const view = topicComparison({ latest, tagRows, prompts, domain: "acme.com" });
+  assert.equal(view.source, "group");
+  const [deck, blades] = view.topics;
+  assert.deepEqual(deck.google, {
+    keywords: 2,
+    top10: 2,
+    top10Rate: 100,
+    averagePosition: 3.5,
+    overviews: 2,
+    overviewCited: 1
+  });
+  assert.deepEqual(deck.ai, {
+    questions: ["Which deck saw should I buy?", "Best cordless deck saws for pros?"],
+    answers: 3,
+    mentionRate: 33,
+    citationRate: 33
+  });
+  assert.equal(deck.verdict, "rank_not_ai");
+  assert.equal(blades.verdict, "no_questions");
+  assert.deepEqual(view.unmatched, ["How do I file taxes?"]);
+  const clustered = topicComparison({
+    latest,
+    clusters: [{ name: "deck saw", keywords: ["deck saw", "cordless deck saw"] }],
+    prompts,
+    domain: "acme.com"
+  });
+  assert.equal(clustered.source, "cluster");
+  assert.equal(clustered.topics[0].ai.questions.length, 2);
 });
