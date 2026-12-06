@@ -3,6 +3,7 @@ import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { auditAuthorizationStatus } from "./auth.js";
 import { monitoringAccessForOwner } from "./offers.js";
 import { isoDaysFromDate, safeHostname } from "./text.js";
+import { nextScheduledRun } from "./workspace-settings.js";
 
 async function insertAuditSchedule(env, schedule) {
   await env.WAITLIST_DB.prepare(
@@ -76,7 +77,11 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
         : clampPageLimit(job.max_pages || 10),
       interval_days: 7,
       status: "active",
-      next_run_at: isoDaysFromDate(completedAt, 7),
+      next_run_at: await nextScheduledRun(
+        env,
+        { owner_email: job.owner_email, target_host: job.target_host },
+        isoDaysFromDate(completedAt, 7)
+      ),
       created_at: completedAt,
       updated_at: completedAt
     };

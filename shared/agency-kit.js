@@ -1,4 +1,5 @@
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
+import { clientTranslator, formatClientDate } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
 import { prospectRows } from "./agency-prospects.js";
 import { csvCell } from "./table-csv.js";
@@ -178,12 +179,13 @@ const PAGE_CSS = `<style>
   .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
-function page({ title, branding, origin, body }) {
+function page({ title, branding, origin, body, t = clientTranslator("en") }) {
   const brand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   return fullHtml({
     title,
     branding: brand,
-    body: `${PAGE_CSS}<main class="shell">${brandHeader(brand)}${body}</main>`
+    language: t.language,
+    body: `${PAGE_CSS}<main class="shell">${brandHeader(brand, t)}${body}</main>`
   });
 }
 
@@ -231,22 +233,32 @@ export function proposalHtml({ proposal, branding = {}, origin = "" }) {
   });
 }
 
-export function portalLoginHtml({ branding = {}, origin = "", action, sent = false, error = "" }) {
+export function portalLoginHtml({
+  branding = {},
+  origin = "",
+  action,
+  sent = false,
+  error = "",
+  minutes = 15,
+  locale = null
+}) {
   const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
   return page({
-    title: `${brand.agencyName} client portal`,
+    title: t("portalTitle", { agency: brand.agencyName }),
     branding: brand,
     origin,
+    t,
     body: `
     <section class="section">
-      <div class="section-title"><p class="eyebrow">Client portal</p><h2>Sign in to see your reports</h2></div>
+      <div class="section-title"><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h2>${escapeHtml(t("signInTitle"))}</h2></div>
       ${
         sent
-          ? `<p class="notice">If that email has access, a sign-in link is on its way. It works for 15 minutes.</p>`
+          ? `<p class="notice">${escapeHtml(t("linkSent", { minutes }))}</p>`
           : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
-        <label for="portal-email">Work email</label>
-        <input id="portal-email" name="email" type="email" autocomplete="email" required />
-        <button type="submit">Email me a sign-in link</button>
+        <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
+        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required />
+        <button type="submit">${escapeHtml(t("emailLink"))}</button>
         ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
       </form>`
       }
@@ -254,8 +266,10 @@ export function portalLoginHtml({ branding = {}, origin = "", action, sent = fal
   });
 }
 
-export function portalHomeHtml({ branding = {}, origin = "", base, email, clients = [] }) {
+export function portalHomeHtml({ branding = {}, origin = "", base, email, clients = [], locale = null }) {
   const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
+  const dateOptions = { locale: locale?.locale || t.language, timeZone: locale?.timeZone || "UTC", time: false };
   const sections = clients.map(
     (client) => `
     <section class="section">
@@ -266,17 +280,17 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
           ? `<ul class="portal-list">${client.reports
               .map(
                 (report) =>
-                  `<li><span><strong>${escapeHtml(report.date)}</strong> · score ${escapeHtml(String(report.score ?? "–"))}/100</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">Open report</a></li>`
+                  `<li><span><strong>${escapeHtml(report.createdAt ? formatClientDate(report.createdAt, dateOptions) : report.date || "")}</strong> · ${escapeHtml(t("scoreOf", { score: report.score ?? "–" }))}</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></li>`
               )
               .join("")}</ul>${sourceNote("Site crawl", `latest ${client.reports[0].date}`)}`
-          : `<p class="muted">No reports yet.</p>`
+          : `<p class="muted">${escapeHtml(t("noReports"))}</p>`
       }
       ${
         client.proposals.length
-          ? `<h3>Proposals</h3><ul class="portal-list">${client.proposals
+          ? `<h3>${escapeHtml(t("proposals"))}</h3><ul class="portal-list">${client.proposals
               .map(
                 (proposal) =>
-                  `<li><span>${escapeHtml(proposal.title)}</span><a href="${escapeHtml(`/p/${encodeURIComponent(proposal.id)}`)}">Open proposal</a></li>`
+                  `<li><span>${escapeHtml(proposal.title)}</span><a href="${escapeHtml(`/p/${encodeURIComponent(proposal.id)}`)}">${escapeHtml(t("openProposal"))}</a></li>`
               )
               .join("")}</ul>`
           : ""
@@ -284,13 +298,14 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     </section>`
   );
   return page({
-    title: `${brand.agencyName} client portal`,
+    title: t("portalTitle", { agency: brand.agencyName }),
     branding: brand,
     origin,
+    t,
     body: `
-    <section class="cover"><div><p class="eyebrow">Client portal</p><h1>Your SEO reports</h1><p class="client-line">Signed in as ${escapeHtml(email)}</p></div></section>
-    ${sections.join("") || `<section class="section"><p class="muted">Nothing has been shared with you yet.</p></section>`}
-    <form method="post" action="${escapeHtml(`${base}/logout`)}" class="section"><button type="submit">Sign out</button></form>`
+    <section class="cover"><div><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h1>${escapeHtml(t("yourReports"))}</h1><p class="client-line">${escapeHtml(t("signedInAs", { email }))}</p></div></section>
+    ${sections.join("") || `<section class="section"><p class="muted">${escapeHtml(t("nothingShared"))}</p></section>`}
+    <form method="post" action="${escapeHtml(`${base}/logout`)}" class="section"><button type="submit">${escapeHtml(t("signOut"))}</button></form>`
   });
 }
 
@@ -351,11 +366,13 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "" }) {
     </section>`;
 }
 
-export function portalMessageHtml({ branding = {}, origin = "", title, message }) {
+export function portalMessageHtml({ branding = {}, origin = "", title, message, locale = null }) {
+  const t = clientTranslator(locale?.language);
   return page({
     title,
     branding,
     origin,
+    t,
     body: `<section class="section"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
   });
 }
