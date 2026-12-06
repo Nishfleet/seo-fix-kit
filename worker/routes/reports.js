@@ -13,6 +13,15 @@ import {
   workspacesFor
 } from "../lib/auth.js";
 import { sendTeamEmail, teamAssignedMessage, teamInviteMessage } from "../lib/team-emails.js";
+import {
+  cleanHostList,
+  filterVisible,
+  memberHostsByEmail,
+  saveMemberHosts,
+  visibleToMember,
+  workspaceSiteHosts
+} from "../lib/team-sites.js";
+import { bareSiteHost, canSeeHost, cleanDueOn, sortByDueOn } from "../../shared/team-access.js";
 import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -34,7 +43,8 @@ const TeamMemberBody = body({
   memberEmail: z.string().nullish(),
   name: text(120),
   memberName: text(120),
-  role: text(40)
+  role: text(40),
+  hosts: z.array(z.string().max(500)).max(200).nullish()
 });
 
 const CollaborationItemBody = body({
@@ -43,7 +53,9 @@ const CollaborationItemBody = body({
   assigneeEmail: z.string().nullish(),
   assignee_email: z.string().nullish(),
   status: text(40),
-  note: text(1200)
+  note: text(1200),
+  dueOn: z.string().max(40).nullish(),
+  due_on: z.string().max(40).nullish()
 });
 
 const CollaborationBody = body({
@@ -78,7 +90,30 @@ const REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES = new Set(["paid", "in_progres
 async function getTeamMembers(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  return jsonNoStore({ ok: true, members: await teamMembersForOwner(env, access.ownerEmail) });
+  const [members, sites] = await Promise.all([
+    teamMembersForOwner(env, access.ownerEmail),
+    workspaceSiteHosts(env, access.ownerEmail)
+  ]);
+  return jsonNoStore({
+    ok: true,
+    members,
+    sites: filterVisible(access, sites, (host) => host),
+    viewerEmail: access.userEmail || access.ownerEmail
+  });
+}
+
+async function teamHostsFromInput(env, access, hosts) {
+  const wanted = cleanHostList(hosts || []);
+  if (!wanted.length) {
+    if (access.allowedHosts?.length) return { ok: false, error: "You can only give teammates the sites you can see." };
+    return { ok: true, hosts: [] };
+  }
+  const known = new Set(await workspaceSiteHosts(env, access.ownerEmail));
+  const unknown = wanted.find((host) => !known.has(host));
+  if (unknown) return { ok: false, error: `${unknown} isn't a site in this workspace yet.` };
+  if (wanted.some((host) => !visibleToMember(access, host)))
+    return { ok: false, error: "You can only give teammates the sites you can see." };
+  return { ok: true, hosts: wanted };
 }
 
 async function createTeamMember(request, env) {
@@ -91,6 +126,8 @@ async function createTeamMember(request, env) {
   if (!memberEmail) return jsonNoStore({ error: "Enter a valid teammate email." }, 400);
   if (memberEmail === access.ownerEmail)
     return jsonNoStore({ error: "That is your own email. You already own this workspace." }, 400);
+  const scope = await teamHostsFromInput(env, access, body.hosts);
+  if (!scope.ok) return jsonNoStore({ error: scope.error }, 400);
 
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT * FROM team_members WHERE owner_email = ? AND member_email = ? AND status = 'active' LIMIT 1`
@@ -145,13 +182,71 @@ async function createTeamMember(request, env) {
       null
     )
     .run();
+  const hosts = await saveMemberHosts(env, access.ownerEmail, memberEmail, scope.hosts);
   const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
   const invited = await sendTeamEmail(
     env,
     memberEmail,
-    teamInviteMessage({ ownerEmail: access.ownerEmail, role: row.role, appOrigin })
+    teamInviteMessage({ ownerEmail: access.ownerEmail, role: row.role, appOrigin, hosts })
   );
-  return jsonNoStore({ ok: true, member: teamMemberResponse(row), invited });
+  return jsonNoStore({ ok: true, member: teamMemberResponse(row, hosts), invited });
+}
+
+async function updateTeamMember(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const id = decodeURIComponent(new URL(request.url).pathname.slice("/api/team/members/".length));
+  if (!isSafeUuid(id)) return json({ error: "Teammate not found." }, 404);
+  const parsed = await parseJsonBody(request, TeamMemberBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const existing = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM team_members WHERE id = ? AND owner_email = ? AND status = 'active' LIMIT 1`
+  )
+    .bind(id, access.ownerEmail)
+    .first();
+  if (!existing?.id) return json({ error: "Teammate not found." }, 404);
+  if (access.memberEmail && existing.member_email === access.memberEmail)
+    return jsonNoStore({ error: "Ask the workspace owner to change your own access." }, 403);
+  const keepHosts = parsed.data.hosts === undefined || parsed.data.hosts === null;
+  const scope = keepHosts ? { ok: true, hosts: [] } : await teamHostsFromInput(env, access, parsed.data.hosts);
+  if (!scope.ok) return jsonNoStore({ error: scope.error }, 400);
+  const role = parsed.data.role ? cleanTeamRole(parsed.data.role) : existing.role;
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(`UPDATE team_members SET role = ?, updated_at = ? WHERE id = ?`)
+    .bind(role, now, id)
+    .run();
+  const hosts = keepHosts
+    ? (await memberHostsByEmail(env, access.ownerEmail)).get(existing.member_email) || []
+    : await saveMemberHosts(env, access.ownerEmail, existing.member_email, scope.hosts);
+  return jsonNoStore({ ok: true, member: teamMemberResponse({ ...existing, role, updated_at: now }, hosts) });
+}
+
+async function listMyFixes(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const viewer = access.userEmail || access.ownerEmail;
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT c.report_id, c.issue_id, c.issue_title, c.page_label, c.status, c.due_on, c.note, c.updated_at,
+      r.target_host, r.url FROM issue_collaboration c JOIN audit_reports r ON r.id = c.report_id WHERE c.owner_email = ?
+      AND c.assignee_email = ? AND c.status NOT IN ('fixed', 'ignored') AND (r.expires_at IS NULL OR r.expires_at > ?)
+      ORDER BY c.updated_at DESC LIMIT 200`
+  )
+    .bind(access.ownerEmail, viewer, new Date().toISOString())
+    .all();
+  const visible = filterVisible(access, rows.results || [], (row) => row.target_host || row.url);
+  return jsonNoStore({
+    ok: true,
+    fixes: sortByDueOn(visible, (row) => row.due_on).map((row) => ({
+      reportId: row.report_id,
+      issueId: row.issue_id,
+      title: row.issue_title || "Assigned fix",
+      pageLabel: row.page_label || "",
+      host: bareSiteHost(row.target_host || row.url),
+      status: row.status || "open",
+      dueOn: row.due_on || "",
+      note: row.note || ""
+    }))
+  });
 }
 
 async function listWorkspaces(request, env) {
@@ -380,23 +475,29 @@ async function logRepairProposalEvent(
 }
 
 async function teamMembersForOwner(env, ownerEmail) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM team_members WHERE owner_email = ? AND status = 'active' ORDER BY member_email ASC LIMIT 50`
-  )
-    .bind(ownerEmail)
-    .all();
-  return rows.results.map(teamMemberResponse);
+  const [rows, hostsByEmail] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT * FROM team_members WHERE owner_email = ? AND status = 'active' ORDER BY member_email ASC LIMIT 50`
+    )
+      .bind(ownerEmail)
+      .all(),
+    memberHostsByEmail(env, ownerEmail)
+  ]);
+  return rows.results.map((row) => teamMemberResponse(row, hostsByEmail.get(row.member_email) || []));
 }
 
-const teamMemberResponse = (row = {}) => ({
+const teamMemberResponse = (row = {}, hosts = []) => ({
   id: row.id || "",
   email: row.member_email || "",
   name: row.member_name || "",
   role: row.role || "editor",
   status: row.status || "active",
+  hosts,
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || ""
 });
+
+const membersForHost = (members, host) => members.filter((member) => canSeeHost(member.hosts, host));
 
 async function reportCollaborationResponse(env, access, reportId, report) {
   const [members, saved] = await Promise.all([
@@ -408,7 +509,8 @@ async function reportCollaborationResponse(env, access, reportId, report) {
   const savedByIssue = new Map(saved.results.map((item) => [item.issue_id, item]));
   return {
     ok: true,
-    members,
+    members: membersForHost(members, report.url),
+    viewerEmail: access.userEmail || access.ownerEmail,
     issues: reportIssuesForCollaboration(report).map((finding) =>
       issueCollaborationResponse(finding, savedByIssue.get(finding.id))
     ),
@@ -426,6 +528,7 @@ const issueCollaborationResponse = (finding = {}, row = {}) => ({
   fix: finding.fix || "",
   status: row?.status || "open",
   assigneeEmail: row?.assignee_email || "",
+  dueOn: row?.due_on || "",
   note: row?.note || "",
   updatedAt: row?.updated_at || "",
   updatedByEmail: row?.updated_by_email || ""
@@ -435,7 +538,7 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
   if (!Array.isArray(items)) return { ok: false, error: "Send collaboration items as a JSON array." };
   const issues = reportIssuesForCollaboration(report);
   const issueIds = new Set(issues.map((issue) => issue.id));
-  const members = await teamMembersForOwner(env, access.ownerEmail);
+  const members = membersForHost(await teamMembersForOwner(env, access.ownerEmail), report.url);
   const assignees = new Set(members.map((member) => member.email));
   const now = new Date().toISOString();
   const actor = access.userEmail || access.ownerEmail;
@@ -447,13 +550,18 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       return { ok: false, error: "That problem is no longer in this report. Refresh the report." };
     const assigneeEmail = normalizeEmail(item?.assigneeEmail || item?.assignee_email || "");
     if (assigneeEmail && !assignees.has(assigneeEmail)) {
-      return { ok: false, error: "Pick an active teammate to assign this problem to." };
+      return { ok: false, error: "Pick an active teammate who can see this site." };
     }
+    const dueInput = item?.dueOn ?? item?.due_on;
+    const due = cleanDueOn(dueInput);
+    if (!due.ok) return { ok: false, error: due.error };
     const existing = await env.WAITLIST_DB.prepare(
-      `SELECT id, created_at, assignee_email FROM issue_collaboration WHERE report_id = ? AND issue_id = ? LIMIT 1`
+      `SELECT id, created_at, assignee_email, due_on FROM issue_collaboration WHERE report_id = ? AND issue_id = ?
+        LIMIT 1`
     )
       .bind(reportId, issueId)
       .first();
+    const issue = issues.find((candidate) => candidate.id === issueId);
     const row = {
       id: existing?.id || crypto.randomUUID(),
       report_id: reportId,
@@ -462,19 +570,20 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       assignee_email: assigneeEmail,
       status: cleanIssueStatus(item?.status),
       note: cleanText(item?.note || "", 1200),
+      due_on: dueInput === undefined || dueInput === null ? existing?.due_on || "" : due.dueOn,
       created_at: existing?.created_at || now,
       updated_at: now,
       updated_by_email: actor
     };
     if (assigneeEmail && assigneeEmail !== actor && assigneeEmail !== (existing?.assignee_email || "")) {
-      const issue = issues.find((candidate) => candidate.id === issueId);
-      newlyAssigned.set(assigneeEmail, [...(newlyAssigned.get(assigneeEmail) || []), issue]);
+      newlyAssigned.set(assigneeEmail, [...(newlyAssigned.get(assigneeEmail) || []), { ...issue, dueOn: row.due_on }]);
     }
     await env.WAITLIST_DB.prepare(
       `INSERT INTO issue_collaboration (id, report_id, owner_email, issue_id, assignee_email, status, note, created_at,
-        updated_at, updated_by_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(report_id, issue_id) DO UPDATE
-        SET assignee_email = excluded.assignee_email, status = excluded.status, note = excluded.note, updated_at =
-        excluded.updated_at, updated_by_email = excluded.updated_by_email`
+        updated_at, updated_by_email, due_on, issue_title, page_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON
+        CONFLICT(report_id, issue_id) DO UPDATE SET assignee_email = excluded.assignee_email, status = excluded.status,
+        note = excluded.note, updated_at = excluded.updated_at, updated_by_email = excluded.updated_by_email, due_on =
+        excluded.due_on, issue_title = excluded.issue_title, page_label = excluded.page_label`
     )
       .bind(
         row.id,
@@ -486,7 +595,10 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
         row.note || null,
         row.created_at,
         row.updated_at,
-        row.updated_by_email
+        row.updated_by_email,
+        row.due_on || null,
+        cleanText(issue?.title || "", 300) || null,
+        cleanText(issue?.pageLabel || "", 300) || null
       )
       .run();
   }
@@ -742,6 +854,7 @@ export {
   getSavedReport,
   getTeamMembers,
   issueCollaborationResponse,
+  listMyFixes,
   listWorkspaces,
   reportCollaborationResponse,
   reportIdFromSuffixPath,
@@ -756,5 +869,6 @@ export {
   switchWorkspace,
   teamMemberResponse,
   teamMembersForOwner,
+  updateTeamMember,
   updateRepairProposalApproval
 };

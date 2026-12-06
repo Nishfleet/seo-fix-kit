@@ -2,6 +2,7 @@ import { appendReportDeltaBrief, buildReportDelta, reportIssueFingerprints } fro
 import { segmentBaseline } from "../../shared/page-segments.js";
 import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { canSeeHost } from "../../shared/team-access.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
 
@@ -30,6 +31,7 @@ async function ownerReportRow(env, reportId, access) {
   ) {
     return null;
   }
+  if (!canSeeHost(access.allowedHosts, row.target_host || row.url)) return null;
   const hydrated = await hydrateReportRow(env, row);
   return hydrated?.report_json ? hydrated : null;
 }

@@ -70,6 +70,7 @@ import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -332,7 +333,7 @@ async function listAuditSchedules(request, env) {
 
   return jsonNoStore({
     ok: true,
-    schedules: rows.results.map(auditScheduleResponse),
+    schedules: filterVisible(access, rows.results, (row) => row.target_host).map(auditScheduleResponse),
     monitoring: await monitoringAccessForOwner(env, access.ownerEmail, rows.results.length)
   });
 }

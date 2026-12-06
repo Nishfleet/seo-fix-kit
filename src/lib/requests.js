@@ -152,6 +152,11 @@ export const updateRepairAction = async (reportId, actionId, body) =>
   );
 export const createTeamMember = async (member) =>
   send("POST", "/api/team/members", member, "The teammate wasn’t added. Check the email and try again.");
+export const updateTeamMember = async (memberId, member) =>
+  send("PATCH", `/api/team/members/${enc(memberId)}`, member, "The teammate wasn’t updated. Try again.");
+export const loadTeam = async () => apiFetch("/api/team", { fallbackError: "Teammates didn’t load. Try again." });
+export const loadMyFixes = async () =>
+  apiFetch("/api/team/my-fixes", { fallbackError: "Your fixes didn’t load. Try again." });
 export const revokeTeamMember = async (memberId) =>
   send("DELETE", `/api/team/members/${enc(memberId)}`, undefined, "The teammate wasn’t removed. Try again.");
 
