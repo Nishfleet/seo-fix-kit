@@ -2,8 +2,7 @@ import { useCallback, useMemo } from "react";
 import { filtersFromSearch, searchWithFilters } from "../../shared/saved-views.js";
 import { useLocation, useNavigate } from "./router-hooks.js";
 
-/**
- * @param {string} scope
+/** @param {string} scope
  * @returns {[Record<string, string>, (patch: Record<string, string> | ((current: Record<string, string>) => Record<string, string>)) => void]}
  */
 export function useUrlFilters(scope) {
