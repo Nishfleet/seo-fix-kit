@@ -285,6 +285,12 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`, { body });
   }
 
+  getContentInventory(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/content-inventory`, {
+      query: pick(params, ["month"])
+    });
+  }
+
   getKeywordTrends(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-trends`, {
       query: pick(params, ["keywords", "years"])
