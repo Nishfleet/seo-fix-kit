@@ -274,3 +274,40 @@
     grid-template-columns: 1fr;
   }
 }
+
+.agency-lead-form select {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+.agency-lead-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  margin: var(--space-12) 0;
+}
+
+.agency-leads {
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.agency-lead {
+  align-items: flex-start;
+  cursor: pointer;
+  display: flex;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.agency-lead > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.agency-lead-credit {
+  font-size: var(--text-12);
+  margin-top: var(--space-12);
+}
