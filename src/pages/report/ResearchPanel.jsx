@@ -52,8 +52,14 @@ const LINK_REPORTS = [
   { id: "referring_domains", label: "Referring domains" },
   { id: "anchors", label: "Anchor text" },
   { id: "new_lost", label: "New and lost, last 30 days" },
-  { id: "intersect", label: "Sites that link to rivals, not you" }
+  { id: "intersect", label: "Sites that link to rivals, not you" },
+  { id: "bulk", label: "Compare up to 200 domains" }
 ];
+
+const LINK_TARGET_LABELS = {
+  intersect: "Rivals, up to 3, separated by commas",
+  bulk: "Domains, one per line or separated by commas"
+};
 
 function LinkRows({ links }) {
   if (!links.rows.length) return <p className="field-note">Nothing came back for that.</p>;
@@ -75,6 +81,15 @@ function LinkRows({ links }) {
               <th scope="col">Anchor text</th>
               <th scope="col">Referring domains</th>
               <th scope="col">Backlinks</th>
+            </tr>
+          )}
+          {report === "bulk" && (
+            <tr>
+              <th scope="col">Domain</th>
+              <th scope="col">Rank</th>
+              <th scope="col">Referring domains</th>
+              <th scope="col">Organic visits a month</th>
+              <th scope="col">Keywords</th>
             </tr>
           )}
           {report === "intersect" && (
@@ -115,6 +130,16 @@ function LinkRows({ links }) {
                   <th scope="row">{row.anchor || "(no text)"}</th>
                   <td>{count(row.referringDomains)}</td>
                   <td>{count(row.backlinks)}</td>
+                </tr>
+              );
+            if (report === "bulk")
+              return (
+                <tr key={row.domain}>
+                  <th scope="row">{row.domain}</th>
+                  <td>{dash(row.rank)}</td>
+                  <td>{count(row.referringDomains)}</td>
+                  <td>{count(row.organicTraffic)}</td>
+                  <td>{count(row.organicKeywords)}</td>
                 </tr>
               );
             if (report === "intersect")
@@ -358,6 +383,7 @@ export default function ResearchPanel({ reportId }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (linkReport === "intersect") links.run({ report: linkReport, rivals: linkTarget });
+          else if (linkReport === "bulk") links.run({ report: linkReport, targets: linkTarget });
           else links.run({ report: linkReport, ...(linkTarget ? { target: linkTarget } : {}) });
         }}
       >
@@ -372,14 +398,22 @@ export default function ResearchPanel({ reportId }) {
           </select>
         </label>
         <label>
-          {linkReport === "intersect"
-            ? "Rivals, up to 3, separated by commas"
-            : "Backlinks for (leave empty for your site)"}
-          <input
-            onChange={(event) => setLinkTarget(event.target.value)}
-            placeholder={linkReport === "intersect" ? "rival.com, other.com" : "rival.com"}
-            value={linkTarget}
-          />
+          {LINK_TARGET_LABELS[linkReport] || "Backlinks for (leave empty for your site)"}
+          {linkReport === "bulk" ? (
+            <textarea
+              onChange={(event) => setLinkTarget(event.target.value)}
+              placeholder={"rival.com\nnews.com"}
+              required
+              rows={4}
+              value={linkTarget}
+            />
+          ) : (
+            <input
+              onChange={(event) => setLinkTarget(event.target.value)}
+              placeholder={linkReport === "intersect" ? "rival.com, other.com" : "rival.com"}
+              value={linkTarget}
+            />
+          )}
         </label>
         <button className="app-button-secondary" disabled={links.status === "loading"} type="submit">
           {links.status === "loading" ? "Looking up…" : "Check backlinks"}
@@ -388,9 +422,12 @@ export default function ResearchPanel({ reportId }) {
       {links.status === "error" && <StatusMessage tone="error">{links.error}</StatusMessage>}
       {linkRows && (
         <div aria-live="polite">
-          <h3>{linkRows.target || linkRows.rivals.join(", ")}</h3>
+          <h3>{linkRows.report === "bulk" ? "Domains compared" : linkRows.target || linkRows.rivals.join(", ")}</h3>
+          {linkRows.missing?.length > 0 && (
+            <StatusMessage>Some figures didn’t come back. Try again in a minute to fill them in.</StatusMessage>
+          )}
           <p className="field-note">
-            Up to 100 rows, refreshed weekly.{" "}
+            {linkRows.report === "bulk" ? "Refreshed weekly." : "Up to 100 rows, refreshed weekly."}{" "}
             {linkRows.cached ? "From this week’s lookup, at no cost." : "One paid lookup."}
           </p>
           <LinkRows links={linkRows} />
