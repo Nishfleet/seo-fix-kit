@@ -85,7 +85,7 @@ test("a Bing AI Performance export is read whatever its column names", () => {
   assert.equal(analysis.portfolio, null);
 
   const portfolio = analyzeBingAiPerformance(
-    "Topic,Query,Citations,Other sites cited\nCRM,best crm,4,\nCRM,crm for agencies,0,\"hubspot.com, https://www.pipedrive.com/en\"\nCRM,crm pricing,0,\nEmail,cold email tips,0,lemlist.com\n"
+    'Topic,Query,Citations,Other sites cited\nCRM,best crm,4,\nCRM,crm for agencies,0,"hubspot.com, https://www.pipedrive.com/en"\nCRM,crm pricing,0,\nEmail,cold email tips,0,lemlist.com\n'
   );
   assert.equal(portfolio.status, "ready");
   assert.deepEqual(portfolio.portfolio.gaps, [
