@@ -13,8 +13,10 @@ import {
   apiPublishAdDraft,
   apiLinkProfile,
   apiListAudits,
-  apiPageCheck
+  apiPageCheck,
+  apiAskAudit
 } from "./developer-api.js";
+import { apiDraftCheck } from "./content-score.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
@@ -102,6 +104,51 @@ function createServer(request, env, ctx) {
       inputSchema: z.object({ url: z.string().describe("Public page URL, like https://example.com/about") })
     },
     ({ url }) => call("/v1/page-check", apiPageCheck, { method: "POST", body: { url } })
+  );
+
+  server.registerTool(
+    "check_draft",
+    {
+      title: "Check a draft before publishing",
+      annotations: {
+        title: "Check a draft before publishing",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Check an unpublished draft (HTML) for word count, headings, title width in pixels and where the target search term appears. Pass up to 5 competing page URLs to also score it against them and get the missing terms and sections. Paid plans only.",
+      inputSchema: z.object({
+        html: z.string().describe("The draft body as HTML, with h2/h3 headings"),
+        title: z.string().optional().describe("The planned title tag"),
+        keyword: z.string().optional().describe("The search term the page should rank for"),
+        competitor_urls: z.array(z.string()).max(5).optional().describe("Pages that rank for the term today")
+      })
+    },
+    (input) => call("/v1/draft-check", apiDraftCheck, { method: "POST", body: input })
+  );
+
+  server.registerTool(
+    "ask_audit",
+    {
+      title: "Ask a question about an audit",
+      annotations: {
+        title: "Ask a question about an audit",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
+      description:
+        "Answer a plain-language question about one audit (what to fix first, why a page scores low) from its findings only. Paid plans only; each question uses a little of the monthly AI allowance.",
+      inputSchema: z.object({
+        audit_id: z.string().describe("Audit id from list_audits or start_audit"),
+        question: z.string().describe("The question, in plain words")
+      })
+    },
+    ({ audit_id, question }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/ask`, apiAskAudit, { method: "POST", body: { question } })
   );
 
   server.registerTool(

@@ -76,9 +76,9 @@ const RATE_WORDS =
   /\b(\d{1,2}(\.\d{1,3})?\s?%\s?(apr|apy|interest|fixed|variable|rate))\b|\b(apr|apy|interest rate)s?\s(of|from|at|as low as)\s\d{1,2}(\.\d{1,3})?\s?%/i;
 const AS_OF_DATE =
   /\b(as of|rates? (updated|effective|accurate as of|current as of)|updated( on)?|effective( from)?)\s+(\w+\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+\w+\s+\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}|today)\b/i;
-const APPOINTMENT_PATH =
+export const APPOINTMENT_PATH =
   /\/(book(ing)?(-(an-)?appointment)?|appointments?|schedule(-an)?(-appointment)?|request-appointment|patient-portal|new-patients?|intake|telehealth|consult(ation)?)(\/|$|\?)/i;
-const AD_PIXELS = [
+export const AD_PIXELS = [
   ["Meta Pixel", /connect\.facebook\.net\/[^"']*\/fbevents\.js|fbq\(\s*['"]init/i],
   ["TikTok Pixel", /analytics\.tiktok\.com\/i18n\/pixel/i],
   ["Google Ads tag", /googleadservices\.com\/pagead\/conversion|gtag\(\s*['"]config['"]\s*,\s*['"]AW-/i],
