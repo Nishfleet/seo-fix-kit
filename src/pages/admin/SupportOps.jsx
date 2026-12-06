@@ -129,6 +129,95 @@ function SupportInbox() {
   );
 }
 
+const DISCOUNT_LABELS = { pending: "Waiting", approved: "Approved", declined: "Declined", used: "Used" };
+
+function DiscountRequests() {
+  const { data, error, load, setError } = useAdminList("/admin/discount-requests");
+  const [busy, setBusy] = useState("");
+  const highlighted = new URLSearchParams(window.location.search).get("discount") || "";
+  const requests = data?.requests || [];
+
+  useEffect(() => {
+    if (highlighted && data) document.getElementById("discount-requests")?.scrollIntoView({ block: "start" });
+  }, [data, highlighted]);
+
+  async function decide(item, verdict) {
+    setBusy(item.id);
+    try {
+      await apiFetch(`/admin/discount-requests/${enc(item.id)}/${verdict}`, {
+        method: "POST",
+        fallbackError: "Could not save the decision."
+      });
+      await load();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <section className="admin-panel fix-queue-panel" aria-labelledby="discount-requests-title" id="discount-requests">
+      <div className="section-heading queue-heading">
+        <div>
+          <p className="beta-eyebrow">Billing</p>
+          <h2 id="discount-requests-title">Student and nonprofit requests</h2>
+        </div>
+        <div className="queue-summary">
+          <span>Waiting {requests.filter((item) => item.status === "pending").length}</span>
+        </div>
+      </div>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <div className="fix-queue-list">
+        {requests.map((item) => (
+          <article
+            aria-current={item.id === highlighted ? "true" : undefined}
+            className={`fix-queue-card ${item.status === "pending" ? "paid" : ""}`}
+            key={item.id}
+          >
+            <div className="fix-queue-main">
+              <div>
+                <span className="status-pill">{DISCOUNT_LABELS[item.status] || item.status}</span>
+                <h3>{item.organisation || item.ownerEmail}</h3>
+                {item.note && <p>{item.note}</p>}
+                <p>
+                  {item.ownerEmail} · asked {formatDate(item.createdAt)}
+                  {item.decidedAt ? ` · decided ${formatDate(item.decidedAt)}` : ""}
+                </p>
+              </div>
+              {item.status !== "used" && (
+                <div className="queue-links">
+                  {item.status !== "approved" && (
+                    <button
+                      className="action-link paid-action"
+                      disabled={Boolean(busy)}
+                      onClick={() => decide(item, "approve")}
+                      type="button"
+                    >
+                      Approve
+                    </button>
+                  )}
+                  {item.status !== "declined" && (
+                    <button
+                      className="action-link"
+                      disabled={Boolean(busy)}
+                      onClick={() => decide(item, "decline")}
+                      type="button"
+                    >
+                      Decline
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </article>
+        ))}
+        {data && !requests.length && <p className="quiet-note">No discount requests yet.</p>}
+      </div>
+    </section>
+  );
+}
+
 function RoadmapManager() {
   const { data, error, load, setError } = useAdminList("/admin/roadmap");
   const [title, setTitle] = useState("");
@@ -239,6 +328,7 @@ export function SupportOps() {
   return (
     <>
       <SupportInbox />
+      <DiscountRequests />
       <RoadmapManager />
     </>
   );

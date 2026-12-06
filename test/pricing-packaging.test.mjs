@@ -320,6 +320,12 @@ test("nonprofit request emails the owner, an admin approves it, and the code goe
     api(`/admin/discount-requests/${id}/approve`, { method: "POST", bearer: "admin-token" })
   );
   assert.equal(approved.body.request.status, "approved");
+  assert.match(sent[0].text, new RegExp(`Request: ${id}`));
+  assert.match(sent[0].text, new RegExp(`/beta/admin\\?discount=${id}#discount-requests`));
+  assert.equal(sent.length, 2, "the customer hears the decision");
+  assert.equal(sent[1].to, OWNER);
+  assert.match(sent[1].subject, /approved/);
+  assert.match(sent[1].text, /no code to enter/i);
 
   assert.deepEqual(await nonprofitCheckoutCodes({ ...env, SEOFIXKIT_NONPROFIT_DISCOUNT_CODE: "" }, OWNER), []);
   assert.deepEqual(await nonprofitCheckoutCodes(env, OWNER), ["NONPROFIT50"]);
