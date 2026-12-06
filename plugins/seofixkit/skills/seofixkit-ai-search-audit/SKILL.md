@@ -43,7 +43,7 @@ Answer each question as you normally would, with web search on. For every answer
 | Sources | Every URL the answer used |
 | Searches | The searches you ran to answer, including brand names you added yourself |
 
-Run the 5 best-of questions a second and third time. Answers change between runs, so report the brand's rate over all runs, not one answer.
+Run the 8 best and shortlist questions a second and third time. Answers change between runs, so report the brand's rate over all runs, not one answer.
 
 If you are Claude, say so in the report: Claude often answers from memory. Give the user a paste pack (the 20 questions as a numbered list) to run in ChatGPT and Google AI Mode themselves.
 
@@ -56,7 +56,7 @@ Group the sources by page. For each page note whether it mentions the brand and 
 
 ## 5. Check the site
 
-- `https://yourbrand.com/robots.txt`: are GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended and Bingbot allowed? A block on a search bot (OAI-SearchBot, Claude-SearchBot, PerplexityBot, Bingbot) keeps the site out of answers. A block on a training bot (GPTBot, ClaudeBot, Google-Extended) does not.
+- `https://yourbrand.com/robots.txt`: are GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended and Bingbot allowed? A block on a search bot (OAI-SearchBot, Claude-SearchBot, PerplexityBot, Bingbot) keeps the site out of answers. A block on GPTBot or ClaudeBot does not affect answers. Google-Extended leaves Google Search and AI Overviews alone, but it does decide whether Gemini apps can ground answers on the page. Blocking ChatGPT-User only stops live page fetches when a user asks ChatGPT about a specific URL.
 - The top 3 pages answers should use: do the first 60 words say plainly what it is, who it's for and what it costs? Is the text in the HTML, not only drawn by JavaScript?
 - `https://yourbrand.com/llms.txt`: if it exists, is it filled in, with no placeholders or dead links?
 - Any broken links or out-of-date claims (a "coming soon" product that is live) on the pages answers cite.
