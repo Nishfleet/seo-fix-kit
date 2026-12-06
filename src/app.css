@@ -4632,6 +4632,17 @@
   font-size: 13px;
 }
 
+.business-size-question {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  max-width: 420px;
+}
+
+.business-size-question label {
+  font-weight: 600;
+}
+
 .score-badge-preview {
   display: inline-flex;
   margin: 4px 0 16px;

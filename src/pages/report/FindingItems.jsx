@@ -11,6 +11,8 @@ const IgnoreIssueControl = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
 );
 
+const BusinessSizeQuestion = lazy(() => import("./BusinessSizeQuestion.jsx"));
+
 const PlatformLimitTag = ({ finding }) => (
   <small className="finding-row-tag platform-limit" title={finding.platformLimit.reason}>
     Safe to ignore on {finding.platformLimit.platform}
@@ -63,6 +65,11 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
       </a>
     )}
     {finding.snippet && <CodeBlock code={finding.snippet} />}
+    {finding.question === "eaa-business-size" && report?.url && !report.teaser && (
+      <Suspense fallback={null}>
+        <BusinessSizeQuestion siteUrl={report.url} />
+      </Suspense>
+    )}
     {report && (
       <div className="finding-actions">
         <CopyButton
