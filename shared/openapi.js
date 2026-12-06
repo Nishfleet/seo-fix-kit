@@ -2555,6 +2555,76 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/ai-fix-verdicts": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getAiFixVerdicts",
+        summary: "Did a fix move AI visibility",
+        description:
+          "Before-and-after verdicts for the site's recent fixes, fix pull requests, Fix Packs and notes (or one chosen day). Compares AI answers from the same questions and engines in the window before and after each day: named and cited rates with a 95% interval for the change, a verdict (moved_up, moved_down, no_clear_change, too_early or no_baseline) and other changes in the window, such as Google updates. Reads stored answers only, so it makes no engine calls.",
+        tags: ["Sites"],
+        parameters: [
+          {
+            name: "day",
+            in: "query",
+            required: false,
+            description: "One day to judge, like 2026-11-30. Defaults to the last 10 changes in 180 days.",
+            schema: { type: "string", format: "date" }
+          },
+          {
+            name: "window",
+            in: "query",
+            required: false,
+            description: "Days on each side to compare, 7 to 90. Defaults to 28.",
+            schema: { type: "integer", minimum: 7, maximum: 90 }
+          }
+        ],
+        responses: {
+          200: {
+            description: "One verdict per change.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "windowDays", "verdicts"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    windowDays: { type: "integer" },
+                    verdicts: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        required: ["event", "day", "status", "answers", "named", "cited", "confounders", "sentence"],
+                        properties: {
+                          event: { type: "object", additionalProperties: true },
+                          day: { type: "string" },
+                          windowDays: { type: "integer" },
+                          status: {
+                            type: "string",
+                            enum: ["moved_up", "moved_down", "no_clear_change", "too_early", "no_baseline"]
+                          },
+                          answers: { type: "object", additionalProperties: true },
+                          named: { type: "object", additionalProperties: true },
+                          cited: { type: "object", additionalProperties: true },
+                          confounders: { type: "array", items: { type: "object", additionalProperties: true } },
+                          checkBackInDays: { type: "integer" },
+                          sentence: { type: "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/sites/{host}/ai-search-performance": {
       parameters: [{ $ref: "#/components/parameters/Host" }],
       get: {

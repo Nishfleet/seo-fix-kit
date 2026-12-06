@@ -317,6 +317,12 @@ export class SeoFixKit {
     });
   }
 
+  getAiFixVerdicts(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-fix-verdicts`, {
+      query: pick(params, ["day", "window"])
+    });
+  }
+
   getAiSearchPerformance(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-search-performance`);
   }

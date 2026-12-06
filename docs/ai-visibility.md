@@ -36,6 +36,16 @@ For businesses that serve places (Edit, "Local business"). The owner gives what 
 - **Results.** Each full check's summary adds `areas` (per area: answers, named, cited, named and cited rates, and how many Google AI Mode answers named the business) and `directories` (Google Maps, Yelp, Tripadvisor, Facebook, Nextdoor, Yellow Pages, BBB, Angi, Thumbtack, Houzz, Foursquare, OpenTable, Zocdoc, Healthgrades, Avvo, Trustpilot, Checkatrade, Bark, Justdial and Reddit, with how many answers cited each). The site card shows both as a "By area" table.
 - **Weekly alerts.** After each weekly check, an area whose named rate fell by at least 10 points and by more than the 95% margin of error of the two checks (`areaDrops`) is alerted: the `ai_visibility.area_dropped` webhook (and Slack, Teams, Discord or Google Chat channels) and an email unless the owner stopped audit emails.
 
+## Did a fix move AI visibility
+
+Each tracked site card has "Did a change move AI answers?" (`shared/ai-fix-verdict.js`, `worker/routes/ai-fix-verdict.js`). It judges the site's last 10 changes in 180 days, or one chosen day. Changes come from the site's chart notes: applied fixes, fix pull requests, Fix Packs and the owner's own notes.
+
+- **Same questions only.** Answers from the window before the day are compared with the window after (28 days by default, 7 to 90). Only question and engine pairs asked on both sides count, so questions added later don't skew it. The day itself is left out.
+- **Confidence.** Named and cited rates each get the change in points with a 95% interval: Wilson intervals for each side, combined with Newcombe's method. The verdict is `moved_up` or `moved_down` when the cited interval (or, if that is flat, the named interval) leaves zero, and `no_clear_change` otherwise. With fewer than 12 matched answers it is `no_baseline` (before) or `too_early` (after, with days to check back).
+- **Other changes.** Google updates, other fixes and notes in the same window are listed beside the verdict, so a move isn't credited to the wrong change.
+- **Cost.** It reads stored answers only, so it makes no engine calls. Answers are kept 180 days.
+- **API and MCP.** `GET /v1/sites/{host}/ai-fix-verdicts?day=&window=` (app: `/api/sites/{host}/ai-fix-verdicts`) and the MCP tool `get_ai_fix_verdict`. Pro and Agency Workspace.
+
 ## Bing Topics Portfolio
 
 Bing Webmaster Tools added a Topics Portfolio tab to AI Performance on 13 Oct 2026 (beta). It groups the queries Bing's AI answers cite the site for into topics and lists queries in those topics where other sites are cited and this one isn't. Bing has no API for it and its export columns are not documented yet, so the existing upload (`analyzeBingAiPerformance`, also the `bing_ai_citations` MCP tool) reads it by column meaning: a topic column and a query column, plus any of a citations count, an opportunity or gap flag, a "cited you" flag, or an "other sites cited" list. Rows flagged as gaps, rows that say the site isn't cited, or rows with no citations and other sites listed become `portfolio.gaps`, grouped by topic with the sites cited instead. Check the parser against a real export once one is available.
