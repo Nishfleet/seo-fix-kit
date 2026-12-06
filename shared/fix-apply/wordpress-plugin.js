@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.6.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.7.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -31,6 +31,8 @@ final class SEOFixKit_Connector {
 	const SITE_SCHEMA = 'seofixkit_site_schema';
 	const ROBOTS_TXT = 'seofixkit_robots_txt';
 	const CRAWL_CLEANUP = 'seofixkit_crawl_cleanup';
+	const AUTO_REDIRECTS = 'seofixkit_auto_redirects';
+	private static $old_links = array();
 
 	public static function boot() {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
@@ -46,6 +48,10 @@ final class SEOFixKit_Connector {
 		add_filter('robots_txt', array(__CLASS__, 'robots_txt'), 999, 2);
 		add_action('template_redirect', array(__CLASS__, 'crawl_cleanup'), 2);
 		add_action('init', array(__CLASS__, 'crawl_cleanup_head'));
+		add_action('pre_post_update', array(__CLASS__, 'remember_link'), 10, 1);
+		add_action('post_updated', array(__CLASS__, 'link_changed'), 10, 3);
+		add_action('wp_trash_post', array(__CLASS__, 'link_gone'), 10, 1);
+		add_action('untrashed_post', array(__CLASS__, 'link_back'), 10, 1);
 		add_action('wp_abilities_api_categories_init', array(__CLASS__, 'ability_category'));
 		add_action('wp_abilities_api_init', array(__CLASS__, 'abilities'));
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
@@ -166,6 +172,7 @@ final class SEOFixKit_Connector {
 				'args' => array(
 					'robotsTxt' => array('type' => array('string', 'null')),
 					'crawlCleanup' => array('type' => array('array', 'null'), 'items' => array('type' => 'string')),
+					'autoRedirects' => array('type' => 'boolean'),
 				),
 			),
 		));
@@ -189,6 +196,7 @@ final class SEOFixKit_Connector {
 		return array(
 			'robotsTxt' => (string) get_option(self::ROBOTS_TXT, ''),
 			'crawlCleanup' => self::cleanup_flags(),
+			'autoRedirects' => 'off' !== get_option(self::AUTO_REDIRECTS, 'on'),
 			'physicalRobots' => file_exists(ABSPATH . 'robots.txt'),
 		);
 	}
@@ -203,6 +211,9 @@ final class SEOFixKit_Connector {
 			} else {
 				update_option(self::ROBOTS_TXT, $text, false);
 			}
+		}
+		if (is_array($params) && array_key_exists('autoRedirects', $params)) {
+			update_option(self::AUTO_REDIRECTS, $params['autoRedirects'] ? 'on' : 'off');
 		}
 		if (is_array($params) && array_key_exists('crawlCleanup', $params)) {
 			$flags = array_values(array_intersect(array('attachments', 'feeds', 'replytocom'), is_array($params['crawlCleanup']) ? array_map('strval', $params['crawlCleanup']) : array()));
@@ -304,14 +315,97 @@ final class SEOFixKit_Connector {
 		update_option(self::NOT_FOUND, $log, false);
 	}
 
+	private static function live_link($post) {
+		$post = get_post($post);
+		if (!$post || 'publish' !== $post->post_status || !is_post_type_viewable($post->post_type)) {
+			return '';
+		}
+		return (string) get_permalink($post);
+	}
+
+	public static function remember_link($post_id) {
+		$link = self::live_link($post_id);
+		if ('' !== $link) {
+			self::$old_links[(int) $post_id] = $link;
+		}
+	}
+
+	// When a published address changes, the old one gets a 301 to the new one straight away; when a page goes offline, its address is queued with the 404s so it can be redirected.
+	public static function link_changed($post_id, $after, $before) {
+		$post_id = (int) $post_id;
+		if (!isset(self::$old_links[$post_id]) || wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+			return;
+		}
+		$old = self::$old_links[$post_id];
+		unset(self::$old_links[$post_id]);
+		$from = self::clean_path($old);
+		if ('' === $from || '/' === $from) {
+			return;
+		}
+		$new = self::live_link($after);
+		if ('' === $new) {
+			self::queue_gone($from, 'unpublished');
+			return;
+		}
+		$to_path = self::clean_path($new);
+		if ($to_path === $from || 'off' === get_option(self::AUTO_REDIRECTS, 'on')) {
+			return;
+		}
+		$map = get_option(self::REDIRECTS, array());
+		$map = is_array($map) ? $map : array();
+		unset($map[$to_path]);
+		foreach ($map as $path => $rule) {
+			if (isset($rule['to']) && self::clean_path($rule['to']) === $from) {
+				$map[$path]['to'] = $new;
+			}
+		}
+		$map[$from] = array('to' => $new, 'code' => 301, 'source' => 'url-change', 'created' => gmdate('c'));
+		update_option(self::REDIRECTS, $map, true);
+	}
+
+	public static function link_gone($post_id) {
+		$link = self::live_link($post_id);
+		$path = '' === $link ? '' : self::clean_path($link);
+		if ('' !== $path && '/' !== $path) {
+			self::queue_gone($path, 'trashed');
+		}
+	}
+
+	public static function link_back($post_id) {
+		$post = get_post($post_id);
+		if (!$post) {
+			return;
+		}
+		$log = get_option(self::NOT_FOUND, array());
+		$path = self::clean_path((string) get_permalink($post));
+		if (is_array($log) && isset($log[$path]) && !empty($log[$path]['reason'])) {
+			unset($log[$path]);
+			update_option(self::NOT_FOUND, $log, false);
+		}
+	}
+
+	private static function queue_gone($path, $reason) {
+		$map = get_option(self::REDIRECTS, array());
+		if (is_array($map) && isset($map[$path])) {
+			return;
+		}
+		$log = get_option(self::NOT_FOUND, array());
+		$log = is_array($log) ? $log : array();
+		$entry = isset($log[$path]) && is_array($log[$path]) ? $log[$path] : array('hits' => 0, 'first' => gmdate('c'), 'referrer' => '');
+		$entry['last'] = gmdate('c');
+		$entry['reason'] = $reason;
+		$log[$path] = $entry;
+		update_option(self::NOT_FOUND, $log, false);
+	}
+
 	public static function not_found_list() {
 		$log = get_option(self::NOT_FOUND, array());
 		$out = array();
 		foreach (is_array($log) ? $log : array() as $path => $entry) {
-			$out[] = array('path' => (string) $path, 'hits' => (int) $entry['hits'], 'last' => (string) $entry['last'], 'referrer' => (string) $entry['referrer']);
+			$out[] = array('path' => (string) $path, 'hits' => (int) $entry['hits'], 'last' => (string) $entry['last'], 'referrer' => (string) $entry['referrer'], 'reason' => isset($entry['reason']) ? (string) $entry['reason'] : '');
 		}
 		usort($out, function ($a, $b) {
-			return $b['hits'] - $a['hits'];
+			return ('' !== $b['reason']) - ('' !== $a['reason']) ?: $b['hits'] - $a['hits'];
 		});
 		return array('items' => array_slice($out, 0, 200));
 	}
@@ -325,7 +419,7 @@ final class SEOFixKit_Connector {
 		$map = get_option(self::REDIRECTS, array());
 		$out = array();
 		foreach (is_array($map) ? $map : array() as $from => $rule) {
-			$out[] = array('from' => (string) $from, 'to' => (string) $rule['to'], 'code' => (int) $rule['code']);
+			$out[] = array('from' => (string) $from, 'to' => (string) $rule['to'], 'code' => (int) $rule['code'], 'source' => isset($rule['source']) ? (string) $rule['source'] : '', 'created' => isset($rule['created']) ? (string) $rule['created'] : '');
 		}
 		return array('redirects' => $out);
 	}
@@ -1125,6 +1219,10 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.7.0 =
+* New: when you change a published page's address (its slug or parent), the old address redirects to the new one straight away. Turn this off in SEO Fix Kit if you manage redirects elsewhere.
+* New: pages you trash or unpublish are listed with the broken addresses, so you can pick where to send their visitors before anyone hits a 404.
 
 = 1.6.0 =
 * New: a robots.txt you approve in SEO Fix Kit is served in place of the one WordPress or your SEO plugin builds. Changes that would block Google from the whole site are refused.
