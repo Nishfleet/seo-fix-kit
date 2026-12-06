@@ -2,6 +2,7 @@ import { escapeHtml } from "../../shared/audit-engine.js";
 import { CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
 import { ISSUE_AREAS, ISSUE_LIBRARY, issueEntry, issueMarkdown } from "../../shared/issue-library.js";
 import { fitTitle, publicProductPageHtml } from "./pages.js";
+import { lowerFirst } from "../../shared/acquisition-pages.js";
 
 const STYLE = `
       .issue-cards { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
@@ -59,6 +60,25 @@ export const issuesIndexHtml = (origin) =>
     ]
   });
 
+const SUBJECTS = {
+  noindex: "a stray noindex",
+  "mobile-parity": "content that differs on phones",
+  "llms-txt": "llms.txt problems",
+  "ai-answer-readiness": "AI answer readiness gaps",
+  "site-hygiene": "site hygiene problems",
+  "search-console-signals": "Search Console warnings",
+  "local-seo": "local SEO problems",
+  "unsafe-site": "a site listed as unsafe",
+  "product-markup": "product and store markup problems",
+  "social-preview": "social preview tag problems",
+  "link-attributes": "link attribute and backlink problems",
+  "tracking-tags": "analytics, ad tag and consent problems",
+  "core-web-vitals": "slow pages and poor Core Web Vitals",
+  "security-headers": "security header, HTTPS and cookie problems"
+};
+
+const subjectOf = (entry) => SUBJECTS[entry.slug] || lowerFirst(entry.name);
+
 export function issueHtml(origin, slug) {
   const entry = issueEntry(slug);
   if (!entry) return null;
@@ -77,18 +97,21 @@ export function issueHtml(origin, slug) {
     body: `
       <section class="band issue-body">
         <p class="issue-crumb"><a href="${origin}/issues">Issue library</a> · <a href="${origin}/issues#${entry.area}">${escapeHtml(area?.title || "")}</a></p>
-        <h2>How to fix it</h2>
+        <h2>How to fix ${escapeHtml(subjectOf(entry))}</h2>
+        <p>${escapeHtml(`To fix ${subjectOf(entry)}, follow ${entry.fix.length === 1 ? "this step" : `these ${entry.fix.length} steps`}.`)}</p>
         <ol>${entry.fix.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
-        <h2>What it looks like in a report</h2>
+        <h2>How ${escapeHtml(subjectOf(entry))} looks in a report</h2>
+        <p>${escapeHtml(`In an SEO Fix Kit report, ${subjectOf(entry)} shows up with the page and the evidence, like this:`)}</p>
         <p class="issue-example">${escapeHtml(entry.example)}</p>
-        <h2>Check it worked</h2>
-        <p>Rerun the audit once the fix is live. The problem drops off the report, and the repair board marks it fixed.</p>
+        <h2>Check your fix for ${escapeHtml(subjectOf(entry))} worked</h2>
+        <p>${escapeHtml(`To check your fix for ${subjectOf(entry)} worked, rerun the audit once the fix is live.`)} The problem drops off the report, and the repair board marks it fixed.</p>
         <p><a href="${escapeHtml(entry.source)}" rel="noopener">Read the reference guidance</a> · <a href="${url}.md">Markdown</a></p>
       </section>${
         related.length
           ? `
       <section class="band">
         <h2>Related checks</h2>
+        <p>${escapeHtml(`Related checks in ${area?.title ? lowerFirst(area.title) : "this area"} often turn up next to ${subjectOf(entry)}.`)}</p>
         <ul class="issue-cards">${related.map((item) => card(item, origin)).join("")}
         </ul>
       </section>`

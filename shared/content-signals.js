@@ -25,17 +25,38 @@ const textOf = (html) =>
 
 const attrOf = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, "i"))?.[1] || "";
 
+const LINK_LIST_SHARE = 0.6;
+
+function insideLink(markup, index) {
+  const before = markup.slice(0, index).toLowerCase();
+  const opened = Math.max(before.lastIndexOf("<a "), before.lastIndexOf("<a>"), before.lastIndexOf("<a\n"));
+  return opened > before.lastIndexOf("</a>");
+}
+
+function passageParts(markup) {
+  const starts = [...markup.matchAll(/<h[23]\b/gi)]
+    .map((match) => match.index)
+    .filter((index) => !insideLink(markup, index));
+  return starts.map((start, position) => markup.slice(start, starts[position + 1] ?? markup.length));
+}
+
+function linkShare(markup, words) {
+  const linked = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map((match) => textOf(match[1])).join(" ");
+  const linkedWords = linked.trim() ? linked.trim().split(/\s+/).length : 0;
+  return words ? linkedWords / words : 0;
+}
+
 export function staticContentSignals(contentMarkup = "", pageMarkup = contentMarkup) {
   const markup = String(contentMarkup);
   const whole = String(pageMarkup);
   const passages = [];
-  const parts = markup.split(/(?=<h[23]\b)/i);
-  for (const part of parts) {
+  for (const part of passageParts(markup)) {
     const heading = part.match(/^<(h[23])\b[^>]*>([\s\S]*?)<\/\1>/i);
     if (!heading) continue;
-    const text = textOf(part.slice(heading[0].length)).slice(0, PASSAGE_CHARS);
+    const bodyMarkup = part.slice(heading[0].length);
+    const text = textOf(bodyMarkup).slice(0, PASSAGE_CHARS);
     const words = text ? text.split(/\s+/).length : 0;
-    if (!words) continue;
+    if (!words || linkShare(bodyMarkup, words) >= LINK_LIST_SHARE) continue;
     passages.push({ heading: textOf(heading[2]).slice(0, 160), level: heading[1].toLowerCase(), text, words });
     if (passages.length >= PASSAGE_LIMIT) break;
   }
