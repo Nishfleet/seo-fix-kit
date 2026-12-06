@@ -256,3 +256,27 @@ test("page matching ignores www, query, hash and trailing slashes", () => {
   assert.equal(clicksLine({ status: "ready", clicks: 1234 }), "1.2K clicks in 28 days");
   assert.throws(() => codeFromRedirect(`${REDIRECT}?code=abc&state=other`, "st"), /didn't match/);
 });
+
+test("the help article shows Add to Chrome only once the store listing is set", async () => {
+  const page = (env) =>
+    app.fetch(new Request("https://seofixkit.com/docs/chrome-extension"), env, {
+      waitUntil() {},
+      passThroughOnException() {}
+    });
+  const hidden = await (await page({})).text();
+  assert.doesNotMatch(hidden, /Add to Chrome/);
+  assert.match(hidden, /Connect your account/);
+  const listing = "https://chromewebstore.google.com/detail/seo-fix-kit/abc";
+  const shown = await (await page({ CHROME_EXTENSION_URL: listing })).text();
+  assert.match(shown, new RegExp(`href="${listing}"[^>]*>Add to Chrome<`));
+  const markdown = await (
+    await app.fetch(
+      new Request("https://seofixkit.com/docs/chrome-extension.md"),
+      { CHROME_EXTENSION_URL: listing },
+      {}
+    )
+  ).text();
+  assert.match(markdown, /\[Add to Chrome\]\(https:\/\/chromewebstore/);
+  const bogus = await (await page({ CHROME_EXTENSION_URL: "https://evil.example/x" })).text();
+  assert.doesNotMatch(bogus, /Add to Chrome/);
+});

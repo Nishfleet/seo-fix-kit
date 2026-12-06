@@ -35,5 +35,7 @@ Unpaid accounts see the problem count and a link to plans. Sites not yet audited
 
 - Build the upload file: `npm run extension:zip` writes `dist-extension/seo-fix-kit-chrome-<version>.zip`.
 - Publish: Chrome Web Store developer dashboard (one-time $5 registration), New item, upload the zip.
+- Once the listing is live, set the Worker variable `CHROME_EXTENSION_URL` to its `https://chromewebstore.google.com/...`
+  address. The help article `/docs/chrome-extension` then shows **Add to Chrome**; without it the button is hidden.
 - Release: bump `version` in `extension/manifest.json`, rebuild the zip, upload it as a new package. 1.1.0 adds
   Connect account; the store asks for the new permissions to be justified (identity: sign-in; storage: keep the key).

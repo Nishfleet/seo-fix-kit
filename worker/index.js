@@ -114,7 +114,7 @@ import * as retention from "./routes/retention.js";
 import { apiReferenceHtml, openApiDocument } from "./routes/api-reference.js";
 import { checksIndexHtml, checksJson, checksMarkdown } from "./routes/checks.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
-import { helpArticleHtml, helpIndexHtml, helpMarkdown, llmsFullText } from "./routes/help.js";
+import { helpArticleHtml, helpIndexHtml, helpInstallLinks, helpMarkdown, llmsFullText } from "./routes/help.js";
 import {
   accessibilityHtml,
   agenciesHtml,
@@ -891,10 +891,10 @@ app.get("/docs", (c) => textResponse(helpIndexHtml(originOf(c), c.req.query("q")
 app.get("/docs/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {
-    const markdown = helpMarkdown(originOf(c), slug.slice(0, -3));
+    const markdown = helpMarkdown(originOf(c), slug.slice(0, -3), helpInstallLinks(c.env));
     return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
   }
-  const html = helpArticleHtml(originOf(c), slug);
+  const html = helpArticleHtml(originOf(c), slug, helpInstallLinks(c.env));
   return html
     ? textResponse(html, "text/html; charset=utf-8", {
         link: `${LLMS_LINK}, </docs/${slug}.md>; rel="alternate"; type="text/markdown"`
