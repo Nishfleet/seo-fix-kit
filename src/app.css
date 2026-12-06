@@ -6176,6 +6176,12 @@
   margin: 0.75rem 0;
 }
 
+.research-links-form {
+  border-top: 1px solid var(--line);
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+
 .cms-edge {
   margin-top: 1.25rem;
 }
