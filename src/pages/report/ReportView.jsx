@@ -397,7 +397,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <ProofPanel forecast={report.searchForecast || report.search_forecast || null} reportId={report.id} />
       </Suspense>
     ),
-    storeMarkup?.status === "ready" && (
+    (storeMarkup?.status === "ready" || storeMarkup?.freeListings) && (
       <Suspense key="store" fallback={null}>
         <StoreMarkupPanel audit={storeMarkup} />
       </Suspense>

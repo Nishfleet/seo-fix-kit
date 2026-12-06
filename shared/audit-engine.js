@@ -844,7 +844,7 @@ export function createAuditEngine({
     });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
     const storeMarkup = buildStoreMarkupAudit(report, { googleListings: options.googleListings });
-    if (storeMarkup.status === "ready") report.storeMarkup = storeMarkup;
+    if (storeMarkup.status === "ready" || storeMarkup.status === "listings") report.storeMarkup = storeMarkup;
     const verticalAudit = buildVerticalAudit(report, {
       discoverNews: options.discoverNews,
       newsEntries: inventoryUrls.filter((item) => item.news).length,
