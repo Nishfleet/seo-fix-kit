@@ -2318,7 +2318,7 @@ export const OPENAPI = {
                     maxItems: 4,
                     items: {
                       type: "string",
-                      enum: ["query", "page", "date", "country", "device", "searchAppearance"]
+                      enum: ["query", "page", "date", "country", "device", "searchAppearance", "brandedClassification"]
                     },
                     default: ["query"]
                   },
@@ -2331,7 +2331,9 @@ export const OPENAPI = {
                       properties: {
                         dimension: {
                           type: "string",
-                          enum: ["query", "page", "country", "device", "searchAppearance"]
+                          enum: ["query", "page", "country", "device", "searchAppearance", "brandedClassification"],
+                          description:
+                            "brandedClassification takes operator equals with BRANDED or NON_BRANDED, and can't be combined with a query filter."
                         },
                         operator: {
                           type: "string",
@@ -2342,10 +2344,32 @@ export const OPENAPI = {
                       }
                     }
                   },
+                  filterLists: {
+                    type: "array",
+                    maxItems: 2,
+                    description:
+                      "Match rows whose country or device equals any listed value. A dimension can't be in both filters and filterLists.",
+                    items: {
+                      type: "object",
+                      required: ["dimension", "expressions"],
+                      properties: {
+                        dimension: { type: "string", enum: ["country", "device"] },
+                        expressions: {
+                          type: "array",
+                          minItems: 1,
+                          maxItems: 100,
+                          items: { type: "string", minLength: 1, maxLength: 64 },
+                          description: "ISO 3166-1 alpha-3 country codes (deu) or DESKTOP, MOBILE, TABLET."
+                        }
+                      }
+                    }
+                  },
                   searchType: {
                     type: "string",
-                    enum: ["web", "image", "video", "news", "discover", "googleNews"],
-                    default: "web"
+                    enum: ["web", "image", "video", "news", "discover", "googleNews", "webMultimodal"],
+                    default: "web",
+                    description:
+                      "webMultimodal is Google Lens, Circle to Search and image uploads; its rows have no query text."
                   },
                   limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
                   offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 }

@@ -1,6 +1,7 @@
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
+import { spendApiKeyUnit } from "./api-key-caps.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "./security.js";
 import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
@@ -270,7 +271,7 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status, scopes_json FROM api_tokens WHERE token_hash = ? AND status = 'active'
+    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit FROM api_tokens WHERE token_hash = ? AND status = 'active'
       AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
@@ -291,12 +292,24 @@ async function apiAccessStatus(request, env) {
   await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
     .bind(now, now, row.id)
     .run();
-  if (new URL(request.url).pathname !== "/mcp")
+  if (pathname !== "/mcp") {
+    const spent = await spendApiKeyUnit(env, row);
+    if (!spent.ok)
+      return { ok: false, status: 429, code: "API_KEY_MONTHLY_LIMIT", error: spent.error, resetAt: spent.resetAt };
     await recordProductEvent(env, row.owner_email, request.headers.has(MCP_TOOL_HEADER) ? "mcp_call" : "api_call");
+  }
   return { ok: true, ownerEmail: row.owner_email, accessMode: "api", sessionHash: row.token_hash, apiTokenId: row.id };
 }
 
-const apiAccessResponse = (access) => jsonNoStore({ error: access.error }, access.status);
+const apiAccessResponse = (access) =>
+  jsonNoStore(
+    {
+      error: access.error,
+      ...(access.code ? { code: access.code } : {}),
+      ...(access.resetAt ? { reset_at: access.resetAt } : {})
+    },
+    access.status
+  );
 
 async function adminFailureQuotaStatus(request, env) {
   const hour = hourWindow(new Date());

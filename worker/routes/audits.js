@@ -973,6 +973,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     microsoftAdsAccount: inputs.microsoftAdsAccount || null,
     cruxHistory: inputs.cruxHistory || null,
     discoverNews: searchData.discoverNews || null,
+    visualSearch: searchData.visualSearch || null,
     previousVerticalPages: inputs.previousVerticalPages || [],
     previousCacheStates: inputs.previousCacheStates || []
   };

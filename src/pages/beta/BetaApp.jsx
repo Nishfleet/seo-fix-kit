@@ -36,6 +36,7 @@ import {
   pauseAuditSchedule,
   postDeveloperToken,
   deleteDeveloperToken,
+  patchDeveloperTokenCap,
   postDeveloperWebhook,
   deleteDeveloperWebhook,
   fetchReport,
@@ -462,6 +463,22 @@ export function BetaApp() {
     }
   }
 
+  async function saveApiTokenCap(tokenId, monthlyLimit) {
+    setDeveloperStatus("loading");
+    setDeveloperMessage("Saving monthly cap…");
+    try {
+      const payload = await patchDeveloperTokenCap(tokenId, monthlyLimit);
+      setDeveloperStatus("success");
+      setDeveloperMessage(payload.message || "Monthly cap saved.");
+      await refreshDeveloper();
+      return true;
+    } catch (error) {
+      setDeveloperStatus("error");
+      setDeveloperMessage(error.message || "The monthly cap wasn’t saved. Try again.");
+      return false;
+    }
+  }
+
   async function revokeApiToken(tokenId) {
     setDeveloperStatus("loading");
     setDeveloperMessage("Revoking API key…");
@@ -796,6 +813,7 @@ export function BetaApp() {
             developerQuery.isError ? developerQuery.error?.message || "Your API keys didn’t load. Try again." : ""
           }
           loading={developerQuery.isLoading}
+          onApiTokenCapSave={saveApiTokenCap}
           onApiTokenCreate={createApiToken}
           onApiTokenRevoke={revokeApiToken}
           onRetry={() => developerQuery.refetch()}

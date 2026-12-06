@@ -114,6 +114,7 @@ import {
   verticalFacts,
   verticalFindings
 } from "./vertical-rules.js";
+import { buildVisualSearch } from "./visual-search.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -747,6 +748,8 @@ export function createAuditEngine({
       now: clock.now()
     });
     if (verticalAudit.status === "ready") report.verticalAudit = verticalAudit;
+    const visualSearch = buildVisualSearch(report, options.visualSearch);
+    if (visualSearch.status === "ready") report.visualSearch = visualSearch;
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
       llmsTxt: report.llmsTxt,
@@ -5201,7 +5204,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-06T02:02:22Z",
+  "/pricing": "2026-12-06T02:36:28Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -5220,7 +5223,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-06T02:16:25Z",
-  "/docs/api": "2026-12-06T02:21:51Z",
+  "/docs/api": "2026-12-06T02:36:28Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5249,7 +5252,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/refunds": "2026-12-05T16:17:01Z",
   "/docs/referrals": "2026-12-05T16:17:01Z",
   "/docs/delete-account": "2026-12-05T16:17:01Z",
-  "/docs/api-keys": "2026-12-06T02:21:51Z",
+  "/docs/api-keys": "2026-12-06T02:36:28Z",
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",

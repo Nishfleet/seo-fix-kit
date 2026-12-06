@@ -212,3 +212,16 @@ The server also lists four prompts (`audit_site`, `quick_wins`, `search_console_
 `compare_competitors`) from `shared/mcp-prompts.js`; the public `/ai-prompts` page shows them with
 example questions. The Claude connector directory and ChatGPT app submissions, with the reviewer
 test account, are in `docs/ai-directories.md`.
+
+## Per-key monthly caps
+
+The account owner can cap each API key's monthly API units under Alerts & API, or with
+`PATCH /api/developer/tokens/{id}` and `{"monthly_limit": 5000}` (`null` removes the cap).
+Each `/v1` call counts as one unit, and so does each MCP tool call made with that key. A key over its
+cap gets `429` with code `API_KEY_MONTHLY_LIMIT` and `reset_at`, which is the first of the next month (UTC).
+
+## Search Console filters
+
+`gsc_query` and `POST /v1/search-console/query` accept `brandedClassification` both as a
+dimension and as a filter (`equals` with `BRANDED` or `NON_BRANDED`; not alongside a query
+filter). `filterLists` matches any of several countries (ISO alpha-3) or devices in one call.
