@@ -1,5 +1,7 @@
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import {
+  apiAccessResponse,
+  apiAccessStatus,
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,
@@ -13,7 +15,7 @@ import { dnsRecordCheck } from "../lib/dns.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "../lib/security.js";
-import { siteClaimResponse, siteVerificationText } from "../lib/serializers.js";
+import { apiProjectResponse, siteClaimResponse, siteVerificationText } from "../lib/serializers.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import {
   claimHostFromInput,
@@ -23,6 +25,7 @@ import {
   hourWindow,
   isoSecondsFromNow,
   normalizeDnsTxt,
+  isSafeUuid,
   normalizeEmail,
   workerAppHost
 } from "../lib/text.js";
@@ -580,6 +583,37 @@ async function verifySiteClaim(request, env) {
   });
 }
 
+async function apiVerifySite(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = decodeURIComponent(new URL(request.url).pathname.match(/^\/v1\/projects\/([^/]+)\/verify$/)?.[1] || "");
+  const row = isSafeUuid(id)
+    ? await env.WAITLIST_DB.prepare(
+        `SELECT * FROM site_claims WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
+      )
+        .bind(id, access.ownerEmail)
+        .first()
+    : null;
+  if (!row?.id) return jsonNoStore({ error: "Site not found." }, 404);
+  const now = new Date().toISOString();
+  const verified = row.status === "verified" || (await checkSiteClaim(env, row, now));
+  if (!verified)
+    await env.WAITLIST_DB.prepare(`UPDATE site_claims SET last_checked_at = ?, updated_at = ? WHERE id = ?`)
+      .bind(now, now, row.id)
+      .run();
+  const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(row.id).first();
+  return jsonNoStore({
+    ok: true,
+    verified,
+    project: apiProjectResponse(updated),
+    ...(verified
+      ? {}
+      : {
+          message: "Not verified yet. Add the DNS record, meta tag or file in project.verification, then check again."
+        })
+  });
+}
+
 async function checkSiteClaim(env, row, now) {
   const [metaVerified, dnsVerified, fileVerified] = await Promise.all([
     verifySiteClaimMetaTag(row.host, row.verification_token),
@@ -874,6 +908,7 @@ async function accessBeaconQuotaStatus(request, env) {
 }
 
 export {
+  apiVerifySite,
   dnsRecordCheck,
   recheckPendingSiteClaims,
   ACCESS_LINK_TTL_SECONDS,

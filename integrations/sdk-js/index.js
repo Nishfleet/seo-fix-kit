@@ -58,8 +58,16 @@ export class SeoFixKit {
     return this.request("GET", `/v1/ai-visibility/sites`);
   }
 
+  createAiVisibilitySite(body) {
+    return this.request("POST", `/v1/ai-visibility/sites`, { body });
+  }
+
   getAiVisibilitySite(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`);
+  }
+
+  updateAiVisibilitySite(params = {}, body) {
+    return this.request("PATCH", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`, { body });
   }
 
   getAiVisibilityTrend(params = {}) {
@@ -319,12 +327,20 @@ export class SeoFixKit {
     return this.request("POST", `/v1/draft-check`, { body });
   }
 
+  getUsage() {
+    return this.request("GET", `/v1/usage`);
+  }
+
   listProjects() {
     return this.request("GET", `/v1/projects`);
   }
 
   createProject(body) {
     return this.request("POST", `/v1/projects`, { body });
+  }
+
+  verifyProject(params = {}) {
+    return this.request("POST", `/v1/projects/${encodeURIComponent(need(params, "project_id"))}/verify`);
   }
 
   createProjectsBulk(body) {

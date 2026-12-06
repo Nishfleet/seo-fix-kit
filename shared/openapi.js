@@ -52,6 +52,53 @@ export const OPENAPI = {
           },
           401: { $ref: "#/components/responses/Unauthorized" }
         }
+      },
+      post: {
+        operationId: "createAiVisibilitySite",
+        summary: "Start tracking a site in AI answers",
+        description:
+          "Adds a site to AI visibility tracking (Pro and Agency Workspace, within the plan's site limit). Send url and optionally brand, competitors, questions (prompts) and engines; questions are suggested from the site's latest audit when left out. The first check runs within a day. No engine calls in this request.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  brand: { type: "string", description: "Brand name as people write it" },
+                  aliases: { type: "array", items: { type: "string" } },
+                  competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
+                  prompts: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Questions buyers ask; suggested from the audit when left out"
+                  },
+                  engines: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Engines to ask; all included engines when left out"
+                  },
+                  facts: { type: "string", description: "Facts about the brand that answers should get right" },
+                  personas: { type: "array", items: { type: "string" } },
+                  places: { type: "array", items: { type: "string" } },
+                  url: { type: "string", description: "The site, like example.com" }
+                }
+              },
+              example: { url: "example.com", competitors: ["rival.com"] }
+            }
+          }
+        },
+        responses: {
+          201: {
+            description: "The new tracked site.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
       }
     },
     "/v1/ai-visibility/sites/{id}": {
@@ -73,6 +120,53 @@ export const OPENAPI = {
         responses: {
           200: {
             description: "The site and its latest answers.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      patch: {
+        operationId: "updateAiVisibilitySite",
+        summary: "Change a tracked site's AI visibility settings",
+        description:
+          "Changes brand, competitors, questions (prompts), engines, facts, personas, places or status (active or paused). Fields left out keep their value. Keep at least one question.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  brand: { type: "string", description: "Brand name as people write it" },
+                  aliases: { type: "array", items: { type: "string" } },
+                  competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
+                  prompts: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Questions buyers ask; suggested from the audit when left out"
+                  },
+                  engines: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Engines to ask; all included engines when left out"
+                  },
+                  facts: { type: "string", description: "Facts about the brand that answers should get right" },
+                  personas: { type: "array", items: { type: "string" } },
+                  places: { type: "array", items: { type: "string" } },
+                  status: { type: "string", enum: ["active", "paused"] }
+                }
+              },
+              example: { prompts: ["best crm for small teams"], status: "active" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The updated site.",
             content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
           },
           400: { $ref: "#/components/responses/BadRequest" },
@@ -2559,6 +2653,54 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/usage": {
+      get: {
+        operationId: "getUsage",
+        summary: "This key's usage and your data allowance",
+        description:
+          "API units this key used this month, its monthly cap and what is left, plus the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) in US dollars. Keys with a cap also get RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset (seconds) on every /v1 response, and Retry-After on a 429. Counts as one unit.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "Key usage and data allowance.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "key", "data_allowance"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    key: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        label: { type: "string" },
+                        monthly_limit: { type: ["integer", "null"] },
+                        used: { type: "integer" },
+                        remaining: { type: ["integer", "null"] },
+                        resets_at: { type: "string", format: "date-time" }
+                      }
+                    },
+                    data_allowance: {
+                      type: "object",
+                      properties: {
+                        plan: { type: ["string", "null"] },
+                        month: { type: "string" },
+                        total_usd: { type: ["number", "null"] },
+                        spent_usd: { type: "number" },
+                        left_usd: { type: ["number", "null"] },
+                        percent: { type: "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/projects": {
       get: {
         operationId: "listProjects",
@@ -2610,6 +2752,45 @@ export const OPENAPI = {
           201: { $ref: "#/components/responses/ProjectResponse" },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/verify": {
+      parameters: [
+        {
+          name: "project_id",
+          in: "path",
+          required: true,
+          description: "The site id from listProjects or createProject.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      post: {
+        operationId: "verifyProject",
+        summary: "Check a site's verification",
+        description:
+          "Checks the DNS record, meta tag and file in the site's verification instructions now. Returns verified true and the site once one of them is found, or verified false with what to add.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "Verification result and the site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "verified", "project"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    verified: { type: "boolean" },
+                    project: { $ref: "#/components/schemas/Project" },
+                    message: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
         }
       }
     },

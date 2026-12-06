@@ -2,7 +2,7 @@ import { getPath } from "hono/utils/url";
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
-import { spendApiKeyUnit } from "./api-key-caps.js";
+import { apiRateLimits, spendApiKeyUnit } from "./api-key-caps.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "./security.js";
 import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
@@ -330,15 +330,22 @@ async function apiAccessStatus(request, env) {
       .run();
   if (pathname !== "/mcp") {
     const spent = await spendApiKeyUnit(env, row);
+    apiRateLimits.set(request, spent);
     if (!spent.ok)
-      return { ok: false, status: 429, code: "API_KEY_MONTHLY_LIMIT", error: spent.error, resetAt: spent.resetAt };
+      return {
+        ok: false,
+        status: 429,
+        code: "API_KEY_MONTHLY_LIMIT",
+        error: spent.error,
+        resetAt: spent.resetAt.toISOString()
+      };
     await recordProductEvent(env, row.owner_email, request.headers.has(MCP_TOOL_HEADER) ? "mcp_call" : "api_call");
   }
   return { ok: true, ownerEmail: row.owner_email, accessMode: "api", sessionHash: row.token_hash, apiTokenId: row.id };
 }
 
-const apiAccessResponse = (access) =>
-  jsonNoStore(
+function apiAccessResponse(access) {
+  const response = jsonNoStore(
     {
       error: access.error,
       ...(access.code ? { code: access.code } : {}),
@@ -346,6 +353,10 @@ const apiAccessResponse = (access) =>
     },
     access.status
   );
+  const wait = access.resetAt ? Math.ceil((Date.parse(access.resetAt) - Date.now()) / 1000) : NaN;
+  if (access.status === 429 && wait > 0) response.headers.set("retry-after", String(wait));
+  return response;
+}
 
 async function adminFailureQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
