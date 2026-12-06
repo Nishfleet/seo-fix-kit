@@ -1,6 +1,7 @@
 import { stripRawTextBlocks } from "./html.js";
 
 export const CONTENT_SCORE_MAX_COMPETITORS = 5;
+export const contentWords = (text) => words(text).filter((word) => !STOPWORDS.has(word));
 
 const STOPWORDS = new Set(
   (
@@ -59,10 +60,11 @@ export function extractContentFacts(html = "", url = "") {
   const main = mainHtml(raw);
   const text = textOf(main);
   const tokens = words(text);
-  const headings = [...main.matchAll(/<h([2-3])[^>]*>([\s\S]*?)<\/h\1>/gi)]
-    .map((match) => textOf(match[2]))
-    .filter(Boolean)
+  const outline = [...main.matchAll(/<h([2-3])[^>]*>([\s\S]*?)<\/h\1>/gi)]
+    .map((match) => ({ level: Number(match[1]), text: textOf(match[2]).slice(0, 200) }))
+    .filter((heading) => heading.text)
     .slice(0, 60);
+  const headings = outline.map((heading) => heading.text);
   const title = textOf(raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "");
   const h1 = textOf(raw.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "");
   const schemaTypes = [...new Set([...raw.matchAll(/"@type"\s*:\s*"([^"]+)"/g)].map((match) => match[1]).slice(0, 30))];
@@ -72,6 +74,7 @@ export function extractContentFacts(html = "", url = "") {
     h1,
     wordCount: tokens.length,
     headings,
+    outline,
     questions: headings.filter((heading) => heading.endsWith("?")).length,
     images: (main.match(/<img\b/gi) || []).length,
     lists: (main.match(/<(ul|ol)\b/gi) || []).length,

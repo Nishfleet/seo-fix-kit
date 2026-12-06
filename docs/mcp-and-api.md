@@ -73,6 +73,11 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
 | `keyword_research` | Related keywords for a seed, or what any domain ranks for with the gap to yours (pay per call, cached) |
 | `backlink_history` | Backlink summary and 12 months of new and lost referring domains for any domain (pay per call, cached) |
+| `keyword_gap` | Merged top-20 keyword gap against up to 5 competitors, branded terms removed, grouped by intent (pay per call, cached) |
+| `find_competitors` | Domains that recur in the site's Google results, from stored results first (free), else one paid lookup |
+| `keyword_metrics` | Volume, CPC, difficulty, intent and click value for up to 100 keywords (pay per call, cached) |
+| `serp_results` | Google's top 10 for one term now, with the site's position and AI Overview sources (pay per call, cached) |
+| `competitor_playbook` | The competitor playbook from a Top Pages CSV, or the stored one (no data calls) |
 | `import_rank_history` | Bring past positions in from another rank tracker's CSV export |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
