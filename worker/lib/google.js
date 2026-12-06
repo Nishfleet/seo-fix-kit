@@ -721,6 +721,7 @@ async function merchantProducts(accessToken) {
         (payload) =>
           (payload?.products || []).map((product) => ({
             name: String(product?.name || ""),
+            offerId: String(product?.offerId || "").slice(0, 150),
             productAttributes: {
               link: String(product?.productAttributes?.link || ""),
               title: String(product?.productAttributes?.title || "").slice(0, 150),
@@ -737,7 +738,44 @@ async function merchantProducts(accessToken) {
       )
     )
   );
-  return { checked: true, products: pages.flat() };
+  const products = pages.flat();
+  const freeListings = await merchantFreeListingClicks(accessToken, names).catch(() => null);
+  return { checked: true, products, ...(freeListings ? { freeListings } : {}) };
+}
+
+export const FREE_LISTING_DAYS = 28;
+const FREE_LISTING_ROWS = 1000;
+
+// upstream: https://developers.google.com/merchant/api/guides/reports/performance-reports — product_performance_view needs a date filter; marketing_method ORGANIC is free listings, ADS is Shopping ads. Needs the Performance and insights role.
+async function merchantFreeListingClicks(accessToken, names, now = Date.now()) {
+  const day = (offset) => new Date(now - offset * 86_400_000).toISOString().slice(0, 10);
+  const query = `SELECT offer_id, title, marketing_method, clicks, impressions FROM product_performance_view WHERE date BETWEEN '${day(FREE_LISTING_DAYS)}' AND '${day(1)}'`;
+  const byOffer = new Map();
+  let reached = false;
+  for (const name of names) {
+    const payload = await googleApi(accessToken, `${MERCHANT_API}/reports/v1/${name}/reports:search`, {
+      query,
+      pageSize: FREE_LISTING_ROWS
+    }).catch(() => null);
+    if (!payload) continue;
+    reached = true;
+    for (const row of payload.results || []) {
+      const view = row?.productPerformanceView || {};
+      if (String(view.marketingMethod || "") !== "ORGANIC" || !view.offerId) continue;
+      const key = String(view.offerId).slice(0, 150);
+      const current = byOffer.get(key) || { offerId: key, title: "", clicks: 0, impressions: 0 };
+      current.title ||= String(view.title || "").slice(0, 150);
+      current.clicks += Number(view.clicks) || 0;
+      current.impressions += Number(view.impressions) || 0;
+      byOffer.set(key, current);
+    }
+  }
+  if (!reached) return null;
+  return {
+    checked: true,
+    days: FREE_LISTING_DAYS,
+    products: [...byOffer.values()].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 500)
+  };
 }
 
 export async function googleListingsForAudit(env, job) {
