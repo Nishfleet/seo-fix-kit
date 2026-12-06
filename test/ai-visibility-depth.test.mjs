@@ -404,7 +404,14 @@ test("a scheduled run asks as personas, repeats within the Pro cap, judges named
   const summary = JSON.parse(run.summary_json);
   assert.equal(summary.wrongFacts[0].claim, "Acme has no trial");
   assert.equal(summary.consistency.inclusionRate, 100);
-  assert.deepEqual(summary.lostCitations, [{ source: "openai", prompt: "Best saw?", replacedBy: ["rival.com"] }]);
+  assert.deepEqual(summary.lostCitations, [
+    {
+      source: "openai",
+      prompt: "Best saw?",
+      replacedBy: ["rival.com"],
+      replacedPages: [{ url: "https://rival.com/saws", title: "Rival" }]
+    }
+  ]);
   assert.equal(hooks.length, 1);
   assert.equal(hooks[0].event, "ai_visibility.citation_lost");
   assert.deepEqual(hooks[0].data.lost, summary.lostCitations);
@@ -521,6 +528,9 @@ test("daily checks ask only the top questions inside the plan cap, skip days nea
         provider: "openai",
         prompt,
         cited,
+        citations_json: JSON.stringify(
+          cited ? [{ url: `https://${siteId === "s1" ? "acme.com" : "acme.org"}/saws`, title: "Acme saws" }] : []
+        ),
         created_at: ago(hours)
       })
     );
@@ -537,6 +547,20 @@ test("daily checks ask only the top questions inside the plan cap, skip days nea
   const fetcher = async (url, init) => {
     const body = JSON.parse(init.body);
     if (body.tools) asked.push(body.input);
+    else
+      return Response.json({
+        output: [
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: '{"heading":"Which saw is best?","answer":"Acme saws cut decks cleanly.","faq":[{"q":"Is there a trial?","a":"Yes, 14 days."}],"steps":["Add a comparison table"]}'
+              }
+            ]
+          }
+        ]
+      });
     return Response.json({
       output: [
         {
@@ -573,6 +597,17 @@ test("daily checks ask only the top questions inside the plan cap, skip days nea
     summary.lostCitations.map((row) => row.prompt),
     ["Q2"],
     "Q1 was already lost yesterday and Q4 is not asked daily"
+  );
+  const [lost] = summary.lostCitations;
+  assert.deepEqual(lost.lostPage, { url: "https://acme.com/saws", title: "Acme saws" });
+  assert.deepEqual(lost.replacedPages, [{ url: "https://rival.com/saws", title: "Rival" }]);
+  assert.equal(lost.draft.heading, "Which saw is best?");
+  assert.deepEqual(lost.draft.steps, ["Add a comparison table"]);
+  const schema = JSON.parse(lost.draft.schema);
+  assert.equal(schema["@type"], "FAQPage");
+  assert.deepEqual(
+    schema.mainEntity.map((entry) => entry.name),
+    ["Which saw is best?", "Is there a trial?"]
   );
   const [s1] = db.rows(`SELECT daily_next_at FROM ai_visibility_sites WHERE id = 's1'`);
   assert.ok(Date.parse(s1.daily_next_at) - now > 23 * 3_600_000);

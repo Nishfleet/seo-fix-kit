@@ -18,9 +18,12 @@ import {
   lostCitations,
   lostOverviewCitations,
   parseJudgeReply,
+  parseWinBack,
   planItem,
   promptVariants,
-  repeatLimit
+  repeatLimit,
+  WIN_BACK_LIMIT,
+  winBackPrompt
 } from "../../shared/ai-visibility-depth.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
@@ -301,7 +304,26 @@ async function sampleRuns(env, fetcher, now) {
   return sampled;
 }
 
-async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}) {
+async function draftWinBacks(env, plan, lost, fetcher) {
+  if (!plan.judge || !lost.length) return lost;
+  const drafted = await runBounded(lost.slice(0, WIN_BACK_LIMIT), 3, async (row) => {
+    try {
+      const reply = await askJudge(
+        env,
+        plan.judge,
+        winBackPrompt({ brand: plan.brand, facts: plan.facts, lost: row }),
+        fetcher
+      );
+      const draft = parseWinBack(reply);
+      return draft ? { ...row, draft } : row;
+    } catch {
+      return row;
+    }
+  });
+  return [...drafted, ...lost.slice(WIN_BACK_LIMIT)];
+}
+
+async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}, fetcher = undefined) {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
@@ -321,7 +343,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     const daily = run.kind === "daily";
     if (daily) summary.kind = "daily";
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
-    summary.lostCitations = await findLostCitations(env, run, samples, plan);
+    summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
     summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
     const done = await db
       .prepare(
@@ -358,7 +380,7 @@ async function findLostCitations(env, run, samples, plan) {
     const previous = earlier.results?.[0] || null;
     const baseline = [];
     for (const row of earlier.results || []) baseline.push(await runSamples(env, row.id));
-    const fromEngines = previous ? lostCitations(latestSamples(baseline), samples) : [];
+    const fromEngines = previous ? lostCitations(latestSamples(baseline), samples, plan.brand?.host || "") : [];
     const domain = registrableDomain(plan.brand?.host || "");
     let fromOverviews = [];
     if (domain && previous?.finished_at) {
@@ -424,7 +446,7 @@ export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOption
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
   const started = (await startDueRuns(env, engines, now)) + (await startDailyRuns(env, engines, now));
   const sampled = await sampleRuns(env, fetcher, now);
-  const finished = await finishRuns(env, now, pageFetcher, webhookOptions);
+  const finished = await finishRuns(env, now, pageFetcher, webhookOptions, fetcher);
   await env.WAITLIST_DB.prepare(`DELETE FROM ai_visibility_samples WHERE created_at < ?`)
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
     .run();
