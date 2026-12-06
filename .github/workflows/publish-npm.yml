@@ -10,6 +10,7 @@ on:
         options:
           - sdk
           - cli
+          - n8n
 
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
       - name: Publish
-        working-directory: integrations/${{ inputs.package == 'cli' && 'cli' || 'sdk-js' }}
+        working-directory: integrations/${{ inputs.package == 'cli' && 'cli' || inputs.package == 'n8n' && 'n8n' || 'sdk-js' }}
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

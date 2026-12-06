@@ -1,16 +1,54 @@
 # SEO Fix Kit for Zapier
 
-Triggers: Audit Finished, Audit Failed, Page Broke Since Last Audit, Search Clicks Dropped, Fixed Problem Came Back (REST hooks on
-`POST/DELETE /v1/webhooks`). Action: Start Audit (`POST /v1/audits`). Search: Find Latest Audit (`GET /v1/audits`).
-Auth: an SEO Fix Kit API key sent as `Authorization: Bearer`.
+Triggers: Audit Finished, Audit Failed, Page Broke Since Last Audit, Search Clicks Dropped and Fixed Problem Came Back
+(REST hooks on `POST/DELETE /v1/webhooks`). Action: Start Audit (`POST /v1/audits`). Search: Find Latest Audit
+(`GET /v1/audits`). Auth: an SEO Fix Kit API key sent as `Authorization: Bearer`.
 
-Publish from this folder (needs a Zapier developer account):
+## Publish it (about 20 minutes, then Zapier's review)
 
-```sh
-npm install
-npx zapier-platform-cli login
-npx zapier-platform-cli register "SEO Fix Kit"
-npx zapier-platform-cli push
-```
+You need Node 22 or later and a free Zapier account.
 
-Then test it in the Zapier editor and submit it for public review from the developer dashboard.
+1. Sign in at https://developer.zapier.com with the Zapier account that should own the listing. Accept the developer
+   terms if it asks.
+2. In a terminal, from the repository root:
+
+   ```sh
+   cd integrations/zapier
+   npm install
+   npx zapier-platform-cli login
+   ```
+
+   Enter your Zapier email and password (or the deploy key from developer.zapier.com, Settings, Deploy Keys).
+
+3. Register the integration once:
+
+   ```sh
+   npx zapier-platform-cli register "SEO Fix Kit"
+   ```
+
+   Pick **Marketing** or **Developer Tools** as the category, and **Public** as the audience. This writes a `.zapierapprc`
+   file. Keep it out of git; it only holds the integration's id.
+
+4. Check and upload:
+
+   ```sh
+   npx zapier-platform-cli validate --fail-for-publishing
+   npx zapier-platform-cli push
+   ```
+
+   Fix anything `validate` lists before pushing.
+
+5. At https://developer.zapier.com open **SEO Fix Kit**, then **Integration Home**, and fill in:
+   - Logo: `public/brand/app-icon-512.png` from this repository.
+   - Description: "Start SEO audits and get alerts when audits finish, pages break or search clicks drop."
+   - Homepage: https://seofixkit.com, support: https://seofixkit.com/support, privacy: https://seofixkit.com/privacy.
+6. In the Zapier editor (https://zapier.com/app/editor) build one test Zap for every trigger and the action, using an API
+   key from SEO Fix Kit (Account, API). Turn each Zap on once so Zapier records a successful run.
+7. Back in the developer dashboard open **Publishing**, answer the checklist and click **Submit for review**. Zapier
+   usually replies within a few weeks. Once it's public, change the Zapier entry in `shared/integrations-catalog.js`
+   to link the public Zapier page.
+
+## Ship a new version
+
+Raise `version` in `package.json`, run `validate` and `push`, then promote the version from the dashboard
+(**Manage, Versions, Promote**). Removing a trigger or action is a breaking change that needs a new major version.
