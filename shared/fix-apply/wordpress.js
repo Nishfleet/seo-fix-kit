@@ -143,9 +143,11 @@ export function createWordPressAdapter({ request }) {
               ? emptyToNull(settings.robotsTxt)
               : key === "indexNowKey"
                 ? emptyToNull(settings.indexNowKey)
-                : (settings.crawlCleanup || []).length
-                  ? settings.crawlCleanup.join(", ")
-                  : null
+                : key === "contentSignal"
+                  ? emptyToNull(settings.contentSignal)
+                  : (settings.crawlCleanup || []).length
+                    ? settings.crawlCleanup.join(", ")
+                    : null
           ])
         );
       }
@@ -191,6 +193,7 @@ export function createWordPressAdapter({ request }) {
         const body = {};
         if ("robotsTxt" in values) body.robotsTxt = values.robotsTxt ?? "";
         if ("indexNowKey" in values) body.indexNowKey = values.indexNowKey ?? "";
+        if ("contentSignal" in values) body.contentSignal = values.contentSignal ?? "";
         if ("crawlCleanup" in values)
           body.crawlCleanup = values.crawlCleanup ? values.crawlCleanup.split(/,\s*/).filter(Boolean) : [];
         await wordpressSiteSettings(request, connection, body);
