@@ -9,7 +9,7 @@ const PDF_FULL_READ = 1_000_000;
 const PDF_SLOW_BYTES = 10 * 1024 * 1024;
 const PDF_INDEX_LIMIT = 64 * 1024 * 1024;
 const GRAMS_PER_GB = 0.3 * 494;
-const CARBON_NOTICE_GRAMS = 0.5;
+const CARBON_NOTICE_GRAMS_SITE = 0.209;
 const POPUP_COVER = 30;
 const COOKIE_COVER = 30;
 const COOKIE_TEXT = /\b(?:cookies?|consent|gdpr|privacy (?:settings|preferences|choices)|we value your privacy)\b/i;
@@ -159,6 +159,19 @@ export function siteSignalFacts(html = "", markup = "", base = "") {
     iframes: [...new Set(iframes)].slice(0, 5),
     lazyImages: hasNoscriptImage ? [] : [...new Set(lazy)].slice(0, 5),
     lazyImageCount: hasNoscriptImage ? 0 : lazy.length,
+    feeds: [...head.matchAll(/<link\b(?=[^>]*\btype\s*=\s*["']?application\/rss\+xml)[^>]*>/gi)]
+      .map((match) => absolute(quotedAttr(match[0], "href"), base))
+      .filter(Boolean)
+      .slice(0, 3),
+    appIds: [
+      ...new Set([
+        ...(head
+          .match(/<meta\b(?=[^>]*name\s*=\s*["']?apple-itunes-app\b)[^>]*>/i)?.[0]
+          .match(/app-id\s*=\s*(\d{5,12})/i)
+          ?.slice(1) || []),
+        ...appStoreLinks.map((href) => href.match(/apps\.apple\.com\/.*?\/id(\d{5,12})/i)?.[1]).filter(Boolean)
+      ])
+    ].slice(0, 3),
     app: {
       ios:
         /<meta\b(?=[^>]*name\s*=\s*["']?apple-itunes-app\b)/i.test(head) ||
@@ -515,7 +528,43 @@ export function pdfProbeTargets(pages = [], limit = pdfProbeLimit(pages.length))
 }
 
 export function carbonPerView(bytes = 0) {
-  return Math.round(((Number(bytes) || 0) / 1e9) * GRAMS_PER_GB * 100) / 100;
+  return Math.round(((Number(bytes) || 0) / 1e9) * GRAMS_PER_GB * 1000) / 1000;
+}
+
+export const CARBON_GRADES = [
+  ["A+", 0.04],
+  ["A", 0.079],
+  ["B", 0.145],
+  ["C", 0.209],
+  ["D", 0.278],
+  ["E", 0.359]
+];
+
+export function carbonGrade(grams = 0) {
+  return CARBON_GRADES.find(([, limit]) => grams <= limit)?.[0] || "F";
+}
+
+export function carbonSummary(pages = [], { sessions28 = 0, previousAvg = null } = {}) {
+  const measured = pages
+    .map((page) => ({
+      page,
+      summary: page.resourceWaterfall?.summary,
+      bytes: page.resourceWaterfall?.summary?.totalTransferBytes || 0
+    }))
+    .filter((entry) => entry.bytes > 0);
+  if (!measured.length) return null;
+  const avgBytes = measured.reduce((sum, entry) => sum + entry.bytes, 0) / measured.length;
+  const avgGrams = carbonPerView(avgBytes);
+  const heaviest = measured.reduce((top, entry) => (entry.bytes > top.bytes ? entry : top));
+  return {
+    pages: measured.length,
+    avgGrams,
+    grade: carbonGrade(avgGrams),
+    homeGrams: carbonPerView(measured[0].bytes),
+    yearlyKg: sessions28 > 0 ? Math.round(((avgGrams * sessions28 * 365) / 28 / 1000) * 10) / 10 : null,
+    previousAvg,
+    heaviest
+  };
 }
 
 export function experienceFindings({ pages = [], probes = {} } = {}) {
@@ -591,22 +640,36 @@ export function experienceFindings({ pages = [], probes = {} } = {}) {
       )
     );
 
-  const home = pages.find((page) => page.resourceWaterfall?.summary?.totalTransferBytes);
-  if (home) {
-    const summary = home.resourceWaterfall.summary;
-    const grams = carbonPerView(summary.totalTransferBytes);
+  const carbon = carbonSummary(pages, { green: probes.greenHost, sessions28: probes.sessions28 });
+  if (carbon && carbon.avgGrams >= CARBON_NOTICE_GRAMS_SITE) {
+    const heaviest = carbon.heaviest;
     const green = probes.greenHost;
-    if (grams >= CARBON_NOTICE_GRAMS)
-      findings.push(
-        finding(
-          "notice",
-          "Each page view has a high carbon footprint",
-          "Every megabyte a page downloads uses energy in data centres, networks and devices. Lighter pages load faster, cost less on mobile data and emit less CO2.",
-          `${label(home)} downloads ${(summary.totalTransferBytes / 1048576).toFixed(1)} MB (scripts ${(summary.scriptBytes / 1048576).toFixed(1)} MB, images ${(summary.imageBytes / 1048576).toFixed(1)} MB, fonts ${((summary.fontBytes || 0) / 1048576).toFixed(1)} MB), about ${grams} g CO2e per view by the Sustainable Web Design model v4${green ? (green.green ? `. The host${green.hostedBy ? ` (${green.hostedBy})` : ""} runs on green energy` : ". The host isn't listed as running on green energy") : ""}.`,
-          "Cut the biggest category first: compress and resize images, remove unused scripts and fonts. A green host (listed by the Green Web Foundation) lowers the remaining footprint.",
-          { effort: "1-3 hours", source: "https://sustainablewebdesign.org/estimating-digital-emissions/" }
-        )
-      );
+    findings.push(
+      finding(
+        "notice",
+        `Pages rate ${carbon.grade} for carbon, about ${carbon.avgGrams} g CO2e per view`,
+        "Every megabyte a page downloads uses energy in data centres, networks and devices. Lighter pages load faster, cost less on mobile data and emit less CO2. The digital carbon rating runs from A+ (0.040 g or less per view) to F (over 0.359 g).",
+        [
+          `Average of ${carbon.pages} pages: ${carbon.avgGrams} g per view, grade ${carbon.grade}`,
+          carbon.previousAvg != null ? `last audit ${carbon.previousAvg} g` : "",
+          carbon.yearlyKg != null
+            ? `about ${carbon.yearlyKg} kg CO2e a year at your Search Console and Analytics traffic`
+            : "",
+          heaviest
+            ? `heaviest ${label(heaviest.page)} at ${(heaviest.bytes / 1048576).toFixed(1)} MB (scripts ${(heaviest.summary.scriptBytes / 1048576).toFixed(1)} MB, images ${(heaviest.summary.imageBytes / 1048576).toFixed(1)} MB)`
+            : "",
+          green
+            ? green.green
+              ? `the host${green.hostedBy ? ` (${green.hostedBy})` : ""} runs on green energy`
+              : "the host isn't listed as running on green energy"
+            : ""
+        ]
+          .filter(Boolean)
+          .join("; ") + ".",
+        "Cut the biggest category first: compress and resize images, remove unused scripts and fonts. A green host (listed by the Green Web Foundation) lowers the remaining footprint.",
+        { effort: "1-3 hours", source: "https://sustainablewebdesign.org/digital-carbon-ratings/" }
+      )
+    );
   }
 
   return findings;
