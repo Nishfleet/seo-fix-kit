@@ -470,7 +470,7 @@ function htmlSignals(html = "") {
   const sponsored = (html.match(/<a\b[^>]*rel=["'][^"']*\bsponsored\b/gi) || []).length;
   return {
     feeds: (head.match(/<link\b[^>]*type=["']application\/(rss|atom)\+xml["']/gi) || []).length,
-    preferredSource: /google\.com\/preferences\/(?:source|favorites)\?q=|google-favorites-btn/i.test(html),
+    preferredSource: /(?:^|[^a-z0-9.-])(?:www\.)?google\.com\/preferences\/(?:source|favorites)\?q=/i.test(html),
     facade: VIDEO_FACADE.test(html),
     videoTag: /<video\b/i.test(html),
     embeds: (
@@ -1779,7 +1779,7 @@ const VERTICAL_LABELS = {
   images: "Image rights"
 };
 const VERTICAL_TITLES = {
-  news: /News sitemap|News article|new articles|Google News|RSS|Paywall|paywall|Gated|Preferred Sources|favorites|Updated date|Article dates|Discover/,
+  news: /News sitemap|News article|new articles|Google News|RSS|Paywall|paywall|Gated|Add to favorites|Updated date|Article dates|Discover/,
   jobs: /[Jj]ob|directApply|Remote jobs/,
   events: /[Ee]vent/,
   recipes: /[Rr]ecipe/,

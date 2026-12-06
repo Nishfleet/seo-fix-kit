@@ -121,6 +121,14 @@ test("news pack: news sitemap rules, NewsArticle gaps, stale publishing, site na
   });
   const legacy = titles(run([legacyLink, article("/d"), article("/e")]));
   assert.ok(!legacy.includes("No Add to favorites button for Google"));
+
+  const bare = page("/", { schema: [{ "@type": "BlogPosting", headline: "x" }] });
+  assert.ok(titles(run([bare, article("/d"), article("/e")])).includes("No Add to favorites button for Google"));
+  const lookalike = page("/", {
+    html: '<a href="https://notgoogle.com/preferences/favorites?q=site.example">x</a>',
+    schema: [{ "@type": "BlogPosting", headline: "x" }]
+  });
+  assert.ok(titles(run([lookalike, article("/d"), article("/e")])).includes("No Add to favorites button for Google"));
 });
 
 test("paywall: missing hasPart, selector not in HTML, empty gate and unmarked walls", () => {
