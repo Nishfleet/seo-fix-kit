@@ -597,6 +597,76 @@ export const HELP_ARTICLES = [
     related: ["agency-white-label"]
   },
   {
+    slug: "client-reporting",
+    category: "agency",
+    title: "Run client reporting",
+    summary:
+      "Email each client a branded report after every check, with an AI summary you approve, and give them a portal.",
+    keywords: [
+      "client report",
+      "scheduled report",
+      "email report",
+      "client summary",
+      "approve",
+      "portal",
+      "client login",
+      "work log",
+      "agency"
+    ],
+    steps: [
+      "On **Sites**, turn on the site's scheduled check, then choose **Email each report to a client** and add up to 5 client addresses.",
+      "Pick a plain-language summary mode: none, **Draft it and hold the email for my approval**, or **Write it and send it**.",
+      "With approval on, we email you when a report is ready. Open it, edit the summary on the **Agency** panel and press **Approve and send**.",
+      "On the **Agency** page, give the client a portal login so they can sign in and see every report and proposal."
+    ],
+    body: [
+      "Each client email carries your branding, a link to the report on your report domain and the PDF. Replies come to you, and clients can unsubscribe themselves.",
+      {
+        list: [
+          "**Summary**: wins, problems and next steps in plain words, in the client's language. Edit any line, add a personal note, and pull in recent work from the work log.",
+          "**Approval**: the client email waits until you approve. If you don't within 3 days, we send it without the summary or skip it, whichever you chose. Held reports show under **Awaiting approval** on the Agency page.",
+          "**Send now**: email any report to the client from its summary card, up to 20 a day.",
+          "**Portal**: clients sign in with their email, see only their own reports and proposals, approve or reject fixes and comment on problems. You get an email and a `portal.comment` webhook.",
+          "**Work log**: every audit, applied fix, client link, proposal and note per client, for your monthly call."
+        ]
+      },
+      "Agents can do all of this through the API and MCP: `set_client_report`, `publish_client_summary`, `send_client_report`, `invite_portal_user` and `add_work_log`. Client reporting comes with Agency Workspace."
+    ],
+    related: ["agency-white-label", "report-domains", "win-clients"]
+  },
+  {
+    slug: "win-clients",
+    category: "agency",
+    title: "Win clients",
+    summary:
+      "Find local businesses, check their sites in bulk, send a priced proposal and onboard them with an intake form.",
+    keywords: [
+      "lead finder",
+      "prospects",
+      "proposal",
+      "pitch",
+      "new clients",
+      "intake",
+      "onboarding",
+      "agency",
+      "sales"
+    ],
+    steps: [
+      "On the **Agency** page, open **Prospects** and use **Find leads**: pick a type of business and a city.",
+      "Send the websites to **Check prospects**. Each gets a one-page check, and the list sorts the neediest first.",
+      "Open a prospect's report and use **Make a proposal**: pick the fixes, set a price and add your booking link.",
+      "When they say yes, send them the **New client intake** link from the Clients tab."
+    ],
+    body: [
+      "Leads come from OpenStreetMap, with website, phone, email and address where the business listed them. You get 25 new searches a day, and repeating a search within 7 days is free.",
+      "You can check 50 prospect sites a day. Download the list as CSV to load it into your CRM.",
+      "A proposal page shows the scope, the price, the score the site would reach after the work and your booking link, in your branding. You get an email and a `proposal.viewed` webhook the first time the client opens it. Withdraw a proposal any time from the Agency page.",
+      "The intake form asks for goals, competitors, keywords and location. The answers land on the Agency page, ready to start the first audit.",
+      "Agents can run the same flow with `find_leads`, `start_prospects`, `create_proposal` and `create_intake_link`. These tools come with Agency Workspace."
+    ],
+    related: ["client-reporting", "audit-widget", "agency-white-label"]
+  },
+  {
     slug: "teammates",
     category: "agency",
     title: "Invite teammates",

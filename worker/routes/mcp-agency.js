@@ -301,4 +301,106 @@ export function registerAgencyTools(server, call) {
     z.object({}),
     () => call("/v1/agency/proposals", api.apiListProposals, {})
   );
+  tool(
+    server,
+    "list_portal_users",
+    "List a client's portal logins",
+    READ,
+    `List the people who can sign in to the client portal for one client, with when they last signed in. Use it before inviting or removing someone. Returns the logins.${AGENCY} Example: host 'acme.example'.`,
+    z.object({ host }),
+    ({ host: client }) =>
+      call(`/v1/agency/clients/${enc(client)}/portal-users`, api.apiListPortalUsers, { host: client })
+  );
+
+  tool(
+    server,
+    "invite_portal_user",
+    "Invite a client to the portal",
+    { ...WRITE, openWorldHint: true },
+    `Give a client's person a login to the branded client portal and email them an invite. This emails someone outside the agency, so confirm the address with the user and pass confirm true only after they agree. Returns the portal URL and whether the invite went out. Up to 500 logins.${AGENCY} Example: email 'owner@acme.example', confirm true.`,
+    z.object({
+      host,
+      email: z.string().email().describe("The client's email address"),
+      confirm: z.boolean().optional().describe("true sends the invite, only after the user agrees")
+    }),
+    ({ host: client, email, confirm }) =>
+      confirm
+        ? call(
+            `/v1/agency/clients/${enc(client)}/portal-users`,
+            api.apiAddPortalUser,
+            { host: client },
+            {
+              method: "POST",
+              body: { email }
+            }
+          )
+        : Promise.resolve({
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({ confirm_needed: true, will_email: email, client: client }, null, 2)
+              }
+            ],
+            isError: false
+          })
+  );
+
+  tool(
+    server,
+    "remove_portal_user",
+    "Remove a client's portal login",
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    `End a client's portal login straight away. Use it when someone leaves the client's team or the client relationship ends. Returns the removed login.${AGENCY} Example: host 'acme.example', email 'old@acme.example'.`,
+    z.object({ host, email: z.string().email().describe("The login to remove") }),
+    ({ host: client, email }) =>
+      call(
+        `/v1/agency/clients/${enc(client)}/portal-users?email=${enc(email)}`,
+        api.apiRemovePortalUser,
+        { host: client },
+        { method: "DELETE" }
+      )
+  );
+
+  tool(
+    server,
+    "create_intake_link",
+    "Get a client intake link",
+    SET,
+    `Get the intake form link to send a new or existing client. Their goals, competitors, keywords and location land on the Agency page, ready for the first audit. Calling again returns the same link. Use it when onboarding a client.${AGENCY} Example: host 'acme.example', or no host for a new client.`,
+    z.object({ host: host.optional() }),
+    ({ host: client }) =>
+      call(
+        "/v1/agency/intake-links",
+        api.apiCreateIntakeLink,
+        {},
+        { method: "POST", body: client ? { host: client } : {} }
+      )
+  );
+
+  tool(
+    server,
+    "revoke_share",
+    "Revoke a client link",
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    `Stop a white-label client link and its PDF from working. Use it when a link was sent to the wrong person or a client leaves. Returns the revoked link. Share ids come from share_report. Needs an API key. Example: audit_id and share_id from share_report.`,
+    z.object({ audit_id: auditId, share_id: z.string().max(80).describe("The id share_report returned") }),
+    ({ audit_id, share_id }) =>
+      call(
+        `/v1/audits/${enc(audit_id)}/shares/${enc(share_id)}`,
+        api.apiRevokeShare,
+        { id: audit_id, share_id },
+        { method: "DELETE" }
+      )
+  );
+
+  tool(
+    server,
+    "revoke_proposal",
+    "Withdraw a proposal",
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    `Take a proposal page down so its link stops working. Use it when a quote expires or is replaced. Returns the revoked proposal.${AGENCY} Example: proposal_id from list_proposals.`,
+    z.object({ proposal_id: z.string().max(40).describe("The id from list_proposals or create_proposal") }),
+    ({ proposal_id }) =>
+      call(`/v1/agency/proposals/${enc(proposal_id)}`, api.apiRevokeProposal, { id: proposal_id }, { method: "DELETE" })
+  );
 }

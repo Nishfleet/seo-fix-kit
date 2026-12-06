@@ -74,6 +74,37 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/report`, { body });
   }
 
+  listPortalUsers(params = {}) {
+    return this.request("GET", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/portal-users`);
+  }
+
+  addPortalUser(params = {}, body) {
+    return this.request("POST", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/portal-users`, {
+      body
+    });
+  }
+
+  removePortalUser(params = {}) {
+    return this.request("DELETE", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/portal-users`, {
+      query: pick(params, ["email"])
+    });
+  }
+
+  createIntakeLink(body) {
+    return this.request("POST", `/v1/agency/intake-links`, { body });
+  }
+
+  revokeProposal(params = {}) {
+    return this.request("DELETE", `/v1/agency/proposals/${encodeURIComponent(need(params, "proposal_id"))}`);
+  }
+
+  revokeClientLink(params = {}) {
+    return this.request(
+      "DELETE",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/shares/${encodeURIComponent(need(params, "share_id"))}`
+    );
+  }
+
   listProspects() {
     return this.request("GET", `/v1/agency/prospects`);
   }

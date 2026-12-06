@@ -85,6 +85,35 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/agency/clients/{_need(params, 'host')}/report", body=body, query=None)
 
+    def list_portal_users(self, params=None):
+        """List a client's portal logins. GET /v1/agency/clients/{host}/portal-users"""
+        params = params or {}
+        return self.request("GET", f"/v1/agency/clients/{_need(params, 'host')}/portal-users", body=None, query=None)
+
+    def add_portal_user(self, params=None, body=None):
+        """Give a client a portal login. POST /v1/agency/clients/{host}/portal-users"""
+        params = params or {}
+        return self.request("POST", f"/v1/agency/clients/{_need(params, 'host')}/portal-users", body=body, query=None)
+
+    def remove_portal_user(self, params=None):
+        """Remove a client's portal login. DELETE /v1/agency/clients/{host}/portal-users"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/agency/clients/{_need(params, 'host')}/portal-users", body=None, query=_pick(params, ['email']))
+
+    def create_intake_link(self, body=None):
+        """Get a client intake link. POST /v1/agency/intake-links"""
+        return self.request("POST", f"/v1/agency/intake-links", body=body, query=None)
+
+    def revoke_proposal(self, params=None):
+        """Withdraw a proposal. DELETE /v1/agency/proposals/{proposal_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/agency/proposals/{_need(params, 'proposal_id')}", body=None, query=None)
+
+    def revoke_client_link(self, params=None):
+        """Revoke a client link. DELETE /v1/audits/{audit_id}/shares/{share_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}/shares/{_need(params, 'share_id')}", body=None, query=None)
+
     def list_prospects(self):
         """List the latest prospect batch. GET /v1/agency/prospects"""
         return self.request("GET", f"/v1/agency/prospects", body=None, query=None)
