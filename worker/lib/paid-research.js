@@ -8,6 +8,10 @@ import {
   BULK_LINKS_COST_USD,
   BULK_TRAFFIC_COST_USD,
   parseBulkDomains,
+  CONTENT_SEARCH_COST_USD,
+  CONTENT_ROWS,
+  markContentPages,
+  parseContentPages,
   BACKLINKS_SUMMARY_COST_USD,
   COMPETITORS_COST_USD,
   COMPETITOR_ROWS,
@@ -495,6 +499,34 @@ export async function bulkDomains(env, who, { targets, market }, { fetcher = ven
       market,
       rows: loaded.rows,
       missing: loaded.missing,
+      checkedAt: loaded.checkedAt,
+      cached: loaded.cached
+    };
+  });
+}
+
+export async function contentExplorer(
+  env,
+  who,
+  { seed, own = "", linkingDomains = [] },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  return withAllowance(env, who, "dataforseo-content", now, async (charge) => {
+    const key = `research-cache/content-search/${await sha256(seed.toLowerCase())}.json`;
+    const loaded = await cached(env, key, CACHE.links, now, async () => {
+      const refund = charge(CONTENT_SEARCH_COST_USD);
+      const payload = await ask(
+        env,
+        "/content_analysis/search/live",
+        { keyword: seed, search_mode: "as_is", limit: CONTENT_ROWS, order_by: ["domain_rank,desc"] },
+        fetcher
+      ).catch(refund);
+      return { rows: parseContentPages(payload) };
+    });
+    return {
+      mode: "content",
+      seed,
+      pages: markContentPages(loaded.rows, { own, linkingDomains }),
       checkedAt: loaded.checkedAt,
       cached: loaded.cached
     };
