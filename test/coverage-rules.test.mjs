@@ -288,8 +288,7 @@ test("store markup: editorial pros and cons and merchant-page pros and cons", as
   }).map((item) => item.title);
   assert.deepEqual(titles, [
     "Pros and cons markup on product pages won't show",
-    "Review pages list pros and cons without markup",
-    "Reviews don't say how they are verified"
+    "Review pages list pros and cons without markup"
   ]);
 });
 

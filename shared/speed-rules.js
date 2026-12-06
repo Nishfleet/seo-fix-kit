@@ -146,6 +146,7 @@ export function speedFindings({ pages = [], hasFavicon = true } = {}) {
     for (const image of images)
       if (
         !image.responsive &&
+        !/\.svgz?(?:$|[?#])|^data:image\/svg/i.test(String(image.src || "")) &&
         image.displayWidth > 0 &&
         image.naturalWidth >= OVERSIZE_MIN_PX &&
         image.naturalWidth >= image.displayWidth * OVERSIZE_RATIO

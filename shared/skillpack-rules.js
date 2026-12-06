@@ -53,17 +53,41 @@ const keyOf = (value) => {
   }
 };
 
-const POP_TRAP =
-  /(?:addEventListener\s*\(\s*["']popstate["']|onpopstate\s*=)[\s\S]{0,600}?(?:history\s*\.\s*pushState|location\s*\.\s*(?:href\s*=|replace\s*\(|assign\s*\()|window\s*\.\s*location\s*=)/;
+const POP_HANDLER = /addEventListener\s*\(\s*["']popstate["']|onpopstate\s*=/g;
+const HISTORY_PUSH =
+  /history\s*\.\s*pushState|location\s*\.\s*(?:href\s*=|replace\s*\(|assign\s*\()|window\s*\.\s*location\s*=/;
+
+function popstateBodies(source) {
+  const bodies = [];
+  for (const match of source.matchAll(POP_HANDLER)) {
+    const head = source.slice(match.index, match.index + 200);
+    const arrow = head.match(/=>\s*(?!\{)[^;\n]{1,300}/);
+    const brace = head.indexOf("{");
+    if (arrow && (brace < 0 || arrow.index < brace)) {
+      bodies.push(arrow[0]);
+      continue;
+    }
+    const open = source.indexOf("{", match.index);
+    if (open < 0 || open - match.index > 200) continue;
+    let depth = 0;
+    let end = open;
+    for (; end < source.length && end - open < 4000; end += 1) {
+      if (source[end] === "{") depth += 1;
+      else if (source[end] === "}" && --depth === 0) break;
+    }
+    bodies.push(source.slice(open, end + 1));
+  }
+  return bodies;
+}
 
 export function historyFacts(html = "") {
   const scripts = [...String(html).matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((match) =>
     match[1].slice(0, 200_000)
   );
-  const trap = scripts.some((source) => POP_TRAP.test(source));
+  const trap = scripts.some((source) => popstateBodies(source).some((body) => HISTORY_PUSH.test(body)));
   const stacked = scripts.some(
     (source) =>
-      (source.match(/history\s*\.\s*pushState\s*\(/g) || []).length >= 3 ||
+      /(?:history\s*\.\s*pushState\s*\([^)]*\)\s*;?\s*){3}/.test(source) ||
       /for\s*\([^)]*\)\s*\{?[^}]{0,200}history\s*\.\s*pushState/.test(source)
   );
   return { backTrap: trap, stackedHistory: stacked };

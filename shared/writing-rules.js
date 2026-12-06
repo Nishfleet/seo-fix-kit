@@ -68,7 +68,7 @@ export function writingSlips(text = "", lang = "en") {
     const right = MISSPELLINGS[word.toLowerCase()];
     if (right) slips.push(`"${word}" (${right})`);
   }
-  for (const match of String(text).matchAll(/\b([a-z]{2,})\s+\1\b/gi))
+  for (const match of String(text).matchAll(/\b([a-z]{2,})[ \t]+\1\b/gi))
     if (
       !/\s[A-Z]/.test(match[0]) &&
       !/^(that|had|is|bye|no|so|very|ha|bla|blah|chop|knock|tut|bora|cha|aye)$/i.test(match[1])

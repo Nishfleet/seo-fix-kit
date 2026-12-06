@@ -52,8 +52,15 @@ function finding(severity, title, why, evidence, fix, extra = {}) {
   };
 }
 
-const titleYear = (title) => {
-  const years = [...String(title).matchAll(/\b(20[2-3]\d)\b/g)].map((match) => Number(match[1]));
+const FUTURE_LEAD = /\b(?:by|until|till|before|through|bis|d'ici|hasta|entro|tegen)\s+$/i;
+
+const titleYear = (title, now = new Date()) => {
+  const text = String(title);
+  const thisYear = now.getUTCFullYear();
+  const years = [...text.matchAll(/\b(20[2-3]\d)\b/g)]
+    .filter((match) => !FUTURE_LEAD.test(text.slice(Math.max(0, match.index - 12), match.index)))
+    .map((match) => Number(match[1]))
+    .filter((year) => year <= thisYear);
   return years.length ? Math.max(...years) : 0;
 };
 
@@ -85,7 +92,9 @@ function pageProfile(item, site) {
   const signals = item.signals || {};
   const stockShare = item.images.length ? share(item.stockImages, item.images.length) : 0;
   const named = item.hasAuthor || hasByline(item.text.slice(0, 1500));
-  const person = item.schema.authors.some((author) => author.type === "person" && (author.sameAs > 0 || author.url));
+  const person = item.schema.authors.some(
+    (author) => ["person", "organization"].includes(author.type) && (author.sameAs > 0 || author.url)
+  );
   const points = {
     experience: [FIRST_HAND.test(item.text), stockShare <= 0.3],
     expertise: [named, CREDENTIALS.test(item.text), item.words >= 300, item.sources > 0 || signals.cite > 0],
