@@ -173,6 +173,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/post-stacks/{_need(params, 'stack_id')}/index", body=None, query=None)
 
+    def import_rank_history(self, params=None, body=None):
+        """Import rank history from another tool. POST /v1/audits/{audit_id}/rank-history"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/rank-history", body=body, query=None)
+
     def get_serp_insights(self, params=None):
         """Get Google results insights. GET /v1/audits/{audit_id}/serp-insights"""
         params = params or {}

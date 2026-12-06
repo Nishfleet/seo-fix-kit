@@ -80,7 +80,8 @@ test("a well-run site raises nothing, and an HTML 200 for /.env is not a leak", 
 test("email DNS reads SPF and DMARC over DNS-over-HTTPS and survives a DNS failure", async () => {
   const answers = {
     "shop.example": ['"v=spf1 include:_spf.google.com ~all"', '"google-site-verification=x"'],
-    "_dmarc.shop.example": ['"v=DMARC1; p=quarantine"']
+    "_dmarc.shop.example": ['"v=DMARC1; p=quarantine"'],
+    "default._bimi.shop.example": ['"v=BIMI1; l=https://shop.example/logo.svg;"']
   };
   const fetchImpl = async (url) => {
     const name = new URL(url).searchParams.get("name");
@@ -91,7 +92,8 @@ test("email DNS reads SPF and DMARC over DNS-over-HTTPS and survives a DNS failu
     ok: true,
     domain: "shop.example",
     spf: ["v=spf1 include:_spf.google.com ~all"],
-    dmarc: "v=DMARC1; p=quarantine"
+    dmarc: "v=DMARC1; p=quarantine",
+    bimi: "v=BIMI1; l=https://shop.example/logo.svg;"
   });
   const failed = await lookupEmailDns(async () => new Response("", { status: 502 }), "shop.example");
   assert.equal(failed.ok, false);
