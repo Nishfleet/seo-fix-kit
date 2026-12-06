@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  DAILY_ANSWER_CAP,
   buildRunItems,
+  dailyView,
   citationFormat,
   findObjections,
   inclusionConsistency,
@@ -402,7 +404,14 @@ test("a scheduled run asks as personas, repeats within the Pro cap, judges named
   const summary = JSON.parse(run.summary_json);
   assert.equal(summary.wrongFacts[0].claim, "Acme has no trial");
   assert.equal(summary.consistency.inclusionRate, 100);
-  assert.deepEqual(summary.lostCitations, [{ source: "openai", prompt: "Best saw?", replacedBy: ["rival.com"] }]);
+  assert.deepEqual(summary.lostCitations, [
+    {
+      source: "openai",
+      prompt: "Best saw?",
+      replacedBy: ["rival.com"],
+      replacedPages: [{ url: "https://rival.com/saws", title: "Rival" }]
+    }
+  ]);
   assert.equal(hooks.length, 1);
   assert.equal(hooks[0].event, "ai_visibility.citation_lost");
   assert.deepEqual(hooks[0].data.lost, summary.lostCitations);
@@ -466,4 +475,145 @@ test("suggested questions include People also ask from saved results pages and s
   assert.deepEqual(body.ideas, [
     { text: "Is a cordless saw worth it?", source: "people_also_ask", detail: "best saw" }
   ]);
+});
+
+test("daily checks ask only the top questions inside the plan cap, skip days near a full check and alert once", async () => {
+  const db = createTestD1();
+  const owner = "daily@acme.dev";
+  const now = Date.now();
+  const ago = (hours) => new Date(now - hours * 3_600_000).toISOString();
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: ago(500),
+    updated_at: ago(500)
+  });
+  const site = (id, host, dailyTop) =>
+    db.insert("ai_visibility_sites", {
+      id,
+      owner_email: owner,
+      target_host: host,
+      brand_json: JSON.stringify({ name: "Acme", aliases: [] }),
+      competitors_json: JSON.stringify([{ name: "Rival", host: "rival.com" }]),
+      prompts_json: JSON.stringify([{ text: "Q1" }, { text: "Q2" }, { text: "Q3" }, { text: "Q4" }]),
+      daily_top: dailyTop,
+      next_run_at: ago(-100),
+      created_at: ago(500),
+      updated_at: ago(500)
+    });
+  site("s1", "acme.com", 5);
+  site("s2", "acme.org", 2);
+  const run = (id, siteId, kind, hours, samples) => {
+    db.insert("ai_visibility_runs", {
+      id,
+      site_id: siteId,
+      owner_email: owner,
+      status: "done",
+      plan_json: "{}",
+      total: samples.length,
+      cursor: samples.length,
+      summary_json: "{}",
+      started_at: ago(hours),
+      finished_at: ago(hours - 1),
+      kind
+    });
+    samples.forEach(([prompt, cited], index) =>
+      db.insert("ai_visibility_samples", {
+        run_id: id,
+        item_index: index,
+        site_id: siteId,
+        provider: "openai",
+        prompt,
+        cited,
+        citations_json: JSON.stringify(
+          cited ? [{ url: `https://${siteId === "s1" ? "acme.com" : "acme.org"}/saws`, title: "Acme saws" }] : []
+        ),
+        created_at: ago(hours)
+      })
+    );
+  };
+  run("full", "s1", "full", 72, [
+    ["Q1", 1],
+    ["Q2", 1],
+    ["Q4", 1]
+  ]);
+  run("daily-1", "s1", "daily", 30, [["Q1", 0]]);
+  run("fresh", "s2", "full", 2, [["Q1", 1]]);
+
+  const asked = [];
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.tools) asked.push(body.input);
+    else
+      return Response.json({
+        output: [
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: '{"heading":"Which saw is best?","answer":"Acme saws cut decks cleanly.","faq":[{"q":"Is there a trial?","a":"Yes, 14 days."}],"steps":["Add a comparison table"]}'
+              }
+            ]
+          }
+        ]
+      });
+    return Response.json({
+      output: [
+        {
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text: "Rival is the pick.",
+              annotations: [{ type: "url_citation", url: "https://rival.com/saws", title: "Rival" }]
+            }
+          ]
+        }
+      ]
+    });
+  };
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k" };
+  const options = {
+    fetcher,
+    pageFetcher: fetcher,
+    webhookOptions: { fetcher, resolvesToPrivateAddress: async () => false }
+  };
+  const first = await runAiVisibility(env, options);
+  assert.equal(first.started, 1, "the site checked fully 2 hours ago waits");
+  assert.deepEqual(asked.sort(), ["Q1", "Q2", "Q3"], "Pro asks its first 3 questions daily, never more");
+  const [daily] = db.rows(
+    `SELECT kind, total, summary_json FROM ai_visibility_runs WHERE site_id = 's1' AND id NOT IN ('full', 'daily-1')`
+  );
+  assert.equal(daily.kind, "daily");
+  assert.ok(daily.total <= DAILY_ANSWER_CAP.proof_monitoring);
+  const summary = JSON.parse(daily.summary_json);
+  assert.equal(summary.kind, "daily");
+  assert.deepEqual(summary.recommendations, []);
+  assert.deepEqual(
+    summary.lostCitations.map((row) => row.prompt),
+    ["Q2"],
+    "Q1 was already lost yesterday and Q4 is not asked daily"
+  );
+  const [lost] = summary.lostCitations;
+  assert.deepEqual(lost.lostPage, { url: "https://acme.com/saws", title: "Acme saws" });
+  assert.deepEqual(lost.replacedPages, [{ url: "https://rival.com/saws", title: "Rival" }]);
+  assert.equal(lost.draft.heading, "Which saw is best?");
+  assert.deepEqual(lost.draft.steps, ["Add a comparison table"]);
+  const schema = JSON.parse(lost.draft.schema);
+  assert.equal(schema["@type"], "FAQPage");
+  assert.deepEqual(
+    schema.mainEntity.map((entry) => entry.name),
+    ["Which saw is best?", "Is there a trial?"]
+  );
+  const [s1] = db.rows(`SELECT daily_next_at FROM ai_visibility_sites WHERE id = 's1'`);
+  assert.ok(Date.parse(s1.daily_next_at) - now > 23 * 3_600_000);
+  assert.equal((await runAiVisibility(env, options)).started, 0, "one daily check a day");
+
+  const view = dailyView([{ finishedAt: ago(0), summary: { ...summary, prompts: summary.prompts } }]);
+  assert.equal(view.questions.length, 3);
+  assert.deepEqual(view.questions[0].days, [{ named: 0, cited: false, engines: 1 }]);
 });

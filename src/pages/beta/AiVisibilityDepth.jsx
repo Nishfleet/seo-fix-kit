@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAiVisibilityIdeas } from "../../lib/requests.js";
@@ -30,6 +31,62 @@ export function ModelShifts({ trend }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function LostCitation({ row, host }) {
+  const instead = row.replacedPages?.length
+    ? row.replacedPages
+    : (row.replacedBy || []).map((name) => ({ url: `https://${name}`, title: name }));
+  const draft = row.draft;
+  return (
+    <li className="aiv-lost-row">
+      <div>
+        <Badge tone="bad">Lost</Badge> {engineName(row.source)} stopped citing{" "}
+        {row.lostPage ? (
+          <a href={row.lostPage.url} rel="noopener noreferrer" target="_blank">
+            {row.lostPage.title || host}
+          </a>
+        ) : (
+          host
+        )}{" "}
+        for “{row.prompt}”
+      </div>
+      {instead.length > 0 && (
+        <p>
+          Cites instead:{" "}
+          {instead.map((page, index) => (
+            <span key={page.url}>
+              {index > 0 && " · "}
+              <a href={page.url} rel="noopener noreferrer" target="_blank">
+                {page.title || page.url}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+      {draft && (
+        <details className="aiv-winback">
+          <summary>Draft to win it back</summary>
+          <h4>{draft.heading}</h4>
+          <p>{draft.answer}</p>
+          {draft.steps.length > 0 && (
+            <ol>
+              {draft.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          )}
+          <div className="aiv-winback-actions">
+            <CopyButton label="Copy text" value={`${draft.heading}\n\n${draft.answer}`} />
+            <CopyButton
+              label="Copy FAQ schema"
+              value={`<script type="application/ld+json">\n${draft.schema}\n</script>`}
+            />
+          </div>
+        </details>
+      )}
+    </li>
   );
 }
 
@@ -104,10 +161,7 @@ export function DepthSections({ summary, host }) {
         <Section title="Citations lost since the last check">
           <ul>
             {lost.map((row) => (
-              <li key={`${row.source}-${row.prompt}`}>
-                {engineName(row.source)} stopped citing {host} for “{row.prompt}”
-                {row.replacedBy?.length > 0 && <span>{` · now cites ${row.replacedBy.join(", ")}`}</span>}
-              </li>
+              <LostCitation host={host} key={`${row.source}-${row.prompt}`} row={row} />
             ))}
           </ul>
         </Section>
@@ -218,5 +272,56 @@ export function PromptIdeas({ id, onAdd, chosen }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const dayState = (day) => (!day ? "none" : day.cited ? "cited" : day.named ? "named" : "missed");
+const dayLabel = (day, at) =>
+  `${formatDate(at)}: ${
+    !day
+      ? "not checked"
+      : day.named
+        ? `named by ${day.named} of ${day.engines} engines${day.cited ? ", your site cited" : ""}`
+        : "not named"
+  }`;
+
+export function DailyTop({ daily, host }) {
+  if (!daily) return null;
+  const today = daily.days.at(-1);
+  return (
+    <section className="aiv-daily" aria-label="Top questions checked daily">
+      <h3>Top questions, checked daily</h3>
+      <p className="app-card-subtle">
+        {`Last checked ${formatDate(daily.lastAt)}. Named in ${today.mentionRate}% of answers, your site cited in ${today.citationRate}%.`}
+      </p>
+      <ul>
+        {daily.questions.map((row) => (
+          <li key={row.prompt}>
+            <span>{row.prompt}</span>
+            <span
+              className="aiv-days"
+              role="img"
+              aria-label={row.days.map((day, index) => dayLabel(day, daily.days[index].at)).join("; ")}
+            >
+              {row.days.map((day, index) => (
+                <span
+                  className="aiv-day"
+                  data-state={dayState(day)}
+                  key={daily.days[index].at}
+                  title={dayLabel(day, daily.days[index].at)}
+                />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {daily.lost.length > 0 && (
+        <ul className="aiv-lost" aria-label="Citations lost since the last check">
+          {daily.lost.slice(0, 5).map((row) => (
+            <LostCitation host={host} key={`${row.source}-${row.prompt}`} row={row} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
