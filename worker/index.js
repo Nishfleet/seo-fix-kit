@@ -81,6 +81,7 @@ import * as sso from "./routes/sso.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
 import * as realVisitors from "./routes/real-visitors.js";
+import * as aiTrafficApi from "./routes/ai-traffic-api.js";
 import * as siteNotes from "./routes/site-notes.js";
 import * as siteSegments from "./routes/site-segments.js";
 import * as siteProfile from "./routes/site-profile.js";
@@ -111,6 +112,7 @@ import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
+import * as rankDepth from "./routes/rank-depth.js";
 import { apiRankDevices, reportRankDevices } from "./routes/rank-devices.js";
 import * as research from "./routes/research.js";
 import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
@@ -564,6 +566,7 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/rank-depth",
   "/api/reports/:id/rank-devices",
   "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
@@ -635,6 +638,8 @@ app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.get("/api/reports/:id/keyword-trends", route(keywordTrends.getReportKeywordTrends));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
+app.get("/api/reports/:id/rank-depth", route(rankDepth.getReportRankDepth));
+app.put("/api/reports/:id/rank-depth", route(rankDepth.saveReportRankDepth));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
 app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
 app.post("/api/reports/:id/backlink-depth", route(research.postBacklinkDepth));
@@ -728,6 +733,8 @@ app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
+app.get("/v1/sites/:host/ai-crawlers", route(aiTrafficApi.apiGetAiCrawlers));
+app.get("/v1/sites/:host/ai-referrals", route(aiTrafficApi.apiGetAiReferrals));
 app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
 app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));
 app.get("/v1/sites/:host/segments", route(siteSegments.apiGetSiteSegments));
@@ -765,6 +772,8 @@ app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.get("/v1/audits/:id/keyword-trends", route(keywordTrends.apiGetKeywordTrends));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
+app.get("/v1/audits/:id/rank-depth", route(rankDepth.apiGetRankDepth));
+app.put("/v1/audits/:id/rank-depth", route(rankDepth.apiSaveRankDepth));
 app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));
 app.post("/v1/audits/:id/backlink-depth", route(research.apiBacklinkDepth));
 app.post("/v1/audits/:id/rank-history", route(apiRankImport));
@@ -870,6 +879,7 @@ app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
 app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
 app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
 app.post("/api/reports/:id/ai-fixes/schema-from-url", paramRoute(aiFixes.startSchemaFromUrl));
+app.get("/api/reports/:id/golden-pages", paramRoute(aiFixes.getGoldenPages));
 app.get("/api/reports/:id/meta-templates", paramRoute(metaTemplates.getMetaTemplates));
 app.post("/api/reports/:id/meta-templates", paramRoute(metaTemplates.saveMetaTemplates));
 app.get("/api/reports/:id/proof", paramRoute(proof.getProof));

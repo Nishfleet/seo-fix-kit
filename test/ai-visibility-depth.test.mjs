@@ -9,7 +9,10 @@ import {
   findObjections,
   inclusionConsistency,
   listPageMentions,
+  lossWithinNoise,
   lostCitations,
+  marginOfError,
+  trendMove,
   lostOverviewCitations,
   modelShifts,
   parseJudgeReply,
@@ -711,6 +714,53 @@ test("topics join Google rank, AI Overview citations and AI answers by keyword g
   });
   assert.equal(clustered.source, "cluster");
   assert.equal(clustered.topics[0].ai.questions.length, 2);
+});
+
+test("a citation lost on a prompt that was only sometimes cited is marked as noise, and noise never alerts first", () => {
+  const before = [
+    { provider: "openai", prompt: "q1", cited: true },
+    { provider: "openai", prompt: "q1", cited: false },
+    { provider: "openai", prompt: "q1", cited: false },
+    { provider: "gemini", prompt: "q2", cited: true }
+  ];
+  const now = [
+    { provider: "openai", prompt: "q1", cited: false },
+    { provider: "gemini", prompt: "q2", cited: false }
+  ];
+  const lost = lostCitations(before, now);
+  assert.deepEqual(
+    lost.map((row) => [row.source, Boolean(row.withinNoise)]),
+    [
+      ["gemini", false],
+      ["openai", true]
+    ]
+  );
+  assert.equal(lossWithinNoise(1, 1, 1), false);
+  assert.equal(lossWithinNoise(1, 3, 1), true);
+  assert.equal(lossWithinNoise(1, 3, 4), false);
+  assert.equal(lossWithinNoise(0, 0, 3), false);
+});
+
+test("trend moves smaller than the margin of error read as within noise", () => {
+  assert.ok(marginOfError(50, 20) > marginOfError(50, 200));
+  assert.ok(marginOfError(0, 10) > 0);
+  const small = trendMove(
+    [
+      { share: 30, answers: 40 },
+      { share: 34, answers: 40 }
+    ],
+    "share"
+  );
+  assert.deepEqual([small.change, small.withinNoise], [4, true]);
+  const big = trendMove(
+    [
+      { share: 10, answers: 400 },
+      { share: 40, answers: 400 }
+    ],
+    "share"
+  );
+  assert.equal(big.withinNoise, false);
+  assert.equal(trendMove([{ share: 10, answers: 5 }], "share"), null);
 });
 
 test("agents explore AI answers over the API: estimate first, answers on confirm, capped per day", async () => {

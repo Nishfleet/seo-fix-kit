@@ -533,6 +533,57 @@ async function analyticsAiReferrals(accessToken, property, range, host) {
   return aiReferralSummary(payload?.rows || [], host);
 }
 
+const perSession = (events, sessions) => (sessions > 0 ? Math.round((events / sessions) * 1000) / 1000 : null);
+
+export function aiReferralReport(organic = { pages: [] }, ai = { sessions: 0, keyEvents: 0, pages: [] }, aiPaths = []) {
+  const organicSessions = organic.pages.reduce((sum, page) => sum + page.sessions, 0);
+  const organicEvents = organic.pages.reduce((sum, page) => sum + page.keyEvents, 0);
+  const visited = new Set(aiPaths);
+  return {
+    ai: {
+      sessions: ai.sessions,
+      keyEvents: ai.keyEvents,
+      keyEventsPerSession: perSession(ai.keyEvents, ai.sessions),
+      sources: ai.sources || [],
+      pages: ai.pages || []
+    },
+    organic: {
+      sessions: organicSessions,
+      keyEvents: organicEvents,
+      keyEventsPerSession: perSession(organicEvents, organicSessions)
+    },
+    strongInGoogleNoAi: organic.pages
+      .filter((page) => page.sessions > 0 && !visited.has(page.path))
+      .slice(0, 20)
+      .map((page) => ({ path: page.path, organicSessions: page.sessions, keyEvents: page.keyEvents }))
+  };
+}
+
+export async function ga4AiReferralReport(accessToken, property, range, host) {
+  const [organic, aiRows] = await Promise.all([
+    analyticsLandingPages(accessToken, property, range, host),
+    googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
+      dateRanges: [range],
+      dimensions: [{ name: "hostName" }, { name: "sessionSource" }, { name: "landingPage" }],
+      metrics: [{ name: "sessions" }, { name: "keyEvents" }],
+      dimensionFilter: {
+        filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: AI_SOURCE_REGEX } }
+      },
+      orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+      limit: 1000
+    })
+  ]);
+  const rows = aiRows?.rows || [];
+  const wanted = hostKey(host);
+  const aiPaths = rows
+    .filter((row) => !wanted || hostKey(String(row?.dimensionValues?.[0]?.value || "")) === wanted)
+    .map((row) => String(row?.dimensionValues?.[2]?.value || "").split("?")[0] || "/");
+  return {
+    ...aiReferralReport(organic, aiReferralSummary(rows, host), aiPaths),
+    currencyCode: organic.currencyCode
+  };
+}
+
 async function businessLocations(accessToken) {
   const accounts = await googleApi(accessToken, `${BUSINESS_ACCOUNTS_API}?pageSize=20`);
   const names = (accounts?.accounts || [])

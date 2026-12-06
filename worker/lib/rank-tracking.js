@@ -12,6 +12,7 @@ import {
 } from "../../shared/rank-tracking.js";
 import {
   aiOverviewSummary,
+  brandSiteCard,
   overviewCitation,
   parseDataForSeoAiMode,
   parseDataForSeoSerp,
@@ -20,11 +21,14 @@ import {
 import { parseDataForSeoFeatures, parseSerperFeatures, serpFeatureRow } from "../../shared/serp-features.js";
 import { rankDrops, searchConsolePositions } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
+import { brandFromHost } from "../../shared/ai-visibility.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
+import { DEEP_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
@@ -243,6 +247,7 @@ export async function rankTrackingForAudit(
           position: own.position,
           url: own.url,
           organic: serp.organic,
+          depth: 10,
           aiSources: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null,
           features: serp.features || null
         });
@@ -279,6 +284,8 @@ export async function rankTrackingForAudit(
           top: serp.organic.map((row, index) => ({
             position: row.position,
             domain: row.domain,
+            url: row.url,
+            title: row.title,
             authority: authorities[index]
           })),
           aiOverview: overviewRow(serp.aiOverview, domain, competitors),
@@ -306,10 +313,46 @@ export async function rankTrackingForAudit(
         return null;
       }
     });
+    const brandQuery = brandFromHost(domain);
+    const brandCard =
+      aiModeKeywords.size && !budgetSpent && !outOfTime && brandQuery
+        ? await googleAiMode(env, brandQuery, market, fetcher, now, allowance)
+            .then((answer) => brandSiteCard(brandQuery, answer, domain, competitors))
+            .catch((error) => {
+              if (error instanceof BudgetSpentError) budgetSpent = true;
+              return null;
+            })
+        : null;
     const drops = await rankDropsFor(env, ownerEmail, domain, market, snapshots, now);
+    const depthPlan = rankPlan(plan, { provider: serpProvider(env) });
+    const deep =
+      rankQueueOn(env) && depthPlan.deep && !budgetSpent
+        ? await queueRankChecks(
+            env,
+            {
+              ownerEmail,
+              domain,
+              market,
+              keywords: snapshots
+                .filter((row) => !(row.position > 0))
+                .map((row) => row.keyword)
+                .slice(0, depthPlan.deep),
+              depth: DEEP_DEPTH,
+              kind: "deep",
+              allowance,
+              device: devices.primary
+            },
+            { fetcher, now }
+          ).catch((error) => {
+            console.error("Top-100 checks could not be queued", error);
+            return { queued: 0 };
+          })
+        : { queued: 0 };
+    if (deep.budgetSpent) budgetSpent = true;
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
       recordSerpSnapshots(env, ownerEmail, domain, market, snapshots),
+      refreshDailyKeywords(env, ownerEmail, domain, keywords),
       recordSerpSnapshots(env, ownerEmail, domain, mobileMarket(market), mobileSnapshots)
     ]);
     if (budgetSpent) {
@@ -351,6 +394,7 @@ export async function rankTrackingForAudit(
       checkedAt: new Date(now).toISOString(),
       provider: serpProvider(env) === "dataforseo" ? "Google results via DataForSEO" : "Google results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
+      depth: { checked: 10, deepQueued: deep.queued, plan: depthPlan },
       devices: devices.devices,
       device: devices.primary,
       keywords: ranked,
@@ -361,6 +405,7 @@ export async function rankTrackingForAudit(
       aiModes: ranked.some((row) => row.aiMode)
         ? aiOverviewSummary(ranked.map((row) => ({ ...row, aiOverview: row.aiMode })))
         : null,
+      brandCard,
       warnings
     };
   } catch (error) {

@@ -2,6 +2,7 @@ import { contentTokens, hasByline, hasVisibleDate, sourceLinks } from "./aeo-sig
 import { pageTypeOf } from "./content-refresh.js";
 import { slopHits } from "./page-content-rules.js";
 import { hostKey, pageKey } from "./search-data.js";
+import { buildQualityDepth } from "./quality-depth.js";
 
 const LIST = 25;
 const SHOWN = 4;
@@ -184,6 +185,9 @@ function facts(page) {
     article: Boolean(page.schemaArticle?.isArticle),
     hasAuthor: Boolean(page.schemaArticle?.author),
     dated: Number.isFinite(page.schemaArticle?.newestDate),
+    newestDate: page.schemaArticle?.newestDate ?? null,
+    signals: raw.qualityFacts?.signals || null,
+    firstScreen: rendered.firstScreen || null,
     indexable: page.indexability ? page.indexability.indexable : true,
     noindex: Boolean(page.indexability?.reasons?.some((reason) => reason.code === "noindex"))
   };
@@ -469,7 +473,13 @@ export function madeUpAuthors(htmlPages, articles, imageProbes = []) {
   return { traceless, photos };
 }
 
-export function buildQualityAudit({ pages = [], search = null, origin = "", imageProbes = [] } = {}) {
+export function buildQualityAudit({
+  pages = [],
+  search = null,
+  origin = "",
+  imageProbes = [],
+  rankTracking = null
+} = {}) {
   const htmlPages = pages.filter((page) => page.isHtml !== false && (page.static || page.rendered)).map(facts);
   if (!htmlPages.length) return { status: "empty", findings: [] };
   const indexable = htmlPages.filter((item) => item.indexable);
@@ -900,8 +910,22 @@ export function buildQualityAudit({ pages = [], search = null, origin = "", imag
       );
   }
 
+  const depth = buildQualityDepth({
+    htmlPages,
+    pages,
+    trust,
+    isClickbait,
+    isStock: stockImage,
+    rankTracking
+  });
+  findings.push(...depth.findings);
+
   return {
     status: "ready",
+    eeat: depth.eeat,
+    citability: depth.citability,
+    intentMismatches: depth.intent,
+    cro: depth.cro,
     hasSearchData: Boolean(index),
     searchComplete: complete,
     helpfulness: { score, questions },

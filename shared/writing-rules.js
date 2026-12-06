@@ -1,8 +1,9 @@
 import { detectLanguage } from "./coverage-rules.js";
+import { MISSPELLINGS_BY_LANGUAGE } from "./misspellings.js";
+import { READABILITY, readability } from "./readability.js";
 
 const LIST = 4;
 const MIN_WORDS = 200;
-const HARD_READING = 30;
 const MISSPELLINGS = Object.fromEntries(
   `accomodate:accommodate acheive:achieve accross:across adress:address agressive:aggressive alot:a lot apparantly:apparently
   arguement:argument basicly:basically begining:beginning beleive:believe belive:believe buisness:business calender:calendar
@@ -49,29 +50,20 @@ const listed = (items) => {
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
 
-function syllables(word = "") {
-  const clean = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (clean.length <= 3) return 1;
-  const groups = clean
-    .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "")
-    .replace(/^y/, "")
-    .match(/[aeiouy]{1,2}/g);
-  return Math.max(groups?.length || 1, 1);
+export function readingEase(text = "", lang = "en") {
+  return readability(text, lang)?.score ?? null;
 }
 
-export function readingEase(text = "") {
-  const sentences = String(text)
-    .split(/[.!?]+(?:\s|$)/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.split(/\s+/).length >= 3);
-  const words = sentences.flatMap((sentence) => sentence.split(/\s+/)).filter((word) => /[a-z]/i.test(word));
-  if (sentences.length < 5 || words.length < 100) return null;
-  const total = words.reduce((sum, word) => sum + syllables(word), 0);
-  return Math.round(206.835 - 1.015 * (words.length / sentences.length) - 84.6 * (total / words.length));
-}
-
-export function writingSlips(text = "") {
+export function writingSlips(text = "", lang = "en") {
   const slips = [];
+  if (lang !== "en") {
+    const list = MISSPELLINGS_BY_LANGUAGE[lang] || {};
+    for (const word of String(text).match(/[\p{L}']{4,}/gu) || []) {
+      const right = list[word.toLowerCase()];
+      if (right) slips.push(`"${word}" (${right})`);
+    }
+    return [...new Set(slips)];
+  }
   for (const word of String(text).match(/\b[a-z]{4,}\b/gi) || []) {
     const right = MISSPELLINGS[word.toLowerCase()];
     if (right) slips.push(`"${word}" (${right})`);
@@ -89,35 +81,44 @@ export function writingSlips(text = "") {
 
 export function writingFindings({ pages = [] } = {}) {
   const findings = [];
-  const english = pages
+  const readable = pages
     .filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300)
-    .map((page) => ({ page, text: page.rendered?.bodyText || page.static?.bodyText || "" }))
-    .filter(
-      ({ page, text }) =>
-        (page.rendered?.wordCount || page.static?.wordCount || 0) >= MIN_WORDS &&
-        detectLanguage(text) === "en" &&
-        /^en\b|^$/i.test(String(page.rendered?.lang || page.static?.lang || ""))
-    );
+    .filter((page) => (page.rendered?.wordCount || page.static?.wordCount || 0) >= MIN_WORDS)
+    .map((page) => {
+      const text = page.rendered?.bodyText || page.static?.bodyText || "";
+      const declared = String(page.rendered?.lang || page.static?.lang || "")
+        .toLowerCase()
+        .split("-")[0];
+      const lang = detectLanguage(text);
+      return { page, text, lang: lang && (!declared || declared === lang) ? lang : null };
+    })
+    .filter((item) => item.lang && READABILITY[item.lang]);
   const label = ({ page }) => pathOf(page.finalUrl || page.url);
 
-  const hard = english
-    .map((item) => ({ ...item, score: readingEase(item.text) }))
-    .filter((item) => item.score !== null && item.score < HARD_READING);
+  const hard = readable
+    .map((item) => ({ ...item, result: readability(item.text, item.lang) }))
+    .filter((item) => item.result?.hard);
   if (hard.length)
     findings.push({
       type: "issue",
       severity: "notice",
       title: "Pages are hard to read",
       why: "Long sentences and long words make visitors work harder, so more of them leave before they reach the point. Plain writing also gets quoted more often in AI answers.",
-      evidence: `Flesch reading ease under ${HARD_READING} (very difficult): ${listed(hard.map((item) => `${label(item)} (${item.score})`))}.`,
-      fix: "Split long sentences, swap jargon for everyday words, and use lists for steps. Aim for a score of 50 or more on pages for the general public.",
+      evidence: `Very difficult to read, scored with the formula for each page's language: ${listed(
+        hard.map((item) => `${label(item)} (${item.result.formula} ${item.result.score})`)
+      )}.`,
+      fix: `Split long sentences, swap jargon for everyday words, and use lists for steps. On pages for the general public aim for ${listed(
+        [...new Set(hard.map((item) => item.lang))].map(
+          (lang) => `${READABILITY[lang].goal}+ on ${READABILITY[lang].name}`
+        )
+      )}.`,
       confidence: "needs-review",
       effort: "30-90 min",
       source: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
     });
 
-  const slips = english
-    .map((item) => ({ ...item, slips: writingSlips(item.text) }))
+  const slips = readable
+    .map((item) => ({ ...item, slips: writingSlips(item.text, item.lang) }))
     .filter((item) => item.slips.length);
   if (slips.length)
     findings.push({

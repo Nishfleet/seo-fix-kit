@@ -1,5 +1,6 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { apiCreateContentBrief, apiScoreContentDraft } from "./content-score.js";
+import { apiGetRankDepth, apiSaveRankDepth } from "./rank-depth.js";
 import { z } from "zod";
 import { VERSION } from "../../shared/audit-engine.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
@@ -27,6 +28,7 @@ import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiBacklinkDepth, apiKeywordResearch } from "./research.js";
 import { apiRankImport } from "./rank-import.js";
+import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
 import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
@@ -684,6 +686,41 @@ function createServer(request, env, ctx) {
       )
   );
 
+  registerAiTrafficTools(server, call);
+  server.registerTool(
+    "get_rank_positions",
+    {
+      title: "Rank positions to 100, with daily history",
+      annotations: { title: "Rank positions to 100, with daily history", ...READ_ONLY },
+      description:
+        "For an audit's tracked keywords: the latest Google position (to 100 for keywords outside the top 10, checked after each audit; to 30 every day for keywords on daily checks), how deep that check looked, the ranking URL, change since the previous check and up to 14 days of positions. Also returns the plan's limits (keywords per audit, top-100 checks per audit, daily keywords) and whether daily checks are on. No new data calls. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiGetRankDepth)
+  );
+
+  server.registerTool(
+    "set_daily_rank_checks",
+    {
+      title: "Turn daily rank checks on or off",
+      annotations: {
+        title: "Turn daily rank checks on or off",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace only.",
+      inputSchema: z.object({ audit_id: auditId, daily: z.boolean() })
+    },
+    ({ audit_id, daily }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiSaveRankDepth, {
+        method: "PUT",
+        body: { daily }
+      })
+  );
+
   server.registerTool(
     "content_brief",
     {
@@ -752,6 +789,36 @@ const PAID_NOTE =
 const BING_NOTE =
   " Reads the user's own connected Bing Webmaster Tools through their saved API key; needs a Fix Pack, Pro or Agency Workspace. If Bing isn't connected it returns connect_url for the user.";
 const WRITE_WEB = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+function registerAiTrafficTools(server, call) {
+  const site = z.string().describe("The site's domain, like example.com");
+  server.registerTool(
+    "get_ai_crawlers",
+    {
+      title: "AI crawler visits to a site",
+      annotations: { title: "AI crawler visits to a site", ...READ_ONLY },
+      description:
+        "What the site's crawler beacon saw in the last 30 days: hits from AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot and others) next to Googlebot and Bingbot, the pages AI crawlers read most, their errors, crawlers that went silent, pages crawled but never cited, and crawlToVisit: for each AI engine, how many crawls it took per visit it sent back (from the site's real-visitor script), with a weekly trend. Returns connected false with setup steps when no beacon is installed. Needs an API key and a paid plan.",
+      inputSchema: z.object({ site })
+    },
+    ({ site: host }) => call(`/v1/sites/${encodeURIComponent(host)}/ai-crawlers`, apiGetAiCrawlers)
+  );
+  server.registerTool(
+    "get_ai_referrals",
+    {
+      title: "AI referral visits from GA4",
+      annotations: { title: "AI referral visits from GA4", ...READ_ONLY_WEB },
+      description:
+        "A GA4 report of visits sent by AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude, DeepSeek, Meta AI, You.com) to the site: sessions and key events by assistant and landing page, key events per session for AI visitors against organic search, pages that get Google organic visits but no AI visits, and crawls per AI visit when a crawler beacon is installed. Reads the user's own connected Google Analytics (read-only); needs a paid plan. If Analytics isn't connected it returns connect_url for the user.",
+      inputSchema: z.object({
+        site,
+        period: z.enum(["7d", "28d", "90d"]).optional().describe("How far back to look; 28d when left out")
+      })
+    },
+    ({ site: host, period }) =>
+      call(`/v1/sites/${encodeURIComponent(host)}/ai-referrals${period ? `?period=${period}` : ""}`, apiGetAiReferrals)
+  );
+}
 
 const AI_VISIBILITY_NOTE =
   " Needs an API key and the Pro or Agency Workspace plan. Sites are added and edited in the app at /beta/ai-visibility.";

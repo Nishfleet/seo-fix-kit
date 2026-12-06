@@ -1,4 +1,5 @@
 import { presenceFindings } from "./presence-rules.js";
+import { skillpackFindings } from "./skillpack-rules.js";
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
@@ -41,6 +42,7 @@ import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-ran
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
+import { gateGoldenPages } from "./golden-pages.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
@@ -63,6 +65,7 @@ import {
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
+import { staticContentSignals } from "./content-signals.js";
 import { authorImageTargets, buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
 import {
@@ -73,6 +76,7 @@ import {
   firewallBlocked,
   regionalCrawlersFor,
   robotsAccess,
+  rslLicenseOf,
   sectionBlocks
 } from "./robots-access.js";
 import {
@@ -134,6 +138,7 @@ import {
   verticalFindings
 } from "./vertical-rules.js";
 import { buildVisualSearch } from "./visual-search.js";
+import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -588,6 +593,14 @@ export function createAuditEngine({
       delete report.crawlerAccess.aiHeads;
     }
     if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
+    const authority = skipSiteProbes
+      ? null
+      : await lookupBrandAuthority(fetchImpl, {
+          wikidata: siteProbes.wikidata,
+          profiles: pages[0]?.orgSameAs?.profiles || [],
+          youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
+        }).catch(() => null);
+    if (authority) report.brandAuthority = authority;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -614,7 +627,13 @@ export function createAuditEngine({
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
-    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin, imageProbes });
+    const qualityAudit = buildQualityAudit({
+      pages,
+      search: options.searchQualityPages || null,
+      origin,
+      imageProbes,
+      rankTracking: options.rankTracking || null
+    });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
       report.qualityAudit = { ...qualityAudit };
@@ -628,7 +647,10 @@ export function createAuditEngine({
         heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
       };
     }
+    const rslUrl = skipSiteProbes ? "" : rslLicenseOf(robots?.ok ? robots.body : "")[0];
+    const rslProbe = rslUrl ? await fetchText(rslUrl, { anyType: true }).catch(() => null) : null;
     const siteFindings = [
+      ...skillpackFindings({ pages, robots, performance, rslProbe }),
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
@@ -820,7 +842,8 @@ export function createAuditEngine({
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
-        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys)
+        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys),
+        goldenPages: gateGoldenPages(options.searchOpportunities.goldenPages, pages)
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
@@ -1705,20 +1728,25 @@ export function createAuditEngine({
     if (typeof options.pageSpeedFetcher === "function") {
       return options.pageSpeedFetcher(url);
     }
-    const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
-    endpoint.searchParams.set("url", url);
-    endpoint.searchParams.set("strategy", "mobile");
-    endpoint.searchParams.append("category", "performance");
-    endpoint.searchParams.set("locale", "en_US");
-    if (options.pageSpeedApiKey) {
-      endpoint.searchParams.set("key", options.pageSpeedApiKey);
-    }
-    const response = await fetchImpl(endpoint.href, {
-      headers: {
-        "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
-      },
-      signal: AbortSignal.timeout(45_000)
-    });
+    const request = (agentic) => {
+      const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
+      endpoint.searchParams.set("url", url);
+      endpoint.searchParams.set("strategy", "mobile");
+      endpoint.searchParams.append("category", "performance");
+      if (agentic) endpoint.searchParams.append("category", "AGENTIC_BROWSING");
+      endpoint.searchParams.set("locale", "en_US");
+      if (options.pageSpeedApiKey) {
+        endpoint.searchParams.set("key", options.pageSpeedApiKey);
+      }
+      return fetchImpl(endpoint.href, {
+        headers: {
+          "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
+        },
+        signal: AbortSignal.timeout(45_000)
+      });
+    };
+    let response = await request(true);
+    if (response.status === 400) response = await request(false);
     if (!response.ok) {
       throw new Error(`PageSpeed Insights returned HTTP ${response.status}.`);
     }
@@ -2687,6 +2715,56 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        firstScreen: (() => {
+          const fold = window.innerHeight || 800;
+          const shown = (node) => {
+            const box = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+          };
+          const above = (node) => node.getBoundingClientRect().top + window.scrollY < fold;
+          const chrome =
+            'nav, footer, [role="navigation"], [class*="cookie" i], [id*="cookie" i], [class*="consent" i]';
+          const label = (node) => (node.textContent || node.value || "").trim().replace(/\s+/g, " ");
+          const ctas = [
+            ...document.querySelectorAll(
+              'button, input[type="submit"], a[role="button"], a[class*="btn" i], a[class*="button" i], a[class*="cta" i]'
+            )
+          ].filter(
+            (node) =>
+              shown(node) && above(node) && label(node) && !node.closest(chrome) && !node.closest("form[role=search]")
+          );
+          const h1 = document.querySelector("h1");
+          const fieldsOf = (form) =>
+            [...form.elements].filter(
+              (field) =>
+                /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) &&
+                !/^(hidden|submit|button|image|reset)$/i.test(field.type || "") &&
+                shown(field)
+            ).length;
+          return {
+            fold,
+            ctas: ctas.slice(0, 3).map((node) => label(node).slice(0, 60)),
+            h1Above: Boolean(h1 && shown(h1) && above(h1)),
+            leadAbove: [...document.querySelectorAll("p")].some(
+              (node) => shown(node) && above(node) && !node.closest(chrome) && label(node).split(" ").length >= 8
+            ),
+            forms: [...document.forms]
+              .filter((form) => form.getAttribute("role") !== "search" && !form.querySelector('input[type="search"]'))
+              .slice(0, 10)
+              .map((form) => ({ fields: fieldsOf(form), action: (form.getAttribute("action") || "").slice(0, 120) }))
+              .filter((form) => form.fields > 0),
+            proof:
+              Boolean(
+                document.querySelector(
+                  '[class*="testimonial" i], [id*="testimonial" i], [class*="logos" i], [class*="customers" i], [class*="trusted" i], [class*="clients" i], [class*="review" i] blockquote'
+                )
+              ) ||
+              /\b(trusted by|loved by|what (our )?(customers|clients) say|testimonials?)\b/i.test(
+                bodyText.slice(0, 20000)
+              )
+          };
+        })(),
         domHygiene: (() => {
           const counts = new Map();
           for (const node of document.querySelectorAll("[id]")) counts.set(node.id, (counts.get(node.id) || 0) + 1);
@@ -3291,7 +3369,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
           stripTags(contentMarkup.replace(/<\/(p|li|h[1-6]|div|td|th|tr|dd|dt|blockquote)>|<br\s*\/?>/gi, "\n"))
         )
       ),
-      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0
+      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0,
+      signals: staticContentSignals(contentMarkup, body.replace(/<(header|footer)\b[\s\S]*?<\/\1>/gi, ""))
     },
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
@@ -4501,8 +4580,29 @@ function parsePageSpeedResult(raw = {}) {
       }
     },
     labMetrics,
-    opportunities: topPageSpeedOpportunities(audits)
+    opportunities: topPageSpeedOpportunities(audits),
+    ...(agenticBrowsingOf(lighthouse) ? { agenticBrowsing: agenticBrowsingOf(lighthouse) } : {})
   };
+}
+
+export function agenticBrowsingOf(lighthouse = {}) {
+  const category = lighthouse.categories?.["agentic-browsing"] || lighthouse.categories?.agenticBrowsing;
+  if (!category?.auditRefs?.length) return null;
+  const audits = category.auditRefs
+    .map((ref) => {
+      const audit = lighthouse.audits?.[ref.id];
+      if (!audit) return null;
+      const result =
+        typeof audit.score !== "number" || ["notApplicable", "manual", "informative"].includes(audit.scoreDisplayMode)
+          ? "n/a"
+          : audit.score >= 1
+            ? "pass"
+            : "fail";
+      return { id: ref.id, title: String(audit.title || ref.id).slice(0, 120), result };
+    })
+    .filter(Boolean);
+  const scored = audits.filter((audit) => audit.result !== "n/a");
+  return { passed: scored.filter((audit) => audit.result === "pass").length, total: scored.length, audits };
 }
 
 function metricFromAudit(audit = {}) {
@@ -5523,7 +5623,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-06T03:12:33Z",
-  "/docs/api": "2026-12-06T06:50:28Z",
+  "/docs/api": "2026-12-06T06:57:52Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5561,10 +5661,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/delete-account": "2026-12-06T03:00:53Z",
   "/docs/api-keys": "2026-12-06T02:41:43Z",
   "/docs/webhooks": "2026-12-06T03:20:18Z",
-  "/docs/mcp": "2026-12-06T06:33:38Z",
+  "/docs/mcp": "2026-12-06T06:57:52Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T06:33:38Z",
-  "/issues": "2026-12-06T06:33:38Z",
+  "/checks": "2026-12-06T06:57:52Z",
+  "/issues": "2026-12-06T06:57:52Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
@@ -5656,7 +5756,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/asana": "2026-12-05T16:05:30Z",
   "/integrations/google-ads": "2026-12-05T16:05:30Z",
   "/integrations/microsoft-advertising": "2026-12-05T16:05:30Z",
-  "/integrations/mcp": "2026-12-06T06:33:38Z",
+  "/integrations/mcp": "2026-12-06T06:57:52Z",
   "/integrations/api-webhooks": "2026-12-05T16:05:30Z",
   "/integrations/zapier": "2026-12-05T16:05:30Z",
   "/glossary": "2026-12-05T11:23:17Z",

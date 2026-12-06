@@ -1,5 +1,6 @@
 import { presenceFacts } from "./presence-rules.js";
 import { regionFacts } from "./region-rules.js";
+import { historyFacts } from "./skillpack-rules.js";
 import { scrollFacts } from "./cache-scroll-rules.js";
 import { spamFacts } from "./seo-spam-rules.js";
 import { technicalFacts } from "./technical-rules.js";
@@ -189,7 +190,8 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
     aiAct: aiActFacts(html, bodyText),
     spam: spamFacts(html, base),
     region: regionFacts(html, bodyText),
-    presence: presenceFacts(html)
+    presence: presenceFacts(html),
+    history: historyFacts(html)
   };
 }
 

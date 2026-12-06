@@ -19,7 +19,8 @@ import {
   modelShifts,
   promptIdeas,
   repeatLimit,
-  siteFacts
+  siteFacts,
+  trendMove
 } from "../../shared/ai-visibility-depth.js";
 import { askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
@@ -111,6 +112,7 @@ function trendPoint(run) {
     mentionRate: run.summary?.mentionRate ?? 0,
     citationRate: run.summary?.citationRate ?? 0,
     share: brand?.share ?? 0,
+    answers: run.summary?.answers ?? 0,
     positiveRate: run.summary?.sentiment?.positiveRate ?? null,
     models: run.summary?.models || {}
   };
@@ -140,6 +142,9 @@ async function siteView(env, row, { detail = false } = {}) {
         .map(trendPoint)
     )
   };
+  view.moves = Object.fromEntries(
+    ["mentionRate", "citationRate", "share"].map((metric) => [metric, trendMove(view.trend, metric)])
+  );
   if (detail && latest) view.answers = await runSamples(env, latest.id);
   return view;
 }

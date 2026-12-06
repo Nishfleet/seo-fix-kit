@@ -728,6 +728,13 @@
     "issue": "unsafe-site"
   },
   {
+    "title": "AI Answer Readiness: agent tools can buy, send or delete without asking the user",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
     "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
     "severity": "warning",
     "area": "ai",
@@ -788,6 +795,13 @@
     "severity": "warning",
     "area": "ai",
     "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: WebMCP tools use the old navigator.modelContext API",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-readiness.js",
     "issue": "ai-answer-readiness"
   },
   {
@@ -1148,6 +1162,13 @@
     "issue": ""
   },
   {
+    "title": "Prices are in the wrong currency for the page's country",
+    "severity": "warning",
+    "area": "content",
+    "source": "skillpack-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Prices may leave out mandatory fees",
     "severity": "warning",
     "area": "content",
@@ -1159,6 +1180,13 @@
     "severity": "warning",
     "area": "content",
     "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Scripts may hijack the back button",
+    "severity": "warning",
+    "area": "content",
+    "source": "skillpack-rules.js",
     "issue": ""
   },
   {
@@ -1302,6 +1330,13 @@
     "issue": "parameter-urls"
   },
   {
+    "title": "Language versions leave out much of the content",
+    "severity": "notice",
+    "area": "content",
+    "source": "skillpack-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Large HTML response",
     "severity": "notice",
     "area": "content",
@@ -1313,6 +1348,13 @@
     "severity": "notice",
     "area": "content",
     "source": "presence-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse Agentic Browsing: …/… checks pass",
+    "severity": "notice",
+    "area": "content",
+    "source": "skillpack-rules.js",
     "issue": ""
   },
   {
@@ -2027,6 +2069,13 @@
     "severity": "notice",
     "area": "indexing",
     "source": "rendered-crawl-scale.js",
+    "issue": ""
+  },
+  {
+    "title": "Some robots.txt groups have no Content-Signal",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "skillpack-rules.js",
     "issue": ""
   },
   {
@@ -2828,6 +2877,13 @@
     "issue": ""
   },
   {
+    "title": "Affiliate links with no disclosure",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Articles don't show a verifiable author",
     "severity": "warning",
     "area": "quality",
@@ -2839,6 +2895,13 @@
     "severity": "warning",
     "area": "quality",
     "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Key pages have no button in the first screen",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {
@@ -2856,10 +2919,24 @@
     "issue": "search-console-signals"
   },
   {
+    "title": "Ranking pages don't match what Google shows for the search",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Template pages with little unique text",
     "severity": "warning",
     "area": "quality",
     "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Titles claim a newer year than the content",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {
@@ -2870,6 +2947,13 @@
     "issue": ""
   },
   {
+    "title": "Articles don't use <article> and <time> markup",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Author profiles may not be real people",
     "severity": "notice",
     "area": "quality",
@@ -2877,10 +2961,52 @@
     "issue": ""
   },
   {
+    "title": "Authors show no credentials",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Forms ask for too many fields",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Long articles have no table of contents",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Long articles open without a TL;DR or key takeaways",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Most content images are stock photos",
     "severity": "notice",
     "area": "quality",
     "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "No clear value proposition above the fold",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "No testimonials or customer logos on key pages",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {
@@ -2895,6 +3021,13 @@
     "severity": "notice",
     "area": "quality",
     "source": "content-refresh.js",
+    "issue": ""
+  },
+  {
+    "title": "Sections are hard for AI answers to quote",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {

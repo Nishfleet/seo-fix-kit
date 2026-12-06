@@ -171,6 +171,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
+    def get_rank_depth(self, params=None):
+        """Get rank positions to 100. GET /v1/audits/{audit_id}/rank-depth"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-depth", body=None, query=None)
+
+    def set_daily_rank_checks(self, params=None, body=None):
+        """Turn daily rank checks on or off. PUT /v1/audits/{audit_id}/rank-depth"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-depth", body=body, query=None)
+
     def keyword_research(self, params=None, body=None):
         """Keyword research. POST /v1/audits/{audit_id}/keyword-research"""
         params = params or {}
@@ -283,6 +293,16 @@ class SeoFixKit:
     def create_projects_bulk(self, body=None):
         """Add many sites. POST /v1/projects/bulk"""
         return self.request("POST", f"/v1/projects/bulk", body=body, query=None)
+
+    def get_ai_crawlers(self, params=None):
+        """AI crawler visits and crawls per visit. GET /v1/sites/{host}/ai-crawlers"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-crawlers", body=None, query=None)
+
+    def get_ai_referrals(self, params=None):
+        """AI referral visits from GA4. GET /v1/sites/{host}/ai-referrals"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-referrals", body=None, query=_pick(params, ['period']))
 
     def list_site_notes(self, params=None):
         """List a site's chart notes. GET /v1/sites/{host}/notes"""
