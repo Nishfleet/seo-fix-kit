@@ -169,7 +169,9 @@ import {
   markLargeRenderedCrawlReadyToMerge,
   processLargeRenderedCrawlBatch,
   retryLargeRenderedCrawl,
-  saveLargeRenderedCrawlBatchProof
+  saveLargeRenderedCrawlBatchProof,
+  LARGE_CRAWL_FRONTIER_MESSAGE,
+  storeLargeCrawlFrontierChunk
 } from "./routes/large-crawls.js";
 
 const CANONICAL_HOST = "seofixkit.com";
@@ -1235,6 +1237,7 @@ export default {
         if (body.kind === "audit-job" && isSafeUuid(String(body.jobId || ""))) {
           await processAuditJob(env, body.jobId, { appOrigin: body.appOrigin || "https://seofixkit.com" });
         }
+        if (body.kind === LARGE_CRAWL_FRONTIER_MESSAGE) await storeLargeCrawlFrontierChunk(env, body);
         if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {
           await agency.processProspect(env, body.id, { appOrigin: body.appOrigin || "https://seofixkit.com" });
         }

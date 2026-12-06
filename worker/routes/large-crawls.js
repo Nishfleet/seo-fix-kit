@@ -223,17 +223,22 @@ async function listLargeRenderedCrawls(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const rows = filterVisible(access, await listLargeRenderedCrawlRows(env, access), (row) => row.target_host);
-  const crawls = [];
-  for (const row of rows) crawls.push(await largeRenderedCrawlResponseForRow(env, row));
-  return jsonNoStore({ ok: true, largeCrawls: crawls, allowance: await largeCrawlAllowance(env, access) });
+  const [crawls, allowance] = await Promise.all([
+    Promise.all(rows.map((row) => largeRenderedCrawlResponseForRow(env, row, { samples: false }))),
+    largeCrawlAllowance(env, access)
+  ]);
+  return jsonNoStore({ ok: true, largeCrawls: crawls, allowance });
 }
 
 async function apiListLargeRenderedCrawls(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const rows = await listLargeRenderedCrawlRows(env, access);
-  const crawls = [];
-  for (const row of rows) crawls.push(apiLargeRenderedCrawlResponse(await largeRenderedCrawlResponseForRow(env, row)));
+  const crawls = await Promise.all(
+    rows.map(async (row) =>
+      apiLargeRenderedCrawlResponse(await largeRenderedCrawlResponseForRow(env, row, { samples: false }))
+    )
+  );
   return jsonNoStore({ ok: true, large_crawls: crawls });
 }
 
@@ -1101,16 +1106,8 @@ async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, normalized 
     const batchIndexSet = new Set(existingBatches.results.map((row) => Number(row.batch_index || 0)).filter(Boolean));
     const missingBatches = full.batches.filter((batch) => !batchIndexSet.has(Number(batch.batchIndex || 0)));
     const missingFrontierRows = full.frontierRows.filter((row) => !urlSet.has(row.normalizedUrl || row.url || ""));
-    await runD1BatchChunks(
-      env,
-      missingBatches.map((batch) => largeCrawlBatchInsertStatement(env, batch)),
-      100
-    );
-    await runD1BatchChunks(
-      env,
-      missingFrontierRows.map((row) => largeCrawlFrontierInsertStatement(env, row)),
-      100
-    );
+    const finalStatus = largeCrawlFrontierIngestionStatus(full.frontierRows.length, normalized.targetPages, inventory);
+    const pending = missingFrontierRows.length > 0;
     const now = new Date().toISOString();
     const fingerprint = await largeCrawlFingerprint(normalized.targetUrl, full.frontierRows);
     await env.WAITLIST_DB.prepare(
@@ -1120,8 +1117,8 @@ async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, normalized 
     )
       .bind(
         full.frontierRows.length,
-        full.frontierRows.length,
-        largeCrawlFrontierIngestionStatus(full.frontierRows.length, normalized.targetPages, inventory),
+        full.frontierRows.length - missingFrontierRows.length,
+        pending ? "ingesting" : finalStatus,
         full.batches.length,
         inventory.status || "empty",
         JSON.stringify(inventory.summary || {}),
@@ -1130,6 +1127,18 @@ async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, normalized 
         jobId
       )
       .run();
+    await runD1BatchChunks(
+      env,
+      missingBatches.map((batch) =>
+        largeCrawlBatchInsertStatement(env, pending ? { ...batch, status: "waiting" } : batch, { orIgnore: true })
+      )
+    );
+    if (!pending) return;
+    for (const rows of largeCrawlFrontierChunks(missingFrontierRows)) {
+      const message = { kind: LARGE_CRAWL_FRONTIER_MESSAGE, jobId, rows, finalStatus };
+      if (env.AUDIT_QUEUE) await env.AUDIT_QUEUE.send(message);
+      else await storeLargeCrawlFrontierChunk(env, message);
+    }
   } catch (error) {
     await env.WAITLIST_DB.prepare(
       `UPDATE large_crawl_jobs SET frontier_ingestion_status = 'failed', error = ?, updated_at = ? WHERE id = ?`
@@ -1139,6 +1148,55 @@ async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, normalized 
   }
 }
 
+const LARGE_CRAWL_FRONTIER_MESSAGE = "large-crawl-frontier";
+const LARGE_CRAWL_FRONTIER_MESSAGE_BYTES = 90_000;
+
+function largeCrawlFrontierChunks(rows = []) {
+  const chunks = [];
+  let chunk = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const size = JSON.stringify(row).length + 1;
+    if (chunk.length && bytes + size > LARGE_CRAWL_FRONTIER_MESSAGE_BYTES) {
+      chunks.push(chunk);
+      chunk = [];
+      bytes = 0;
+    }
+    chunk.push(row);
+    bytes += size;
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
+}
+
+async function storeLargeCrawlFrontierChunk(env, message = {}) {
+  const jobId = String(message.jobId || "");
+  if (!jobId || jobId.length > 80) return;
+  const rows = (Array.isArray(message.rows) ? message.rows : []).filter((row) => row?.crawlJobId === jobId);
+  await runD1BatchChunks(
+    env,
+    rows.map((row) => largeCrawlFrontierInsertStatement(env, row, { orIgnore: true }))
+  );
+  const job = await env.WAITLIST_DB.prepare(
+    `UPDATE large_crawl_jobs
+     SET frontier_stored_count = (SELECT COUNT(*) FROM large_crawl_frontier WHERE crawl_job_id = ?1), updated_at = ?2
+     WHERE id = ?1 AND frontier_ingestion_status = 'ingesting'
+     RETURNING frontier_stored_count, frontier_url_count`
+  )
+    .bind(jobId, new Date().toISOString())
+    .first();
+  if (!job || Number(job.frontier_stored_count || 0) < Number(job.frontier_url_count || 0)) return;
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE large_crawl_batches SET status = 'queued', updated_at = ? WHERE crawl_job_id = ? AND status = 'waiting'`
+    ).bind(now, jobId),
+    env.WAITLIST_DB.prepare(
+      `UPDATE large_crawl_jobs SET frontier_ingestion_status = ?, updated_at = ? WHERE id = ? AND frontier_ingestion_status = 'ingesting'`
+    ).bind(String(message.finalStatus || "complete").slice(0, 20), now, jobId)
+  ]);
+}
+
 function largeCrawlFrontierIngestionStatus(frontierCount = 0, targetPages = 0, inventory = {}) {
   const stored = Number(frontierCount || 0);
   if (!stored) return "empty";
@@ -1146,9 +1204,9 @@ function largeCrawlFrontierIngestionStatus(frontierCount = 0, targetPages = 0, i
   return inventory.summary?.truncated ? "partial" : "complete";
 }
 
-function largeCrawlBatchInsertStatement(env, batch = {}) {
+function largeCrawlBatchInsertStatement(env, batch = {}, options = {}) {
   return env.WAITLIST_DB.prepare(
-    `INSERT INTO large_crawl_batches
+    `INSERT${options.orIgnore ? " OR IGNORE" : ""} INTO large_crawl_batches
       (id, crawl_job_id, batch_index, start_index, end_index, planned_url_count, rendered_url_count, failed_url_count, status, retry_count, error, leased_at, started_at, completed_at, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
@@ -1255,23 +1313,33 @@ async function loadLargeRenderedCrawl(env, access, id) {
   return { ok: true, row, batches: batches.results };
 }
 
-async function largeRenderedCrawlResponseForRow(env, row = {}) {
-  const loaded = await loadLargeRenderedCrawl(env, { ownerEmail: row.owner_email }, row.id);
-  const frontier = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM large_crawl_frontier WHERE crawl_job_id = ? ORDER BY priority ASC LIMIT 20`
-  )
-    .bind(row.id)
-    .all();
-  const proofs = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM large_crawl_url_proofs WHERE crawl_job_id = ? ORDER BY rendered_at DESC LIMIT 20`
-  )
-    .bind(row.id)
-    .all();
-  const deadLetters = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count FROM large_crawl_dead_letters WHERE crawl_job_id = ? AND status = 'open'`
-  )
-    .bind(row.id)
-    .first();
+async function largeRenderedCrawlResponseForRow(env, row = {}, options = {}) {
+  const none = { results: [] };
+  const [batchRows, frontier, proofs, deadLetters] = await Promise.all([
+    env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_batches WHERE crawl_job_id = ? ORDER BY batch_index ASC`)
+      .bind(row.id)
+      .all(),
+    options.samples === false
+      ? none
+      : env.WAITLIST_DB.prepare(
+          `SELECT * FROM large_crawl_frontier WHERE crawl_job_id = ? ORDER BY priority ASC LIMIT 20`
+        )
+          .bind(row.id)
+          .all(),
+    options.samples === false
+      ? none
+      : env.WAITLIST_DB.prepare(
+          `SELECT * FROM large_crawl_url_proofs WHERE crawl_job_id = ? ORDER BY rendered_at DESC LIMIT 20`
+        )
+          .bind(row.id)
+          .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS count FROM large_crawl_dead_letters WHERE crawl_job_id = ? AND status = 'open'`
+    )
+      .bind(row.id)
+      .first()
+  ]);
+  const loaded = { batches: batchRows.results || [] };
   const job = largeCrawlJobFromRow(row);
   const batches = (loaded.batches || []).map(largeCrawlBatchFromRow);
   const sampleFrontier = frontier.results.map(largeCrawlFrontierFromRow);
@@ -1787,6 +1855,9 @@ export {
   findLargeCrawlFrontierRow,
   getLargeRenderedCrawl,
   ingestRemainingLargeRenderedCrawlFrontier,
+  LARGE_CRAWL_FRONTIER_MESSAGE,
+  largeCrawlFrontierChunks,
+  storeLargeCrawlFrontierChunk,
   insertLargeRenderedCrawl,
   largeCrawlBatchFromRow,
   largeCrawlBatchInsertStatement,
