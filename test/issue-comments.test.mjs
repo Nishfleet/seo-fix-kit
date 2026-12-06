@@ -170,7 +170,8 @@ test("teammates comment and mention each other; email, chat alert and activity l
     assert.equal(payload.comment.mine, true);
 
     const mail = sent.find((message) => message.to === OWNER);
-    assert.match(mail.subject, /mate@example.com mentioned you on “Missing title”/);
+    assert.equal(mail.subject, "You were mentioned: Missing title");
+    assert.match(String(mail.text), /From: mate@example.com/);
     assert.match(mail.text, /\/beta\/reports\/comment-report-0001/);
     assert.ok(!sent.some((message) => message.to === "stranger@example.com"));
 
@@ -263,7 +264,8 @@ test("clients see only client-visible comments in the portal and can reply", asy
   assert.match(reply.headers.get("location"), /#discussion$/);
   assert.equal(sent.length, before + 1);
   assert.equal(sent.at(-1).to, OWNER);
-  assert.match(sent.at(-1).subject, /boss@client.example commented on “Slow largest contentful paint”/);
+  assert.equal(sent.at(-1).subject, "New client comment: Slow largest contentful paint");
+  assert.match(String(sent.at(-1).text), /From: boss@client.example/);
 
   const after = await (await portal("GET", `${base}/reports/comment-report-0001`, { cookie })).text();
   assert.ok(after.includes("Thanks, when will it ship?"));

@@ -117,8 +117,7 @@ import {
   listAuditSchedules,
   processAuditJob,
   renderedFixture,
-  runPrivateAudit,
-  runPrivateDemoAudit
+  runPrivateAudit
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
@@ -500,7 +499,6 @@ app.get("/api/audit/schedules", route(listAuditSchedules));
 app.post("/api/audit/schedules", route(createAuditSchedule));
 app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
 app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
-app.all("/api/demo-audit", route(runPrivateDemoAudit));
 app.post("/api/public-check", route(runPublicCheck));
 app.post("/api/tools/live", route(runLiveTool));
 
@@ -1060,6 +1058,7 @@ app.get("/wordpress-seo-audit", (c) =>
 );
 app.get("/webflow-seo-audit", (c) => textResponse(webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
+app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
 app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));

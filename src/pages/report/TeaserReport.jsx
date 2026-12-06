@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { checkoutReturnNotice } from "../../lib/labels.js";
+import StatusMessage from "../../StatusMessage.jsx";
 import { EarlyBird } from "../../components/EarlyBird.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { fixPackCheckoutErrorOutcome, fixPackCheckoutOutcome } from "../../fix-pack-checkout.js";
@@ -62,6 +64,9 @@ export function TeaserReport({ report }) {
         </div>
       </header>
 
+      {checkoutParam === "cancelled" && (
+        <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
+      )}
       {(checkoutParam === "return" || report.fixRequest) && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutParam === "return"} />
       )}

@@ -95,3 +95,18 @@ export async function shopifyCharge(connection, id) {
 export function shopifyBillingAdminUrl(shop) {
   return `https://admin.shopify.com/store/${encodeURIComponent(String(shop).replace(/\.myshopify\.com$/, ""))}/settings/billing/subscriptions`;
 }
+
+/** @param {Env} env
+ * @param {Date} [now]
+ */
+export async function expireShopifyTestPlans(env, now = new Date()) {
+  const at = now.toISOString();
+  const result = await env.WAITLIST_DB.prepare(
+    `UPDATE offer_entitlements SET status = 'expired', revoked_at = ?, updated_at = ?
+      WHERE source = 'shopify_billing_test' AND status = 'active' AND revoked_at IS NULL
+        AND current_period_end IS NOT NULL AND current_period_end < ?`
+  )
+    .bind(at, at, at)
+    .run();
+  return { expired: Number(result?.meta?.changes || 0) };
+}

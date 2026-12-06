@@ -64,8 +64,9 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
     if (!authorization.ok || (anySchedule?.id && authorization.lite)) return null;
     const monitoring = await monitoringAccessForOwner(env, job.owner_email, activeCount);
     if (Number(monitoring.limit || 0) <= activeCount) return null;
+    const scheduleId = crypto.randomUUID();
     const schedule = {
-      id: crypto.randomUUID(),
+      id: scheduleId,
       owner_email: job.owner_email,
       owner_session_hash: access.sessionHash,
       owner_invite_id: access.inviteId,
@@ -79,7 +80,7 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
       status: "active",
       next_run_at: await nextScheduledRun(
         env,
-        { owner_email: job.owner_email, target_host: job.target_host },
+        { id: scheduleId, owner_email: job.owner_email, target_host: job.target_host },
         isoDaysFromDate(completedAt, 7)
       ),
       created_at: completedAt,
