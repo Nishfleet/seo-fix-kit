@@ -106,3 +106,36 @@ function checkDraft(form) {
   if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
   return data;
 }
+
+function callApi(path, body) {
+  var key = PropertiesService.getUserProperties().getProperty(KEY_PROPERTY);
+  if (!key) throw new Error("Add your SEO Fix Kit API key first.");
+  var response = UrlFetchApp.fetch(API_ORIGIN + path, {
+    method: "post",
+    contentType: "application/json",
+    headers: { authorization: "Bearer " + key },
+    muteHttpExceptions: true,
+    payload: JSON.stringify(body)
+  });
+  var data = {};
+  try {
+    data = JSON.parse(response.getContentText());
+  } catch (error) {
+    data = {};
+  }
+  if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
+  return data;
+}
+
+function startBrief(form) {
+  return callApi("/v1/content-briefs", {
+    keyword: String(form.keyword || "").slice(0, 120),
+    title: String(form.title || "").slice(0, 300),
+    html: draftHtml()
+  });
+}
+
+function scoreDocument(form) {
+  var path = "/v1/content-briefs/" + encodeURIComponent(String(form.briefId || "")) + "/score";
+  return callApi(path, { title: String(form.title || "").slice(0, 300), html: draftHtml() }).score;
+}

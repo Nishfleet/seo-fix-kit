@@ -1,3 +1,5 @@
+import { collectAgentTools } from "./agent-tool-quality.js";
+
 export const AGENT_DISCOVERY_FILES = [
   { key: "apiCatalog", path: "/.well-known/api-catalog", label: "API catalog (RFC 9727)", tier: "saas" },
   {
@@ -16,6 +18,7 @@ export const AGENT_DISCOVERY_FILES = [
   },
   { key: "agentSkills", path: "/.well-known/agent-skills/index.json", label: "Agent Skills index", tier: "saas" },
   { key: "aiCatalog", path: "/.well-known/ai-catalog.json", label: "AI catalog (draft)", tier: "any" },
+  { key: "agentsJson", path: "/.well-known/agents.json", label: "agents.json (IETF draft)", tier: "any" },
   {
     key: "oauth",
     path: "/.well-known/oauth-authorization-server",
@@ -291,12 +294,13 @@ export function nlwebAnswer(result) {
   };
 }
 
-/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, files?: Record<string, any>, productProbe?: any }} [input] */
+/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, files?: Record<string, any>, openapi?: any, productProbe?: any }} [input] */
 export function summariseAgentProbes({
   homeUrl = "",
   homeHeaders = { vary: "", link: "" },
   markdown = null,
   files = {},
+  openapi = null,
   productProbe = null
 } = {}) {
   const found = AGENT_DISCOVERY_FILES.map((file) => {
@@ -326,6 +330,7 @@ export function summariseAgentProbes({
     nlweb: nlwebAnswer(files.nlweb),
     botSignatures: botSignatureDirectory(Object.entries(files).find(([key]) => key === "botSignatures")?.[1]),
     paymentRequired: Object.values(files).some((result) => result?.status === 402),
+    tools: collectAgentTools({ files, openapi }),
     payment: paymentProbeFacts(productProbe)
   };
 }

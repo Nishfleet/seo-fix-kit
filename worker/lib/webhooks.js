@@ -3,6 +3,7 @@ import { hmacSha256Hex } from "./security.js";
 import { cleanText, parseJson } from "./text.js";
 import { chatMessage, chatWebhookKind } from "./slack.js";
 import { deliverPushAlerts } from "./web-push.js";
+import { runBounded } from "./bounded.js";
 
 const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
 const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
@@ -62,8 +63,95 @@ async function apiWebhookSignature(env, webhookId, timestamp, body) {
   return hmacSha256Hex(secret, `${timestamp}.${body}`);
 }
 
+const WEBHOOK_RETRY_DELAYS_MINUTES = [1, 5, 30, 120, 720];
+const WEBHOOK_PENDING_STALE_MINUTES = 5;
+const WEBHOOK_RETRIES_PER_TICK = 25;
+const WEBHOOK_RETRY_CONCURRENCY = 5;
+
+function webhookRetryPlan(attempts, nowMs = Date.now()) {
+  const delay = WEBHOOK_RETRY_DELAYS_MINUTES[Math.max(Number(attempts) || 0, 1) - 1];
+  if (delay === undefined) return { status: "failed", nextAttemptAt: null };
+  return { status: "retrying", nextAttemptAt: new Date(nowMs + delay * 60_000).toISOString() };
+}
+
+const webhookPayloadKey = (eventId) => `webhook-payloads/${eventId}.json`;
+
+function deliveryOptions(env, options, chat) {
+  return {
+    ...options,
+    unsigned: Boolean(chat),
+    maxAttempts: Math.min(
+      Math.max(Number(options.maxAttempts || env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1),
+      5
+    ),
+    timeoutMs: Math.min(Math.max(Number(env.SEOFIXKIT_WEBHOOK_TIMEOUT_MS || WEBHOOK_DELIVERY_TIMEOUT_MS), 1000), 15000),
+    eventBudgetMs: Math.min(
+      Math.max(Number(env.SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS || WEBHOOK_DELIVERY_EVENT_BUDGET_MS), 1000),
+      30000
+    )
+  };
+}
+
+async function attemptDelivery(env, webhook, eventType, data, body, options) {
+  try {
+    const chat = chatWebhookKind(webhook.url);
+    const deliveryBody = chat
+      ? JSON.stringify(chatMessage(chat, eventType, data, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"))
+      : body;
+    return await deliverApiWebhook(env, webhook, eventType, deliveryBody, deliveryOptions(env, options, chat));
+  } catch (error) {
+    return {
+      status: "failed",
+      httpStatus: 0,
+      error: cleanText(error?.message || "Webhook delivery failed.", 500),
+      retryable: true
+    };
+  }
+}
+
+async function recordDeliveryOutcome(env, { eventId, webhookId, delivery, attempts, nowMs = Date.now() }) {
+  const doneAttempts = Number(attempts || 0) + 1;
+  const plan =
+    delivery.status === "delivered"
+      ? { status: "delivered", nextAttemptAt: null }
+      : delivery.retryable === false
+        ? { status: "failed", nextAttemptAt: null }
+        : webhookRetryPlan(doneAttempts, nowMs);
+  const at = new Date(nowMs).toISOString();
+  const error = delivery.error ? cleanText(delivery.error, 500) : null;
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE api_webhook_events SET status = ?, http_status = ?, error = ?, delivered_at = ?, attempts = ?,
+        next_attempt_at = ? WHERE id = ?`
+    ).bind(
+      plan.status,
+      delivery.httpStatus || null,
+      error,
+      plan.status === "retrying" ? null : at,
+      doneAttempts,
+      plan.nextAttemptAt,
+      eventId
+    ),
+    env.WAITLIST_DB.prepare(
+      `UPDATE api_webhooks SET last_delivery_at = ?, last_delivery_status = ?, last_error = ?, updated_at = ? WHERE
+        id = ?`
+    ).bind(at, plan.status, error, at, webhookId)
+  ]);
+  return plan;
+}
+
 async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options = {}) {
-  await deliverPushAlerts(env, ownerEmail, eventType, data);
+  const push = Promise.resolve()
+    .then(() => deliverPushAlerts(env, ownerEmail, eventType, data))
+    .catch((error) => console.error("Push alerts failed", eventType, error));
+  try {
+    await deliverWebhookRows(env, ownerEmail, eventType, data, options);
+  } finally {
+    await push;
+  }
+}
+
+async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL ORDER BY created_at
       ASC LIMIT 20`
@@ -81,13 +169,14 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
     const payload = { id: crypto.randomUUID(), event: eventType, created_at: now, data };
     const body = JSON.stringify(payload);
     const eventId = payload.id;
-    const storedBody =
-      body.length > WEBHOOK_EVENT_LOG_MAX_CHARS
-        ? JSON.stringify({ id: payload.id, event: eventType, created_at: now, truncated: true, bytes: body.length })
-        : body;
+    const truncated = body.length > WEBHOOK_EVENT_LOG_MAX_CHARS;
+    const storedBody = truncated
+      ? JSON.stringify({ id: payload.id, event: eventType, created_at: now, truncated: true, bytes: body.length })
+      : body;
     await env.WAITLIST_DB.prepare(
       `INSERT INTO api_webhook_events (id, webhook_id, owner_email, event_type, audit_job_id, report_id, status,
-        http_status, error, payload_json, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        http_status, error, payload_json, created_at, delivered_at, attempts, next_attempt_at) VALUES (?, ?, ?, ?, ?,
+        ?, 'pending', NULL, NULL, ?, ?, NULL, 0, ?)`
     )
       .bind(
         eventId,
@@ -96,59 +185,121 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
         eventType,
         data.audit?.audit_id || null,
         data.audit?.report_id || data.report?.id || null,
-        "pending",
-        null,
-        null,
         storedBody,
         now,
-        null
+        now
       )
       .run();
-    try {
-      const chat = chatWebhookKind(webhook.url);
-      const deliveryBody = chat
-        ? JSON.stringify(chatMessage(chat, eventType, data, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"))
-        : body;
-      const delivery = await deliverApiWebhook(env, webhook, eventType, deliveryBody, {
-        ...options,
-        unsigned: Boolean(chat),
-        maxAttempts: Math.min(
-          Math.max(Number(env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1),
-          5
-        ),
-        timeoutMs: Math.min(
-          Math.max(Number(env.SEOFIXKIT_WEBHOOK_TIMEOUT_MS || WEBHOOK_DELIVERY_TIMEOUT_MS), 1000),
-          15000
-        ),
-        eventBudgetMs: Math.min(
-          Math.max(Number(env.SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS || WEBHOOK_DELIVERY_EVENT_BUDGET_MS), 1000),
-          30000
-        )
-      });
-      const deliveredAt = new Date().toISOString();
-      await env.WAITLIST_DB.batch([
-        env.WAITLIST_DB.prepare(
-          `UPDATE api_webhook_events SET status = ?, http_status = ?, error = ?, delivered_at = ? WHERE id = ?`
-        ).bind(delivery.status, delivery.httpStatus || null, delivery.error || null, deliveredAt, eventId),
-        env.WAITLIST_DB.prepare(
-          `UPDATE api_webhooks SET last_delivery_at = ?, last_delivery_status = ?, last_error = ?, updated_at = ? WHERE
-            id = ?`
-        ).bind(deliveredAt, delivery.status, delivery.error || null, deliveredAt, webhook.id)
-      ]);
-    } catch (error) {
-      const deliveredAt = new Date().toISOString();
-      const message = cleanText(error?.message || "Webhook delivery failed.", 500);
-      await env.WAITLIST_DB.batch([
-        env.WAITLIST_DB.prepare(
-          `UPDATE api_webhook_events SET status = 'failed', error = ?, delivered_at = ? WHERE id = ?`
-        ).bind(message, deliveredAt, eventId),
-        env.WAITLIST_DB.prepare(
-          `UPDATE api_webhooks SET last_delivery_at = ?, last_delivery_status = 'failed', last_error = ?, updated_at =
-            ? WHERE id = ?`
-        ).bind(deliveredAt, message, deliveredAt, webhook.id)
-      ]);
+    const delivery = await attemptDelivery(env, webhook, eventType, data, body, options);
+    if (truncated && delivery.status !== "delivered" && delivery.retryable !== false) {
+      await env.REPORTS?.put(webhookPayloadKey(eventId), body).catch((error) =>
+        console.error("Webhook payload was not kept for retry", eventId, error)
+      );
     }
+    await recordDeliveryOutcome(env, { eventId, webhookId: webhook.id, delivery, attempts: 0 });
   }
+}
+
+async function retryPayloadBody(env, row) {
+  const stored = parseJson(row.payload_json, null);
+  if (!stored || typeof stored !== "object") return null;
+  if (!stored.truncated) return { payload: stored, body: String(row.payload_json) };
+  const object = await env.REPORTS?.get(webhookPayloadKey(row.id));
+  const body = object ? await object.text() : "";
+  const payload = parseJson(body, null);
+  return payload ? { payload, body } : null;
+}
+
+async function sweepStalePendingWebhooks(env, nowMs) {
+  const cutoff = new Date(nowMs - WEBHOOK_PENDING_STALE_MINUTES * 60_000).toISOString();
+  const stale = await env.WAITLIST_DB.prepare(
+    `SELECT id, attempts FROM api_webhook_events WHERE status = 'pending'
+      AND COALESCE(next_attempt_at, created_at) < ? ORDER BY created_at ASC LIMIT 50`
+  )
+    .bind(cutoff)
+    .all();
+  const at = new Date(nowMs).toISOString();
+  for (const row of stale.results) {
+    const attempts = Number(row.attempts || 0) + 1;
+    const plan = webhookRetryPlan(attempts, nowMs);
+    await env.WAITLIST_DB.prepare(
+      `UPDATE api_webhook_events SET status = ?, attempts = ?, next_attempt_at = ?, error = COALESCE(error, ?),
+        delivered_at = ? WHERE id = ? AND status = 'pending'`
+    )
+      .bind(
+        plan.status,
+        attempts,
+        plan.status === "retrying" ? at : null,
+        "The delivery was interrupted before it finished.",
+        plan.status === "failed" ? at : null,
+        row.id
+      )
+      .run();
+  }
+  return stale.results.length;
+}
+
+async function failRetry(env, row, message, nowMs) {
+  await recordDeliveryOutcome(env, {
+    eventId: row.id,
+    webhookId: row.webhook_id,
+    delivery: { status: "failed", httpStatus: 0, error: message, retryable: false },
+    attempts: row.attempts,
+    nowMs
+  });
+}
+
+async function retryWebhookDelivery(env, row, options, nowMs) {
+  const claimed = await env.WAITLIST_DB.prepare(
+    `UPDATE api_webhook_events SET status = 'pending', next_attempt_at = ? WHERE id = ? AND status = 'retrying'`
+  )
+    .bind(new Date(nowMs).toISOString(), row.id)
+    .run();
+  if (Number(claimed?.meta?.changes || 0) !== 1) return "skipped";
+  const webhook = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM api_webhooks WHERE id = ? AND status = 'active' AND revoked_at IS NULL LIMIT 1`
+  )
+    .bind(row.webhook_id)
+    .first();
+  if (!webhook) {
+    await failRetry(env, row, "The webhook was turned off or deleted before this event could be delivered.", nowMs);
+    return "failed";
+  }
+  const stored = await retryPayloadBody(env, row).catch(() => null);
+  if (!stored) {
+    await failRetry(env, row, "This event was too large to keep for another delivery attempt.", nowMs);
+    return "failed";
+  }
+  const delivery = await attemptDelivery(env, webhook, row.event_type, stored.payload.data || {}, stored.body, {
+    ...options,
+    maxAttempts: 1
+  });
+  const plan = await recordDeliveryOutcome(env, {
+    eventId: row.id,
+    webhookId: webhook.id,
+    delivery,
+    attempts: row.attempts,
+    nowMs
+  });
+  if (plan.status !== "retrying") await env.REPORTS?.delete(webhookPayloadKey(row.id)).catch(() => {});
+  return plan.status;
+}
+
+async function retryDueWebhookDeliveries(env, options = {}) {
+  const nowMs = Number(options.nowMs || Date.now());
+  await sweepStalePendingWebhooks(env, nowMs);
+  const due = await env.WAITLIST_DB.prepare(
+    `SELECT id, webhook_id, event_type, payload_json, attempts FROM api_webhook_events WHERE status = 'retrying'
+      AND next_attempt_at <= ? ORDER BY next_attempt_at ASC LIMIT ?`
+  )
+    .bind(new Date(nowMs).toISOString(), WEBHOOK_RETRIES_PER_TICK)
+    .all();
+  return runBounded(due.results, WEBHOOK_RETRY_CONCURRENCY, (row) =>
+    retryWebhookDelivery(env, row, options, nowMs).catch((error) => {
+      console.error("Webhook retry failed", row.id, error);
+      return "error";
+    })
+  );
 }
 
 async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
@@ -166,15 +317,21 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
-      return { status: "failed", httpStatus: lastStatus, error: lastError || "Webhook delivery budget exhausted." };
+      return {
+        status: "failed",
+        httpStatus: lastStatus,
+        error: lastError || "Webhook delivery budget exhausted.",
+        retryable: true
+      };
     }
     const urlStatus = publicWebhookUrlStatus(webhook.url);
-    if (!urlStatus.ok) return { status: "failed", httpStatus: lastStatus, error: urlStatus.error };
+    if (!urlStatus.ok) return { status: "failed", httpStatus: lastStatus, error: urlStatus.error, retryable: false };
     if (await privateAddressResolver(new URL(urlStatus.url).hostname)) {
       return {
         status: "failed",
         httpStatus: lastStatus,
-        error: "Webhook host resolves to a private or internal address."
+        error: "Webhook host resolves to a private or internal address.",
+        retryable: false
       };
     }
     const timestamp = String(Math.floor(Date.now() / 1000));
@@ -202,21 +359,21 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
       lastStatus = response.status;
       if (response.ok) return { status: "delivered", httpStatus: response.status, error: "" };
       lastError = `HTTP ${response.status}`;
-      if (
-        !(response.status === 408 || response.status === 429 || (response.status >= 500 && response.status <= 599)) ||
-        attempt === maxAttempts
-      ) {
-        return { status: "failed", httpStatus: response.status, error: lastError };
+      const retryable =
+        response.status === 408 || response.status === 429 || (response.status >= 500 && response.status <= 599);
+      if (!retryable || attempt === maxAttempts) {
+        return { status: "failed", httpStatus: response.status, error: lastError, retryable };
       }
     } catch (error) {
       lastError = cleanText(error?.message || "Webhook delivery failed.", 500);
-      if (attempt === maxAttempts) return { status: "failed", httpStatus: lastStatus, error: lastError };
+      if (attempt === maxAttempts)
+        return { status: "failed", httpStatus: lastStatus, error: lastError, retryable: true };
     }
     const sleepMs = Math.min(WEBHOOK_DELIVERY_RETRY_BASE_MS * 2 ** (attempt - 1), 1000, deadline - Date.now());
     if (sleepMs > 0) await sleepFn(sleepMs);
   }
 
-  return { status: "failed", httpStatus: lastStatus, error: lastError || "Webhook delivery failed." };
+  return { status: "failed", httpStatus: lastStatus, error: lastError || "Webhook delivery failed.", retryable: true };
 }
 
 async function fetchWithTimeout(fetcher, url, options, timeoutMs) {
@@ -269,5 +426,8 @@ export {
   cleanWebhookEvents,
   deliverApiWebhook,
   deliverApiWebhooks,
-  publicWebhookUrlStatus
+  WEBHOOK_RETRY_DELAYS_MINUTES,
+  publicWebhookUrlStatus,
+  retryDueWebhookDeliveries,
+  webhookRetryPlan
 };

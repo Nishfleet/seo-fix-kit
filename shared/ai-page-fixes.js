@@ -1,3 +1,5 @@
+import { goldenQueryHints } from "./golden-pages.js";
+import { pageKey } from "./search-data.js";
 export const AI_FIX_KINDS = Object.freeze(["title", "description", "alt", "schema", "opening"]);
 export const AI_FIX_APPLY_KINDS = Object.freeze(["title", "description", "alt", "schema"]);
 
@@ -151,11 +153,13 @@ export function imagesNeedingAlt(report = {}) {
 
 export function metaFacts(report = {}, pageUrls = []) {
   const wanted = new Set(pageUrls);
+  const hints = goldenQueryHints(report);
   return (report.pages || [])
     .map(pageView)
     .filter((view) => view.url && wanted.has(view.url))
     .map((view) => ({
       url: view.url,
+      ...(hints.get(pageKey(view.url)) ? { top_queries: hints.get(pageKey(view.url)) } : {}),
       current_title: view.title,
       current_description: view.description,
       h1: view.h1,
@@ -220,6 +224,7 @@ export function metaPrompt(voice, facts) {
     `- title: unique, leads with what the page is about in the words a searcher would type, then "${voice.separator} ${voice.brand}" when it fits. At most 55 characters (580px in Google's 20px Arial).`,
     `- description: unique, ${AI_FIX_LIMITS.descriptionMinChars}-155 characters, says what the reader gets and why this page, plain words, no clickbait.`,
     `- opening: an answer-first first paragraph for the page (at most ${AI_FIX_LIMITS.openingMaxWords} words) that directly answers the main question the page targets, using only facts in the page text.`,
+    "- When a page has top_queries, those are the searches it already shows up for in Google, most impressions first, but people rarely click. Lead the title with the wording of the first query, work in the others where they fit, and make the description answer what those searchers want.",
     `- about: the page's single main topic as a schema.org entity (type Thing, Product, Service, Organization, Place, Person, CreativeWork or Event). mentions: up to 5 other named entities the text discusses.`,
     `- author_name and author_role: only when the page text shows a byline; otherwise empty strings.`,
     "Only state facts the page supports: no invented prices, numbers, awards, guarantees or reviews. No ALL CAPS, no emoji, no exclamation marks.",

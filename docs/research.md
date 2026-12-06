@@ -12,6 +12,9 @@ the gap for the keywords and domains a customer actually asks about.
 | --- | --- | --- | --- |
 | Keywords related to a seed (100) | `dataforseo_labs/google/related_keywords/live` | $0.024 | 30 days per market and seed |
 | Keywords a domain ranks for (100) | `dataforseo_labs/google/ranked_keywords/live` | $0.024 | 14 days per market and domain |
+| Keyword metrics (up to 100) | `dataforseo_labs/google/keyword_overview/live` | $0.01 + $0.0001 a keyword | 30 days per market and list |
+| Competitor domains (20) | `dataforseo_labs/google/competitors_domain/live` | $0.012 | 14 days per market and domain |
+| Google page one | `serp/google/organic/live/advanced` (or Serper) | the results call's cost | 6 days per market and term |
 | Backlink summary | `backlinks/summary/live` | $0.025 | 7 days per domain |
 | 12-month backlink history | `backlinks/history/live` | $0.025 | 30 days per domain |
 
@@ -20,6 +23,33 @@ ranked lookup for another domain also returns `gap`: their top-20 keywords where
 audited site ranks lower or not at all (the site's own ranked keywords are one more
 cached lookup). A property test checks every gap row is in the rival's top 20 and
 beats the site's position.
+
+## Competitor tools for agents
+
+These API routes and MCP tools give an agent what competitor research needs:
+
+- `POST /v1/audits/{id}/keyword-gap` and MCP `keyword_gap`: send up to 5 competitor
+  domains. Their top-20 keywords where the site ranks lower or not at all are merged
+  into one list, sorted by how many competitors rank for each. Branded terms of every
+  domain are removed (any keyword containing a domain's name, such as "rival" for
+  rival.com). `groups` splits the list by intent, and `competitors` gives each
+  domain's estimated organic traffic and keyword count. Each domain counts as one
+  ranked lookup, the site included.
+- `POST /v1/audits/{id}/competitors` and MCP `find_competitors`: lists the domains
+  that recur in the results already stored for the site's tracked keywords, at no
+  cost. If that finds fewer than 3, one competitor-domains lookup runs instead.
+  `source: "stored"` never spends.
+- `POST /v1/audits/{id}/keyword-metrics` and MCP `keyword_metrics`: returns volume,
+  CPC, difficulty and intent, plus `clickValue` (volume times CPC), for sizing
+  "X vs Y" and "X for Y" pages.
+- `POST /v1/audits/{id}/serp-results` and MCP `serp_results`: returns one term's top
+  10, the site's position, AI Overview sources and result features.
+- `GET`/`POST /v1/audits/{id}/competitor-playbook` and MCP `competitor_playbook`:
+  returns the competitor playbook from a Top Pages CSV (see
+  [competitor-playbook.md](competitor-playbook.md)). This makes no data calls.
+
+The ranked lookup also returns `size`, the domain's estimated organic traffic and
+keyword count.
 
 Unpaid owners get a 402. Without `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD` the panel
 stays hidden and the API answers 503. Set `PAID_RESEARCH=false` to turn it off.

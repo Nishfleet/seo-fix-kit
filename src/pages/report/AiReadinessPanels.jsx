@@ -141,6 +141,24 @@ export function AiAnswerReadinessPanel({ audit }) {
           />
         ))}
         {checks.agentReadiness?.nlweb?.checked && <NlwebRow nlweb={checks.agentReadiness.nlweb} />}
+        {checks.agentToolQuality?.total > 0 && <AgentToolRow quality={checks.agentToolQuality} />}
+        {(checks.agentJobs?.jobs || []).map((row) => (
+          <AiReadinessRow
+            key={`job-${row.job}`}
+            state={row.ready ? "live" : "lost"}
+            label="Agent job"
+            title={row.ready ? `Agents can ${row.label.toLowerCase()}` : `Agents can't ${row.label.toLowerCase()} yet`}
+            detail={`${row.passed} of ${row.total} steps pass`}
+            proof={
+              row.ready
+                ? "An assistant can find the page, fill it in and read the terms."
+                : `Stuck at: ${row.steps
+                    .filter((step) => !step.passed)
+                    .map((step) => step.label.toLowerCase())
+                    .join(", ")}.`
+            }
+          />
+        ))}
         {summary.llmsTxtStatus === "reachable" ? (
           <AiReadinessRow
             state="live"
@@ -160,6 +178,30 @@ export function AiAnswerReadinessPanel({ audit }) {
         )}
       </div>
     </section>
+  );
+}
+
+function AgentToolRow({ quality }) {
+  const weak = quality.weak || [];
+  return (
+    <AiReadinessRow
+      state={weak.length ? "lost" : "live"}
+      label="Agent tools"
+      title={
+        weak.length
+          ? `${weak.length} of ${quality.total} tools are hard for agents to use`
+          : `All ${quality.total} tools are clear to agents`
+      }
+      detail={`Average ${quality.average}/${quality.outOf} on what, when, inputs, output, limits and example`}
+      proof={
+        weak.length
+          ? `Weakest: ${weak
+              .slice(0, 3)
+              .map((tool) => `${tool.name} (${tool.score}/${quality.outOf})`)
+              .join(", ")}.`
+          : "Agents can tell what each tool does, when to call it and what comes back."
+      }
+    />
   );
 }
 

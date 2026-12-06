@@ -1040,3 +1040,18 @@ export async function verifyCmsFix(request, env, params, ctx) {
   const application = await withRerun(env, context, publicApplication(await loadApplication(env, context, row.id)));
   return jsonNoStore({ ok: true, application });
 }
+
+const APPLYING_STALE_MINUTES = 15;
+const INTERRUPTED_APPLY_MESSAGE =
+  "This change was interrupted before it finished, so some edits may already be live in your CMS. Roll it back to restore the previous values, then apply it again.";
+
+export async function sweepInterruptedFixApplications(env, { now = Date.now() } = {}) {
+  const at = new Date(now).toISOString();
+  const result = await env.WAITLIST_DB.prepare(
+    `UPDATE fix_applications SET status = 'failed', error = ?, updated_at = ?
+      WHERE rowid IN (SELECT rowid FROM fix_applications WHERE status = 'applying' AND updated_at < ? LIMIT 200)`
+  )
+    .bind(INTERRUPTED_APPLY_MESSAGE, at, new Date(now - APPLYING_STALE_MINUTES * 60_000).toISOString())
+    .run();
+  return Number(result?.meta?.changes || 0);
+}

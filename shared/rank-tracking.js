@@ -1,11 +1,11 @@
 import { registrableDomain } from "./link-graph.js";
+import { rankPlan } from "./rank-plan.js";
 
-export const RANK_TRACKING_CAPS = Object.freeze({
-  founder: 100,
-  agency_workspace: 100,
-  proof_monitoring: 50,
-  fix_pack: 20
-});
+export const RANK_TRACKING_CAPS = Object.freeze(
+  Object.fromEntries(
+    ["founder", "agency_workspace", "proof_monitoring", "fix_pack"].map((plan) => [plan, rankPlan(plan).keywords])
+  )
+);
 
 const LANGUAGE_CODES = {
   English: "en",

@@ -80,6 +80,7 @@ import * as access from "./routes/access.js";
 import * as sso from "./routes/sso.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
+import { agentDeskOwner, agentDeskPublic, apiGetAgentDesk } from "./routes/agent-desk.js";
 import * as realVisitors from "./routes/real-visitors.js";
 import * as aiTrafficApi from "./routes/ai-traffic-api.js";
 import * as siteNotes from "./routes/site-notes.js";
@@ -87,9 +88,23 @@ import * as siteSegments from "./routes/site-segments.js";
 import * as siteProfile from "./routes/site-profile.js";
 import * as siteSettings from "./routes/site-settings.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
-import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
+import {
+  apiGetCompetitorPlaybook,
+  apiUploadCompetitorPlaybook,
+  getCompetitorPlaybook,
+  uploadCompetitorPlaybook
+} from "./routes/competitor-playbook.js";
 import { pingIndexingApi } from "./lib/verticals.js";
-import { apiDraftCheck, getContentScores, scoreContent } from "./routes/content-score.js";
+import {
+  apiCreateContentBrief,
+  apiDraftCheck,
+  apiGetContentBrief,
+  apiListContentBriefs,
+  apiScoreContentDraft,
+  getContentScores,
+  postReportContentBrief,
+  scoreContent
+} from "./routes/content-score.js";
 import { buildSiteMigration, pushShopifyRedirects } from "./routes/site-migration.js";
 import * as callrail from "./routes/callrail.js";
 import * as integrations from "./routes/integrations.js";
@@ -103,6 +118,7 @@ import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
+import * as rankDepth from "./routes/rank-depth.js";
 import { apiRankDevices, reportRankDevices } from "./routes/rank-devices.js";
 import * as research from "./routes/research.js";
 import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
@@ -198,7 +214,7 @@ function originOf(c) {
   return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
 }
 
-const LLMS_LINK = '</llms.txt>; rel="alternate"; type="text/plain"';
+const LLMS_LINK = '</llms.txt>; rel="describedby"; type="text/plain"';
 
 function textResponse(body, contentType, extraHeaders = {}) {
   const llms = contentType.startsWith("text/html") ? { link: LLMS_LINK } : {};
@@ -535,12 +551,14 @@ for (const path of [
   "/api/reports/:id/log-analysis",
   "/api/reports/:id/crawler-beacon",
   "/api/reports/:id/crawler-hits",
+  "/api/reports/:id/agent-desk",
   "/api/reports/:id/rum-key",
   "/api/reports/:id/real-visitors",
   "/api/reports/:id/bing-ai-performance",
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
+  "/api/reports/:id/content-brief",
   "/api/reports/:id/migration",
   "/api/reports/:id/migration/shopify",
   "/api/reports/:id/tracker-push",
@@ -555,6 +573,7 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/rank-depth",
   "/api/reports/:id/rank-devices",
   "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
@@ -599,6 +618,8 @@ app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
 app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeacon));
 app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
+app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
+app.all("/agent-desk/*", route(agentDeskPublic));
 app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
 app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
@@ -611,6 +632,7 @@ app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook)
 app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
+app.post("/api/reports/:id/content-brief", route(postReportContentBrief));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
@@ -625,6 +647,8 @@ app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.get("/api/reports/:id/keyword-trends", route(keywordTrends.getReportKeywordTrends));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
+app.get("/api/reports/:id/rank-depth", route(rankDepth.getReportRankDepth));
+app.put("/api/reports/:id/rank-depth", route(rankDepth.saveReportRankDepth));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
 app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
 app.post("/api/reports/:id/backlink-depth", route(research.postBacklinkDepth));
@@ -710,11 +734,16 @@ app.get("/v1/bing/sitemaps", route(bingApi.apiBingSitemaps));
 app.post("/v1/bing/sitemaps", route(bingApi.apiBingSubmitSitemap));
 app.post("/v1/bing/ai-citations", route(bingApi.apiBingAiCitations));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
+app.get("/v1/content-briefs", route(apiListContentBriefs));
+app.post("/v1/content-briefs", route(apiCreateContentBrief));
+app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
+app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
 app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
 app.get("/v1/sites/:host/ai-crawlers", route(aiTrafficApi.apiGetAiCrawlers));
+app.get("/v1/sites/:host/agent-desk", route(apiGetAgentDesk));
 app.get("/v1/sites/:host/ai-referrals", route(aiTrafficApi.apiGetAiReferrals));
 app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
 app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));
@@ -753,8 +782,16 @@ app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.get("/v1/audits/:id/keyword-trends", route(keywordTrends.apiGetKeywordTrends));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
+app.get("/v1/audits/:id/rank-depth", route(rankDepth.apiGetRankDepth));
+app.put("/v1/audits/:id/rank-depth", route(rankDepth.apiSaveRankDepth));
 app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));
 app.post("/v1/audits/:id/backlink-depth", route(research.apiBacklinkDepth));
+app.post("/v1/audits/:id/keyword-gap", route(research.apiKeywordGap));
+app.post("/v1/audits/:id/competitors", route(research.apiFindCompetitors));
+app.post("/v1/audits/:id/keyword-metrics", route(research.apiKeywordMetrics));
+app.post("/v1/audits/:id/serp-results", route(research.apiSerpResults));
+app.get("/v1/audits/:id/competitor-playbook", route(apiGetCompetitorPlaybook));
+app.post("/v1/audits/:id/competitor-playbook", route(apiUploadCompetitorPlaybook));
 app.post("/v1/audits/:id/rank-history", route(apiRankImport));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
 app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
@@ -858,6 +895,7 @@ app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
 app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
 app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
 app.post("/api/reports/:id/ai-fixes/schema-from-url", paramRoute(aiFixes.startSchemaFromUrl));
+app.get("/api/reports/:id/golden-pages", paramRoute(aiFixes.getGoldenPages));
 app.get("/api/reports/:id/meta-templates", paramRoute(metaTemplates.getMetaTemplates));
 app.post("/api/reports/:id/meta-templates", paramRoute(metaTemplates.saveMetaTemplates));
 app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
@@ -1192,6 +1230,9 @@ const isAppErrorCode = (code) =>
 
 app.onError((error, c) => {
   if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
+  if (isAppErrorCode(error?.code) && [409, 503].includes(error?.httpStatus) && error?.message) {
+    return json({ error: error.message, code: error.code }, error.httpStatus);
+  }
   const { pathname } = new URL(c.req.url);
   console.error(`Unhandled error on ${c.req.method} ${pathname}`, error);
   recordServerError(c, pathname, error);
@@ -1225,16 +1266,20 @@ export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 
 export default {
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
     ctx.waitUntil(
-      runScheduledTasks(env, [
-        ...scheduledTasks(env),
-        [
-          "refreshLocalizedPages",
-          (scheduledEnv) =>
-            refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
-        ]
-      ])
+      runScheduledTasks(
+        env,
+        scheduledTasks(env, String(event?.cron || ""), {
+          data: [
+            [
+              "refreshLocalizedPages",
+              (scheduledEnv) =>
+                refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
+            ]
+          ]
+        })
+      )
     );
   },
 
@@ -1244,7 +1289,10 @@ export default {
       const body = message.body || {};
       try {
         if (body.kind === "audit-job" && isSafeUuid(String(body.jobId || ""))) {
-          await processAuditJob(env, body.jobId, { appOrigin: body.appOrigin || "https://seofixkit.com" });
+          await processAuditJob(env, body.jobId, {
+            appOrigin: body.appOrigin || "https://seofixkit.com",
+            enqueuedAt: typeof body.enqueuedAt === "string" ? body.enqueuedAt : ""
+          });
         }
         if (body.kind === LARGE_CRAWL_FRONTIER_MESSAGE) await storeLargeCrawlFrontierChunk(env, body);
         if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {

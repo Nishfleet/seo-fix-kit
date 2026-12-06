@@ -8,10 +8,11 @@ import { buildCrawlInventory } from "../../shared/crawl-inventory.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
+import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
 const TOO_BIG = "That export is over 8 MB. Export the top 20,000 pages or fewer and try again.";
 
@@ -32,12 +33,32 @@ async function load(request, env) {
   return { reportId, report: reportWithAuditRow(parsed, row, reportId) };
 }
 
-export async function getCompetitorPlaybook(request, env) {
-  const loaded = await load(request, env);
-  if (loaded.response) return loaded.response;
+async function apiLoad(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return { response: apiAccessResponse(access) };
+  const reportId = apiAuditIdFromPath(request.url, "/v1/audits/", "/competitor-playbook");
+  const resolved = await resolveApiAuditReport(env, access, reportId);
+  if (!resolved.ok)
+    return {
+      response: jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status)
+    };
+  return { reportId: resolved.report.id || reportId, report: resolved.report };
+}
+
+async function storedPlaybook(env, loaded) {
   const object = await env.REPORTS?.get(playbookKey(loaded.reportId));
   const stored = object ? await object.json().catch(() => null) : null;
   return jsonNoStore({ ok: true, playbook: stored?.status === "ready" ? stored : null });
+}
+
+export async function getCompetitorPlaybook(request, env) {
+  const loaded = await load(request, env);
+  return loaded.response || storedPlaybook(env, loaded);
+}
+
+export async function apiGetCompetitorPlaybook(request, env) {
+  const loaded = await apiLoad(request, env);
+  return loaded.response || storedPlaybook(env, loaded);
 }
 
 async function ownSitemapUrls(report, options) {
@@ -57,11 +78,22 @@ async function ownSitemapUrls(report, options) {
 
 export async function uploadCompetitorPlaybook(request, env, options = {}) {
   const loaded = await load(request, env);
-  if (loaded.response) return loaded.response;
+  return loaded.response || playbookFromUpload(request, env, loaded, options);
+}
+
+export async function apiUploadCompetitorPlaybook(request, env, options = {}) {
+  const loaded = await apiLoad(request, env);
+  return loaded.response || playbookFromUpload(request, env, loaded, options);
+}
+
+async function playbookFromUpload(request, env, loaded, options) {
   if (Number(request.headers.get("content-length") || 0) > PLAYBOOK_MAX_CSV_BYTES) {
     return jsonNoStore({ error: TOO_BIG }, 413);
   }
-  const text = await request.text();
+  const raw = await request.text();
+  const text = String(request.headers.get("content-type") || "").includes("json")
+    ? String(parseJson(raw, {})?.csv || "")
+    : raw;
   if (text.length > PLAYBOOK_MAX_CSV_BYTES) return jsonNoStore({ error: TOO_BIG }, 413);
   const parsed = parseTopPagesCsv(text);
   if (!parsed.ok) return jsonNoStore({ error: parsed.error }, 422);

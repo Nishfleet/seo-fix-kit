@@ -186,10 +186,19 @@ async function getDeveloperApiSummary(request, env) {
         "record_outreach",
         "serp_insights",
         "serp_settings",
+        "content_brief",
+        "get_content_score",
+        "get_rank_positions",
+        "set_daily_rank_checks",
         "set_rank_devices",
         "get_keyword_trends",
         "keyword_research",
         "backlink_history",
+        "keyword_gap",
+        "find_competitors",
+        "keyword_metrics",
+        "serp_results",
+        "competitor_playbook",
         "import_rank_history"
       ]
     },
@@ -209,6 +218,8 @@ async function getDeveloperApiSummary(request, env) {
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
+      createContentBrief: "POST /v1/content-briefs",
+      scoreContentDraft: "POST /v1/content-briefs/{brief_id}/score",
       webhookEvents:
         "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, ai_visibility.citation_lost, crawlers.silent, connection.broken, comment.mentioned"
     },

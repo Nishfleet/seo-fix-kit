@@ -38,7 +38,12 @@ import {
 import { hasAgencyExtras, hasAnyPaidPlan } from "../lib/paid-features.js";
 import { teaseReport } from "../../shared/report-teaser.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
-import { deleteReportRowsWithBlobs, ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
+import {
+  deleteReportRowsWithBlobs,
+  ownerReportRow,
+  reportDataUnavailable,
+  reportJsonForRow
+} from "../lib/report-data.js";
 import { fixRequestResponse, repairProposalResponse } from "../lib/serializers.js";
 import { cleanText, isSafeReportId, isSafeUuid, normalizeEmail, parseJson } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
@@ -736,7 +741,10 @@ async function getSavedReport(request, env) {
   }
 
   const reportJson = await reportJsonForRow(env, row);
-  if (!reportJson) return json({ error: "Report not found." }, 404);
+  if (!reportJson) {
+    const unavailable = await reportDataUnavailable(env, row);
+    return json({ error: unavailable.message, code: unavailable.code }, unavailable.httpStatus);
+  }
   const report = applyIgnoredIssues(
     JSON.parse(reportJson),
     await ignoreRulesFor(env, row.owner_email || access.ownerEmail, row.target_host)

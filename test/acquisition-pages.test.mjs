@@ -96,6 +96,13 @@ test("every limit the help center quotes matches the code that enforces it", asy
   const words = ["zero", "once", "two"];
   const claims = [
     ["billing", `stay readable for ${READ_ONLY_GRACE_DAYS} days`],
+    ["key-page-watch", `up to ${await number("shared/key-page-watch.js", "KEY_PAGE_LIMIT")} key pages`],
+    ["ip-allowlist", `up to ${await number("shared/ip-allowlist.js", "MAX_ALLOWLIST_ENTRIES")} addresses or ranges`],
+    [
+      "ip-allowlist",
+      `up to ${Number((await constant("worker/lib/ip-allowlist.js", "CACHE_MS")).replace(/_/g, "")) / 1000} seconds`
+    ],
+    ["excel-export", `up to ${(await constant("shared/xlsx.js", "MAX_ROWS")).replace(/_/g, "")} rows`],
     ["send-to-trackers", `up to ${await number("shared/trackers.js", "TRACKER_PUSH_LIMIT")} per click`],
     ["callrail", `import the last ${await number("shared/callrail.js", "CALLRAIL_FIRST_SYNC_DAYS")} days`],
     ["site-migration", `the Wayback Machine, up to ${await number("shared/migration-kit.js", "MIGRATION_URL_LIMIT")}`],
@@ -241,5 +248,8 @@ test("help and support answers say plainly when an owner switch keeps a feature 
     (await (await fetchWith(env, "/api/support/answers")).json()).answers.find((entry) => entry.id === "affiliates");
   assert.match((await affiliate({ WAITLIST_DB: createTestD1() })).answer, /^Not yet/);
   assert.match((await affiliate(on)).answer, /^Yes/);
+  assert.match(await (await get("/docs/company-sso")).text(), /isn(’|'|&#39;)t switched on yet/);
+  const sso = { WAITLIST_DB: createTestD1(), GOOGLE_SSO_CLIENT_ID: "id", GOOGLE_SSO_CLIENT_SECRET: "secret" };
+  assert.doesNotMatch(await (await fetchWith(sso, "/docs/company-sso")).text(), /switched on yet/);
   assert.equal((await affiliate(on)).whenOff, undefined);
 });

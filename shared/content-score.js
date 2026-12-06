@@ -1,6 +1,7 @@
 import { stripRawTextBlocks } from "./html.js";
 
 export const CONTENT_SCORE_MAX_COMPETITORS = 5;
+export const contentWords = (text) => words(text).filter((word) => !STOPWORDS.has(word));
 
 const STOPWORDS = new Set(
   (
@@ -59,10 +60,11 @@ export function extractContentFacts(html = "", url = "") {
   const main = mainHtml(raw);
   const text = textOf(main);
   const tokens = words(text);
-  const headings = [...main.matchAll(/<h([2-3])[^>]*>([\s\S]*?)<\/h\1>/gi)]
-    .map((match) => textOf(match[2]))
-    .filter(Boolean)
+  const outline = [...main.matchAll(/<h([2-3])[^>]*>([\s\S]*?)<\/h\1>/gi)]
+    .map((match) => ({ level: Number(match[1]), text: textOf(match[2]).slice(0, 200) }))
+    .filter((heading) => heading.text)
     .slice(0, 60);
+  const headings = outline.map((heading) => heading.text);
   const title = textOf(raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "");
   const h1 = textOf(raw.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "");
   const schemaTypes = [...new Set([...raw.matchAll(/"@type"\s*:\s*"([^"]+)"/g)].map((match) => match[1]).slice(0, 30))];
@@ -72,6 +74,7 @@ export function extractContentFacts(html = "", url = "") {
     h1,
     wordCount: tokens.length,
     headings,
+    outline,
     questions: headings.filter((heading) => heading.endsWith("?")).length,
     images: (main.match(/<img\b/gi) || []).length,
     lists: (main.match(/<(ul|ol)\b/gi) || []).length,
@@ -102,60 +105,89 @@ export function keywordPlacement(facts, keyword) {
   };
 }
 
-export function buildContentScore({ keyword = "", page, competitors = [] } = {}) {
+const headingKey = (heading) => words(heading).filter((word) => !STOPWORDS.has(word) && word.length > 2);
+
+/** @param {{ keyword?: string, competitors?: any[] }} [input] */
+export function buildContentBenchmark({ keyword = "", competitors = [] } = {}) {
   const rivals = competitors.filter((facts) => facts && facts.wordCount >= 50).slice(0, CONTENT_SCORE_MAX_COMPETITORS);
-  if (!page || !rivals.length) return { status: "empty", keyword };
+  if (!rivals.length) return null;
   const needed = Math.max(2, Math.ceil(rivals.length / 2));
+  const wordCount = median(rivals.map((facts) => facts.wordCount));
   const usage = new Map();
   for (const facts of rivals) {
-    for (const [term, count] of facts.terms) {
+    const terms = facts.terms instanceof Map ? facts.terms : new Map(facts.terms || []);
+    for (const [term, count] of terms) {
       const entry = usage.get(term) || { term, pages: 0, rates: [] };
       entry.pages += 1;
       entry.rates.push(per1000(count, facts.wordCount));
       usage.set(term, entry);
     }
   }
-  const common = [...usage.values()]
+  const terms = [...usage.values()]
     .filter((entry) => entry.pages >= Math.min(needed, rivals.length))
     .map((entry) => ({
       term: entry.term,
       competitors: entry.pages,
-      typical: Math.max(1, Math.round((median(entry.rates) * median(rivals.map((facts) => facts.wordCount))) / 1000)),
-      yours: page.terms.get(entry.term) || 0,
+      typical: Math.max(1, Math.round((median(entry.rates) * wordCount) / 1000)),
       bigram: entry.term.includes(" ")
     }))
     .sort((a, b) => b.competitors - a.competitors || Number(b.bigram) - Number(a.bigram) || b.typical - a.typical)
     .slice(0, 150);
+  const rivalHeadings = new Map();
+  for (const facts of rivals)
+    for (const heading of new Set(facts.headings.map((text) => text.toLowerCase())))
+      rivalHeadings.set(heading, (rivalHeadings.get(heading) || 0) + 1);
+  const rivalSchema = new Map();
+  for (const facts of rivals)
+    for (const type of facts.schemaTypes) rivalSchema.set(type, (rivalSchema.get(type) || 0) + 1);
+  const typical = (field) => median(rivals.map((facts) => facts[field]));
+  return {
+    keyword,
+    needed,
+    wordCount,
+    headings: median(rivals.map((facts) => facts.headings.length)),
+    questions: typical("questions"),
+    images: typical("images"),
+    competitors: rivals.map((facts) => ({
+      url: facts.url,
+      wordCount: facts.wordCount,
+      headings: facts.headings.length
+    })),
+    terms,
+    sections: [...rivalHeadings.entries()]
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+      .slice(0, 60)
+      .map(([heading, count]) => ({ heading, competitors: count })),
+    schema: [...rivalSchema.entries()].map(([type, count]) => ({ type, competitors: count }))
+  };
+}
+
+export function scoreAgainstBenchmark(benchmark, page) {
+  const keyword = benchmark?.keyword || "";
+  if (!page || !benchmark?.competitors?.length) return { status: "empty", keyword };
+  const pageTerms = page.terms instanceof Map ? page.terms : new Map(page.terms || []);
+  const common = (benchmark.terms || []).map((entry) => ({ ...entry, yours: pageTerms.get(entry.term) || 0 }));
   const missing = common.filter((entry) => entry.yours === 0);
   const thin = common.filter((entry) => entry.yours > 0 && entry.yours * 3 < entry.typical);
   const covered = common.length ? (common.length - missing.length - thin.length / 2) / common.length : 1;
-  const targetWords = median(rivals.map((facts) => facts.wordCount));
+  const targetWords = benchmark.wordCount;
   const lengthRatio = targetWords ? Math.min(1, page.wordCount / (targetWords * 0.8)) : 1;
   const placement = keywordPlacement(page, keyword);
   const placementScore = keyword
     ? [placement.title, placement.h1, placement.intro, placement.headings].filter(Boolean).length / 4
     : 1;
   const score = Math.round(covered * 60 + lengthRatio * 25 + placementScore * 15);
-  const rivalHeadings = new Map();
-  for (const facts of rivals)
-    for (const heading of new Set(facts.headings.map((text) => text.toLowerCase())))
-      rivalHeadings.set(heading, (rivalHeadings.get(heading) || 0) + 1);
-  const pageWords = new Set(page.terms.keys());
-  const headingGaps = [...rivalHeadings.entries()]
-    .filter(([heading]) => {
-      const key = words(heading).filter((word) => !STOPWORDS.has(word) && word.length > 2);
+  const pageWords = new Set(pageTerms.keys());
+  const headingGaps = (benchmark.sections || [])
+    .filter(({ heading }) => {
+      const key = headingKey(heading);
       return key.length && key.filter((word) => pageWords.has(word)).length / key.length < 0.5;
     })
-    .sort((a, b) => b[1] - a[1])
     .slice(0, 12)
-    .map(([heading, count]) => ({ heading, competitors: count }));
-  const rivalSchema = new Map();
-  for (const facts of rivals)
-    for (const type of facts.schemaTypes) rivalSchema.set(type, (rivalSchema.get(type) || 0) + 1);
-  const schemaGaps = [...rivalSchema.entries()]
-    .filter(([type, count]) => count >= needed && !page.schemaTypes.includes(type))
-    .map(([type, count]) => ({ type, competitors: count }));
-  const typical = (field) => median(rivals.map((facts) => facts[field]));
+    .map(({ heading, competitors }) => ({ heading, competitors }));
+  const schemaGaps = (benchmark.schema || [])
+    .filter(({ type, competitors }) => competitors >= benchmark.needed && !page.schemaTypes.includes(type))
+    .map(({ type, competitors }) => ({ type, competitors }));
   const actions = [];
   if (page.wordCount < targetWords * 0.8)
     actions.push(`Grow the page from ${page.wordCount} to about ${targetWords} words, covering the topics below.`);
@@ -173,7 +205,7 @@ export function buildContentScore({ keyword = "", page, competitors = [] } = {})
     actions.push(
       `Add sections like "${headingGaps[0].heading}", which ${headingGaps[0].competitors} competing pages have.`
     );
-  if (typical("questions") >= 2 && page.questions < 2)
+  if (benchmark.questions >= 2 && page.questions < 2)
     actions.push("Answer the common questions in question-style headings, as the competing pages do.");
   if (schemaGaps.length) actions.push(`Add ${schemaGaps.map((gap) => gap.type).join(", ")} structured data.`);
   return {
@@ -190,15 +222,11 @@ export function buildContentScore({ keyword = "", page, competitors = [] } = {})
       placement
     },
     benchmark: {
-      competitors: rivals.map((facts) => ({
-        url: facts.url,
-        wordCount: facts.wordCount,
-        headings: facts.headings.length
-      })),
+      competitors: benchmark.competitors,
       wordCount: targetWords,
-      headings: median(rivals.map((facts) => facts.headings.length)),
-      questions: typical("questions"),
-      images: typical("images")
+      headings: benchmark.headings,
+      questions: benchmark.questions,
+      images: benchmark.images
     },
     terms: [...missing, ...thin, ...common.filter((entry) => !missing.includes(entry) && !thin.includes(entry))]
       .slice(0, 40)
@@ -214,4 +242,34 @@ export function buildContentScore({ keyword = "", page, competitors = [] } = {})
     schemaGaps,
     actions
   };
+}
+
+/** @param {{ keyword?: string, page?: any, competitors?: any[] }} [input] */
+export function buildContentScore({ keyword = "", page, competitors = [] } = {}) {
+  const benchmark = buildContentBenchmark({ keyword, competitors });
+  if (!page || !benchmark) return { status: "empty", keyword };
+  return scoreAgainstBenchmark(benchmark, page);
+}
+
+const escapeText = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function draftHtml({ title = "", body = "" } = {}) {
+  const source = String(body || "").slice(0, 400_000);
+  const html = /<(p|h[1-6]|ul|ol|li|div|section|article|table|img|br)\b/i.test(source)
+    ? source
+    : source
+        .split(/\r?\n/)
+        .map((line) => {
+          const text = line.trim();
+          const heading = text.match(/^(#{1,3})\s+(.+)$/);
+          if (heading) return `<h${heading[1].length}>${escapeText(heading[2])}</h${heading[1].length}>`;
+          if (/^[-*]\s+/.test(text)) return `<ul><li>${escapeText(text.replace(/^[-*]\s+/, ""))}</li></ul>`;
+          return text ? `<p>${escapeText(text)}</p>` : "";
+        })
+        .join("\n");
+  return `<html><head><title>${escapeText(title)}</title></head><body><main>${html}</main></body></html>`;
+}
+
+export function scoreDraft(benchmark, { title = "", body = "", url = "" } = {}) {
+  return scoreAgainstBenchmark(benchmark, extractContentFacts(draftHtml({ title, body }), url));
 }
