@@ -16,19 +16,21 @@ const RECENT_DAYS = 3;
 async function dueFeedbackAsks(env, now) {
   const since = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT r.owner_email, r.target_host,
-       (SELECT score FROM audit_reports a WHERE a.owner_email = r.owner_email AND a.target_host = r.target_host
-         AND a.score IS NOT NULL ORDER BY a.created_at ASC LIMIT 1) AS first_score,
-       (SELECT score FROM audit_reports a WHERE a.owner_email = r.owner_email AND a.target_host = r.target_host
-         AND a.score IS NOT NULL ORDER BY a.created_at DESC LIMIT 1) AS latest_score
-     FROM audit_reports r
-     WHERE r.owner_email IS NOT NULL AND r.owner_email <> '' AND r.target_host IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = r.owner_email AND l.kind = ?)
-     GROUP BY r.owner_email, r.target_host
-     HAVING COUNT(*) >= 2 AND MAX(r.created_at) >= ?
-     LIMIT 50`
+    `SELECT * FROM (
+       SELECT r.owner_email, r.target_host,
+         (SELECT score FROM audit_reports a WHERE a.owner_email = r.owner_email AND a.target_host = r.target_host
+           AND a.score IS NOT NULL ORDER BY a.created_at ASC LIMIT 1) AS first_score,
+         (SELECT score FROM audit_reports a WHERE a.owner_email = r.owner_email AND a.target_host = r.target_host
+           AND a.score IS NOT NULL ORDER BY a.created_at DESC LIMIT 1) AS latest_score
+       FROM audit_reports r
+       WHERE r.created_at >= ? AND r.owner_email IS NOT NULL AND r.owner_email <> '' AND r.target_host IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = r.owner_email AND l.kind = ?)
+       GROUP BY r.owner_email, r.target_host
+     ) g
+     WHERE g.latest_score - g.first_score >= ?
+     ORDER BY g.owner_email, g.target_host LIMIT 50`
   )
-    .bind(ASK_KIND, since)
+    .bind(since, ASK_KIND, MIN_GAIN)
     .all();
   const seen = new Set();
   return results.filter((row) => {
