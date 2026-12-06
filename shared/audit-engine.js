@@ -160,6 +160,7 @@ import {
   summariseAgentProbes
 } from "./agent-readiness.js";
 import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-quality.js";
+import { agentFormFacts } from "./agent-jobs.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
 import {
   ampProbeTargets,
@@ -3462,7 +3463,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
       tools: agentToolFacts(html),
       declaredTools: webmcpPageTools(html),
-      head: agentHeadLinks(head, base.href)
+      head: agentHeadLinks(head, base.href),
+      jobs: agentFormFacts(html)
     },
     qualityFacts: {
       sentences: qualityTextFacts(

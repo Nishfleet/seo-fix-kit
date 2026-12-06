@@ -35,6 +35,7 @@ const FILE_AREAS = {
   "ai-answer-readiness.js": "ai",
   "agent-readiness.js": "ai",
   "agent-tool-quality.js": "ai",
+  "agent-jobs.js": "ai",
   "geo-readiness.js": "ai",
   "entity-rules.js": "ai",
   "vertical-rules.js": "industry",

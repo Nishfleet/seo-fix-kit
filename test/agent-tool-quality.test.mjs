@@ -118,9 +118,12 @@ test("our own MCP server card passes the test we sell", async () => {
   assert.ok(tools.length >= 20, `only ${tools.length} tools`);
   const check = agentToolQualityCheck(tools);
   assert.deepEqual(
-    check.weak.map((tool) => `${tool.name} ${tool.score}/6 missing ${tool.missing.join(",")}`),
+    check.tools
+      .filter((tool) => tool.score < 3)
+      .map((tool) => `${tool.name} ${tool.score}/6 missing ${tool.missing.join(",")}`),
     [],
-    "every SEO Fix Kit MCP tool scores 4/6 or better"
+    "every SEO Fix Kit MCP tool says what it does plus when to use it, its inputs, output, limits or an example"
   );
+  assert.ok(check.average >= 4.5, `our tools average ${check.average}/6; add when-to-use, returns and an example`);
   assert.deepEqual(check.duplicates, []);
 });
