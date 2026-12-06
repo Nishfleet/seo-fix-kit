@@ -212,6 +212,15 @@ SEO details (`shared/local-seo-pack.js`, `worker/lib/local-citations.js`):
   Business Connect can't be searched, so they are listed "check by hand".
   Capped at 15 directories (Fix Pack) or 30 (Pro, Agency) per audit, cached
   14 days, $0.001 each, inside the same monthly allowance.
+- **Rival citation gap** (`shared/citation-gap.js`): for the top 5 Maps rivals
+  (3 on Fix Pack), one serper.dev search `"Rival Name" "phone"` each (name and
+  city when there is no phone), plus one for your own business. Sites that
+  mention a rival by name or phone are collected by registrable domain.
+  Social, review and search sites, each business's own domain, and anywhere you
+  are already listed are dropped. Each site is ranked by how many rivals it
+  lists. Sites shared by 2 or more rivals become a finding; every gap row is
+  in the panel and appended to `citations.csv`. Up to 6 calls per audit at
+  $0.001, cached 14 days, inside the same allowance.
 - **Profile consistency**: the Maps listing's name, primary category and
   website against the name you entered, the categories the local leaders use,
   and this domain.

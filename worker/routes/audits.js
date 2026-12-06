@@ -79,7 +79,7 @@ import { marketFor } from "../../shared/keyword-volume.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
-import { localCitationsForAudit } from "../lib/local-citations.js";
+import { competitorCitationsForAudit, localCitationsForAudit } from "../lib/local-citations.js";
 import { cruxHistoryForAudit } from "../lib/crux-history.js";
 import { importHistoryForAudit } from "../lib/import-history.js";
 import { localDepthForAudit } from "../lib/local-depth.js";
@@ -1011,6 +1011,13 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
       keywords: importedKeywordRows.length > 0
     })
   ]);
+  const citationGap = await competitorCitationsForAudit(env, row, { localSeo, localRankGrid, localCitations }).catch(
+    () => null
+  );
+  if (citationGap) {
+    localCitations.gap = citationGap.status === "ready" ? citationGap : null;
+    localCitations.warnings = [...(localCitations.warnings || []), ...(citationGap.warnings || [])];
+  }
   const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);
   return {
     searchData,
