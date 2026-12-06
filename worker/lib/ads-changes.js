@@ -13,6 +13,12 @@ import {
   microsoftAdsConfigured,
   microsoftClient
 } from "./microsoft-ads.js";
+import {
+  loadOpenaiAdsConnection,
+  openaiAdsClientFor,
+  openaiAdsConfigured,
+  pauseOpenaiCampaigns
+} from "./openai-ads.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 
 export const MAX_CHANGES_PER_CALL = 50;
@@ -92,7 +98,19 @@ export function budgetOperations(customerId, changes = [], platform = "google") 
     }));
 }
 
+export function campaignPauseOperations(changes = []) {
+  return changes
+    .filter((change) => change.type === "pause_campaign" && /^[A-Za-z0-9_-]{1,64}$/.test(change.campaignId || ""))
+    .map((change) => ({
+      change,
+      kind: "pause_campaign",
+      campaign: change.campaigns?.[0] || { id: change.campaignId, name: "" },
+      target: change.campaignId
+    }));
+}
+
 export function changeOperations(customerId, changes = [], platform = "google") {
+  if (platform === "openai") return campaignPauseOperations(changes);
   return [
     ...negativeOperations(customerId, changes).map((op) => ({ ...op, kind: "negative", target: op.campaign.id })),
     ...pauseOperations(customerId, changes),
@@ -123,9 +141,14 @@ async function appliedInAccount(env, ownerEmail, customerId) {
   return rows.results || [];
 }
 
-export const ADS_PLATFORMS = Object.freeze(["google", "microsoft"]);
+export const ADS_PLATFORMS = Object.freeze(["google", "microsoft", "openai"]);
+const PLATFORMS = {
+  google: { field: "account", label: "Google Ads", prefix: "" },
+  microsoft: { field: "microsoftAccount", label: "Microsoft Advertising", prefix: "ms:" },
+  openai: { field: "openaiAccount", label: "OpenAI Ads", prefix: "oa:" }
+};
 
-const accountKey = (platform, customerId) => (platform === "microsoft" ? `ms:${customerId}` : customerId);
+const accountKey = (platform, customerId) => `${PLATFORMS[platform]?.prefix || ""}${customerId}`;
 
 async function googleWriter(env, ownerEmail, account, customerId, fetcher) {
   if (!adsAccountReady(env)) throw new AdsChangeError("Google Ads isn't switched on yet.", 503, "ADS_OFF");
@@ -199,6 +222,18 @@ async function microsoftWriter(env, ownerEmail, account, customerId, fetcher) {
   };
 }
 
+async function openaiWriter(env, ownerEmail, account, customerId, fetcher) {
+  if (!openaiAdsConfigured(env)) throw new AdsChangeError("OpenAI Ads isn't switched on yet.", 503, "ADS_OFF");
+  const connection = await loadOpenaiAdsConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active" || (connection.account_id && connection.account_id !== customerId))
+    throw new AdsChangeError("Paste your OpenAI Ads key for this account on Sites first.", 409, "ADS_NOT_CONNECTED");
+  return async (ops) =>
+    pauseOpenaiCampaigns(
+      await openaiAdsClientFor(env, connection, fetcher),
+      ops.map((op) => op.target)
+    );
+}
+
 export async function applyAdsChanges(
   env,
   { ownerEmail, accessMode, reportId, report, changeIds, platform = "google" },
@@ -207,14 +242,19 @@ export async function applyAdsChanges(
   if (!ADS_PLATFORMS.includes(platform)) throw new AdsChangeError("Unknown ads platform.", 400, "UNKNOWN_PLATFORM");
   if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode })))
     throw new AdsChangeError("Applying ad changes comes with the paid plans.", 402, "PAID_FEATURE_LOCKED");
-  const account = platform === "microsoft" ? report?.paidAds?.microsoftAccount : report?.paidAds?.account;
-  const label = platform === "microsoft" ? "Microsoft Advertising" : "Google Ads";
-  const customerId = digits(account?.account?.id);
+  const { field, label } = PLATFORMS[platform];
+  const account = report?.paidAds?.[field];
+  const customerId =
+    platform === "openai"
+      ? /^[A-Za-z0-9_-]{1,64}$/.test(account?.account?.id || "")
+        ? account.account.id
+        : ""
+      : digits(account?.account?.id);
   if (!customerId) throw new AdsChangeError(`This report has no ${label} account audit.`, 409, "NO_ADS_ACCOUNT");
   const changes = selectChanges(account, changeIds);
   if (!changes.length)
     throw new AdsChangeError("None of those changes are proposed in this report.", 400, "UNKNOWN_CHANGES");
-  const write = await (platform === "microsoft" ? microsoftWriter : googleWriter)(
+  const write = await { google: googleWriter, microsoft: microsoftWriter, openai: openaiWriter }[platform](
     env,
     ownerEmail,
     account,
@@ -318,7 +358,12 @@ export async function publishAdDraft(
   { ownerEmail, accessMode, reportId, report, platform = "google", draft: input },
   { fetcher } = {}
 ) {
-  if (!ADS_PLATFORMS.includes(platform)) throw new AdsChangeError("Unknown ads platform.", 400, "UNKNOWN_PLATFORM");
+  if (!["google", "microsoft"].includes(platform))
+    throw new AdsChangeError(
+      "Publishing ad drafts works with Google Ads and Microsoft Advertising.",
+      400,
+      "UNKNOWN_PLATFORM"
+    );
   if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode })))
     throw new AdsChangeError("Publishing ads comes with the paid plans.", 402, "PAID_FEATURE_LOCKED");
   const account = platform === "microsoft" ? report?.paidAds?.microsoftAccount : report?.paidAds?.account;

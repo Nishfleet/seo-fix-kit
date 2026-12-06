@@ -45,6 +45,7 @@ const OWNER_TABLES = [
   "client_report_suppressions",
   "client_report_tokens",
   "microsoft_ads_connections",
+  "openai_ads_connections",
   "vendor_connections",
   "vendor_spend",
   "oauth_codes",
@@ -52,6 +53,7 @@ const OWNER_TABLES = [
   "site_profiles",
   "saved_views",
   "local_snapshots",
+  "gbp_posts",
   "retention_actions"
 ];
 const R2_DELETE_CHUNK = 1000;

@@ -836,7 +836,8 @@ export function createAuditEngine({
       clickIdProbes: siteProbes.clickIdProbes,
       keywordRows: keywordInput,
       account: options.adsAccount,
-      microsoftAccount: options.microsoftAdsAccount
+      microsoftAccount: options.microsoftAdsAccount,
+      openaiAccount: options.openaiAdsAccount
     });
     adopt("platformSeoAudit", buildPlatformSeoAudit(report));
     const storeMarkup = buildStoreMarkupAudit(report, { googleListings: options.googleListings });
@@ -5886,7 +5887,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-06T09:28:08Z",
   "/ai-prompts": "2026-12-06T09:28:08Z",
   "/docs": "2026-12-06T13:52:45Z",
-  "/docs/api": "2026-12-06T14:01:48Z",
+  "/docs/api": "2026-12-06T16:14:15Z",
   "/docs/first-audit": "2026-12-06T09:28:08Z",
   "/docs/verify-site": "2026-12-06T09:28:08Z",
   "/docs/add-sites-in-bulk": "2026-12-06T09:28:08Z",
@@ -5906,7 +5907,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ai-visibility": "2026-12-06T09:28:08Z",
   "/docs/rank-tracking": "2026-12-06T13:52:45Z",
   "/docs/backlinks": "2026-12-06T14:08:54Z",
-  "/docs/keyword-research": "2026-12-06T14:01:48Z",
+  "/docs/keyword-research": "2026-12-06T16:14:15Z",
   "/docs/post-stack": "2026-12-06T09:28:08Z",
   "/docs/agency-white-label": "2026-12-06T09:28:08Z",
   "/docs/report-domains": "2026-12-06T09:28:08Z",

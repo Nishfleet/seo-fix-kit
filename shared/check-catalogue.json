@@ -679,6 +679,20 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "ChatGPT ads with no conversions recorded",
+    "severity": "warning",
+    "area": "ads",
+    "source": "openai-ads-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "ChatGPT campaigns spending with no clicks",
+    "severity": "warning",
+    "area": "ads",
+    "source": "openai-ads-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Google Ads tag runs without consent mode",
     "severity": "warning",
     "area": "ads",
@@ -700,11 +714,25 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "Active ChatGPT campaigns that showed no ads",
+    "severity": "notice",
+    "area": "ads",
+    "source": "openai-ads-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Ad pixels load with no consent banner",
     "severity": "notice",
     "area": "ads",
     "source": "paid-ads.js",
     "issue": "tracking-tags"
+  },
+  {
+    "title": "ChatGPT ads people scroll past",
+    "severity": "notice",
+    "area": "ads",
+    "source": "openai-ads-audit.js",
+    "issue": ""
   },
   {
     "title": "Consent mode is missing the v2 ad signals",
@@ -1082,6 +1110,13 @@
     "severity": "warning",
     "area": "content",
     "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Calls, clicks and directions from your Google profile fell …%",
+    "severity": "warning",
+    "area": "content",
+    "source": "gbp-performance.js",
     "issue": ""
   },
   {

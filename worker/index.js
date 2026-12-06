@@ -14,6 +14,7 @@ import * as support from "./routes/support.js";
 import * as roadmap from "./routes/roadmap.js";
 import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as microsoftAds from "./routes/microsoft-ads.js";
+import * as openaiAds from "./routes/openai-ads.js";
 import * as github from "./routes/github.js";
 import * as gitlab from "./routes/gitlab.js";
 import * as channels from "./routes/channels.js";
@@ -121,6 +122,7 @@ import * as highLevel from "./routes/gohighlevel.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
+import * as gbpPosts from "./routes/gbp-posts.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
@@ -449,6 +451,9 @@ app.get("/api/microsoft-ads", route(microsoftAds.getMicrosoftAdsStatus));
 app.post("/api/microsoft-ads/connect", route(microsoftAds.startMicrosoftAdsConnect));
 app.get("/api/microsoft-ads/callback", route(microsoftAds.finishMicrosoftAdsConnect));
 app.delete("/api/microsoft-ads", route(microsoftAds.deleteMicrosoftAdsConnection));
+app.get("/api/openai-ads", route(openaiAds.getOpenaiAdsStatus));
+app.put("/api/openai-ads", route(openaiAds.saveOpenaiAdsKey));
+app.delete("/api/openai-ads", route(openaiAds.deleteOpenaiAdsKey));
 app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
 app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
 app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnect));
@@ -589,6 +594,8 @@ for (const path of [
   "/api/reports/:id/reviews",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
+  "/api/reports/:id/gbp-posts",
+  "/api/reports/:id/gbp-posts/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/rank-depth",
   "/api/reports/:id/rank-devices",
@@ -728,6 +735,9 @@ app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutrea
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
+app.get("/api/reports/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
+app.post("/api/reports/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
+app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
