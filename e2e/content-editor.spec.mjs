@@ -28,7 +28,7 @@ test("an owner writes a draft and the content score rises as they type", async (
   const value = meter("Content score");
   const facts = meter("Fact coverage");
   const empty = await value();
-  await expect(score.getByText("0 of 3 key facts the top pages share.")).toBeVisible();
+  await expect(score.getByText("You cover 0 of 3 key facts the top pages share.")).toBeVisible();
   await editor.getByLabel("Title tag").fill("Kitchen widgets: sizes and warranty");
   await editor
     .getByLabel(/^Draft/)

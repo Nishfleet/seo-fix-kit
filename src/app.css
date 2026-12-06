@@ -7175,18 +7175,7 @@
 }
 
 .issue-comment-delete {
-  background: none;
-  border: 0;
-  color: var(--ink-muted);
-  cursor: pointer;
-  font: inherit;
   margin-inline-start: auto;
-  padding: 0;
-}
-
-.issue-comment-delete:hover,
-.issue-comment-delete:focus-visible {
-  color: var(--error);
 }
 
 .issue-comment-form {

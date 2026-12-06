@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { loadAutopilot, saveAutopilot } from "../../lib/requests.js";
 
 const RUN_LABELS = {
@@ -15,7 +16,8 @@ const when = (value) =>
 export default function AutopilotSettings({ reportId, connectionId }) {
   const queryClient = useQueryClient();
   const queryKey = ["report", reportId, "autopilot"];
-  const { data } = useQuery({ queryKey, queryFn: () => loadAutopilot(reportId), enabled: Boolean(reportId) });
+  const autopilot = useQuery({ queryKey, queryFn: () => loadAutopilot(reportId), enabled: Boolean(reportId) });
+  const { data } = autopilot;
   const settings = data?.settings || {};
   const current = {
     enabled: Boolean(settings.enabled),
@@ -28,7 +30,17 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       saveAutopilot(reportId, { ...current, connectionId, ...changes }),
     onSuccess: (result) => queryClient.setQueryData(queryKey, result)
   });
-  if (!data) return null;
+  if (autopilot.isError) return <LoadError message={autopilot.error?.message} onRetry={() => autopilot.refetch()} />;
+  if (!data) return reportId ? <SkeletonRows label="Loading Autopilot" rows={2} /> : null;
+  if (data.included === false && !current.enabled)
+    return (
+      <details className="cms-edge">
+        <summary>Autopilot</summary>
+        <p>
+          {data.planMessage} <a href="/beta/billing">See plans</a>
+        </p>
+      </details>
+    );
   const toggleKind = (id) =>
     save.mutate({
       kinds: current.kinds.includes(id) ? current.kinds.filter((kind) => kind !== id) : [...current.kinds, id]

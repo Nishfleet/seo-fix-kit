@@ -54,9 +54,9 @@ export default function RankDevices({ reportId, current }) {
       </div>
       <p className="field-note">
         {!settings.mobileReady
-          ? "Mobile checks turn on once the DataForSEO results provider is connected."
+          ? "Mobile checks aren’t available yet."
           : settings.devices === "both"
-            ? "Both checks half as many keywords on each device, so your plan’s checks stay the same."
+            ? "Each device gets half your keywords, so your plan’s checks stay the same."
             : "Most searches happen on phones, where positions often differ."}
         {changed && " Applies from your next audit."}
       </p>

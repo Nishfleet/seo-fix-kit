@@ -49,5 +49,6 @@ test("a comment on a repair board item mentions a teammate picked from the @ men
   });
 
   await comment.getByRole("button", { name: "Delete" }).click();
+  await comment.getByRole("button", { name: "Delete comment" }).click();
   await expect(card.locator(".issue-comment")).toHaveCount(0);
 });

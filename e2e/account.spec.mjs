@@ -935,9 +935,7 @@ test("a report shows each keyword's ranking trend and compares periods", async (
   const devices = panel.getByRole("group", { name: "Device for rank checks" });
   await expect(devices.getByRole("button", { name: "Desktop", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(devices.getByRole("button", { name: "Mobile", exact: true })).toBeDisabled();
-  await expect(
-    panel.getByText("Mobile checks turn on once the DataForSEO results provider is connected.", { exact: false })
-  ).toBeVisible();
+  await expect(panel.getByText("Mobile checks aren’t available yet.", { exact: false })).toBeVisible();
   await expect(panel.getByText("Dropped out")).toBeVisible();
   await expect(panel.getByRole("img", { name: /widget pricing: #14 on .*#3 on/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");

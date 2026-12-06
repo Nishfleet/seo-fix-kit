@@ -42,6 +42,8 @@ function buildInit({ method, body, headers, signal, credentials = "same-origin",
   return init;
 }
 
+const OFFLINE_MESSAGE = "We couldn’t reach SEO Fix Kit. Check your connection and try again.";
+
 /** @param {string} path
  * @param {ApiRequestOptions} [options]
  */
@@ -49,7 +51,14 @@ export async function apiRequest(path, options = {}) {
   const init = options.init
     ? { ...options.init, ...(options.signal ? { signal: options.signal } : {}) }
     : buildInit(options);
-  const response = await fetch(path, init);
+  let response;
+  try {
+    response = await fetch(path, init);
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    const offline = { ok: false, status: 0 };
+    return { response: offline, payload: { error: OFFLINE_MESSAGE }, ok: false, status: 0 };
+  }
   const payload = await response.json().catch(() => ({}));
   return { response, payload, ok: response.ok, status: response.status };
 }
