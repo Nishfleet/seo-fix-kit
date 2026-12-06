@@ -42,6 +42,7 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { resumeHostWork, stopHostWork } from "../lib/site-lifecycle.js";
 import { publishedClientSummary, SUMMARY_ITEMS } from "../lib/client-summary.js";
+import { clientEmailState, clientScheduleFor, sendReportToClients } from "../lib/client-send.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
 import {
   checkQuotaSet,
@@ -249,8 +250,19 @@ export async function listAgencyClients(request, env) {
     (client) => client.host
   );
   const listed = new Map(list.flatMap((client) => hostVariants(client.host).map((host) => [host, client])));
+  const held = await env.WAITLIST_DB.prepare(
+    `SELECT target_host, pending_client_report_id, pending_client_since FROM audit_schedules WHERE owner_email = ?
+      AND status = 'active' AND pending_client_report_id IS NOT NULL`
+  )
+    .bind(owner)
+    .all()
+    .catch(() => ({ results: [] }));
   for (const client of list) {
     client.access = accessChecklist(accessRows.results.filter((row) => row.host === client.host));
+    const hold = held.results.find((row) => hostVariants(client.host).includes(row.target_host));
+    client.awaitingApproval = hold
+      ? { reportId: hold.pending_client_report_id, since: hold.pending_client_since || "" }
+      : null;
   }
   const newIntake = [];
   for (const submission of submissions) {
@@ -998,7 +1010,10 @@ export async function getClientSummary(request, env, params) {
     note: stored?.note || "",
     published: Boolean(stored?.published),
     publishedAt: stored?.publishedAt || "",
-    recentWork: unlocked ? await recentWork(env, access.ownerEmail, row.target_host) : []
+    recentWork: unlocked ? await recentWork(env, access.ownerEmail, row.target_host) : [],
+    clientEmail: unlocked
+      ? clientEmailState(await clientScheduleFor(env, access.ownerEmail, row.target_host), row.id)
+      : clientEmailState(null)
   });
 }
 
@@ -1009,10 +1024,55 @@ const SummaryEditBody = body({
   problems: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
   nextSteps: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
   note: z.string().max(4000).nullish(),
-  published: z.boolean().nullish()
+  published: z.boolean().nullish(),
+  send: z.boolean().nullish()
 });
 
-export async function updateClientSummary(request, env, params) {
+const CLIENT_SENDS_PER_DAY = 20;
+
+async function clientSendQuota(env, owner) {
+  const day = dayWindow(new Date());
+  return checkQuotaSet(env, [
+    {
+      bucket: `client-send:${day.key}:${await sha256Hex(owner)}`,
+      limit: CLIENT_SENDS_PER_DAY,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: `You can email ${CLIENT_SENDS_PER_DAY} client reports by hand a day. Try again tomorrow.`
+    }
+  ]);
+}
+
+async function sendNow(env, { owner, row, origin }) {
+  const quota = await clientSendQuota(env, owner);
+  if (!quota.ok) return { error: jsonNoStore({ error: quota.error }, 429) };
+  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || origin || "https://seofixkit.com").replace(/\/+$/, "");
+  const result = await sendReportToClients(env, { owner, row, appOrigin });
+  if (result.reason === "no-recipients")
+    return {
+      error: jsonNoStore(
+        { error: "Add client emails to this site’s scheduled check first.", code: "NO_CLIENT_EMAILS" },
+        409
+      )
+    };
+  if (!result.sent && result.reason)
+    return { error: jsonNoStore({ error: "The report email couldn’t be sent. Try again later." }, 503) };
+  if (result.sent && row.target_host)
+    await logWork(env, owner, row.target_host, "summary", `Report emailed to ${result.sent} client address(es)`);
+  return { sent: { count: result.sent, failed: result.failed || [], summaryIncluded: result.summaryIncluded } };
+}
+
+export async function sendReportToClientsNow(request, env, params, origin) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const row = await ownerReportRow(env, String(params.id || ""), gate.access);
+  if (!row) return json({ error: "Report not found." }, 404);
+  const done = await sendNow(env, { owner: gate.owner, row, origin });
+  if (done.error) return done.error;
+  return jsonNoStore({ ok: true, sent: done.sent, clientEmail: clientEmailState(null) });
+}
+
+export async function updateClientSummary(request, env, params, origin) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   const parsed = await parseJsonBody(request, SummaryEditBody);
@@ -1060,7 +1120,15 @@ export async function updateClientSummary(request, env, params) {
     .run();
   if (published && !current.published && row.target_host)
     await logWork(env, gate.owner, row.target_host, "summary", `Client summary published: ${summary.headline}`);
+  let sent = null;
+  if (parsed.data.send && publishedAt) {
+    const done = await sendNow(env, { owner: gate.owner, row, origin });
+    if (done.error) return done.error;
+    sent = done.sent;
+  }
   return jsonNoStore({
+    sent,
+    clientEmail: clientEmailState(await clientScheduleFor(env, gate.owner, row.target_host), row.id),
     ok: true,
     unlocked: true,
     enabled: translatorConfigured(env),

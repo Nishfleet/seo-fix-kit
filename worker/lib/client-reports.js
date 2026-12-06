@@ -54,7 +54,10 @@ export function scheduleClientResponse(row = {}) {
     clientEmails: all.filter((item) => !item.unsubscribedAt).map((item) => item.email),
     unsubscribedEmails: all.filter((item) => item.unsubscribedAt).map((item) => item.email),
     clientName: row.client_name || "",
-    clientSummaryMode: SUMMARY_MODES.includes(row.client_summary_mode) ? row.client_summary_mode : "off"
+    clientSummaryMode: SUMMARY_MODES.includes(row.client_summary_mode) ? row.client_summary_mode : "off",
+    clientSummaryFallback: row.client_summary_fallback === "skip" ? "skip" : "send",
+    awaitingApprovalReportId: row.pending_client_report_id || "",
+    awaitingApprovalSince: row.pending_client_report_id ? row.pending_client_since || "" : ""
   };
 }
 
@@ -157,17 +160,19 @@ function summaryEmailParts(summary) {
   return { html, text };
 }
 
-export function summaryReviewMessage({ clientName, host, headline, reviewUrl }) {
+export function summaryReviewMessage({ clientName, host, headline, reviewUrl, held = false, fallback = "send" }) {
   const who = clientName || host;
-  const subject = `Review the client summary for ${who}`;
+  const subject = held ? `Approve the report for ${who}` : `Review the client summary for ${who}`;
   const lead = `This week’s report for ${who} is in, and we drafted a plain-language summary for your client: “${headline}”.`;
-  const next = "Read it, edit anything you want, and publish it. Your client only sees it once you publish.";
+  const next = held
+    ? `We’re holding the report email until you approve it. Edit anything you want, then press Approve and send. If you don’t within ${72 / 24} days, ${fallback === "skip" ? "we won’t send this one" : "we’ll send it without the summary"}.`
+    : "Read it, edit anything you want, and publish it. Your client only sees it once you publish.";
   const html = [
-    emailEyebrow("Summary ready to review", "good"),
+    emailEyebrow(held ? "Waiting for your approval" : "Summary ready to review", "good"),
     emailHeading(subject),
     emailText(lead),
     emailText(next),
-    emailButton(reviewUrl, "Review the summary"),
+    emailButton(reviewUrl, held ? "Review and send" : "Review the summary"),
     emailFootnote("You get this because client summaries on this schedule wait for your review.")
   ].join("");
   const text = [subject, "", lead, "", next, "", `Review: ${reviewUrl}`].join("\n");

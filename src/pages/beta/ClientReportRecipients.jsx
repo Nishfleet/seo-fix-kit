@@ -8,12 +8,12 @@ import { sentences } from "../../lib/sentences.js";
 
 const SUMMARY_MODES = [
   ["off", "Don’t write a summary"],
-  ["review", "Write a draft for me to review"],
+  ["review", "Draft it and hold the email for my approval"],
   ["publish", "Write it and send it"]
 ];
 
 const SUMMARY_SAVED = {
-  review: "We’ll draft a client summary after each check and email you to review it.",
+  review: "After each check we’ll draft a summary and hold the client email until you approve it.",
   publish: "Each report email includes an AI-written summary."
 };
 
@@ -25,6 +25,7 @@ export function ClientReportRecipients({ schedule }) {
   const [emails, setEmails] = useState(saved.join(", "));
   const [clientName, setClientName] = useState(schedule.clientName || "");
   const [summaryMode, setSummaryMode] = useState(schedule.clientSummaryMode || "off");
+  const [fallback, setFallback] = useState(schedule.clientSummaryFallback || "send");
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState(/** @type {string | string[]} */ (""));
 
@@ -37,7 +38,7 @@ export function ClientReportRecipients({ schedule }) {
         .split(/[\s,;]+/)
         .map((value) => value.trim())
         .filter(Boolean);
-      const result = await saveScheduleClients(schedule.id, list, clientName, summaryMode);
+      const result = await saveScheduleClients(schedule.id, list, clientName, summaryMode, fallback);
       await queryClient.invalidateQueries({ queryKey: queryKeys.account });
       const active = result?.schedule?.clientEmails || list;
       const skipped = list.filter((email) =>
@@ -102,6 +103,19 @@ export function ClientReportRecipients({ schedule }) {
               </option>
             ))}
           </select>
+          {summaryMode === "review" && (
+            <>
+              <label htmlFor={`client-fallback-${schedule.id}`}>If you don’t approve within 3 days</label>
+              <select
+                id={`client-fallback-${schedule.id}`}
+                onChange={(event) => setFallback(event.target.value)}
+                value={fallback}
+              >
+                <option value="send">Send the report without the summary</option>
+                <option value="skip">Don’t send that report</option>
+              </select>
+            </>
+          )}
           <p className="field-note">
             After each check they get a branded email with a link to the report and the PDF. Replies come to you, and
             they can unsubscribe themselves.

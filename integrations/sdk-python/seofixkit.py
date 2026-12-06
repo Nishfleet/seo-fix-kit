@@ -131,6 +131,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/client-summary", body=body, query=None)
 
+    def send_report_to_clients(self, params=None):
+        """Email an audit's report to the client now. POST /v1/audits/{audit_id}/send-to-clients"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/send-to-clients", body=None, query=None)
+
     def list_ai_visibility_sites(self):
         """List AI visibility sites. GET /v1/ai-visibility/sites"""
         return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)

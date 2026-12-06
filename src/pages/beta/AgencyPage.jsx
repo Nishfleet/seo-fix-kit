@@ -90,8 +90,36 @@ const LockedCard = () => (
 function ClientsTab({ data }) {
   const active = data.clients.filter((client) => !client.archived);
   const archived = data.clients.filter((client) => client.archived);
+  const awaiting = active.filter((client) => client.awaitingApproval);
   return (
     <>
+      {awaiting.length > 0 && (
+        <section className="app-card" aria-labelledby="agency-awaiting">
+          <div className="app-card-head">
+            <h2 id="agency-awaiting">Awaiting approval ({awaiting.length})</h2>
+          </div>
+          <p className="app-card-text">
+            These clients’ report emails are on hold until you approve the summary. Unapproved reports follow each
+            schedule’s 3-day rule.
+          </p>
+          <ul className="agency-list">
+            {awaiting.map((client) => (
+              <li key={client.host}>
+                <span>
+                  <strong>{client.name || client.host}</strong>
+                  <span className="app-card-subtle">Held since {formatDate(client.awaitingApproval.since)}</span>
+                </span>
+                <a
+                  className="app-button"
+                  href={`/beta/reports/${enc(client.awaitingApproval.reportId)}#client-summary`}
+                >
+                  Review and send
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="app-card" aria-labelledby="agency-portal">
         <div className="app-card-head">
           <h2 id="agency-portal">Client portal</h2>

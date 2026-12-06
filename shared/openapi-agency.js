@@ -110,13 +110,19 @@ export const AGENCY_PATHS = {
     put: {
       operationId: "setClientReport",
       summary: "Set who gets a client's scheduled report",
-      description: `Sets the client emails (up to 5) that get a branded email after each scheduled check, the client name, and the summary mode: off, review (we draft a summary and email you to publish it) or publish (we write it and send it). Leave a field out to keep it. The site needs a scheduled check. ${AGENCY}`,
+      description: `Sets the client emails (up to 5) that get a branded email after each scheduled check, the client name, and the summary mode: off, review (we draft a summary and hold the client email until you approve and send it) or publish (we write it and send it). Leave a field out to keep it. The site needs a scheduled check. ${AGENCY}`,
       tags: ["Agency"],
       requestBody: jsonBody(
         {
           emails: { type: "array", maxItems: 5, items: { type: "string", format: "email" } },
           client_name: { type: "string", maxLength: 120 },
-          summary_mode: { type: "string", enum: ["off", "review", "publish"] }
+          summary_mode: { type: "string", enum: ["off", "review", "publish"] },
+          summary_fallback: {
+            type: "string",
+            enum: ["send", "skip"],
+            description:
+              "In review mode, what happens if nobody approves within 3 days: send without the summary, or skip."
+          }
         },
         { example: { emails: ["owner@client.example"], summary_mode: "review" } }
       ),
@@ -263,11 +269,22 @@ export const AGENCY_PATHS = {
           language: { type: "string", maxLength: 4 },
           ...summaryLists,
           note: { type: "string", maxLength: 2000 },
-          published: { type: "boolean" }
+          published: { type: "boolean" },
+          send: { type: "boolean", description: "With published true, email the report to the client now." }
         },
         { example: { language: "en", note: "Call me on Monday.", published: true } }
       ),
       responses: { 200: anyObject("The saved summary."), ...errors(400, 401, 402, 404, 409) }
+    }
+  },
+  "/v1/audits/{audit_id}/send-to-clients": {
+    parameters: audit,
+    post: {
+      operationId: "sendReportToClients",
+      summary: "Email an audit's report to the client now",
+      description: `Sends the branded report email to the client addresses on the site's scheduled check, with the published summary when there is one. Releases a report held for approval. 20 sends a day. ${AGENCY}`,
+      tags: ["Agency"],
+      responses: { 200: anyObject("How many emails were sent."), ...errors(401, 402, 404, 409, 429) }
     }
   }
 };
