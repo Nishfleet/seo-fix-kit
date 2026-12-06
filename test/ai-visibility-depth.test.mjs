@@ -1295,3 +1295,30 @@ test("client reports carry AI visibility: the PDF section, the email line and Lo
   });
   assert.equal(rows[4].share_of_voice, null);
 });
+
+test("a site that ranks under AI Overviews but is never their source may be excluded from Google AI features", async () => {
+  const { googleAiExclusion } = await import("../shared/google-ai-exclusion.js");
+  const row = (keyword, position, aiSources, checkedAt = "2026-12-01") => ({ keyword, position, aiSources, checkedAt });
+  const ranked = Array.from({ length: 6 }, (_, index) => row(`query ${index}`, index + 2, ["wiki.org", "rival.com"]));
+  const zeroDays = Array.from({ length: 30 }, (_, index) => ({ day: `2026-11-${index + 1}`, impressions: 0 }));
+  const strong = googleAiExclusion({ domain: "acme.com", snapshots: ranked, aiDays: zeroDays });
+  assert.deepEqual([strong.likely, strong.confidence, strong.rankedWithOverview], [true, "strong", 6]);
+  assert.deepEqual(strong.examples[0], { keyword: "query 0", position: 2 });
+  assert.equal(googleAiExclusion({ domain: "acme.com", snapshots: ranked }).likely, false, "6 is too few without GSC");
+  const many = Array.from({ length: 10 }, (_, index) => row(`q${index}`, 3, ["wiki.org"]));
+  assert.equal(googleAiExclusion({ domain: "acme.com", snapshots: many }).confidence, "possible");
+  const cited = [...ranked, row("query 0", 2, ["acme.com"], "2026-11-20")];
+  assert.equal(googleAiExclusion({ domain: "acme.com", snapshots: cited, aiDays: zeroDays }).likely, false);
+  const seen = [{ day: "2026-11-02", impressions: 40 }];
+  assert.equal(googleAiExclusion({ domain: "acme.com", snapshots: many, aiDays: seen }).likely, false);
+  const noOverview = ranked.map((item) => ({ ...item, aiSources: [] }));
+  assert.equal(googleAiExclusion({ domain: "acme.com", snapshots: noOverview, aiDays: zeroDays }).likely, false);
+
+  const recs = aiVisibilityRecommendations(
+    { answers: 3, prompts: [], topSources: [], byProvider: {}, googleAiExclusion: strong },
+    { brand: { name: "Acme", host: "acme.com" }, competitors: [] }
+  );
+  assert.equal(recs[0].kind, "google_ai_excluded");
+  assert.match(recs[0].detail, /0 AI impressions over 30 days/);
+  assert.match(recs[0].detail, /Google-Extended/);
+});
