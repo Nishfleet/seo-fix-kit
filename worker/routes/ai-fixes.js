@@ -5,6 +5,7 @@ import { jsonNoStore } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { reportContext, unlockedReportContext } from "./cms-fixes.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
+import { askReport } from "../lib/report-assistant.js";
 
 const GenerateBody = body({
   kinds: z
@@ -104,4 +105,32 @@ export async function reviewAiFixes(request, env, params) {
     )
   );
   return jsonNoStore({ ok: true, drafts: await loadAiDrafts(env, context.access.ownerEmail, params.id) });
+}
+
+const AskBody = body({
+  question: z.string().trim().min(3).max(500),
+  history: z
+    .array(z.object({ question: z.string().max(500), answer: z.string().max(4000) }))
+    .max(6)
+    .optional()
+});
+
+export async function askReportAssistant(request, env, params) {
+  const context = await unlockedReportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const parsed = await parseJsonBody(request, AskBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  try {
+    const answer = await askReport(env, {
+      ownerEmail: context.access.ownerEmail,
+      accessMode: context.access.accessMode,
+      report: reportWithAuditRow(context.report, context.row, params.id),
+      question: parsed.data.question,
+      history: parsed.data.history || []
+    });
+    return jsonNoStore({ ok: true, ...answer });
+  } catch (error) {
+    if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore({ error: "The assistant didn't answer. Try again." }, 502);
+  }
 }

@@ -1,4 +1,5 @@
 import { brandVoice } from "../ai-page-fixes.js";
+import { normalizeRobotsTxt, siteSettingsUrl } from "./ops.js";
 
 const SOCIAL =
   /^(?:www\.)?(facebook\.com|instagram\.com|linkedin\.com|x\.com|twitter\.com|youtube\.com|tiktok\.com|pinterest\.com|github\.com|threads\.net|bsky\.app|mastodon\.social|wikipedia\.org|wikidata\.org|crunchbase\.com|g2\.com|trustpilot\.com)$/i;
@@ -99,7 +100,9 @@ const GENERATORS = [
   ["framer", /framer/i],
   ["duda", /duda/i],
   ["wordpress", /wordpress/i],
-  ["shopify", /shopify/i]
+  ["shopify", /shopify/i],
+  ["bigcommerce", /bigcommerce/i],
+  ["magento", /magento/i]
 ];
 /** @type {Array<[string, RegExp]>} */
 const ASSETS = [
@@ -110,7 +113,11 @@ const ASSETS = [
   ["shopify", /cdn\.shopify\.com/i],
   ["wordpress", /\/wp-content\//i],
   ["ghost", /\/ghost\/|ghost\.io/i],
-  ["framer", /framerusercontent\.com/i]
+  ["framer", /framerusercontent\.com/i],
+  ["bigcommerce", /cdn\d*\.bigcommerce\.com/i],
+  ["storyblok", /a\.storyblok\.com/i],
+  ["duda", /irp\.cdn-website\.com|dudamobile/i],
+  ["datocms", /datocms-assets\.com/i]
 ];
 
 export function detectSitePlatform(report = {}) {
@@ -149,6 +156,17 @@ const STEPS = {
     jsonLd: () => 'Open "Advanced SEO", then "Structured data markup", and paste the structured data below.',
     alt: (value, src) => `Click the image ${src}, open Settings and set "What's in the image?" to: ${value}`,
     save: "Click Publish in the top bar."
+  },
+  framer: {
+    page: (path) => [
+      `In Framer, open the Pages panel and find the page at ${path}.`,
+      "Click the gear icon next to it to open its page settings."
+    ],
+    title: (value) => `Under SEO, set "Title" to: ${value}`,
+    description: (value) => `Under SEO, set "Description" to: ${value}`,
+    jsonLd: () => 'Scroll to "Custom Code" and paste the structured data below into "Start of <head> tag".',
+    alt: (value, src) => `Select the image ${src} on the canvas and, in the right panel, set "Alt Text" to: ${value}`,
+    save: "Click Publish, then Update, at the top right."
   }
 };
 
@@ -182,4 +200,99 @@ export function guidedSteps(platform, ops = []) {
     steps.push(recipe.save);
     return { pageUrl, path, steps, code };
   });
+}
+
+export const SUGGESTED_REDIRECT_ID = "suggest-redirect";
+export const SUGGESTED_NOINDEX_ID = "suggest-noindex";
+export const SUGGESTED_ROBOTS_ID = "suggest-robots-txt";
+export const SUGGESTED_CLEANUP_ID = "suggest-crawl-cleanup";
+const THIN_ARCHIVE =
+  /[?&](s|q|search|query|sort|orderby|order|filter|replytocom)=|\/search(\/|$)|\/(tag|author)\/[^/]+\/page\/\d+|\/page\/\d+\/?$/i;
+
+export function suggestedSiteOps(report = {}) {
+  const pages = report.pages || [];
+  const live = pages
+    .filter((page) => page?.ok !== false && (!page.status || page.status < 400))
+    .map((page) => page.finalUrl || page.url)
+    .filter(Boolean);
+  const ops = [];
+  const seen = new Set();
+  for (const page of pages) {
+    for (const check of page?.linkChecks || []) {
+      if (check?.kind !== "internal" || ![404, 410].includes(Number(check.status))) continue;
+      let path;
+      try {
+        path = new URL(check.url).pathname;
+      } catch {
+        continue;
+      }
+      if (seen.has(path) || path === "/") continue;
+      seen.add(path);
+      const target = suggestRedirect(path, live);
+      if (target) ops.push({ pageUrl: check.url, key: "redirect", value: target, issueIds: [SUGGESTED_REDIRECT_ID] });
+    }
+  }
+  for (const page of pages) {
+    const url = page?.finalUrl || page?.url || "";
+    if (!url || page.indexability?.indexable === false || !THIN_ARCHIVE.test(url)) continue;
+    ops.push({ pageUrl: url, key: "robots", value: "noindex, follow", issueIds: [SUGGESTED_NOINDEX_ID] });
+  }
+  const cleanup = report.platformSeoAudit?.checks?.wordpressCrawlCleanup;
+  const flags = ["attachments", "feeds", "replytocom"].filter((flag) => (cleanup?.[flag] || []).length);
+  const origin = reportOrigin(report);
+  if (flags.length && origin)
+    ops.unshift({
+      pageUrl: siteSettingsUrl(origin),
+      key: "crawlCleanup",
+      value: flags.join(", "),
+      issueIds: [SUGGESTED_CLEANUP_ID]
+    });
+  return ops.slice(0, 200);
+}
+
+function reportOrigin(report = {}) {
+  try {
+    return new URL(report.origin || report.url || report.pages?.[0]?.url || "").origin;
+  } catch {
+    return "";
+  }
+}
+
+export function robotsTxtNeedsReview(report = {}) {
+  const access = report.crawlerAccess;
+  if ((report.findings || []).some((finding) => /^Robots\.txt not found/i.test(finding.title || ""))) return true;
+  return Boolean(access && ((access.blockedSearch || []).length || (access.blockedAnswerBots || []).length));
+}
+
+export function suggestedRobotsTxt(report = {}, live = {}) {
+  const origin = reportOrigin(report);
+  if (!origin) return null;
+  const status = Number(live.status || 0);
+  const sitemaps = [...new Set([...(report.crawlerAccess?.sitemaps || []), ...(report.sitemapUrls || [])])].filter(
+    (url) => /^https?:\/\//.test(url)
+  );
+  let text;
+  if (status === 404 || status === 410) {
+    text = ["User-agent: *", "Disallow:", "", ...sitemaps.map((url) => `Sitemap: ${url}`)].join("\n");
+  } else if (status >= 200 && status < 300 && typeof live.body === "string") {
+    const body = normalizeRobotsTxt(live.body);
+    const access = report.crawlerAccess || {};
+    const blocked = [...(access.blockedSearch || []), ...(access.blockedAnswerBots || [])];
+    const agents = [...new Set(blocked.map((bot) => bot.agent))].filter(
+      (agent) =>
+        !new RegExp(
+          `user-agent:\\s*${agent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\nallow:\\s*\\/\\s*$`,
+          "im"
+        ).test(body)
+    );
+    if (!agents.length) return null;
+    const groups = agents.map((agent) => `User-agent: ${agent}\nAllow: /`).join("\n\n");
+    text = `${body}\n# Added by SEO Fix Kit so search and AI answer crawlers can read the site.\n${groups}`;
+  } else return null;
+  return {
+    pageUrl: siteSettingsUrl(origin),
+    key: "robotsTxt",
+    value: normalizeRobotsTxt(text),
+    issueIds: [SUGGESTED_ROBOTS_ID]
+  };
 }
