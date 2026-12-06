@@ -1,5 +1,6 @@
 import { spamFacts } from "./seo-spam-rules.js";
 import { technicalFacts } from "./technical-rules.js";
+import { aiActFacts } from "./ai-act-rules.js";
 
 const LIST = 4;
 const LONG_H1 = 70;
@@ -179,6 +180,7 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
     malformedLinks: malformed.slice(0, 10).map((item) => `${item.href.trim().slice(0, 80)} (${item.reason})`),
     malformedCount: malformed.length,
     technical: technicalFacts(html, markup, base),
+    aiAct: aiActFacts(html, bodyText),
     spam: spamFacts(html, base)
   };
 }
