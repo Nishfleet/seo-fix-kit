@@ -223,7 +223,7 @@ const API_TOKEN_SCOPES = [
   "search_console:read"
 ];
 
-async function insertApiToken(env, ownerEmail, label, extraScopes = []) {
+async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false } = {}) {
   const now = new Date().toISOString();
   const tokenSecret = randomApiTokenSecret();
   const row = {
@@ -232,7 +232,7 @@ async function insertApiToken(env, ownerEmail, label, extraScopes = []) {
     token_hash: await sha256Hex(tokenSecret),
     token_prefix: `${tokenSecret.slice(0, 12)}...${tokenSecret.slice(-4)}`,
     label,
-    scopes_json: JSON.stringify([...API_TOKEN_SCOPES, ...extraScopes]),
+    scopes_json: JSON.stringify(only ? extraScopes : [...API_TOKEN_SCOPES, ...extraScopes]),
     status: "active",
     created_at: now,
     updated_at: now,
@@ -257,7 +257,7 @@ async function createDeveloperApiToken(request, env) {
 
   const count = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active' AND scopes_json NOT LIKE
-      '%"mcp:oauth"%'`
+      '%"mcp:oauth"%' AND scopes_json <> '["extension"]'`
   )
     .bind(access.ownerEmail)
     .first();

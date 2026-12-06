@@ -2,14 +2,26 @@
   "manifest_version": 3,
   "name": "SEO Fix Kit: page SEO check",
   "short_name": "SEO Fix Kit",
-  "version": "1.0.0",
-  "description": "Check the page you're on for title, description, canonical, noindex, headings, structured data and image alt text, then run a full audit.",
+  "version": "1.1.0",
+  "description": "Check the page you're on for title, description, canonical, noindex, headings, structured data and image alt text. Connect your account to see its open problems, owner, clicks and AI fixes.",
   "action": {
     "default_title": "Check this page's SEO",
     "default_popup": "popup.html",
-    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png" }
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
   },
-  "icons": { "16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
-  "permissions": ["activeTab", "scripting"],
-  "homepage_url": "https://seofixkit.com/"
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": ["activeTab", "scripting", "identity", "storage"],
+  "homepage_url": "https://seofixkit.com/",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
 }
