@@ -86,7 +86,7 @@ draft, and up to two follow-ups 3 to 14 days apart.
 - A message from mailer-daemon, postmaster or a mail delivery system in the
   thread counts as a bounce, not a reply. The first email shows as bounced,
   its follow-ups are cancelled, and the address goes on a per-account
-  suppression list (`outreach_bounces`, migration 0209) so it is never sent to
+  suppression list (`outreach_bounces`, migration 0210) so it is never sent to
   again. The prospect's contact is cleared, so another address at the same
   site can be tried.
 - Routes: `GET/DELETE /api/outreach/mailbox`, `POST /api/outreach/mailbox/connect`,
