@@ -1,0 +1,33 @@
+{
+  "name": "n8n-nodes-seofixkit",
+  "version": "1.0.0",
+  "description": "SEO Fix Kit for n8n: start audits, read results, and run workflows when audits finish or pages break.",
+  "keywords": [
+    "n8n-community-node-package",
+    "seo",
+    "audit",
+    "seofixkit"
+  ],
+  "license": "MIT",
+  "homepage": "https://seofixkit.com/integrations/api-webhooks",
+  "type": "commonjs",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "credentials",
+    "nodes"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "credentials/SeoFixKitApi.credentials.js"
+    ],
+    "nodes": [
+      "nodes/SeoFixKit/SeoFixKit.node.js",
+      "nodes/SeoFixKitTrigger/SeoFixKitTrigger.node.js"
+    ]
+  }
+}

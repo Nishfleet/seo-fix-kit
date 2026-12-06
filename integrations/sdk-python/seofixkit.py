@@ -60,6 +60,29 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_ai_visibility_sites(self):
+        """List AI visibility sites. GET /v1/ai-visibility/sites"""
+        return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)
+
+    def get_ai_visibility_site(self, params=None):
+        """Get one AI visibility site. GET /v1/ai-visibility/sites/{id}"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=None, query=None)
+
+    def get_ai_visibility_trend(self, params=None):
+        """AI visibility trend. GET /v1/ai-visibility/sites/{id}/trend"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/trend", body=None, query=None)
+
+    def run_ai_visibility_check(self, params=None):
+        """Queue a full AI visibility check. POST /v1/ai-visibility/sites/{id}/run"""
+        params = params or {}
+        return self.request("POST", f"/v1/ai-visibility/sites/{_need(params, 'id')}/run", body=None, query=None)
+
+    def explore_ai_visibility(self, body=None):
+        """Ask AI engines one question. POST /v1/ai-visibility/explore"""
+        return self.request("POST", f"/v1/ai-visibility/explore", body=body, query=None)
+
     def list_looker_audit_rows(self, params=None):
         """Audit history for Looker Studio. GET /v1/looker/audits"""
         params = params or {}
@@ -197,6 +220,21 @@ class SeoFixKit:
         """Group keywords or set the rank drop alert. PUT /v1/audits/{audit_id}/serp-insights"""
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=body, query=None)
+
+    def get_rank_devices(self, params=None):
+        """Get the rank check device. GET /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=None, query=None)
+
+    def set_rank_devices(self, params=None, body=None):
+        """Track on desktop, mobile or both. PUT /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=body, query=None)
+
+    def get_keyword_trends(self, params=None):
+        """Get long-run keyword trends. GET /v1/audits/{audit_id}/keyword-trends"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/keyword-trends", body=None, query=_pick(params, ['keywords','years']))
 
     def save_outreach(self, params=None, body=None):
         """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""

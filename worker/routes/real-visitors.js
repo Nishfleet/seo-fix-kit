@@ -99,6 +99,30 @@ async function getRealVisitors(request, env) {
   });
 }
 
+const RUM_OTHER_PATH = "(other)";
+const RUM_FULL_DAYS = new Map();
+const rumFullUrl = (key) => `https://rum-cap.seofixkit.internal/${key}`;
+
+function rememberRumDayFull(key) {
+  if (RUM_FULL_DAYS.size >= 5000) RUM_FULL_DAYS.clear();
+  RUM_FULL_DAYS.set(key, true);
+}
+
+async function rumDayIsFull(key) {
+  if (RUM_FULL_DAYS.has(key)) return true;
+  const hit = await globalThis.caches?.default?.match(rumFullUrl(key)).catch(() => null);
+  if (!hit) return false;
+  rememberRumDayFull(key);
+  return true;
+}
+
+async function markRumDayFull(key) {
+  rememberRumDayFull(key);
+  await globalThis.caches?.default
+    ?.put(rumFullUrl(key), new Response("1", { headers: { "cache-control": "max-age=86400" } }))
+    .catch(() => {});
+}
+
 const accepted = () =>
   new Response(null, {
     status: 204,
@@ -112,14 +136,17 @@ async function ingestRealVisitor(request, env) {
   const view = cleanRumView(parseJson(text, null));
   if (!view) return accepted();
   const db = env.WAITLIST_DB;
+  const tokenHash = await sha256Hex(view.key);
+  const day = new Date().toISOString().slice(0, 10);
+  const capKey = `${tokenHash}:${day}`;
+  if (await rumDayIsFull(capKey)) return accepted();
   const site = await db
     .prepare(`SELECT owner_email, target_host FROM rum_keys WHERE token_hash = ? LIMIT 1`)
-    .bind(await sha256Hex(view.key))
+    .bind(tokenHash)
     .first();
   if (!site || !originMatches(request.headers.get("origin"), site.target_host)) return accepted();
   const owner = site.owner_email;
   const host = site.target_host;
-  const day = new Date().toISOString().slice(0, 10);
   const counted = await db
     .prepare(
       `INSERT INTO rum_days (owner_email, target_host, day, views) VALUES (?, ?, ?, 1) ON CONFLICT(owner_email,
@@ -127,13 +154,19 @@ async function ingestRealVisitor(request, env) {
     )
     .bind(owner, host, day)
     .first();
+  const views = Number(counted?.views || 0);
+  if (views > RUM_VIEWS_PER_DAY * 10) {
+    await markRumDayFull(capKey);
+    return accepted();
+  }
+  const path = views > RUM_VIEWS_PER_DAY ? RUM_OTHER_PATH : view.path;
   const aiVisit = view.aiEngine
     ? db
         .prepare(
           `INSERT INTO rum_ai_visits (owner_email, target_host, day, path, engine, views) VALUES (?, ?, ?, ?, ?, 1) ON
             CONFLICT(owner_email, target_host, day, path, engine) DO UPDATE SET views = views + 1`
         )
-        .bind(owner, host, day, view.path, view.aiEngine)
+        .bind(owner, host, day, path, view.aiEngine)
     : null;
   const missingVisit = view.missing
     ? db
@@ -141,11 +174,11 @@ async function ingestRealVisitor(request, env) {
           `INSERT INTO rum_missing (owner_email, target_host, day, path, source, views) VALUES (?, ?, ?, ?, ?, 1) ON
             CONFLICT(owner_email, target_host, day, path, source) DO UPDATE SET views = views + 1`
         )
-        .bind(owner, host, day, view.path, view.missing)
+        .bind(owner, host, day, path, view.missing)
     : null;
-  if (Number(counted?.views || 0) > RUM_VIEWS_PER_DAY) {
+  if (views > RUM_VIEWS_PER_DAY) {
     const extra = [aiVisit, missingVisit].filter(Boolean);
-    if (extra.length && Number(counted.views) <= RUM_VIEWS_PER_DAY * 10) await db.batch(extra);
+    if (extra.length) await db.batch(extra);
     return accepted();
   }
   const poor = (metric) => (rumRating(metric, view.metrics[metric]) === "poor" ? 1 : 0);

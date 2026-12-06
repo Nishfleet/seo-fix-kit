@@ -3,7 +3,16 @@ import { tableCsv, tableFilename, tableTsv } from "../../shared/table-csv.js";
 import { copyText } from "../lib/browser.js";
 
 function download(filename, rows) {
-  const url = URL.createObjectURL(new Blob([tableCsv(rows)], { type: "text/csv;charset=utf-8" }));
+  save(filename, new Blob([tableCsv(rows)], { type: "text/csv;charset=utf-8" }));
+}
+
+async function downloadExcel(filename, rows, label) {
+  const { XLSX_TYPE, xlsxWorkbook } = await import("../../shared/xlsx.js");
+  save(filename.replace(/\.csv$/, ".xlsx"), new Blob([xlsxWorkbook([{ name: label, rows }])], { type: XLSX_TYPE }));
+}
+
+function save(filename, blob) {
+  const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
@@ -33,6 +42,14 @@ export function TableExport({ filename, rows, label = "table", title = "", class
         type="button"
       >
         Download CSV
+      </button>
+      <button
+        className="table-export-button"
+        onClick={() => downloadExcel(file, rows, label).catch(() => setStatus("Couldn’t build the Excel file."))}
+        title={`Download ${file.replace(/\.csv$/, ".xlsx")} for Excel`}
+        type="button"
+      >
+        Download Excel
       </button>
       <button
         className="table-export-button"

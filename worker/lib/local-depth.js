@@ -1,5 +1,11 @@
 import { PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from "../../shared/ai-visibility.js";
-import { gridSnapshot, localAiPrompts, namedInAnswer, profileSnapshot } from "../../shared/local-depth.js";
+import {
+  gridSnapshot,
+  localAiPrompts,
+  namedInAnswer,
+  profileSnapshot,
+  reviewCounts
+} from "../../shared/local-depth.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
 import { cityOf } from "../../shared/local-seo-pack.js";
 import { cleanText } from "../../shared/text.js";
@@ -21,20 +27,19 @@ export function listingForJob(googleListings, job) {
   return pickListing(business.locations || [], safeHostname(job.target_url)).listing || null;
 }
 
-async function previousLocalSnapshot(env, ownerEmail, site) {
-  const row = await env.WAITLIST_DB.prepare(
+async function localSnapshots(env, ownerEmail, site) {
+  const rows = await env.WAITLIST_DB.prepare(
     `SELECT checked_at, profile_json, grid_json FROM local_snapshots WHERE owner_email = ? AND site = ?
-     ORDER BY checked_at DESC LIMIT 1`
+     ORDER BY checked_at DESC LIMIT ?`
   )
-    .bind(ownerEmail, site)
-    .first()
+    .bind(ownerEmail, site, KEEP_SNAPSHOTS)
+    .all()
     .catch(() => null);
-  if (!row) return null;
-  return {
+  return (rows?.results || []).map((row) => ({
     checkedAt: row.checked_at,
     profile: parseJson(row.profile_json, null),
     grid: parseJson(row.grid_json, null)
-  };
+  }));
 }
 
 async function saveLocalSnapshot(env, ownerEmail, site, profile, grid, now) {
@@ -102,8 +107,12 @@ export async function localDepthForAudit(
   try {
     const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
     if (!plan) return null;
-    const previous = await previousLocalSnapshot(env, ownerEmail, site);
-    const profile = profileSnapshot({ listing, business: gridReady ? localRankGrid.business : null });
+    const snapshots = await localSnapshots(env, ownerEmail, site);
+    const previous = snapshots[0] || null;
+    const history = snapshots.map((row) => ({ checkedAt: row.checkedAt, reviews: row.profile?.reviews || null }));
+    const reviews = reviewCounts({ grid: localRankGrid, listing });
+    const base = profileSnapshot({ listing, business: gridReady ? localRankGrid.business : null });
+    const profile = base && reviews ? { ...base, reviews } : base;
     const grid = gridReady ? gridSnapshot(localRankGrid) : null;
     const aiAnswers = await localAiAnswers(env, job, {
       localSeo,
@@ -113,7 +122,7 @@ export async function localDepthForAudit(
       now
     }).catch(() => null);
     if (profile || grid) await saveLocalSnapshot(env, ownerEmail, site, profile, grid, now).catch(() => {});
-    return { previous, aiAnswers };
+    return { previous, history, aiAnswers };
   } catch {
     return null;
   }

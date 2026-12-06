@@ -143,6 +143,13 @@ export function trafficAlertSummary(alert) {
 
 export function trafficAlertCauseLines(alert) {
   const lines = [];
+  const update = alert.googleUpdate;
+  if (update?.name)
+    lines.push(
+      update.end
+        ? `Google's ${update.name} ran from ${update.start} to ${update.end}. Drops during an update often settle a week or two after it ends.`
+        : `Google's ${update.name} has been rolling out since ${update.start}. Wait until it finishes before making big changes.`
+    );
   for (const change of alert.pageChanges || []) lines.push(`Page change seen by an audit: ${change.title}`);
   if (alert.downtime) lines.push(alert.downtime);
   if (alert.impressionsDrop >= 0.3)

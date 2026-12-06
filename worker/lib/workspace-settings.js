@@ -139,7 +139,7 @@ export function scheduleLeadMinutes(id) {
 
 function hasClientRecipients(schedule) {
   const list = parseJson(schedule?.client_emails_json, []);
-  return Array.isArray(list) && list.length > 0;
+  return Array.isArray(list) && list.some((item) => item?.email && !item.unsubscribedAt);
 }
 
 export async function realignSchedules(env, ownerEmail, host = "") {

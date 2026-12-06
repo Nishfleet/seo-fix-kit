@@ -82,6 +82,33 @@ test("a Bing AI Performance export is read whatever its column names", () => {
   assert.deepEqual(analysis.queries[0], { key: "free crm", citations: 1003 });
   assert.deepEqual(analysis.pages, [{ key: "https://example.com/crm", citations: 1015 }]);
   assert.equal(analyzeBingAiPerformance("Name,Value\na,b\n").status, "unrecognized");
+  assert.equal(analysis.portfolio, null);
+
+  const portfolio = analyzeBingAiPerformance(
+    'Topic,Query,Citations,Other sites cited\nCRM,best crm,4,\nCRM,crm for agencies,0,"hubspot.com, https://www.pipedrive.com/en"\nCRM,crm pricing,0,\nEmail,cold email tips,0,lemlist.com\n'
+  );
+  assert.equal(portfolio.status, "ready");
+  assert.deepEqual(portfolio.portfolio.gaps, [
+    { query: "crm for agencies", topic: "CRM", rivals: ["hubspot.com", "pipedrive.com"] },
+    { query: "cold email tips", topic: "Email", rivals: ["lemlist.com"] }
+  ]);
+  assert.deepEqual(portfolio.portfolio.topics[0], {
+    topic: "CRM",
+    cited: 4,
+    citedQueries: 1,
+    gapQueries: 1,
+    rivals: ["hubspot.com", "pipedrive.com"]
+  });
+  const flags = analyzeBingAiPerformance("Topic,Prompt,Opportunity\nCRM,crm for agencies,Yes\nCRM,best crm,No\n");
+  assert.deepEqual(
+    flags.portfolio.gaps.map((row) => row.query),
+    ["crm for agencies"]
+  );
+  const cited = analyzeBingAiPerformance("Topic,Query,Cited you\nCRM,best crm,Yes\nCRM,crm for agencies,No\n");
+  assert.deepEqual(
+    cited.portfolio.gaps.map((row) => row.query),
+    ["crm for agencies"]
+  );
 });
 
 test("real-visitor beacons keep sane numbers only, and p75 comes from the buckets", async () => {

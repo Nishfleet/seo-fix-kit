@@ -29,7 +29,8 @@ async function emailPreferencesFor(env, ownerEmail) {
   if (!email) return null;
   const select = () =>
     env.WAITLIST_DB.prepare(
-      `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
+      `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ?
+        LIMIT 1`
     )
       .bind(email)
       .first();
@@ -48,6 +49,7 @@ async function emailPreferencesFor(env, ownerEmail) {
 const preferenceResponse = (row) => ({
   ownerEmail: row.owner_email,
   auditEmails: row.audit_emails !== "off",
+  teamDueEmails: row.team_due_emails !== "off",
   unsubscribeToken: row.unsubscribe_token
 });
 
@@ -60,10 +62,22 @@ async function setAuditEmails(env, ownerEmail, enabled) {
   return { ...preferences, auditEmails: Boolean(enabled) };
 }
 
+async function setTeamDueEmails(env, email, enabled) {
+  const preferences = await emailPreferencesFor(env, email);
+  if (!preferences) return null;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE email_preferences SET team_due_emails = ?, updated_at = ? WHERE owner_email = ?`
+  )
+    .bind(enabled ? "on" : "off", new Date().toISOString(), preferences.ownerEmail)
+    .run();
+  return { ...preferences, teamDueEmails: Boolean(enabled) };
+}
+
 async function preferencesForToken(env, token) {
   if (!/^[a-f0-9]{48}$/.test(token)) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE unsubscribe_token = ? LIMIT 1`
+    `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE
+      unsubscribe_token = ? LIMIT 1`
   )
     .bind(token)
     .first();
@@ -230,7 +244,7 @@ function buildAuditEmail({
     subject = `${host}: ${plural(newCount, "new problem")} found`;
     headline = `${plural(newCount, "new problem")} showed up on ${host}.`;
   } else if (delta) {
-    subject = scheduled ? `${host}: weekly check done, score ${score}` : `${host}: rerun done, score ${score}`;
+    subject = scheduled ? `${host}: scheduled check done, score ${score}` : `${host}: rerun done, score ${score}`;
     headline = openCount ? `No change on ${host} since the last check.` : `${host} is still clean.`;
   } else {
     subject = `Your ${host} report is ready: score ${score}`;
@@ -239,7 +253,7 @@ function buildAuditEmail({
       : `${host} scored ${score}. We found nothing to fix.`;
   }
 
-  const kicker = scheduled ? "Weekly check" : "Audit finished";
+  const kicker = scheduled ? "Scheduled check" : "Audit finished";
   const scoreNote = delta && scoreDelta ? ` (${signed(scoreDelta)} since last check)` : "";
   const stats = delta
     ? [
@@ -299,7 +313,7 @@ function buildAuditEmail({
     : "";
 
   const why = scheduled
-    ? `You get this because weekly checks are on for ${host}.`
+    ? `You get this because scheduled checks are on for ${host}.`
     : "You get this when an audit you started finishes.";
 
   const html = [
@@ -388,5 +402,6 @@ export {
   overdueFixCount,
   preferencesForToken,
   sendAuditCompletedEmail,
-  setAuditEmails
+  setAuditEmails,
+  setTeamDueEmails
 };

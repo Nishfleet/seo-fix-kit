@@ -54,6 +54,26 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listAiVisibilitySites() {
+    return this.request("GET", `/v1/ai-visibility/sites`);
+  }
+
+  getAiVisibilitySite(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`);
+  }
+
+  getAiVisibilityTrend(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/trend`);
+  }
+
+  runAiVisibilityCheck(params = {}) {
+    return this.request("POST", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/run`);
+  }
+
+  exploreAiVisibility(body) {
+    return this.request("POST", `/v1/ai-visibility/explore`, { body });
+  }
+
   listLookerAuditRows(params = {}) {
     return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
@@ -185,6 +205,20 @@ export class SeoFixKit {
 
   updateSerpSettings(params = {}, body) {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`, { body });
+  }
+
+  getRankDevices(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`);
+  }
+
+  setRankDevices(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`, { body });
+  }
+
+  getKeywordTrends(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-trends`, {
+      query: pick(params, ["keywords", "years"])
+    });
   }
 
   saveOutreach(params = {}, body) {

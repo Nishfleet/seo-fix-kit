@@ -5,7 +5,8 @@ const ALWAYS = [
   /^\/api\/team\/workspaces?$/,
   /^\/api\/push(\/|$)/,
   /^\/api\/saved-views(\/|$)/,
-  /^\/api\/tours(\/|$)/
+  /^\/api\/tours(\/|$)/,
+  /^\/api\/account\/email-preferences$/
 ];
 
 const OWNER_ONLY = [
@@ -56,6 +57,11 @@ export function canSeeHost(allowedHosts, host) {
   if (!Array.isArray(allowedHosts) || !allowedHosts.length) return true;
   const bare = bareSiteHost(host);
   return Boolean(bare) && allowedHosts.includes(bare);
+}
+
+export function canReachMember(allowedHosts, host) {
+  const limited = Array.isArray(allowedHosts) && allowedHosts.length > 0;
+  return bareSiteHost(host) ? canSeeHost(allowedHosts, host) : !limited;
 }
 
 export function canManageMember(allowedHosts, memberHosts = []) {

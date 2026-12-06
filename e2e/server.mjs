@@ -466,6 +466,7 @@ const server = http.createServer(async (request, response) => {
         rankTracking,
         serpInsights,
         serpSnapshots,
+        keywordVolumeMonths,
         pageSummaries,
         segmentBaseline,
         reportUrl
@@ -507,6 +508,13 @@ const server = http.createServer(async (request, response) => {
       });
       for (const row of serpSnapshots || []) {
         env.WAITLIST_DB.insert("serp_snapshots", { owner_email: ownerEmail, ...row });
+      }
+      for (const row of keywordVolumeMonths || []) {
+        env.WAITLIST_DB.sqlite
+          .prepare(
+            "INSERT OR REPLACE INTO keyword_volume_months (provider, market, keyword, month, volume, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+          )
+          .run(row.provider, row.market, row.keyword, row.month, row.volume, now);
       }
       env.WAITLIST_DB.insert("score_history", {
         owner_email: ownerEmail,

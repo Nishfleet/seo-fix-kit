@@ -105,6 +105,27 @@ returns no real data). Then set `GOOGLE_ADS_CUSTOMER_ID`,
 `KEYWORD_PLANNER_ENABLED=true`. `GOOGLE_ADS_API_VERSION` defaults to `v26`;
 raise it when Google sunsets that version.
 
+## Long-run trends
+
+Every monthly volume a provider returns is also kept in `keyword_volume_months`
+(provider, market, keyword, month), which is never pruned. We ask Google Ads for
+its last 47 complete months (falling back to its default 12 if it refuses the
+range) and Bing for 24, so over time we hold more history than either API still
+gives out. When both providers have a month, Google's number wins.
+
+The report's "How demand for your keywords moves" panel (and
+`GET /api/reports/:id/keyword-trends`, `GET /v1/audits/:id/keyword-trends`, MCP
+`get_keyword_trends`) charts up to 5 of the site's tracked keywords:
+
+- Search interest, scaled 0-100 against the busiest month of the chosen
+  keywords, the way Google Trends does; switch to "Your position" to see the
+  site's average Google position that month from stored rank checks.
+- 2 years, 5 years or all stored months.
+- Year-on-year change (last 3 stored months against the same months a year
+  earlier) and the busiest calendar month once every month has data.
+
+It reads only stored rows, so it costs nothing to open.
+
 ## Later: Google Trends API (alpha, optional)
 
 Apply at <https://developers.google.com/search/apis/trends>. The request

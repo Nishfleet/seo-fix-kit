@@ -7,7 +7,7 @@ import {
 import { eventNotes, googleNotes, notesBetween, NOTES_PER_SITE, siteKey, userNotes } from "../../shared/chart-notes.js";
 
 export const GOOGLE_UPDATES_KEY = "google-updates/v1.json";
-const REFRESH_MS = 7 * 86_400_000;
+const REFRESH_MS = 86_400_000;
 const CACHE_MS = 3_600_000;
 const EVENT_LIMIT = 400;
 let cached = { at: 0, updates: GOOGLE_UPDATES };
@@ -80,7 +80,7 @@ export async function loadEventNotes(env, ownerEmail, host) {
     all(
       db
         .prepare(
-          `SELECT id, created_at FROM audit_reports WHERE owner_email = ? AND lower(target_host) IN (?, ?) ORDER BY
+          `SELECT id, created_at FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY
             created_at DESC LIMIT ?`
         )
         .bind(ownerEmail, ...pair, EVENT_LIMIT)
@@ -89,7 +89,7 @@ export async function loadEventNotes(env, ownerEmail, host) {
       db
         .prepare(
           `SELECT id, report_id, provider, changes_json, applied_at, rolled_back_at FROM fix_applications WHERE
-            owner_email = ? AND lower(site_host) IN (?, ?) AND applied_at IS NOT NULL ORDER BY applied_at DESC LIMIT ?`
+            owner_email = ? AND site_host IN (?, ?) AND applied_at IS NOT NULL ORDER BY applied_at DESC LIMIT ?`
         )
         .bind(ownerEmail, ...pair, EVENT_LIMIT)
     ),
@@ -97,14 +97,14 @@ export async function loadEventNotes(env, ownerEmail, host) {
       db
         .prepare(
           `SELECT p.id, p.pr_number, p.pr_url, p.created_at FROM github_fix_pull_requests p JOIN audit_reports r ON r.id
-            = p.report_id WHERE p.owner_email = ? AND lower(r.target_host) IN (?, ?) ORDER BY p.created_at DESC LIMIT ?`
+            = p.report_id WHERE p.owner_email = ? AND r.target_host IN (?, ?) ORDER BY p.created_at DESC LIMIT ?`
         )
         .bind(ownerEmail, ...pair, EVENT_LIMIT)
     ),
     all(
       db
         .prepare(
-          `SELECT id, delivered_at FROM fix_requests WHERE owner_email = ? AND lower(target_host) IN (?, ?) AND is_test = 0
+          `SELECT id, delivered_at FROM fix_requests WHERE owner_email = ? AND target_host IN (?, ?) AND is_test = 0
             AND delivered_at IS NOT NULL ORDER BY delivered_at DESC LIMIT ?`
         )
         .bind(ownerEmail, ...pair, EVENT_LIMIT)

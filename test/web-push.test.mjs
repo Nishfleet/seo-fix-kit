@@ -9,6 +9,7 @@ import {
   deliverPushToUser,
   encryptPushPayload,
   isPushEndpoint,
+  alertHost,
   pushMessage,
   vapidAuthorization
 } from "../worker/lib/web-push.js";
@@ -330,6 +331,77 @@ test("workspace alerts reach the owner and opted-in teammates, and assignments r
   unconfigured.WAITLIST_DB = db;
   await deliverApiWebhooks(unconfigured, "owner@example.com", "traffic.dropped", {});
   assert.equal(pushes.length, 0, "nothing is sent until the VAPID keys are set");
+});
+
+test("workspace pushes reach only teammates who can see that site", async (t) => {
+  const keys = await vapidKeys();
+  const { env } = makeEnv(keys);
+  const db = env.WAITLIST_DB;
+  const now = new Date().toISOString();
+  const devices = {};
+  for (const [email, hosts] of [
+    ["owner@example.com", null],
+    ["all@example.com", []],
+    ["shop@example.com", ["shop.example"]],
+    ["blog@example.com", ["blog.example"]]
+  ]) {
+    if (hosts) {
+      await db
+        .prepare(
+          `INSERT INTO team_members (id, owner_email, member_email, role, status, created_at, updated_at) VALUES (?, ?, ?,
+            'editor', 'active', ?, ?)`
+        )
+        .bind(crypto.randomUUID(), "owner@example.com", email, now, now)
+        .run();
+      for (const host of hosts) {
+        await db
+          .prepare(`INSERT INTO team_member_hosts (owner_email, member_email, host, created_at) VALUES (?, ?, ?, ?)`)
+          .bind("owner@example.com", email, host, now)
+          .run();
+      }
+    }
+    const browser = await browserKeys();
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${email}`;
+    devices[endpoint] = { ...browser, email };
+    await db
+      .prepare(
+        `INSERT INTO push_subscriptions (id, user_email, endpoint, p256dh, auth, kinds_json, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        crypto.randomUUID(),
+        email,
+        endpoint,
+        browser.p256dh,
+        browser.auth,
+        JSON.stringify(["traffic.dropped", "connection.broken", "site.expiring"]),
+        now,
+        now
+      )
+      .run();
+  }
+  const pushes = capturePushes(t);
+  const who = () => pushes.map((push) => devices[push.url].email).sort();
+  await deliverApiWebhooks(env, "owner@example.com", "traffic.dropped", {
+    traffic_drop: { site: "https://www.shop.example/", click_drop_percent: 42 }
+  });
+  assert.deepEqual(who(), ["all@example.com", "owner@example.com", "shop@example.com"]);
+  pushes.length = 0;
+  await deliverApiWebhooks(env, "owner@example.com", "site.expiring", { site: { host: "blog.example" } });
+  assert.deepEqual(who(), ["all@example.com", "blog@example.com", "owner@example.com"]);
+  pushes.length = 0;
+  await deliverApiWebhooks(env, "owner@example.com", "connection.broken", {
+    connection: { service: "Search Console" }
+  });
+  assert.deepEqual(
+    who(),
+    ["all@example.com", "owner@example.com"],
+    "an alert with no site skips site-limited teammates"
+  );
+
+  assert.equal(alertHost({ audit: { url: "https://shop.example/a" } }), "shop.example");
+  assert.equal(alertHost({ repair_action: { page_url: "/pricing" } }), "");
+  assert.equal(alertHost({ url: "https://www.blog.example/" }), "blog.example");
 });
 
 test("a viewer teammate can manage push on their own device", async () => {

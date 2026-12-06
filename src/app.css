@@ -3184,6 +3184,26 @@
   flex-wrap: nowrap;
 }
 
+.email-updates-row {
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-top: 18px;
+}
+
+.email-updates-row h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.email-updates-row .app-card-subtle {
+  margin: 0;
+}
+
 .app-switch.on {
   background: var(--accent-strong);
 }
