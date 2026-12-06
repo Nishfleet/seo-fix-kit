@@ -1,4 +1,5 @@
 import { jsonNoStore } from "../lib/http.js";
+import { loadAllowlist } from "../lib/ip-allowlist.js";
 import {
   betaAccessResponse,
   betaAccessStatus,
@@ -114,7 +115,7 @@ async function getAccountSecurity(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const now = new Date().toISOString();
-  const [passkeys, sessions] = await Promise.all([
+  const [passkeys, sessions, allowlist] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT credential_id, name, created_at, last_used_at FROM passkeys WHERE owner_email = ? ORDER BY created_at`
     )
@@ -125,10 +126,12 @@ async function getAccountSecurity(request, env) {
         owner_email = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC LIMIT 50`
     )
       .bind(access.ownerEmail, now)
-      .all()
+      .all(),
+    loadAllowlist(env, access.ownerEmail)
   ]);
   return jsonNoStore({
     ok: true,
+    allowedNetworks: allowlist.length,
     passkeys: passkeys.results.map(passkeyResponse),
     sessions: sessions.results.map((row) => ({
       id: String(row.token_hash).slice(0, SESSION_ID_LENGTH),
