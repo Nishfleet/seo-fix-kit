@@ -914,7 +914,7 @@ export function storeFeedFiles(report = {}) {
 }
 
 export const STORE_FEED_DESCRIPTIONS = {
-  "feeds/chatgpt-products.tsv": `Product feed in the ChatGPT merchant format (${SOURCES.chatgpt}), made from the products on your pages. Check the countries column, then upload it when OpenAI approves your store.`,
+  "feeds/chatgpt-products.tsv": `Product feed in the ChatGPT merchant format (${SOURCES.chatgpt}), made from the products on your pages. Check the countries column, then claim your business in ChatGPT Business Hub (https://chatgpt.com/business-hub) and connect this feed there.`,
   "expired-items.csv":
     "Each out-of-stock, sold or discontinued product with what to do (keep, redirect or 410), where to redirect it and in-stock alternatives to show.",
   "feeds/perplexity-products.tsv":
