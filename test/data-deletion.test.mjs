@@ -128,7 +128,13 @@ test("deleting a report removes its share links, translations, summaries, commen
   db.seed("report_share_links", { id: "share-1", report_id: REPORT_ID, owner_email: OWNER });
   db.seed("report_translations", { report_id: REPORT_ID, language: "de", owner_email: OWNER });
   db.seed("report_client_summaries", { report_id: REPORT_ID, language: "en", owner_email: OWNER, status: "ready" });
-  db.seed("issue_comments", { id: "c1", owner_email: OWNER, report_id: REPORT_ID, issue_id: "i1", author_email: OWNER });
+  db.seed("issue_comments", {
+    id: "c1",
+    owner_email: OWNER,
+    report_id: REPORT_ID,
+    issue_id: "i1",
+    author_email: OWNER
+  });
   db.seed("report_fan_outs", { report_id: REPORT_ID, owner_email: OWNER });
   db.seed("issue_collaboration", { id: "ic1", report_id: REPORT_ID, issue_id: "i1", owner_email: OWNER });
   db.seed("ai_fix_drafts", { id: "d1", owner_email: OWNER, report_id: REPORT_ID, page_url: "/", kind: "title" });
