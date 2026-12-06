@@ -74,3 +74,9 @@ Each change shows a before and after preview first. One change can go to every l
 The log shows each edit's state: sent, under Google's review (the field is in `getGoogleUpdated`'s `pendingMask`), live (the listing now shows the new value), or changed on Google (Google shows something else, which usually means it rejected or overrode the edit). When Google has changed a field itself (`metadata.hasGoogleUpdated`), the panel shows both versions with "Keep mine", which sends your value again, and "Take Google's", which saves Google's value as yours. Both are logged and can be undone.
 
 A listing with regular hours but no special hours within 21 days of Christmas Day or New Year's Day gets a notice that points to the editor.
+
+## Agents and the API
+
+Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
+
+The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.

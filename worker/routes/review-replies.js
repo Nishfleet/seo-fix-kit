@@ -1,24 +1,12 @@
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { replyToBusinessReview, unansweredBusinessReviews } from "../lib/google.js";
 import { jsonNoStore } from "../lib/http.js";
-import { ownerReportRow } from "../lib/report-data.js";
+import { ownedLocalReport, pathPart } from "./local-report.js";
 import { ReviewDraftError, draftReviewReplies } from "../lib/review-replies.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ensureReviewWatch, listAutoReplies, saveReviewWatch, undoAutoReply } from "../lib/review-watch.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
-import { parseJson, safeHostname } from "../lib/text.js";
 
-async function loadReport(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return { response: betaAccessResponse(access) };
-  const reportId = decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: jsonNoStore({ error: "Report not found." }, 404) };
-  const report = reportWithAuditRow(parsed, row, reportId);
-  return { access, ownerEmail: row.owner_email || access.ownerEmail, report, host: safeHostname(report.url || "") };
-}
+const loadReport = ownedLocalReport;
 
 export async function getReportReviews(request, env) {
   const loaded = await loadReport(request, env);
@@ -58,7 +46,7 @@ export async function postReportReviewReply(request, env) {
   if (!(await hasAnyPaidPlan(env, loaded.ownerEmail, { accessMode: loaded.access.accessMode }))) {
     return jsonNoStore({ error: "Posting replies comes with a paid plan.", code: "PAID_FEATURE_LOCKED" }, 402);
   }
-  const reviewId = decodeURIComponent(new URL(request.url).pathname.split("/")[5] || "");
+  const reviewId = pathPart(request, 5);
   const body = await request.json().catch(() => ({}));
   const comment = String(body?.comment || "").trim();
   if (!comment || comment.length > 4000) return jsonNoStore({ error: "Write a reply of up to 4,000 characters." }, 400);
@@ -117,7 +105,7 @@ export async function undoReportAutoReply(request, env) {
       402
     );
   }
-  const reviewId = decodeURIComponent(new URL(request.url).pathname.split("/")[6] || "");
+  const reviewId = pathPart(request, 6);
   const result = await undoAutoReply(env, loaded.ownerEmail, loaded.site, reviewId);
   return result.ok ? jsonNoStore({ ok: true }) : jsonNoStore({ error: result.error }, result.status || 400);
 }

@@ -1,5 +1,3 @@
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   GbpEditError,
   applyGbpEdit,
@@ -11,29 +9,9 @@ import {
   undoGbpEdit
 } from "../lib/gbp-edits.js";
 import { jsonNoStore } from "../lib/http.js";
-import { hasAnyPaidPlan } from "../lib/paid-features.js";
-import { ownerReportRow } from "../lib/report-data.js";
-import { parseJson, safeHostname } from "../lib/text.js";
+import { pathPart, paidLocalSite } from "./local-report.js";
 
-async function loadSite(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return { response: betaAccessResponse(access) };
-  const reportId = decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: jsonNoStore({ error: "Report not found." }, 404) };
-  const report = reportWithAuditRow(parsed, row, reportId);
-  const ownerEmail = row.owner_email || access.ownerEmail;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: access.accessMode }))) {
-    return {
-      response: jsonNoStore(
-        { error: "Editing your Business Profile comes with a paid plan.", code: "PAID_FEATURE_LOCKED" },
-        402
-      )
-    };
-  }
-  return { ownerEmail, site: safeHostname(report.url || "").replace(/^www\./, "") };
-}
+const loadSite = (request, env) => paidLocalSite(request, env, "Editing your Business Profile comes with a paid plan.");
 
 async function run(request, env, work) {
   const loaded = await loadSite(request, env);
@@ -68,7 +46,7 @@ export const resolveReportGoogleUpdate = (request, env) =>
 
 export const undoReportGbpEdit = (request, env) =>
   run(request, env, async ({ ownerEmail, site }) => {
-    const id = decodeURIComponent(new URL(request.url).pathname.split("/")[5] || "");
+    const id = pathPart(request, 5);
     return { undone: await undoGbpEdit(env, ownerEmail, site, id) };
   });
 
