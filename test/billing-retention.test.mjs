@@ -256,6 +256,7 @@ test("a pause taken in the app resumes itself when its months run out", async ()
     assert.equal(paused.status, 200);
     assert.deepEqual(dodo.calls[0].body, { status: "paused" });
     assert.deepEqual(await resumeDuePauses({ WAITLIST_DB: db, ...DODO }), []);
+    await db.prepare("UPDATE offer_entitlements SET status = 'paused' WHERE id = 'p1'").run();
     const later = new Date(Date.parse(resumeAt) + 60_000);
     assert.deepEqual(await resumeDuePauses({ WAITLIST_DB: db, ...DODO }, { now: later }), ["break@acme.dev"]);
     assert.deepEqual(dodo.calls.at(-1).body, { status: "active" });
