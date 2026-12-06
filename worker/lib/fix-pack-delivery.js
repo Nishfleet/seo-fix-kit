@@ -3,6 +3,7 @@ import { syncRepairProposalDeliveryState } from "../routes/admin.js";
 import { preserveFixRequestReports } from "./report-data.js";
 import { repairProposalSummaryForFixRequest } from "./repair-proposal-summary.js";
 import { isoDaysFromDate, safeHostname } from "./text.js";
+import { bareHostSql, wwwPair } from "./paid-features.js";
 
 const OPEN_STATUSES = ["paid", "in_progress"];
 const RERUN_AFTER_DAYS = 3;
@@ -71,10 +72,10 @@ async function deliverFixPacksForReport(env, report, appOrigin) {
   if (!report?.id || !report.owner_email || !host) return [];
   const open = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer
-    `SELECT * FROM fix_requests WHERE owner_email = ? AND target_host = ? AND status IN ('paid', 'in_progress') AND
+    `SELECT * FROM fix_requests WHERE owner_email = ? AND target_host IN (?, ?) AND status IN ('paid', 'in_progress') AND
       paid_at IS NOT NULL ORDER BY paid_at ASC LIMIT 5`
   )
-    .bind(report.owner_email, host)
+    .bind(report.owner_email, ...wwwPair(host))
     .all();
   const results = [];
   for (const fixRequest of open.results) {
@@ -90,7 +91,7 @@ async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 
     // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer
     `SELECT f.* FROM fix_requests f WHERE f.status IN ('paid', 'in_progress') AND f.paid_at IS NOT NULL AND f.paid_at
       <= ? AND f.paid_at >= ? AND COALESCE(f.is_test, 0) = 0 AND NOT EXISTS ( SELECT 1 FROM audit_jobs j WHERE
-      j.owner_email = f.owner_email AND j.target_host = f.target_host AND (j.created_at > ? OR j.status IN ('queued',
+      j.owner_email = f.owner_email AND ${bareHostSql("j.target_host")} = ${bareHostSql("f.target_host")} AND (j.created_at > ? OR j.status IN ('queued',
       'running')) ) ORDER BY f.paid_at ASC LIMIT ?`
   )
     .bind(rerunBefore, isoDaysFromDate(now, -RERUN_FOR_DAYS), rerunBefore, limit)

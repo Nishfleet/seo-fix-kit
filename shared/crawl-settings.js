@@ -48,7 +48,8 @@ const lines = (input) =>
 function sameOriginUrl(value, origin) {
   try {
     const url = new URL(value, origin);
-    if (url.origin !== origin) return "";
+    const bare = (host) => host.toLowerCase().replace(/^www\./, "");
+    if (!/^https?:$/.test(url.protocol) || bare(url.host) !== bare(new URL(origin).host)) return "";
     url.hash = "";
     return url.href;
   } catch {
