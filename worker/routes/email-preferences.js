@@ -2,6 +2,7 @@ import { escapeHtml } from "../../shared/html.js";
 import { betaAccessResponse, betaAccessStatus, workspacesFor } from "../lib/auth.js";
 import { emailPreferencesFor, preferencesForToken, setAuditEmails, setTeamDueEmails } from "../lib/audit-emails.js";
 import { removeClientRecipient, scheduleForClientToken } from "../lib/client-reports.js";
+import { optOutReviewRequests, reviewRequestForToken } from "../lib/review-request-send.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
@@ -180,6 +181,32 @@ async function confirmClientUnsubscribe(request, env) {
   );
 }
 
+async function showReviewUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const row = await reviewRequestForToken(env, url.pathname.split("/").pop());
+  if (!row) return notFoundPage(url.origin);
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "Stop these emails?",
+      message: `${escapeHtml(maskEmail(row.contact))} won’t get review requests from ${escapeHtml(row.site)} again.`,
+      action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop these emails</button></form>`
+    })
+  );
+}
+
+async function confirmReviewUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const row = await reviewRequestForToken(env, url.pathname.split("/").pop());
+  if (!row) return notFoundPage(url.origin);
+  await optOutReviewRequests(env, row);
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "You’re unsubscribed",
+      message: `${escapeHtml(maskEmail(row.contact))} won’t get review requests from ${escapeHtml(row.site)} again.`
+    })
+  );
+}
+
 const teamDueToken = (request) => new URL(request.url).pathname.split("/").at(-2) || "";
 
 async function showTeamDueUnsubscribe(request, env) {
@@ -221,6 +248,7 @@ async function confirmTeamDueUnsubscribe(request, env) {
 
 export {
   confirmClientUnsubscribe,
+  confirmReviewUnsubscribe,
   confirmTeamDueUnsubscribe,
   showTeamDueUnsubscribe,
   confirmUnsubscribe,
@@ -229,6 +257,7 @@ export {
   saveEmailPreferences,
   htmlResponse,
   showClientUnsubscribe,
+  showReviewUnsubscribe,
   showUnsubscribe,
   unsubscribePageHtml
 };

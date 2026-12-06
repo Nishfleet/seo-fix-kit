@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { reviewPolicyProblems } from "../../../shared/review-requests.js";
 import { copyText } from "../../lib/browser.js";
+
+const ReviewRequestSender = lazy(() => import("./ReviewRequestSender.jsx"));
 
 const MARGIN = 2;
 
@@ -55,7 +57,7 @@ function Template({ id, label, value, onChange, rows }) {
   );
 }
 
-export default function ReviewRequestPanel({ kit }) {
+export default function ReviewRequestPanel({ kit, reportId = "" }) {
   const qr = useMemo(() => qrMatrix(kit.link), [kit.link]);
   const [email, setEmail] = useState(kit.templates.emailBody);
   const [sms, setSms] = useState(kit.templates.sms);
@@ -103,6 +105,11 @@ export default function ReviewRequestPanel({ kit }) {
           <Template id="review-sms" label="Text message" onChange={setSms} rows={3} value={sms} />
         </div>
       </div>
+      {reportId && (
+        <Suspense fallback={null}>
+          <ReviewRequestSender email={email} reportId={reportId} sms={sms} subject={kit.templates.emailSubject} />
+        </Suspense>
+      )}
     </section>
   );
 }

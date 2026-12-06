@@ -1,0 +1,214 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import test from "node:test";
+import {
+  cleanRequestSettings,
+  normalizePhone,
+  parseCustomers,
+  reviewEmail,
+  reviewSms
+} from "../shared/review-request-send.js";
+import { saveMailConnection } from "../worker/lib/outreach-mail.js";
+import {
+  cancelQueuedRequests,
+  optOutReviewRequests,
+  queueReviewRequests,
+  recordReviewClick,
+  reviewRequestForToken,
+  reviewRequestState,
+  runReviewRequests,
+  saveSmsConnection
+} from "../worker/lib/review-request-send.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const OWNER = "owner@bean.example";
+const LINK = "https://search.google.com/local/writereview?placeid=ChIJabcdefghij";
+const DAY = 86_400_000;
+const kit = {
+  link: LINK,
+  businessName: "Bean Cafe",
+  templates: {}
+};
+
+test("customer lists, templates and the review policy", () => {
+  const { customers, skipped } = parseCustomers(
+    'Name,Email,Phone\n"Sam Lee",sam@x.example,+44 7700 900123\nAda;ada@y.example\nsam@x.example\nno contact here\nBo, 0044 7700 900456'
+  );
+  assert.deepEqual(customers, [
+    { name: "Sam Lee", email: "sam@x.example", phone: "+447700900123" },
+    { name: "Ada", email: "ada@y.example", phone: "" },
+    { name: "Bo", email: "", phone: "+447700900456" }
+  ]);
+  assert.equal(skipped, 1);
+  assert.equal(normalizePhone("07700 900123"), "");
+  const email = reviewEmail({
+    subject: "How was it?",
+    body: `Hi {first name},\n\nTell us: ${LINK}`,
+    name: "Sam Lee",
+    reviewLink: LINK,
+    tracked: "https://seofixkit.com/rv/abc",
+    unsubscribe: "https://seofixkit.com/email/review-unsubscribe/abc"
+  });
+  assert.match(email.body, /^Hi Sam,/);
+  assert.ok(email.body.includes("https://seofixkit.com/rv/abc"));
+  assert.ok(!email.body.includes(LINK));
+  assert.match(email.body, /review-unsubscribe/);
+  const reminder = reviewEmail({
+    subject: "How was it?",
+    body: "",
+    name: "",
+    reviewLink: LINK,
+    tracked: "T",
+    unsubscribe: "U",
+    reminder: true
+  });
+  assert.equal(reminder.subject, "Reminder: How was it?");
+  assert.match(reminder.body, /^Hi there,/);
+  assert.match(
+    reviewSms({ sms: `Review us: ${LINK}`, name: "", reviewLink: LINK, tracked: "T" }),
+    /^Review us: T Reply STOP/
+  );
+  assert.match(cleanRequestSettings({ body: "Leave us a 5-star review!" }).error, /honest review/);
+  assert.match(cleanRequestSettings({ remindDays: 2 }).error, /reminder/);
+});
+
+test("requests send from the mailbox, remind once if the link wasn't opened, and respect opt-outs", async () => {
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    GOOGLE_OAUTH_CLIENT_ID: "id",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret"
+  };
+  const sent = [];
+  const fetcher = async (url, init = {}) => {
+    const text = String(url);
+    if (text.endsWith("/token")) return Response.json({ access_token: "token" });
+    if (text.endsWith("/messages/send")) {
+      sent.push(JSON.parse(init.body).raw);
+      return Response.json({ id: `m${sent.length}`, threadId: `t${sent.length}` });
+    }
+    if (text.includes("api.twilio.com")) {
+      sent.push(String(init.body || "twilio-check"));
+      return Response.json({ sid: "SM1" });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  const now = Date.parse("2026-12-06T10:00:00Z");
+  const input = { channel: "email", customers: "Sam Lee, sam@x.example\nAda, ada@y.example", remindDays: 3 };
+  await assert.rejects(queueReviewRequests(env, OWNER, "bean.example", kit, input, { now }), /Connect Gmail/);
+  await assert.rejects(queueReviewRequests(env, OWNER, "bean.example", null, input, { now }), /review link/);
+  await saveMailConnection(env, OWNER, "google", { refreshToken: "refresh", email: "me@bean.example" });
+  const queued = await queueReviewRequests(env, OWNER, "www.bean.example", kit, input, { now });
+  assert.deepEqual(queued, { queued: 2, optedOut: 0, recent: 0, skipped: 0 });
+  const again = await queueReviewRequests(env, OWNER, "bean.example", kit, input, { now });
+  assert.equal(again.recent, 2);
+
+  assert.deepEqual(await runReviewRequests(env, { now, fetcher }), { sent: 0, reminded: 0, failed: 0, held: 0 });
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: "2026-11-01T00:00:00Z",
+    updated_at: "2026-11-01T00:00:00Z"
+  });
+  assert.equal((await runReviewRequests(env, { now, fetcher })).sent, 2);
+  const mail = Buffer.from(sent[0].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+  assert.match(mail, /To: sam@x\.example/);
+  const text = Buffer.from(mail.split("\r\n\r\n")[1].replace(/\s/g, ""), "base64").toString("utf8");
+  assert.match(text, /^Hi Sam,/);
+  assert.match(text, /\/rv\/[0-9a-f]{32}/);
+  assert.match(text, /review-unsubscribe/);
+
+  const rows = db.rows("SELECT * FROM review_requests ORDER BY contact");
+  const ada = rows.find((row) => row.contact === "ada@y.example");
+  const sam = rows.find((row) => row.contact === "sam@x.example");
+  assert.equal(await recordReviewClick(env, sam.token, now + DAY), LINK);
+  assert.equal(await recordReviewClick(env, "nope", now), null);
+
+  assert.equal((await runReviewRequests(env, { now: now + DAY, fetcher })).reminded, 0);
+  const reminders = await runReviewRequests(env, { now: now + 3 * DAY + 1000, fetcher });
+  assert.equal(reminders.reminded, 1);
+  assert.equal((await runReviewRequests(env, { now: now + 6 * DAY, fetcher })).reminded, 0);
+  assert.equal(sent.length, 3);
+
+  await optOutReviewRequests(env, await reviewRequestForToken(env, ada.token), now + 4 * DAY);
+  const later = await queueReviewRequests(
+    env,
+    OWNER,
+    "bean.example",
+    kit,
+    { channel: "email", customers: "Ada, ada@y.example\nKim, kim@z.example" },
+    { now: now + 100 * DAY }
+  );
+  assert.deepEqual([later.queued, later.optedOut], [1, 1]);
+  assert.equal(await cancelQueuedRequests(env, OWNER, "bean.example"), 1);
+
+  const state = await reviewRequestState(env, OWNER, "bean.example", kit);
+  assert.equal(state.mailbox.email, "me@bean.example");
+  assert.deepEqual(state.totals, { sent: 2, queued: 0, reminded: 1, clicked: 1, failed: 0, optedOut: 1 });
+  assert.equal(state.settings.remindDays, 3);
+
+  await assert.rejects(
+    saveSmsConnection(env, OWNER, { accountSid: "AC1", authToken: "x", from: "+1" }, fetcher),
+    /Account SID/
+  );
+  const sms = await saveSmsConnection(
+    env,
+    OWNER,
+    { accountSid: `AC${"a".repeat(32)}`, authToken: "b".repeat(32), from: "+1 415 555 0100" },
+    fetcher
+  );
+  assert.equal(sms.from, "+14155550100");
+  const texts = await queueReviewRequests(
+    env,
+    OWNER,
+    "bean.example",
+    kit,
+    { channel: "sms", customers: "Lee, +1 415 555 0199" },
+    { now: now + 100 * DAY }
+  );
+  assert.equal(texts.queued, 1);
+  await runReviewRequests(env, { now: now + 100 * DAY, fetcher });
+  const body = new URLSearchParams(sent.at(-1));
+  assert.equal(body.get("To"), "+14155550199");
+  assert.match(body.get("Body"), /\/rv\/[0-9a-f]{32} Reply STOP/);
+});
+
+test("the tracked link redirects only to Google, and the opt-out page asks before it stops emails", async () => {
+  const { app } = await import("../worker/index.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const token = "a".repeat(32);
+  db.insert("review_requests", {
+    id: "rr-1",
+    owner_email: OWNER,
+    site: "bean.example",
+    name: "Sam",
+    contact: "sam@x.example",
+    channel: "email",
+    token,
+    target: LINK,
+    status: "sent",
+    reminded: 0,
+    send_at: "2026-12-01T00:00:00Z",
+    sent_at: "2026-12-01T00:00:00Z",
+    remind_at: "2026-12-04T00:00:00Z",
+    created_at: "2026-12-01T00:00:00Z"
+  });
+  const go = (path, method = "GET") => app.fetch(new Request(`https://seofixkit.com${path}`, { method }), env, ctx);
+  const redirect = await go(`/rv/${token}`);
+  assert.equal(redirect.status, 302);
+  assert.equal(redirect.headers.get("location"), LINK);
+  assert.ok(db.rows("SELECT clicked_at FROM review_requests")[0].clicked_at);
+  assert.equal((await go(`/rv/${"b".repeat(32)}`)).status, 404);
+  const page = await go(`/email/review-unsubscribe/${token}`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Stop these emails/);
+  assert.equal(db.rows("SELECT * FROM review_request_optouts").length, 0);
+  assert.equal((await go(`/email/review-unsubscribe/${token}`, "POST")).status, 200);
+  assert.equal(db.rows("SELECT * FROM review_request_optouts").length, 1);
+  assert.equal(db.rows("SELECT status FROM review_requests")[0].status, "opted_out");
+});
