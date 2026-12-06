@@ -5780,7 +5780,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T08:41:26Z",
+  "/": "2026-12-06T09:00:24Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-06T02:50:45Z",
@@ -5852,8 +5852,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-06T07:49:55Z",
   "/docs/mcp": "2026-12-06T08:41:26Z",
   "/changelog": "2026-12-06T08:33:05Z",
-  "/checks": "2026-12-06T08:33:05Z",
-  "/issues": "2026-12-06T08:41:26Z",
+  "/checks": "2026-12-06T09:00:24Z",
+  "/issues": "2026-12-06T09:00:24Z",
   "/issues/missing-title": "2026-12-06T08:41:26Z",
   "/issues/long-title": "2026-12-06T08:33:05Z",
   "/issues/duplicate-titles": "2026-12-06T08:41:26Z",
@@ -6019,7 +6019,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/glossary/mobile-first-indexing": "2026-12-05T16:05:30Z",
   "/glossary/https": "2026-12-05T16:05:30Z",
   "/glossary/indexnow": "2026-12-05T16:05:30Z",
-  "/templates": "2026-12-06T08:29:22Z",
+  "/templates": "2026-12-06T09:00:24Z",
   "/templates/seo-audit-report": "2026-12-05T11:23:17Z",
   "/templates/client-seo-report": "2026-12-05T11:23:17Z",
   "/templates/technical-seo-checklist": "2026-12-05T11:23:17Z",

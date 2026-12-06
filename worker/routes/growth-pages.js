@@ -277,7 +277,7 @@ export function templatesIndexHtml(origin) {
     description: `${TEMPLATES.length} free SEO templates: an audit report, a client report, a technical checklist, robots.txt for AI crawlers, an llms.txt starter and more.`,
     eyebrow: "Free templates",
     heading: "Free SEO templates, ready to fill in.",
-    lead: "Plain Markdown, CSV and text files that open in any editor, Google Docs or Sheets. No sign-up, no email gate.",
+    lead: "SEO Fix Kit's free SEO templates are plain Markdown, CSV and text files that open in any editor, Google Docs or Sheets. No sign-up, no email gate.",
     body: `
       <section class="growth-section">
         <h2>All templates</h2>
