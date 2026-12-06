@@ -96,3 +96,12 @@ test("any unexpired code from a recent email signs in, and then every other code
     { numRuns: 15 }
   );
 });
+
+test("the help centre explains the code, passkeys, signing out and changing email", async () => {
+  const { HELP_ARTICLES } = await import("../shared/help-articles.js");
+  const article = HELP_ARTICLES.find((item) => item.slug === "sign-in");
+  const text = JSON.stringify(article);
+  for (const phrase of ["I have a code", "Enter the code instead", "passkey", "Sign out everywhere", "Sign-in email"])
+    assert.ok(text.includes(phrase), phrase);
+  assert.match(JSON.stringify(HELP_ARTICLES.find((item) => item.slug === "first-audit")), /6-digit code/);
+});
