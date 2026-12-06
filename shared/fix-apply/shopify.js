@@ -9,7 +9,8 @@ export const SHOPIFY_SCOPES = [
   "read_content",
   "write_content",
   "read_online_store_pages",
-  "write_online_store_pages"
+  "write_online_store_pages",
+  "write_online_store_navigation"
 ];
 export const SHOPIFY_EMBED_HANDLE = "json-ld";
 
