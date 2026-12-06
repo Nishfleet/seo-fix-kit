@@ -68,6 +68,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `serp_insights`          | Google results insights                                           | yes       | no          | yes        | no         |
 | `serp_settings`          | Group keywords or set the rank drop alert                         | no        | no          | yes        | no         |
 | `set_rank_devices`       | Track Google positions on desktop, mobile or both                 | no        | no          | yes        | no         |
+| `get_content_inventory`      | Monthly content grades for the site's busiest pages               | yes       | no          | yes        | no         |
 | `get_keyword_trends`     | Long-run keyword trends                                           | yes       | no          | yes        | no         |
 | `gsc_list_properties`    | List Search Console properties                                    | yes       | no          | yes        | yes        |
 | `gsc_opportunities`      | Find Search Console opportunities                                 | yes       | no          | yes        | yes        |

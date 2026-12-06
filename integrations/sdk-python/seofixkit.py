@@ -271,6 +271,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=body, query=None)
 
+    def get_content_inventory(self, params=None):
+        """Get the monthly content inventory. GET /v1/audits/{audit_id}/content-inventory"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/content-inventory", body=None, query=_pick(params, ['month']))
+
     def get_keyword_trends(self, params=None):
         """Get long-run keyword trends. GET /v1/audits/{audit_id}/keyword-trends"""
         params = params or {}
