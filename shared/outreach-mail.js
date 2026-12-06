@@ -33,6 +33,12 @@ export const DEFAULT_TEMPLATES = Object.freeze([
     body: "Hi {first_name},\n\nYour page on {topic} came up when I searched for it, and it's a good read. We wrote {my_page}, which adds {angle}.\n\nWould it be a fit as an extra source for your readers?\n\n{my_name}\n{my_site}"
   },
   {
+    id: "broken-link",
+    name: "Your page links to a dead page",
+    subject: "A dead link on {prospect}",
+    body: "Hi {first_name},\n\nOn {their_page} you link to {dead_url}{dead_title_note}, which now returns a 404, so your readers hit an error page.\n\nWe have {my_page}, which covers the same thing and is kept up to date, if you'd like a working link to swap in.\n\n{my_name}\n{my_site}"
+  },
+  {
     id: "ai-cited-list",
     name: "Your list is cited by AI answers",
     subject: "A suggestion for your {topic} list",
@@ -45,20 +51,33 @@ export const FOLLOW_UP_BODIES = Object.freeze([
   "Hi {first_name},\n\nLast note from me on this. If it isn't a fit, no worries at all, and I won't follow up again.\n\n{my_name}"
 ]);
 
+const template = (id) => DEFAULT_TEMPLATES.find((row) => row.id === id);
+
 export function templateFor(opportunity = {}) {
-  if (opportunity.listUrl) return DEFAULT_TEMPLATES[2];
-  if ((opportunity.linksTo || []).length) return DEFAULT_TEMPLATES[0];
-  return DEFAULT_TEMPLATES[1];
+  if (opportunity.brokenLink?.deadUrl) return template("broken-link");
+  if (opportunity.listUrl) return template("ai-cited-list");
+  if ((opportunity.linksTo || []).length) return template("competitor-links");
+  return template("ranks-for-keyword");
 }
 
 export function pitchVariables(opportunity = {}, { site = "", myName = "", contactName = "" } = {}) {
   const topic = opportunity.keywords?.[0]?.keyword || opportunity.prompts?.[0] || "this topic";
+  const broken = opportunity.brokenLink?.deadUrl ? opportunity.brokenLink : null;
+  const myPage = opportunity.pitchUrl || (broken ? "" : site ? `https://${site}/` : "");
   return {
     first_name: cleanText(contactName, 60) || "there",
     prospect: opportunity.domain || "",
     competitor: (opportunity.linksTo || [])[0] || "other sites",
     topic,
-    my_page: opportunity.pitchUrl || (site ? `https://${site}/` : ""),
+    ...(myPage ? { my_page: myPage } : {}),
+    ...(broken
+      ? {
+          their_page: cleanText(broken.from || `a page on ${opportunity.domain || "your site"}`, 500),
+          dead_url: cleanText(broken.deadUrl, 500),
+          dead_title: cleanText(broken.deadTitle || "", 160),
+          dead_title_note: broken.deadTitle ? ` (“${cleanText(broken.deadTitle, 160)}”)` : ""
+        }
+      : {}),
     angle: "a worked example and current numbers",
     my_site: site,
     ...(cleanText(myName, 80) ? { my_name: cleanText(myName, 80) } : {})
