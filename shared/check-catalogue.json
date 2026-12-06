@@ -1113,10 +1113,24 @@
     "issue": ""
   },
   {
+    "title": "Your CDN may be serving old copies of updated pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Your store locator hides your stores from search engines",
     "severity": "warning",
     "area": "content",
     "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "AI-written articles have no visible AI label",
+    "severity": "notice",
+    "area": "content",
+    "source": "ai-act-rules.js",
     "issue": ""
   },
   {
@@ -1230,6 +1244,13 @@
     "area": "content",
     "source": "technical-rules.js",
     "issue": "page-weight"
+  },
+  {
+    "title": "The AI chat widget may not say it's AI",
+    "severity": "notice",
+    "area": "content",
+    "source": "ai-act-rules.js",
+    "issue": ""
   },
   {
     "title": "The cookie banner covers a large part of the screen",
@@ -1573,6 +1594,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "robots-txt"
+  },
+  {
+    "title": "Shopify's auto-made tag and vendor pages are indexable",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
   },
   {
     "title": "Sitemap hreflang annotations are incomplete",
@@ -2791,6 +2819,13 @@
     "area": "speed",
     "source": "speed-rules.js",
     "issue": "page-weight"
+  },
+  {
+    "title": "Infinite scroll or “load more” hides items from search",
+    "severity": "warning",
+    "area": "speed",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
   },
   {
     "title": "JavaScript errors on page load",
