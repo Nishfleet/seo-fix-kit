@@ -30,7 +30,14 @@ const WIDGET_HOSTS = [
   ["Google Forms", /docs\.google\.com\/forms/i, "contact"]
 ];
 
-export function formKind(form = "") {
+const fieldText = (form = "") =>
+  String(form)
+    .replace(/<textarea\b([^>]*)>[\s\S]*?<\/textarea>/gi, "<textarea$1></textarea>")
+    .replace(/<option\b[^>]*>[\s\S]*?<\/option>/gi, "")
+    .replace(/\svalue\s*=\s*(?:"[^"]*"|'[^']*')/gi, "");
+
+export function formKind(raw = "") {
+  const form = fieldText(raw);
   const open = form.match(/<form\b[^>]*>/i)?.[0] || "";
   const action = attr(open, "action") || "";
   const all = `${open} ${text(form)}`;
@@ -52,7 +59,9 @@ export function formKind(form = "") {
   if (/sign ?up|register|start (?:your )?(?:free )?trial|create (?:an? )?account/i.test(all)) return "signup";
   const fields = (form.match(/<(?:input|textarea|select)\b/gi) || []).length;
   if (/type=["']?email/i.test(form) && fields <= 2 && /subscribe|newsletter|updates/i.test(all)) return "newsletter";
-  if (/<textarea\b/i.test(form) || /contact|enquir|inquir|quote|message|get in touch/i.test(all)) return "contact";
+  const reachable = /type=["']?(?:email|tel)\b|name=["'][^"']*(?:email|phone)/i.test(form);
+  if (reachable && (/<textarea\b/i.test(form) || /contact|enquir|inquir|quote|message|get in touch/i.test(all)))
+    return "contact";
   return "";
 }
 
@@ -220,6 +229,7 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
         .map((widget) => ({ ...widget, url: pageUrl(page) }))
     );
     const factPages = job === "contact" ? pages : where;
+    const policy = job === "buy" && kind === "saas" ? POLICY.signup : POLICY[job];
     const steps = [
       {
         key: "linked",
@@ -252,23 +262,21 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
           ]
         : []),
       { key: "facts", label: "Key facts are in markup", passed: factPages.some(FACTS[job]) },
-      ...(POLICY[job]
+      ...(policy
         ? [
             {
               key: "policy",
               label:
-                job === "buy"
+                job === "buy" && kind !== "saas"
                   ? "Returns and shipping are readable"
                   : job === "book"
                     ? "Cancellation terms are stated"
                     : "Cancellation, refund or terms are stated",
               passed: pages.some(
                 (page) =>
-                  (POLICY[job].schema && POLICY[job].schema.test(schemaText(page))) ||
-                  (POLICY[job].text &&
-                    where.concat(pages[0]).some((row) => row && POLICY[job].text.test(bodyText(row)))) ||
-                  (POLICY[job].link &&
-                    links(page).some((link) => POLICY[job].link.test(link.rawHref || link.href || "")))
+                  (policy.schema && policy.schema.test(schemaText(page))) ||
+                  (policy.text && where.concat(pages[0]).some((row) => row && policy.text.test(bodyText(row)))) ||
+                  (policy.link && links(page).some((link) => policy.link.test(link.rawHref || link.href || "")))
               )
             }
           ]

@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { agentFormFacts, formKind } from "../shared/agent-jobs.js";
+import { siteKind } from "../shared/agent-readiness.js";
+import { nlwebAnswer } from "../shared/agent-readiness.js";
+import { serviceDescUrl } from "../shared/agent-tool-quality.js";
+import { app } from "../worker/index.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+test("a free tool's form is not mistaken for a checkout or a contact form", () => {
+  const robotsTool = `<form class="tool-form"><label for="d">Paths to block</label><textarea id="d" name="disallow">/cart
+/checkout</textarea><select name="access"><option>Block checkout pages</option></select><button>Make robots.txt</button></form>`;
+  assert.equal(formKind(robotsTool), "");
+  const metaTool = `<form><label for="t">Title</label><input id="t" name="title"><label for="m">Description</label><textarea id="m" name="message"></textarea><button>Preview</button></form>`;
+  assert.equal(formKind(metaTool), "");
+  const contact = `<form action="/contact"><label for="e">Email</label><input id="e" type="email" name="email"><label for="m">Message</label><textarea id="m" name="message"></textarea><button>Send</button></form>`;
+  assert.equal(formKind(contact), "contact");
+  assert.equal(agentFormFacts(contact).forms[0].submitNamed, true);
+  const cart = `<form action="/cart/add"><input type="hidden" name="id" value="1"><button>Add to cart</button></form>`;
+  assert.equal(formKind(cart), "buy");
+});
+
+test("a SaaS pricing page with Offer markup is a SaaS, not a store", () => {
+  const page = (url, types, links = []) => ({ url, static: { schemaTypes: types, links } });
+  const saas = [
+    page("https://x.example/", ["Organization"], [{ href: "/docs" }, { href: "/pricing" }]),
+    page("https://x.example/pricing", ["Offer"])
+  ];
+  assert.equal(siteKind(saas), "saas");
+  assert.equal(siteKind([...saas, page("https://x.example/p/1", ["Product"])]), "store");
+});
+
+test("seofixkit.com serves the agent discovery files and answers agents from its own docs", async () => {
+  const env = { WAITLIST_DB: createTestD1() };
+  const get = (path, init) => app.fetch(new Request(`https://seofixkit.com${path}`, init), env, ctx);
+  const catalog = await get("/.well-known/api-catalog");
+  const catalogBody = await catalog.text();
+  assert.equal(
+    serviceDescUrl(
+      { ok: true, status: 200, contentType: catalog.headers.get("content-type"), body: catalogBody },
+      "https://seofixkit.com"
+    ),
+    "https://seofixkit.com/openapi.json"
+  );
+  const agents = await (await get("/.well-known/agents.json")).json();
+  assert.deepEqual(
+    agents.agents.map((agent) => agent.protocol),
+    ["mcp", "a2a", "nlweb", "openapi"]
+  );
+  const card = await (await get("/.well-known/agent-card.json")).json();
+  assert.equal(card.url, "https://seofixkit.com/a2a");
+  const ask = await get(`/ask?query=${encodeURIComponent("How do I connect WordPress?")}&streaming=false`);
+  const body = await ask.text();
+  const answer = nlwebAnswer({ ok: true, status: 200, contentType: ask.headers.get("content-type"), body });
+  assert.ok(answer.answers && answer.schemaOrg, "our /ask passes our own NLWeb probe");
+  assert.match(JSON.parse(body).results[0].url, /\/docs\/cms-fixes$/);
+  const pricing = await (await get(`/ask?query=${encodeURIComponent("What does the Fix Pack cost?")}`)).json();
+  assert.equal(pricing.results[0].url, "https://seofixkit.com/pricing");
+  const reply = await (
+    await get("/a2a", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "message/send",
+        params: { message: { role: "user", parts: [{ kind: "text", text: "How do I cancel Pro?" }] } }
+      })
+    })
+  ).json();
+  assert.equal(reply.id, 3);
+  assert.match(reply.result.parts[0].text, /SEO Fix Kit/);
+  assert.equal(
+    env.WAITLIST_DB.rows("SELECT * FROM agent_desk_questions WHERE target_host = 'seofixkit.com'").length,
+    3
+  );
+});

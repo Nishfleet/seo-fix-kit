@@ -81,7 +81,7 @@ import * as access from "./routes/access.js";
 import * as sso from "./routes/sso.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
-import { agentDeskOwner, agentDeskPublic, apiGetAgentDesk } from "./routes/agent-desk.js";
+import { agentDeskOwner, agentDeskPublic, apiGetAgentDesk, ownAgentDesk } from "./routes/agent-desk.js";
 import * as realVisitors from "./routes/real-visitors.js";
 import * as aiTrafficApi from "./routes/ai-traffic-api.js";
 import * as siteNotes from "./routes/site-notes.js";
@@ -240,6 +240,8 @@ function withAssetHeaders(response, pathname) {
       headers.set("cache-control", "public, max-age=3600, stale-while-revalidate=86400");
   }
   const type = headers.get("content-type") || "";
+  if (type.startsWith("text/html") && !(headers.get("link") || "").includes("/llms.txt"))
+    headers.set("link", [headers.get("link"), LLMS_LINK].filter(Boolean).join(", "));
   if (/^text\/(html|css|plain)|javascript/.test(type) && !/charset/i.test(type)) {
     headers.set("content-type", `${type}; charset=utf-8`);
   }
@@ -621,6 +623,73 @@ app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeaco
 app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
 app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
 app.all("/agent-desk/*", route(agentDeskPublic));
+for (const path of ["/ask", "/a2a", "/.well-known/agent-card.json", "/.well-known/agent.json"]) {
+  app.on(["GET", "POST", "OPTIONS"], path, route(ownAgentDesk));
+}
+app.get("/.well-known/api-catalog", (c) => {
+  const origin = originOf(c);
+  return textResponse(
+    JSON.stringify({
+      linkset: [
+        {
+          anchor: `${origin}/v1`,
+          "service-desc": [{ href: `${origin}/openapi.json`, type: "application/openapi+json" }],
+          "service-doc": [{ href: `${origin}/docs/api`, type: "text/html" }],
+          "service-meta": [{ href: `${origin}/.well-known/mcp/server-card.json`, type: "application/json" }]
+        }
+      ]
+    }),
+    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+    { "access-control-allow-origin": "*", "cache-control": "public, max-age=3600" }
+  );
+});
+app.get("/.well-known/agents.json", (c) => {
+  const origin = originOf(c);
+  return textResponse(
+    JSON.stringify({
+      version: "0.1",
+      site: origin,
+      name: "SEO Fix Kit",
+      description: "Google and AI search audits with evidence and a fix for every problem.",
+      contact: "support@seofixkit.com",
+      policies: { robots: `${origin}/robots.txt`, terms: `${origin}/terms`, llms: `${origin}/llms.txt` },
+      agents: [
+        {
+          name: "SEO Fix Kit MCP server",
+          description: "Run audits, read issues and fixes, and work with Search Console and Bing data.",
+          protocol: "mcp",
+          url: `${origin}/mcp`,
+          card: `${origin}/.well-known/mcp/server-card.json`,
+          authentication: "oauth2"
+        },
+        {
+          name: "SEO Fix Kit agent desk",
+          description: "Answers questions about SEO Fix Kit from its own docs and pages.",
+          protocol: "a2a",
+          url: `${origin}/a2a`,
+          card: `${origin}/.well-known/agent-card.json`,
+          authentication: "none"
+        },
+        {
+          name: "SEO Fix Kit answers",
+          description: "NLWeb-style answers from our docs, like /ask?query=pricing.",
+          protocol: "nlweb",
+          url: `${origin}/ask`,
+          authentication: "none"
+        },
+        {
+          name: "SEO Fix Kit API",
+          description: "REST API for audits, issues and site data.",
+          protocol: "openapi",
+          url: `${origin}/openapi.json`,
+          authentication: "bearer"
+        }
+      ]
+    }),
+    "application/json; charset=utf-8",
+    { "access-control-allow-origin": "*", "cache-control": "public, max-age=3600" }
+  );
+});
 app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
 app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
