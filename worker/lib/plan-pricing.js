@@ -98,7 +98,7 @@ export function fixPackScheduledPrice(launchDate, now, offer = EARLY_BIRD) {
 }
 
 const perAudit = (caps) => ({
-  fix_pack: `${caps.fix_pack} keywords`,
+  fix_pack: `${caps.fix_pack} keywords, on that site for 30 days`,
   proof_monitoring: `${caps.proof_monitoring} keywords`,
   agency_workspace: `${caps.agency_workspace} keywords`
 });
@@ -153,7 +153,7 @@ const KEYED_FEATURES = [
     on: localRankGridOn,
     label: `Google Maps rank grid: your local pack position from ${fewestGridPoints} to ${mostGridPoints} points around your business`,
     values: {
-      fix_pack: `${GRID_KEYWORD_CAPS.fix_pack} keyword`,
+      fix_pack: `${GRID_KEYWORD_CAPS.fix_pack} keyword, on that site for 30 days`,
       proof_monitoring: `${GRID_KEYWORD_CAPS.proof_monitoring} keywords`,
       agency_workspace: `${GRID_KEYWORD_CAPS.agency_workspace} keywords`
     }
@@ -171,7 +171,7 @@ const KEYED_FEATURES = [
     label:
       "Monthly spend cap for paid search data (volumes, rankings, AI Overviews, Maps grid), which the keyword counts above draw on",
     values: {
-      fix_pack: monthlyDollars("fix_pack"),
+      fix_pack: `${monthlyDollars("fix_pack").replace(" a month", "")}, on that site for 30 days`,
       proof_monitoring: monthlyDollars("proof_monitoring"),
       agency_workspace: monthlyDollars("agency_workspace")
     }

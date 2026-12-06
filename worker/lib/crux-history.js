@@ -1,7 +1,7 @@
 import { CRUX_METRICS, parseCruxHistory, siteTrend } from "../../shared/crux-history.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
-import { paidPlanKey } from "./spend-budget.js";
+import { jobScope, paidPlanKey } from "./spend-budget.js";
 
 const ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord";
 const CACHE_MS = 3 * 86_400_000;
@@ -53,7 +53,7 @@ export async function cruxHistoryForAudit(
 ) {
   if (!cruxKey(env)) return null;
   try {
-    const plan = await paidPlanKey(env, String(job?.owner_email || ""), String(job?.access_mode || ""));
+    const plan = await paidPlanKey(env, String(job?.owner_email || ""), String(job?.access_mode || ""), jobScope(job));
     if (!plan) return null;
     const own = originOf(job.target_url);
     const origins = [...new Set([own, ...competitorUrls.map(originOf)].filter(Boolean))].slice(0, MAX_SITES);
