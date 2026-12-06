@@ -1,3 +1,5 @@
+import { GITLAB_DEFAULT_SITE, cleanGitLabProject, cleanGitLabSite, gitlabIssueRequest } from "./gitlab.js";
+
 export const TRACKERS = {
   github: { label: "GitHub Issues", fields: ["token", "repo"] },
   linear: { label: "Linear", fields: ["apiKey", "teamId"] },
@@ -7,9 +9,11 @@ export const TRACKERS = {
   trello: { label: "Trello", fields: ["key", "token", "listId"] },
   monday: { label: "monday.com", fields: ["token", "boardId", "groupId"], optional: ["groupId"] },
   notion: { label: "Notion", fields: ["token", "databaseId", "titleProperty"], optional: ["titleProperty"] },
-  hubspot: { label: "HubSpot", fields: ["token", "portalId", "ownerId"], optional: ["ownerId"] }
+  hubspot: { label: "HubSpot", fields: ["token", "portalId", "ownerId"], optional: ["ownerId"] },
+  gitlab: { label: "GitLab", fields: ["site", "token", "project"], optional: ["site"] }
 };
-export const TRACKER_NAMES = "GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion or HubSpot";
+export const TRACKER_NAMES =
+  "GitHub Issues, GitLab, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion or HubSpot";
 export const HUBSPOT_TASK_DUE_DAYS = 7;
 export const MONDAY_API_VERSION = "2025-10";
 export const NOTION_API_VERSION = "2022-06-28";
@@ -25,6 +29,14 @@ export function cleanTrackerConfig(provider, input = {}) {
   const spec = TRACKERS[provider];
   if (!spec) return { error: `Pick ${TRACKER_NAMES}.` };
   const config = Object.fromEntries(spec.fields.map((field) => [field, clean(input?.[field], 500)]));
+  if (provider === "gitlab") {
+    const site = cleanGitLabSite(config.site || GITLAB_DEFAULT_SITE);
+    if (site.error) return { error: site.error };
+    const project = cleanGitLabProject(config.project);
+    if (project.error) return { error: project.error };
+    if (!config.token) return { error: "Fill in token." };
+    return { config: { site: site.site, token: config.token, project: project.project } };
+  }
   const missing = spec.fields.filter((field) => !config[field] && !spec.optional?.includes(field));
   if (missing.length) return { error: `Fill in ${missing.join(", ")}.` };
   if (provider === "github" && !/^[\w.-]+\/[\w.-]+$/.test(config.repo))
@@ -75,6 +87,8 @@ export function cleanTrackerConfig(provider, input = {}) {
 
 export function trackerLabel(provider, config = {}) {
   if (provider === "github") return config.repo;
+  if (provider === "gitlab")
+    return config.site === GITLAB_DEFAULT_SITE ? config.project : `${config.site}/${config.project}`;
   if (provider === "jira") return `${config.site} ${config.projectKey}`;
   if (provider === "asana") return `project ${config.projectGid}`;
   if (provider === "clickup" || provider === "trello") return `list ${config.listId}`;
@@ -184,6 +198,7 @@ export function trackerRequest(provider, config, item, reportUrl = "", now = Dat
       },
       { title, body: markdown, labels: ["seo"] }
     );
+  if (provider === "gitlab") return gitlabIssueRequest(config, title, markdown, item.severity);
   if (provider === "linear")
     return json(
       "https://api.linear.app/graphql",
@@ -309,8 +324,9 @@ export function trackerResult(provider, status, payload, config = {}) {
   }
   if (status >= 300) {
     const message =
-      payload?.message ||
+      (typeof payload?.message === "object" ? JSON.stringify(payload.message) : payload?.message) ||
       payload?.err ||
+      payload?.error_description ||
       payload?.errorMessages?.[0] ||
       Object.values(payload?.errors || {})[0] ||
       payload?.errors?.[0]?.message ||
@@ -318,6 +334,7 @@ export function trackerResult(provider, status, payload, config = {}) {
     return { ok: false, error: clean(`${TRACKERS[provider].label}: ${message}`) };
   }
   if (provider === "github") return { ok: true, url: payload?.html_url || "", key: `#${payload?.number || ""}` };
+  if (provider === "gitlab") return { ok: true, url: payload?.web_url || "", key: `#${payload?.iid || ""}` };
   if (provider === "jira")
     return {
       ok: true,

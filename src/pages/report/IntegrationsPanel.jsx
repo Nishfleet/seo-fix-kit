@@ -20,8 +20,10 @@ const FIELD_LABELS = {
   databaseId: "Notion database link or ID",
   titleProperty: "Title column name (optional, Name if blank)",
   portalId: "HubSpot account ID",
-  ownerId: "Owner ID (optional)"
+  ownerId: "Owner ID (optional)",
+  project: "GitLab project (group/project)"
 };
+const GITLAB_LABELS = { site: "GitLab address (gitlab.com or your own)", token: "Access token" };
 const HELP = {
   github: "Create a fine-grained token with Issues: read and write on that repository.",
   linear: "Settings, Security & access, Personal API keys. The team ID is in the team's settings URL.",
@@ -36,13 +38,42 @@ const HELP = {
   notion:
     "Create an internal integration at notion.so/profile/integrations, copy its secret, then add it to the database with Connections. Each problem becomes a page.",
   hubspot:
-    "Settings, Integrations, Private apps: create one with the crm.objects.contacts.write scope and copy its token (starts with pat-). Each problem becomes a HubSpot task due in a week, assigned to the owner ID if you give one."
+    "Settings, Integrations, Private apps: create one with the crm.objects.contacts.write scope and copy its token (starts with pat-). Each problem becomes a HubSpot task due in a week, assigned to the owner ID if you give one.",
+  gitlab:
+    "Create a personal or project access token with the api scope (Developer role or higher). The same connection opens fix merge requests."
 };
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
   if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again."));
   return payload;
+}
+
+function GitLabSignIn({ reportId }) {
+  const [project, setProject] = useState("");
+  const [error, setError] = useState("");
+  async function start(event) {
+    event.preventDefault();
+    setError("");
+    try {
+      const result = await call("/api/channels/gitlab/connect", { method: "POST", body: { project, reportId } });
+      window.location.assign(result.url);
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+  return (
+    <form className="content-score-form" onSubmit={start}>
+      <label>
+        {FIELD_LABELS.project}
+        <input onChange={(event) => setProject(event.target.value)} required value={project} />
+      </label>
+      <button className="app-button-secondary" type="submit">
+        Sign in with GitLab.com
+      </button>
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
+    </form>
+  );
 }
 
 function ConnectTracker({ providers, onSaved }) {
@@ -75,10 +106,11 @@ function ConnectTracker({ providers, onSaved }) {
       <small>{HELP[provider]}</small>
       {providers[provider].fields.map((field) => (
         <label key={field}>
-          {FIELD_LABELS[field]}
+          {(provider === "gitlab" && GITLAB_LABELS[field]) || FIELD_LABELS[field]}
           <input
             autoComplete="off"
             onChange={(event) => setConfig({ ...config, [field]: event.target.value })}
+            placeholder={provider === "gitlab" && field === "site" ? "gitlab.com" : undefined}
             required={!providers[provider].optional?.includes(field)}
             type={/^(token|apiKey|key)$/.test(field) ? "password" : "text"}
             value={config[field] || ""}
@@ -207,14 +239,30 @@ export default function IntegrationsPanel({ reportId }) {
       )}
       {trackers.data?.available && (
         <details open={!connected.length}>
-          <summary>Connect GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion or HubSpot</summary>
+          <summary>
+            Connect GitHub Issues, GitLab, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion or HubSpot
+          </summary>
           <ConnectTracker
             onSaved={() => queryClient.invalidateQueries({ queryKey: ["trackers"] })}
             providers={trackers.data.providers}
           />
+          {trackers.data.gitlabSignIn && <GitLabSignIn reportId={reportId} />}
         </details>
       )}
       <SheetsFeed reportId={reportId} />
+      <p>
+        <small>
+          Want a GitLab CI check that fails a merge request when SEO gets worse? Copy the{" "}
+          <a
+            href="https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/gitlab-ci/seo-check.gitlab-ci.yml"
+            rel="noreferrer"
+            target="_blank"
+          >
+            .gitlab-ci.yml template
+          </a>
+          .
+        </small>
+      </p>
     </section>
   );
 }
