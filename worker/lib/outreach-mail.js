@@ -262,7 +262,8 @@ async function sendWithOutlook(token, connection, message, fetcher) {
 
 export async function sendFromMailbox(env, ownerEmail, message, fetcher = vendorFetch) {
   const connection = await loadMailConnection(env, ownerEmail);
-  if (!connection || connection.status !== "active") throw new MailError("Connect Gmail or Outlook first.", "needs_reconnect");
+  if (!connection || connection.status !== "active")
+    throw new MailError("Connect Gmail or Outlook first.", "needs_reconnect");
   const token = await accessToken(env, connection, fetcher);
   const send = connection.provider === "google" ? sendWithGmail : sendWithOutlook;
   return send(token, connection, message, fetcher);
