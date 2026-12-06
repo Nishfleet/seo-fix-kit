@@ -21,6 +21,7 @@ import * as proof from "./routes/proof.js";
 import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
+import * as onboarding from "./routes/agency-onboarding.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
@@ -64,6 +65,7 @@ import { readUpstreamStatus } from "./lib/upstream-status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as passkeys from "./routes/passkeys.js";
 import * as access from "./routes/access.js";
+import * as sso from "./routes/sso.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
 import * as realVisitors from "./routes/real-visitors.js";
@@ -72,7 +74,7 @@ import * as siteSegments from "./routes/site-segments.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { pingIndexingApi } from "./lib/verticals.js";
-import { getContentScores, scoreContent } from "./routes/content-score.js";
+import { apiDraftCheck, getContentScores, scoreContent } from "./routes/content-score.js";
 import { buildSiteMigration, pushShopifyRedirects } from "./routes/site-migration.js";
 import * as callrail from "./routes/callrail.js";
 import * as integrations from "./routes/integrations.js";
@@ -83,6 +85,7 @@ import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
+import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
 import { runReportAdCopy, runReportAdDraft, runReportAdsChanges } from "./routes/ad-copy.js";
@@ -350,6 +353,10 @@ app.get("/support/csat/:token", route(support.showSupportCsat));
 app.post("/support/csat/:token", route(support.saveSupportCsat));
 app.post("/api/access/request", route(access.requestAccessLink));
 app.post("/api/access/verify", route(access.verifyAccessLink));
+app.get("/api/sso/providers", route(sso.getSsoProviders));
+app.get("/api/sso/settings", route(sso.getSsoSettings));
+app.post("/api/sso/settings", route(sso.saveSsoSettings));
+app.post("/api/sso/verify", route(sso.verifySsoDomain));
 app.post("/api/access/track", route(access.recordAccessBeacon));
 app.post("/api/beta/login", route(access.betaLogin));
 app.get("/api/beta/session", route(access.betaSession));
@@ -493,6 +500,7 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/rank-history",
   "/api/reports/:id/link-outreach/*",
   "/api/reports/:id/post-stacks",
   "/api/reports/:id/post-stacks/*",
@@ -548,6 +556,7 @@ app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReview
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
+app.post("/api/reports/:id/rank-history", route(postReportRankImport));
 app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.post("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.get("/api/reports/:id/post-stacks", route(reportPostStacks));
@@ -617,6 +626,7 @@ app.get("/v1/search-console/intent", route(searchConsoleApi.apiGscIntent));
 app.post("/v1/search-console/query", route(searchConsoleApi.apiGscQuery));
 app.post("/v1/search-console/inspect", route(searchConsoleApi.apiGscInspect));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
+app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
@@ -637,6 +647,7 @@ app.get("/v1/audits/:id/issues", route(developerApi.apiGetAuditIssues));
 app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
 app.get("/v1/audits/:id/paid-ads", route(developerApi.apiGetPaidAds));
 app.post("/v1/audits/:id/ad-copy", route(developerApi.apiWriteAdCopy));
+app.post("/v1/audits/:id/ask", route(developerApi.apiAskAudit));
 app.post("/v1/audits/:id/ads-changes", route(developerApi.apiApplyAdsChanges));
 app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
@@ -649,6 +660,7 @@ app.put("/v1/audits/:id/post-stacks/:stack_id", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
+app.post("/v1/audits/:id/rank-history", route(apiRankImport));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
 app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
 app.get(
@@ -709,6 +721,8 @@ app.patch("/admin/roadmap/:id", paramRoute(roadmap.updateRoadmapItem));
 app.delete("/admin/roadmap/:id", paramRoute(roadmap.deleteRoadmapItem));
 app.get("/roadmap", route(roadmap.showRoadmap));
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
+app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
+app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
 app.get("/api/fix-connections/:id/uninstall-check", paramRoute(cmsFixes.getUninstallCheck));
@@ -740,6 +754,7 @@ app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
 app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
 app.post("/api/reports/:id/split-tests", paramRoute(proof.startSplitTest));
 app.post("/api/reports/:id/split-tests/:testId/end", paramRoute(proof.endSplitTest));
+app.post("/api/reports/:id/assistant", paramRoute(aiFixes.askReportAssistant));
 app.get("/api/analytics-sources", route(analyticsSources.listSources));
 app.put("/api/analytics-sources", route(analyticsSources.saveSource));
 app.delete("/api/analytics-sources/:host", paramRoute(analyticsSources.deleteSource));
@@ -791,6 +806,15 @@ app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary))
 app.get("/p/:id", badgeRoute(agency.showProposal));
 app.all("/portal", badgeRoute(agency.clientPortal));
 app.all("/portal/*", badgeRoute(agency.clientPortal));
+app.put("/api/agency/clients/:host/access", badgeRoute(onboarding.setClientAccess));
+app.post("/api/agency/intake-links", badgeRoute(onboarding.createIntakeLink));
+app.delete("/api/agency/intake/:id", badgeRoute(onboarding.dismissIntake));
+app.get("/api/agency/sender", badgeRoute(onboarding.getSenderSettings));
+app.put("/api/agency/sender", badgeRoute(onboarding.saveSenderSettings));
+app.post("/api/agency/sender/verify", badgeRoute(onboarding.verifySender));
+app.get("/api/reports/:id/peer-benchmark", badgeRoute(onboarding.getPeerBenchmark));
+app.get("/intake/:id", badgeRoute(onboarding.intakePage));
+app.post("/intake/:id", badgeRoute(onboarding.intakePage));
 
 app.get("/fixture/rendered-page", (c) =>
   textResponse(renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })

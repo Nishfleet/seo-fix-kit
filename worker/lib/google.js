@@ -605,6 +605,7 @@ async function merchantProducts(accessToken) {
               link: String(product?.productAttributes?.link || ""),
               title: String(product?.productAttributes?.title || "").slice(0, 150),
               availability: String(product?.productAttributes?.availability || ""),
+              adult: product?.productAttributes?.adult === true,
               price: {
                 amountMicros: product?.productAttributes?.price?.amountMicros ?? null,
                 currencyCode: String(product?.productAttributes?.price?.currencyCode || "")

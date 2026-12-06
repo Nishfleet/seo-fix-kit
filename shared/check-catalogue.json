@@ -980,6 +980,20 @@
     "issue": ""
   },
   {
+    "title": "Ad pixels run on health treatment, condition or product pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Age-gated pages show search engines only the gate",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Duplicate IDs break labels for assistive tech",
     "severity": "warning",
     "area": "content",
@@ -1064,6 +1078,20 @@
     "issue": ""
   },
   {
+    "title": "Prices may leave out mandatory fees",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Right-to-left pages don\\",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Several pages share the same H1",
     "severity": "warning",
     "area": "content",
@@ -1113,10 +1141,24 @@
     "issue": ""
   },
   {
+    "title": "Your CDN may be serving old copies of updated pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Your store locator hides your stores from search engines",
     "severity": "warning",
     "area": "content",
     "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "Adult pages don't carry the adult rating tag",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
@@ -1260,6 +1302,13 @@
     "issue": ""
   },
   {
+    "title": "The reviews shown look more positive than the overall rating",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Your brand logo could show next to your emails",
     "severity": "notice",
     "area": "content",
@@ -1299,6 +1348,13 @@
     "severity": "notice",
     "area": "images",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "An age gate redirects every page to one address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
@@ -1580,6 +1636,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "robots-txt"
+  },
+  {
+    "title": "Shopify's auto-made tag and vendor pages are indexable",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
   },
   {
     "title": "Sitemap hreflang annotations are incomplete",
@@ -2814,6 +2877,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Infinite scroll or “load more” hides items from search",
+    "severity": "warning",
+    "area": "speed",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "JavaScript errors on page load",
     "severity": "warning",
     "area": "speed",
@@ -2945,6 +3015,13 @@
     "area": "stores",
     "source": "store-markup.js",
     "issue": "product-markup"
+  },
+  {
+    "title": "Adult products aren't labelled in markup",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
   },
   {
     "title": "Ecommerce product pages are missing Product schema",
@@ -3092,6 +3169,13 @@
     "area": "stores",
     "source": "platform-seo-audit.js",
     "issue": "parameter-urls"
+  },
+  {
+    "title": "WordPress crawl waste: attachment pages, feeds or reply links",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": ""
   },
   {
     "title": "WordPress SEO plugin configuration was not proven",

@@ -1020,6 +1020,63 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-history": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "importRankHistory",
+        summary: "Import rank history from another tool",
+        description:
+          "Adds past Google positions to the audited site's rank history from another rank tracker's CSV export: Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher, or any file with a Keyword column plus either Date and Position columns or one column per date. Up to 2,000 keywords and five years back. Rows are marked imported and never replace our own checks; sending the same file again adds nothing.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["csv"],
+                properties: { csv: { type: "string", maxLength: 8000000, description: "The CSV file's text." } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "What was read and saved.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "import"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    import: {
+                      type: "object",
+                      additionalProperties: true,
+                      properties: {
+                        format: { type: "string", enum: ["long", "wide"] },
+                        keywords: { type: "integer" },
+                        rows: { type: "integer" },
+                        saved: { type: "integer" },
+                        alreadyThere: { type: "integer" },
+                        skipped: { type: "integer" },
+                        from: { type: "string", format: "date" },
+                        to: { type: "string", format: "date" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          422: { $ref: "#/components/responses/BadRequest" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/serp-insights": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -1258,6 +1315,118 @@ export const OPENAPI = {
           },
           429: { $ref: "#/components/responses/RateLimited" },
           503: { $ref: "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/ask": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "askAudit",
+        summary: "Ask a question about an audit",
+        description:
+          "Answers a plain-language question from this audit's findings and pages only, and names the findings it used. Paid plans only; each question costs $0.05 from the plan's monthly AI allowance.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["question"],
+                properties: {
+                  question: { type: "string", maxLength: 500 },
+                  history: {
+                    type: "array",
+                    maxItems: 6,
+                    items: {
+                      type: "object",
+                      properties: { role: { type: "string", enum: ["user", "assistant"] }, text: { type: "string" } }
+                    }
+                  }
+                }
+              },
+              example: { question: "What should I fix first on the pricing page?" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The answer and the findings it draws on.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "answer", "findings"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    answer: { type: "string" },
+                    findings: { type: "array", items: { type: "string" } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/draft-check": {
+      post: {
+        operationId: "draftCheck",
+        summary: "Check a draft before it is published",
+        description:
+          "Checks draft HTML for length, headings, questions, title width and keyword placement. With competitor URLs it also scores the draft against those pages. Paid plans only.",
+        tags: ["Page check"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["html"],
+                properties: {
+                  html: { type: "string", description: "The draft body as HTML." },
+                  title: { type: "string", maxLength: 300 },
+                  keyword: { type: "string", maxLength: 120 },
+                  competitor_urls: { type: "array", maxItems: 5, items: { type: "string" } }
+                }
+              },
+              example: {
+                html: "<h2>Steel widgets</h2><p>Rust-proof widgets.</p>",
+                title: "Steel widgets",
+                keyword: "steel widgets"
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Draft checks, and a score when competitor URLs were sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "checks"],
+                  additionalProperties: true,
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    keyword: { type: "string" },
+                    checks: { type: "object", additionalProperties: true },
+                    score: { type: ["object", "null"], additionalProperties: true },
+                    unreadable: { type: "array", items: { type: "object", additionalProperties: true } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
         }
       }
     },

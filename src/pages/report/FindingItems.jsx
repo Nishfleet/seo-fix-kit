@@ -10,6 +10,12 @@ const IgnoreIssueControl = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
 );
 
+const PlatformLimitTag = ({ finding }) => (
+  <small className="finding-row-tag platform-limit" title={finding.platformLimit.reason}>
+    Safe to ignore on {finding.platformLimit.platform}
+  </small>
+);
+
 const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   <>
     {!compact && <p>{finding.why}</p>}
@@ -32,6 +38,12 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
         <dt>Fix</dt>
         <dd>{finding.fix}</dd>
       </div>
+      {finding.platformLimit && (
+        <div>
+          <dt>Safe to ignore</dt>
+          <dd>{finding.platformLimit.reason}</dd>
+        </div>
+      )}
       {plan?.acceptance && (
         <div>
           <dt>Done when</dt>
@@ -98,6 +110,7 @@ export function FindingItem({
     return (
       <details
         className={`finding-item finding-row ${finding.severity}`}
+        data-shortcut-row=""
         id={findingAnchor(finding)}
         open={defaultOpen}
       >
@@ -106,7 +119,8 @@ export function FindingItem({
           <h3>{finding.title}</h3>
           {plan?.scoreGain > 0 && <ScoreGain fix={plan} />}
           <SearchValue fix={plan} />
-          {finding.snippet && <small className="finding-row-tag">Snippet ready</small>}
+          {finding.platformLimit && <PlatformLimitTag finding={finding} />}
+          {finding.snippet && !finding.platformLimit && <small className="finding-row-tag">Snippet ready</small>}
         </summary>
         <div className="finding-row-body">
           <FindingDetails affected={affected} finding={finding} plan={plan} compact={compact} report={report} />
@@ -119,6 +133,7 @@ export function FindingItem({
       <div>
         <span>{finding.severity}</span>
         <h3>{finding.title}</h3>
+        {finding.platformLimit && <PlatformLimitTag finding={finding} />}
       </div>
       <FindingDetails affected={affected} finding={finding} plan={plan} compact={compact} report={report} />
     </article>
