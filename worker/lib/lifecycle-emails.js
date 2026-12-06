@@ -17,7 +17,23 @@ import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { hydrateReportRow } from "./report-data.js";
+import { formatMinorCurrency } from "./plan-pricing.js";
 import { dueReferralRewards, REFERRAL_PERCENT } from "./referrals.js";
+import {
+  createDodoPercentDiscount,
+  dodoRetentionReady,
+  dunningFollowUpDay,
+  fetchDodoSubscription,
+  intervalForProduct,
+  latestCancelReason,
+  lifecycleEventKind,
+  lifecycleStateFromEvents,
+  allPlanProductIds,
+  READ_ONLY_GRACE_DAYS,
+  recordRetentionAction,
+  renewalNoticeKey,
+  winBackDiscountPercent
+} from "./retention.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -135,35 +151,166 @@ function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsu
   return { subject, ...body, preheader: "Check your site free in about a minute.", tag: "launch-announcement" };
 }
 
-function buildPaymentFailed({ appOrigin, offerKey }) {
+function dateLabel(iso) {
+  const time = Date.parse(iso || "");
+  return Number.isFinite(time)
+    ? new Date(time).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
+    : "";
+}
+
+function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUpDay = 0 }) {
   const name = PLAN_NAMES[offerKey] || "plan";
-  const subject = `Your ${name} payment didn't go through`;
+  const subject = followUpDay
+    ? followUpDay >= 7
+      ? `Last reminder: your ${name} payment still hasn't gone through`
+      : `Your ${name} payment still needs a new card`
+    : `Your ${name} payment didn't go through`;
+  const status = stillActive
+    ? `The latest payment for your ${name} subscription failed. Your plan stays on while we retry the card over the next few days.`
+    : `The latest payment for your ${name} subscription failed, so the plan is on hold. Your reports and settings are safe.`;
   const body = render({
-    eyebrow: "Action needed",
+    eyebrow: followUpDay ? "Reminder" : "Action needed",
     headline: subject,
     paragraphs: [
-      `The latest payment for your ${name} subscription failed, so the plan is paused. Your reports and settings are safe.`,
+      followUpDay
+        ? `We tried your card again and the payment for ${name} still didn't go through. Your reports and settings are safe.`
+        : status,
       "Update your card under Billing and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it."
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Update payment details" },
-    why: "You get this because a subscription payment failed. Reply if you need help."
+    why: followUpDay
+      ? "You get at most two reminders after a failed payment. They stop as soon as the card works. Reply if you need help."
+      : "You get this because a subscription payment failed. Reply if you need help."
   });
-  return { subject, ...body, preheader: "Your reports are safe. Update your card to carry on.", tag: "payment-failed" };
+  return {
+    subject,
+    ...body,
+    preheader: "Your reports are safe. Update your card to carry on.",
+    tag: followUpDay ? `dunning-day-${followUpDay}` : "payment-failed"
+  };
 }
 
-function buildCancelled({ appOrigin, offerKey, eventId = "" }) {
+function buildRecovered({ appOrigin, offerKey, resumed = false }) {
+  const name = PLAN_NAMES[offerKey] || "plan";
+  const subject = resumed ? `${name} is back on` : `Payment received: ${name} is back on`;
+  const body = render({
+    eyebrow: "All set",
+    headline: subject,
+    paragraphs: [
+      resumed
+        ? `Your ${name} plan has resumed. Every report is unlocked again and weekly checks pick up from here.`
+        : `Thanks for updating your card. The payment went through and your ${name} plan is fully on again.`
+    ],
+    cta: { href: `${appOrigin}/beta`, label: "Open my dashboard" },
+    why: "You get this once, to confirm your plan is on again."
+  });
+  return {
+    subject,
+    ...body,
+    preheader: "Everything is unlocked again.",
+    tag: resumed ? "plan-resumed" : "payment-recovered"
+  };
+}
+
+function buildPaused({ appOrigin, offerKey, resumeAt = "" }) {
+  const name = PLAN_NAMES[offerKey] || "plan";
+  const until = dateLabel(resumeAt);
+  const subject = until ? `${name} is paused until ${until}` : `${name} is paused`;
+  const body = render({
+    eyebrow: "Paused",
+    headline: subject,
+    paragraphs: [
+      `You won't be charged while ${name} is paused. Reports you made on the plan stay readable, and weekly checks are off.`,
+      until
+        ? `It resumes on ${until} and billing picks up from there. You can resume sooner, or cancel, under Billing.`
+        : "Resume it any time under Billing."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "Manage my plan" },
+    why: "You get this once, to confirm the pause."
+  });
+  return { subject, ...body, preheader: "No charges while paused. Your reports stay readable.", tag: "plan-paused" };
+}
+
+function buildPauseEnding({ appOrigin, offerKey, resumeAt }) {
+  const name = PLAN_NAMES[offerKey] || "plan";
+  const until = dateLabel(resumeAt);
+  const subject = `${name} resumes on ${until}`;
+  const body = render({
+    eyebrow: "Heads up",
+    headline: subject,
+    paragraphs: [
+      `Your pause ends on ${until}. ${name} then turns back on and billing restarts at your usual price.`,
+      "Nothing to do if you want to carry on. To cancel instead, open Billing before then."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "Manage my plan" },
+    why: "You get this once, a few days before a pause ends."
+  });
+  return { subject, ...body, preheader: "Billing restarts when the pause ends.", tag: "pause-ending" };
+}
+
+function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt = "", amount = "" }) {
+  const name = PLAN_NAMES[offerKey] || "plan";
+  const yearly = interval === "year";
+  const on = dateLabel(renewsAt);
+  const subject = yearly ? `Your yearly ${name} plan renews on ${on}` : `A yearly reminder about your ${name} plan`;
+  const price = amount ? `${amount} (plus any tax shown at checkout)` : "the price shown under Billing";
+  const body = render({
+    eyebrow: "Renewal notice",
+    headline: subject,
+    paragraphs: [
+      yearly
+        ? `Your ${name} plan renews automatically on ${on} for ${price}, for another year.`
+        : `Your ${name} plan renews automatically every month for ${price}${on ? `. The next renewal is on ${on}` : ""}.`,
+      "To stop it renewing, open Billing and choose Cancel plan. It takes one step and you keep the plan until the end of the period you paid for."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my plan" },
+    why: yearly
+      ? "You get this before each yearly renewal, as automatic-renewal laws require."
+      : "You get this once a year while your subscription renews automatically, as automatic-renewal laws require."
+  });
+  return { subject, ...body, preheader: `Renews automatically. Cancel any time under Billing.`, tag: "renewal-notice" };
+}
+
+function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false }) {
+  const name = PLAN_NAMES[offerKey] || "plan";
+  const until = dateLabel(endsAt);
+  const subject = `Your ${name} cancellation is confirmed`;
+  const body = render({
+    eyebrow: "Cancellation confirmed",
+    headline: subject,
+    paragraphs: [
+      endedNow
+        ? `${name} has ended and you won't be charged again.`
+        : `${name} won't renew and you won't be charged again.${until ? ` Everything stays on until ${until}.` : ""}`,
+      `After that, reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days, and they stay in your account. ${endedNow ? "You can start a plan again any time under Billing." : "Changed your mind? Keep your plan under Billing any time before it ends."}`
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: endedNow ? "Open billing" : "Keep my plan" },
+    why: "You get this once, to confirm you cancelled."
+  });
+  return {
+    subject,
+    ...body,
+    preheader: until ? `Your plan stays on until ${until}.` : "You won't be charged again.",
+    tag: "cancel-confirmed"
+  };
+}
+
+function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = `Your ${name} plan is cancelled`;
   const body = render({
     eyebrow: "Cancelled",
     headline: "Sorry to see you go.",
     paragraphs: [
-      `Your ${name} plan is cancelled and you won't be charged again. Your reports stay in your account, and the free check keeps working.`,
-      "One question, if you have ten seconds: what made you cancel? Pick a reason below, or just hit reply. Every answer reaches me and decides what gets fixed next."
+      `Your ${name} plan is cancelled and you won't be charged again. Reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days, they stay in your account after that, and the free check keeps working.`,
+      reasonKnown
+        ? "Thanks for telling us why you left. If there's anything else, just hit reply. It reaches me directly."
+        : "One question, if you have ten seconds: what made you cancel? Pick a reason below, or just hit reply. Every answer reaches me and decides what gets fixed next."
     ],
-    cta: eventId
-      ? { href: `${appOrigin}/cancel-feedback/${eventId}`, label: "Tell me why, in one tap" }
-      : { href: `${appOrigin}/beta`, label: "Open my reports" },
+    cta:
+      eventId && !reasonKnown
+        ? { href: `${appOrigin}/cancel-feedback/${eventId}`, label: "Tell me why, in one tap" }
+        : { href: `${appOrigin}/beta`, label: "Open my reports" },
     why: "You get this once because your subscription ended."
   });
   return { subject, ...body, preheader: "Your reports stay. One quick question.", tag: "plan-cancelled" };
@@ -190,16 +337,42 @@ function buildProUpsell({ appOrigin, host, unsubscribeUrl }) {
   return { subject, ...body, preheader: "Weekly checks so fixes stay fixed.", tag: "pro-upsell" };
 }
 
-function buildWinBack({ appOrigin, unsubscribeUrl }) {
-  const subject = "A month on: has anything changed on your site?";
+function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null }) {
+  const subject = discount
+    ? `${discount.percent}% off your first month back`
+    : reason === "missing"
+      ? "Here's what's new since you left"
+      : "A month on: has anything changed on your site?";
+  const lead = "It's been about a month since your plan ended. Your reports are still in your account.";
+  const paragraphs = discount
+    ? [
+        lead,
+        `If price was the problem, here's ${discount.percent}% off your first month back. There's no code to type: it's applied at checkout when you're signed in with this email, until ${dateLabel(discount.expiresAt)}.`
+      ]
+    : reason === "missing"
+      ? [
+          lead,
+          "You told us something was missing. We ship every week, so the changelog may already have it. If it doesn't, reply and tell me what you need."
+        ]
+      : reason === "done"
+        ? [
+            lead,
+            "Your fixes were done when you left. Sites drift with theme updates, plugins and redesigns, so a free audit now shows whether anything has slipped. If it has, a Fix Pack covers just that report."
+          ]
+        : [
+            lead,
+            "Sites drift, so a free audit now shows whether anything has broken since. If you left because something was missing or wrong, reply and tell me. It goes straight to me."
+          ];
+  const cta = discount
+    ? { href: `${appOrigin}/beta/billing`, label: "Come back to my plan" }
+    : reason === "missing"
+      ? { href: `${appOrigin}/changelog`, label: "See what's new" }
+      : { href: `${appOrigin}/beta#new-audit`, label: "Run a free audit" };
   const body = render({
     eyebrow: "Checking in",
     headline: subject,
-    paragraphs: [
-      "It's been about a month since your plan ended. Your reports are still in your account.",
-      "Sites drift, so a free audit now shows whether anything has broken since. If you left because something was missing or wrong, reply and tell me. It goes straight to me."
-    ],
-    cta: { href: `${appOrigin}/beta#new-audit`, label: "Run a free audit" },
+    paragraphs,
+    cta,
     why: "You get this once, a month after your plan ended.",
     unsubscribeUrl
   });
@@ -386,7 +559,7 @@ async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, mark
     if (!preferences) return false;
     if (marketing && !preferences.auditEmails) return false;
     const unsubscribeUrl = marketing ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}` : "";
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...build(unsubscribeUrl), unsubscribeUrl });
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...(await build(unsubscribeUrl)), unsubscribeUrl });
     return true;
   } catch (error) {
     console.error(`Lifecycle email ${kind} failed`, error);
@@ -447,34 +620,137 @@ async function dueWelcomes(env, now) {
   return results;
 }
 
-function parseDetail(text) {
-  try {
-    return JSON.parse(text || "{}") || {};
-  } catch {
-    return {};
-  }
-}
-
 async function dueSubscriptionEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, offer_key, detail_json FROM offer_entitlement_events
-     WHERE event = 'subscription_inactive' AND from_status = 'active' AND offer_key IN (?, ?) AND created_at >= ?
-     ORDER BY created_at LIMIT 25`
+    `SELECT id, owner_email, offer_key, event, from_status, to_status, detail_json FROM offer_entitlement_events
+     WHERE ((event = 'subscription_inactive' AND from_status = 'active') OR event = 'subscription_unchanged')
+       AND offer_key IN (?, ?) AND created_at >= ?
+     ORDER BY created_at LIMIT 50`
   )
     .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
     .all();
-  return results
-    .map((row) => {
-      const detail = parseDetail(row.detail_json);
-      const eventType = String(detail.eventType || detail.shopifyStatus || "").toLowerCase();
-      const kind = /on_hold|failed|frozen/.test(eventType)
-        ? "payment-failed"
-        : /cancel|expired|declined/.test(eventType)
-          ? "cancelled"
-          : "";
-      return { ...row, kind };
-    })
-    .filter((row) => row.kind);
+  const rows = [];
+  for (const row of results) {
+    const state = lifecycleEventKind(row);
+    if (state === "past_due") {
+      const recent = await env.WAITLIST_DB.prepare(
+        `SELECT 1 AS sent FROM lifecycle_emails WHERE owner_email = ? AND kind LIKE 'payment-failed:%' AND sent_at >= ? LIMIT 1`
+      )
+        .bind(row.owner_email, new Date(now.getTime() - 10 * 24 * HOUR).toISOString())
+        .first();
+      if (!recent) rows.push({ ...row, kind: "payment-failed", stillActive: true });
+    } else if (state === "on_hold" || state === "failed") rows.push({ ...row, kind: "payment-failed" });
+    else if (state === "cancelled" || state === "expired") rows.push({ ...row, kind: "cancelled" });
+    else if (state === "paused") rows.push({ ...row, kind: "paused" });
+  }
+  return rows;
+}
+
+async function pauseResumeAt(env, ownerEmail) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT resume_at FROM retention_actions WHERE owner_email = ? AND offer = 'pause' AND outcome = 'saved'
+      AND resolved_at IS NULL ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail)
+    .first();
+  return row?.resume_at || "";
+}
+
+async function dueDunningFollowUps(env, now) {
+  const since = new Date(now.getTime() - 12 * 24 * HOUR).toISOString();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, event, from_status, to_status, detail_json, created_at
+       FROM offer_entitlement_events
+      WHERE offer_key IN (?, ?) AND created_at >= ?
+        AND owner_email IN (SELECT DISTINCT owner_email FROM offer_entitlement_events
+          WHERE created_at >= ? AND event IN ('subscription_inactive', 'subscription_unchanged'))
+        AND event IN ('subscription_active', 'subscription_inactive', 'subscription_unchanged')
+      ORDER BY created_at LIMIT 500`
+  )
+    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, since, since)
+    .all();
+  const byOwner = new Map();
+  for (const row of results) byOwner.set(row.owner_email, [...(byOwner.get(row.owner_email) || []), row]);
+  const due = [];
+  for (const [ownerEmail, events] of byOwner) {
+    const { issue } = lifecycleStateFromEvents(events);
+    const day = issue ? dunningFollowUpDay(issue.since, now) : 0;
+    if (day)
+      due.push({
+        owner_email: ownerEmail,
+        offer_key: issue.offerKey,
+        issueId: issue.id,
+        day,
+        stillActive: issue.state === "past_due"
+      });
+  }
+  return due.slice(0, 25);
+}
+
+async function dueRecoveries(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, from_status FROM offer_entitlement_events
+      WHERE event = 'subscription_active' AND from_status IN ('on_hold', 'failed', 'paused')
+        AND offer_key IN (?, ?) AND created_at >= ?
+      ORDER BY created_at LIMIT 25`
+  )
+    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
+    .all();
+  return results;
+}
+
+async function duePauseEndings(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, resume_at FROM retention_actions
+      WHERE offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL AND resume_at > ? AND resume_at <= ?
+      ORDER BY resume_at LIMIT 25`
+  )
+    .bind(now.toISOString(), new Date(now.getTime() + 3 * 24 * HOUR).toISOString())
+    .all();
+  return results;
+}
+
+async function dueRenewalNotices(env, now) {
+  if (!dodoRetentionReady(env)) return [];
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, product_id, subscription_id, current_period_end, created_at
+       FROM offer_entitlements
+      WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND provider = 'dodo'
+        AND subscription_id IS NOT NULL AND subscription_id != ''
+      ORDER BY created_at LIMIT 500`
+  )
+    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE)
+    .all();
+  const due = [];
+  for (const row of results) {
+    const interval = intervalForProduct(env, row.offer_key, row.product_id);
+    const key = renewalNoticeKey({ interval, periodEnd: row.current_period_end, createdAt: row.created_at, now });
+    if (!key) continue;
+    const kind = `renewal-notice:${row.id}:${key}`;
+    const sent = await env.WAITLIST_DB.prepare(
+      "SELECT 1 AS sent FROM lifecycle_emails WHERE owner_email = ? AND kind = ?"
+    )
+      .bind(row.owner_email, kind)
+      .first();
+    if (sent) continue;
+    let live;
+    try {
+      live = await fetchDodoSubscription(env, row.subscription_id);
+    } catch (error) {
+      console.error("Renewal notice skipped: Dodo subscription lookup failed", error?.message);
+      continue;
+    }
+    if (live.cancelAtPeriodEnd || live.status !== "active") continue;
+    due.push({
+      ...row,
+      kind,
+      interval,
+      renewsAt: live.nextBillingDate || row.current_period_end || "",
+      amount: live.amountMinor && live.currency ? formatMinorCurrency(live.amountMinor, live.currency) : ""
+    });
+    if (due.length >= 25) break;
+  }
+  return due;
 }
 
 const ACTIVE_PLAN_SQL = (alias) =>
@@ -495,17 +771,58 @@ async function dueProUpsells(env, now) {
 
 async function dueWinBacks(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT DISTINCT x.owner_email FROM offer_entitlement_events x
+    `SELECT x.owner_email, x.event, x.to_status, x.detail_json FROM offer_entitlement_events x
      WHERE x.event = 'subscription_inactive' AND x.from_status = 'active'
        AND x.created_at <= ? AND x.created_at >= ? AND NOT ${ACTIVE_PLAN_SQL("x")}
-     LIMIT 25`
+     ORDER BY x.created_at LIMIT 50`
   )
     .bind(
       new Date(now.getTime() - 30 * 24 * HOUR).toISOString(),
       new Date(now.getTime() - 33 * 24 * HOUR).toISOString()
     )
     .all();
-  return results;
+  const owners = new Set();
+  for (const row of results) {
+    const state = lifecycleEventKind(row);
+    if (state === "cancelled" || state === "expired") owners.add(row.owner_email);
+  }
+  const due = [];
+  for (const ownerEmail of [...owners].slice(0, 25)) {
+    due.push({
+      owner_email: ownerEmail,
+      reason: await latestCancelReason(env, ownerEmail, new Date(now.getTime() - 120 * 24 * HOUR).toISOString())
+    });
+  }
+  return due;
+}
+
+async function winBackDiscount(env, ownerEmail, reason, now) {
+  const percent = winBackDiscountPercent(env);
+  if (!percent || reason !== "price" || !dodoRetentionReady(env)) return null;
+  try {
+    const productIds = allPlanProductIds(env);
+    const code = await createDodoPercentDiscount(env, {
+      percent,
+      name: "Win-back",
+      productIds,
+      ownerEmail,
+      kind: "winback"
+    });
+    await recordRetentionAction(env, {
+      ownerEmail,
+      offerKey: OFFER_KEYS.MONITORING,
+      subscriptionId: "",
+      reason,
+      offer: "winback_discount",
+      outcome: "offered",
+      discountCode: code,
+      now: now.toISOString()
+    });
+    return { percent, expiresAt: new Date(now.getTime() + 60 * 24 * HOUR).toISOString() };
+  } catch (error) {
+    console.error("Win-back discount skipped", error?.message);
+    return null;
+  }
 }
 
 async function dueInactiveNudges(env, now) {
@@ -589,10 +906,59 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         ownerEmail: row.owner_email,
         kind: `${row.kind}:${row.id}`,
         marketing: false,
-        build: () =>
+        build: async () =>
           row.kind === "payment-failed"
-            ? buildPaymentFailed({ appOrigin, offerKey: row.offer_key })
-            : buildCancelled({ appOrigin, offerKey: row.offer_key, eventId: row.id })
+            ? buildPaymentFailed({ appOrigin, offerKey: row.offer_key, stillActive: Boolean(row.stillActive) })
+            : row.kind === "paused"
+              ? buildPaused({ appOrigin, offerKey: row.offer_key, resumeAt: await pauseResumeAt(env, row.owner_email) })
+              : buildCancelled({
+                  appOrigin,
+                  offerKey: row.offer_key,
+                  eventId: row.id,
+                  reasonKnown: Boolean(
+                    await latestCancelReason(
+                      env,
+                      row.owner_email,
+                      new Date(now.getTime() - 400 * 24 * HOUR).toISOString()
+                    )
+                  )
+                })
+      })),
+    async () =>
+      (await dueDunningFollowUps(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `dunning-${row.day}:${row.issueId}`,
+        marketing: false,
+        build: () =>
+          buildPaymentFailed({ appOrigin, offerKey: row.offer_key, stillActive: row.stillActive, followUpDay: row.day })
+      })),
+    async () =>
+      (await dueRecoveries(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `recovered:${row.id}`,
+        marketing: false,
+        build: () => buildRecovered({ appOrigin, offerKey: row.offer_key, resumed: row.from_status === "paused" })
+      })),
+    async () =>
+      (await duePauseEndings(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `pause-ending:${row.id}`,
+        marketing: false,
+        build: () => buildPauseEnding({ appOrigin, offerKey: row.offer_key, resumeAt: row.resume_at })
+      })),
+    async () =>
+      (await dueRenewalNotices(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: row.kind,
+        marketing: false,
+        build: () =>
+          buildRenewalNotice({
+            appOrigin,
+            offerKey: row.offer_key,
+            interval: row.interval,
+            renewsAt: row.renewsAt,
+            amount: row.amount
+          })
       })),
     async () =>
       (await dueProUpsells(env, now)).map((row) => ({
@@ -604,7 +970,13 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
       (await dueWinBacks(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "win-back",
-        build: (unsubscribeUrl) => buildWinBack({ appOrigin, unsubscribeUrl })
+        build: async (unsubscribeUrl) =>
+          buildWinBack({
+            appOrigin,
+            unsubscribeUrl,
+            reason: row.reason,
+            discount: await winBackDiscount(env, row.owner_email, row.reason, now)
+          })
       })),
     async () =>
       (await dueInactiveNudges(env, now)).map((row) => ({
@@ -663,7 +1035,13 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
 }
 
 export {
+  buildCancelScheduled,
   buildCancelled,
+  buildPaused,
+  buildPauseEnding,
+  buildRecovered,
+  buildRenewalNotice,
+  claimAndSend,
   buildInactiveNudge,
   buildReferralReward,
   buildProUpsell,

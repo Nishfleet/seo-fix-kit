@@ -74,6 +74,7 @@ import { analyzeReportLogs } from "./routes/log-analysis.js";
 import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
 import { pingIndexingApi } from "./lib/verticals.js";
 import { getContentScores, scoreContent } from "./routes/content-score.js";
+import { buildSiteMigration, pushShopifyRedirects } from "./routes/site-migration.js";
 import * as callrail from "./routes/callrail.js";
 import * as integrations from "./routes/integrations.js";
 import * as analyticsSources from "./routes/analytics-sources.js";
@@ -104,6 +105,7 @@ import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
+import * as retention from "./routes/retention.js";
 import { apiReferenceHtml, openApiDocument } from "./routes/api-reference.js";
 import { checksIndexHtml, checksJson, checksMarkdown } from "./routes/checks.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
@@ -402,6 +404,11 @@ app.get("/api/pricing-preview", route(getFixPackPricingPreview));
 app.get("/api/public-pricing", route(getPublicPlanPricing));
 app.get("/api/billing/summary", route(getBillingSummary));
 app.post("/api/billing/portal", route(openBillingPortal));
+app.get("/api/billing/lifecycle", route(retention.billingLifecycle));
+app.post("/api/billing/cancel", route(retention.cancelPlan));
+app.post("/api/billing/save", route(retention.acceptSaveOffer));
+app.post("/api/billing/keep", route(retention.keepPlan));
+app.post("/api/billing/resume", route(retention.resumePlan));
 app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 
 app.get("/api/account/summary", route(account.getAccountSummary));
@@ -478,6 +485,8 @@ for (const path of [
   "/api/reports/:id/competitor-playbook",
   "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
+  "/api/reports/:id/migration",
+  "/api/reports/:id/migration/shopify",
   "/api/reports/:id/tracker-push",
   "/api/reports/:id/tracker-pushes",
   "/api/reports/:id/feed",
@@ -532,6 +541,8 @@ app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook)
 app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
+app.post("/api/reports/:id/migration", route(buildSiteMigration));
+app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
