@@ -11,7 +11,12 @@ import {
   prospectNeed,
   templateSummary
 } from "../shared/agency-kit.js";
-import { clientSummaryHandler, processProspect, startProspectsHandler } from "../worker/routes/agency.js";
+import {
+  clientSummaryHandler,
+  processProspect,
+  startProspectsHandler,
+  sweepStuckProspects
+} from "../worker/routes/agency.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { prospectRows } from "../shared/agency-prospects.js";
 import { tableCsv } from "../shared/table-csv.js";
@@ -411,4 +416,35 @@ test("a Fix Pack bought before 5 December keeps branding and the widget, but not
   const prospects = await call("GET", "/api/agency/prospects");
   assert.equal(prospects.status, 402);
   assert.match((await prospects.json()).error, /Agency Workspace/);
+});
+
+test("prospect checks stuck in the queue are retried, then failed, and stop counting against the daily limit", async () => {
+  const { db, env } = world();
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const row = (id, status, created, updated) =>
+    db.insert("agency_prospects", {
+      id,
+      owner_email: OWNER,
+      batch_id: "b1",
+      url: `https://${id}.example/`,
+      host: `${id}.example`,
+      status,
+      created_at: ago(created),
+      updated_at: ago(updated)
+    });
+  row("fresh", "queued", 2, 2);
+  row("stalled", "running", 20, 15);
+  row("lost", "queued", 120, 110);
+  const sent = [];
+  env.AUDIT_QUEUE = { sendBatch: async (messages) => sent.push(...messages) };
+  assert.deepEqual(await sweepStuckProspects(env), { failed: 1, requeued: 1 });
+  assert.deepEqual(
+    sent.map((message) => message.body.id),
+    ["stalled"]
+  );
+  const status = Object.fromEntries(
+    db.rows(`SELECT id, status FROM agency_prospects`).map((item) => [item.id, item.status])
+  );
+  assert.deepEqual(status, { fresh: "queued", stalled: "queued", lost: "failed" });
+  assert.deepEqual(await sweepStuckProspects(env), { failed: 0, requeued: 0 });
 });

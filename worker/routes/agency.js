@@ -67,6 +67,8 @@ const SESSION_DAYS = 30;
 const SUMMARIES_PER_DAY = 40;
 const PROSPECTS_PER_DAY = 300;
 const PROSPECT_STALE_MINUTES = 10;
+const PROSPECT_GIVE_UP_MINUTES = 60;
+const PROSPECT_TIMEOUT_ERROR = "This check timed out. Add the site again to retry it.";
 const SUMMARY_TIMEOUT_MS = 90_000;
 
 const ClientBody = body({
@@ -556,9 +558,10 @@ export function startProspectsHandler({ process = processProspect } = {}) {
     if (!urls.length) return json({ error: "Paste or upload a list of websites, one per line." }, 400);
     const since = new Date(Date.now() - 86_400_000).toISOString();
     const used = await env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS n FROM agency_prospects WHERE owner_email = ? AND created_at > ?`
+      `SELECT COUNT(*) AS n FROM agency_prospects WHERE owner_email = ? AND created_at > ? AND NOT (status = 'failed'
+        AND error = ?)`
     )
-      .bind(gate.owner, since)
+      .bind(gate.owner, since, PROSPECT_TIMEOUT_ERROR)
       .first();
     const room = PROSPECTS_PER_DAY - Number(used?.n || 0);
     if (room <= 0)
@@ -598,6 +601,41 @@ export function startProspectsHandler({ process = processProspect } = {}) {
 }
 
 export const startProspects = startProspectsHandler();
+
+export async function sweepStuckProspects(env, { now = Date.now(), appOrigin = "https://seofixkit.com" } = {}) {
+  const at = new Date(now).toISOString();
+  const giveUp = new Date(now - PROSPECT_GIVE_UP_MINUTES * 60_000).toISOString();
+  const stale = new Date(now - PROSPECT_STALE_MINUTES * 60_000).toISOString();
+  const failed = await env.WAITLIST_DB.prepare(
+    `UPDATE agency_prospects SET status = 'failed', error = ?, updated_at = ? WHERE status IN ('queued', 'running') AND
+      created_at < ?`
+  )
+    .bind(PROSPECT_TIMEOUT_ERROR, at, giveUp)
+    .run();
+  let requeued = 0;
+  if (env.AUDIT_QUEUE?.sendBatch) {
+    const { results = [] } = await env.WAITLIST_DB.prepare(
+      `SELECT id FROM agency_prospects WHERE status IN ('queued', 'running') AND updated_at < ? ORDER BY updated_at
+        LIMIT 50`
+    )
+      .bind(stale)
+      .all();
+    const ids = results.map((row) => row.id);
+    if (ids.length) {
+      await env.WAITLIST_DB.batch(
+        ids.map((id) =>
+          env.WAITLIST_DB.prepare(`UPDATE agency_prospects SET status = 'queued', updated_at = ? WHERE id = ?`).bind(
+            at,
+            id
+          )
+        )
+      );
+      await env.AUDIT_QUEUE.sendBatch(ids.map((id) => ({ body: { kind: "prospect", id, appOrigin } })));
+      requeued = ids.length;
+    }
+  }
+  return { failed: Number(failed?.meta?.changes || 0), requeued };
+}
 
 export async function processProspect(
   env,
