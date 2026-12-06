@@ -764,6 +764,7 @@ export function createAuditEngine({
     });
     if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
+    if (options.importHistory?.status === "ready") report.importHistory = options.importHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
