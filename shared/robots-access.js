@@ -193,5 +193,61 @@ export function contentUsageOf(robots, homeHeaders = {}) {
   const header = Object.entries(homeHeaders || {}).find(([name]) => name.toLowerCase() === "content-usage")?.[1];
   if (header) lines.push(String(header));
   const text = lines.join(", ").toLowerCase();
-  return { declared: lines.length > 0, lines, noTraining: /\btrain-ai\s*=\s*n\b/.test(text) };
+  const signals = contentSignalGroups(robots?.ok ? robots.body : "");
+  return {
+    declared: lines.length > 0 || signals.some((group) => group.signal),
+    lines,
+    noTraining: /\btrain-ai\s*=\s*n\b/.test(text) || signals.some((group) => group.signal?.["ai-train"] === false),
+    signals
+  };
+}
+
+const SIGNAL_VALUE = { yes: true, y: true, no: false, n: false };
+
+export function parseContentSignal(value = "") {
+  const signal = {};
+  for (const part of String(value).split(",")) {
+    const [rawKey, rawValue] = part.split("=").map((item) =>
+      String(item || "")
+        .trim()
+        .toLowerCase()
+    );
+    if (["search", "ai-input", "ai-train"].includes(rawKey) && rawValue in SIGNAL_VALUE)
+      signal[rawKey] = SIGNAL_VALUE[rawValue];
+  }
+  return Object.keys(signal).length ? signal : null;
+}
+
+export function contentSignalGroups(body = "") {
+  const groups = [];
+  let current = null;
+  let lastWasAgent = false;
+  for (const raw of String(body || "").split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim();
+    const match = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
+    if (!match) continue;
+    const field = match[1].toLowerCase();
+    if (field === "user-agent") {
+      if (!lastWasAgent || !current) {
+        current = { agents: [], signal: null, rules: 0 };
+        groups.push(current);
+      }
+      current.agents.push(match[2]);
+      lastWasAgent = true;
+      continue;
+    }
+    lastWasAgent = false;
+    if (!current) continue;
+    if (field === "content-signal")
+      current.signal = { ...(current.signal || {}), ...(parseContentSignal(match[2]) || {}) };
+    else if (field === "allow" || field === "disallow") current.rules += 1;
+  }
+  return groups.map((group) => ({
+    ...group,
+    signal: group.signal && Object.keys(group.signal).length ? group.signal : null
+  }));
+}
+
+export function rslLicenseOf(body = "") {
+  return [...String(body || "").matchAll(/^\s*license\s*:\s*(\S+)\s*$/gim)].map((match) => match[1]).slice(0, 3);
 }

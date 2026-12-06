@@ -1,4 +1,5 @@
 import { presenceFindings } from "./presence-rules.js";
+import { skillpackFindings } from "./skillpack-rules.js";
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
@@ -73,6 +74,7 @@ import {
   firewallBlocked,
   regionalCrawlersFor,
   robotsAccess,
+  rslLicenseOf,
   sectionBlocks
 } from "./robots-access.js";
 import {
@@ -628,7 +630,10 @@ export function createAuditEngine({
         heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
       };
     }
+    const rslUrl = skipSiteProbes ? "" : rslLicenseOf(robots?.ok ? robots.body : "")[0];
+    const rslProbe = rslUrl ? await fetchText(rslUrl, { anyType: true }).catch(() => null) : null;
     const siteFindings = [
+      ...skillpackFindings({ pages, robots, performance, rslProbe }),
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
@@ -1705,20 +1710,25 @@ export function createAuditEngine({
     if (typeof options.pageSpeedFetcher === "function") {
       return options.pageSpeedFetcher(url);
     }
-    const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
-    endpoint.searchParams.set("url", url);
-    endpoint.searchParams.set("strategy", "mobile");
-    endpoint.searchParams.append("category", "performance");
-    endpoint.searchParams.set("locale", "en_US");
-    if (options.pageSpeedApiKey) {
-      endpoint.searchParams.set("key", options.pageSpeedApiKey);
-    }
-    const response = await fetchImpl(endpoint.href, {
-      headers: {
-        "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
-      },
-      signal: AbortSignal.timeout(45_000)
-    });
+    const request = (agentic) => {
+      const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
+      endpoint.searchParams.set("url", url);
+      endpoint.searchParams.set("strategy", "mobile");
+      endpoint.searchParams.append("category", "performance");
+      if (agentic) endpoint.searchParams.append("category", "AGENTIC_BROWSING");
+      endpoint.searchParams.set("locale", "en_US");
+      if (options.pageSpeedApiKey) {
+        endpoint.searchParams.set("key", options.pageSpeedApiKey);
+      }
+      return fetchImpl(endpoint.href, {
+        headers: {
+          "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
+        },
+        signal: AbortSignal.timeout(45_000)
+      });
+    };
+    let response = await request(true);
+    if (response.status === 400) response = await request(false);
     if (!response.ok) {
       throw new Error(`PageSpeed Insights returned HTTP ${response.status}.`);
     }
@@ -4501,8 +4511,29 @@ function parsePageSpeedResult(raw = {}) {
       }
     },
     labMetrics,
-    opportunities: topPageSpeedOpportunities(audits)
+    opportunities: topPageSpeedOpportunities(audits),
+    ...(agenticBrowsingOf(lighthouse) ? { agenticBrowsing: agenticBrowsingOf(lighthouse) } : {})
   };
+}
+
+export function agenticBrowsingOf(lighthouse = {}) {
+  const category = lighthouse.categories?.["agentic-browsing"] || lighthouse.categories?.agenticBrowsing;
+  if (!category?.auditRefs?.length) return null;
+  const audits = category.auditRefs
+    .map((ref) => {
+      const audit = lighthouse.audits?.[ref.id];
+      if (!audit) return null;
+      const result =
+        typeof audit.score !== "number" || ["notApplicable", "manual", "informative"].includes(audit.scoreDisplayMode)
+          ? "n/a"
+          : audit.score >= 1
+            ? "pass"
+            : "fail";
+      return { id: ref.id, title: String(audit.title || ref.id).slice(0, 120), result };
+    })
+    .filter(Boolean);
+  const scored = audits.filter((audit) => audit.result !== "n/a");
+  return { passed: scored.filter((audit) => audit.result === "pass").length, total: scored.length, audits };
 }
 
 function metricFromAudit(audit = {}) {
