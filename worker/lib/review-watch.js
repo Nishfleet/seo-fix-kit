@@ -221,7 +221,7 @@ export async function checkReviewWatch(env, watch, { now = Date.now(), plan } = 
   return { connected: true, low: sorted.low.length, posted };
 }
 
-export async function checkOtherSources(env, watch, { now = Date.now(), fetcher } = {}) {
+export async function checkOtherSources(env, watch, { now = Date.now(), fetcher, alert = true } = {}) {
   const low = await checkReviewSources(env, watch.owner_email, watch.site, {
     now,
     ...(fetcher ? { fetcher } : {})
@@ -229,6 +229,7 @@ export async function checkOtherSources(env, watch, { now = Date.now(), fetcher 
     console.error("Review sources failed", watch.site, error?.message || error);
     return [];
   });
+  if (!alert) return low.length;
   for (const source of new Set(low.map((review) => review.source))) {
     await alertLowStars(
       env,
@@ -241,7 +242,7 @@ export async function checkOtherSources(env, watch, { now = Date.now(), fetcher 
 }
 
 export async function runReviewWatch(env, { now = Date.now(), fetcher } = {}) {
-  if (!env?.WAITLIST_DB) return { checked: 0 };
+  if (!env?.WAITLIST_DB) return { checked: 0, others: 0 };
   const hourAgo = new Date(now - 60 * 60_000 + 60_000).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM review_watch WHERE mode != 'off' AND checked_at < ? ORDER BY checked_at ASC LIMIT ?`
@@ -261,7 +262,21 @@ export async function runReviewWatch(env, { now = Date.now(), fetcher } = {}) {
     } catch (error) {
       console.error("Review watch failed", watch.site, error?.message || error);
     }
-    await checkOtherSources(env, watch, { now, fetcher });
   }
-  return { checked };
+  const dayAgo = new Date(now - 86_400_000 + 60_000).toISOString();
+  const sources = await env.WAITLIST_DB.prepare(
+    `SELECT s.owner_email, s.site, w.mode FROM review_sources s LEFT JOIN review_watch w ON w.owner_email = s.owner_email
+      AND w.site = s.site WHERE s.checked_at IS NULL OR s.checked_at < ? GROUP BY s.owner_email, s.site
+      ORDER BY MIN(COALESCE(s.checked_at, '')) LIMIT ?`
+  )
+    .bind(dayAgo, SITES_PER_TICK)
+    .all();
+  let others = 0;
+  for (const row of sources.results || []) {
+    const plan = await paidPlanKey(env, row.owner_email, "", null).catch(() => "");
+    if (!WATCH_PLANS.has(plan)) continue;
+    others += 1;
+    await checkOtherSources(env, row, { now, fetcher, alert: row.mode !== "off" });
+  }
+  return { checked, others };
 }

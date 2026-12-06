@@ -766,16 +766,16 @@ test("Review watch: new low-star alerts, auto-reply budget, chat text and the cr
   assert.match((await saveReviewWatch(env, owner, "bean.example", "loud")).error, /listed options/);
   assert.equal((await saveReviewWatch(env, owner, "bean.example", "auto_positive")).watch.mode, "auto_positive");
   const now = Date.parse("2026-12-06T12:00:00Z");
-  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 0 });
+  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 0, others: 0 });
   await env.WAITLIST_DB.prepare(
     `INSERT INTO offer_entitlements (id, owner_email, offer_key, status, created_at, updated_at) VALUES
       ('e1', ?, 'proof_monitoring', 'active', ?, ?)`
   )
     .bind(owner, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
     .run();
-  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 1 });
-  assert.deepEqual(await runReviewWatch(env, { now: now + 3_600_000 }), { checked: 0 });
-  assert.deepEqual(await runReviewWatch(env, { now: now + 86_400_000 }), { checked: 1 });
+  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 1, others: 0 });
+  assert.deepEqual(await runReviewWatch(env, { now: now + 3_600_000 }), { checked: 0, others: 0 });
+  assert.deepEqual(await runReviewWatch(env, { now: now + 86_400_000 }), { checked: 1, others: 0 });
   await env.WAITLIST_DB.prepare(
     `INSERT INTO review_auto_replies (owner_email, site, review_id, stars, reviewer, reply, posted_at) VALUES (?,
       'bean.example', 'review-2', 5, 'Ana', 'Thank you, Ana!', ?)`

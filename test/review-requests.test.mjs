@@ -50,7 +50,7 @@ test("customer lists, templates and the review policy", () => {
     unsubscribe: "https://seofixkit.com/email/review-unsubscribe/abc"
   });
   assert.match(email.body, /^Hi Sam,/);
-  assert.ok(email.body.includes("https://seofixkit.com/rv/abc"));
+  assert.match(email.body, /https:\/\/seofixkit\.com\/rv\/abc\b/);
   assert.ok(!email.body.includes(LINK));
   assert.match(email.body, /review-unsubscribe/);
   const reminder = reviewEmail({
@@ -88,7 +88,7 @@ test("requests send from the mailbox, remind once if the link wasn't opened, and
       sent.push(JSON.parse(init.body).raw);
       return Response.json({ id: `m${sent.length}`, threadId: `t${sent.length}` });
     }
-    if (text.includes("api.twilio.com")) {
+    if (text.startsWith("https://api.twilio.com/")) {
       sent.push(String(init.body || "twilio-check"));
       return Response.json({ sid: "SM1" });
     }

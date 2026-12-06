@@ -69,14 +69,15 @@ test("Tripadvisor and Trustpilot are read daily within the call cap and new low 
   const fetcher = async (url, init = {}) => {
     const text = String(url);
     calls.push(text);
-    if (text.includes("tripadvisor.com") && text.includes("/details"))
+    const tripadvisor = text.startsWith("https://api.content.tripadvisor.com/");
+    if (tripadvisor && text.includes("/details"))
       return Response.json({
         name: "Bean Cafe",
         web_url: "https://www.tripadvisor.com/x",
         rating: "4.5",
         num_reviews: "120"
       });
-    if (text.includes("tripadvisor.com") && text.includes("/reviews")) return Response.json({ data: taReviews });
+    if (tripadvisor && text.includes("/reviews")) return Response.json({ data: taReviews });
     if (text.includes("trustpilot.com/v1/business-units/find")) {
       assert.equal(init.headers.apikey, "tp-key");
       return text.includes("name=nobody.example") ? new Response("{}", { status: 404 }) : Response.json({ id: "bu-1" });
@@ -197,4 +198,49 @@ test("Facebook Pages come from the owner's sign-in and negative recommendations 
     low.map((review) => [review.source, review.stars, review.comment]),
     [["facebook", 1, "Cold coffee"]]
   );
+});
+
+test("other review sites keep updating when Google review alerts are off, without alerting", async () => {
+  const { runReviewWatch, saveReviewWatch } = await import("../worker/lib/review-watch.js");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    TRIPADVISOR_API_KEY: "ta-key",
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+  let reviews = [{ id: 1, rating: 5, user: { username: "Ann" } }];
+  let count = 10;
+  const fetcher = async (url) => {
+    const text = String(url);
+    if (!text.startsWith("https://api.content.tripadvisor.com/")) return new Response("{}", { status: 404 });
+    if (text.includes("/details")) return Response.json({ name: "Bean", rating: "4.5", num_reviews: String(count) });
+    return Response.json({ data: reviews });
+  };
+  const now = Date.parse("2026-12-06T09:00:00Z");
+  await linkReviewSource(
+    env,
+    OWNER,
+    "bean.example",
+    { source: "tripadvisor", locationId: "1234567" },
+    { fetcher, now }
+  );
+  await saveReviewWatch(env, OWNER, "bean.example", "off", now);
+  reviews = [{ id: 2, rating: 1, text: "Rude", user: { username: "Cy" } }, ...reviews];
+  count = 11;
+  const run = await runReviewWatch(env, { now: now + DAY, fetcher });
+  assert.deepEqual(run, { checked: 0, others: 1 });
+  const [row] = await listReviewSources(env, OWNER, "bean.example", now + DAY);
+  assert.equal(row.count, 11, "history still updates");
+  assert.equal(sent.length, 0, "but Off means no alert");
+  assert.deepEqual(await runReviewWatch(env, { now: now + DAY + 3_600_000, fetcher }), { checked: 0, others: 0 });
 });
