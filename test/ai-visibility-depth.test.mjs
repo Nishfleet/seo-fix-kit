@@ -991,3 +991,36 @@ test("look-alike domains cited in AI answers are found and lead the next steps",
   );
   assert.equal(items[0].kind, "lookalike_domain");
 });
+
+test("recommendation strength separates the top pick from a passing mention and flags a rival picked first", async () => {
+  const { recommendationStrength } = await import("../shared/ai-recommendation.js");
+  const { analyzeAnswer, summarizeRun, aiVisibilityRecommendations } = await import("../shared/ai-visibility.js");
+  const text = "The best deck saw is Rival, thanks to its fence. Acme has drawbacks.";
+  assert.equal(recommendationStrength(text, text.indexOf("Rival"), 1), 3);
+  assert.equal(recommendationStrength(text, text.indexOf("Acme"), 2), 1);
+  assert.equal(recommendationStrength(text, -1, null), 0);
+  const list = "Good options:\n1. Acme - fast\n2. Rival - cheap\n";
+  assert.equal(recommendationStrength(list, list.indexOf("Acme"), 1), 3);
+  assert.equal(recommendationStrength(list, list.indexOf("Rival"), 2), 2);
+  const site = {
+    brand: { name: "Acme", aliases: [], host: "acme.com" },
+    competitors: [{ name: "Rival", host: "rival.com" }]
+  };
+  const scored = analyzeAnswer({ text, citations: [] }, site);
+  assert.equal(scored.strength, 1);
+  assert.equal(scored.competitors[0].strength, 3);
+  const samples = Array.from({ length: 4 }, (_, index) => ({
+    provider: "openai",
+    prompt: `q${index}`,
+    ...analyzeAnswer({ text: index ? text : list, citations: [] }, site)
+  }));
+  const summary = summarizeRun(samples, site);
+  assert.deepEqual(
+    summary.recommendation.map((row) => [row.name, row.topPick, row.recommended]),
+    [
+      ["Rival", 75, 100],
+      ["Acme", 25, 25]
+    ]
+  );
+  assert.ok(aiVisibilityRecommendations(summary, site).some((item) => item.kind === "recommendation_strength"));
+});

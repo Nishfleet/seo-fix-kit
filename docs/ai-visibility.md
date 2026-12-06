@@ -36,6 +36,16 @@ Each full check lists cited domains that look like the brand's own (`shared/ai-l
 
 Subdomains of the brand's own domain and the tracked competitors are skipped, and names shorter than 4 letters aren't checked. The first look-alike goes to the top of "What to do next", and the site card warns with the list. It reads stored citations only, so it makes no extra calls.
 
+## Recommendation strength
+
+Each answer scores how strongly it recommends the brand and each competitor (`shared/ai-recommendation.js`):
+- 3, top pick: named first and called the best or recommended, or first in a numbered list.
+- 2, recommended: praised or listed as an option.
+- 1, mentioned: named only, or named with drawbacks.
+- 0: not named.
+
+The score is stored with each sample (`analysis_json.strength`). Each check's summary adds `recommendation`: per brand, top-pick and recommended rates and the average strength when named. The site card shows them as a table. When a competitor is the top pick in at least 15 points more answers than the brand, "What to do next" says so and what to change. It is read from the answer text, so it makes no extra calls.
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
@@ -197,5 +207,6 @@ Search Console's generative AI report (Performance, Generative AI; rolled out wo
 - **Formats.** Google: the CSV, the Excel file or the zip of CSVs (`shared/zip-read.js` reads zips and .xlsx). Bing: the CSV.
 - **How columns are read.** Tables are recognised by meaning: a date, page, country, device, query or appearance column, plus impressions and, if present, clicks. When the chart has one impressions column per surface (for example AI Overviews and AI Mode), each is kept and they are summed. "~" and "-" read as 0, as Google's help page says. Google's export column names aren't documented, so check against a real export.
 - **Storage.** Daily numbers go to `gsc_ai_history` (impressions, clicks, citations per site, source and day; migration 0198) and are kept after Google's 16-month cutoff. The latest import's top pages, countries, devices and queries go to `gsc_ai_imports`. Importing the same days again replaces them.
+- **AI share of Search Console.** For Google imports, the card and API (`share`) compare the AI days with the site's stored Search Console totals for the same days (`search_history`): AI share of impressions and clicks, AI click rate against the overall click rate, and the same by month (`aiSearchShare`). It needs the site's Google connection to have stored daily totals.
 - **Bing uploads.** Uploads from the report's AI crawler panel are now stored the same way (source `bing`).
 - **API and MCP.** `GET` and `POST /v1/sites/{host}/ai-search-performance` (raw body, or JSON with `csv` or `base64`; `?source=google|bing`). MCP tools: `gsc_ai_performance` (read) and `import_ai_performance`. Paid plans.

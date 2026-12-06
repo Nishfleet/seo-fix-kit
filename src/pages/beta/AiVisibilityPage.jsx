@@ -259,6 +259,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
             </StatusMessage>
           )}
           <ShareOfVoice rows={summary.shareOfVoice} />
+          <RecommendationStrength rows={summary.recommendation} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
           <TopicCompare id={site.id} />
@@ -373,6 +374,38 @@ const ShareOfVoice = ({ rows }) => (
     </ul>
   </>
 );
+
+function RecommendationStrength({ rows }) {
+  if (!rows?.length) return null;
+  return (
+    <div className="aiv-local">
+      <h3>How strongly answers recommend each brand</h3>
+      <table className="app-table">
+        <thead>
+          <tr>
+            <th scope="col">Brand</th>
+            <th scope="col">Top pick</th>
+            <th scope="col">Recommended</th>
+            <th scope="col">Strength when named (of 3)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.name} data-brand={row.isBrand || undefined}>
+              <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
+              <td>{row.topPick}%</td>
+              <td>{row.recommended}%</td>
+              <td>{row.strengthWhenNamed || "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="app-card-subtle">
+        Top pick: named first and called the best or recommended. Recommended: praised or listed as an option.
+      </p>
+    </div>
+  );
+}
 
 function Recommendations({ items }) {
   if (!items.length) return null;

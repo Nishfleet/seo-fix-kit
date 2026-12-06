@@ -1,4 +1,5 @@
 import { cleanLocal } from "./ai-visibility-local.js";
+import { recommendationStrength, recommendationSummary } from "./ai-recommendation.js";
 import { cleanText } from "./text.js";
 import { parseUrl } from "./url.js";
 import { HOSTING_SUFFIXES } from "./link-graph.js";
@@ -143,13 +144,19 @@ export function analyzeAnswer(answer, site) {
     .sort((a, b) => a.at - b.at)
     .map((row) => row.entity.key);
   const brand = seen[0];
+  const strength = (row) => recommendationStrength(text, row.at, order.indexOf(row.entity.key) + 1);
   return {
     mentioned: brand.at >= 0,
     cited: brand.cited,
     position: brand.at >= 0 ? order.indexOf("brand") + 1 : null,
-    competitors: seen
-      .slice(1)
-      .map((row) => ({ name: row.entity.name, host: row.entity.host || "", mentioned: row.at >= 0, cited: row.cited })),
+    strength: strength(brand),
+    competitors: seen.slice(1).map((row) => ({
+      name: row.entity.name,
+      host: row.entity.host || "",
+      mentioned: row.at >= 0,
+      cited: row.cited,
+      strength: strength(row)
+    })),
     citedHosts
   };
 }
@@ -205,6 +212,8 @@ export function summarizeRun(samples, site) {
       share: shares[index + 1]
     }))
   ];
+
+  const recommendation = recommendationSummary(answered, site);
 
   const byProvider = {};
   for (const sample of samples) {
@@ -267,6 +276,7 @@ export function summarizeRun(samples, site) {
       ? Math.round((positions.reduce((sum, value) => sum + value, 0) / positions.length) * 10) / 10
       : null,
     shareOfVoice,
+    recommendation,
     byProvider,
     prompts: [...promptMap.values()],
     topSources,
@@ -288,6 +298,18 @@ export function aiVisibilityRecommendations(summary, site) {
   if (!summary?.answers) return [];
   const items = [];
   const brand = site.brand.name;
+
+  const ownStrength = (summary.recommendation || []).find((row) => row.isBrand);
+  const strongerRival = (summary.recommendation || []).find(
+    (row) => !row.isBrand && ownStrength && row.topPick - ownStrength.topPick >= 15
+  );
+  if (strongerRival) {
+    items.push({
+      kind: "recommendation_strength",
+      title: `Answers pick ${strongerRival.name} first more often than ${brand}`,
+      detail: `${strongerRival.name} is the top pick in ${strongerRival.topPick}% of answers, ${brand} in ${ownStrength.topPick}%. Answers lead with the option whose pages say plainly who it is best for, back it with numbers and reviews, and appear in the best-of lists the answers cite. Add a short “best for” summary and proof to your key pages and pitch the lists that rank ${strongerRival.name} first.`
+    });
+  }
 
   for (const fact of (summary.wrongFacts || []).slice(0, 2)) {
     items.push({

@@ -320,7 +320,10 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
       variant.persona || "",
       variant.place || "",
       depth?.sentiment || null,
-      JSON.stringify(depth ? { objections: depth.objections, wrongFacts: depth.wrongFacts, judged: depth.judged } : {})
+      JSON.stringify({
+        ...(depth ? { objections: depth.objections, wrongFacts: depth.wrongFacts, judged: depth.judged } : {}),
+        ...(scored ? { strength: scored.strength } : {})
+      })
     )
     .run();
   return error ? "error" : "ok";
@@ -518,6 +521,7 @@ const sampleFromRow = (row) => ({
   repeat: row.repeat_index || 0,
   persona: row.persona || "",
   place: row.place || "",
+  strength: parseJson(row.analysis_json, {}).strength ?? null,
   depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 

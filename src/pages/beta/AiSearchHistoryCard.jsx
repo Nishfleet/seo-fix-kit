@@ -67,6 +67,25 @@ function SourceBlock({ host, source, history }) {
             {`AI ${source.metric} by month: `}
             {months.map((row) => `${row.month} ${formatCount(row[source.metric])}`).join(" · ")}
           </p>
+          {history.share && (
+            <>
+              <div className="performance-grid">
+                <Metric label="Share of impressions" value={shareText(history.share.impressionShare)} />
+                <Metric label="Share of clicks" value={shareText(history.share.clickShare)} />
+                <Metric
+                  label="AI click rate"
+                  value={`${shareText(history.share.aiCtr)} vs ${shareText(history.share.searchCtr)} overall`}
+                />
+              </div>
+              <p className="app-card-subtle">
+                {`Compared with all Search Console traffic on the same ${formatCount(history.share.days)} days. `}
+                {history.share.monthly
+                  .slice(-6)
+                  .map((row) => `${row.month} ${shareText(row.impressionShare)} of impressions`)
+                  .join(" · ")}
+              </p>
+            </>
+          )}
         </>
       )}
       {latest?.pages?.length > 0 && (
@@ -104,6 +123,8 @@ function SourceBlock({ host, source, history }) {
     </div>
   );
 }
+
+const shareText = (value) => (value === null || value === undefined ? "—" : `${value}%`);
 
 export function AiSearchHistoryCard({ sites = [] }) {
   const hosts = [...new Set(sites.filter((site) => site.status === "verified").map((site) => hostKey(site.host)))];
