@@ -1,5 +1,7 @@
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
 import { escapeHtml } from "./html.js";
+import { prospectRows } from "./agency-prospects.js";
+import { csvCell } from "./table-csv.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
 import {
   brandHeader,
@@ -10,6 +12,8 @@ import {
   sourceNote,
   withAbsoluteLogo
 } from "./white-label-report.js";
+
+export { prospectRows, rankProspects } from "./agency-prospects.js";
 
 export { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES };
 
@@ -105,39 +109,10 @@ export function prospectNeed({ score = 0, critical = 0, warnings = 0, notices = 
   return Math.min(100, Math.round(raw));
 }
 
-export function rankProspects(rows = []) {
-  const order = { done: 0, running: 1, queued: 2, failed: 3 };
-  return [...rows].sort(
-    (a, b) =>
-      (order[a.status] ?? 4) - (order[b.status] ?? 4) ||
-      (b.need || 0) - (a.need || 0) ||
-      String(a.host).localeCompare(String(b.host))
-  );
-}
-
 export function prospectsCsv(rows = []) {
-  const cell = (value) => {
-    const text = String(value ?? "");
-    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  const header = ["rank", "site", "need", "score", "critical", "warnings", "notices", "top problems", "status"];
-  const lines = rankProspects(rows).map((row, index) =>
-    [
-      index + 1,
-      row.host,
-      row.status === "done" ? row.need : "",
-      row.score ?? "",
-      row.critical,
-      row.warnings,
-      row.notices,
-      (row.top || []).map((item) => item.title).join(" | "),
-      row.status
-    ]
-      .map(cell)
-      .join(",")
-  );
-  return `${[header.join(","), ...lines].join("\n")}\n`;
+  return `${prospectRows(rows)
+    .map((row) => row.map(csvCell).join(","))
+    .join("\n")}\n`;
 }
 
 export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };

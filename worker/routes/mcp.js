@@ -41,14 +41,30 @@ import {
   apiGscOpportunities,
   apiGscProperties,
   apiGscQuery,
-  apiGscSitemaps
+  apiGscSitemaps,
+  apiGscSubmitSitemap
 } from "./search-console-api.js";
+import {
+  BING_API_LIMITS,
+  BING_PERIODS,
+  apiBingAiCitations,
+  apiBingCrawlIssues,
+  apiBingPages,
+  apiBingQueries,
+  apiBingSitemaps,
+  apiBingSites,
+  apiBingSubmitSitemap,
+  apiBingSubmitUrls,
+  apiBingTraffic,
+  apiBingUrlInfo
+} from "./bing-api.js";
 
 export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes, plus the user's own Google Search Console data (read-only).
 
 Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
 - gsc_opportunities runs every workflow below in one call: striking-distance pages (positions 5-20), CTR leaks against position floors, breakout and AI fan-out queries, cannibalization, comparison (vs/alternatives) searches, unanswered question searches, vanished pages, unindexed pages and sitemap errors.
 - gsc_comparison_queries and gsc_question_queries pull just those two buyer-intent cuts.
+- Bing: bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_submit_urls, bing_list_sitemaps and bing_submit_sitemap read and act on the user's connected Bing Webmaster Tools the same way; gsc_submit_sitemap submits a sitemap to Google when the user allowed it.
 - For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
 Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
 
@@ -579,12 +595,142 @@ function createServer(request, env, ctx) {
   );
 
   registerSearchConsoleTools(server, call);
+  registerBingTools(server, call);
   registerPrompts(server);
   return server;
 }
 
 const PAID_NOTE =
   " Reads the user's own connected Search Console (read-only); needs a Fix Pack, Pro or Agency Workspace. If Search Console isn't connected it returns connect_url for the user.";
+
+const BING_NOTE =
+  " Reads the user's own connected Bing Webmaster Tools through their saved API key; needs a Fix Pack, Pro or Agency Workspace. If Bing isn't connected it returns connect_url for the user.";
+const WRITE_WEB = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+function registerBingTools(server, call) {
+  const site = z.string().optional().describe("Bing site (https://example.com/) or a domain; optional with one site");
+  const period = z.enum(Object.keys(BING_PERIODS)).optional().describe("Last 7d, 28d (default), 90d or 6m");
+  const limit = z.number().int().min(1).max(BING_API_LIMITS.rows).optional().describe("Rows, default 100");
+  const query = (input) =>
+    new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== ""));
+  const readTool = (name, title, description, path, handler, shape) =>
+    server.registerTool(
+      name,
+      {
+        title,
+        annotations: { title, ...READ_ONLY_WEB },
+        description: `${description}${BING_NOTE}`,
+        inputSchema: z.object(shape)
+      },
+      (input) => call(`${path}?${query(input)}`, handler)
+    );
+  const postTool = (name, title, description, path, handler, shape, hints = WRITE_WEB) =>
+    server.registerTool(
+      name,
+      {
+        title,
+        annotations: { title, ...hints },
+        description: `${description}${BING_NOTE}`,
+        inputSchema: z.object(shape)
+      },
+      (input) => call(path, handler, { method: "POST", body: input })
+    );
+
+  readTool(
+    "bing_list_sites",
+    "List Bing Webmaster sites",
+    "List the verified sites in the user's Bing Webmaster Tools, with the names the other Bing tools take.",
+    "/v1/bing/sites",
+    apiBingSites,
+    {}
+  );
+  readTool(
+    "bing_queries",
+    "Bing search queries",
+    "Bing search queries for a site with clicks, impressions, ctr and average position, best first.",
+    "/v1/bing/queries",
+    apiBingQueries,
+    { site, period, limit }
+  );
+  readTool(
+    "bing_pages",
+    "Bing top pages",
+    "Pages of a site in Bing search with clicks, impressions, ctr and average position, best first.",
+    "/v1/bing/pages",
+    apiBingPages,
+    { site, period, limit }
+  );
+  readTool(
+    "bing_traffic",
+    "Bing clicks and impressions by day",
+    "Daily Bing clicks and impressions for a site, with totals for the period.",
+    "/v1/bing/traffic",
+    apiBingTraffic,
+    { site, period }
+  );
+  readTool(
+    "bing_crawl_issues",
+    "Bing crawl problems",
+    "Pages Bing could not crawl or index (redirects, 4xx, 5xx, blocked by robots.txt, DNS, timeouts, malware), counted by type with the worst URLs first, plus pages in Bing's index and last week's crawl numbers.",
+    "/v1/bing/crawl-issues",
+    apiBingCrawlIssues,
+    { site, limit }
+  );
+  readTool(
+    "bing_list_sitemaps",
+    "List Bing sitemaps",
+    "Sitemaps and feeds Bing knows for a site, with status, URL count, submit and last crawl dates.",
+    "/v1/bing/sitemaps",
+    apiBingSitemaps,
+    { site }
+  );
+  postTool(
+    "bing_inspect_url",
+    "Inspect a URL in Bing",
+    "Bing's record of one URL: HTTP status, last crawl, discovery date, size, links and child URLs.",
+    "/v1/bing/url-info",
+    apiBingUrlInfo,
+    {
+      site,
+      url: z.string().describe("Full URL on the site, like https://example.com/pricing")
+    },
+    READ_ONLY_WEB
+  );
+  postTool(
+    "bing_submit_urls",
+    "Submit URLs to Bing",
+    `Ask Bing to crawl up to ${BING_API_LIMITS.submitBatch} URLs of the site now. Checks the site's daily quota first and returns what is left.`,
+    "/v1/bing/submit-urls",
+    apiBingSubmitUrls,
+    {
+      site,
+      urls: z.array(z.string()).min(1).max(BING_API_LIMITS.submitBatch).describe("Full URLs on the site")
+    }
+  );
+  postTool(
+    "bing_submit_sitemap",
+    "Submit a sitemap to Bing",
+    "Submit a sitemap or feed URL of the site to Bing.",
+    "/v1/bing/sitemaps",
+    apiBingSubmitSitemap,
+    {
+      site,
+      sitemap: z.string().describe("Sitemap URL on the site, like https://example.com/sitemap.xml")
+    }
+  );
+  postTool(
+    "bing_ai_citations",
+    "Read a Bing AI Performance export",
+    "Bing's API has no AI citations data, so pass the CSV the user exports from Bing Webmaster Tools, AI Performance (grounding queries or pages). Returns how often Copilot and Bing AI cited the site, by query and page.",
+    "/v1/bing/ai-citations",
+    apiBingAiCitations,
+    {
+      site,
+      csv: z.string().describe("The exported CSV text")
+    },
+    READ_ONLY_WEB
+  );
+}
 
 export function promptListing() {
   return PROMPT_LIBRARY.map(({ name, title, description, argument }) => ({
@@ -740,6 +886,21 @@ function registerSearchConsoleTools(server, call) {
       inputSchema: z.object({ site: siteParam })
     },
     ({ site }) => call(`/v1/search-console/sitemaps?${new URLSearchParams(site ? { site } : {})}`, apiGscSitemaps)
+  );
+
+  server.registerTool(
+    "gsc_submit_sitemap",
+    {
+      title: "Submit a sitemap to Google",
+      annotations: { title: "Submit a sitemap to Google", ...WRITE_WEB },
+      description:
+        "Submit a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the user's Google connection; without it the error says how to add it. Needs a Fix Pack, Pro or Agency Workspace.",
+      inputSchema: z.object({
+        site: siteParam,
+        sitemap: z.string().describe("Sitemap URL on the property, like https://example.com/sitemap.xml")
+      })
+    },
+    (input) => call("/v1/search-console/sitemaps", apiGscSubmitSitemap, { method: "POST", body: input })
   );
 
   const noteSite = z.string().describe("The site's domain, like example.com");
