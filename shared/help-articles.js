@@ -628,7 +628,7 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Plans and what they unlock",
     summary: "The free audit, a one-time Fix Pack for one report, and the Pro and Agency Workspace plans.",
-    keywords: ["pricing", "plan", "fix pack", "pro", "agency", "free", "upgrade", "teaser", "unlock"],
+    keywords: ["pricing", "plan", "fix pack", "pro", "agency", "free", "upgrade", "teaser", "unlock", "trial"],
     body: [
       {
         list: [
@@ -638,6 +638,7 @@ export const HELP_ARTICLES = [
           `**Agency Workspace** (monthly or yearly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
         ]
       },
+      "**Free Pro trial**: your first Pro plan starts with 7 free days. Add a card at checkout and nothing is charged until the trial ends. We email you two days before, and cancelling under Billing before then costs nothing. During the trial the paid-data allowance is $1 and AI visibility tracks one site. One trial per person.",
       "Current prices are on [Pricing](/pricing). Checkout is handled by Dodo Payments, which charges any sales tax or VAT due."
     ],
     related: ["billing", "refunds", "referrals"]
@@ -1042,7 +1043,7 @@ export const HELP_ARTICLES = [
       {
         list: [
           "**Fix Pack**: a full refund within 14 days if the repair pass hasn't started. After work starts, we review each request case by case.",
-          "**Plans**: your first plan payment is refundable within 14 days. Any charge after you cancelled, and any duplicate charge, is refunded in full.",
+          "**Plans**: your first plan payment is refundable within 14 days, including the first payment after a free trial. Any charge after you cancelled, and any duplicate charge, is refunded in full.",
           "Shopify App Store installs follow Shopify's billing."
         ]
       },

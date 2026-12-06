@@ -215,7 +215,12 @@ export async function createAiVisibilitySite(request, env) {
     .first();
   if (Number(count?.n || 0) >= plan.siteLimit) {
     return json(
-      { error: `Your plan tracks up to ${plan.siteLimit} sites. Remove one to add another.`, code: "SITE_LIMIT" },
+      {
+        error: plan.trial
+          ? "The Pro trial tracks 1 site. All 3 open up once your trial ends and Pro renews."
+          : `Your plan tracks up to ${plan.siteLimit} sites. Remove one to add another.`,
+        code: "SITE_LIMIT"
+      },
       409
     );
   }
