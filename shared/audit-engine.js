@@ -137,6 +137,7 @@ import {
   verticalFindings
 } from "./vertical-rules.js";
 import { buildVisualSearch } from "./visual-search.js";
+import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -591,6 +592,14 @@ export function createAuditEngine({
       delete report.crawlerAccess.aiHeads;
     }
     if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
+    const authority = skipSiteProbes
+      ? null
+      : await lookupBrandAuthority(fetchImpl, {
+          wikidata: siteProbes.wikidata,
+          profiles: pages[0]?.orgSameAs?.profiles || [],
+          youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
+        }).catch(() => null);
+    if (authority) report.brandAuthority = authority;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,

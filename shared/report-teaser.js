@@ -126,6 +126,7 @@ function teaseReport(report = {}, extra = {}) {
     linkOpportunities: linkOpportunitiesTeaser(reportLinkOpportunities(report)),
     postStacks: postStackTeaser(report),
     rankTracking: rankTrackingTeaser(report.rankTracking),
+    brandAuthority: report.brandAuthority ? { score: Number(report.brandAuthority.score) || 0 } : null,
     competitorPlaybook: competitorPlaybookTeaser(report.competitorPlaybook),
     localRankGrid: localRankGridTeaser(report.localRankGrid),
     cruxHistory: cruxHistoryTeaser(report.cruxHistory),
