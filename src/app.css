@@ -6196,6 +6196,18 @@
   margin: 0.75rem 0;
 }
 
+.rank-depth-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.rank-depth-daily {
+  color: var(--ink-muted);
+  font-weight: normal;
+}
+
 .research-links-form {
   border-top: 1px solid var(--line);
   margin-top: 1.5rem;

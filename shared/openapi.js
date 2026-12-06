@@ -940,6 +940,73 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-depth": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getRankDepth",
+        summary: "Get rank positions to 100",
+        description:
+          "Latest Google position per tracked keyword, to 100 for keywords outside the top 10 (checked after each audit) and to 30 every day for keywords on daily checks, with the depth each check looked to, the ranking URL, change and up to 14 checks of history. Also returns the plan's limits and whether daily checks are on. No new data calls. Needs a paid plan.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "Positions and limits.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDepth"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDepth: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "setDailyRankChecks",
+        summary: "Turn daily rank checks on or off",
+        description:
+          "When on, the site's busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace.",
+        tags: ["Audits"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", required: ["daily"], properties: { daily: { type: "boolean" } } },
+              example: { daily: true }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Updated positions and settings.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDepth"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDepth: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/keyword-research": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       post: {

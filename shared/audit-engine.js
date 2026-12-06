@@ -42,6 +42,7 @@ import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-ran
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
 import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
 import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
+import { gateGoldenPages } from "./golden-pages.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
@@ -64,6 +65,7 @@ import {
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
+import { staticContentSignals } from "./content-signals.js";
 import { authorImageTargets, buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
 import {
@@ -136,6 +138,7 @@ import {
   verticalFindings
 } from "./vertical-rules.js";
 import { buildVisualSearch } from "./visual-search.js";
+import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -591,6 +594,14 @@ export function createAuditEngine({
       delete report.crawlerAccess.aiHeads;
     }
     if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
+    const authority = skipSiteProbes
+      ? null
+      : await lookupBrandAuthority(fetchImpl, {
+          wikidata: siteProbes.wikidata,
+          profiles: pages[0]?.orgSameAs?.profiles || [],
+          youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
+        }).catch(() => null);
+    if (authority) report.brandAuthority = authority;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -617,7 +628,13 @@ export function createAuditEngine({
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
-    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin, imageProbes });
+    const qualityAudit = buildQualityAudit({
+      pages,
+      search: options.searchQualityPages || null,
+      origin,
+      imageProbes,
+      rankTracking: options.rankTracking || null
+    });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
       report.qualityAudit = { ...qualityAudit };
@@ -826,7 +843,8 @@ export function createAuditEngine({
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
-        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys)
+        unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys),
+        goldenPages: gateGoldenPages(options.searchOpportunities.goldenPages, pages)
       };
       repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
       report.repairPlan = repairPlan;
@@ -2702,6 +2720,56 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        firstScreen: (() => {
+          const fold = window.innerHeight || 800;
+          const shown = (node) => {
+            const box = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+          };
+          const above = (node) => node.getBoundingClientRect().top + window.scrollY < fold;
+          const chrome =
+            'nav, footer, [role="navigation"], [class*="cookie" i], [id*="cookie" i], [class*="consent" i]';
+          const label = (node) => (node.textContent || node.value || "").trim().replace(/\s+/g, " ");
+          const ctas = [
+            ...document.querySelectorAll(
+              'button, input[type="submit"], a[role="button"], a[class*="btn" i], a[class*="button" i], a[class*="cta" i]'
+            )
+          ].filter(
+            (node) =>
+              shown(node) && above(node) && label(node) && !node.closest(chrome) && !node.closest("form[role=search]")
+          );
+          const h1 = document.querySelector("h1");
+          const fieldsOf = (form) =>
+            [...form.elements].filter(
+              (field) =>
+                /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) &&
+                !/^(hidden|submit|button|image|reset)$/i.test(field.type || "") &&
+                shown(field)
+            ).length;
+          return {
+            fold,
+            ctas: ctas.slice(0, 3).map((node) => label(node).slice(0, 60)),
+            h1Above: Boolean(h1 && shown(h1) && above(h1)),
+            leadAbove: [...document.querySelectorAll("p")].some(
+              (node) => shown(node) && above(node) && !node.closest(chrome) && label(node).split(" ").length >= 8
+            ),
+            forms: [...document.forms]
+              .filter((form) => form.getAttribute("role") !== "search" && !form.querySelector('input[type="search"]'))
+              .slice(0, 10)
+              .map((form) => ({ fields: fieldsOf(form), action: (form.getAttribute("action") || "").slice(0, 120) }))
+              .filter((form) => form.fields > 0),
+            proof:
+              Boolean(
+                document.querySelector(
+                  '[class*="testimonial" i], [id*="testimonial" i], [class*="logos" i], [class*="customers" i], [class*="trusted" i], [class*="clients" i], [class*="review" i] blockquote'
+                )
+              ) ||
+              /\b(trusted by|loved by|what (our )?(customers|clients) say|testimonials?)\b/i.test(
+                bodyText.slice(0, 20000)
+              )
+          };
+        })(),
         domHygiene: (() => {
           const counts = new Map();
           for (const node of document.querySelectorAll("[id]")) counts.set(node.id, (counts.get(node.id) || 0) + 1);
@@ -3308,7 +3376,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
           stripTags(contentMarkup.replace(/<\/(p|li|h[1-6]|div|td|th|tr|dd|dt|blockquote)>|<br\s*\/?>/gi, "\n"))
         )
       ),
-      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0
+      ogImageWidth: Number(meta(head, "property", "og:image:width")) || 0,
+      signals: staticContentSignals(contentMarkup, body.replace(/<(header|footer)\b[\s\S]*?<\/\1>/gi, ""))
     },
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))

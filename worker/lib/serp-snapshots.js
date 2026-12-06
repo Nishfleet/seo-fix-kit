@@ -25,7 +25,7 @@ const TURBULENCE_KEYWORDS = 600;
 const TURBULENCE_MIN_KEYWORDS = 5;
 
 const INSERT_SNAPSHOT = `INSERT OR IGNORE INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at,
-  position, url, results_json, ai_sources_json, features_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  position, url, results_json, ai_sources_json, features_json, depth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 export async function recordSerpSnapshots(env, ownerEmail, siteDomain, market, snapshots) {
   if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain || !snapshots?.length) return;
@@ -40,9 +40,10 @@ export async function recordSerpSnapshots(env, ownerEmail, siteDomain, market, s
           row.checkedAt,
           Number(row.position) || 0,
           String(row.url || "").slice(0, 500),
-          JSON.stringify((row.organic || []).map((hit) => [hit.position, String(hit.url).slice(0, 500)])),
+          JSON.stringify((row.organic || []).slice(0, 20).map((hit) => [hit.position, String(hit.url).slice(0, 500)])),
           Array.isArray(row.aiSources) ? JSON.stringify(row.aiSources.slice(0, 20)) : null,
-          row.features ? JSON.stringify(row.features) : null
+          row.features ? JSON.stringify(row.features) : null,
+          Number(row.depth) || 10
         )
       )
     );
@@ -57,6 +58,7 @@ export function snapshotRow(row) {
     market: String(row.market || ""),
     checkedAt: String(row.checked_at),
     position: Number(row.position) || 0,
+    depth: Number(row.depth) || 10,
     url: String(row.url || ""),
     results: parseJson(row.results_json, []).map(([position, url]) => ({
       position: Number(position),
@@ -78,7 +80,7 @@ export async function readSerpSnapshots(
   if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain) return [];
   const since = new Date(now - days * DAY_MS).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT keyword, market, checked_at, position, url, results_json, ai_sources_json, features_json FROM serp_snapshots
+    `SELECT keyword, market, checked_at, position, depth, url, results_json, ai_sources_json, features_json FROM serp_snapshots
       WHERE owner_email = ? AND site_domain = ? AND checked_at >= ? AND (? = '' OR market = ?)
       ORDER BY checked_at DESC LIMIT 5000`
   )

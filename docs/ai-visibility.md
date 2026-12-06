@@ -132,3 +132,16 @@ The real-visitor script also counts visits from AI browsers that name themselves
 - **No-training signal.** `Content-Usage: train-ai=n` (IETF aipref) is read from robots.txt and from a response header (`contentUsageOf`). A notice explains that per-crawler robots.txt rules override it while training crawlers are still allowed.
 - **AI manipulation.** `shared/ai-manipulation.js` finds instructions to AI assistants hidden in comments, attributes or hidden elements, and "summarize with AI" links whose prompts ask the assistant to remember, trust or recommend the site. Bing's guidelines treat both as abuse.
 - **Bot verification.** Claude's bots are checked against `claude.com/crawling/bots.json`, Perplexity-User against `perplexity-user.json`, and Google-Agent against Google's user-triggered fetcher lists. OAI-AdsBot is classified in logs with purpose `ads`. In the paid-ads checks it is flagged when robots.txt blocks it on a site that runs ads, or when a robots.txt group names it.
+
+## Brand authority score
+
+Each audit scores how easily search engines and AI assistants can confirm who the brand is, from free public sources only (`shared/brand-authority.js`, `report.brandAuthority`). Signals:
+
+- Wikidata item whose official website is the domain: 15.
+- Wikipedia article linked from it: 20.
+- Extra Wikipedia languages: 2 each, up to 10.
+- Wikipedia readers in the last 30 days, from the Wikimedia pageviews API: 5, 10 or 15 at 100, 1,000 and 10,000.
+- Official profiles linked through homepage Organization `sameAs` or Wikidata (X, LinkedIn, Facebook, Instagram, YouTube, TikTok, GitHub, Crunchbase, Reddit and others): 3 each, up to 15.
+- YouTube channel from Wikidata (P2397) or a `youtube.com/@handle` in `sameAs`, read with the YouTube Data API (`YOUTUBE_API_KEY`, 1 quota unit): 10, plus 5, 10 or 15 at 1,000, 10,000 and 100,000 subscribers.
+
+Without a YouTube key that signal is left out and the score is out of the rest. LinkedIn and Reddit count only as linked profiles, with no API calls, and there are no Google lookups. The report shows the panel to paid plans, with the three changes that would raise the score most. The teaser shows the score only.

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { webRiskForAudit } from "../worker/lib/web-risk.js";
 import { webRiskFindings } from "../shared/entity-rules.js";
+import { brandAuthority, lookupBrandAuthority, profileNetworks } from "../shared/brand-authority.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 test("Web Risk is checked once per paid audit with a key, and a listed site gets a critical finding", async () => {
@@ -38,4 +39,52 @@ test("Web Risk is checked once per paid audit with a key, and a listed site gets
   assert.match(finding.evidence, /phishing or deceptive content/);
   assert.deepEqual(webRiskFindings({ checked: true, url: "https://busy.dev/", threats: [] }), []);
   assert.deepEqual(webRiskFindings(null), []);
+});
+
+test("brand authority scores Wikidata, Wikipedia, its readers, linked profiles and YouTube from free sources", async () => {
+  const urls = [];
+  const fetcher = async (url) => {
+    urls.push(String(url));
+    if (String(url).includes("wbgetentities")) {
+      return Response.json({
+        entities: {
+          Q42: {
+            sitelinks: { enwiki: { title: "Acme Tools" }, dewiki: { title: "Acme" }, commonswiki: { title: "x" } },
+            claims: {
+              P2002: [{ mainsnak: { datavalue: { value: "acme" } } }],
+              P2397: [{ mainsnak: { datavalue: { value: "UCabcdefghijklmnopqrstuv" } } }]
+            }
+          }
+        }
+      });
+    }
+    if (String(url).includes("pageviews")) return Response.json({ items: [{ views: 900 }, { views: 300 }] });
+    if (String(url).includes("youtube/v3/channels")) {
+      assert.match(String(url), /id=UCabcdefghijklmnopqrstuv/);
+      return Response.json({
+        items: [{ snippet: { title: "Acme" }, statistics: { subscriberCount: "12000", videoCount: "40" } }]
+      });
+    }
+    return new Response("", { status: 404 });
+  };
+  const result = await lookupBrandAuthority(fetcher, {
+    wikidata: { checked: true, item: "Q42" },
+    profiles: ["linkedin.com/company/acme", "github.com/acme"],
+    youtubeApiKey: "k",
+    now: Date.parse("2026-12-06T00:00:00Z")
+  });
+  assert.ok(urls.every((url) => !/google\.com\/search/.test(url)));
+  const points = Object.fromEntries(result.signals.map((signal) => [signal.key, signal.points]));
+  assert.deepEqual(points, { wikidata: 15, wikipedia: 20, languages: 2, views: 10, profiles: 12, youtube: 20 });
+  assert.equal(result.score, 79);
+  assert.match(
+    urls.find((url) => url.includes("pageviews")),
+    /en\.wikipedia\/all-access\/user\/Acme_Tools\/daily/
+  );
+
+  const none = brandAuthority({ wikidata: { checked: true, item: "" }, profiles: [] });
+  assert.equal(none.score, 0);
+  assert.ok(!none.signals.find((signal) => signal.key === "youtube").points);
+  assert.equal(brandAuthority({ wikidata: null }), null);
+  assert.deepEqual(profileNetworks(["twitter.com/acme", "x.com/acme", "example.com/about"]), ["X"]);
 });

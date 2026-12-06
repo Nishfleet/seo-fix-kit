@@ -68,3 +68,55 @@
 .ai-schema-from-url button {
   justify-self: start;
 }
+.golden-pages {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.golden-pages-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.golden-pages-head h4 {
+  margin: 0 0 4px;
+}
+.golden-pages-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.golden-pages-list li {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.golden-pages-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.golden-pages-gap {
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+}
+.golden-pages-meta {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+}
+.golden-pages-blocked summary {
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+}
