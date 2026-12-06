@@ -1988,6 +1988,13 @@
     "issue": ""
   },
   {
+    "title": "Cloudflare hides your email address from crawlers and AI agents",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "cloudflare-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Duplicate meta descriptions across crawled pages",
     "severity": "notice",
     "area": "indexing",
