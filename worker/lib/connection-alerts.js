@@ -27,15 +27,27 @@ export const BROKEN_CONNECTIONS = [
     feeds: "Microsoft Ads checks and changes",
     products: "Microsoft Advertising",
     reconnect: "Reconnect Microsoft Advertising"
+  },
+  {
+    table: "mail_connections",
+    service: "Your outreach mailbox",
+    feeds: "mailbox",
+    lead: "We can no longer send link outreach from your mailbox.",
+    products: "Gmail or Outlook outreach",
+    reconnect: "Reconnect your mailbox",
+    impact:
+      "Until you reconnect, scheduled follow-ups wait instead of sending, and replies from prospects aren’t picked up.",
+    path: "/beta/reports"
   }
 ];
 
 export function connectionBrokenMessage(connection, reason, { appOrigin, unsubscribeUrl = "" }) {
   const subject = `${connection.service} disconnected from SEO Fix Kit`;
-  const lead = `We can no longer read your ${connection.feeds}. ${reason || "The sign-in was revoked or expired."}`;
+  const lead = `${connection.lead || `We can no longer read your ${connection.feeds}.`} ${reason || "The sign-in was revoked or expired."}`;
   const impact =
+    connection.impact ||
     "Until you reconnect, audits, alerts and charts go without this data, and scheduled client reports tell your clients this data is missing.";
-  const href = `${appOrigin}/beta/sites`;
+  const href = `${appOrigin}${connection.path || "/beta/sites"}`;
   const why = "You get this once each time a connected account stops working.";
   const html = [
     emailEyebrow("Connection broken", "bad"),
@@ -92,7 +104,7 @@ export async function runConnectionAlerts(env, now = Date.now()) {
             service: connection.service,
             reason,
             since: row.updated_at,
-            reconnect_url: `${appOrigin}/beta/sites`
+            reconnect_url: `${appOrigin}${connection.path || "/beta/sites"}`
           }
         }).catch((error) => console.error("Connection alert webhooks failed", error));
         outcome = "alerted";
