@@ -156,6 +156,31 @@ class SeoFixKit:
         params = params or {}
         return self.request("PATCH", f"/v1/audits/{_need(params, 'audit_id')}/repair-actions/{_need(params, 'action_id')}", body=body, query=None)
 
+    def get_cms_fixes(self, params=None):
+        """List CMS fixes and connections. GET /v1/audits/{audit_id}/cms-fixes"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes", body=None, query=None)
+
+    def preview_cms_fixes(self, params=None, body=None):
+        """Preview CMS fixes. POST /v1/audits/{audit_id}/cms-fixes/preview"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/preview", body=body, query=None)
+
+    def apply_cms_fixes(self, params=None, body=None):
+        """Apply CMS fixes. POST /v1/audits/{audit_id}/cms-fixes/apply"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/apply", body=body, query=None)
+
+    def rollback_cms_fix(self, params=None):
+        """Roll back an applied CMS change. POST /v1/audits/{audit_id}/cms-fixes/{application_id}/rollback"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/{_need(params, 'application_id')}/rollback", body=None, query=None)
+
+    def verify_cms_fix(self, params=None):
+        """Verify an applied CMS change. POST /v1/audits/{audit_id}/cms-fixes/{application_id}/verify"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/{_need(params, 'application_id')}/verify", body=None, query=None)
+
     def get_repair_action_implementation_pack(self, params=None):
         """Download an action's implementation pack. GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md"""
         params = params or {}

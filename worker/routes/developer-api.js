@@ -202,7 +202,12 @@ async function getDeveloperApiSummary(request, env) {
         "keyword_metrics",
         "serp_results",
         "competitor_playbook",
-        "import_rank_history"
+        "import_rank_history",
+        "get_cms_fixes",
+        "get_cms_fix_preview",
+        "apply_cms_fixes",
+        "verify_cms_fix",
+        "rollback_cms_fix"
       ]
     },
     docs: {

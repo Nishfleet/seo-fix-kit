@@ -138,6 +138,34 @@ export class SeoFixKit {
     );
   }
 
+  getCmsFixes(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes`);
+  }
+
+  previewCmsFixes(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/preview`, {
+      body
+    });
+  }
+
+  applyCmsFixes(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/apply`, { body });
+  }
+
+  rollbackCmsFix(params = {}) {
+    return this.request(
+      "POST",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/${encodeURIComponent(need(params, "application_id"))}/rollback`
+    );
+  }
+
+  verifyCmsFix(params = {}) {
+    return this.request(
+      "POST",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/${encodeURIComponent(need(params, "application_id"))}/verify`
+    );
+  }
+
   getRepairActionImplementationPack(params = {}) {
     return this.request(
       "GET",

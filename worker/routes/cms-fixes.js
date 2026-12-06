@@ -37,7 +37,7 @@ import { zipFiles } from "../../shared/zip.js";
 import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { templateOpsFor } from "../lib/meta-templates.js";
 import { indexNowOps, indexNowStatus, pingIndexNow } from "../lib/index-now-sites.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   adapterFor,
   customerSiteRequest,
@@ -56,7 +56,7 @@ import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { hmacSha256Base64, hmacSha256Hex, signState, timingSafeEqualText, verifyState } from "../lib/secret-box.js";
-import { parseJson } from "../lib/text.js";
+import { isSafeUuid, parseJson } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audits.js";
 import { endShopifyPlansForShop, shopifySubscriptionUpdated } from "./billing.js";
@@ -129,15 +129,30 @@ export async function connectStart(env, payload, authorizeUrl, extra = {}) {
 export const reportPath = (reportId, query) =>
   `/beta/reports/${encodeURIComponent(reportId || "")}?${new URLSearchParams(query)}`;
 
+const viaApi = (request) => new URL(request.url).pathname.startsWith("/v1/");
+
 async function session(request, env) {
+  if (viaApi(request)) {
+    const access = await apiAccessStatus(request, env);
+    return access.ok ? { access } : { response: apiAccessResponse(access) };
+  }
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   return { access };
 }
 
-export async function reportContext(request, env, reportId) {
+async function auditReportId(env, access, id) {
+  if (!isSafeUuid(id)) return id;
+  const job = await env.WAITLIST_DB.prepare(`SELECT report_id FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`)
+    .bind(id, access.ownerEmail)
+    .first();
+  return job?.report_id || id;
+}
+
+export async function reportContext(request, env, auditOrReportId) {
   const base = await session(request, env);
   if (base.response) return base;
+  const reportId = viaApi(request) ? await auditReportId(env, base.access, auditOrReportId) : auditOrReportId;
   const row = await ownerReportRow(env, reportId, base.access);
   const report = row ? parseJson(row.report_json, null) : null;
   if (!report) return { response: json({ error: "Report not found." }, 404) };
@@ -145,10 +160,11 @@ export async function reportContext(request, env, reportId) {
   return { access: base.access, report, row, reportId, siteHost };
 }
 
-export async function unlockedReportContext(request, env, reportId) {
-  const context = await reportContext(request, env, reportId);
+export async function unlockedReportContext(request, env, auditOrReportId) {
+  const context = await reportContext(request, env, auditOrReportId);
   if (context.response) return context;
-  if (!(await reportFixesUnlocked(env, context.access, reportId))) return { response: jsonNoStore(LOCKED, 402) };
+  if (!(await reportFixesUnlocked(env, context.access, context.reportId)))
+    return { response: jsonNoStore(LOCKED, 402) };
   return context;
 }
 
@@ -726,14 +742,14 @@ export function downloadWordPressPlugin() {
 export async function getCmsFixes(request, env, params) {
   const context = await reportContext(request, env, params.id);
   if (context.response) return context.response;
-  const unlocked = await reportFixesUnlocked(env, context.access, params.id);
+  const unlocked = await reportFixesUnlocked(env, context.access, context.reportId);
   const connections = (await listConnections(env, context.access.ownerEmail)).filter(
     (connection) => connection.siteHost === context.siteHost
   );
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM fix_applications WHERE report_id = ? AND owner_email = ? ORDER BY created_at DESC LIMIT 20`
   )
-    .bind(params.id, context.access.ownerEmail)
+    .bind(context.reportId, context.access.ownerEmail)
     .all();
   const applications = [];
   for (const row of rows.results) applications.push(await withRerun(env, context, publicApplication(row)));

@@ -1049,6 +1049,11 @@ app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFix
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
 app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
+app.get("/v1/audits/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
+app.post("/v1/audits/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/score/:id", badgeRoute(badges.showScorePage));

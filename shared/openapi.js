@@ -17,6 +17,7 @@ export const OPENAPI = {
     { name: "Sites", description: "Sites you own (projects) and dated notes on their charts." },
     { name: "Links", description: "Link profiles, link opportunities and outreach tracking." },
     { name: "Repair queue", description: "Track, draft, approve and prove fixes for audit issues." },
+    { name: "CMS fixes", description: "Preview, apply, verify and roll back fixes in a connected CMS." },
     { name: "Paid ads", description: "Paid ads checks, AI ad copy and changes to connected ad accounts." },
     { name: "Webhooks", description: "Get events posted to your own URL, Slack or another chat app." },
     { name: "Large crawls", description: "Rendered crawls of up to 50,000 pages, run in batches." },
@@ -848,6 +849,222 @@ export const OPENAPI = {
           200: {
             description: "Action updated.",
             content: { "application/json": { schema: { $ref: "#/components/schemas/RepairActionResponse" } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getCmsFixes",
+        summary: "List CMS fixes and connections",
+        description:
+          "The site's connected CMSs (WordPress, Shopify, Webflow, Ghost, Contentful, Sanity, Wix, HubSpot and others), the fixes that can be applied to them (candidates: pageUrl, key, value, issueIds) and the last 20 applied changes with their verify and rerun results. Candidates need a paid plan for this report.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "Connections, candidates and applications.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/preview": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "previewCmsFixes",
+        summary: "Preview CMS fixes",
+        description:
+          "Reads the current value of every field a fix would change, without changing anything. Send connectionId and optionally ops (default: every candidate). Returns rows with the value before and after, plus fixes the CMS can't take. Pass each row's before value as expectedBefore when applying, so a field edited since is not overwritten.",
+        tags: ["CMS fixes"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["connectionId"],
+                properties: {
+                  connectionId: { type: "string" },
+                  ops: {
+                    type: "array",
+                    maxItems: 100,
+                    items: {
+                      type: "object",
+                      required: ["pageUrl", "key", "value"],
+                      properties: {
+                        pageUrl: { type: "string" },
+                        key: {
+                          type: "string",
+                          description: "The field to change, as listed in candidates, like title"
+                        },
+                        value: { type: ["string", "null"] },
+                        issueIds: { type: "array", items: { type: "string" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Preview rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/apply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "applyCmsFixes",
+        summary: "Apply CMS fixes",
+        description:
+          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (field key to previous value) refuses the apply with 409 if a field changed since the preview. publish also publishes draft-backed CMSs. Returns the application with its id.",
+        tags: ["CMS fixes"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["connectionId", "ops"],
+                properties: {
+                  connectionId: { type: "string" },
+                  ops: {
+                    type: "array",
+                    minItems: 1,
+                    maxItems: 100,
+                    items: {
+                      type: "object",
+                      required: ["pageUrl", "key", "value"],
+                      properties: {
+                        pageUrl: { type: "string" },
+                        key: {
+                          type: "string",
+                          description: "The field to change, as listed in candidates, like title"
+                        },
+                        value: { type: ["string", "null"] },
+                        issueIds: { type: "array", items: { type: "string" } }
+                      }
+                    }
+                  },
+                  expectedBefore: { type: "object", additionalProperties: { type: ["string", "null"] } },
+                  publish: { type: "boolean" },
+                  publishAll: { type: "boolean" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The applied change.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/{application_id}/rollback": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ApplicationId" }],
+      post: {
+        operationId: "rollbackCmsFix",
+        summary: "Roll back an applied CMS change",
+        description:
+          "Restores the values saved before the change. Fields edited in the CMS since are left as they are and listed. The fixed issues go back to open in the repair queue.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "The change after rollback.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/{application_id}/verify": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ApplicationId" }],
+      post: {
+        operationId: "verifyCmsFix",
+        summary: "Verify an applied CMS change",
+        description:
+          "Fetches the live pages to confirm each change is visible, and starts a rerun audit whose result shows which issues are fixed. Call getCmsFixes later to read the rerun result.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "The change with its live check and rerun.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
           },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
@@ -4171,6 +4388,13 @@ export const OPENAPI = {
         required: true,
         description: "The post stack id from createPostStack or listPostStacks.",
         schema: { type: "string" }
+      },
+      ApplicationId: {
+        name: "application_id",
+        in: "path",
+        required: true,
+        description: "The applied change id from applyCmsFixes or getCmsFixes.",
+        schema: { type: "string", format: "uuid" }
       },
       ActionId: {
         name: "action_id",
