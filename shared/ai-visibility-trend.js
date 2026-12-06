@@ -32,3 +32,26 @@ export function trendSeries(trend, metric, { brand = "You", competitors = [] } =
     values: trend.map((point) => point.byEngine?.[engine]?.[metric] ?? null)
   }));
 }
+
+export function trendPoint(run) {
+  const brand = run.summary?.shareOfVoice?.find((row) => row.isBrand);
+  return {
+    at: run.finishedAt || run.startedAt,
+    mentionRate: run.summary?.mentionRate ?? 0,
+    citationRate: run.summary?.citationRate ?? 0,
+    share: brand?.share ?? 0,
+    answers: run.summary?.answers ?? 0,
+    positiveRate: run.summary?.sentiment?.positiveRate ?? null,
+    models: run.summary?.models || {},
+    byEngine: Object.fromEntries(
+      Object.entries(run.summary?.byProvider || {})
+        .filter(([, row]) => row?.answers > 0)
+        .map(([engine, row]) => [engine, { mentionRate: row.mentionRate ?? 0, citationRate: row.citationRate ?? 0 }])
+    ),
+    rivals: Object.fromEntries(
+      (run.summary?.shareOfVoice || [])
+        .filter((row) => !row.isBrand && row.name)
+        .map((row) => [row.name, row.share ?? 0])
+    )
+  };
+}

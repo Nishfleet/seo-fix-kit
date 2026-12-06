@@ -49,6 +49,8 @@ import {
   parseJson,
   randomHex
 } from "../lib/text.js";
+import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
+import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -694,6 +696,27 @@ async function apiLookerAudits(request, env) {
   return jsonNoStore({ ok: true, rows: rows.results.reverse().map(lookerAuditRow) });
 }
 
+const LOOKER_AI_RUNS = 104;
+
+async function apiLookerAiVisibility(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput) : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  const hosts = site ? [site] : await ownerAiVisibilityHosts(env, access.ownerEmail);
+  const views = await Promise.all(
+    hosts.map((host) => aiVisibilityForReport(env, access.ownerEmail, host, { runs: LOOKER_AI_RUNS }))
+  );
+  const rows = views.flatMap(aiVisibilityRows).filter((row) => (!from || row.date >= from) && (!to || row.date <= to));
+  return jsonNoStore({ ok: true, rows });
+}
+
 function lookerAuditRow(row) {
   const summary = row.summary_json ? parseJson(row.summary_json, null) : null;
   const count = (value) => (summary && Number.isFinite(Number(value)) ? Number(value) : null);
@@ -1319,6 +1342,7 @@ export {
   apiUpdateRepairAction,
   apiListAudits,
   apiLookerAudits,
+  apiLookerAiVisibility,
   apiListProjects,
   apiTokenResponse,
   apiWebhookResponse,

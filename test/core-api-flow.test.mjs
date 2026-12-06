@@ -1070,3 +1070,67 @@ test("/mcp passes a key's real refusal through instead of calling every key inva
   assert.equal(unknown.response.status, 401);
   assert.notEqual(response.status, 401, "an extension-only key is a 403, not an invalid token");
 });
+
+test("an API key reads AI visibility rows for Looker Studio, per engine, filtered by site and date", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const at = "2026-11-01T00:00:00.000Z";
+  for (const [id, owner, host] of [
+    ["s-own", OWNER, "shop.example.com"],
+    ["s-other", OTHER, "rival.example.org"]
+  ]) {
+    world.db.insert("ai_visibility_sites", {
+      id,
+      owner_email: owner,
+      target_host: host,
+      brand_json: JSON.stringify({ name: "Shop" }),
+      next_run_at: at,
+      created_at: at,
+      updated_at: at
+    });
+    for (const day of ["2026-11-01", "2026-11-08"])
+      world.db.insert("ai_visibility_runs", {
+        id: `${id}-${day}`,
+        site_id: id,
+        owner_email: owner,
+        status: "done",
+        plan_json: "{}",
+        total: 1,
+        cursor: 1,
+        summary_json: JSON.stringify({
+          answers: 4,
+          mentionRate: 50,
+          citationRate: 25,
+          shareOfVoice: [{ name: "Shop", isBrand: true, share: 60 }],
+          byProvider: { anthropic: { answers: 4, mentionRate: 50, citationRate: 25 } },
+          prompts: [],
+          topSources: []
+        }),
+        started_at: `${day}T00:00:00.000Z`,
+        finished_at: `${day}T00:05:00.000Z`
+      });
+  }
+  assert.equal((await call(world, "/v1/looker/ai-visibility")).status, 401);
+  const all = await (await call(world, "/v1/looker/ai-visibility", { bearer })).json();
+  assert.equal(all.rows.length, 4);
+  assert.ok(all.rows.every((row) => row.site === "shop.example.com"));
+  assert.deepEqual(all.rows[1], {
+    date: "2026-11-01",
+    site: "shop.example.com",
+    engine: "Claude",
+    mention_rate: 50,
+    citation_rate: 25,
+    share_of_voice: null
+  });
+  const filtered = await (
+    await call(world, "/v1/looker/ai-visibility?site=shop.example.com&from=2026-11-05", { bearer })
+  ).json();
+  assert.deepEqual(
+    filtered.rows.map((row) => [row.date, row.engine, row.share_of_voice]),
+    [
+      ["2026-11-08", "All engines", 60],
+      ["2026-11-08", "Claude", null]
+    ]
+  );
+  assert.equal((await call(world, "/v1/looker/ai-visibility?to=8/11/2026", { bearer })).status, 400);
+});

@@ -7,6 +7,7 @@ import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
+import { aiVisibilityForReport } from "./ai-visibility-report.js";
 import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
@@ -74,7 +75,8 @@ export function buildClientReportEmail({
   unsubscribeUrl,
   missingData = [],
   language = "en",
-  intervalDays = 7
+  intervalDays = 7,
+  aiVisibility = null
 }) {
   const t = clientTranslator(language);
   const host = safeHostname(report.url || "") || "your site";
@@ -93,6 +95,13 @@ export function buildClientReportEmail({
       : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
     delta && fixed ? t("fixedLine", { count: fixed }) : "",
     t("openLine", { count: open }),
+    aiVisibility
+      ? t("aiLine", {
+          mention: aiVisibility.mentionRate,
+          citation: aiVisibility.citationRate,
+          share: aiVisibility.share
+        })
+      : "",
     missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
   ].filter(Boolean);
   const sentBy = t("sentBy", { agency });
@@ -173,6 +182,11 @@ export async function sendClientReports(
     schedule.owner_email,
     schedule.target_host || safeHostname(report.url || "")
   );
+  const aiVisibility = await aiVisibilityForReport(
+    env,
+    schedule.owner_email,
+    schedule.target_host || safeHostname(report.url || "")
+  );
   let sent = 0;
   const failed = [];
   for (const recipient of recipients) {
@@ -186,7 +200,8 @@ export async function sendClientReports(
       unsubscribeUrl,
       missingData,
       language: locale.language,
-      intervalDays: Number(schedule.interval_days || 7)
+      intervalDays: Number(schedule.interval_days || 7),
+      aiVisibility
     });
     try {
       await sendWorkerEmailWithRetry(env, {

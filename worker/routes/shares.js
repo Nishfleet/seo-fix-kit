@@ -775,10 +775,11 @@ async function renderWorkerWhiteLabelPdf(
     cacheKey = "",
     missQuota = null,
     implementation = null,
-    peerBenchmark = null
+    peerBenchmark = null,
+    aiVisibility = null
   }
 ) {
-  const args = { report, branding, share, origin, includeDraftBriefs, implementation, peerBenchmark };
+  const args = { report, branding, share, origin, includeDraftBriefs, implementation, peerBenchmark, aiVisibility };
   const html = buildWhiteLabelReportHtml(args);
   const version = cacheKey ? await whiteLabelPdfVersionForHtml(html) : "";
   if (cacheKey && env.REPORTS) {
