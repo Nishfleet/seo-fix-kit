@@ -170,3 +170,21 @@ other types from `pageTypeOf`) for titles, meta descriptions and image alt text,
   the site at most once every 6.5 days, applies the template ops (up to 100) through the saved connection and records a
   normal undoable application. Pages that already carry the template's value are left alone. It stops when the Fix
   Pack or plan has ended or the connection is gone, and the panel shows the last run's result.
+
+## IndexNow for customer sites
+
+Each site gets its own IndexNow key (`indexNowKeyFor`: an HMAC of the site host with `INDEX_NOW_SITE_SECRET`, else
+`FIX_APPLY_ENCRYPTION_KEY`, so nothing is stored). The `indexNowKey` site op (on `<origin>/robots.txt`) puts the key
+file at `<origin>/<key>.txt`:
+
+| Target | How |
+| --- | --- |
+| WordPress | plugin 1.8.0 serves it from the `indexNowKey` site setting |
+| Edge worker | served from the worker's fix map |
+| Shopify | a URL redirect from `/<key>.txt` to `https://seofixkit.com/indexnow/<key>.txt`, which echoes the key (needs the `read_online_store_navigation` and `write_online_store_navigation` scopes, so stores reconnect once) |
+
+- The CMS panel checks the live key file each time it loads (`indexNowStatus`: live, missing or mismatch). A missing
+  or mismatched file adds the op as a fix (issue id `suggest-indexnow`), and verify fetches the file and compares it.
+- After every applied change (by hand or by the weekly template run), `pingIndexNow` re-checks the key file and, only if
+  it matches, posts the changed page addresses to `api.indexnow.org`, which shares them with Bing, Yandex, Seznam and
+  Naver. The result is kept on the application (`result.indexNow`). No Bing connection is needed.

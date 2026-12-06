@@ -10,7 +10,8 @@ export const PUSH_KINDS = Object.freeze({
   "crawlers.silent": "Search or AI crawlers stop visiting",
   "site.expiring": "A domain or certificate is about to expire",
   "audit.failed": "An audit fails",
-  "issue.assigned": "A problem is assigned to you"
+  "issue.assigned": "A problem is assigned to you",
+  "comment.mentioned": "Someone mentions you in a comment"
 });
 
 export const DEFAULT_PUSH_KINDS = Object.freeze([
@@ -18,10 +19,11 @@ export const DEFAULT_PUSH_KINDS = Object.freeze([
   "traffic.dropped",
   "repair_action.regressed",
   "connection.broken",
-  "issue.assigned"
+  "issue.assigned",
+  "comment.mentioned"
 ]);
 
-const PERSONAL_KINDS = new Set(["issue.assigned"]);
+const PERSONAL_KINDS = new Set(["issue.assigned", "comment.mentioned"]);
 
 const PUSH_HOSTS = [
   /^fcm\.googleapis\.com$/,
@@ -201,9 +203,12 @@ const stripMarkup = (value) =>
     .replace(/&amp;/g, "&");
 
 export function pushMessage(eventType, data = {}, origin = "https://seofixkit.com") {
-  if (eventType === "issue.assigned") {
+  if (eventType === "issue.assigned" || eventType === "comment.mentioned") {
     return {
-      title: cleanText(data.title || "A problem was assigned to you", 120),
+      title: cleanText(
+        data.title || (eventType === "issue.assigned" ? "A problem was assigned to you" : "You were mentioned"),
+        120
+      ),
       body: cleanText(data.body || "", 240),
       url: String(data.url || "").startsWith(`${origin}/`) ? String(data.url) : `${origin}/beta`,
       tag: cleanText(data.tag || "assigned", 64)

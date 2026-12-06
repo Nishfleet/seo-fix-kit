@@ -12,6 +12,7 @@ export const SHOPIFY_SCOPES = [
   "write_online_store_pages",
   "read_themes",
   "write_themes",
+  "read_online_store_navigation",
   "write_online_store_navigation"
 ];
 export const SHOPIFY_ROBOTS_FILE = "templates/robots.txt.liquid";
@@ -35,6 +36,13 @@ const THEME_ROBOTS = `query { themes(first: 1, roles: [MAIN]) { nodes { id files
 const themeScopeHint = (error) => {
   if (/access|scope|denied|exemption/i.test(String(error?.message || "")))
     throw new Error("Reconnect Shopify and allow theme access to change robots.txt.");
+  throw error;
+};
+export const SHOPIFY_INDEX_NOW_PREFIX = "https://seofixkit.com/indexnow/";
+const INDEX_NOW_REDIRECTS = `query($query: String!) { urlRedirects(first: 20, query: $query) { nodes { id path target } } }`;
+const navigationScopeHint = (error) => {
+  if (/access|scope|denied/i.test(String(error?.message || "")))
+    throw new Error("Reconnect Shopify and allow URL redirects to add the IndexNow key file.");
   throw error;
 };
 export const SHOPIFY_EMBED_HANDLE = "json-ld";
@@ -145,7 +153,7 @@ export function createShopifyAdapter({ request }) {
     label: "Shopify",
     supportedKeys: (connection, target) =>
       target?.kind === "theme"
-        ? ["robotsTxt"]
+        ? ["robotsTxt", "indexNowKey"]
         : target?.kind === "home"
           ? []
           : target?.kind === "product"
@@ -204,9 +212,17 @@ export function createShopifyAdapter({ request }) {
     },
     async read(connection, target, keys) {
       if (target.kind === "theme") {
-        const theme = await this.mainTheme(connection);
-        const content = theme.files?.nodes?.[0]?.body?.content;
-        return { robotsTxt: typeof content === "string" ? robotsFromLiquid(content) : null };
+        const values = {};
+        if (keys.includes("robotsTxt")) {
+          const theme = await this.mainTheme(connection);
+          const content = theme.files?.nodes?.[0]?.body?.content;
+          values.robotsTxt = typeof content === "string" ? robotsFromLiquid(content) : null;
+        }
+        if (keys.includes("indexNowKey")) {
+          const [found] = await this.indexNowRedirects(connection);
+          values.indexNowKey = found ? found.path.slice(1, -4) : null;
+        }
+        return values;
       }
       const values = await this.readMetafields(connection, target, keys);
       const altKeys = keys.filter(isAltKey);
@@ -218,6 +234,16 @@ export function createShopifyAdapter({ request }) {
         }
       }
       return values;
+    },
+    async indexNowRedirects(connection) {
+      const data = await shopifyGraphql(request, connection, INDEX_NOW_REDIRECTS, {
+        query: `target:${SHOPIFY_INDEX_NOW_PREFIX}*`
+      }).catch(navigationScopeHint);
+      return (data?.urlRedirects?.nodes || []).filter(
+        (node) =>
+          String(node.target || "").startsWith(SHOPIFY_INDEX_NOW_PREFIX) &&
+          /^\/[A-Za-z0-9-]{8,128}\.txt$/.test(node.path)
+      );
     },
     async mainTheme(connection) {
       const data = await shopifyGraphql(request, connection, THEME_ROBOTS).catch(themeScopeHint);
@@ -258,6 +284,28 @@ export function createShopifyAdapter({ request }) {
       return values;
     },
     async write(connection, target, values) {
+      if (target.kind === "theme" && "indexNowKey" in values) {
+        for (const found of await this.indexNowRedirects(connection)) {
+          const removed = await shopifyGraphql(
+            request,
+            connection,
+            `mutation($id: ID!) { result: urlRedirectDelete(id: $id) { userErrors { field message } } }`,
+            { id: found.id }
+          ).catch(navigationScopeHint);
+          throwUserErrors(removed?.result?.userErrors);
+        }
+        if (values.indexNowKey) {
+          const key = values.indexNowKey;
+          const made = await shopifyGraphql(
+            request,
+            connection,
+            `mutation($urlRedirect: UrlRedirectInput!) { result: urlRedirectCreate(urlRedirect: $urlRedirect) { userErrors { field message } } }`,
+            { urlRedirect: { path: `/${key}.txt`, target: `${SHOPIFY_INDEX_NOW_PREFIX}${key}.txt` } }
+          ).catch(navigationScopeHint);
+          throwUserErrors(made?.result?.userErrors);
+        }
+        if (!("robotsTxt" in values)) return;
+      }
       if (target.kind === "theme") {
         const theme = await this.mainTheme(connection);
         const data =

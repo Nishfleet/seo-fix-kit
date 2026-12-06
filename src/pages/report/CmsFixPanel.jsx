@@ -427,6 +427,15 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
             </button>
           </p>
           <UninstallCheck connectionId={connection.id} onReverted={refresh} />
+          {data.indexNow && (
+            <p className="cms-site-meta">
+              {data.indexNow.live
+                ? "IndexNow is on. Every change you apply is announced to Bing, Yandex, Seznam and Naver straight away."
+                : data.indexNow.state === "mismatch"
+                  ? "Your IndexNow key file doesn’t match. The fix below replaces it, so applied changes reach Bing, Yandex, Seznam and Naver straight away."
+                  : "Add the IndexNow key file below and every change you apply is announced to Bing, Yandex, Seznam and Naver straight away."}
+            </p>
+          )}
           {!preview && (
             <button
               className="app-button"

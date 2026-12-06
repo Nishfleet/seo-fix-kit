@@ -3024,6 +3024,13 @@
     "issue": ""
   },
   {
+    "title": "National ID or tax numbers are published on the site",
+    "severity": "critical",
+    "area": "security",
+    "source": "personal-data.js",
+    "issue": ""
+  },
+  {
     "title": "Private files are publicly downloadable",
     "severity": "critical",
     "area": "security",
@@ -3080,6 +3087,13 @@
     "issue": ""
   },
   {
+    "title": "Public spreadsheets contain personal data",
+    "severity": "warning",
+    "area": "security",
+    "source": "personal-data.js",
+    "issue": ""
+  },
+  {
     "title": "The BIMI record's logo isn't an HTTPS SVG",
     "severity": "warning",
     "area": "security",
@@ -3120,6 +3134,20 @@
     "area": "security",
     "source": "security-audit.js",
     "issue": "security-headers"
+  },
+  {
+    "title": "Pages list many email addresses or phone numbers",
+    "severity": "notice",
+    "area": "security",
+    "source": "personal-data.js",
+    "issue": ""
+  },
+  {
+    "title": "Public PDFs list many email addresses or phone numbers",
+    "severity": "notice",
+    "area": "security",
+    "source": "personal-data.js",
+    "issue": ""
   },
   {
     "title": "security.txt has expired",

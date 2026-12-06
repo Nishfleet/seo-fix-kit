@@ -134,6 +134,17 @@ export const loadReportCollaboration = async (reportId) =>
   });
 export const saveReportCollaboration = async (reportId, body) =>
   send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const loadComments = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/comments`, { fallbackError: "Comments didn’t load. Try again." });
+export const addComment = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/comments`, body, "Your comment wasn’t posted. Try again.");
+export const deleteComment = async (reportId, commentId) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/comments/${enc(commentId)}`,
+    undefined,
+    "The comment wasn’t deleted. Try again."
+  );
 export const fetchTours = async () => apiFetch("/api/tours", { fallbackError: "Tours didn’t load." });
 export const markTourSeen = async (tour, outcome) =>
   send("POST", `/api/tours/${enc(tour)}/seen`, { outcome }, "That didn’t save.");
@@ -152,6 +163,11 @@ export const updateRepairAction = async (reportId, actionId, body) =>
   );
 export const createTeamMember = async (member) =>
   send("POST", "/api/team/members", member, "The teammate wasn’t added. Check the email and try again.");
+export const updateTeamMember = async (memberId, member) =>
+  send("PATCH", `/api/team/members/${enc(memberId)}`, member, "The teammate wasn’t updated. Try again.");
+export const loadTeam = async () => apiFetch("/api/team", { fallbackError: "Teammates didn’t load. Try again." });
+export const loadMyFixes = async () =>
+  apiFetch("/api/team/my-fixes", { fallbackError: "Your fixes didn’t load. Try again." });
 export const revokeTeamMember = async (memberId) =>
   send("DELETE", `/api/team/members/${enc(memberId)}`, undefined, "The teammate wasn’t removed. Try again.");
 

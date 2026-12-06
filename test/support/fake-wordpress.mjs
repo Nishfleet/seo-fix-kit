@@ -40,6 +40,7 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     if (parsed.pathname === "/" && method === "HEAD") {
       return new Response(null, { headers: { link: `<${SITE}/wp-json/>; rel="https://api.w.org/"` } });
     }
+    if (site.indexNowKey && parsed.pathname === `/${site.indexNowKey}.txt`) return new Response(site.indexNowKey);
     if (parsed.pathname === "/wp-json/") {
       return Response.json({
         name: "Acme Widgets",
@@ -106,12 +107,14 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         if ("robotsTxt" in body) site.robotsTxt = body.robotsTxt || "";
         if ("crawlCleanup" in body) site.crawlCleanup = body.crawlCleanup || [];
         if ("autoRedirects" in body) site.autoRedirects = Boolean(body.autoRedirects);
+        if ("indexNowKey" in body) site.indexNowKey = body.indexNowKey || "";
       }
       return Response.json({
         robotsTxt: site.robotsTxt || "",
         crawlCleanup: site.crawlCleanup || [],
         physicalRobots: Boolean(site.physicalRobots),
-        autoRedirects: site.autoRedirects !== false
+        autoRedirects: site.autoRedirects !== false,
+        indexNowKey: site.indexNowKey || ""
       });
     }
     if (parsed.pathname === "/wp-json/seofixkit/v1/site-schema") {
