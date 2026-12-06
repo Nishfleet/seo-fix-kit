@@ -227,18 +227,26 @@ export async function checkPromisedLinks(
   env,
   ownerEmail,
   site,
-  { fetcher = vendorFetch, privateAddressResolver, now = Date.now() } = {}
+  { fetcher = vendorFetch, privateAddressResolver, now = Date.now(), watch = false, staleBefore = "" } = {}
 ) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT prospect_domain, link_url FROM outreach_prospects WHERE owner_email = ? AND site_domain = ?
-      AND link_url != '' AND status IN ('replied', 'won', 'lost') ORDER BY updated_at DESC LIMIT ?`
+    watch
+      ? `SELECT prospect_domain, link_url FROM outreach_prospects WHERE owner_email = ? AND site_domain = ?
+          AND link_url != '' AND status IN ('replied', 'won') AND COALESCE(link_checked_at, '') < ?
+          ORDER BY COALESCE(link_checked_at, '') ASC LIMIT ?`
+      : `SELECT prospect_domain, link_url FROM outreach_prospects WHERE owner_email = ? AND site_domain = ?
+          AND link_url != '' AND status IN ('replied', 'won', 'lost') ORDER BY updated_at DESC LIMIT ?`
   )
-    .bind(ownerEmail, site, PROMISED_CHECKS)
+    .bind(
+      ...(watch
+        ? [ownerEmail, site, staleBefore || new Date(now).toISOString(), PROMISED_CHECKS]
+        : [ownerEmail, site, PROMISED_CHECKS])
+    )
     .all();
   const get = politeFetcher(fetcher, privateAddressResolver);
   const stamp = new Date(now).toISOString();
   return runBounded(rows.results || [], 4, async (row) => {
-    const verdict = promisedLinkVerdict(await get(row.link_url), site);
+    const verdict = promisedLinkVerdict(await get(row.link_url).catch(() => null), site);
     await env.WAITLIST_DB.prepare(
       `UPDATE outreach_prospects SET link_status = ?, link_checked_at = ?,
         status = CASE WHEN ? = 'live' AND status = 'replied' THEN 'won' ELSE status END,

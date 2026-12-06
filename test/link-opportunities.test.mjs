@@ -830,6 +830,33 @@ test("won links are re-checked weekly and a removed one alerts once", async () =
   );
   assert.deepEqual(await watchWonLinks(env, { now: now + 8 * DAY, ...options }), { sites: 1, lost: 0 }, "alerts once");
 
+  const busy = createTestD1();
+  subscribe(busy, OWNER);
+  for (let index = 0; index < 31; index += 1) {
+    busy.insert("outreach_prospects", {
+      ...row(`blog${index}.net`, "won", "live", ""),
+      link_url: `https://blog${index}.net/post`,
+      link_checked_at: null
+    });
+  }
+  const fetched = [];
+  const counting = async (url) => {
+    const text = String(url);
+    if (!text.endsWith("/robots.txt")) fetched.push(text);
+    return text.endsWith("/robots.txt")
+      ? new Response("", { status: 404 })
+      : new Response('<a href="https://site.com/">Site</a>', { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const busyEnv = { WAITLIST_DB: busy };
+  const busyOptions = { fetcher: counting, privateAddressResolver: async () => false };
+  await watchWonLinks(busyEnv, { now, ...busyOptions });
+  assert.equal(fetched.length, 30, "30 links a run");
+  await watchWonLinks(busyEnv, { now: now + 15 * 60_000, ...busyOptions });
+  assert.equal(fetched.length, 31, "the next run checks only the link left over");
+  assert.equal(new Set(fetched).size, 31);
+  await watchWonLinks(busyEnv, { now: now + 30 * 60_000, ...busyOptions });
+  assert.equal(fetched.length, 31, "then the site waits a week");
+
   const lost = lostWonLinks(
     [{ prospect_domain: "a.net", link_status: "live", contact_email: "ed@a.net" }],
     [{ domain: "a.net", linkUrl: "https://a.net/p", status: "nofollow" }]

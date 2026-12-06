@@ -101,6 +101,8 @@ export async function watchWonLinks(env, { now = Date.now(), fetcher, privateAdd
         .all();
       const after = await checkPromisedLinks(env, ownerEmail, site, {
         now,
+        watch: true,
+        staleBefore: new Date(now - WATCH_EVERY_MS).toISOString(),
         ...(fetcher ? { fetcher } : {}),
         ...(privateAddressResolver ? { privateAddressResolver } : {})
       });
