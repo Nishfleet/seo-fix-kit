@@ -80,8 +80,11 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
   ],
   "crawlers.silent": ["Crawlers Went Silent", "Search or AI crawlers stopped visiting."],
   "connection.broken": ["Connection Broke", "A connected account stopped working."],
-  "review.low_star": ["Low-Star Review", "A new 1 or 2 star Google review arrived."],
-  "link.lost": ["Link Lost", "A link you won was removed or made nofollow."],
+  "review.low_star": [
+    "Low-Star Review",
+    "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
+  ],
+  "link.lost": ["Link Lost", "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."],
   "large_crawl.created": ["Large Crawl Created", "A large crawl started."],
   "large_crawl.ready_to_merge": ["Large Crawl Ready", "A large crawl is ready to merge."],
   "comment.mentioned": ["Mentioned in a Comment", "A teammate mentioned you in a comment."],

@@ -590,13 +590,22 @@ function reviewLowStar(data, origin) {
 function linkLost(data, origin) {
   const links = data.links || [];
   const site = data.site?.host || "your site";
-  const header =
-    links.length === 1 ? `A link you won for ${site} is gone` : `${links.length} links you won for ${site} are gone`;
+  const profile = data.source === "profile";
+  const header = profile
+    ? links.length === 1
+      ? `${site} lost a strong link from ${links[0].domain || "a site"}`
+      : `${site} lost ${links.length} strong links`
+    : links.length === 1
+      ? `A link you won for ${site} is gone`
+      : `${links.length} links you won for ${site} are gone`;
   const reasons = new Map([
     ["missing", "link removed"],
     ["page-gone", "page gone"],
     ["nofollow", "now nofollow"],
-    ["noindex", "page noindexed"]
+    ["noindex", "page noindexed"],
+    ["redirected", "page redirects elsewhere"],
+    ["link-removed", "link taken out"],
+    ["now-nofollow", "link made nofollow"]
   ]);
   const body = links
     .slice(0, 8)

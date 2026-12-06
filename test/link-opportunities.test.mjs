@@ -926,3 +926,15 @@ test("profile lost links alert strong new losses once, capped weekly, email behi
   );
   assert.equal(sent.length, 1, "email follows the Lost links switch");
 });
+
+test("profile lost-link alerts read as the site's lost links in chat and push", async () => {
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const chat = alertParts("link.lost", {
+    source: "profile",
+    site: { host: "site.com" },
+    links: [{ domain: "news.net", page: "https://news.net/p", reason: "now-nofollow" }]
+  });
+  assert.equal(chat.header, "site.com lost a strong link from news.net");
+  assert.match(chat.body, /news\.net: link made nofollow/);
+  assert.doesNotMatch(chat.header, /you won/);
+});
