@@ -42,6 +42,7 @@ import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
 
+const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 const LogAnalysisPanel = lazy(() =>
   import("./LogAnalysisPanel.jsx").then((module) => ({ default: module.LogAnalysisPanel }))
 );
@@ -463,6 +464,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           <span>/100</span>
         </div>
       </header>
+      {report.id && (
+        <Suspense fallback={null}>
+          <FirstReportTour />
+        </Suspense>
+      )}
 
       {reportDelta?.status === "ready" && (
         <ChangeSinceLastCheck

@@ -134,6 +134,9 @@ export const loadReportCollaboration = async (reportId) =>
   });
 export const saveReportCollaboration = async (reportId, body) =>
   send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const fetchTours = async () => apiFetch("/api/tours", { fallbackError: "Tours didn’t load." });
+export const markTourSeen = async (tour, outcome) =>
+  send("POST", `/api/tours/${enc(tour)}/seen`, { outcome }, "That didn’t save.");
 export const loadRepairQueue = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/repair-queue`, { fallbackError: "The repair queue didn’t load. Try again." });
 export const saveRepairQueue = async (reportId, body) =>

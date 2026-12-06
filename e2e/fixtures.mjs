@@ -2,12 +2,14 @@ import { randomBytes } from "node:crypto";
 import { test as base, expect } from "@playwright/test";
 
 export const test = base.extend({
+  showTour: [false, { option: true }],
   context: async ({ context }, use, testInfo) => {
     await context.setExtraHTTPHeaders({ "x-e2e-client": `${testInfo.project.name}:${testInfo.testId}` });
     await use(context);
   },
-  page: async ({ page }, use) => {
+  page: async ({ page, showTour }, use) => {
     await page.clock.install();
+    if (!showTour) await page.addInitScript(() => localStorage.setItem("sfk-tour-first-report", "1"));
     const problems = [];
     page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
     page.on("console", (message) => {
