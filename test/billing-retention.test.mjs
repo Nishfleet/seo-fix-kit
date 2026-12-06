@@ -488,3 +488,36 @@ test("an Agency customer who says it costs too much is offered Pro, switched at 
     dodo.restore();
   }
 });
+
+test("a Pro customer who upgrades to Agency is switched on the same subscription with proration, not cancelled", async () => {
+  const db = createTestD1();
+  plan(db, { id: "pro-up", owner: "pro@acme.dev", productId: "pdt_pro" });
+  const session = signIn(db, "pro@acme.dev");
+  const env = {
+    ...DODO,
+    DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency",
+    DODO_SEOFIXKIT_BRAND_ID: "brand-1",
+    DODO_SEOFIXKIT_WEBHOOK_SECRET: "whsec_dGVzdA=="
+  };
+  const dodo = stubFetch(() => ({}));
+  try {
+    const response = await call(db, "/api/beta/agency-checkout", session, env, {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(body));
+    assert.equal(body.mode, "upgraded");
+    const change = dodo.calls.find((c) => c.url.endsWith("/subscriptions/sub_pro-up/change-plan"));
+    assert.deepEqual(change?.body, {
+      product_id: "pdt_agency",
+      quantity: 1,
+      proration_billing_mode: "prorated_immediately",
+      effective_at: "immediately"
+    });
+    assert.ok(!dodo.calls.some((c) => c.url.endsWith("/checkouts")), "no second subscription is opened");
+    assert.ok(!dodo.calls.some((c) => c.body?.status === "cancelled"), "Pro is not cancelled outright");
+  } finally {
+    dodo.restore();
+  }
+});

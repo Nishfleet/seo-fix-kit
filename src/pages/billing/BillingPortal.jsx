@@ -286,6 +286,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       setAgencyCheckoutStatus("success");
       setAgencyCheckoutMessage(payload.message || "");
       if (payload.checkoutUrl) window.location.href = payload.checkoutUrl;
+      else if (payload.mode === "upgraded") window.location.href = "/beta/billing?checkout=agency_workspace-return";
     } catch (error) {
       setAgencyCheckoutStatus("error");
       setAgencyCheckoutMessage(error.message);
