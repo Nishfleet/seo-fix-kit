@@ -618,11 +618,15 @@ function createServer(request, env, ctx) {
       title: "Keyword research",
       annotations: { title: "Keyword research", ...PAID_CALL },
       description:
-        "Keyword ideas with Google search volume, difficulty, CPC, competition and intent. mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site), with position, URL and estimated traffic, and size (the domain's estimated organic traffic and ranking keyword count); for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all. One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Use it when the user wants new keywords to target or a competitor's keyword gap. Returns rows with keyword, volume, difficulty, CPC and intent. Needs an API key and a paid plan. Example: mode 'related', seed 'standing desk'.",
+        "Keyword ideas and domain research from Google data. Seed modes (send seed), up to 100 keywords each with search volume, difficulty, CPC, competition and intent: related (related searches), suggestions (phrases containing the seed), questions (questions containing the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for, with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all), top_pages (its pages by estimated organic traffic), overview (estimated organic and paid traffic, keyword counts, top-3 and top-10 counts, new and lost keywords, monthly history). One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Use it when the user wants new keywords, questions to answer, a competitor's best pages or a site's traffic overview. Returns research with keywords, pages or overview. Needs an API key and a paid plan. Example: mode 'questions', seed 'standing desk'.",
       inputSchema: z.object({
         audit_id: auditId,
-        mode: z.enum(["related", "ranked"]).describe("related for ideas from a seed, ranked for a domain's keywords"),
-        seed: z.string().max(80).optional().describe("Seed keyword for mode related, like standing desk"),
+        mode: z
+          .enum(["related", "suggestions", "questions", "ideas", "ranked", "top_pages", "overview"])
+          .describe(
+            "A seed mode (related, suggestions, questions, ideas) or a domain mode (ranked, top_pages, overview)"
+          ),
+        seed: z.string().max(80).optional().describe("Seed keyword for a seed mode, like standing desk"),
         target: z.string().max(200).optional().describe("A domain, like rival.com"),
         country: z
           .string()

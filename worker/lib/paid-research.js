@@ -21,8 +21,12 @@ import {
   parseBacklinkSummary,
   parseCompetitorDomains,
   parseKeywordOverview,
+  DOMAIN_OVERVIEW_COST_USD,
+  QUESTION_REGEX,
+  parseDomainOverview,
+  parseKeywordList,
   parseRankedKeywords,
-  parseRelatedKeywords,
+  parseTopPages,
   rankedSize
 } from "../../shared/research-data.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
@@ -111,6 +115,30 @@ const marketTask = (market) => ({
   language_code: languageCode(KEYWORD_MARKETS[market]?.language)
 });
 
+const SEED_TASKS = {
+  related: (seed) => [
+    "/dataforseo_labs/google/related_keywords/live",
+    { keyword: seed, depth: 2, limit: RESEARCH_ROWS }
+  ],
+  suggestions: (seed) => [
+    "/dataforseo_labs/google/keyword_suggestions/live",
+    { keyword: seed, include_seed_keyword: true, limit: RESEARCH_ROWS, order_by: ["keyword_info.search_volume,desc"] }
+  ],
+  questions: (seed) => [
+    "/dataforseo_labs/google/keyword_suggestions/live",
+    {
+      keyword: seed,
+      limit: RESEARCH_ROWS,
+      filters: ["keyword", "regex", QUESTION_REGEX],
+      order_by: ["keyword_info.search_volume,desc"]
+    }
+  ],
+  ideas: (seed) => [
+    "/dataforseo_labs/google/keyword_ideas/live",
+    { keywords: [seed], limit: RESEARCH_ROWS, order_by: ["keyword_info.search_volume,desc"] }
+  ]
+};
+
 export async function keywordResearch(
   env,
   who,
@@ -119,20 +147,44 @@ export async function keywordResearch(
 ) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
-    if (mode === "related") {
-      const key = `research-cache/labs-related/${tag}/${await sha256(seed.toLowerCase())}.json`;
+    if (SEED_TASKS[mode]) {
+      const folder = mode === "related" ? "labs-related" : `labs-${mode}`;
+      const key = `research-cache/${folder}/${tag}/${await sha256(seed.toLowerCase())}.json`;
       return cached(env, key, CACHE.related, now, async () => {
         const refund = charge(LABS_COST_USD);
-        const payload = await ask(
-          env,
-          "/dataforseo_labs/google/related_keywords/live",
-          { keyword: seed, ...marketTask(market), depth: 2, limit: RESEARCH_ROWS },
-          fetcher
-        ).catch(refund);
-        return { mode, seed, market, keywords: parseRelatedKeywords(payload) };
+        const [path, task] = SEED_TASKS[mode](seed);
+        const payload = await ask(env, path, { ...task, ...marketTask(market) }, fetcher).catch(refund);
+        return { mode, seed, market, keywords: parseKeywordList(payload, { questionsOnly: mode === "questions" }) };
       });
     }
+    if (mode === "top_pages") return topPages(env, charge, { target, market, tag }, fetcher, now);
+    if (mode === "overview") return domainOverview(env, charge, { target, market, tag }, fetcher, now);
     return rankedFor(env, charge, { target, market, tag }, fetcher, now);
+  });
+}
+
+function topPages(env, charge, { target, market, tag }, fetcher, now) {
+  return cached(env, `research-cache/labs-top-pages/${tag}/${target}.json`, CACHE.ranked, now, async () => {
+    const refund = charge(LABS_COST_USD);
+    const payload = await ask(
+      env,
+      "/dataforseo_labs/google/relevant_pages/live",
+      { target, ...marketTask(market), limit: RESEARCH_ROWS, order_by: ["metrics.organic.etv,desc"] },
+      fetcher
+    ).catch(refund);
+    return { mode: "top_pages", target, market, pages: parseTopPages(payload) };
+  });
+}
+
+function domainOverview(env, charge, { target, market, tag }, fetcher, now) {
+  return cached(env, `research-cache/labs-overview/${tag}/${target}.json`, CACHE.ranked, now, async () => {
+    const refund = charge(DOMAIN_OVERVIEW_COST_USD);
+    const task = { target, ...marketTask(market) };
+    const [rank, history] = await Promise.all([
+      ask(env, "/dataforseo_labs/google/domain_rank_overview/live", task, fetcher),
+      ask(env, "/dataforseo_labs/google/historical_rank_overview/live", task, fetcher)
+    ]).catch(refund);
+    return { mode: "overview", target, market, overview: parseDomainOverview(rank, history) };
   });
 }
 

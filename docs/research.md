@@ -11,7 +11,12 @@ the gap for the keywords and domains a customer actually asks about.
 | Lookup | DataForSEO endpoint | Counted cost | Cached (shared by all customers) |
 | --- | --- | --- | --- |
 | Keywords related to a seed (100) | `dataforseo_labs/google/related_keywords/live` | $0.024 | 30 days per market and seed |
+| Phrases that contain a seed (100) | `dataforseo_labs/google/keyword_suggestions/live` | $0.024 | 30 days per market and seed |
+| Questions that contain a seed (100) | `keyword_suggestions/live` with a question-word regex filter | $0.024 | 30 days per market and seed |
+| Keyword ideas on a topic (100) | `dataforseo_labs/google/keyword_ideas/live` | $0.024 | 30 days per market and seed |
 | Keywords a domain ranks for (100) | `dataforseo_labs/google/ranked_keywords/live` | $0.024 | 14 days per market and domain |
+| A domain's top pages (100) | `dataforseo_labs/google/relevant_pages/live` | $0.024 | 14 days per market and domain |
+| A domain's traffic overview and history | `domain_rank_overview/live` + `historical_rank_overview/live` | $0.0213 | 14 days per market and domain |
 | Keyword metrics (up to 100) | `dataforseo_labs/google/keyword_overview/live` | $0.01 + $0.0001 a keyword | 30 days per market and list |
 | Competitor domains (20) | `dataforseo_labs/google/competitors_domain/live` | $0.012 | 14 days per market and domain |
 | Google page one | `serp/google/organic/live/advanced` (or Serper) | the results call's cost | 6 days per market and term |

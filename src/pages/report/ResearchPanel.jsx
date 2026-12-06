@@ -157,6 +157,75 @@ function LinkRows({ links }) {
   );
 }
 
+const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
+const KEYWORD_LOOKUPS = [
+  ["ranked", "Keywords a site ranks for"],
+  ["top_pages", "A site’s top pages"],
+  ["overview", "A site’s traffic overview"],
+  ["suggestions", "Phrases that contain a seed"],
+  ["questions", "Questions people ask"],
+  ["related", "Keywords related to a seed"],
+  ["ideas", "Keyword ideas on a topic"]
+];
+const SEED_HEADINGS = {
+  related: "Related to",
+  suggestions: "Phrases with",
+  questions: "Questions about",
+  ideas: "Ideas around"
+};
+
+function PageTable({ rows }) {
+  if (!rows.length) return <p className="field-note">No pages came back for that.</p>;
+  return (
+    <div className="search-performance-scroll">
+      <table className="search-performance-table">
+        <thead>
+          <tr>
+            <th scope="col">Page</th>
+            <th scope="col">Visits a month</th>
+            <th scope="col">Keywords</th>
+            <th scope="col">Top 3</th>
+            <th scope="col">Top 10</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 50).map((row) => (
+            <tr key={row.url}>
+              <th scope="row">
+                <a href={row.url} rel="noreferrer noopener" target="_blank">
+                  {row.url.replace(/^https?:\/\//, "")}
+                </a>
+              </th>
+              <td>{count(row.traffic === null ? null : Math.round(row.traffic))}</td>
+              <td>{count(row.keywords)}</td>
+              <td>{count(row.top3)}</td>
+              <td>{count(row.top10)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Overview({ overview }) {
+  const organic = overview.organic;
+  const first = overview.history[0];
+  return (
+    <div className="research-metrics">
+      <Metric label="Visits a month" value={count(organic.traffic === null ? null : Math.round(organic.traffic))} />
+      <Metric label="Ranking keywords" value={count(organic.keywords)} />
+      <Metric label="In the top 3" value={count(organic.top3)} />
+      <Metric label="In the top 10" value={count(organic.top10)} />
+      <Metric label="New this month" value={count(organic.newKeywords)} />
+      <Metric label="Lost this month" value={count(organic.lostKeywords)} />
+      {first && first.keywords !== null && organic.keywords !== null && (
+        <Metric label={<>Keywords since {first.month}</>} value={signed(organic.keywords - first.keywords)} />
+      )}
+    </div>
+  );
+}
+
 function useAction(path) {
   const [state, setState] = useState({ status: "idle", error: "", data: null });
   async function run(body) {
@@ -212,11 +281,14 @@ export default function ResearchPanel({ reportId }) {
             onChange={(event) => setKeywordForm({ ...keywordForm, mode: event.target.value })}
             value={keywordForm.mode}
           >
-            <option value="ranked">Keywords a site ranks for</option>
-            <option value="related">Keywords related to a seed</option>
+            {KEYWORD_LOOKUPS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
-        {keywordForm.mode === "related" ? (
+        {SEED_MODES.includes(keywordForm.mode) ? (
           <label>
             Seed keyword
             <input
@@ -237,7 +309,7 @@ export default function ResearchPanel({ reportId }) {
           </label>
         )}
         <button className="app-button-secondary" disabled={keywords.status === "loading"} type="submit">
-          {keywords.status === "loading" ? "Looking up…" : "Find keywords"}
+          {keywords.status === "loading" ? "Looking up…" : "Look up"}
         </button>
       </form>
       {keywords.status === "error" && <StatusMessage tone="error">{keywords.error}</StatusMessage>}
@@ -249,10 +321,32 @@ export default function ResearchPanel({ reportId }) {
               <KeywordTable gap ranked rows={research.gap} />
             </>
           )}
-          <h3>
-            {research.mode === "related" ? <>Related to “{research.seed}”</> : <>What {research.target} ranks for</>}
-          </h3>
-          <KeywordTable ranked={research.mode === "ranked"} rows={research.keywords} />
+          {SEED_MODES.includes(research.mode) && (
+            <>
+              <h3>
+                {SEED_HEADINGS[research.mode]} “{research.seed}”
+              </h3>
+              <KeywordTable rows={research.keywords} />
+            </>
+          )}
+          {research.mode === "ranked" && (
+            <>
+              <h3>What {research.target} ranks for</h3>
+              <KeywordTable ranked rows={research.keywords} />
+            </>
+          )}
+          {research.mode === "top_pages" && (
+            <>
+              <h3>Top pages on {research.target}</h3>
+              <PageTable rows={research.pages} />
+            </>
+          )}
+          {research.mode === "overview" && (
+            <>
+              <h3>{research.target} in Google</h3>
+              <Overview overview={research.overview} />
+            </>
+          )}
         </div>
       )}
       <form
