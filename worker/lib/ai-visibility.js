@@ -104,6 +104,17 @@ function runPlan(env, site, prompts, engines, items) {
   };
 }
 
+async function withinSiteLimit(env, row) {
+  const { siteLimit } = await aiVisibilityPlan(env, { ownerEmail: row.owner_email, accessMode: row.access_mode });
+  const ahead = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(*) AS n FROM ai_visibility_sites WHERE owner_email = ? AND (created_at < ? OR (created_at = ? AND
+      id < ?))`
+  )
+    .bind(row.owner_email, row.created_at, row.created_at, row.id)
+    .first();
+  return Number(ahead?.n || 0) < Number(siteLimit || 0);
+}
+
 async function startDueRuns(env, engines, now) {
   const db = env.WAITLIST_DB;
   const due = await db
@@ -119,6 +130,13 @@ async function startDueRuns(env, engines, now) {
     const site = siteFromRow(row);
     const prompts = site.prompts.map((prompt) => prompt.text).filter(Boolean);
     const next = addDays(now, Math.max(1, Number(row.cadence_days) || 7));
+    if (!(await withinSiteLimit(env, row))) {
+      await db
+        .prepare(`UPDATE ai_visibility_sites SET next_run_at = ?, updated_at = ? WHERE id = ? AND next_run_at = ?`)
+        .bind(next, now, row.id, row.next_run_at)
+        .run();
+      continue;
+    }
     const id = crypto.randomUUID();
     const moved = await db
       .prepare(
@@ -174,7 +192,7 @@ async function startDailyRuns(env, engines, now) {
       )
       .bind(addDays(now, 1), now, row.id, row.daily_next_at ?? null)
       .run();
-    if (!moved.meta.changes) continue;
+    if (!moved.meta.changes || !(await withinSiteLimit(env, row))) continue;
     const tier = await paidPlanKey(env, row.owner_email, row.access_mode);
     const all = site.prompts.map((prompt) => prompt.text).filter(Boolean);
     const prompts = all.slice(0, dailyTopFor(site.dailyTop, tier, all.length));

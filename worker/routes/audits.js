@@ -812,9 +812,32 @@ async function runDueAuditSchedules(env) {
 const SCHEDULES_PER_TICK = 60;
 const SCHEDULE_LANES = 6;
 
+export const SCHEDULE_PLAN_PAUSED =
+  "Paused: this site is over your plan's weekly check limit. Upgrade or turn off weekly checks on another site.";
+
+async function scheduleWithinPlan(env, schedule) {
+  if (schedule.access_mode === "founder-override") return true;
+  const monitoring = await monitoringAccessForOwner(env, schedule.owner_email);
+  const ahead = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(*) AS count FROM audit_schedules WHERE owner_email = ? AND status = 'active' AND
+      (created_at < ? OR (created_at = ? AND id < ?))`
+  )
+    .bind(schedule.owner_email, schedule.created_at, schedule.created_at, schedule.id)
+    .first();
+  return Number(ahead?.count || 0) < Number(monitoring.limit || 0);
+}
+
 async function runAuditSchedule(env, schedule, { tick = null } = {}) {
   if (!schedule?.id) return null;
   const now = new Date().toISOString();
+  if (!(await scheduleWithinPlan(env, schedule))) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE audit_schedules SET last_error = ?, next_run_at = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(SCHEDULE_PLAN_PAUSED, isoDaysFromDate(now, 1), now, schedule.id)
+      .run();
+    return { skipped: "plan" };
+  }
   const access = {
     ownerEmail: schedule.owner_email,
     sessionHash: schedule.owner_session_hash || "",

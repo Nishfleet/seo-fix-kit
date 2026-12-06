@@ -665,6 +665,8 @@ async function clientReportHostAccess(env, request, share) {
   if (!host || workerAppHost(host, env)) return { ok: true };
   const domain = await reportDomainForHost(env, host, { verifiedOnly: true });
   if (!domain) return { ok: false, error: "This report domain is not verified yet." };
+  if (!(await hasAgencyExtras(env, domain.owner_email)))
+    return { ok: false, error: "This report domain is no longer active. Ask the sender for a new link." };
   if (share && domain.owner_email !== share.owner_email)
     return { ok: false, error: "This report link was not found on this domain. Ask the sender for a new link." };
   return { ok: true, domain };
