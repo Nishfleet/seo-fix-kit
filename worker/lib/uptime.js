@@ -13,9 +13,10 @@ import { emailSender, sendWorkerEmail } from "./email.js";
 import { SUBSCRIPTION_OWNERS_SQL, hasSubscriptionPlan } from "./paid-features.js";
 
 const CHECK_EVERY_MINUTES = 14;
-const CHECK_BATCH = 25;
+const CHECK_BATCH = 50;
 const CHECK_CONCURRENCY = D1_MAX_CONCURRENCY;
-const MAX_BATCHES_PER_TICK = 4;
+const MAX_BATCHES_PER_TICK = 12;
+const TICK_BUDGET_MS = 5 * 60_000;
 const CHECK_TIMEOUT_MS = 10_000;
 const FAILS_BEFORE_DOWN = 2;
 const USER_AGENT = "SEOFixKitUptime/1.0 (+https://seofixkit.com)";
@@ -117,19 +118,15 @@ async function sendUptimeEmail(env, schedule, details) {
   }
 }
 
-const STALE_STATE_MINUTES = 60;
+const STALE_STATE_MINUTES = 6 * 60;
 
 function freshState(schedule, now) {
   const checkedAt = Date.parse(schedule.uptime_checked_at || "");
   if (!Number.isFinite(checkedAt) || Date.parse(now) - checkedAt <= STALE_STATE_MINUTES * 60_000) return schedule;
   return {
     ...schedule,
-    uptime_status: null,
     uptime_fail_count: 0,
-    uptime_first_fail_at: null,
-    uptime_down_since: null,
-    uptime_alerted: null,
-    staleState: true
+    uptime_first_fail_at: null
   };
 }
 
@@ -162,7 +159,7 @@ async function checkSchedule(env, storedSchedule, now, appOrigin) {
     downSince = status === "down" ? schedule.uptime_down_since || firstFailAt : null;
   }
 
-  let alerted = schedule.staleState ? null : current.uptime_alerted || null;
+  let alerted = current.uptime_alerted || null;
   if (status === "down" && alerted !== "down") {
     const sent = await sendUptimeEmail(env, schedule, { kind: "down", error: result.error, now, appOrigin });
     if (sent !== "failed") alerted = "down";
@@ -197,12 +194,13 @@ async function checkSchedule(env, storedSchedule, now, appOrigin) {
   return "up";
 }
 
-async function runUptimeChecks(env) {
+async function runUptimeChecks(env, { clock = Date.now } = {}) {
   const now = new Date().toISOString();
+  const stopAt = clock() + TICK_BUDGET_MS;
   const cutoff = new Date(Date.parse(now) - CHECK_EVERY_MINUTES * 60_000).toISOString();
   const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
   const outcomes = [];
-  for (let batch = 0; batch < MAX_BATCHES_PER_TICK; batch += 1) {
+  for (let batch = 0; batch < MAX_BATCHES_PER_TICK && clock() < stopAt; batch += 1) {
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT * FROM audit_schedules WHERE status = 'active' AND (uptime_checked_at IS NULL OR uptime_checked_at <= ?)
         AND ${PAID_OWNER_SQL("audit_schedules.owner_email")} ORDER BY uptime_checked_at IS NOT NULL, uptime_checked_at
@@ -227,4 +225,4 @@ async function runUptimeChecks(env) {
   return outcomes;
 }
 
-export { PAID_OWNER_SQL, buildUptimeEmail, runUptimeChecks, uptimeAlertsIncluded };
+export { PAID_OWNER_SQL, buildUptimeEmail, freshState, runUptimeChecks, uptimeAlertsIncluded };

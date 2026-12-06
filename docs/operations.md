@@ -173,6 +173,29 @@ signs and verifies a sample payload with the configured secret without
 exposing it), the `/check` heading, and the MCP check above. Any failure
 rolls back to the previous Worker version.
 
+## Scheduled work
+
+The cron runs as five triggers, one per lane in `worker/lib/scheduled.js`
+(`CRON_LANES`), each every 15 minutes, a minute apart: audits (:00), monitoring
+(:01), crawls (:02), messaging (:03) and data (:04). Each lane is its own
+invocation with its own CPU, wall and subrequest budget, and stops starting new
+jobs after 12 minutes. A trigger the code doesn't know runs every lane.
+
+Failure sweepers in the audits lane:
+
+- Audit jobs: a failed queue send leaves the job `queued` (never run inline);
+  the sweeper re-sends at most 20 a tick once `enqueued_at` is 10 minutes old,
+  and fails jobs untouched for 12 hours.
+- Developer webhooks: failures are retried after 1m, 5m, 30m, 2h and 12h, then
+  marked `failed`; `pending` rows older than 5 minutes are swept into a retry.
+  Run time follows the 15-minute cadence, so short waits round up to the next tick.
+- CMS changes stuck in `applying` for 15 minutes become `failed` ("interrupted");
+  their saved changes stay, so Rollback still works.
+
+Post-audit steps (schedule update, Fix Pack delivery, emails, webhooks, Bing,
+HighLevel) each run on their own; a failure is logged to `server_errors` as
+`post-audit:<job>:<step>` and the other steps still run.
+
 ## Upstream providers
 
 The cron polls the public status feeds at most every 15 minutes into
