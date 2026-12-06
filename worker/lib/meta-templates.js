@@ -1,3 +1,4 @@
+import { clearConnectionBroken, markConnectionBroken } from "./connection-alerts.js";
 import { comparableHost } from "../../shared/fix-apply/ops.js";
 import { normalizeTemplates, templateOps } from "../../shared/meta-templates.js";
 import { adapterFor, loadConnection } from "./fix-connections.js";
@@ -90,6 +91,13 @@ export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply 
     )
       .bind(new Date(now).toISOString(), JSON.stringify(outcome), row.owner_email, row.site_host)
       .run();
+    if (outcome.status === "applied")
+      await clearConnectionBroken(env, row.owner_email, "meta-templates", row.site_host);
+    else if (outcome.status === "failed" || outcome.connectionGone)
+      await markConnectionBroken(env, row.owner_email, "meta-templates", row.site_host, {
+        label: row.site_host,
+        reason: outcome.error || outcome.reason || ""
+      });
     outcomes.push({ siteHost: row.site_host, ...outcome });
   }
   return outcomes;
@@ -103,7 +111,11 @@ async function runOne(env, row, { unlocked, apply }) {
     return { status: "skipped", reason: "The Fix Pack or plan that covers this site has ended." };
   const connection = await loadConnection(env, row.owner_email, row.connection_id);
   if (!connection || comparableHost(connection.siteHost) !== row.site_host)
-    return { status: "skipped", reason: "The CMS connection was removed. Connect it again to keep templates running." };
+    return {
+      status: "skipped",
+      connectionGone: true,
+      reason: "The CMS connection was removed. Connect it again to keep templates running."
+    };
   const adapter = adapterFor(connection.provider);
   const set = publicTemplateSet(row);
   const ops = templateOps(latest.report, set.templates, set).ops.slice(0, AUTO_OPS);

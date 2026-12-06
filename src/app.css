@@ -6176,6 +6176,12 @@
   margin: 0.75rem 0;
 }
 
+.research-links-form {
+  border-top: 1px solid var(--line);
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+
 .cms-edge {
   margin-top: 1.25rem;
 }
@@ -6611,7 +6617,7 @@
   min-width: 0;
 }
 
-.report-layout .paid-panel p {
+.report-layout .paid-panel p:not(.beta-eyebrow) {
   font-size: 15px;
 }
 
@@ -7314,6 +7320,41 @@
 
 .import-change p {
   margin: 0;
+}
+
+.issue-board-column {
+  align-content: start;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.report-layout .team-board-summary {
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  gap: 1px;
+  overflow: hidden;
+}
+
+.report-layout .team-board-summary > div {
+  background: var(--surface-sunken);
+  border: 0;
+  border-radius: 0;
+}
+
+.report-layout .team-board-summary span {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 4px;
+  text-transform: none;
+}
+
+.report-layout .team-board-summary strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .fix-queue-card[aria-current="true"] {

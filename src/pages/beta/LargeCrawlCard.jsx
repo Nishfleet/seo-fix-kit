@@ -84,8 +84,8 @@ export function LargeCrawlCard({ sites = [] }) {
                 </option>
               ))}
             </select>
-            <button disabled={start.isPending || left === 0} type="submit">
-              {start.isPending ? "Starting…" : "Start large crawl"}
+            <button disabled={start.isPending || left === 0 || RUNNING.has(latest?.status)} type="submit">
+              {start.isPending ? "Starting…" : RUNNING.has(latest?.status) ? "Crawl running" : "Start large crawl"}
             </button>
           </div>
         </form>
@@ -118,7 +118,11 @@ export function LargeCrawlCard({ sites = [] }) {
             <>
               <section className="app-stats" aria-label="Large crawl summary">
                 <Metric label="Pages checked" value={number(summary.pagesChecked)} />
-                <Metric label="Critical" tone={summary.critical ? "bad" : undefined} value={number(summary.critical)} />
+                <Metric
+                  label="Critical"
+                  tone={summary.critical ? "critical" : undefined}
+                  value={number(summary.critical)}
+                />
                 <Metric label="Warnings" value={number(summary.warning)} />
                 <Metric label="Notices" value={number(summary.notice)} />
               </section>

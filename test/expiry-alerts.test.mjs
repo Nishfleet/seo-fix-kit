@@ -170,7 +170,7 @@ test("a 60-day run alerts each threshold exactly once and stays quiet for renewe
   db.seed("offer_entitlements", {
     id: "ent_1",
     owner_email: owner,
-    offer_key: "fix_pack",
+    offer_key: "proof_monitoring",
     status: "active",
     created_at: dayIso(-30),
     updated_at: dayIso(-30)

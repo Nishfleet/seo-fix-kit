@@ -23,7 +23,7 @@ const MAILBOX_OUTCOMES = {
   connected: "Mailbox connected. Outreach now sends from it.",
   denied: "The mailbox wasn’t connected because access was declined.",
   scope: "Allow sending email on Google’s screen to send from Gmail.",
-  locked: "Sending outreach comes with a paid plan.",
+  locked: "Sending outreach comes with Pro and Agency Workspace.",
   expired: "That sign-in took too long. Try again.",
   error: "The mailbox didn’t connect. Try again."
 };
@@ -32,7 +32,9 @@ function nextFollowUp(messages, domain) {
   const next = messages
     .filter((row) => row.domain === domain && row.status === "scheduled")
     .sort((a, b) => (a.sendAt < b.sendAt ? -1 : 1))[0];
-  return next ? `Follow-up ${next.step} goes ${next.sendAt.slice(0, 10)} unless they reply.` : "";
+  if (!next) return "";
+  if (next.error) return `Follow-up ${next.step}: ${next.error}`;
+  return `Follow-up ${next.step} goes ${next.sendAt.slice(0, 10)} unless they reply.`;
 }
 
 const STEPS = [

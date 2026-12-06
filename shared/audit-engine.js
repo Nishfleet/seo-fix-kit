@@ -63,7 +63,7 @@ import {
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
-import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
+import { authorImageTargets, buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
 import {
   AI_PROBE_AGENTS,
@@ -580,7 +580,9 @@ export function createAuditEngine({
     const siteProbes = await siteProbesPending;
     const consentProbe = await consentPending;
     if (consentProbe) report.consent = consentProbe;
-    const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
+    const imageProbes = skipSiteProbes
+      ? []
+      : await probeImageMetadata([...imageProbeTargets(pages), ...authorImageTargets(pages)]);
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
@@ -611,7 +613,7 @@ export function createAuditEngine({
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
-    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin });
+    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin, imageProbes });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
       report.qualityAudit = { ...qualityAudit };
@@ -5497,11 +5499,11 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T03:12:33Z",
+  "/": "2026-12-06T03:42:04Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-06T02:50:45Z",
-  "/pricing": "2026-12-06T02:50:45Z",
+  "/pricing": "2026-12-06T03:42:04Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -5535,17 +5537,17 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
-  "/docs/monitoring-and-alerts": "2026-12-06T03:00:53Z",
+  "/docs/monitoring-and-alerts": "2026-12-06T06:11:22Z",
   "/docs/chrome-extension": "2026-12-06T02:16:04Z",
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
-  "/docs/rank-tracking": "2026-12-05T16:17:01Z",
+  "/docs/rank-tracking": "2026-12-06T06:02:00Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
   "/docs/agency-white-label": "2026-12-05T21:33:54Z",
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
   "/docs/teammates": "2026-12-06T03:00:53Z",
   "/docs/install-app": "2026-12-06T03:12:33Z",
-  "/docs/plans": "2026-12-06T03:00:53Z",
+  "/docs/plans": "2026-12-06T06:02:00Z",
   "/docs/bigquery-export": "2026-12-06T03:00:53Z",
   "/docs/callrail": "2026-12-06T03:00:53Z",
   "/docs/privacy-analytics": "2026-12-06T03:00:53Z",

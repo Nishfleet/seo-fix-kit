@@ -115,6 +115,8 @@ async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = fa
   };
 }
 
+const HOST_UNBOUND_PROVIDERS = ["contentful", "sanity", "strapi", "storyblok", "payload", "datocms"];
+
 async function ownershipProof(env, ownerEmail, hosts) {
   const marks = hosts.map(() => "?").join(", ");
   const google = await env.WAITLIST_DB.prepare(
@@ -125,9 +127,10 @@ async function ownershipProof(env, ownerEmail, hosts) {
     .first();
   if (google?.host) return { host: String(google.host), method: "search-console" };
   const cms = await env.WAITLIST_DB.prepare(
-    `SELECT site_host AS host, provider FROM fix_connections WHERE owner_email = ? AND site_host IN (${marks}) LIMIT 1`
+    `SELECT site_host AS host, provider FROM fix_connections WHERE owner_email = ? AND site_host IN (${marks})
+      AND provider NOT IN (${HOST_UNBOUND_PROVIDERS.map(() => "?").join(", ")}) LIMIT 1`
   )
-    .bind(ownerEmail, ...hosts)
+    .bind(ownerEmail, ...hosts, ...HOST_UNBOUND_PROVIDERS)
     .first();
   if (cms?.host) return { host: String(cms.host), method: `cms-${cms.provider}` };
   return null;
@@ -507,6 +510,7 @@ export {
   apiAccessResponse,
   apiAccessStatus,
   auditAuthorizationStatus,
+  HOST_UNBOUND_PROVIDERS,
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,

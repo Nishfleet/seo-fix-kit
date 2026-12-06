@@ -86,7 +86,7 @@ function vendorFetch(input, init) {
 
 async function competitorsFromSerp(env, loaded, keyword, options) {
   const ownerEmail = loaded.row.owner_email || loaded.access.ownerEmail;
-  const plan = await paidPlanKey(env, ownerEmail, loaded.access.accessMode);
+  const plan = await paidPlanKey(env, ownerEmail, loaded.access.accessMode, { reportId: loaded.row.id });
   if (!plan || !serpProvider(env)) return { urls: [], note: "no-serp" };
   const allowance = await monthlyAllowance(env, ownerEmail, plan, options.now);
   try {

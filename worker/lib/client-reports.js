@@ -1,10 +1,10 @@
-import { emailButton } from "../../shared/email-layout.js";
+import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { clientTranslator } from "../../shared/client-locale.js";
 import { escapeHtml } from "../../shared/html.js";
 import { clientLocaleFor } from "./workspace-settings.js";
 import { randomToken } from "./security.js";
 import { normalizeEmail, parseJson, safeHostname } from "./text.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
+import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
 import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
@@ -144,6 +144,7 @@ export async function sendClientReports(
     schedule.target_host || safeHostname(report.url || "")
   );
   let sent = 0;
+  const failed = [];
   for (const recipient of recipients) {
     const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
     const message = buildClientReportEmail({
@@ -158,7 +159,7 @@ export async function sendClientReports(
       intervalDays: Number(schedule.interval_days || 7)
     });
     try {
-      await sendWorkerEmail(env, {
+      await sendWorkerEmailWithRetry(env, {
         to: recipient.email,
         ...message,
         unsubscribeUrl,
@@ -169,9 +170,44 @@ export async function sendClientReports(
       sent += 1;
     } catch (error) {
       console.error("Client report email failed", schedule.id, error);
+      failed.push(recipient.email);
     }
   }
-  return { sent, shareId: share.id };
+  if (failed.length)
+    await tellAgencyReportFailed(env, { schedule, report, failed, shareUrl: `${base}/r/${share.id}`, appOrigin }).catch(
+      (error) => console.error("Could not tell the agency a client report failed", schedule.id, error)
+    );
+  return { sent, failed, shareId: share.id };
+}
+
+export function clientReportFailedMessage({ clientName, host, failed, shareUrl, appOrigin }) {
+  const who = clientName || host;
+  const subject = `Your report for ${who} didn’t reach ${failed.length === 1 ? failed[0] : `${failed.length} people`}`;
+  const lead = `We tried three times to email this week’s report and couldn’t send it to ${failed.join(", ")}.`;
+  const next = "Send them the report link yourself, and check the address on the Agency page.";
+  const html = [
+    emailEyebrow("Client report not sent", "bad"),
+    emailHeading(subject),
+    emailText(lead),
+    emailText(next),
+    emailButton(shareUrl, "Open the report link"),
+    emailFootnote(
+      `You get this when a scheduled client report email fails. Manage clients at ${appOrigin}/beta/agency.`
+    )
+  ].join("");
+  const text = [subject, "", lead, "", next, "", `Report link: ${shareUrl}`].join("\n");
+  return { subject, html, text, preheader: lead, tag: "client-report-failed" };
+}
+
+async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl, appOrigin }) {
+  const message = clientReportFailedMessage({
+    clientName: schedule.client_name || "",
+    host: schedule.target_host || safeHostname(report.url || ""),
+    failed,
+    shareUrl,
+    appOrigin
+  });
+  await sendWorkerEmail(env, { to: schedule.owner_email, ...message });
 }
 
 export async function scheduleForClientToken(env, token) {

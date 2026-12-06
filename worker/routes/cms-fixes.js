@@ -1,5 +1,6 @@
+import { clearConnectionBroken, markConnectionBroken } from "../lib/connection-alerts.js";
 import { clampPageLimit } from "../../shared/audit-engine.js";
-import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
+import { applyFixes, previewFixes, rollbackFixes, signInRefused, verifyLive } from "../../shared/fix-apply/engine.js";
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
 import {
   detectSitePlatform,
@@ -897,9 +898,12 @@ export async function recordedApply(
   } catch (error) {
     if (snapshotSaved)
       await finishApplication(env, applicationId, "failed", { error: String(error?.message || error) });
+    if (signInRefused(error)) await cmsSignInBroken(env, ownerEmail, connection, adapter);
     throw error;
   }
   await touchConnection(env, connection.id);
+  if (result.signInRefused) await cmsSignInBroken(env, ownerEmail, connection, adapter);
+  else if (result.ok) await clearConnectionBroken(env, ownerEmail, "cms", connection.id);
   if (!result.ok) {
     if (snapshotSaved) {
       await finishApplication(env, applicationId, result.rolledBack ? "rolled_back" : "failed", {
@@ -927,6 +931,14 @@ export async function recordedApply(
     "applied"
   );
   return { result, applicationId };
+}
+
+function cmsSignInBroken(env, ownerEmail, connection, adapter) {
+  const name = adapter?.label || connection.provider;
+  return markConnectionBroken(env, ownerEmail, "cms", connection.id, {
+    label: `${name} · ${connection.siteHost}`,
+    reason: `${name} refused our saved sign-in. Reconnect it to keep applying fixes.`
+  });
 }
 
 async function finishApplication(

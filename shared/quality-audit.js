@@ -110,6 +110,11 @@ export function qualityTextFacts(text = "") {
 }
 
 const authorEntries = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+const imageUrl = (value) => {
+  const first = authorEntries(value)[0];
+  const url = typeof first === "string" ? first : first?.contentUrl || first?.url || "";
+  return /^https?:\/\//i.test(String(url)) ? String(url).slice(0, 500) : "";
+};
 
 export function qualitySchemaFacts(nodes = []) {
   const authors = [];
@@ -129,15 +134,26 @@ export function qualitySchemaFacts(nodes = []) {
         name: name.slice(0, 80),
         type: type || "unknown",
         url: Boolean(entry?.url),
-        sameAs: authorEntries(entry?.sameAs).filter(Boolean).length
+        sameAs: authorEntries(entry?.sameAs).filter(Boolean).length,
+        image: imageUrl(entry?.image)
       });
     }
   }
   const people = new Map();
   for (const item of nodes)
     if (item.types.includes("person") && item.node.name)
-      people.set(String(item.node.name).trim(), authorEntries(item.node.sameAs).filter(Boolean).length);
-  for (const author of authors) if (!author.sameAs && people.has(author.name)) author.sameAs = people.get(author.name);
+      people.set(String(item.node.name).trim(), {
+        sameAs: authorEntries(item.node.sameAs).filter(Boolean).length,
+        url: Boolean(item.node.url),
+        image: imageUrl(item.node.image)
+      });
+  for (const author of authors) {
+    const person = people.get(author.name);
+    if (!person) continue;
+    if (!author.sameAs) author.sameAs = person.sameAs;
+    if (!author.url) author.url = person.url;
+    if (!author.image) author.image = person.image;
+  }
   return { authors: authors.slice(0, 5), orgName };
 }
 
@@ -390,7 +406,70 @@ function prunePlan(list, index, templates) {
   return plan.sort((a, b) => order[a.action] - order[b.action] || (b.impressions || 0) - (a.impressions || 0));
 }
 
-export function buildQualityAudit({ pages = [], search = null, origin = "" } = {}) {
+const slugOf = (name) =>
+  String(name)
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+export function authorImageTargets(pages = [], limit = 5) {
+  const targets = [];
+  const seen = new Set();
+  for (const page of pages)
+    for (const author of page.qualitySchema?.authors || []) {
+      if (!author.image || seen.has(author.image) || targets.length >= limit) continue;
+      seen.add(author.image);
+      targets.push({ url: author.image, kind: "author", page: page.finalUrl || page.url, author: author.name });
+    }
+  return targets;
+}
+
+export function madeUpAuthors(htmlPages, articles, imageProbes = []) {
+  const byName = new Map();
+  for (const item of articles)
+    for (const author of item.schema.authors) {
+      if (!author.name || !["person", "text", "unknown"].includes(author.type)) continue;
+      const entry = byName.get(author.name) || { name: author.name, profile: false, images: new Set(), pages: [] };
+      entry.profile ||= Boolean(author.url || author.sameAs);
+      if (author.image) entry.images.add(author.image);
+      entry.pages.push(item);
+      byName.set(author.name, entry);
+    }
+  const probes = new Map(imageProbes.filter((probe) => probe?.ok).map((probe) => [probe.url, probe.meta || {}]));
+  const traceless = [];
+  const photos = [];
+  for (const entry of byName.values()) {
+    const slug = slugOf(entry.name);
+    const lower = entry.name.toLowerCase();
+    const mentions = htmlPages.filter((item) => item.text.toLowerCase().includes(lower)).length;
+    const authorPage =
+      slug.length > 2 &&
+      htmlPages.some(
+        (item) =>
+          item.path.toLowerCase().includes(slug) ||
+          item.internalLinks.some((link) =>
+            String(link?.href || link || "")
+              .toLowerCase()
+              .includes(`/${slug}`)
+          )
+      );
+    if (!entry.profile && !authorPage && mentions <= 1 && entry.name.includes(" ")) traceless.push(entry);
+    for (const image of entry.images) {
+      const meta = probes.get(image) || {};
+      const reason = meta.ai
+        ? `marked as AI-made (IPTC digitalSourceType ${meta.ai})`
+        : meta.stock || stockImage(image)
+          ? `from a stock library${meta.stock ? ` (${meta.stock})` : ""}`
+          : "";
+      if (reason) photos.push({ ...entry, image, reason });
+    }
+  }
+  return { traceless, photos };
+}
+
+export function buildQualityAudit({ pages = [], search = null, origin = "", imageProbes = [] } = {}) {
   const htmlPages = pages.filter((page) => page.isHtml !== false && (page.static || page.rendered)).map(facts);
   if (!htmlPages.length) return { status: "empty", findings: [] };
   const indexable = htmlPages.filter((item) => item.indexable);
@@ -662,6 +741,37 @@ export function buildQualityAudit({ pages = [], search = null, origin = "" } = {
         }
       )
     );
+
+  const madeUp = madeUpAuthors(htmlPages, articles, imageProbes);
+  if (madeUp.traceless.length || madeUp.photos.length) {
+    const lines = [
+      ...madeUp.photos.map((item) => `${item.name}'s photo is ${item.reason}`),
+      ...madeUp.traceless.map(
+        (item) =>
+          `${item.name} has no profile page, no sameAs links and appears on no other page (${item.pages[0].path})`
+      )
+    ];
+    findings.push(
+      finding(
+        "notice",
+        "Author profiles may not be real people",
+        "Google's guidance on who wrote a page treats invented authors as deceptive, and its raters are told to check that authors really exist. A stock or AI-made headshot, or a name that leads nowhere, is the pattern of a made-up byline.",
+        `${listed(lines)}.`,
+        "If the author is real, give them an author page with a real photo and a short bio, and add url and sameAs links (LinkedIn, publications) to their Person markup. If the content is written by a team or with AI help, say so in the byline instead of inventing a person.",
+        {
+          confidence: "needs-review",
+          effort: "30-90 min",
+          acceptance:
+            "Every byline links to an author page with a real photo, and the Person markup has url and sameAs links.",
+          affectedPages: [...madeUp.photos, ...madeUp.traceless]
+            .flatMap((item) => item.pages)
+            .slice(0, LIST)
+            .map((item) => ({ url: item.url })),
+          docs: DOCS.helpful
+        }
+      )
+    );
+  }
 
   if (stock.length >= 3 && share(stock.length, images.length) > 0.3)
     findings.push(
