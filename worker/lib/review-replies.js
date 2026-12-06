@@ -47,7 +47,7 @@ export function cleanReviewInput(list) {
 
 export function reviewReplyPrompt(business, reviews) {
   return [
-    `You write replies from the owner of ${business || "a local business"} to its Google reviews.`,
+    `You write replies from the owner of ${business || "a local business"} to its reviews.`,
     "Rules: 40 to 90 words each; thank the reviewer, mention one specific thing they said, and sound like a person, not a template.",
     "For 3 stars or fewer: apologise once without excuses, say what you will do, and invite them to get in touch directly. Never argue, never reveal private details, never offer money or anything in return for changing the review.",
     "Never invent facts about the business. Don't add links or keywords. Write in the language of the review.",

@@ -365,6 +365,12 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources`, { body });
   }
 
+  replyToSourceReview(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources/reply`, {
+      body
+    });
+  }
+
   removeReviewSource(params = {}) {
     return this.request(
       "DELETE",

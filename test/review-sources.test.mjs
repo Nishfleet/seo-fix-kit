@@ -13,9 +13,11 @@ import { lowStarAlertText } from "../shared/review-watch.js";
 import {
   checkReviewSources,
   connectFacebook,
+  connectTrustpilot,
   facebookPages,
   linkReviewSource,
-  listReviewSources
+  listReviewSources,
+  replyToSourceReview
 } from "../worker/lib/review-sources.js";
 import { checkOtherSources } from "../worker/lib/review-watch.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -243,4 +245,104 @@ test("other review sites keep updating when Google review alerts are off, withou
   assert.equal(row.count, 11, "history still updates");
   assert.equal(sent.length, 0, "but Off means no alert");
   assert.deepEqual(await runReviewWatch(env, { now: now + DAY + 3_600_000, fetcher }), { checked: 0, others: 0 });
+});
+
+test("owners reply to Facebook and Trustpilot reviews; Tripadvisor is refused", async () => {
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    META_APP_ID: "app",
+    META_APP_SECRET: "secret",
+    TRUSTPILOT_API_KEY: "tp-key",
+    TRUSTPILOT_API_SECRET: "tp-secret",
+    TRIPADVISOR_API_KEY: "ta-key",
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url")
+  };
+  const posted = [];
+  let tokenCalls = 0;
+  const fetcher = async (url, init = {}) => {
+    const text = String(url);
+    if (text.includes("/oauth/access_token")) return Response.json({ access_token: "user-token" });
+    if (text.includes("/me/accounts"))
+      return Response.json({ data: [{ id: "55", name: "Bean Cafe", access_token: "page-token" }] });
+    if (text.includes("/55/ratings"))
+      return Response.json({
+        data: [
+          { created_time: "2026-12-01T10:00:00Z", recommendation_type: "negative", open_graph_story: { id: "s1" } }
+        ]
+      });
+    if (text.includes("/55?")) return Response.json({ name: "Bean Cafe", overall_star_rating: 4.8, rating_count: 61 });
+    if (text.includes("/s1/comments")) {
+      posted.push(["facebook", new URLSearchParams(init.body).get("message")]);
+      return Response.json({ id: "c1" });
+    }
+    if (text.includes("oauth-business-users-for-applications/accesstoken")) {
+      assert.equal(init.headers.authorization, `Basic ${btoa("tp-key:tp-secret")}`);
+      return Response.json({ access_token: "tp-a", refresh_token: "tp-r", expires_in: 3600 });
+    }
+    if (text.includes("oauth-business-users-for-applications/refresh")) {
+      tokenCalls += 1;
+      return Response.json({ access_token: "tp-b", expires_in: 3600 });
+    }
+    if (text.includes("trustpilot.com/v1/business-units/find")) return Response.json({ id: "bu-1" });
+    if (text.endsWith("/business-units/bu-1"))
+      return Response.json({ displayName: "Bean", score: { stars: 4 }, numberOfReviews: { total: 30 } });
+    if (text.includes("/business-units/bu-1/reviews"))
+      return Response.json({ reviews: [{ id: "tp1", stars: 2, text: "Slow", consumer: { displayName: "Bo" } }] });
+    if (text.includes("/private/reviews/tp1/reply")) {
+      posted.push(["trustpilot", init.headers.authorization, JSON.parse(init.body).message]);
+      return new Response(null, { status: 201 });
+    }
+    if (text.includes("tripadvisor.com") && text.includes("/details"))
+      return Response.json({ name: "Bean Cafe", rating: "4.5", num_reviews: "120" });
+    if (text.includes("tripadvisor.com") && text.includes("/reviews"))
+      return Response.json({ data: [{ id: 7, rating: 2 }] });
+    return new Response("{}", { status: 404 });
+  };
+  const now = Date.parse("2026-12-06T09:00:00Z");
+  await connectFacebook(env, OWNER, { code: "c", redirectUri: "https://x/cb" }, fetcher);
+  await linkReviewSource(env, OWNER, "bean.example", { source: "facebook", pageId: "55" }, { fetcher, now });
+  await linkReviewSource(
+    env,
+    OWNER,
+    "bean.example",
+    { source: "trustpilot", domain: "bean.example" },
+    { fetcher, now }
+  );
+  await linkReviewSource(
+    env,
+    OWNER,
+    "bean.example",
+    { source: "tripadvisor", locationId: "1234567" },
+    { fetcher, now }
+  );
+
+  let rows = await listReviewSources(env, OWNER, "bean.example", now);
+  const bySource = Object.fromEntries(rows.map((row) => [row.source, row]));
+  assert.equal(bySource.facebook.reviews[0].replyable, true);
+  assert.equal(bySource.trustpilot.canReply, false);
+  assert.equal(bySource.tripadvisor.canReply, false);
+
+  const reply = (source, reviewId, at = now) =>
+    replyToSourceReview(
+      env,
+      OWNER,
+      "bean.example",
+      { source, reviewId, comment: "Thanks, sorry" },
+      { fetcher, now: at }
+    );
+  rows = await reply("facebook", "s1");
+  assert.deepEqual(posted.shift(), ["facebook", "Thanks, sorry"]);
+  assert.equal(rows.find((row) => row.source === "facebook").reviews[0].reply.text, "Thanks, sorry");
+  await assert.rejects(reply("facebook", "nope"), /latest reviews/);
+  await assert.rejects(reply("tripadvisor", "7"), /Management Center/);
+  await assert.rejects(reply("trustpilot", "tp1"), /Sign in with Trustpilot/);
+
+  await connectTrustpilot(env, OWNER, { code: "tc", redirectUri: "https://x/tp" }, { fetcher, now });
+  assert.ok(!JSON.stringify(db.rows("SELECT * FROM trustpilot_connections")).includes("tp-a"));
+  await reply("trustpilot", "tp1");
+  assert.deepEqual(posted.shift(), ["trustpilot", "Bearer tp-a", "Thanks, sorry"]);
+  await reply("trustpilot", "tp1", now + 2 * 3600_000);
+  assert.equal(tokenCalls, 1);
+  assert.equal(posted.shift()[1], "Bearer tp-b");
 });

@@ -400,6 +400,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/review-sources", body=body, query=None)
 
+    def reply_to_source_review(self, params=None, body=None):
+        """Reply to a Facebook or Trustpilot review. POST /v1/audits/{audit_id}/review-sources/reply"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-sources/reply", body=body, query=None)
+
     def remove_review_source(self, params=None):
         """Remove a review source. DELETE /v1/audits/{audit_id}/review-sources/{source}"""
         params = params or {}

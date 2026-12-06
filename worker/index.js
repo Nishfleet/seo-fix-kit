@@ -483,6 +483,9 @@ app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
 app.post("/api/review-sources/facebook/connect", route(reviewSources.startFacebookConnect));
 app.get("/api/review-sources/facebook/callback", route(reviewSources.finishFacebookConnect));
 app.delete("/api/review-sources/facebook", route(reviewSources.removeFacebook));
+app.post("/api/review-sources/trustpilot/connect", route(reviewSources.startTrustpilotConnect));
+app.get("/api/review-sources/trustpilot/callback", route(reviewSources.finishTrustpilotConnect));
+app.delete("/api/review-sources/trustpilot", route(reviewSources.removeTrustpilot));
 app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
 app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
 
@@ -788,6 +791,7 @@ app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postRepo
 app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
 app.get("/api/reports/:id/review-sources", route(reviewSources.getReportReviewSources));
 app.put("/api/reports/:id/review-sources", route(reviewSources.putReportReviewSource));
+app.post("/api/reports/:id/review-sources/reply", route(reviewSources.replyReportSourceReview));
 app.delete("/api/reports/:id/review-sources/:source", route(reviewSources.deleteReportReviewSource));
 app.put("/api/reports/:id/review-watch", route(reviewReplies.putReportReviewWatch));
 app.delete("/api/reports/:id/review-watch/replies/:reviewId", route(reviewReplies.undoReportAutoReply));
@@ -1142,6 +1146,7 @@ app.post("/v1/audits/:id/review-requests", route(reviewRequests.sendReportReview
 app.post("/v1/audits/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.get("/v1/audits/:id/review-sources", route(reviewSources.getReportReviewSources));
 app.put("/v1/audits/:id/review-sources", route(reviewSources.putReportReviewSource));
+app.post("/v1/audits/:id/review-sources/reply", route(reviewSources.replyReportSourceReview));
 app.delete("/v1/audits/:id/review-sources/:source", route(reviewSources.deleteReportReviewSource));
 app.get("/v1/audits/:id/gbp-edits", route(gbpEdits.getReportGbpEdits));
 app.post("/v1/audits/:id/gbp-edits/preview", route(gbpEdits.previewReportGbpEdit));

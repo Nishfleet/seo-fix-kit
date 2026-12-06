@@ -1673,6 +1673,22 @@ export const OPENAPI = {
         }
       )
     },
+    "/v1/audits/{audit_id}/review-sources/reply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "replyToSourceReview",
+        "Reply to a Facebook or Trustpilot review",
+        "Posts the owner's approved reply under a review from the source's latest reviews (sources[].reviews[].id). Facebook posts it as the Page's comment on the recommendation (needs pages_manage_engagement); Trustpilot needs the owner to have signed in with Trustpilot in the app. Tripadvisor isn't supported: it takes replies only on its own site.",
+        {
+          required: ["source", "reviewId", "comment"],
+          properties: {
+            source: { type: "string", enum: ["facebook", "trustpilot"] },
+            reviewId: { type: "string" },
+            comment: { type: "string", maxLength: 4000 }
+          }
+        }
+      )
+    },
     "/v1/audits/{audit_id}/review-sources/{source}": {
       parameters: [
         { $ref: "#/components/parameters/AuditId" },

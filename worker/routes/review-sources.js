@@ -13,9 +13,17 @@ import {
   facebookAuthorizationUrl,
   facebookPages,
   facebookStateContext,
+  TRUSTPILOT_CALLBACK_PATH,
+  TRUSTPILOT_STATE_COOKIE,
+  connectTrustpilot,
+  disconnectTrustpilot,
   linkReviewSource,
   listReviewSources,
+  replyToSourceReview,
   reviewSourcesOn,
+  trustpilotAuthorizationUrl,
+  trustpilotRepliesOn,
+  trustpilotStateContext,
   unlinkReviewSource
 } from "../lib/review-sources.js";
 import { ensureReviewWatch } from "../lib/review-watch.js";
@@ -39,6 +47,7 @@ async function state(env, ownerEmail, site) {
   return {
     sources: await listReviewSources(env, ownerEmail, site),
     available: reviewSourcesOn(env),
+    trustpilotReplies: trustpilotRepliesOn(env),
     facebookPages: pages.map(({ id, name }) => ({ id, name }))
   };
 }
@@ -76,22 +85,48 @@ export async function deleteReportReviewSource(request, env) {
   return jsonNoStore({ ok: true, ...(await state(env, loaded.ownerEmail, loaded.site)) });
 }
 
-const stateCookie = (request, value, maxAge) =>
-  serializeCookie(FACEBOOK_STATE_COOKIE, value, {
+const PROVIDERS = {
+  facebook: {
     path: FACEBOOK_CALLBACK_PATH,
+    cookie: FACEBOOK_STATE_COOKIE,
+    context: facebookStateContext,
+    on: (env) => reviewSourcesOn(env).facebook,
+    off: "Facebook reviews aren't switched on yet.",
+    url: facebookAuthorizationUrl,
+    finish: async (env, ownerEmail, input, fetcher) =>
+      (await connectFacebook(env, ownerEmail, input, ...(fetcher ? [fetcher] : []))) ? "connected" : "no-pages"
+  },
+  trustpilot: {
+    path: TRUSTPILOT_CALLBACK_PATH,
+    cookie: TRUSTPILOT_STATE_COOKIE,
+    context: trustpilotStateContext,
+    on: trustpilotRepliesOn,
+    off: "Trustpilot replies aren't switched on yet.",
+    url: trustpilotAuthorizationUrl,
+    finish: async (env, ownerEmail, input, fetcher) => {
+      await connectTrustpilot(env, ownerEmail, input, fetcher ? { fetcher } : {});
+      return "connected";
+    }
+  }
+};
+
+const stateCookie = (provider, request, value, maxAge) =>
+  serializeCookie(provider.cookie, value, {
+    path: provider.path,
     httpOnly: true,
     sameSite: "lax",
     maxAge,
     secure: new URL(request.url).protocol === "https:"
   });
-const redirectUri = (request) => `${new URL(request.url).origin}${FACEBOOK_CALLBACK_PATH}`;
+const redirectUri = (provider, request) => `${new URL(request.url).origin}${provider.path}`;
 
-export async function startFacebookConnect(request, env) {
+async function startConnect(name, request, env) {
+  const provider = PROVIDERS[name];
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   if (!(await hasSubscriptionPlan(env, access.ownerEmail || "", access)))
     return jsonNoStore({ error: LOCKED, code: "PAID_FEATURE_LOCKED" }, 402);
-  if (!reviewSourcesOn(env).facebook) return jsonNoStore({ error: "Facebook reviews aren't switched on yet." }, 503);
+  if (!provider.on(env)) return jsonNoStore({ error: provider.off }, 503);
   const input = await request.json().catch(() => ({}));
   const nonce = randomState();
   const sealed = await sealSecret(
@@ -102,50 +137,78 @@ export async function startFacebookConnect(request, env) {
       back: String(input?.back || "").startsWith("/") && !String(input.back).startsWith("//") ? input.back : "/beta",
       expiresAt: Date.now() + STATE_TTL_SECONDS * 1000
     }),
-    facebookStateContext()
+    provider.context()
   );
   const response = jsonNoStore({
     ok: true,
-    url: facebookAuthorizationUrl(env, { redirectUri: redirectUri(request), state: nonce })
+    url: provider.url(env, { redirectUri: redirectUri(provider, request), state: nonce })
   });
-  response.headers.append("set-cookie", stateCookie(request, sealed, STATE_TTL_SECONDS));
+  response.headers.append("set-cookie", stateCookie(provider, request, sealed, STATE_TTL_SECONDS));
   return response;
 }
 
-function backTo(request, path, outcome) {
+function backTo(name, request, path, outcome) {
   const url = new URL(path || "/beta", new URL(request.url).origin);
-  url.searchParams.set("facebook", outcome);
+  url.searchParams.set(name, outcome);
   const headers = secureHeaders({
     location: url.toString(),
     "cache-control": "no-store",
     "referrer-policy": "no-referrer"
   });
-  headers.append("set-cookie", stateCookie(request, "", 0));
+  headers.append("set-cookie", stateCookie(PROVIDERS[name], request, "", 0));
   return new Response(null, { status: 303, headers });
 }
 
-export async function finishFacebookConnect(request, env, { fetcher } = {}) {
+async function finishConnect(name, request, env, fetcher) {
+  const provider = PROVIDERS[name];
   const params = new URL(request.url).searchParams;
-  const opened = await openSecret(env, cookieValue(request, FACEBOOK_STATE_COOKIE), facebookStateContext());
+  const opened = await openSecret(env, cookieValue(request, provider.cookie), provider.context());
   const pending = parseJson(opened || "", null);
   if (
     !pending?.ownerEmail ||
     Number(pending.expiresAt || 0) < Date.now() ||
     !constantTimeEqual(params.get("state") || "", pending.state || "")
   )
-    return backTo(request, "/beta", "expired");
-  if (params.get("error") || !params.get("code")) return backTo(request, pending.back, "denied");
+    return backTo(name, request, "/beta", "expired");
+  if (params.get("error") || !params.get("code")) return backTo(name, request, pending.back, "denied");
   try {
-    const count = await connectFacebook(
+    const outcome = await provider.finish(
       env,
       pending.ownerEmail,
-      { code: params.get("code"), redirectUri: redirectUri(request) },
-      ...(fetcher ? [fetcher] : [])
+      { code: params.get("code"), redirectUri: redirectUri(provider, request) },
+      fetcher
     );
-    return backTo(request, pending.back, count ? "connected" : "no-pages");
+    return backTo(name, request, pending.back, outcome);
   } catch {
-    return backTo(request, pending.back, "error");
+    return backTo(name, request, pending.back, "error");
   }
+}
+
+export const startFacebookConnect = (request, env) => startConnect("facebook", request, env);
+export const finishFacebookConnect = (request, env, { fetcher } = {}) =>
+  finishConnect("facebook", request, env, fetcher);
+export const startTrustpilotConnect = (request, env) => startConnect("trustpilot", request, env);
+export const finishTrustpilotConnect = (request, env, { fetcher } = {}) =>
+  finishConnect("trustpilot", request, env, fetcher);
+
+export async function removeTrustpilot(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  await disconnectTrustpilot(env, access.ownerEmail);
+  return jsonNoStore({ ok: true });
+}
+
+export async function replyReportSourceReview(request, env, { fetcher } = {}) {
+  const loaded = await loadSite(request, env);
+  if (loaded.response) return loaded.response;
+  const body = await request.json().catch(() => ({}));
+  try {
+    await replyToSourceReview(env, loaded.ownerEmail, loaded.site, body, fetcher ? { fetcher } : {});
+  } catch (error) {
+    if (error instanceof ReviewSourceError) return jsonNoStore({ error: error.message }, error.status);
+    throw error;
+  }
+  return jsonNoStore({ ok: true, ...(await state(env, loaded.ownerEmail, loaded.site)) });
 }
 
 export async function removeFacebook(request, env) {
