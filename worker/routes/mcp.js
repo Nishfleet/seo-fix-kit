@@ -20,6 +20,7 @@ import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiCreateContentBrief, apiScoreContentDraft } from "./content-score.js";
+import { apiRankImport } from "./rank-import.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
@@ -508,6 +509,25 @@ function createServer(request, env, ctx) {
           ...(drop_by !== undefined ? { dropBy: drop_by } : {})
         }
       })
+  );
+
+  server.registerTool(
+    "import_rank_history",
+    {
+      title: "Import rank history from another tool",
+      annotations: {
+        title: "Import rank history from another tool",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Bring past Google positions into the audited site's rank history from another rank tracker's CSV export (Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher or any file with a Keyword column plus either Date and Position columns or one column per date). Rows are marked imported, never replace our own checks, and importing the same file twice adds nothing. Returns how many rows, keywords and dates were read and saved. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, csv: z.string().min(1).max(8_000_000) })
+    },
+    ({ audit_id, csv }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-history`, apiRankImport, { method: "POST", body: { csv } })
   );
 
   server.registerTool(

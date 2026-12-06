@@ -152,3 +152,20 @@ request kit (`shared/review-requests.js`, `ReviewRequestPanel.jsx`): the
 Google write-review link, a QR code and printable card, and editable email
 and text templates. Every edit is checked live for review gating, rewards and
 asking for 5 stars (Google policy, FTC 16 CFR 465).
+
+## Bring your history
+
+Switching from another rank tracker keeps its history. Upload its CSV export
+from the rank tracking panel (or `POST /v1/audits/{audit_id}/rank-history`,
+MCP `import_rank_history`), and past positions join the keyword charts.
+
+- Formats (`shared/rank-import.js`): a Keyword column plus either Date and
+  Position columns (AccuRanker, AgencyAnalytics' import template) or one
+  column per date (Semrush Position Tracking, SE Ranking, Wincher). Dates may
+  be ISO, `20261101` inside a column name, `01.11.2026`, `11/01/2026` or
+  `Nov 1, 2026`. Semrush's per-date landing-page columns become the ranking URL.
+- Values like `-`, `>100`, `100+` or `n/a` mean "not ranking". A blank cell
+  means "not checked" and is skipped. Up to 2,000 keywords and five years back.
+- Rows are written to `serp_snapshots` with `source = 'imported'` at noon UTC
+  on their date. They never replace one of our own checks, and the same file
+  imported twice adds nothing. Importing costs no data calls.
