@@ -17,7 +17,13 @@ import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/offers.js";
-import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
+import {
+  PLAN_REQUIRED_MESSAGE,
+  hasFullReportAccess,
+  planRequiredResponse,
+  teaserReportsOn
+} from "../lib/plan-access.js";
+import { hasAgencyExtras, hasAnyPaidPlan } from "../lib/paid-features.js";
 import { teaseReport } from "../../shared/report-teaser.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
 import { deleteReportRowsWithBlobs, ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
@@ -28,6 +34,15 @@ import { applyIgnoredIssues, ignoreRuleFor } from "../../shared/ignored-issues.j
 import { deleteIgnoreRule, ignoreRulesFor, saveIgnoreRule } from "../lib/ignored-issues.js";
 import { contentPolicyFor, saveContentPolicy } from "../lib/content-policy.js";
 import { contentPolicyText, parseContentPolicy } from "../../shared/content-policy.js";
+
+const TEAMMATES_PLAN_MESSAGE =
+  "Teammates come with a paid plan. Choose Pro or Agency Workspace under Billing to invite them.";
+
+async function teammatesAllowed(env, access) {
+  if (!teaserReportsOn(env)) return true;
+  if (await hasAnyPaidPlan(env, access.ownerEmail, access)) return true;
+  return hasAgencyExtras(env, access.ownerEmail, access);
+}
 
 const TeamMemberBody = body({
   email: z.string().nullish(),
@@ -105,6 +120,9 @@ async function createTeamMember(request, env) {
     .bind(access.ownerEmail)
     .first();
   const agency = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, { teamSeats: Number(count?.count || 0) });
+  if (agency.status !== "active" && !(await teammatesAllowed(env, access))) {
+    return jsonNoStore({ error: TEAMMATES_PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
+  }
   const seatLimit = await teamSeatLimitForOwner(env, access.ownerEmail, agency);
   if (Number(count?.count || 0) >= seatLimit) {
     return jsonNoStore(

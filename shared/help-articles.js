@@ -255,7 +255,7 @@ export const HELP_ARTICLES = [
     keywords: ["google", "gsc", "search console", "ga4", "analytics", "oauth", "business profile", "merchant center"],
     steps: [
       "On **Sites**, find **Google data** and click **Connect Google**.",
-      "Approve read-only access to Search Console and Google Analytics.",
+      "Approve read-only access to Search Console and Google Analytics. Sitemap submission is optional and asks for edit access to Search Console only when you turn it on.",
       "Link each site to its Search Console property and GA4 property."
     ],
     body: [
