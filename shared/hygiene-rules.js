@@ -1,6 +1,7 @@
 import { scrollFacts } from "./cache-scroll-rules.js";
 import { spamFacts } from "./seo-spam-rules.js";
 import { technicalFacts } from "./technical-rules.js";
+import { aiActFacts } from "./ai-act-rules.js";
 
 const LIST = 4;
 const LONG_H1 = 70;
@@ -181,6 +182,7 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
     malformedCount: malformed.length,
     technical: technicalFacts(html, markup, base),
     scroll: scrollFacts(html),
+    aiAct: aiActFacts(html, bodyText),
     spam: spamFacts(html, base)
   };
 }

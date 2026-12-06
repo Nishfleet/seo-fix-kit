@@ -1127,6 +1127,13 @@
     "issue": ""
   },
   {
+    "title": "AI-written articles have no visible AI label",
+    "severity": "notice",
+    "area": "content",
+    "source": "ai-act-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Apple touch icon missing",
     "severity": "notice",
     "area": "content",
@@ -1237,6 +1244,13 @@
     "area": "content",
     "source": "technical-rules.js",
     "issue": "page-weight"
+  },
+  {
+    "title": "The AI chat widget may not say it's AI",
+    "severity": "notice",
+    "area": "content",
+    "source": "ai-act-rules.js",
+    "issue": ""
   },
   {
     "title": "The cookie banner covers a large part of the screen",
