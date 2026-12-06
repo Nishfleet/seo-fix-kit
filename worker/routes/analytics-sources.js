@@ -14,9 +14,12 @@ import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js
 import { secretBoxConfigured } from "../lib/secret-box.js";
 import { filterVisible } from "../lib/team-sites.js";
 
-const SOON = "Plausible, Matomo and Fathom connections are switching on soon.";
+const SOON = "Plausible, Matomo, Fathom, PostHog and Umami connections are switching on soon.";
 const PROVIDERS = Object.fromEntries(
-  Object.entries(ANALYTICS_SOURCES).map(([id, spec]) => [id, { label: spec.label, fields: spec.fields }])
+  Object.entries(ANALYTICS_SOURCES).map(([id, spec]) => [
+    id,
+    { label: spec.label, fields: spec.fields, optional: spec.optional }
+  ])
 );
 
 export async function listSources(request, env) {

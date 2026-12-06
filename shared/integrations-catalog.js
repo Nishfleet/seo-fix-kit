@@ -350,6 +350,22 @@ export const INTEGRATIONS = [
       "The app is built and waiting for Zapier's review. Until it is listed, the same events are available as webhooks."
     ],
     docs: "/integrations/api-webhooks"
+  },
+  {
+    slug: "n8n",
+    name: "n8n",
+    category: "developers",
+    status: "soon",
+    summary:
+      "Run n8n workflows when an audit finishes or a page breaks, and start audits or read issues from any workflow or AI agent.",
+    does: [
+      "Trigger: any SEO Fix Kit event, with each delivery's signature checked.",
+      "Actions: start an audit, get an audit or its issues, find the latest audit of a site."
+    ],
+    steps: [
+      "The community node is built and waiting to be published. Until then, point an n8n Webhook node at the same events."
+    ],
+    docs: "/integrations/api-webhooks"
   }
 ];
 
