@@ -1,3 +1,4 @@
+import { AI_ASSISTANT_SOURCES } from "../../shared/ai-assistants.js";
 import {
   buildSearchPerformance,
   hostKey,
@@ -482,16 +483,7 @@ async function analyticsConsentGap(accessToken, property, range, host) {
   };
 }
 
-export const AI_ASSISTANT_SOURCES = [
-  ["ChatGPT", /(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com)$/],
-  ["Perplexity", /(^|\.)perplexity\.ai$/],
-  ["Gemini", /(^|\.)gemini\.google\.com$|^bard\.google\.com$/],
-  ["Copilot", /(^|\.)copilot\.microsoft\.com$|^copilot\.cloud\.microsoft$/],
-  ["Claude", /(^|\.)claude\.ai$/],
-  ["DeepSeek", /(^|\.)chat\.deepseek\.com$/],
-  ["Meta AI", /(^|\.)meta\.ai$/],
-  ["You.com", /(^|\.)you\.com$/]
-];
+export { AI_ASSISTANT_SOURCES };
 const AI_SOURCE_REGEX =
   ".*(chatgpt\\.com|openai\\.com|perplexity\\.ai|gemini\\.google\\.com|bard\\.google\\.com|copilot\\.microsoft\\.com|copilot\\.cloud\\.microsoft|claude\\.ai|chat\\.deepseek\\.com|meta\\.ai|you\\.com).*";
 
@@ -964,6 +956,8 @@ export async function searchDataForAudit(env, job) {
       ga4Pages: analyticsPagesFromTraffic(privacy.traffic),
       analyticsDaily: privacy.traffic.daily
     });
+    if (privacy.traffic.aiReferrals?.sessions)
+      searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
     return {
       ...none,
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
@@ -1085,6 +1079,8 @@ export async function searchDataForAudit(env, job) {
       currencyCode: analytics?.currencyCode || ""
     });
     if (aiCurrent) searchPerformance.aiReferrals = { ...aiCurrent, previousSessions: aiPrevious?.sessions ?? null };
+    else if (privacy?.traffic.aiReferrals?.sessions)
+      searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
     const brandSplit =
       brandSplitFromSearchConsole(brandedCurrent, brandedPrevious) ||
       brandSplitFromQueries(queries, previousQueries, host);

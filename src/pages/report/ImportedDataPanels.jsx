@@ -736,7 +736,7 @@ function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
   const gsc = performance.sources?.searchConsole;
   const conversions = analytics && analytics.keyEvents !== false;
   const sourceLabel = analytics?.label || "GA4";
-  const ai = conversions ? performance.aiReferrals : null;
+  const ai = analytics ? performance.aiReferrals || null : null;
   const money = (value) =>
     performance.currencyCode
       ? new Intl.NumberFormat("en-US", { style: "currency", currency: performance.currencyCode }).format(value || 0)

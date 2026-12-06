@@ -1,3 +1,4 @@
+import { aiAssistantOf } from "../../shared/ai-assistants.js";
 import { hostKey } from "../../shared/search-data.js";
 import { fetchPublicUrl, isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
@@ -11,8 +12,22 @@ export const ANALYTICS_SOURCES = {
     defaultBase: "https://plausible.io"
   },
   matomo: { label: "Matomo", fields: ["baseUrl", "siteId", "token"], optional: [] },
-  fathom: { label: "Fathom", fields: ["siteId", "apiKey"], optional: [] }
+  fathom: { label: "Fathom", fields: ["siteId", "apiKey"], optional: [] },
+  posthog: {
+    label: "PostHog",
+    fields: ["projectId", "apiKey", "baseUrl"],
+    optional: ["baseUrl"],
+    defaultBase: "https://us.posthog.com"
+  },
+  umami: {
+    label: "Umami",
+    fields: ["websiteId", "apiKey", "baseUrl"],
+    optional: ["baseUrl"],
+    defaultBase: "https://api.umami.is/v1"
+  }
 };
+
+export const SOURCE_NAMES = "Plausible, Matomo, Fathom, PostHog or Umami";
 
 export const SEARCH_ENGINE_SOURCES = [
   "Google",
@@ -45,7 +60,8 @@ const SEARCH_HOSTS = [
 ];
 
 const FATHOM_API = "https://api.usefathom.com/v1/aggregations";
-const FIXED_HOSTS = new Set(["plausible.io", "api.usefathom.com"]);
+const FIXED_HOSTS = new Set(["plausible.io", "api.usefathom.com", "us.posthog.com", "eu.posthog.com", "api.umami.is"]);
+const UMAMI_DRILL_DOWN = 3;
 const REQUEST_TIMEOUT_MS = 15_000;
 const PAGE_LIMIT = 1000;
 
@@ -80,7 +96,7 @@ export function cleanBaseUrl(value) {
 
 export function cleanSourceConfig(provider, input = {}) {
   const spec = ANALYTICS_SOURCES[provider];
-  if (!spec) return { error: "Pick Plausible, Matomo or Fathom." };
+  if (!spec) return { error: `Pick ${SOURCE_NAMES}.` };
   const config = Object.fromEntries(spec.fields.map((field) => [field, clean(input?.[field], 500)]));
   const missing = spec.fields.filter((field) => !config[field] && !spec.optional.includes(field));
   if (missing.length) return { error: `Fill in ${missing.join(", ")}.` };
@@ -105,32 +121,54 @@ export function cleanSourceConfig(provider, input = {}) {
   }
   if (provider === "fathom" && !/^[A-Z0-9]{4,16}$/i.test(config.siteId))
     return { error: "Enter the Fathom site ID, the letters in its embed code, like ABCDEFG." };
+  if (provider === "posthog") {
+    const base = cleanBaseUrl(config.baseUrl || spec.defaultBase);
+    if (base.error) return base;
+    config.baseUrl = base.url.replace(/^https:\/\/(us|eu)\.i\.posthog\.com/, "https://$1.posthog.com");
+    if (!/^\d{1,12}$/.test(config.projectId))
+      return { error: "Enter the PostHog project ID, the number in your project's address." };
+    if (!/^phx_[A-Za-z0-9]{20,80}$/.test(config.apiKey))
+      return { error: "Paste a PostHog personal API key (it starts with phx_) with Query read access." };
+  }
+  if (provider === "umami") {
+    const base = cleanBaseUrl(config.baseUrl || spec.defaultBase);
+    if (base.error) return base;
+    config.baseUrl = base.url;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(config.websiteId))
+      return { error: "Enter the Umami website ID, the long ID under Settings, Websites, Edit." };
+    if (config.apiKey.length < 16) return { error: "Paste the Umami API key, or a token for a self-hosted Umami." };
+  }
   return { config };
 }
 
 export function sourceLabel(provider, config = {}) {
   if (provider === "matomo") return `${new URL(config.baseUrl).hostname} site ${config.siteId}`;
+  if (provider === "posthog") return `project ${config.projectId} on ${new URL(config.baseUrl).hostname}`;
+  if (provider === "umami")
+    return config.baseUrl === ANALYTICS_SOURCES.umami.defaultBase
+      ? `website ${config.websiteId.slice(0, 8)}`
+      : `website ${config.websiteId.slice(0, 8)} on ${new URL(config.baseUrl).hostname}`;
   if (provider === "plausible" && config.baseUrl !== ANALYTICS_SOURCES.plausible.defaultBase)
     return `${config.siteId} on ${new URL(config.baseUrl).hostname}`;
   return config.siteId;
 }
 
-function plausibleBody(config, range, dimensions) {
+function plausibleBody(config, range, dimensions, { search = true } = {}) {
   return JSON.stringify({
     site_id: config.siteId,
     metrics: ["visitors", "visits"],
     date_range: [range.startDate, range.endDate],
     dimensions,
-    filters: [["is", "visit:source", SEARCH_ENGINE_SOURCES]]
+    ...(search ? { filters: [["is", "visit:source", SEARCH_ENGINE_SOURCES]] } : {})
   });
 }
 
-function matomoRequest(config, params) {
+function matomoRequest(config, params, segment = "referrerType==search") {
   const query = new URLSearchParams({
     module: "API",
     idSite: config.siteId,
     format: "JSON",
-    segment: "referrerType==search",
+    segment,
     ...params
   });
   return {
@@ -161,9 +199,73 @@ function fathomRequest(config, range, fieldGrouping, dateGrouping = "") {
   };
 }
 
+const hogDate = (date) => `toDateTime('${String(date).replace(/[^\d-]/g, "")} 00:00:00')`;
+
+function posthogRequest(config, range, select, group) {
+  const end = new Date(`${range.endDate}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  const query = `SELECT ${select}, properties.$referring_domain AS ref, count(DISTINCT person_id) AS visitors,
+    count(DISTINCT properties.$session_id) AS sessions FROM events WHERE event = '$pageview'
+    AND timestamp >= ${hogDate(range.startDate)} AND timestamp < ${hogDate(end.toISOString().slice(0, 10))}
+    AND properties.$referring_domain != '$direct' GROUP BY ${group}, ref ORDER BY sessions DESC LIMIT 10000`;
+  return {
+    url: `${config.baseUrl}/api/projects/${encodeURIComponent(config.projectId)}/query/`,
+    init: {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${config.apiKey}`,
+        "content-type": "application/json",
+        accept: "application/json"
+      },
+      body: JSON.stringify({ query: { kind: "HogQLQuery", query: query.replace(/\s+/g, " ") } })
+    }
+  };
+}
+
+const rangeMs = (range) => ({
+  startAt: String(Date.parse(`${range.startDate}T00:00:00Z`)),
+  endAt: String(Date.parse(`${range.endDate}T23:59:59Z`))
+});
+
+const umamiApiRoot = (base) => (/\/(v1|api)$/.test(base) ? base : `${base}/api`);
+
+export function umamiRequest(config, range, path, params = {}) {
+  const query = new URLSearchParams({ ...rangeMs(range), ...params });
+  return {
+    url: `${umamiApiRoot(config.baseUrl)}/websites/${encodeURIComponent(config.websiteId)}/${path}?${query}`,
+    init: {
+      method: "GET",
+      headers: {
+        "x-umami-api-key": config.apiKey,
+        authorization: `Bearer ${config.apiKey}`,
+        accept: "application/json"
+      }
+    }
+  };
+}
+
+export function umamiDrillDown(config, range, referrers) {
+  const requests = {};
+  for (const domain of referrers.slice(0, UMAMI_DRILL_DOWN)) {
+    requests[`daily:${domain}`] = umamiRequest(config, range, "pageviews", {
+      unit: "day",
+      timezone: "UTC",
+      referrer: domain
+    });
+    requests[`pages:${domain}`] = umamiRequest(config, range, "metrics", { type: "url", referrer: domain });
+  }
+  return requests;
+}
+
 export function sourceRequests(provider, config, range) {
+  if (provider === "posthog")
+    return {
+      daily: posthogRequest(config, range, "toDate(timestamp) AS day", "day"),
+      pages: posthogRequest(config, range, "properties.$pathname AS path", "path")
+    };
+  if (provider === "umami") return { referrers: umamiRequest(config, range, "metrics", { type: "referrer" }) };
   if (provider === "plausible") {
-    const post = (dimensions) => ({
+    const post = (dimensions, options) => ({
       url: `${config.baseUrl}/api/v2/query`,
       init: {
         method: "POST",
@@ -172,10 +274,15 @@ export function sourceRequests(provider, config, range) {
           "content-type": "application/json",
           accept: "application/json"
         },
-        body: plausibleBody(config, range, dimensions)
+        body: plausibleBody(config, range, dimensions, options)
       }
     });
-    return { daily: post(["time:day"]), pages: post(["visit:entry_page"]), engines: post(["visit:source"]) };
+    return {
+      daily: post(["time:day"]),
+      pages: post(["visit:entry_page"]),
+      engines: post(["visit:source"]),
+      ai: post(["visit:source", "visit:entry_page"], { search: false })
+    };
   }
   if (provider === "matomo") {
     const span = `${range.startDate},${range.endDate}`;
@@ -188,7 +295,12 @@ export function sourceRequests(provider, config, range) {
         flat: "1",
         filter_limit: String(PAGE_LIMIT)
       }),
-      engines: matomoRequest(config, { method: "Referrers.getSearchEngines", period: "range", date: span })
+      engines: matomoRequest(config, { method: "Referrers.getSearchEngines", period: "range", date: span }),
+      ai: matomoRequest(
+        config,
+        { method: "Referrers.getWebsites", period: "range", date: span, filter_limit: "500" },
+        "referrerType==website"
+      )
     };
   }
   return {
@@ -250,11 +362,55 @@ function fathomRows(payload) {
   return (Array.isArray(payload) ? payload : []).filter((row) => searchEngineOf(row?.referrer_hostname));
 }
 
+const hogRows = (payload) => (Array.isArray(payload?.results) ? payload.results : []).filter(Array.isArray);
+const umamiRows = (payload) => (Array.isArray(payload) ? payload : []);
+const umamiSeries = (payload, key) => (Array.isArray(payload?.[key]) ? payload[key] : []);
+
 export function mapSourceResponses(provider, payloads = {}) {
   const days = new Map();
   const pages = new Map();
   const engines = new Map();
-  if (provider === "plausible") {
+  const aiSources = new Map();
+  const aiPages = new Map();
+  const addAi = (name, sessions, path = "") => {
+    if (!name || !sessions) return;
+    addTo(aiSources, name, sessions, sessions);
+    if (path) addTo(aiPages, path, sessions, sessions);
+  };
+  if (provider === "posthog") {
+    for (const [day, ref, visitors, sessions] of hogRows(payloads.daily)) {
+      const engine = searchEngineOf(ref);
+      if (engine) {
+        addTo(days, String(day || "").slice(0, 10), count(visitors), count(sessions));
+        addTo(engines, engine, count(visitors), count(sessions));
+      } else addAi(aiAssistantOf(ref), count(sessions));
+    }
+    for (const [path, ref, visitors, sessions] of hogRows(payloads.pages)) {
+      if (searchEngineOf(ref)) addTo(pages, pathOf(path), count(visitors), count(sessions));
+      else if (aiAssistantOf(ref)) addTo(aiPages, pathOf(path), count(sessions), count(sessions));
+    }
+  } else if (provider === "umami") {
+    for (const row of umamiRows(payloads.referrers)) {
+      const engine = searchEngineOf(row?.x);
+      if (engine) addTo(engines, engine, count(row?.y), count(row?.y));
+      else addAi(aiAssistantOf(row?.x), count(row?.y));
+    }
+    for (const [key, payload] of Object.entries(payloads)) {
+      if (key.startsWith("daily:")) {
+        const views = umamiSeries(payload, "sessions").length
+          ? umamiSeries(payload, "sessions")
+          : umamiSeries(payload, "pageviews");
+        for (const point of views)
+          addTo(days, String(point?.x ?? point?.t ?? "").slice(0, 10), count(point?.y), count(point?.y));
+      }
+      if (key.startsWith("pages:"))
+        for (const row of umamiRows(payload)) addTo(pages, pathOf(row?.x), count(row?.y), count(row?.y));
+    }
+  } else if (provider === "plausible") {
+    for (const row of Array.isArray(payloads.ai?.results) ? payloads.ai.results : []) {
+      const [source, entry] = row?.dimensions || [];
+      addAi(aiAssistantOf(source), count(row?.metrics?.[1]), pathOf(entry));
+    }
     for (const row of plausibleRows(payloads.daily)) addTo(days, row.key.slice(0, 10), row.visitors, row.sessions);
     for (const row of plausibleRows(payloads.pages)) addTo(pages, pathOf(row.key), row.visitors, row.sessions);
     for (const row of plausibleRows(payloads.engines)) addTo(engines, row.key, row.visitors, row.sessions);
@@ -273,7 +429,13 @@ export function mapSourceResponses(provider, payloads = {}) {
       const visits = count(row?.nb_visits);
       addTo(engines, String(row?.label || ""), count(row?.nb_uniq_visitors) || visits, visits);
     }
+    for (const row of matomoRows(payloads.ai)) addAi(aiAssistantOf(row?.label), count(row?.nb_visits));
   } else {
+    for (const row of Array.isArray(payloads.daily) ? payloads.daily : [])
+      addAi(aiAssistantOf(row?.referrer_hostname), count(row?.visits));
+    for (const row of Array.isArray(payloads.pages) ? payloads.pages : [])
+      if (aiAssistantOf(row?.referrer_hostname))
+        addTo(aiPages, pathOf(row?.pathname), count(row?.visits), count(row?.visits));
     for (const row of fathomRows(payloads.daily)) {
       addTo(days, String(row?.date || "").slice(0, 10), count(row?.uniques), count(row?.visits));
       addTo(engines, searchEngineOf(row.referrer_hostname), count(row?.uniques), count(row?.visits));
@@ -289,17 +451,28 @@ export function mapSourceResponses(provider, payloads = {}) {
     [...map]
       .map(([key, value]) => ({ [name]: key, ...value }))
       .sort((a, b) => b.sessions - a.sessions || b.visitors - a.visitors);
-  const totals = daily.reduce(
-    (sum, day) => ({ visitors: sum.visitors + day.visitors, sessions: sum.sessions + day.sessions }),
-    { visitors: 0, sessions: 0 }
-  );
+  const sum = (rows) =>
+    rows.reduce(
+      (total, row) => ({ visitors: total.visitors + row.visitors, sessions: total.sessions + row.sessions }),
+      { visitors: 0, sessions: 0 }
+    );
+  const rankedEngines = ranked(engines, "source").slice(0, 20);
+  const totals = provider === "umami" ? sum(rankedEngines) : sum(daily);
+  const aiRanked = ranked(aiSources, "source");
   return {
     provider,
     label: ANALYTICS_SOURCES[provider]?.label || provider,
     daily,
     pages: ranked(pages, "path").slice(0, PAGE_LIMIT),
-    engines: ranked(engines, "source").slice(0, 20),
-    totals
+    engines: rankedEngines,
+    totals,
+    aiReferrals: {
+      sessions: aiRanked.reduce((total, row) => total + row.sessions, 0),
+      sources: aiRanked.map((row) => ({ source: row.source, sessions: row.sessions })),
+      pages: ranked(aiPages, "path")
+        .slice(0, 10)
+        .map((row) => ({ path: row.path, sessions: row.sessions }))
+    }
   };
 }
 
@@ -312,53 +485,59 @@ function errorMessage(provider, status, payload) {
 }
 
 function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- plausible.io and api.usefathom.com, or a customer https base checked by cleanBaseUrl and a DNS private-address check in fetchSourceTraffic
+  // eslint-disable-next-line no-restricted-globals -- plausible.io, api.usefathom.com, PostHog Cloud and Umami Cloud, or a customer https base checked by cleanBaseUrl and a DNS private-address check in fetchSourceTraffic
   return fetch(input, init);
 }
 
 export async function fetchSourceTraffic(provider, config, range, options = {}) {
   const fetcher = options.fetcher || vendorFetch;
   const resolver = options.privateAddressResolver || ((host) => resolvesToPrivateAddress(host, fetcher));
-  const requests = sourceRequests(provider, config, range);
   const payloads = {};
-  await Promise.all(
-    Object.entries(requests).map(async ([key, { url, init }]) => {
-      const host = new URL(url).hostname;
-      let response;
-      try {
-        const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-        response = FIXED_HOSTS.has(host)
-          ? await fetcher(url, { ...init, signal, redirect: "manual" })
-          : (
-              await fetchPublicUrl(
-                fetcher,
-                url,
-                { ...init, signal },
-                { maxRedirects: 0, privateAddressResolver: resolver }
-              )
-            ).response;
-      } catch (error) {
-        throw new AnalyticsSourceError(
-          /private|internal|public|redirect/i.test(String(error?.message))
-            ? "That address is private, local or redirects elsewhere. Use the public https address of your analytics."
-            : `${ANALYTICS_SOURCES[provider].label} did not answer. Try again in a minute.`
-        );
-      }
-      const payload = await response.json().catch(() => null);
-      if (response.status >= 300)
-        throw new AnalyticsSourceError(errorMessage(provider, response.status, payload), response.status);
-      if (provider === "matomo" && payload && !Array.isArray(payload) && payload.result === "error") {
-        throw new AnalyticsSourceError(
-          /token|access|permission|login/i.test(String(payload.message || ""))
-            ? "Matomo did not accept that token for this site. Check it has view access."
-            : errorMessage(provider, 400, payload),
-          403
-        );
-      }
-      if (payload === null) throw new AnalyticsSourceError(errorMessage(provider, response.status, null));
-      payloads[key] = payload;
-    })
-  );
+  const run = (requests) => Promise.all(Object.entries(requests).map(([key, request]) => fetchOne(key, request)));
+  const fetchOne = async (key, { url, init }) => {
+    const host = new URL(url).hostname;
+    let response;
+    try {
+      const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      response = FIXED_HOSTS.has(host)
+        ? await fetcher(url, { ...init, signal, redirect: "manual" })
+        : (
+            await fetchPublicUrl(
+              fetcher,
+              url,
+              { ...init, signal },
+              { maxRedirects: 0, privateAddressResolver: resolver }
+            )
+          ).response;
+    } catch (error) {
+      throw new AnalyticsSourceError(
+        /private|internal|public|redirect/i.test(String(error?.message))
+          ? "That address is private, local or redirects elsewhere. Use the public https address of your analytics."
+          : `${ANALYTICS_SOURCES[provider].label} did not answer. Try again in a minute.`
+      );
+    }
+    const payload = await response.json().catch(() => null);
+    if (response.status >= 300)
+      throw new AnalyticsSourceError(errorMessage(provider, response.status, payload), response.status);
+    if (provider === "matomo" && payload && !Array.isArray(payload) && payload.result === "error") {
+      throw new AnalyticsSourceError(
+        /token|access|permission|login/i.test(String(payload.message || ""))
+          ? "Matomo did not accept that token for this site. Check it has view access."
+          : errorMessage(provider, 400, payload),
+        403
+      );
+    }
+    if (payload === null) throw new AnalyticsSourceError(errorMessage(provider, response.status, null));
+    payloads[key] = payload;
+  };
+  await run(sourceRequests(provider, config, range));
+  if (provider === "umami") {
+    const searchReferrers = umamiRows(payloads.referrers)
+      .filter((row) => searchEngineOf(row?.x))
+      .sort((a, b) => count(b?.y) - count(a?.y))
+      .map((row) => String(row.x));
+    await run(umamiDrillDown(config, range, searchReferrers));
+  }
   return mapSourceResponses(provider, payloads);
 }
 
