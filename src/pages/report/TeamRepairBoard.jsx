@@ -360,7 +360,7 @@ export function TeamRepairBoard({ report }) {
 
         <div className="issue-board-list">
           {visibleIssues.slice(0, 12).map((issue) => (
-            <details className={`issue-board-card ${issue.status}`} key={issue.issueId}>
+            <details className={`issue-board-card ${issue.status}`} data-shortcut-row="" key={issue.issueId}>
               <summary className="issue-board-summary">
                 <span className={`status-pill ${issue.severity}`}>{issue.severity}</span>
                 <span className="issue-board-title">
@@ -393,6 +393,8 @@ export function TeamRepairBoard({ report }) {
                   <label>
                     Status
                     <select
+                      aria-keyshortcuts="S"
+                      data-shortcut-key="s"
                       onChange={(event) =>
                         updateIssue(issue.issueId, { status: event.target.value || issue.status || "open" })
                       }
@@ -421,6 +423,8 @@ export function TeamRepairBoard({ report }) {
                     <label>
                       Assignee
                       <select
+                        aria-keyshortcuts="A"
+                        data-shortcut-key="a"
                         onChange={(event) => updateIssue(issue.issueId, { assigneeEmail: event.target.value })}
                         value={issue.assigneeEmail || ""}
                       >

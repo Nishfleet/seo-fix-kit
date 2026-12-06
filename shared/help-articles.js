@@ -227,6 +227,27 @@ export const HELP_ARTICLES = [
     related: ["monitoring-and-alerts", "github-pull-requests", "cms-fixes"]
   },
   {
+    slug: "keyboard-shortcuts",
+    category: "start",
+    title: "Keyboard shortcuts",
+    summary: "Jump to any site or report with Cmd+K, and work through problems without the mouse.",
+    keywords: ["keyboard", "shortcuts", "hotkeys", "cmd k", "ctrl k", "command menu", "jump"],
+    body: [
+      "Press **Cmd+K** (Ctrl+K on Windows) anywhere in the app to jump to a site, a report, a section or a report tab. Type part of a name, then press Enter.",
+      "Press **?** to see every shortcut.",
+      {
+        list: [
+          "**/** searches the problem list.",
+          "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
+          "**A** picks an assignee, **S** sets the status and **I** ignores the problem you're on.",
+          "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
+        ]
+      },
+      "Shortcuts never fire while you're typing in a field. Press **Esc** to leave the field first."
+    ],
+    related: ["repair-queue"]
+  },
+  {
     slug: "google-search-console",
     category: "connect",
     title: "Connect Search Console and Google Analytics",
@@ -244,6 +265,54 @@ export const HELP_ARTICLES = [
       "Disconnect from Sites at any time. Disconnecting also revokes our access at Google."
     ],
     related: ["bing-webmaster-tools", "ads-accounts", "verify-site"]
+  },
+  {
+    slug: "search-console-numbers",
+    category: "connect",
+    title: "Why do these numbers differ from Search Console or GA4?",
+    summary:
+      "Time zones, fresh versus final data, hidden queries, property type, GA4 thresholds and Lens traffic explain most gaps.",
+    keywords: [
+      "discrepancy",
+      "different numbers",
+      "mismatch",
+      "doesn't match",
+      "search console",
+      "ga4",
+      "analytics",
+      "clicks",
+      "sessions",
+      "anonymized queries",
+      "time zone",
+      "lens",
+      "multimodal"
+    ],
+    body: [
+      "Your report reads the same Google data you see in Search Console and GA4, but a few settings decide which slice you get. Check these in order. Most gaps come from the first two.",
+      { heading: "Date range and time zone" },
+      'Search Console counts each day in Pacific Time, whatever your own time zone is. GA4 counts days in the time zone set on the property. The same "last 28 days" can therefore start and end a few hours apart in each tool. Your report shows the exact start and end dates under **Search Console and GA4**. Set the same dates in Google before you compare.',
+      { heading: "Fresh versus final data" },
+      "Search Console keeps updating the last two or three days. Audit totals use only final data, so they leave out days Google is still counting. The live charts include fresh data, so their latest days can still rise.",
+      { heading: "Query rows add up to less than the total" },
+      "Google hides rare queries to protect searchers' privacy. Those clicks count in the site total but appear on no query row, so a table of queries always sums to less than the total. Totals by page are closer, because they include clicks from hidden queries. Very large sites can also hit Google's limit on how many rows one request returns.",
+      { heading: "Domain or URL-prefix property" },
+      "A domain property, such as `sc-domain:example.com`, covers every subdomain and both http and https. A URL-prefix property, such as `https://www.example.com/`, covers only that exact start. If the report and Search Console use different properties, the totals differ. The report names its property under **Search Console and GA4**. To change it, open **Sites**, find **Google data** and link the other property.",
+      { heading: "GA4: organic only, thresholds and consent" },
+      {
+        list: [
+          "The report counts only sessions in the **Organic Search** channel, by landing page. GA4's home screen shows all traffic.",
+          "GA4 can hide or round small numbers (data thresholds) when Google signals is on, and large explorations can be sampled. The report reads standard report data, which usually is not.",
+          "Visitors who decline cookies are not counted unless consent mode models them, so sessions are usually lower than Search Console clicks.",
+          "Search Console counts clicks; GA4 counts sessions that load your tag. Blocked scripts, redirects that drop the tag and quick back-outs all lower sessions."
+        ]
+      },
+      { heading: "Google Lens and other image searches" },
+      "Search Console reports searches that start from an image, such as Google Lens and Circle to Search, as the separate **Multimodal** search type. Your report reads the **Web** search type, so those visits are not in its clicks or impressions. Select Web in Search Console when you compare.",
+      {
+        note: "Still more than a few percent apart after matching dates, property and search type? Email support@seofixkit.com with the report link and a screenshot of the Google view."
+      }
+    ],
+    related: ["google-search-console", "read-report", "share-report"]
   },
   {
     slug: "bing-webmaster-tools",
