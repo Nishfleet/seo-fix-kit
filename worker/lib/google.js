@@ -39,9 +39,19 @@ export const GOOGLE_SCOPES = {
   ads: "https://www.googleapis.com/auth/adwords",
   indexing: "https://www.googleapis.com/auth/indexing",
   youtube: "https://www.googleapis.com/auth/youtube.readonly",
-  youtubeAnalytics: "https://www.googleapis.com/auth/yt-analytics.readonly"
+  youtubeAnalytics: "https://www.googleapis.com/auth/yt-analytics.readonly",
+  sitemaps: "https://www.googleapis.com/auth/webmasters"
 };
-export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing", "youtube", "youtubeAnalytics"];
+export const OPTIONAL_GOOGLE_SCOPES = [
+  "business",
+  "merchant",
+  "ads",
+  "indexing",
+  "youtube",
+  "youtubeAnalytics",
+  "sitemaps"
+];
+export const sitemapScopeReady = (env) => String(env?.GOOGLE_SITEMAP_SCOPE_READY || "").toLowerCase() === "true";
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
@@ -370,6 +380,14 @@ export async function inspectUrl(accessToken, siteUrl, url) {
 export async function listSitemaps(accessToken, siteUrl) {
   const payload = await googleApi(accessToken, `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps`);
   return Array.isArray(payload?.sitemap) ? payload.sitemap : [];
+}
+
+export async function submitSitemap(accessToken, siteUrl, feedpath) {
+  const response = await googleFetch(
+    `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(feedpath)}`,
+    { method: "PUT", headers: { authorization: `Bearer ${accessToken}` } }
+  );
+  if (!response.ok) throw await googleError(response);
 }
 
 async function inspectUrls(accessToken, siteUrl, urls) {
