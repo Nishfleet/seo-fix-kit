@@ -10,6 +10,7 @@ const MoreCmsConnect = lazy(() => import("./MoreCmsConnect.jsx"));
 const WordPressSiteTools = lazy(() => import("./WordPressSiteTools.jsx"));
 const GuidedSteps = lazy(() => import("./GuidedSteps.jsx"));
 const MetaTemplates = lazy(() => import("./MetaTemplates.jsx"));
+const AutopilotSettings = lazy(() => import("./AutopilotSettings.jsx"));
 
 const PROVIDERS = {
   wordpress: "WordPress",
@@ -426,6 +427,9 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
               Disconnect
             </button>
           </p>
+          <Suspense fallback={null}>
+            <AutopilotSettings connectionId={connection.id} reportId={reportId} />
+          </Suspense>
           <UninstallCheck connectionId={connection.id} onReverted={refresh} />
           {data.indexNow && (
             <p className="cms-site-meta">
