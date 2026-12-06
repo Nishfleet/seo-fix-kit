@@ -292,7 +292,6 @@ function wordpressPluginResources(evidenceRows = []) {
   };
 }
 
-// Apps that inject storefront code from their own CDN (script tags, app embeds) rather than from cdn.shopify.com/extensions.
 const SHOPIFY_APP_HOSTS = [
   ["Klaviyo", /(^|\.)klaviyo\.com$/],
   ["Judge.me", /(^|\.)judge\.me$/],
