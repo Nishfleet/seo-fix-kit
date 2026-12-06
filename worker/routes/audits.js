@@ -30,7 +30,7 @@ import { runD1BatchChunks } from "../lib/db.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
-import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
+import { REPORT_RETENTION_DAYS, saveAuditReportWithContext } from "../lib/report-data.js";
 import { previousPagesForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
@@ -327,7 +327,7 @@ async function listAuditSchedules(request, env) {
      WHERE owner_email = ?
        AND status = 'active'
      ORDER BY updated_at DESC
-     LIMIT 20`
+     LIMIT 1000`
   )
     .bind(access.ownerEmail)
     .all();
@@ -776,15 +776,20 @@ async function runDueAuditSchedules(env) {
      WHERE status = 'active'
        AND next_run_at <= ?
      ORDER BY next_run_at ASC
-     LIMIT 5`
+     LIMIT ?`
   )
-    .bind(now)
+    .bind(now, SCHEDULES_PER_TICK)
     .all();
 
-  for (const schedule of rows.results) {
-    await runAuditSchedule(env, schedule);
-  }
+  const queue = [...rows.results];
+  const lane = async () => {
+    while (queue.length) await runAuditSchedule(env, queue.shift());
+  };
+  await Promise.all(Array.from({ length: Math.min(SCHEDULE_LANES, queue.length) }, lane));
 }
+
+const SCHEDULES_PER_TICK = 60;
+const SCHEDULE_LANES = 6;
 
 async function runAuditSchedule(env, schedule) {
   if (!schedule?.id) return null;
@@ -1406,19 +1411,6 @@ async function getAuditJob(request, env) {
   });
 }
 
-async function runPrivateDemoAudit(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-
-  const origin = new URL(request.url).origin;
-  const report = await auditUrl(`${origin}/fixture/rendered-page`, env, {
-    maxPages: 1,
-    appOrigin: origin
-  });
-  const saved = await saveAuditReport(report, request, env, access);
-  return jsonNoStore(saved);
-}
-
 function workerAuditEngine(env) {
   return createAuditEngine({
     launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
@@ -1547,6 +1539,5 @@ export {
   runAuditSchedule,
   autoEnableWeeklyCheck,
   runDueAuditSchedules,
-  runPrivateAudit,
-  runPrivateDemoAudit
+  runPrivateAudit
 };
