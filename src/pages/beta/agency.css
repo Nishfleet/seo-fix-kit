@@ -180,6 +180,23 @@
   padding-left: 18px;
 }
 
+.agency-summary-note {
+  color: var(--ink-soft);
+  margin: var(--space-12) 0 0;
+  white-space: pre-line;
+}
+
+.agency-work-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.agency-work-picks button {
+  font-size: var(--text-13);
+  text-align: left;
+}
+
 @media (max-width: 640px) {
   .agency-timeline li {
     grid-template-columns: 1fr;

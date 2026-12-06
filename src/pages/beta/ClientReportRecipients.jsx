@@ -6,6 +6,17 @@ import { queryKeys } from "../../lib/queries.js";
 import { saveScheduleClients } from "../../lib/requests.js";
 import { sentences } from "../../lib/sentences.js";
 
+const SUMMARY_MODES = [
+  ["off", "Don’t write a summary"],
+  ["review", "Write a draft for me to review"],
+  ["publish", "Write it and send it"]
+];
+
+const SUMMARY_SAVED = {
+  review: "We’ll draft a client summary after each check and email you to review it.",
+  publish: "Each report email includes an AI-written summary."
+};
+
 export function ClientReportRecipients({ schedule }) {
   const queryClient = useQueryClient();
   const saved = schedule.clientEmails || [];
@@ -13,6 +24,7 @@ export function ClientReportRecipients({ schedule }) {
   const [open, setOpen] = useState(false);
   const [emails, setEmails] = useState(saved.join(", "));
   const [clientName, setClientName] = useState(schedule.clientName || "");
+  const [summaryMode, setSummaryMode] = useState(schedule.clientSummaryMode || "off");
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState(/** @type {string | string[]} */ (""));
 
@@ -25,7 +37,7 @@ export function ClientReportRecipients({ schedule }) {
         .split(/[\s,;]+/)
         .map((value) => value.trim())
         .filter(Boolean);
-      const result = await saveScheduleClients(schedule.id, list, clientName);
+      const result = await saveScheduleClients(schedule.id, list, clientName, summaryMode);
       await queryClient.invalidateQueries({ queryKey: queryKeys.account });
       const active = result?.schedule?.clientEmails || list;
       const skipped = list.filter((email) =>
@@ -35,6 +47,7 @@ export function ClientReportRecipients({ schedule }) {
       setMessage(
         sentences([
           active.length ? `Each new report goes to ${active.join(", ")}.` : "Client reports are off.",
+          SUMMARY_SAVED[result?.schedule?.clientSummaryMode] || "",
           skipped.length ? `${skipped.join(", ")} unsubscribed, so they won’t get reports.` : ""
         ])
       );
@@ -77,6 +90,18 @@ export function ClientReportRecipients({ schedule }) {
             placeholder="Acme Widgets"
             value={clientName}
           />
+          <label htmlFor={`client-summary-${schedule.id}`}>Plain-language summary</label>
+          <select
+            id={`client-summary-${schedule.id}`}
+            onChange={(event) => setSummaryMode(event.target.value)}
+            value={summaryMode}
+          >
+            {SUMMARY_MODES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
           <p className="field-note">
             After each check they get a branded email with a link to the report and the PDF. Replies come to you, and
             they can unsubscribe themselves.

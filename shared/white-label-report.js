@@ -399,6 +399,7 @@ function fullHtml({ title, branding, body, language = "en" }) {
         padding: 34px 0;
       }
       .section-title { margin-bottom: 18px; }
+      .summary-note { border-left: 3px solid var(--brand); margin: 0 0 18px; padding: 2px 0 2px 14px; }
       .section h2 { font-size: 28px; margin: 0; }
       .section p, .finding p, .repair-list p { color: var(--muted); font-size: 16px; line-height: 1.62; }
       .actions { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
@@ -510,6 +511,7 @@ function clientSummarySection(summary, t = clientTranslator("en")) {
             <p class="eyebrow">${escapeHtml(summary.labels?.eyebrow || t("summary"))}</p>
             <h2>${escapeHtml(summary.headline)}</h2>
           </div>
+          ${summary.note ? `<p class="summary-note">${escapeHtml(summary.note).replace(/\n/g, "<br>")}</p>` : ""}
           ${list(summary.labels?.wins || t("wins"), summary.wins)}
           ${list(summary.labels?.problems || t("problems"), summary.problems)}
           ${list(summary.labels?.nextSteps || t("nextSteps"), summary.nextSteps)}
