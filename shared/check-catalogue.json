@@ -2870,6 +2870,13 @@
     "issue": "security-headers"
   },
   {
+    "title": "Secret keys are exposed in the site's public JavaScript",
+    "severity": "critical",
+    "area": "security",
+    "source": "js-secrets.js",
+    "issue": ""
+  },
+  {
     "title": "Different HTML for phones without a Vary: User-Agent header",
     "severity": "warning",
     "area": "security",
@@ -2882,6 +2889,13 @@
     "area": "security",
     "source": "security-audit.js",
     "issue": "security-headers"
+  },
+  {
+    "title": "JavaScript source maps are publicly downloadable",
+    "severity": "warning",
+    "area": "security",
+    "source": "js-secrets.js",
+    "issue": ""
   },
   {
     "title": "Non-HTTPS resources",
