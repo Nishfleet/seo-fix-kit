@@ -8,6 +8,7 @@ import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
 import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
+import { deliverApiWebhooks } from "./webhooks.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
@@ -255,6 +256,17 @@ export async function sendClientReports(
       failed.push(recipient.email);
     }
   }
+  if (sent)
+    await deliverApiWebhooks(env, schedule.owner_email, "client_report.sent", {
+      site: { host: schedule.target_host || safeHostname(report.url || "") },
+      client_name: schedule.client_name || "",
+      report_id: report.id,
+      score: Math.round(Number(report.score || 0)),
+      sent_to: recipients.map((item) => item.email).filter((email) => !failed.includes(email)),
+      failed,
+      share_url: `${base}/r/${share.id}`,
+      summary_included: Boolean(summary?.headline)
+    }).catch((error) => console.error("Client report webhook failed", schedule.id, error));
   if (failed.length)
     await tellAgencyReportFailed(env, { schedule, report, failed, shareUrl: `${base}/r/${share.id}`, appOrigin }).catch(
       (error) => console.error("Could not tell the agency a client report failed", schedule.id, error)

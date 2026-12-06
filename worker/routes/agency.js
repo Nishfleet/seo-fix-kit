@@ -34,6 +34,7 @@ import { implementationByHost, reportInsights } from "../lib/agency-insights.js"
 import { clientEmailBrand, clientEmailSender } from "../lib/agency-sender.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail, sendWorkerEmailWithRetry } from "../lib/email.js";
+import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { scheduleRepairActionWebhook, updateRepairActionRecord } from "../lib/repair-agent-actions.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-features.js";
@@ -858,7 +859,19 @@ async function countProposalOpen(env, row, ctx) {
   )
     .bind(now, row.id)
     .run();
-  if (!Number(first?.meta?.changes || 0) || !env.EMAIL) return;
+  if (!Number(first?.meta?.changes || 0)) return;
+  const hook = deliverApiWebhooks(env, row.owner_email, "proposal.viewed", {
+    site: { host: row.host },
+    proposal_id: row.id,
+    title: row.title,
+    client_name: row.client_name || "",
+    price: Number(row.price_cents || 0) / 100,
+    currency: row.currency,
+    viewed_at: now
+  }).catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(hook);
+  else await hook;
+  if (!env.EMAIL) return;
   const sending = sendWorkerEmail(env, {
     to: row.owner_email,
     subject: `${row.client_name || row.host} opened your proposal`,
@@ -991,7 +1004,7 @@ export async function getClientSummary(request, env, params) {
 
 const SummaryEditBody = body({
   language: text(4),
-  headline: text(300),
+  headline: z.string().max(300).nullish(),
   wins: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
   problems: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
   nextSteps: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
@@ -1620,12 +1633,22 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
     .first();
   if (Number(count?.total || 0) >= 1000)
     return jsonNoStore({ error: "This report has reached its comment limit." }, 409);
+  const commentId = crypto.randomUUID();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO issue_comments (id, owner_email, report_id, issue_id, author_email, author_kind, visibility, body,
       mentions_json, created_at) VALUES (?, ?, ?, ?, ?, 'client', 'client', ?, '[]', ?)`
   )
-    .bind(crypto.randomUUID(), owner, row.id, issue.id, userEmail, text, nowIso())
+    .bind(commentId, owner, row.id, issue.id, userEmail, text, nowIso())
     .run();
+  await deliverApiWebhooks(env, owner, "portal.comment", {
+    site: { host: row.target_host || "" },
+    comment_id: commentId,
+    report_id: row.id,
+    issue_id: issue.id,
+    issue_title: issue.title,
+    client_email: userEmail,
+    body: text
+  }).catch(() => {});
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || origin).replace(/\/+$/, "");
   await sendTeamEmail(
     env,

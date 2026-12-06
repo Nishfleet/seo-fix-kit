@@ -176,7 +176,16 @@ function isAdminAuthorized(request, env) {
   return Boolean(expected) && constantTimeEqual(bearerToken(request), expected);
 }
 
+const grantedAccess = new WeakMap();
+
+function grantAccess(request, access) {
+  grantedAccess.set(request, access);
+  return request;
+}
+
 async function betaAccessStatus(request, env) {
+  const granted = grantedAccess.get(request);
+  if (granted) return granted;
   const token = betaSessionTokenFromRequest(request);
   if (!token) return { ok: false, status: 401, error: "Sign in to continue. This browser has no active session." };
 
@@ -540,6 +549,7 @@ const seenLongAgo = (seen, now) =>
   !seen || Date.parse(now) - Date.parse(seen) >= SEEN_WRITE_MS || !Number.isFinite(Date.parse(seen));
 
 export {
+  grantAccess,
   adminAccessStatus,
   adminDeniedJson,
   apiAccessResponse,

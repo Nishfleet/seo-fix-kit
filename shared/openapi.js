@@ -1,5 +1,6 @@
 import { VERSION } from "./audit-engine.js";
 import { WEBHOOK_EVENTS } from "./webhook-events.js";
+import { AGENCY_PATHS } from "./openapi-agency.js";
 
 export const OPENAPI = {
   openapi: "3.1.0",
@@ -35,9 +36,15 @@ export const OPENAPI = {
       description:
         "How ChatGPT, Claude, Perplexity, Gemini, Grok and Brave answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
     },
-    { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." }
+    { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." },
+    {
+      name: "Agency",
+      description:
+        "Clients, work logs, client report emails, white-label links, client summaries, prospects, leads and proposals."
+    }
   ],
   paths: {
+    ...AGENCY_PATHS,
     "/v1/ai-visibility/sites": {
       get: {
         operationId: "listAiVisibilitySites",

@@ -377,7 +377,7 @@ test("the MCP directory listing matches the live server and its tools", async ()
     assert.ok(!(annotations.readOnlyHint && annotations.destructiveHint), tool.name);
     assert.equal(
       annotations.readOnlyHint,
-      /^(page_check|list_|get_|domain_links|link_opportunities|serp_insights|gsc_(?!submit)|bing_(?!submit))/.test(
+      /^(page_check|list_|get_|compare_clients|find_leads|domain_links|link_opportunities|serp_insights|gsc_(?!submit)|bing_(?!submit))/.test(
         tool.name
       ),
       tool.name
